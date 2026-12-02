@@ -19,7 +19,8 @@
 > 账号档案、审核、语音与好友：[14_account_archive_social_voice.md](14_account_archive_social_voice.md)  
 > Agent、工具与鉴权层：[15_agent_tool_auth.md](15_agent_tool_auth.md)  
 > 冻结基线：[baseline/BASELINE_v1.md](baseline/BASELINE_v1.md)  
-> 黄金集：[baseline/golden_set.md](baseline/golden_set.md)
+> 黄金集：[baseline/golden_set.md](baseline/golden_set.md)  
+> 上下文、幻觉与检索：[16_context_memory_retrieval.md](16_context_memory_retrieval.md)
 
 ## 结论先行
 
@@ -686,6 +687,7 @@ Web/PWA
 - [Agent、工具与鉴权](../../.archify/explainer-agent-auth-20261202-153439/agent-auth.html)
 - [完整链路：从登录到赛后档案](../../.archify/explainer-full-chain-20261202-155317/full-chain.html)
 - [项目评估：能开工，但不能全量开工](../../.archify/explainer-project-eval-20261202-162224/project-eval.html)
+- [上下文、幻觉与检索](../../.archify/explainer-context-memory-20261202-170738/context-memory.html)
 
 ## 附录 B：决策日志
 

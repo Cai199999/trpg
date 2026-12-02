@@ -102,6 +102,7 @@
 - Agent、工具与鉴权层：[docs/spec/15_agent_tool_auth.md](../spec/15_agent_tool_auth.md)
 - 冻结基线：[docs/spec/baseline/BASELINE_v1.md](../spec/baseline/BASELINE_v1.md)
 - 黄金集：[docs/spec/baseline/golden_set.md](../spec/baseline/golden_set.md)
+- 上下文、幻觉与检索：[docs/spec/16_context_memory_retrieval.md](../spec/16_context_memory_retrieval.md)
 - 可视化索引：主规格附录 A
 - 原始构想：`IDEA.md`
 
