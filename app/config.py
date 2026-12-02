@@ -1,0 +1,24 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    """应用配置，全部从环境变量读取，便于后续替换数据库与模型。"""
+
+    trpg_env: str = "dev"
+    database_url: str = "sqlite:///./data/trpg.db"
+    llm_provider: str = "mock"
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com/v1"
+    deepseek_model: str = "deepseek-chat"
+    dice_seed: int = 7
+    content_dir: Path = BASE_DIR / "app" / "content"
+    static_dir: Path = BASE_DIR / "app" / "static"
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+settings = Settings()

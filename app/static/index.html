@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>trpg-agent MVP · 灯塔最后一夜</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="topbar">
+        <div>
+          <strong id="room-title">灯塔最后一夜</strong>
+          <span id="room-meta" class="muted">30 分钟 · 文字局</span>
+        </div>
+        <div class="top-actions">
+          <span id="clock" class="pill">00:00 / 30m</span>
+          <button id="start-btn" class="primary">开始一局</button>
+        </div>
+      </header>
+
+      <section id="players" class="players">
+        <div class="player">
+          <div class="avatar ai">AI</div>
+          <div><strong>AI GM</strong><div class="muted">主持人</div></div>
+        </div>
+        <div class="player">
+          <div class="avatar">你</div>
+          <div><strong>测试玩家</strong><div class="muted">在线 · 文字</div></div>
+        </div>
+        <div class="player muted">私聊 / 语音在后续版本开启</div>
+      </section>
+
+      <main class="main">
+        <section class="chat-panel">
+          <div id="messages" class="messages">
+            <div class="empty">点“开始一局”，AI 会给出背景和当前局面。</div>
+          </div>
+          <form id="composer" class="composer">
+            <input
+              id="action-input"
+              autocomplete="off"
+              placeholder="描述你的行动，或向 NPC 提问…"
+              disabled
+            />
+            <button id="send-btn" class="primary" disabled>发送</button>
+          </form>
+          <div id="error" class="error" hidden></div>
+        </section>
+
+        <aside class="side-panel">
+          <div class="tabs">
+            <button class="tab active" data-tab="stats">数值</button>
+            <button class="tab" data-tab="story">故事</button>
+            <button class="tab" data-tab="inventory">背包</button>
+            <button class="tab" data-tab="skills">技能</button>
+          </div>
+          <div id="character" class="character"></div>
+          <h3>地图</h3>
+          <div id="map" class="map"></div>
+        </aside>
+      </main>
+    </div>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

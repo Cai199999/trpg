@@ -1,0 +1,352 @@
+import json
+import secrets
+import string
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.domain.views import (
+    CharacterView,
+    MapTokenView,
+    MapView,
+    MapZoneView,
+    MessageView,
+    SessionView,
+)
+from app.infrastructure.db.models import (
+    Character,
+    Event,
+    Room,
+    RoomCharacter,
+    RoomMember,
+    Scene,
+    User,
+    utcnow,
+)
+
+DEMO_PUBLIC_ID = "DEMO0001"
+DEMO_CHARACTER = {
+    "name": "记者",
+    "hp": 12,
+    "max_hp": 12,
+    "sanity": 55,
+    "max_sanity": 55,
+    "attributes": {"str": 12, "dex": 12, "int": 13, "con": 11, "cha": 12},
+    "skills": {
+        "athletics": 95,
+        "investigation": 95,
+        "occult": 95,
+        "listen": 50,
+    },
+    "inventory": ["笔记本", "手电"],
+    "story": "你是一名地方记者，为了追查守塔人失踪案来到岛上。",
+}
+
+
+def load_run_sheet() -> dict:
+    path = Path(settings.content_dir) / "lighthouse_30.json"
+    with path.open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _room_code() -> str:
+    alphabet = string.ascii_uppercase + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+class GameRepository:
+    """MVP 仓库：把 SQLAlchemy 查询收在这里，应用层不写 SQL。"""
+
+    def get_or_create_demo_user(self, session: Session) -> User:
+        user = session.scalar(select(User).where(User.public_id == DEMO_PUBLIC_ID))
+        if user:
+            return user
+        user = User(public_id=DEMO_PUBLIC_ID, display_name="测试玩家")
+        session.add(user)
+        session.flush()
+        return user
+
+    def create_demo_session(self, session: Session) -> Room:
+        run_sheet = load_run_sheet()
+        user = self.get_or_create_demo_user(session)
+        character = Character(
+            owner_id=user.id,
+            ruleset_id=run_sheet["ruleset"]["id"],
+            schema_version=run_sheet["ruleset"]["character_schema_version"],
+            name=DEMO_CHARACTER["name"],
+            sheet_json=DEMO_CHARACTER,
+            status="active",
+        )
+        session.add(character)
+        session.flush()
+
+        code = _room_code()
+        while session.scalar(select(Room).where(Room.code == code)):
+            code = _room_code()
+
+        first_node = run_sheet["key_nodes"][0]["id"]
+        room = Room(
+            code=code,
+            title=run_sheet["title"],
+            host_id=user.id,
+            status="lobby",
+            dm_mode=False,
+            difficulty=run_sheet["difficulty"],
+            ruleset_id=run_sheet["ruleset"]["id"],
+            min_players=run_sheet["players"]["min"],
+            recommended_players=run_sheet["players"]["recommended"],
+            max_players=run_sheet["players"]["max"],
+            time_target_min=run_sheet["duration"]["target_min"],
+            run_sheet_json=run_sheet,
+            state_json={
+                "current_node_id": first_node,
+                "resolved_nodes": [],
+                "clues": [],
+                "ending": None,
+                "clock_min": 0,
+            },
+            last_event_seq=0,
+        )
+        session.add(room)
+        session.flush()
+
+        member = RoomMember(
+            room_id=room.id,
+            user_id=user.id,
+            role="host",
+            is_ai=False,
+            seat_no=1,
+            ready=True,
+            status="joined",
+        )
+        session.add(member)
+        session.flush()
+
+        session.add(
+            RoomCharacter(
+                room_id=room.id,
+                member_id=member.id,
+                character_id=character.id,
+                snapshot_json=DEMO_CHARACTER,
+                approval_status="approved",
+            )
+        )
+        session.add(
+            Scene(
+                room_id=room.id,
+                name=run_sheet["scene"]["name"],
+                map_mode="zone",
+                scene_json=run_sheet["scene"],
+                version=1,
+            )
+        )
+        self.append_event(
+            session,
+            room,
+            "room.created",
+            "system",
+            "system",
+            "system",
+            None,
+            {"title": room.title, "code": room.code},
+        )
+        return room
+
+    def get_room(self, session: Session, room_id: int) -> Room | None:
+        return session.get(Room, room_id)
+
+    def get_member(self, session: Session, room_id: int) -> RoomMember | None:
+        return session.scalar(
+            select(RoomMember)
+            .where(RoomMember.room_id == room_id)
+            .order_by(RoomMember.id)
+        )
+
+    def get_room_character(
+        self, session: Session, room_id: int
+    ) -> RoomCharacter | None:
+        return session.scalar(
+            select(RoomCharacter).where(RoomCharacter.room_id == room_id)
+        )
+
+    def get_scene(self, session: Session, room_id: int) -> Scene | None:
+        return session.scalar(
+            select(Scene).where(Scene.room_id == room_id).order_by(Scene.id)
+        )
+
+    def append_event(
+        self,
+        session: Session,
+        room: Room,
+        event_type: str,
+        channel: str,
+        visibility: str,
+        author_type: str,
+        author_id: int | None,
+        payload: dict[str, Any],
+        canon: bool = True,
+    ) -> Event:
+        room.last_event_seq += 1
+        event = Event(
+            room_id=room.id,
+            seq=room.last_event_seq,
+            type=event_type,
+            schema_version=1,
+            channel=channel,
+            visibility=visibility,
+            author_type=author_type,
+            author_id=author_id,
+            canon=canon,
+            payload_json=payload,
+        )
+        session.add(event)
+        return event
+
+    def list_messages(self, session: Session, room_id: int) -> list[MessageView]:
+        types = (
+            "narrative.completed",
+            "action.declared",
+            "check.resolved",
+            "system.message",
+        )
+        events = session.scalars(
+            select(Event)
+            .where(Event.room_id == room_id, Event.type.in_(types))
+            .order_by(Event.seq)
+        ).all()
+        messages: list[MessageView] = []
+        for event in events:
+            payload = event.payload_json or {}
+            if event.type == "narrative.completed":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role="GM",
+                        kind="narration",
+                        text=payload.get("text", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                    )
+                )
+            elif event.type == "action.declared":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role="你",
+                        kind="player",
+                        text=payload.get("text", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                    )
+                )
+            elif event.type == "check.resolved":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role="系统",
+                        kind="dice",
+                        text=payload.get("detail", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                    )
+                )
+            else:
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role="系统",
+                        kind="system",
+                        text=payload.get("text", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                    )
+                )
+        return messages
+
+    def list_events(self, session: Session, room_id: int) -> list[dict]:
+        events = session.scalars(
+            select(Event).where(Event.room_id == room_id).order_by(Event.seq)
+        ).all()
+        return [
+            {
+                "seq": event.seq,
+                "type": event.type,
+                "channel": event.channel,
+                "visibility": event.visibility,
+                "author_type": event.author_type,
+                "canon": event.canon,
+                "payload": event.payload_json,
+            }
+            for event in events
+        ]
+
+    def update_state(self, session: Session, room: Room, state: dict) -> None:
+        room.state_json = dict(state)
+
+    def update_scene(self, session: Session, scene: Scene, scene_json: dict) -> None:
+        scene.scene_json = dict(scene_json)
+        scene.version += 1
+
+    def update_character(
+        self, session: Session, room_character: RoomCharacter, sheet: dict
+    ) -> None:
+        room_character.snapshot_json = dict(sheet)
+
+    def build_view(self, session: Session, room: Room) -> SessionView:
+        room_character = self.get_room_character(session, room.id)
+        scene = self.get_scene(session, room.id)
+        sheet = (
+            room_character.snapshot_json if room_character else None
+        ) or DEMO_CHARACTER
+        scene_json = (scene.scene_json if scene else None) or {}
+        zones = [
+            MapZoneView(
+                id=zone["id"],
+                name=zone["name"],
+                kind=zone.get("kind", "town"),
+                visible=bool(zone.get("visible", True)),
+            )
+            for zone in scene_json.get("zones", [])
+        ]
+        tokens = [
+            MapTokenView(
+                id=token["id"],
+                name=token["name"],
+                position=token.get("position", ""),
+                visible=bool(token.get("visible", True)),
+            )
+            for token in scene_json.get("tokens", [])
+            if token.get("visible", True)
+        ]
+        character = CharacterView(
+            name=sheet.get("name", "调查员"),
+            hp=int(sheet.get("hp", 0)),
+            max_hp=int(sheet.get("max_hp", 0)),
+            sanity=int(sheet.get("sanity", 0)),
+            max_sanity=int(sheet.get("max_sanity", 0)),
+            attributes=dict(sheet.get("attributes", {})),
+            skills=dict(sheet.get("skills", {})),
+            inventory=list(sheet.get("inventory", [])),
+            story=str(sheet.get("story", "")),
+        )
+        state = dict(room.state_json or {})
+        return SessionView(
+            session_id=room.id,
+            title=room.title,
+            status=room.status,
+            clock_min=int(state.get("clock_min", 0)),
+            target_min=room.time_target_min,
+            character=character,
+            map=MapView(zones=zones, tokens=tokens),
+            messages=self.list_messages(session, room.id),
+            ended=room.status == "ended",
+            ending=state.get("ending"),
+            state=state,
+        )

@@ -1,0 +1,61 @@
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class MessageView:
+    id: int
+    role: str
+    kind: str
+    text: str
+    created_at: str
+
+
+@dataclass
+class CharacterView:
+    name: str
+    hp: int
+    max_hp: int
+    sanity: int
+    max_sanity: int
+    attributes: dict[str, int]
+    skills: dict[str, int]
+    inventory: list[str]
+    story: str
+
+
+@dataclass
+class MapTokenView:
+    id: str
+    name: str
+    position: str
+    visible: bool
+
+
+@dataclass
+class MapZoneView:
+    id: str
+    name: str
+    kind: str
+    visible: bool
+
+
+@dataclass
+class MapView:
+    zones: list[MapZoneView] = field(default_factory=list)
+    tokens: list[MapTokenView] = field(default_factory=list)
+
+
+@dataclass
+class SessionView:
+    session_id: int
+    title: str
+    status: str
+    clock_min: int
+    target_min: int
+    character: CharacterView
+    map: MapView
+    messages: list[MessageView]
+    ended: bool
+    ending: str | None
+    state: dict[str, Any]
