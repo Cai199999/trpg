@@ -1,7 +1,6 @@
-from typing import Any
-
 from sqlalchemy.orm import Session
 
+from app.application.context_service import ContextService
 from app.domain.errors import GameError
 from app.domain.views import SessionView
 from app.infrastructure.db.models import Room, RoomCharacter, Scene, utcnow
@@ -19,6 +18,7 @@ class GameService:
         repo: GameRepository | None = None,
         llm: LLMClient | None = None,
         tools: ToolRegistry | None = None,
+        context_service: ContextService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         if llm is None:
@@ -27,6 +27,7 @@ class GameService:
             llm = get_llm_client()
         self.llm = llm
         self.tools = tools or ToolRegistry(self.repo)
+        self.context_service = context_service or ContextService(self.repo)
 
     def create_session(self) -> SessionView:
         with db_session() as session:
@@ -56,7 +57,9 @@ class GameService:
                     None,
                     {"title": room.title},
                 )
-                result = self.llm.respond(self._context(session, room, "start", ""))
+                result = self.llm.respond(
+                    self.context_service.build(session, room, "start", "")
+                )
                 self.repo.append_event(
                     session,
                     room,
@@ -90,7 +93,9 @@ class GameService:
                 member.id,
                 {"text": text, "member_id": member.id},
             )
-            result = self.llm.respond(self._context(session, room, "action", text))
+            result = self.llm.respond(
+                self.context_service.build(session, room, "action", text)
+            )
             ctx = self._tool_context(session, room, member)
             for call in result.tool_calls:
                 tool = str(call.get("tool", ""))
@@ -148,20 +153,3 @@ class GameService:
             scene=scene,
             run_sheet=room.run_sheet_json,
         )
-
-    def _context(
-        self, session: Session, room: Room, mode: str, action: str
-    ) -> dict[str, Any]:
-        messages = self.repo.list_messages(session, room.id)[-12:]
-        room_character = self.repo.get_room_character(session, room.id)
-        scene = self.repo.get_scene(session, room.id)
-        return {
-            "mode": mode,
-            "action": action,
-            "title": room.title,
-            "run_sheet": room.run_sheet_json,
-            "state": room.state_json,
-            "character": room_character.snapshot_json if room_character else {},
-            "scene": scene.scene_json if scene else {},
-            "messages": [{"role": item.role, "text": item.text} for item in messages],
-        }

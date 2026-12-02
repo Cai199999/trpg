@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"
     dice_seed: int = 7
+    context_recent_messages: int = 12
+    context_message_budget: int = 3000
     content_dir: Path = BASE_DIR / "app" / "content"
     static_dir: Path = BASE_DIR / "app" / "static"
 
