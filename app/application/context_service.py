@@ -33,6 +33,10 @@ class ContextService:
 
         room_character = self.repo.get_room_character(session, room.id)
         scene = self.repo.get_scene(session, room.id)
+        summaries = self.repo.list_memory_summaries(session, room.id, limit=2)
+        highlights = self.repo.list_memory_highlights(
+            session, room.id, limit=settings.memory_highlight_limit
+        )
         state = dict(room.state_json or {})
         run_sheet = room.run_sheet_json or {}
         current_node = self._current_node(run_sheet, state)
@@ -79,7 +83,12 @@ class ContextService:
             "character": room_character.snapshot_json if room_character else {},
             "scene": scene.scene_json if scene else {},
             "messages": messages,
-            "context_meta": message_meta,
+            "memory": {"summaries": summaries, "highlights": highlights},
+            "context_meta": {
+                **message_meta,
+                "summary_count": len(summaries),
+                "highlight_count": len(highlights),
+            },
         }
 
     def _current_node(self, run_sheet: dict, state: dict) -> dict | None:

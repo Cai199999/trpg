@@ -287,6 +287,34 @@ class GameRepository:
             for event in events
         ]
 
+    def list_memory_summaries(
+        self, session: Session, room_id: int, limit: int = 2
+    ) -> list[dict]:
+        events = session.scalars(
+            select(Event)
+            .where(Event.room_id == room_id, Event.type == "memory.summary")
+            .order_by(Event.seq.desc())
+            .limit(limit)
+        ).all()
+        return [
+            {"seq": event.seq, **(event.payload_json or {})}
+            for event in reversed(events)
+        ]
+
+    def list_memory_highlights(
+        self, session: Session, room_id: int, limit: int = 8
+    ) -> list[dict]:
+        events = session.scalars(
+            select(Event)
+            .where(Event.room_id == room_id, Event.type == "memory.highlight")
+            .order_by(Event.seq.desc())
+            .limit(limit)
+        ).all()
+        return [
+            {"seq": event.seq, **(event.payload_json or {})}
+            for event in reversed(events)
+        ]
+
     def update_state(self, session: Session, room: Room, state: dict) -> None:
         room.state_json = dict(state)
 

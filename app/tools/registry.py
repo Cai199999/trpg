@@ -108,9 +108,13 @@ class ToolRegistry:
         before = token.get("position")
         token["position"] = to
         token["visible"] = True
+        revealed = False
+        revealed_zone = None
         for zone in scene_json.get("zones", []):
             if zone["id"] == to:
+                revealed = not bool(zone.get("visible", True))
                 zone["visible"] = True
+                revealed_zone = zone.get("name", to)
         self.repo.update_scene(ctx.session, ctx.scene, scene_json)
         self.repo.append_event(
             ctx.session,
@@ -122,6 +126,22 @@ class ToolRegistry:
             None,
             {"token_id": token_id, "from": before, "to": to},
         )
+        if revealed:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "memory.highlight",
+                "system",
+                "dm",
+                "system",
+                None,
+                {
+                    "kind": "scene_reveal",
+                    "zone_id": to,
+                    "title": revealed_zone,
+                    "text": f"场景揭示：{revealed_zone}",
+                },
+            )
         return {"token_id": token_id, "from": before, "to": to}
 
     def _tool_update_character(self, ctx: GameContext, args: dict) -> dict:
@@ -190,6 +210,27 @@ class ToolRegistry:
                 "outcome": args.get("outcome", "success"),
             },
             canon=True,
+        )
+        clue_ids = [
+            clue["id"]
+            for clue in ctx.run_sheet.get("clues", [])
+            if clue.get("node_id") == node_id
+        ]
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "memory.highlight",
+            "system",
+            "dm",
+            "system",
+            None,
+            {
+                "kind": "key_node",
+                "node_id": node_id,
+                "title": node.get("title", node_id),
+                "clue_ids": clue_ids,
+                "text": f"关键节点解决：{node.get('title', node_id)}",
+            },
         )
         return {
             "node_id": node_id,

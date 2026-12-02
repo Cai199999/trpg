@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     dice_seed: int = 7
     context_recent_messages: int = 12
     context_message_budget: int = 3000
+    memory_summary_every: int = 8
+    memory_highlight_limit: int = 8
     content_dir: Path = BASE_DIR / "app" / "content"
     static_dir: Path = BASE_DIR / "app" / "static"
 

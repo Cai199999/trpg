@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.application.context_service import ContextService
+from app.application.memory_service import MemoryService
 from app.domain.errors import GameError
 from app.domain.views import SessionView
 from app.infrastructure.db.models import Room, RoomCharacter, Scene, utcnow
@@ -19,6 +20,7 @@ class GameService:
         llm: LLMClient | None = None,
         tools: ToolRegistry | None = None,
         context_service: ContextService | None = None,
+        memory_service: MemoryService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         if llm is None:
@@ -28,6 +30,7 @@ class GameService:
         self.llm = llm
         self.tools = tools or ToolRegistry(self.repo)
         self.context_service = context_service or ContextService(self.repo)
+        self.memory_service = memory_service or MemoryService(self.repo)
 
     def create_session(self) -> SessionView:
         with db_session() as session:
@@ -127,6 +130,7 @@ class GameService:
                 None,
                 {"text": result.narration},
             )
+            self.memory_service.maybe_summarize(session, room)
             return self.repo.build_view(session, room)
 
     def get_events(self, session_id: int) -> list[dict]:
