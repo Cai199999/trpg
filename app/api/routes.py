@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.api.schemas import ActionRequest
 from app.application.game_service import GameService
@@ -32,3 +32,9 @@ def get_session(session_id: int) -> dict:
 @router.get("/sessions/{session_id}/events")
 def get_events(session_id: int) -> list[dict]:
     return service.get_events(session_id)
+
+
+@router.get("/sessions/{session_id}/recall")
+def recall(session_id: int, q: str = Query(..., min_length=1)) -> dict:
+    """玩家视角检索过去对话，回答“刚才/之前”。"""
+    return service.recall(session_id, q)

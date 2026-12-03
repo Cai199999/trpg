@@ -1,8 +1,8 @@
 # 上下文、幻觉与检索
 
-> 版本：v0.1  
-> 更新：2026-12-02  
-> 状态：v1.1 设计，不改冻结基线 v1.0  
+> 版本：v0.2  
+> 更新：2026-12-03  
+> 状态：v1.1 第 3 步（关键词检索/指代/可见性隔离）已实现，不改冻结基线 v1.0  
 > 上位文档：`06_event_schema.md`、`12_nodes_difficulty_reconnect.md`、`15_agent_tool_auth.md`
 
 ## 0. 结论
@@ -140,12 +140,21 @@ turn_range, keywords
 4. 检索：先用 SQLite FTS/关键词 + 元数据过滤；需要时接 Kiwi/向量。
 5. 事件类型：`memory.summary`、`memory.highlight`、`narration.flagged`、`canon.corrected`。
 
+### 7.1 当前实现（2026-12-03）
+
+- `RetrievalService`：中文 bigram 关键词 + 房间/可见性过滤；暂不引入 FTS5/Kiwi/向量。
+- 只检索情节事件：`action.declared`、`narrative.completed`、`check.resolved`、`npc.response`、`system.message`。
+- 指代触发词：`刚才/刚刚/之前/上次/你说过/还记得…`；命中后补足最近叙事、行动与 NPC 台词。
+- `ContextService` 增加 `retrieval` 层，并把 `retrieved_count`、`retrieval_is_reference` 写进 `context_meta`。
+- 玩家视角 `GET /api/v1/sessions/{id}/recall?q=` 强制过滤 DM 频道与 `visibility=dm`。
+- 已知限制：纯关键词，不做同义/向量召回；英文与中文混排时按 bigram/单词分别匹配。
+
 ## 8. 验收
 
-- [ ] 玩家问“刚才你说门后有什么”，能检索到对应过去事件。
+- [x] 玩家问“刚才你说门后有什么”，能检索到对应过去事件。
 - [ ] 叙事编造不存在的地点/物品，被 `narration.flagged` 标记。
 - [ ] 门已开、线索已拿，后续叙事不重复“门还锁着”。
-- [ ] 玩家频道检索不到 DM 秘密、他人背景、私聊。
+- [x] 玩家频道检索不到 DM 秘密、他人背景、私聊。
 - [ ] 关键节点不会被叙事绕过；节点状态始终在上下文里。
 - [ ] 滚动摘要不超过预算，冲突时能回退原始事件。
 

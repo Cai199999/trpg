@@ -1,7 +1,7 @@
 # 项目简报：trpg-agent
 
-> 更新：2026-12-02  
-> 状态：最小 MVP 已跑通；上下文/记忆 v1.1 前两步完成；基线 v1.0 已冻结
+> 更新：2026-12-03  
+> 状态：最小 MVP 已跑通；上下文/记忆 v1.1 第 3 步（检索/指代）完成；基线 v1.0 已冻结
 
 ## 项目名称与目标
 
@@ -100,7 +100,7 @@
 - 赛后、墓地与社交：[docs/spec/13_postgame_graveyard_social.md](../spec/13_postgame_graveyard_social.md)
 - 账号档案、审核、语音与好友：[docs/spec/14_account_archive_social_voice.md](../spec/14_account_archive_social_voice.md)
 - Agent、工具与鉴权层：[docs/spec/15_agent_tool_auth.md](../spec/15_agent_tool_auth.md)
-- 今日工作记录：[2026-12-02_worklog.md](2026-12-02_worklog.md)
+- 工作记录：[2026-12-02_worklog.md](2026-12-02_worklog.md) / [2026-12-03_worklog.md](2026-12-03_worklog.md)
 - 冻结基线：[docs/spec/baseline/BASELINE_v1.md](../spec/baseline/BASELINE_v1.md)
 - 黄金集：[docs/spec/baseline/golden_set.md](../spec/baseline/golden_set.md)
 - 上下文、幻觉与检索：[docs/spec/16_context_memory_retrieval.md](../spec/16_context_memory_retrieval.md)

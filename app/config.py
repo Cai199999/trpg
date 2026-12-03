@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     context_message_budget: int = 3000
     memory_summary_every: int = 8
     memory_highlight_limit: int = 8
+    retrieval_top_k: int = 5
+    retrieval_context_budget: int = 800
     content_dir: Path = BASE_DIR / "app" / "content"
     static_dir: Path = BASE_DIR / "app" / "static"
 

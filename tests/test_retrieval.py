@@ -1,0 +1,97 @@
+from app.application.game_service import GameService
+from app.application.retrieval_service import RetrievalService
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+
+
+def _played_session() -> tuple[GameService, int]:
+    service = GameService()
+    created = service.create_session()
+    service.start(created.session_id)
+    service.act(created.session_id, "我撬开地下室铁门")
+    return service, created.session_id
+
+
+def test_reference_query_recalls_recent_narration() -> None:
+    """“你刚才说门后有什么”应检索到上一段 GM 叙事。"""
+    service, session_id = _played_session()
+
+    result = service.recall(session_id, "你刚才说门后有什么")
+
+    assert result["is_reference"] is True
+    assert result["count"] >= 1
+    texts = [item["text"] for item in result["items"]]
+    assert any("门后" in text for text in texts)
+    assert any(item["type"] == "narrative.completed" for item in result["items"])
+
+
+def test_reference_query_without_content_still_returns_recent_dialogue() -> None:
+    """“刚才你说什么”没有关键词，也要回看最近一轮对话。"""
+    service, session_id = _played_session()
+
+    result = service.recall(session_id, "刚才你说什么")
+
+    assert result["is_reference"] is True
+    assert result["count"] >= 1
+    roles = {item["role"] for item in result["items"]}
+    assert "GM" in roles
+
+
+def test_keyword_query_finds_clue_narration() -> None:
+    service = GameService()
+    created = service.create_session()
+    service.start(created.session_id)
+    service.act(created.session_id, "我调查守塔人的日志")
+
+    result = service.recall(created.session_id, "日志")
+
+    assert result["is_reference"] is False
+    assert any("日志" in item["text"] for item in result["items"])
+
+
+def test_player_scope_excludes_dm_secret_events() -> None:
+    service, session_id = _played_session()
+    repo = GameRepository()
+    with db_session() as db:
+        room = repo.get_room(db, session_id)
+        assert room is not None
+        # 写入一条 DM 频道秘密叙事，玩家检索不应看到。
+        repo.append_event(
+            db,
+            room,
+            "narrative.completed",
+            "dm",
+            "dm",
+            "ai",
+            None,
+            {"text": "秘密：旧神在海底醒来，灯灭就是召唤"},
+        )
+        player_result = RetrievalService(repo).retrieve(
+            db, room, "旧神", scope="player"
+        )
+        gm_result = RetrievalService(repo).retrieve(db, room, "旧神", scope="gm")
+
+    assert player_result["count"] == 0
+    assert gm_result["count"] >= 1
+    assert all("旧神" not in item["text"] for item in player_result["items"])
+
+
+def test_recall_endpoint_is_player_scope(client) -> None:
+    created = client.post("/api/v1/demo/sessions").json()
+    session_id = created["session_id"]
+    client.post(f"/api/v1/sessions/{session_id}/start")
+    client.post(
+        f"/api/v1/sessions/{session_id}/actions",
+        json={"text": "我撬开地下室铁门"},
+    )
+
+    response = client.get(
+        f"/api/v1/sessions/{session_id}/recall", params={"q": "刚才门后有什么"}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["scope"] == "player"
+    assert body["is_reference"] is True
+    assert body["count"] >= 1
+    assert all(item["type"] != "node.resolved" for item in body["items"])

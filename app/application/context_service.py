@@ -2,6 +2,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.views import MessageView
 from app.infrastructure.db.models import Room
@@ -9,7 +10,7 @@ from app.infrastructure.db.repository import GameRepository
 
 
 class ContextService:
-    """按层组装 GM 上下文：世界层、状态层、情节层、场景层。
+    """按层组装 GM 上下文：世界层、状态层、情节层、检索层、场景层。
 
     MVP 只服务 AI GM（玩家频道）。后续可加 player/dm 视图过滤。
     """
@@ -19,10 +20,12 @@ class ContextService:
         repo: GameRepository,
         recent_limit: int | None = None,
         char_budget: int | None = None,
+        retrieval_service: RetrievalService | None = None,
     ) -> None:
         self.repo = repo
         self.recent_limit = recent_limit or settings.context_recent_messages
         self.char_budget = char_budget or settings.context_message_budget
+        self.retrieval_service = retrieval_service or RetrievalService(repo)
 
     def build(
         self, session: Session, room: Room, mode: str, action: str
@@ -47,6 +50,16 @@ class ContextService:
             for clue in run_sheet.get("clues", [])
             if clue.get("id") in state.get("clues", [])
         ]
+
+        # 检索层：正常行动检索相关过去事件；指代查询额外回看最近对话。
+        # AI GM 可读全房间情节事件，但 DM 秘密不在这里展开（只给事件文本）。
+        retrieval = self.retrieval_service.retrieve(
+            session,
+            room,
+            action,
+            scope="gm",
+            exclude_seq=room.last_event_seq if mode == "action" else None,
+        )
 
         world = {
             "title": room.title,
@@ -83,11 +96,15 @@ class ContextService:
             "character": room_character.snapshot_json if room_character else {},
             "scene": scene.scene_json if scene else {},
             "messages": messages,
+            # 检索层：给模型的过去事件证据，与最近对话、摘要互补。
+            "retrieval": retrieval,
             "memory": {"summaries": summaries, "highlights": highlights},
             "context_meta": {
                 **message_meta,
                 "summary_count": len(summaries),
                 "highlight_count": len(highlights),
+                "retrieved_count": retrieval["count"],
+                "retrieval_is_reference": retrieval["is_reference"],
             },
         }
 

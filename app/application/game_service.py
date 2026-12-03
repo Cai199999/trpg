@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.application.context_service import ContextService
 from app.application.memory_service import MemoryService
+from app.application.retrieval_service import RetrievalService
 from app.domain.errors import GameError
 from app.domain.views import SessionView
 from app.infrastructure.db.models import Room, RoomCharacter, Scene, utcnow
@@ -21,6 +22,7 @@ class GameService:
         tools: ToolRegistry | None = None,
         context_service: ContextService | None = None,
         memory_service: MemoryService | None = None,
+        retrieval_service: RetrievalService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         if llm is None:
@@ -29,7 +31,10 @@ class GameService:
             llm = get_llm_client()
         self.llm = llm
         self.tools = tools or ToolRegistry(self.repo)
-        self.context_service = context_service or ContextService(self.repo)
+        self.retrieval_service = retrieval_service or RetrievalService(self.repo)
+        self.context_service = context_service or ContextService(
+            self.repo, retrieval_service=self.retrieval_service
+        )
         self.memory_service = memory_service or MemoryService(self.repo)
 
     def create_session(self) -> SessionView:
@@ -132,6 +137,15 @@ class GameService:
             )
             self.memory_service.maybe_summarize(session, room)
             return self.repo.build_view(session, room)
+
+    def recall(self, session_id: int, query: str) -> dict:
+        """玩家视角的过去对话检索；不返回 DM 频道与秘密事件。"""
+        query = query.strip()
+        if not query:
+            raise GameError("EMPTY_QUERY", "检索内容不能为空", 422)
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.retrieval_service.retrieve(session, room, query, scope="player")
 
     def get_events(self, session_id: int) -> list[dict]:
         with db_session() as session:

@@ -1,0 +1,339 @@
+"""情节对话检索：回答“刚才/之前”指代，并为 GM 提供过去事件证据。
+
+MVP 采用“中文 bigram 关键词 + 元数据过滤”，不引入 FTS/Kiwi/向量：
+- 房间内事件量小，逐条打分足够快；
+- 中文用 bigram 切分，避免 FTS 默认分词器无法切中文的问题；
+- 只检索“情节对话”类型，节点/地图等内部事件不当作对话证据；
+- 玩家视角强制过滤 DM 频道与 dm 可见性，避免秘密泄露。
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.infrastructure.db.models import Event, Room
+from app.infrastructure.db.repository import GameRepository
+
+# 指代触发词：命中后说明玩家在回指过去对话，需要优先回看事件日志。
+REFERENCE_PHRASES = (
+    "你刚才说",
+    "刚刚说",
+    "刚才说",
+    "之前说",
+    "你说过",
+    "之前提",
+    "刚才",
+    "刚刚",
+    "之前",
+    "上次",
+    "前面",
+    "还记得",
+    "记不记得",
+)
+
+# 只把情节对话层纳入检索，避免节点、地图等内部事件被当成“说过的话”。
+DIALOGUE_EVENT_TYPES = (
+    "action.declared",
+    "narrative.completed",
+    "check.resolved",
+    "npc.response",
+    "system.message",
+)
+
+# 分词前先剔除的指代、疑问和虚词短语；长短语放前面，避免被短词先拆掉。
+_QUERY_STOP_PHRASES = (
+    "你刚才说",
+    "刚才说",
+    "刚刚说",
+    "之前说",
+    "你说过",
+    "之前提",
+    "刚才",
+    "刚刚",
+    "之前",
+    "上次",
+    "前面",
+    "还记得",
+    "记不记得",
+    "什么",
+    "怎么",
+    "如何",
+    "为什么",
+    "是不是",
+    "有没有",
+    "能不能",
+    "我们",
+    "你们",
+    "他们",
+    "你说",
+    "我说",
+    "他说",
+    "这个",
+    "那个",
+    "这里",
+    "那里",
+    "现在",
+    "然后",
+    "还是",
+    "就是",
+    "可以",
+    "应该",
+    "一个",
+    "的话",
+    "吗",
+    "呢",
+    "吧",
+    "啊",
+)
+
+# 无信息量的单字/双字词，避免“的了是在”拉高所有事件分数。
+_STOP_TERMS = frozenset(
+    {
+        "的",
+        "了",
+        "是",
+        "有",
+        "和",
+        "与",
+        "在",
+        "我",
+        "你",
+        "他",
+        "她",
+        "它",
+        "们",
+        "这",
+        "那",
+        "么",
+        "着",
+        "过",
+        "就",
+        "都",
+        "也",
+        "很",
+        "会",
+        "要",
+        "把",
+        "被",
+        "对",
+        "从",
+        "到",
+        "说",
+        "看",
+    }
+)
+
+# payload 中可能承载可检索文本的字段。
+_TEXT_KEYS = (
+    "text",
+    "detail",
+    "reply",
+    "summary",
+    "title",
+    "ending",
+    "description",
+    "desc",
+)
+
+_CJK_RUN = re.compile(r"[一-鿿]+")
+_ASCII_WORD = re.compile(r"[a-zA-Z0-9_]{2,}")
+
+
+def _event_text(event: Event) -> str:
+    """把事件 payload 中所有可读文本拼起来，作为检索与展示文本。"""
+    payload = event.payload_json or {}
+    parts = [
+        str(payload[key])
+        for key in _TEXT_KEYS
+        if isinstance(payload.get(key), str) and payload[key]
+    ]
+    return " ".join(parts).strip()
+
+
+def _event_role(event: Event) -> str:
+    if event.type == "action.declared":
+        return "玩家"
+    if event.type == "narrative.completed":
+        return "GM"
+    if event.type == "check.resolved":
+        return "系统"
+    if event.type == "npc.response":
+        return "NPC"
+    return "系统"
+
+
+def _tokenize(text: str) -> set[str]:
+    """中文按 bigram、英文按单词切分；剔除指代与虚词，保留信息词。"""
+    lowered = text.lower()
+    terms: set[str] = set(_ASCII_WORD.findall(lowered))
+
+    for run in _CJK_RUN.findall(lowered):
+        cleaned = run
+        # 先剔除“刚才/你说/什么”等短语，避免它们参与 bigram 打分。
+        for phrase in _QUERY_STOP_PHRASES:
+            cleaned = cleaned.replace(phrase, " ")
+        for segment in cleaned.split():
+            if len(segment) == 1:
+                terms.add(segment)
+            else:
+                terms.update(
+                    segment[index : index + 2] for index in range(len(segment) - 1)
+                )
+
+    return {term for term in terms if term not in _STOP_TERMS}
+
+
+def _strip_reference(text: str) -> str:
+    """去掉指代短语后剩下的查询正文，用于短语命中加分。"""
+    cleaned = text.strip()
+    for phrase in REFERENCE_PHRASES:
+        cleaned = cleaned.replace(phrase, "")
+    return cleaned.strip()
+
+
+class RetrievalService:
+    """按房间检索过去事件；scope 控制可见性隔离。"""
+
+    def __init__(
+        self,
+        repo: GameRepository,
+        top_k: int | None = None,
+        char_budget: int | None = None,
+    ) -> None:
+        self.repo = repo
+        self.top_k = top_k or settings.retrieval_top_k
+        self.char_budget = char_budget or settings.retrieval_context_budget
+
+    def is_reference(self, query: str) -> bool:
+        """查询是否在回指过去对话（“刚才/之前/你说过”）。"""
+        return any(phrase in query for phrase in REFERENCE_PHRASES)
+
+    def retrieve(
+        self,
+        session: Session,
+        room: Room,
+        query: str,
+        scope: str = "gm",
+        exclude_seq: int | None = None,
+    ) -> dict[str, Any]:
+        """返回与 query 相关的过去事件。
+
+        - scope="player"：只读玩家可见事件（非 DM 频道、visibility=table/public）；
+        - scope="gm"：AI GM 可读房间内全部情节事件；
+        - exclude_seq：排除当前刚写入的行动事件，避免检索到自己。
+        """
+        query = (query or "").strip()
+        is_reference = self.is_reference(query)
+        terms = _tokenize(query)
+        phrase = _strip_reference(query)
+
+        if not query:
+            return self._empty(query, scope, is_reference)
+
+        statement = select(Event).where(
+            Event.room_id == room.id, Event.type.in_(DIALOGUE_EVENT_TYPES)
+        )
+        if exclude_seq is not None:
+            statement = statement.where(Event.seq < exclude_seq)
+        if scope == "player":
+            # 玩家视角：DM 频道直接排除；只保留 table/public 可见性。
+            statement = statement.where(
+                Event.channel != "dm",
+                Event.visibility.in_(("table", "public")),
+            )
+        events = list(session.scalars(statement.order_by(Event.seq)).all())
+
+        scored: list[tuple[float, Event]] = []
+        for event in events:
+            text = _event_text(event)
+            if not text:
+                continue
+            lowered = text.lower()
+            score = 0.0
+            for term in terms:
+                if term in lowered:
+                    # 词越长信息量越大：bigram 记 2 分，英文词按长度加分。
+                    score += len(term)
+            if len(phrase) >= 2 and phrase.lower() in lowered:
+                score += 5.0
+            if score > 0:
+                scored.append((score, event))
+
+        # 高分优先；同分时越新越靠前。
+        scored.sort(key=lambda item: (item[0], item[1].seq), reverse=True)
+        selected = scored[: self.top_k]
+
+        if is_reference:
+            selected = self._merge_recent(selected, events)
+
+        items = self._fit_items(selected)
+        return {
+            "query": query,
+            "scope": scope,
+            "is_reference": is_reference,
+            "terms": sorted(terms),
+            "count": len(items),
+            "items": items,
+        }
+
+    def _merge_recent(
+        self, selected: list[tuple[float, Event]], events: list[Event]
+    ) -> list[tuple[float, Event]]:
+        """指代查询补足最近对话：避免“刚才你说什么”这种无信息词查不到东西。
+
+        优先补叙事、行动和 NPC 台词；检定/系统行只在数量不足时兜底。
+        """
+        chosen_ids = {id(event) for _, event in selected}
+        merged = list(selected)
+        preferred_types = ("narrative.completed", "action.declared", "npc.response")
+        recent = [event for event in reversed(events) if _event_text(event)]
+        ordered = [event for event in recent if event.type in preferred_types] + [
+            event for event in recent if event.type not in preferred_types
+        ]
+        # 从最新往前补，最多补到 top_k，保证“刚才”能回看到最近一轮。
+        for event in ordered:
+            if len(merged) >= self.top_k:
+                break
+            if id(event) in chosen_ids:
+                continue
+            merged.append((0.0, event))
+            chosen_ids.add(id(event))
+        return merged
+
+    def _fit_items(self, hits: list[tuple[float, Event]]) -> list[dict[str, Any]]:
+        """按字符预算裁剪，再按时间顺序输出，方便模型理解先后关系。"""
+        items: list[dict[str, Any]] = []
+        used = 0
+        for score, event in hits:
+            text = _event_text(event)
+            if len(text) > 220:
+                text = text[:220] + "…"
+            if items and used + len(text) > self.char_budget:
+                continue
+            items.append(
+                {
+                    "seq": event.seq,
+                    "type": event.type,
+                    "role": _event_role(event),
+                    "text": text,
+                    "score": round(score, 2),
+                }
+            )
+            used += len(text)
+        items.sort(key=lambda item: item["seq"])
+        return items
+
+    def _empty(self, query: str, scope: str, is_reference: bool) -> dict[str, Any]:
+        return {
+            "query": query,
+            "scope": scope,
+            "is_reference": is_reference,
+            "terms": [],
+            "count": 0,
+            "items": [],
+        }
