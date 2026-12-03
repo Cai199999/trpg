@@ -445,10 +445,10 @@ class GameRepository:
         ]
 
     def update_state(self, session: Session, room: Room, state: dict) -> None:
-        room.state_json = dict(state)
+        room.state_json = copy.deepcopy(state)
 
     def update_scene(self, session: Session, scene: Scene, scene_json: dict) -> None:
-        scene.scene_json = dict(scene_json)
+        scene.scene_json = copy.deepcopy(scene_json)
         scene.version += 1
 
     def update_character(
@@ -456,9 +456,9 @@ class GameRepository:
     ) -> None:
         # 快照开局后冻结；实时状态写 state_json。旧数据没有 state_json 时回退快照。
         if room_character.state_json is not None:
-            room_character.state_json = dict(sheet)
+            room_character.state_json = copy.deepcopy(sheet)
         else:
-            room_character.snapshot_json = dict(sheet)
+            room_character.snapshot_json = copy.deepcopy(sheet)
 
     def build_view(
         self,

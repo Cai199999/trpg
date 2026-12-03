@@ -87,6 +87,7 @@
                   autocomplete="off"
                 />
               </div>
+              <div id="room-tag-filter" class="tag-catalog room-tag-filter"></div>
               <div id="room-list" class="room-list"></div>
             </section>
           </main>
@@ -137,7 +138,6 @@
           <div class="waiting-character">
             <span id="waiting-character-name" class="muted"></span>
             <select id="waiting-character-select" class="room-search"></select>
-            <button id="use-character-btn" class="ghost">使用此角色</button>
             <button id="room-create-character-btn" class="ghost">创建角色</button>
           </div>
           <div class="waiting-actions">
@@ -293,7 +293,7 @@
           <button class="drawer-close" data-drawer="match-modal">×</button>
         </header>
         <p class="muted">选择你想要的标签，系统会优先匹配同标签的等待房间。</p>
-        <div id="match-tags" class="chips"></div>
+        <div id="match-tags" class="tag-catalog"></div>
         <div class="modal-actions">
           <button id="cancel-match" class="ghost">取消</button>
           <button id="start-match" class="primary">开始匹配</button>
@@ -328,6 +328,11 @@
         </header>
         <div class="character-layout">
           <section class="character-form-pane">
+            <div id="character-avatar" class="avatar-upload" title="点击上传头像">
+              <img id="character-avatar-img" alt="角色头像" />
+              <span class="avatar-plus">+</span>
+              <input id="character-avatar-file" type="file" accept="image/*" hidden />
+            </div>
             <div id="character-form"></div>
             <div class="modal-actions">
               <button id="character-save" class="primary">保存角色</button>

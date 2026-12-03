@@ -115,6 +115,16 @@ class RoomService:
                 spec.content_pack_id, spec.content_pack_version
             )
             self._check_pack_compatible(pack, spec.ruleset_id, version)
+            sheet, character_id = self._resolve_character(
+                session,
+                user,
+                profile,
+                spec.character,
+                pack,
+                ruleset,
+                version,
+                requested_ruleset_id=spec.ruleset_id,
+            )
             if spec.module_id:
                 module = self._module(pack, spec.module_id)
                 story_source = "preset"
@@ -129,6 +139,7 @@ class RoomService:
                     difficulty=spec.difficulty,
                     duration_min=spec.time_target_min or 30,
                     title=spec.title,
+                    character=sheet,
                 )
                 module = ModuleData(
                     id=generated["id"],
@@ -153,16 +164,6 @@ class RoomService:
                     },
                 )
                 story_source = "generated"
-            sheet, character_id = self._resolve_character(
-                session,
-                user,
-                profile,
-                spec.character,
-                pack,
-                ruleset,
-                version,
-                requested_ruleset_id=spec.ruleset_id,
-            )
 
             run_report = ruleset.validate_run_sheet(module.data, pack=pack)
             if not run_report.ok:

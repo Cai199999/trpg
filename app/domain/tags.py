@@ -30,6 +30,14 @@ TAG_CATALOG: dict[str, list[dict[str, str]]] = {
         {"id": "train", "label": "列车", "prompt": "封闭车厢与旅途谜案"},
         {"id": "campus", "label": "校园", "prompt": "青春、社团与隐藏规则"},
         {"id": "court", "label": "宫廷", "prompt": "权谋、礼仪与暗流"},
+        {"id": "occult", "label": "神秘学", "prompt": "仪式、符号与禁忌知识"},
+        {"id": "cult", "label": "邪教", "prompt": "秘密教团与献祭"},
+        {"id": "asylum", "label": "疗养院", "prompt": "封闭机构与失控记录"},
+        {"id": "ancient_relic", "label": "远古遗物", "prompt": "不该被唤醒的旧物"},
+        {"id": "dreamlands", "label": "梦境", "prompt": "梦与现实的边界"},
+        {"id": "1920s", "label": "1920 年代", "prompt": "爵士时代、旧宅与调查员"},
+        {"id": "dungeon", "label": "地城", "prompt": "地下遗迹、陷阱与怪物"},
+        {"id": "myth", "label": "神话", "prompt": "古老神系与英雄传说"},
     ],
     "style": [
         {"id": "dark", "label": "黑暗", "prompt": "压抑、代价与灰色选择"},
@@ -60,6 +68,72 @@ TAG_LOOKUP: dict[str, dict[str, str]] = {
     for tag in tags
 }
 
+# 每种模式只展示贴合该规则书气质的标签；其余题材放到自定义。
+_TAGS_BY_MODE: dict[str, dict[str, list[str]]] = {
+    "coc": {
+        "element": [
+            "cosmic_horror",
+            "mystery",
+            "occult",
+            "cult",
+            "asylum",
+            "ancient_relic",
+            "dreamlands",
+            "1920s",
+            "sea",
+            "snow",
+            "castle",
+        ],
+        "style": ["dark", "slow", "character_driven", "epic"],
+        "mechanic": [
+            "investigation",
+            "sanity",
+            "horror",
+            "social",
+            "puzzle",
+            "chase",
+            "survival",
+        ],
+    },
+    "dnd": {
+        "element": [
+            "fantasy",
+            "dungeon",
+            "castle",
+            "wasteland",
+            "ocean",
+            "snow",
+            "court",
+            "myth",
+        ],
+        "style": ["epic", "light", "fast", "sandbox", "character_driven"],
+        "mechanic": [
+            "combat",
+            "investigation",
+            "social",
+            "stealth",
+            "survival",
+            "puzzle",
+            "chase",
+        ],
+    },
+    "custom": {
+        "element": [tag["id"] for tag in TAG_CATALOG["element"]],
+        "style": [tag["id"] for tag in TAG_CATALOG["style"]],
+        "mechanic": [tag["id"] for tag in TAG_CATALOG["mechanic"]],
+    },
+}
+
+
+def catalog_for_mode(mode: str) -> dict[str, list[dict[str, str]]]:
+    allowed = _TAGS_BY_MODE.get(mode, _TAGS_BY_MODE["custom"])
+    return {
+        category: [
+            tag for tag in TAG_CATALOG[category] if tag["id"] in allowed[category]
+        ]
+        for category in TAG_CATALOG
+    }
+
 
 def tag_labels(tags: list[str]) -> list[str]:
     return [TAG_LOOKUP.get(tag, {"label": tag})["label"] for tag in tags]
@@ -73,9 +147,9 @@ def tags_by_category(tags: list[str], category: str) -> list[dict[str, str]]:
     ]
 
 
-def catalog_payload() -> dict[str, Any]:
+def catalog_payload(mode: str = "custom") -> dict[str, Any]:
     return {
-        "catalog": TAG_CATALOG,
+        "catalog": catalog_for_mode(mode),
         "categories": [
             {"id": "element", "label": "元素"},
             {"id": "style", "label": "风格"},

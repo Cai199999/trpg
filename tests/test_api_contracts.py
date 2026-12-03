@@ -126,6 +126,9 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="import-character-btn"' in html
     assert 'id="room-create-character-btn"' in html
     assert 'id="waiting-character-select"' in html
+    assert 'id="room-tag-filter"' in html
+    assert 'id="character-avatar"' in html
+    assert 'id="character-avatar-file"' in html
     assert 'id="lobby-graveyard-card"' in html
     assert 'id="back-lobby-btn"' in html
     assert 'id="waiting-panel"' in html

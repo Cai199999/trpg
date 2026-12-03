@@ -46,11 +46,17 @@ def test_generator_builds_valid_tagged_run_sheet() -> None:
         tags=["urban_legend", "investigation", "dark"],
         difficulty="standard",
         duration_min=45,
+        character={
+            "name": "艾琳",
+            "background": {"personal_description": "追查钟楼失踪案的记者"},
+        },
         seed=7,
     )
 
     assert "都市怪谈" in generated["premise"]
     assert "调查" in generated["premise"]
+    assert "艾琳" in generated["premise"]
+    assert "追查钟楼失踪案" in generated["premise"]
     assert len(generated["key_nodes"]) == 3
     assert generated["mock_script"]["stages"]
     assert generated["tags"] == ["urban_legend", "investigation", "dark"]

@@ -124,7 +124,7 @@ class LobbyService:
                         "graveyard": bool(config["graveyard"]),
                     },
                     "official_presets": official_presets,
-                    "tag_catalog": catalog_payload(),
+                    "tag_catalog": catalog_payload(profile.slot),
                     "content_pack": {
                         "id": pack.id,
                         "version": pack.version,

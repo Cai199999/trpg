@@ -265,14 +265,16 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
   - 当前规则、默认角色卡、按规则生成的分段表单；
   - CoC：属性/技能/背景；DnD：种族/职业/等级/属性/技能熟练；自定义：基础属性/技能/背景。
 - `POST /me/characters` 校验并保存角色卡，同时写入 `character_revision`。
+- `POST /me/characters/import` 校验导入角色的规则集版本后保存。
+- 角色卡支持 `avatar`（前端上传为图片 data URL；未上传时使用模式预设头像）。
 - `POST /me/characters/chat` 是角色 Agent 的多轮入口：
   - 客户端提交完整 `messages` 与当前 `draft`；
   - 服务端不保存会话状态（A2A 风格）；
   - 返回 `reply`、`sheet`、`ready`；
   - Mock 下确定性引导；配置 DeepSeek 后走真实模型。
 - 入口：
-  - 大厅“我的角色”抽屉；
-  - 创建房间弹窗中的“新建角色”。
+  - 大厅“我的角色”抽屉：创建角色、导入角色；
+  - 房间等待区：选择/创建角色；创建房间弹窗不再新建角色。
 
 ### 6.4 个人中心
 
@@ -315,7 +317,22 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
 
 仍待补：标签搜索索引、跨规则集标签过滤、元素标签专属 Agent、房间号加入 UI。
 
-### 6.6 P0：多人房间与事件可见性（已实现）
+### 6.6 GM 叙事约束与 LLM 降级（已实现）
+
+- 生成式故事会把角色姓名与背景写入 premise/opening 与 NPC 知识，作为 GM 的故事锚点。
+- Agent system prompt 明确要求：
+  - 结合角色背景、动机与已发生事实；
+  - 不替玩家做决定；
+  - 不主动揭示秘密、结局或节点真相，只通过线索、NPC 反应与环境引导。
+- 写入玩家频道前经过 `NarrationGuard`：
+  - 命中 NPC 秘密原文 → 替换为“……”并写 `narration.flagged`（仅 DM 可见）；
+  - 命中节点 ID → 替换为“某处”并标记。
+- LLM 调用失败（网络/配额/解析）不再 500：
+  - 降级为房间开场或占位叙事；
+  - 写 `llm.fallback`（DM 可见）事件。
+- LLM 调用已移出数据库事务，避免 DeepSeek 慢请求锁住 SQLite 与 WebSocket 轮询。
+
+### 6.7 P0：多人房间与事件可见性（已实现）
 
 - 房间状态机：`lobby → playing → paused/ended/cancelled`；`voting/starting/wrapping/closed` 预留。
 - 多人加入：

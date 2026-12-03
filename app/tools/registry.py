@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Any
 
@@ -233,7 +234,7 @@ class ToolRegistry:
     def _handle_move_token(self, ctx: GameContext, args: dict) -> dict:
         token_id = str(args.get("token_id", "player"))
         to = str(args.get("to", ""))
-        scene_json = dict(ctx.scene.scene_json)
+        scene_json = copy.deepcopy(ctx.scene.scene_json)
         token = next(
             (item for item in scene_json.get("tokens", []) if item["id"] == token_id),
             None,

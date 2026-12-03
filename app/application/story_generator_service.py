@@ -22,6 +22,7 @@ class StoryGeneratorService:
         difficulty: str,
         duration_min: int,
         title: str | None = None,
+        character: dict[str, Any] | None = None,
         seed: int | None = None,
     ) -> dict[str, Any]:
         seed = seed if seed is not None else secrets.randbelow(1_000_000)
@@ -42,11 +43,32 @@ class StoryGeneratorService:
         mechanic_prompt = mechanics[0].get("prompt", mechanic_label)
 
         story_title = title or f"{element_label}·{mechanic_label}"
+        character_name = ""
+        character_background = ""
+        if character:
+            character_name = str(character.get("name", "") or "")
+            background = character.get("background")
+            if isinstance(background, dict):
+                character_background = str(
+                    background.get("personal_description")
+                    or background.get("ideology")
+                    or ""
+                )
+            elif isinstance(background, str):
+                character_background = background
+            character_background = character_background or str(
+                character.get("story", "") or ""
+            )
+
         premise = (
             f"一场{element_label}风格的故事：{element_prompt}。"
             f"核心玩法围绕{mechanic_label}展开（{mechanic_prompt}），"
             f"整体基调{style_label}。"
         )
+        if character_name:
+            premise += f" 本局故事与角色「{character_name}」的过去有关。"
+        if character_background:
+            premise += f" 角色背景：{character_background[:120]}"
         opening = (
             f"{premise} 你站在故事的入口，周围的一切都在暗示这里发生过什么。"
             "你下一步做什么？"
@@ -173,6 +195,12 @@ class StoryGeneratorService:
                     "knowledge": [
                         f"这件事和{element_label}有关。",
                         f"想推进就必须面对{mechanic_label}。",
+                        (
+                            f"知情者似乎认识「{character_name}」，"
+                            "知道一些与角色过去有关的隐情。"
+                            if character_name
+                            else "知情者知道一些与调查者过去有关的隐情。"
+                        ),
                     ],
                     "secret": f"知情者隐瞒了{element_label}最关键的一部分。",
                     "reply": f"知情者低声说：别急着下结论。{element_label}的线索不会自己说话。",

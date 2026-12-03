@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.application.context_service import ContextService
 from app.application.memory_service import MemoryService
+from app.application.narration_guard import NarrationGuard
 from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
 from app.domain.content import ContentPack
@@ -17,7 +18,7 @@ from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import Room, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
-from app.infrastructure.llm.base import LLMClient
+from app.infrastructure.llm.base import LLMClient, LLMResult
 from app.rulesets.custom_d100.common import active_sheet
 from app.rulesets.factory import default_registry
 from app.tools.registry import GameContext, ToolRegistry
@@ -49,6 +50,7 @@ class GameService:
             self.repo, retrieval_service=self.retrieval_service
         )
         self.memory_service = memory_service or MemoryService(self.repo)
+        self.narration_guard = NarrationGuard()
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
 
@@ -65,64 +67,103 @@ class GameService:
             return self._build_view(session, room, profile_id=profile_id)
 
     def start(self, session_id: int, profile_id: int | None = None) -> SessionView:
+        fallback = "你们下一步做什么？"
+        # 短事务：只做状态切换与事件，LLM 调用不占数据库锁。
         with db_session() as session:
             room = self._require_room(session, session_id)
             if room.status == "ended":
                 raise GameError("ROOM_ENDED", "这局已经结束", 409)
             if room.status == "playing":
                 return self._build_view(session, room, profile_id=profile_id)
-            if room.status in {"lobby", "voting", "starting"}:
-                self._require_host(room, profile_id)
-                members = self.repo.list_members(session, room.id)
-                if len(members) < room.min_players:
-                    raise GameError(
-                        "MIN_PLAYERS",
-                        f"至少需要 {room.min_players} 人才能开局",
-                        409,
-                    )
-                if any(not member.ready for member in members):
-                    raise GameError(
-                        "READY_REQUIRED",
-                        "还有玩家未准备",
-                        409,
-                    )
-                assert_transition(room.status, "playing")
-                actor = self._select_member(session, room, profile_id)
-                actor_character = self._member_character(session, room, actor)
-                room.status = "playing"
-                room.started_at = utcnow()
+            if room.status not in {"lobby", "voting", "starting"}:
+                raise GameError(
+                    "ROOM_STATE_INVALID",
+                    f"房间当前状态为 {room.status}，不能开局",
+                    409,
+                )
+            self._require_host(room, profile_id)
+            members = self.repo.list_members(session, room.id)
+            if len(members) < room.min_players:
+                raise GameError(
+                    "MIN_PLAYERS",
+                    f"至少需要 {room.min_players} 人才能开局",
+                    409,
+                )
+            if any(not member.ready for member in members):
+                raise GameError(
+                    "READY_REQUIRED",
+                    "还有玩家未准备",
+                    409,
+                )
+            assert_transition(room.status, "playing")
+            actor = self._select_member(session, room, profile_id)
+            actor_character = self._member_character(session, room, actor)
+            room.status = "playing"
+            room.started_at = utcnow()
+            self.repo.append_event(
+                session,
+                room,
+                "session.started",
+                "table",
+                "table",
+                "system",
+                None,
+                {"title": room.title},
+            )
+            ruleset, pack = self._resolve_room_ruleset(session, room)
+            fallback = (room.run_sheet_json or {}).get("opening") or fallback
+            start_context = self.context_service.build(
+                session,
+                room,
+                "start",
+                "",
+                ruleset=ruleset,
+                pack=pack,
+                phase="start",
+                actor_character=actor_character,
+            )
+
+        result, llm_error = self._safe_respond(start_context, fallback)
+
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            guard = self.narration_guard.inspect(
+                result.narration or fallback, room.run_sheet_json
+            )
+            self.repo.append_event(
+                session,
+                room,
+                "narrative.completed",
+                "table",
+                "table",
+                "ai",
+                None,
+                {
+                    "text": guard.text.strip() or fallback,
+                    "flagged": guard.issues,
+                },
+            )
+            if guard.issues:
                 self.repo.append_event(
                     session,
                     room,
-                    "session.started",
-                    "table",
-                    "table",
+                    "narration.flagged",
+                    "dm",
+                    "dm",
                     "system",
                     None,
-                    {"title": room.title},
+                    {"phase": "start", "issues": guard.issues},
                 )
-                ruleset, pack = self._resolve_room_ruleset(session, room)
-                result = self.llm.respond(
-                    self.context_service.build(
-                        session,
-                        room,
-                        "start",
-                        "",
-                        ruleset=ruleset,
-                        pack=pack,
-                        phase="start",
-                        actor_character=actor_character,
-                    )
-                )
+            if llm_error:
                 self.repo.append_event(
                     session,
                     room,
-                    "narrative.completed",
-                    "table",
-                    "table",
-                    "ai",
+                    "llm.fallback",
+                    "system",
+                    "dm",
+                    "system",
                     None,
-                    {"text": result.narration},
+                    {"phase": "start", "reason": llm_error},
                 )
             return self._build_view(session, room, profile_id=profile_id)
 
@@ -132,6 +173,8 @@ class GameService:
         text = text.strip()
         if not text:
             raise GameError("EMPTY_ACTION", "行动不能为空", 422)
+
+        # 1) 短事务：写行动事件并组装规划上下文。
         with db_session() as session:
             room = self._require_room(session, session_id)
             if room.status != "playing":
@@ -162,20 +205,27 @@ class GameService:
                 },
             )
             ruleset, pack = self._resolve_room_ruleset(session, room)
-
-            # 第一阶段：只规划工具，不写叙事。
-            plan = self.llm.respond(
-                self.context_service.build(
-                    session,
-                    room,
-                    "action",
-                    text,
-                    ruleset=ruleset,
-                    pack=pack,
-                    phase="plan",
-                    actor_character=actor_character,
-                )
+            plan_context = self.context_service.build(
+                session,
+                room,
+                "action",
+                text,
+                ruleset=ruleset,
+                pack=pack,
+                phase="plan",
+                actor_character=actor_character,
             )
+
+        # 2) LLM 规划工具，不占数据库事务。
+        plan, plan_error = self._safe_respond(plan_context, "")
+
+        # 3) 短事务：执行工具并落事件。
+        tool_results: list[dict] = []
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            member = self._select_member(session, room, profile_id)
+            actor_character = self._member_character(session, room, member)
+            ruleset, pack = self._resolve_room_ruleset(session, room)
             ctx = self._tool_context(
                 session,
                 room,
@@ -184,7 +234,6 @@ class GameService:
                 pack,
                 actor_character,
             )
-            tool_results: list[dict] = []
             for call in plan.tool_calls:
                 tool = str(call.get("tool", ""))
                 args = call.get("args", {}) or {}
@@ -211,8 +260,14 @@ class GameService:
                         },
                     )
 
-            # 第二阶段：把检定四态与工具结果交给 AI，再生成叙事。
-            check_state, check_detail = self._extract_check_state(tool_results)
+        check_state, check_detail = self._extract_check_state(tool_results)
+
+        # 4) 短事务：组装叙事上下文。
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            member = self._select_member(session, room, profile_id)
+            actor_character = self._member_character(session, room, member)
+            ruleset, pack = self._resolve_room_ruleset(session, room)
             narrate_context = self.context_service.build(
                 session,
                 room,
@@ -227,8 +282,16 @@ class GameService:
             narrate_context["check_state"] = check_state
             narrate_context["check_detail"] = check_detail
             narrate_context["planned_stage_id"] = plan.meta.get("stage_id")
-            narration = self.llm.respond(narrate_context)
 
+        # 5) LLM 叙事，不占数据库事务。
+        narration, narrate_error = self._safe_respond(narrate_context, "……")
+
+        # 6) 短事务：写叙事、时钟与记忆摘要。
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            guard = self.narration_guard.inspect(
+                narration.narration.strip() or "……", room.run_sheet_json
+            )
             state = dict(room.state_json or {})
             state["clock_min"] = int(state.get("clock_min", 0)) + 1
             self.repo.update_state(session, room, state)
@@ -241,11 +304,38 @@ class GameService:
                 "ai",
                 None,
                 {
-                    "text": narration.narration.strip() or "……",
+                    "text": guard.text.strip() or "……",
                     "check_state": check_state,
                     "check_detail": check_detail,
+                    "flagged": guard.issues,
                 },
             )
+            if guard.issues:
+                self.repo.append_event(
+                    session,
+                    room,
+                    "narration.flagged",
+                    "dm",
+                    "dm",
+                    "system",
+                    None,
+                    {"phase": "action", "issues": guard.issues},
+                )
+            if plan_error or narrate_error:
+                self.repo.append_event(
+                    session,
+                    room,
+                    "llm.fallback",
+                    "system",
+                    "dm",
+                    "system",
+                    None,
+                    {
+                        "phase": "action",
+                        "plan_error": plan_error,
+                        "narrate_error": narrate_error,
+                    },
+                )
             self.memory_service.maybe_summarize(session, room)
             return self._build_view(session, room, profile_id=profile_id)
 
@@ -340,6 +430,22 @@ class GameService:
         if room is None:
             raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
         return room
+
+    def _safe_respond(
+        self, context: dict, fallback: str
+    ) -> tuple[LLMResult, str | None]:
+        """LLM 失败时降级为占位叙事，避免接口 500。"""
+        try:
+            return self.llm.respond(context), None
+        except Exception as exc:  # 网络/配额/解析错误都不应打断房间
+            return (
+                LLMResult(
+                    narration=fallback,
+                    tool_calls=[],
+                    meta={"fallback": True},
+                ),
+                str(exc),
+            )
 
     def _extract_check_state(self, tool_results: list[dict]) -> tuple[str | None, str]:
         """从工具结果中提取检定四态；多检定取最坏状态作为叙事基调。"""

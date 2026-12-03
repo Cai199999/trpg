@@ -426,4 +426,5 @@ class CharacterService:
             "content_pack_version": character.content_pack_version,
             "status": character.status,
             "version": character.version,
+            "avatar": (character.sheet_json or {}).get("avatar"),
         }

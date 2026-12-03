@@ -55,6 +55,21 @@ def test_three_lobbies_have_distinct_style_tags_and_panel(
     assert "element" in coc["tag_catalog"]["catalog"]
     assert "mechanic" in coc["tag_catalog"]["catalog"]
 
+    coc_tags = {
+        tag["id"] for tags in coc["tag_catalog"]["catalog"].values() for tag in tags
+    }
+    dnd_tags = {
+        tag["id"] for tags in dnd["tag_catalog"]["catalog"].values() for tag in tags
+    }
+    custom_tags = {
+        tag["id"] for tags in custom["tag_catalog"]["catalog"].values() for tag in tags
+    }
+    assert "cosmic_horror" in coc_tags
+    assert "fantasy" not in coc_tags
+    assert "fantasy" in dnd_tags
+    assert "cosmic_horror" not in dnd_tags
+    assert "cyberpunk" in custom_tags
+
 
 def test_lobby_lists_only_same_ruleset_rooms(client: TestClient) -> None:
     profiles = _profiles(client)

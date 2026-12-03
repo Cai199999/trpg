@@ -9,6 +9,7 @@ const state = {
   selectedPresetId: null,
   matchTags: new Set(),
   createTags: new Set(),
+  roomTagFilter: new Set(),
   roomCharacters: [],
   characterData: null,
   characterSheet: null,
@@ -26,6 +27,7 @@ const MODE_META = {
   coc: {
     title: "CoC",
     image: "/static/images/coc.svg",
+    avatar: "/static/images/coc.svg",
     alt: "月下的钟楼与宇宙恐怖",
     description:
       "宇宙恐怖调查员：d100 检定、理智损失与不可名状的低语。今晚，盐沼镇多出了第十三声钟。",
@@ -33,6 +35,7 @@ const MODE_META = {
   dnd: {
     title: "DnD",
     image: "/static/images/dnd.svg",
+    avatar: "/static/images/dnd.svg",
     alt: "石拱门、长剑与二十面骰",
     description:
       "d20 奇幻冒险：属性检定、豁免、AC 与法术位。灰石祭坛下，有人念着你的名字。",
@@ -40,6 +43,7 @@ const MODE_META = {
   custom: {
     title: "自定义",
     image: "/static/images/custom.svg",
+    avatar: "/static/images/custom.svg",
     alt: "暴风雨中的灯塔",
     description:
       "自研 d100：暴风雨、灯塔与旧谜团。旧版与新版规则并存，房间会锁定开局版本。",
@@ -89,6 +93,7 @@ const el = {
   quickMatch: document.getElementById("quick-match-btn"),
   createRoom: document.getElementById("create-room-btn"),
   roomSearch: document.getElementById("room-search"),
+  roomTagFilter: document.getElementById("room-tag-filter"),
   roomList: document.getElementById("room-list"),
   createRoomModal: document.getElementById("create-room-modal"),
   roomStorySource: document.getElementById("room-story-source"),
@@ -117,6 +122,9 @@ const el = {
   accountProfiles: document.getElementById("account-profiles"),
   characterCreateView: document.getElementById("character-create-view"),
   characterModeLabel: document.getElementById("character-mode-label"),
+  characterAvatar: document.getElementById("character-avatar"),
+  characterAvatarImg: document.getElementById("character-avatar-img"),
+  characterAvatarFile: document.getElementById("character-avatar-file"),
   characterForm: document.getElementById("character-form"),
   characterSave: document.getElementById("character-save"),
   agentMessages: document.getElementById("agent-messages"),
@@ -135,7 +143,6 @@ const el = {
   waitingMembers: document.getElementById("waiting-members"),
   waitingCharacterName: document.getElementById("waiting-character-name"),
   waitingCharacterSelect: document.getElementById("waiting-character-select"),
-  useCharacterBtn: document.getElementById("use-character-btn"),
   roomCreateCharacter: document.getElementById("room-create-character-btn"),
   readyBtn: document.getElementById("ready-btn"),
   startRoomBtn: document.getElementById("start-room-btn"),
@@ -318,6 +325,8 @@ function renderLobby(data) {
   el.matchStatus.textContent = `${lobby.ruleset.name} ${lobby.ruleset.version}`;
   el.lobbySide.hidden = !lobby.features.graveyard;
   el.lobbyView.classList.toggle("no-side", !lobby.features.graveyard);
+  state.roomTagFilter = new Set();
+  renderRoomTagFilter(lobby.tag_catalog);
 
   if (lobby.features.graveyard) {
     el.lobbyGraveyardCard.hidden = false;
@@ -329,14 +338,41 @@ function renderLobby(data) {
   renderRooms(lobby.rooms || []);
 }
 
+function renderRoomTagFilter(payload) {
+  el.roomTagFilter.replaceChildren();
+  const catalog = payload?.catalog || {};
+  const tags = [
+    ...(catalog.element || []),
+    ...(catalog.style || []),
+    ...(catalog.mechanic || []),
+  ];
+  for (const tag of tags) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip tag-chip";
+    chip.textContent = tag.label;
+    chip.addEventListener("click", () => {
+      if (state.roomTagFilter.has(tag.id)) state.roomTagFilter.delete(tag.id);
+      else state.roomTagFilter.add(tag.id);
+      chip.classList.toggle("selected", state.roomTagFilter.has(tag.id));
+      renderRooms(state.lobbyData?.lobby?.rooms || []);
+    });
+    el.roomTagFilter.appendChild(chip);
+  }
+}
+
 function renderRooms(rooms) {
   const query = state.roomFilter.trim().toLowerCase();
-  const filtered = rooms.filter(
-    (room) =>
+  const tagFilter = state.roomTagFilter;
+  const filtered = rooms.filter((room) => {
+    const matchesQuery =
       !query ||
       room.code.toLowerCase().includes(query) ||
-      room.title.toLowerCase().includes(query)
-  );
+      room.title.toLowerCase().includes(query);
+    const roomTags = room.tags || [];
+    const matchesTags = [...tagFilter].every((tag) => roomTags.includes(tag));
+    return matchesQuery && matchesTags;
+  });
   el.roomList.replaceChildren();
   if (!filtered.length) {
     const empty = document.createElement("p");
@@ -508,6 +544,8 @@ function useWaitingCharacter() {
   });
 }
 
+
+
 async function toggleReady() {
   if (!state.sessionId) return;
   const member = (state.session?.members || []).find(
@@ -590,14 +628,14 @@ async function openCreateRoom() {
   el.roomDifficulty.value = "standard";
   el.roomDmMode.value = "ai";
   state.createTags = new Set();
-  renderTagCatalog(lobby.tag_catalog, state.createTags);
+  renderTagCatalog(el.createTags, lobby.tag_catalog, state.createTags);
   await loadRoomCharacters();
   renderCharacterSelect(lobby);
   openDrawer(el.createRoomModal);
 }
 
-function renderTagCatalog(payload, selectedSet) {
-  el.createTags.replaceChildren();
+function renderTagCatalog(container, payload, selectedSet) {
+  container.replaceChildren();
   const catalog = payload?.catalog || {};
   const categories = payload?.categories || [
     { id: "element", label: "元素" },
@@ -624,7 +662,7 @@ function renderTagCatalog(payload, selectedSet) {
       chips.appendChild(chip);
     }
     group.append(title, chips);
-    el.createTags.appendChild(group);
+    container.appendChild(group);
   }
 }
 
@@ -680,7 +718,7 @@ function openMatchModal() {
     return;
   }
   state.matchTags = new Set();
-  renderTagChips(el.matchTags, lobby.tags || [], state.matchTags);
+  renderTagCatalog(el.matchTags, lobby.tag_catalog, state.matchTags);
   openDrawer(el.matchModal);
 }
 
@@ -1293,6 +1331,7 @@ async function openCharacterCreate(returnToRoom = false) {
     state.agentSheet = null;
     el.characterModeLabel.textContent = `${data.ruleset.name} ${data.ruleset.version}`;
     renderCharacterForm();
+    renderCharacterAvatar();
     renderAgentMessages();
     el.agentApply.hidden = true;
     if (returnToRoom) closeDrawer(el.createRoomModal);
@@ -1300,6 +1339,33 @@ async function openCharacterCreate(returnToRoom = false) {
   } catch (error) {
     showError(error.message);
   }
+}
+
+function renderCharacterAvatar() {
+  const mode = state.characterData?.mode;
+  const fallback =
+    MODE_META[mode]?.avatar || MODE_META.custom.avatar;
+  el.characterAvatarImg.src =
+    state.characterSheet?.avatar || fallback;
+}
+
+function pickAvatar() {
+  el.characterAvatarFile.click();
+}
+
+function handleAvatarFile() {
+  const file = el.characterAvatarFile.files?.[0];
+  if (!file || !state.characterSheet) return;
+  if (file.size > 1_500_000) {
+    showError("头像不能超过 1.5MB");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    state.characterSheet.avatar = String(reader.result || "");
+    renderCharacterAvatar();
+  };
+  reader.readAsDataURL(file);
 }
 
 function renderCharacterForm() {
@@ -1484,7 +1550,7 @@ el.confirmCreateRoom.addEventListener("click", createRoomFromModal);
 el.roomCreateCharacter.addEventListener("click", () =>
   openCharacterCreate(true)
 );
-el.useCharacterBtn.addEventListener("click", useWaitingCharacter);
+el.waitingCharacterSelect.addEventListener("change", useWaitingCharacter);
 el.createCharacterBtn.addEventListener("click", () =>
   openCharacterCreate(false)
 );
@@ -1513,6 +1579,8 @@ el.charactersBtn.addEventListener("click", async () => {
   await loadCharactersDrawer();
 });
 el.characterSave.addEventListener("click", saveCharacter);
+el.characterAvatar.addEventListener("click", pickAvatar);
+el.characterAvatarFile.addEventListener("change", handleAvatarFile);
 el.agentApply.addEventListener("click", applyAgentSheet);
 el.agentForm.addEventListener("submit", (event) => {
   event.preventDefault();
