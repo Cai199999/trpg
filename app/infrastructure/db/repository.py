@@ -408,23 +408,33 @@ class GameRepository:
             if token.get("visible", True)
         ]
         # 旧扁平字段只做兼容展示；新前端应使用 character_panel。
-        # 不同规则系统的资源位置不同：v1 在顶层，CoC 在 derived。
+        # 不同规则系统的资源位置不同：v1 在顶层，CoC 在 derived，DnD 在 derived。
         derived = sheet.get("derived") or {}
+        background = sheet.get("background")
+        if isinstance(background, dict):
+            story = (
+                sheet.get("story")
+                or background.get("personal_description", "")
+                or background.get("ideology", "")
+            )
+        else:
+            story = sheet.get("story") or background or ""
+        attributes = (
+            sheet.get("attributes")
+            or sheet.get("characteristics")
+            or sheet.get("abilities")
+            or {}
+        )
         character = CharacterView(
             name=sheet.get("name", "调查员"),
             hp=int(sheet.get("hp", derived.get("hp", 0))),
             max_hp=int(sheet.get("max_hp", derived.get("max_hp", 0))),
             sanity=int(sheet.get("sanity", derived.get("san", 0))),
             max_sanity=int(sheet.get("max_sanity", derived.get("max_san", 0))),
-            attributes=dict(
-                sheet.get("attributes") or sheet.get("characteristics") or {}
-            ),
+            attributes=dict(attributes),
             skills=dict(sheet.get("skills", {})),
-            inventory=list(sheet.get("inventory", [])),
-            story=str(
-                sheet.get("story")
-                or (sheet.get("background") or {}).get("personal_description", "")
-            ),
+            inventory=list(sheet.get("inventory") or sheet.get("equipment") or []),
+            story=str(story),
         )
         state = dict(room.state_json or {})
         return SessionView(

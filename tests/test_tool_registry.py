@@ -1,6 +1,8 @@
 from typing import Any
 
 from app.application.game_service import GameService
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
 from app.infrastructure.db.session import db_session
 
 
@@ -60,6 +62,40 @@ def test_update_character_writes_live_state_and_event() -> None:
     changed = [event for event in events if event["type"] == "state.changed"]
     assert changed[-1]["payload"]["before"] == 12
     assert changed[-1]["payload"]["after"] == 7
+
+
+def test_dnd_condition_and_rest_tools() -> None:
+    profile = next(
+        profile
+        for profile in ProfileService().ensure_profiles()
+        if profile["slot"] == "dnd"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="dnd5e_srd",
+            content_pack_id="core_dnd5e_srd",
+            module_id="the_grey_stone_oath",
+            character={"source": "pregen", "id": "ranger"},
+        )
+    )
+    service = GameService()
+
+    added = _run_tool(
+        service, room_id, "dnd_condition", {"condition": "prone", "add": True}
+    )
+    assert added["ok"] is True
+    with db_session() as db:
+        room_character = service.repo.get_room_character(db, room_id)
+        assert room_character is not None
+        assert "prone" in room_character.state_json["conditions"]
+
+    rested = _run_tool(service, room_id, "dnd_rest", {"rest_type": "long_rest"})
+    assert rested["ok"] is True
+    with db_session() as db:
+        room_character = service.repo.get_room_character(db, room_id)
+        assert room_character is not None
+        assert room_character.state_json["derived"]["hp"] == 24
 
 
 def test_check_event_carries_ruleset_pin() -> None:

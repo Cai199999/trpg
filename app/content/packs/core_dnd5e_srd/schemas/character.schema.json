@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "D&D 5e SRD Character",
+  "type": "object",
+  "required": ["name", "abilities", "level"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "race": { "type": "string" },
+    "class": { "type": "string" },
+    "level": { "type": "integer", "minimum": 1, "maximum": 20 },
+    "abilities": {
+      "type": "object",
+      "required": ["str", "dex", "con", "int", "wis", "cha"],
+      "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 30 }
+    },
+    "derived": { "type": "object" },
+    "saves": { "type": "object" },
+    "skills": { "type": "object" },
+    "attacks": { "type": "array" },
+    "spells": { "type": "object" },
+    "slots": { "type": "object" },
+    "conditions": { "type": "array" },
+    "equipment": { "type": "array" }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "id": "fighter",
+  "name": "布鲁诺·铁砧",
+  "sheet": {
+    "name": "布鲁诺·铁砧",
+    "race": "矮人",
+    "class": "战士",
+    "level": 3,
+    "background": "士兵",
+    "alignment": "守序善良",
+    "abilities": {
+      "str": 16,
+      "dex": 12,
+      "con": 16,
+      "int": 10,
+      "wis": 12,
+      "cha": 8
+    },
+    "derived": {
+      "ac": 18,
+      "initiative": 1,
+      "speed": 25,
+      "hp": 28,
+      "max_hp": 28,
+      "temp_hp": 0,
+      "hit_dice": "3d10",
+      "death_saves": { "successes": 0, "failures": 0 }
+    },
+    "saves": {
+      "str": true,
+      "dex": false,
+      "con": true,
+      "int": false,
+      "wis": false,
+      "cha": false
+    },
+    "skills": {
+      "athletics": "proficient",
+      "intimidation": "proficient",
+      "perception": "proficient",
+      "persuasion": "none",
+      "investigation": "none",
+      "survival": "none"
+    },
+    "attacks": [
+      {
+        "name": "battleaxe",
+        "ability": "str",
+        "proficient": true,
+        "damage": "1d8+3",
+        "damage_type": "slashing"
+      },
+      {
+        "name": "shortsword",
+        "ability": "str",
+        "proficient": true,
+        "damage": "1d6+3",
+        "damage_type": "piercing"
+      }
+    ],
+    "spells": {},
+    "slots": {},
+    "features": ["战斗风格：防御", "动作如潮"],
+    "conditions": [],
+    "equipment": ["战斧", "短剑", "链甲", "盾牌"],
+    "currency": { "gp": 12 }
+  }
+}

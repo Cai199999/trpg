@@ -90,12 +90,27 @@ class ToolRegistry:
 
     def _handle_check(self, ctx: GameContext, args: dict) -> dict:
         extra = dict(args.get("extra") or {})
-        for key in ("success_loss", "failure_loss", "opponent_target", "damage"):
+        for key in (
+            "success_loss",
+            "failure_loss",
+            "opponent_target",
+            "damage",
+            "ac",
+            "slot_level",
+            "ability",
+        ):
             if key in args:
                 extra.setdefault(key, args[key])
         request = CheckRequest(
             kind=str(args.get("kind", "skill")),
-            target_key=str(args.get("skill") or args.get("target_key") or ""),
+            target_key=str(
+                args.get("skill")
+                or args.get("target_key")
+                or args.get("attack")
+                or args.get("spell")
+                or args.get("ability")
+                or ""
+            ),
             difficulty=str(args.get("difficulty", "regular")),
             dc=int(args["dc"]) if args.get("dc") is not None else None,
             advantage=str(args.get("advantage", "normal")),
@@ -196,6 +211,66 @@ class ToolRegistry:
                 for effect in result.applied
             ]
         }
+
+    def _handle_condition(self, ctx: GameContext, args: dict) -> dict:
+        condition = str(args.get("condition", "")).strip()
+        if not condition:
+            raise ValueError("缺少状态名")
+        add = bool(args.get("add", True))
+        sheet = active_sheet(ctx.room_character)
+        conditions = list(sheet.get("conditions") or [])
+        before = list(conditions)
+        if add and condition not in conditions:
+            conditions.append(condition)
+        elif not add and condition in conditions:
+            conditions.remove(condition)
+        sheet["conditions"] = conditions
+        self.repo.update_character(ctx.session, ctx.room_character, sheet)
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "state.changed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {
+                "field": "conditions",
+                "before": before,
+                "after": conditions,
+                "reason": "tool",
+            },
+        )
+        return {"conditions": conditions}
+
+    def _handle_rest(self, ctx: GameContext, args: dict) -> dict:
+        rest_type = str(args.get("rest_type", "long_rest"))
+        if rest_type not in {"short_rest", "long_rest"}:
+            raise ValueError(f"不支持的休息类型：{rest_type}")
+        sheet = active_sheet(ctx.room_character)
+        result = ctx.ruleset.apply_effects(
+            sheet, [Effect(kind=rest_type, target="rest", value=0)]
+        )
+        if result.rejected:
+            raise ValueError(result.rejected[0].get("reason", "休息失败"))
+        self.repo.update_character(ctx.session, ctx.room_character, result.actor)
+        for effect in result.applied:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "state.changed",
+                "table",
+                "table",
+                "ai",
+                None,
+                {
+                    "field": "rest",
+                    "before": effect.meta.get("before", 0),
+                    "after": effect.meta.get("after", 0),
+                    "reason": rest_type,
+                },
+            )
+        return {"rest_type": rest_type}
 
     def _handle_move_token(self, ctx: GameContext, args: dict) -> dict:
         token_id = str(args.get("token_id", "player"))

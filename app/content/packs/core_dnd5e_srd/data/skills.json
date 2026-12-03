@@ -1,0 +1,14 @@
+{
+  "skills": [
+    { "id": "athletics", "label": "运动", "ability": "str" },
+    { "id": "acrobatics", "label": "体操", "ability": "dex" },
+    { "id": "stealth", "label": "隐匿", "ability": "dex" },
+    { "id": "investigation", "label": "调查", "ability": "int" },
+    { "id": "arcana", "label": "奥秘", "ability": "int" },
+    { "id": "insight", "label": "洞悉", "ability": "wis" },
+    { "id": "perception", "label": "察觉", "ability": "wis" },
+    { "id": "survival", "label": "生存", "ability": "wis" },
+    { "id": "persuasion", "label": "说服", "ability": "cha" },
+    { "id": "intimidation", "label": "威吓", "ability": "cha" }
+  ]
+}

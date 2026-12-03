@@ -1,0 +1,74 @@
+{
+  "id": "ranger",
+  "name": "凯拉·晨风",
+  "sheet": {
+    "name": "凯拉·晨风",
+    "race": "半精灵",
+    "class": "游侠",
+    "level": 3,
+    "background": "边境哨兵",
+    "alignment": "中立善良",
+    "abilities": {
+      "str": 12,
+      "dex": 16,
+      "con": 14,
+      "int": 10,
+      "wis": 13,
+      "cha": 11
+    },
+    "derived": {
+      "ac": 15,
+      "initiative": 3,
+      "speed": 30,
+      "hp": 24,
+      "max_hp": 24,
+      "temp_hp": 0,
+      "hit_dice": "3d10",
+      "death_saves": { "successes": 0, "failures": 0 }
+    },
+    "saves": {
+      "str": true,
+      "dex": true,
+      "con": false,
+      "int": false,
+      "wis": false,
+      "cha": false
+    },
+    "skills": {
+      "perception": "proficient",
+      "stealth": "proficient",
+      "survival": "proficient",
+      "investigation": "proficient",
+      "persuasion": "proficient",
+      "insight": "proficient",
+      "athletics": "proficient"
+    },
+    "attacks": [
+      {
+        "name": "shortsword",
+        "ability": "dex",
+        "proficient": true,
+        "damage": "1d6+3",
+        "damage_type": "piercing"
+      },
+      {
+        "name": "longbow",
+        "ability": "dex",
+        "proficient": true,
+        "damage": "1d8+3",
+        "damage_type": "piercing"
+      }
+    ],
+    "spells": {
+      "ability": "wis",
+      "cantrips": ["guidance"],
+      "known": ["cure_wounds", "hunter's_mark"],
+      "prepared": ["cure_wounds"]
+    },
+    "slots": { "1": { "max": 3, "used": 0 } },
+    "features": ["宿敌：兽人", "自然探索者"],
+    "conditions": [],
+    "equipment": ["短剑", "长弓", "皮甲", "箭袋"],
+    "currency": { "gp": 15 }
+  }
+}

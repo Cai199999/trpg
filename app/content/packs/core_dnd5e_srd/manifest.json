@@ -1,0 +1,63 @@
+{
+  "manifest_version": "1.0",
+  "id": "core_dnd5e_srd",
+  "version": "1.0.0",
+  "kind": "sample",
+  "title": "灰石誓约",
+  "description": "D&D 5e SRD 5.1 的 30 分钟原创入门模组，含社交、调查与战斗。",
+  "ruleset": {
+    "id": "dnd5e_srd",
+    "supported_versions": ["5.1"],
+    "character_schemas": {
+      "5.1": "1.0"
+    }
+  },
+  "license": {
+    "spdx": "CC-BY-4.0",
+    "name": "Creative Commons Attribution 4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "This work includes material taken from the System Reference Document 5.1 by Wizards of the Coast LLC, available under CC BY 4.0.",
+    "notice_file": "NOTICE.md"
+  },
+  "requires_engine": ">=1.0,<2.0",
+  "modules": [
+    {
+      "id": "the_grey_stone_oath",
+      "path": "modules/the_grey_stone_oath.json",
+      "schema_version": "1.0",
+      "title": "灰石誓约",
+      "duration_min": 30,
+      "players": { "min": 1, "recommended": 1, "max": 4 },
+      "content_rating": "teen",
+      "mock_script": "mock/the_grey_stone_oath.json"
+    }
+  ],
+  "character_schema": { "path": "schemas/character.schema.json" },
+  "run_sheet_schema": { "path": "schemas/run_sheet.schema.json" },
+  "pregens": [
+    {
+      "id": "ranger",
+      "path": "pregens/ranger.json",
+      "module_ids": ["the_grey_stone_oath"]
+    },
+    {
+      "id": "fighter",
+      "path": "pregens/fighter.json",
+      "module_ids": ["the_grey_stone_oath"]
+    }
+  ],
+  "tools": {
+    "allow": [
+      "roll_dice",
+      "dnd_check",
+      "dnd_save",
+      "dnd_attack",
+      "dnd_damage",
+      "dnd_cast_spell",
+      "dnd_condition",
+      "dnd_rest",
+      "move_token",
+      "resolve_node"
+    ]
+  }
+}

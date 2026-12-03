@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0",
+  "id": "the_grey_stone_oath",
+  "title": "灰石誓约",
+  "genre": "fantasy",
+  "tone": "低沉、克制",
+  "content_rating": "teen",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "dnd5e_srd",
+    "version": "5.1",
+    "character_schema_version": "1.0"
+  },
+  "duration": {
+    "target_min": 30,
+    "hard_max_min": 45,
+    "acts": [
+      { "id": "act1", "budget_min": 8 },
+      { "id": "act2", "budget_min": 10 },
+      { "id": "act3", "budget_min": 12 }
+    ]
+  },
+  "players": { "min": 1, "recommended": 1, "max": 4 },
+  "premise": "石桥村的矿坑停工三天了。村长说矿工们听见灰石祭坛下面有人在念他们的名字。",
+  "opening": "石桥村的雨下了一整夜。村长玛拉在村口拦住你：矿坑停工三天了，矿工们说听见祭坛下面有人念他们的名字。她盯着你，等你回答。你下一步做什么？",
+  "npcs": [
+    {
+      "id": "elder_mara",
+      "name": "村长玛拉",
+      "role": "石桥村村长",
+      "knowledge": [
+        "矿坑三天前停工",
+        "灰石祭坛是村子最早的石造建筑",
+        "矿工哈罗德最后一个下坑"
+      ],
+      "secret": "她的家族负责看守祭坛下的封印",
+      "reply": "玛拉压低声音：矿坑三天前就停了。灰石祭坛比村子还老，矿工哈罗德是最后一个下坑的人。你们最好赶在天黑前回来。"
+    },
+    {
+      "id": "miner_harold",
+      "name": "矿工哈罗德",
+      "role": "最后下坑的矿工",
+      "knowledge": [
+        "坑道深处有一扇刻着灰石纹路的门",
+        "他听见有人在门后念名字",
+        "祭坛的台阶上有新鲜的血"
+      ],
+      "secret": "他拿走了一块灰石，正在被誓约追索",
+      "reply": "哈罗德的手一直在抖：坑道深处有扇刻着灰石纹路的门。我听见门后有人念我的名字。台阶上有血，不是我的。"
+    }
+  ],
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "村口的盘问",
+      "scene_id": "village",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "persuasion", "gte": 12 },
+            { "skill": "insight", "gte": 12 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_02",
+          "kind": "clue",
+          "bridge": "村长指向旧矿坑",
+          "condition": "kn_01_resolved"
+        }
+      ],
+      "guidance": {
+        "story": "村长知道得比她说的多。",
+        "standard": "说服或洞察她，问出矿坑的位置。",
+        "hardcore": "逼得太紧会让村民闭口。"
+      }
+    },
+    {
+      "id": "kn_02",
+      "title": "旧矿坑的痕迹",
+      "scene_id": "mine_entrance",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "investigation", "gte": 13 },
+            { "skill": "perception", "gte": 13 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "矿坑深处通向灰石祭坛",
+          "condition": "kn_02_resolved"
+        }
+      ],
+      "guidance": {
+        "story": "矿坑入口有拖拽的痕迹。",
+        "standard": "调查痕迹或察觉异常。",
+        "hardcore": "停留太久会引来守誓者。"
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "灰石祭坛",
+      "scene_id": "altar",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "athletics", "gte": 13 },
+            { "skill": "arcana", "gte": 13 }
+          ]
+        }
+      ],
+      "links": [],
+      "guidance": {
+        "story": "祭坛下有什么东西在呼吸。",
+        "standard": "击败守誓者，打断誓约。",
+        "hardcore": "失败会被誓约记住名字。"
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "村长提到矿工哈罗德是最后一个下坑的人。",
+      "node_id": "kn_01"
+    },
+    {
+      "id": "clue_02",
+      "text": "坑道深处有一扇刻着灰石纹路的门。",
+      "node_id": "kn_02"
+    },
+    {
+      "id": "clue_03",
+      "text": "祭坛台阶上有新鲜的血，灰石纹路在缓慢发光。",
+      "node_id": "kn_03"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_oath_broken",
+      "condition": "kn_03_resolved",
+      "summary": "你打断灰石誓约，矿坑里的低语停了。",
+      "epilogue": "天亮时，哈罗德把灰石放回了祭坛。"
+    },
+    {
+      "id": "ending_oath_kept",
+      "condition": "kn_03_failed",
+      "summary": "誓约记住了你的名字。",
+      "epilogue": "石桥村再也没有人见过你。"
+    }
+  ],
+  "scene": {
+    "id": "stonebridge",
+    "name": "石桥村",
+    "map_mode": "zone",
+    "zones": [
+      { "id": "village", "name": "村口", "kind": "town", "visible": true },
+      { "id": "mine_entrance", "name": "旧矿坑", "kind": "event", "visible": false },
+      { "id": "altar", "name": "灰石祭坛", "kind": "event", "visible": false },
+      { "id": "shrine", "name": "封印石室", "kind": "event", "visible": false }
+    ],
+    "tokens": [
+      { "id": "player", "name": "你", "position": "village", "visible": true },
+      { "id": "elder_mara", "name": "村长玛拉", "position": "village", "visible": true }
+    ]
+  }
+}
