@@ -24,35 +24,30 @@
     </div>
 
     <div id="app" class="app">
-      <header class="topbar">
-        <div>
-          <strong id="room-title">trpg-agent</strong>
-          <span id="room-meta" class="muted">选择档案后进入大厅</span>
-        </div>
-        <div class="top-actions">
-          <span id="clock" class="pill">--:--</span>
-          <button id="back-lobby-btn" class="ghost" hidden>返回大厅</button>
-        </div>
-      </header>
+      <!-- ==================== 大厅 ==================== -->
+      <section id="lobby-view" class="view lobby-view" hidden>
+        <header class="topbar lobby-topbar">
+          <div>
+            <strong>trpg-agent</strong>
+            <span id="lobby-mode-label" class="muted">大厅</span>
+          </div>
+          <div class="top-actions">
+            <button id="friends-btn" class="icon-btn" title="好友" aria-label="好友">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
+              </svg>
+            </button>
+            <button id="characters-btn" class="icon-btn" title="我的角色" aria-label="我的角色">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+                <path d="M8 9h8M8 13h8M8 17h5" />
+              </svg>
+            </button>
+            <button id="lobby-switch-mode" class="ghost">切换模式</button>
+          </div>
+        </header>
 
-      <section id="players" class="players">
-        <div class="player">
-          <div class="avatar ai">AI</div>
-          <div><strong>AI GM</strong><div class="muted">主持人</div></div>
-        </div>
-        <div class="player">
-          <div class="avatar">你</div>
-          <div><strong id="player-name">测试玩家</strong><div class="muted">在线 · 文字</div></div>
-        </div>
-        <div class="player muted" id="ruleset-hint">一个账号下三条独立档案</div>
-      </section>
-
-      <section class="lobby-bar">
-        <span id="lobby-mode" class="muted">当前模式：未选择</span>
-        <button id="lobby-switch-mode" class="ghost">切换模式</button>
-      </section>
-
-      <section id="lobby" class="lobby" hidden>
         <div class="lobby-hero">
           <img id="lobby-bg" alt="" />
           <div class="lobby-hero-body">
@@ -62,63 +57,135 @@
           </div>
         </div>
 
-        <div class="lobby-grid">
-          <section class="lobby-card lobby-start-card">
-            <h3>开始一局</h3>
-            <p id="lobby-module" class="lobby-module"></p>
-            <p id="lobby-meta" class="muted"></p>
-            <button id="start-btn" class="primary">开始一局</button>
-          </section>
+        <div class="lobby-layout">
+          <main class="lobby-main">
+            <section class="lobby-card match-card">
+              <div class="card-head">
+                <h3>开始匹配</h3>
+                <span id="match-status" class="muted"></span>
+              </div>
+              <p class="muted">直接匹配一局 30 分钟短局，或创建自己的房间。</p>
+              <div class="match-actions">
+                <button id="quick-match-btn" class="primary">快速匹配</button>
+                <button id="create-room-btn" class="ghost">创建房间</button>
+              </div>
+            </section>
 
-          <section class="lobby-card">
-            <h3>角色预览</h3>
-            <div id="lobby-character" class="character lobby-character"></div>
-          </section>
+            <section class="lobby-card official-card">
+              <div class="card-head">
+                <span class="badge">官方预设</span>
+                <span id="official-meta" class="muted"></span>
+              </div>
+              <h3 id="official-title"></h3>
+              <p id="official-premise"></p>
+              <button id="start-btn" class="primary">用官方预设开局</button>
+            </section>
 
-          <section class="lobby-card">
-            <h3>我的角色</h3>
-            <div id="lobby-roster" class="lobby-roster"></div>
-          </section>
+            <section class="lobby-card rooms-card">
+              <div class="card-head">
+                <h3>开放房间</h3>
+                <input
+                  id="room-search"
+                  class="room-search"
+                  placeholder="搜索房间号 / 标题"
+                  autocomplete="off"
+                />
+              </div>
+              <div id="room-list" class="room-list"></div>
+            </section>
+          </main>
 
-          <section class="lobby-card">
-            <h3>好友</h3>
-            <p class="muted">好友功能与档案无关，三条大厅共用；后续版本开放。</p>
-          </section>
-
-          <section id="lobby-graveyard-card" class="lobby-card" hidden>
-            <h3>墓地</h3>
-            <div id="lobby-graveyard" class="lobby-roster"></div>
-          </section>
+          <aside class="lobby-side">
+            <section class="lobby-card">
+              <h3>角色预览</h3>
+              <div id="lobby-character" class="character lobby-character"></div>
+            </section>
+            <section id="lobby-graveyard-card" class="lobby-card" hidden>
+              <h3>墓地</h3>
+              <div id="lobby-graveyard" class="lobby-roster"></div>
+            </section>
+          </aside>
         </div>
       </section>
 
-      <main id="game-main" class="main" hidden>
-        <section class="chat-panel">
-          <div id="messages" class="messages">
-            <div class="empty">点“开始一局”，AI 会给出背景和当前局面。</div>
+      <!-- ==================== 对局房间 ==================== -->
+      <section id="game-view" class="view game-view" hidden>
+        <header class="topbar">
+          <div>
+            <strong id="room-title">对局</strong>
+            <span id="room-meta" class="muted"></span>
           </div>
-          <form id="composer" class="composer">
-            <input
-              id="action-input"
-              autocomplete="off"
-              placeholder="描述你的行动，或向 NPC 提问…"
-              disabled
-            />
-            <button id="send-btn" class="primary" disabled>发送</button>
-          </form>
-          <div id="error" class="error" hidden></div>
+          <div class="top-actions">
+            <span id="clock" class="pill">--:--</span>
+            <button id="back-lobby-btn" class="ghost">返回大厅</button>
+          </div>
+        </header>
+
+        <section id="players" class="players">
+          <div class="player">
+            <div class="avatar ai">AI</div>
+            <div><strong>AI GM</strong><div class="muted">主持人</div></div>
+          </div>
+          <div class="player">
+            <div class="avatar">你</div>
+            <div><strong id="player-name">测试玩家</strong><div class="muted">在线 · 文字</div></div>
+          </div>
+          <div class="player muted" id="ruleset-hint">房间内玩家</div>
         </section>
 
-        <aside class="side-panel">
-          <div id="character" class="character">
-            <p class="muted">角色面板由当前规则引擎生成。</p>
-          </div>
-          <h3>地图</h3>
-          <div id="map" class="map"></div>
-          <p id="license" class="license muted"></p>
-        </aside>
-      </main>
+        <main id="game-main" class="main">
+          <section class="chat-panel">
+            <div id="messages" class="messages">
+              <div class="empty">点“开始一局”，AI 会给出背景和当前局面。</div>
+            </div>
+            <form id="composer" class="composer">
+              <input
+                id="action-input"
+                autocomplete="off"
+                placeholder="描述你的行动，或向 NPC 提问…"
+                disabled
+              />
+              <button id="send-btn" class="primary" disabled>发送</button>
+            </form>
+            <div id="error" class="error" hidden></div>
+          </section>
+
+          <aside class="side-panel">
+            <div id="character" class="character">
+              <p class="muted">角色面板由当前规则引擎生成。</p>
+            </div>
+            <h3>地图</h3>
+            <div id="map" class="map"></div>
+            <p id="license" class="license muted"></p>
+          </aside>
+        </main>
+      </section>
     </div>
+
+    <!-- 右上角图标打开的抽屉 -->
+    <div id="friends-drawer" class="drawer" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3>好友</h3>
+          <button class="drawer-close" data-drawer="friends-drawer">×</button>
+        </header>
+        <p class="muted">好友功能与档案无关，三条大厅共用。</p>
+        <div class="drawer-empty">
+          还没有好友。好友搜索、申请与私聊将在后续版本接入。
+        </div>
+      </div>
+    </div>
+
+    <div id="characters-drawer" class="drawer" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3>我的角色</h3>
+          <button class="drawer-close" data-drawer="characters-drawer">×</button>
+        </header>
+        <div id="characters-list" class="lobby-roster"></div>
+      </div>
+    </div>
+
     <script src="/static/app.js"></script>
   </body>
 </html>

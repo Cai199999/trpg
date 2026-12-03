@@ -17,6 +17,7 @@ from app.domain.errors import GameError
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import Profile
 from app.infrastructure.db.repositories.catalog import CatalogRepository
+from app.infrastructure.db.repositories.lobby import LobbyRepository
 from app.infrastructure.db.repositories.profile import ProfileRepository
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
@@ -56,12 +57,14 @@ class LobbyService:
         repo: GameRepository | None = None,
         profile_repo: ProfileRepository | None = None,
         catalog_repo: CatalogRepository | None = None,
+        lobby_repo: LobbyRepository | None = None,
         ruleset_registry: RuleSetRegistry | None = None,
         content_loader: ContentPackLoader | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         self.profile_repo = profile_repo or ProfileRepository()
         self.catalog_repo = catalog_repo or CatalogRepository()
+        self.lobby_repo = lobby_repo or LobbyRepository()
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
 
@@ -112,6 +115,19 @@ class LobbyService:
                 if config["graveyard"]
                 else []
             )
+            rooms = self.lobby_repo.list_open_rooms(session, config["ruleset_id"])
+            for room in rooms:
+                room["mine"] = room["host_profile_id"] == profile.id
+            official_presets = [
+                {
+                    "id": item.id,
+                    "title": item.title,
+                    "premise": item.summary.get("premise", ""),
+                    "duration_min": item.duration_min,
+                    "players": item.players,
+                }
+                for item in pack.modules.values()
+            ]
 
             return {
                 "profile": self._profile_dict(profile),
@@ -125,6 +141,8 @@ class LobbyService:
                         "characters": True,
                         "graveyard": bool(config["graveyard"]),
                     },
+                    "official_presets": official_presets,
+                    "rooms": rooms,
                     "ruleset": {
                         "id": ruleset.descriptor.id,
                         "version": version,

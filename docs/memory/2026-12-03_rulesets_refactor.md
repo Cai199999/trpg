@@ -130,13 +130,16 @@ migrations/           0001_baseline → 0005_constraints_indexes
 
 ## 11. 三套独立大厅
 
-- 选择模式后先进入大厅，再点“开始一局”。
+- 大厅与对局拆成两个独立视图，不再嵌套对话。
 - CoC / DnD / 自定义各有背景、标签与规则专属角色面板。
+- 大厅包含：官方预设、快速匹配、创建房间、开放房间列表、房间号/标题搜索。
+- 右上角图标打开“好友”和“我的角色”抽屉，不再堆在页面底部。
+- AI GM 与玩家头像只在房间（对局视图）显示。
 - 好友与角色库能力三套大厅共用。
 - 仅 DnD 与自定义大厅显示墓地；CoC 不显示。
-- 新增 `GET /me/lobby?profile_id=` 与 `LobbyService`。
+- 新增 `GET /me/lobby?profile_id=`、`LobbyRepository` 与 `LobbyService`。
 - 大厅提供“切换模式”；游戏中提供“返回大厅”。
-- 全量 **93 passed**。
+- 全量 **94 passed**。
 
 ## 12. 下一步
 

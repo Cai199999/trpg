@@ -147,6 +147,79 @@ button.ghost { background: transparent; }
   border-bottom: 1px dashed #243040; padding: 4px 0;
 }
 
+/* ---- 独立大厅布局 ---- */
+.view[hidden] { display: none !important; }
+.lobby-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 12px; margin-top: 12px; align-items: start;
+}
+.lobby-main, .lobby-side {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0;
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 8px;
+}
+.card-head h3 { margin: 0; }
+.badge {
+  display: inline-block; padding: 2px 9px; border-radius: 99px;
+  font-size: 11px; color: #fde68a; background: #3a2d12;
+  border: 1px solid #6d5a2a;
+}
+.match-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.official-card h3 { margin: 6px 0 4px; font-size: 18px; }
+.official-card p { margin: 0 0 12px; color: var(--muted); }
+.room-search {
+  flex: 1; min-width: 120px; max-width: 220px;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; outline: none;
+}
+.room-search:focus { border-color: var(--accent); }
+.room-list { display: flex; flex-direction: column; gap: 6px; }
+.room-item {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; border-bottom: 1px dashed #243040; padding: 7px 0;
+}
+.room-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.room-info strong { font-size: 13px; }
+.room-info .muted { font-size: 11px; }
+
+.icon-btn {
+  width: 36px; height: 36px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; background: var(--panel-2);
+}
+.icon-btn svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---- 右上角抽屉 ---- */
+.drawer {
+  position: fixed; inset: 0; z-index: 90; display: flex;
+  justify-content: flex-end; background: rgba(3, 6, 10, .62);
+  backdrop-filter: blur(3px);
+}
+.drawer[hidden] { display: none; }
+.drawer-panel {
+  width: min(380px, 100%); height: 100%; overflow-y: auto;
+  background: var(--panel); border-left: 1px solid var(--line);
+  padding: 18px; box-shadow: -24px 0 60px rgba(0, 0, 0, .35);
+}
+.drawer-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.drawer-head h3 { margin: 0; }
+.drawer-close {
+  width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  font-size: 18px; line-height: 1;
+}
+.drawer-empty {
+  margin-top: 18px; padding: 18px; border: 1px dashed var(--line);
+  border-radius: 10px; color: var(--muted); font-size: 13px;
+}
+
 .chat-panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
   display: flex; flex-direction: column; min-height: 66vh;
@@ -216,6 +289,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .mode-card img { height: 100%; min-height: 110px; }
   .lobby-grid { grid-template-columns: 1fr; }
   .lobby-hero { min-height: 180px; }
+  .lobby-layout { grid-template-columns: 1fr; }
 }
 
 @media (hover: none) {

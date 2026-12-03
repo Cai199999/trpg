@@ -99,20 +99,29 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     html = client.get("/").text
     assert 'id="mode-overlay"' in html
     assert 'id="mode-grid"' in html
+    assert 'id="lobby-view"' in html
+    assert 'id="game-view"' in html
     assert 'id="lobby-switch-mode"' in html
-    assert 'id="lobby-mode"' in html
-    assert 'id="lobby"' in html
+    assert 'id="lobby-mode-label"' in html
+    assert 'id="friends-btn"' in html
+    assert 'id="characters-btn"' in html
+    assert 'id="room-list"' in html
     assert 'id="lobby-graveyard-card"' in html
     assert 'id="back-lobby-btn"' in html
     assert "今天想玩什么" in html
     assert 'id="character"' in html
+    # GM / 玩家头像只在对局视图里，不在大厅。
+    assert html.index('id="game-view"') < html.index('id="players"')
 
     script = client.get("/static/app.js").text
     assert "/api/v1/rooms" in script
+    assert "/api/v1/me/lobby" in script
     assert "MODE_META" in script
     assert "mode-card" in script
     assert "character_panel" in script
     assert "renderPanel" in script
+    assert "friendsDrawer" in script
+    assert "charactersDrawer" in script
 
     for name in ("coc", "dnd", "custom"):
         image = client.get(f"/static/images/{name}.svg")

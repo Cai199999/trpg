@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.application.room_service import RoomCreateSpec, RoomService
 from app.infrastructure.db.models import Character
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
@@ -44,6 +45,32 @@ def test_three_lobbies_have_distinct_style_tags_and_panel(
     assert coc["module"]["id"] == "the_thirteenth_bell"
     assert dnd["module"]["id"] == "the_grey_stone_oath"
     assert custom["module"]["id"] == "lighthouse_30"
+
+    assert coc["official_presets"][0]["id"] == "the_thirteenth_bell"
+    assert dnd["official_presets"][0]["id"] == "the_grey_stone_oath"
+    assert custom["official_presets"][0]["id"] == "lighthouse_30"
+    assert isinstance(coc["rooms"], list)
+
+
+def test_lobby_lists_only_same_ruleset_rooms(client: TestClient) -> None:
+    profiles = _profiles(client)
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profiles["dnd"]["id"],
+            ruleset_id="dnd5e_srd",
+            content_pack_id="core_dnd5e_srd",
+            module_id="the_grey_stone_oath",
+            character={"source": "pregen", "id": "ranger"},
+        )
+    )
+
+    dnd = _lobby(client, profiles["dnd"])["lobby"]
+    coc = _lobby(client, profiles["coc"])["lobby"]
+
+    dnd_room = next(room for room in dnd["rooms"] if room["id"] == room_id)
+    assert dnd_room["mine"] is True
+    assert dnd_room["member_count"] == 1
+    assert all(room["id"] != room_id for room in coc["rooms"])
 
 
 def test_graveyard_is_only_enabled_for_dnd_and_custom(
