@@ -1,0 +1,53 @@
+{
+  "manifest_version": "1.0",
+  "id": "custom_lighthouse",
+  "version": "1.0.0",
+  "kind": "sample",
+  "title": "灯塔最后一夜",
+  "description": "自定义 d100 的 30 分钟入门模组，支持旧版与新版规则并存。",
+  "ruleset": {
+    "id": "custom_d100",
+    "supported_versions": ["1.0", "2.0"],
+    "character_schemas": {
+      "1.0": "0.1",
+      "2.0": "2.0"
+    }
+  },
+  "license": {
+    "spdx": "LicenseRef-Original",
+    "name": "trpg-agent 原创内容",
+    "attribution": "trpg-agent 原创模组与规则适配，不含第三方受版权保护的规则书文本。",
+    "notice_file": "NOTICE.md"
+  },
+  "requires_engine": ">=1.0,<3.0",
+  "modules": [
+    {
+      "id": "lighthouse_30",
+      "path": "modules/lighthouse_30.json",
+      "schema_version": "1.0",
+      "title": "灯塔最后一夜",
+      "duration_min": 30,
+      "players": { "min": 1, "recommended": 1, "max": 4 },
+      "content_rating": "mature",
+      "mock_script": "mock/lighthouse_30.json"
+    }
+  ],
+  "character_schema": { "path": "schemas/character.schema.json" },
+  "run_sheet_schema": { "path": "schemas/run_sheet.schema.json" },
+  "pregens": [
+    {
+      "id": "reporter",
+      "path": "pregens/reporter.json",
+      "module_ids": ["lighthouse_30"]
+    }
+  ],
+  "tools": {
+    "allow": [
+      "roll_dice",
+      "check_skill",
+      "move_token",
+      "update_character",
+      "resolve_node"
+    ]
+  }
+}

@@ -1,0 +1,385 @@
+"""自定义 d100 v1：把重构前的 d100/灯塔行为封装成规则引擎。
+
+目标：
+- 现有 13 个测试与旧演示入口行为不变；
+- 判定、角色校验、面板、工具清单都通过协议暴露；
+- 不依赖数据库/Web/文件系统，便于单测。
+"""
+
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+from app.domain.rulesets.dice import DiceRng
+from app.domain.rulesets.models import (
+    CheckRequest,
+    CheckResult,
+    Effect,
+    EffectResult,
+    RuleSetDescriptor,
+    ValidationIssue,
+    ValidationReport,
+)
+from app.domain.rulesets.panels import FieldSpec, PanelSpec, SectionSpec
+from app.domain.rulesets.tools import ToolSpec
+from app.rulesets.custom_d100.common import clone_default_character
+
+DEFAULT_SKILL = "investigation"
+DEFAULT_DC = 50
+DEFAULT_SKILL_TARGET = 30
+
+V1_DESCRIPTOR = RuleSetDescriptor(
+    id="custom_d100",
+    name="自定义 d100（旧版）",
+    version="1.0",
+    engine_key="custom_d100_v1",
+    family="custom",
+    character_schema_version="0.1",
+    license_name="LicenseRef-Original",
+    attribution="trpg-agent 原创规则与内容。",
+    capabilities=("skills", "resources"),
+)
+
+
+class CustomD100V1:
+    descriptor = V1_DESCRIPTOR
+
+    # ---- 角色卡 ----
+
+    def character_schema(self) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "required": ["name", "hp", "max_hp", "sanity", "max_sanity"],
+            "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "hp": {"type": "integer", "minimum": 0},
+                "max_hp": {"type": "integer", "minimum": 1},
+                "sanity": {"type": "integer", "minimum": 0},
+                "max_sanity": {"type": "integer", "minimum": 1},
+                "attributes": {"type": "object"},
+                "skills": {"type": "object"},
+                "inventory": {"type": "array"},
+                "story": {"type": "string"},
+            },
+        }
+
+    def validate_character(
+        self,
+        sheet: dict[str, Any],
+        *,
+        pack: Any = None,
+        level_band: tuple[int, int] | None = None,
+    ) -> ValidationReport:
+        issues: list[ValidationIssue] = []
+        if not str(sheet.get("name", "")).strip():
+            issues.append(ValidationIssue("NAME_REQUIRED", "name", "角色名不能为空"))
+        for field in ("hp", "max_hp", "sanity", "max_sanity"):
+            value = sheet.get(field)
+            if not isinstance(value, int) or value < 0:
+                issues.append(
+                    ValidationIssue(
+                        "RESOURCE_INVALID", field, f"{field} 必须是非负整数"
+                    )
+                )
+        if isinstance(sheet.get("hp"), int) and isinstance(sheet.get("max_hp"), int):
+            if sheet["hp"] > sheet["max_hp"]:
+                issues.append(
+                    ValidationIssue("HP_OVERFLOW", "hp", "HP 不能超过最大 HP")
+                )
+        if isinstance(sheet.get("sanity"), int) and isinstance(
+            sheet.get("max_sanity"), int
+        ):
+            if sheet["sanity"] > sheet["max_sanity"]:
+                issues.append(
+                    ValidationIssue("SANITY_OVERFLOW", "sanity", "理智不能超过最大理智")
+                )
+        for field in ("attributes", "skills"):
+            if not isinstance(sheet.get(field, {}), dict):
+                issues.append(
+                    ValidationIssue("TYPE_INVALID", field, f"{field} 必须是对象")
+                )
+        if not isinstance(sheet.get("inventory", []), list):
+            issues.append(
+                ValidationIssue("TYPE_INVALID", "inventory", "inventory 必须是数组")
+            )
+        return ValidationReport(ok=not issues, issues=tuple(issues))
+
+    def initial_character(
+        self,
+        *,
+        pregen: dict[str, Any] | None = None,
+        options: dict[str, Any] | None = None,
+        pack: Any = None,
+    ) -> dict[str, Any]:
+        if pregen:
+            return dict(pregen)
+        return clone_default_character()
+
+    def validate_run_sheet(
+        self, run_sheet: dict[str, Any], *, pack: Any = None
+    ) -> ValidationReport:
+        issues: list[ValidationIssue] = []
+        if not run_sheet.get("id"):
+            issues.append(ValidationIssue("MODULE_ID_REQUIRED", "id", "模组缺少 id"))
+        nodes = run_sheet.get("key_nodes", [])
+        if not nodes:
+            issues.append(
+                ValidationIssue(
+                    "NODES_REQUIRED", "key_nodes", "模组至少需要一个关键节点"
+                )
+            )
+        node_ids = {node.get("id") for node in nodes if node.get("id")}
+        for node in nodes:
+            for link in node.get("links", []):
+                if link.get("to") and link["to"] not in node_ids:
+                    issues.append(
+                        ValidationIssue(
+                            "LINK_TARGET_MISSING",
+                            "key_nodes",
+                            f"节点 {node.get('id')} 指向不存在的节点 {link['to']}",
+                            "warning",
+                        )
+                    )
+        return ValidationReport(ok=not issues, issues=tuple(issues))
+
+    def initial_state(
+        self, run_sheet: dict[str, Any], *, party: Sequence[dict[str, Any]] = ()
+    ) -> dict[str, Any]:
+        nodes = run_sheet.get("key_nodes", [])
+        return {
+            "current_node_id": nodes[0]["id"] if nodes else None,
+            "resolved_nodes": [],
+            "clues": [],
+            "ending": None,
+            "clock_min": 0,
+            "turn_count": 0,
+        }
+
+    # ---- 判定与效果 ----
+
+    def resolve_check(
+        self, request: CheckRequest, actor: dict[str, Any], rng: DiceRng
+    ) -> CheckResult:
+        skill = request.target_key or DEFAULT_SKILL
+        target = int(actor.get("skills", {}).get(skill, DEFAULT_SKILL_TARGET))
+        dc = request.dc if request.dc is not None else DEFAULT_DC
+        roll = rng.d100()
+        success = roll <= target and roll <= dc
+        detail = (
+            f"{skill} 检定：掷出 {roll} ≤ {target}（DC {dc}），"
+            f"{'成功' if success else '失败'}"
+        )
+        return CheckResult(
+            success=success,
+            degree="success" if success else "failure",
+            rolls=(roll,),
+            total=roll,
+            target=target,
+            detail=detail,
+            payload={
+                "skill": skill,
+                "roll": roll,
+                "target": target,
+                "dc": dc,
+                "success": success,
+                "detail": detail,
+            },
+        )
+
+    def apply_effects(
+        self,
+        actor: dict[str, Any],
+        effects: Sequence[Effect],
+        ctx: Any = None,
+    ) -> EffectResult:
+        sheet = dict(actor)
+        applied: list[Effect] = []
+        rejected: list[dict[str, Any]] = []
+        for effect in effects:
+            if effect.kind not in {"delta", "set"}:
+                rejected.append({"effect": effect.kind, "reason": "不支持的效果类型"})
+                continue
+            field = effect.target
+            if field not in {"hp", "sanity"}:
+                rejected.append({"effect": field, "reason": "不支持的字段"})
+                continue
+            before = int(sheet.get(field, 0))
+            maximum = int(sheet.get(f"max_{field}", before))
+            if effect.kind == "delta":
+                after = before + int(effect.value or 0)
+            else:
+                after = int(effect.value or 0)
+            after = max(0, min(maximum, after))
+            sheet[field] = after
+            applied.append(
+                Effect(
+                    kind=effect.kind,
+                    target=field,
+                    value=after - before if effect.kind == "delta" else after,
+                    meta={"before": before, "after": after},
+                )
+            )
+        return EffectResult(
+            actor=sheet, applied=tuple(applied), rejected=tuple(rejected)
+        )
+
+    # ---- 面板与工具 ----
+
+    def build_panel(
+        self,
+        sheet: dict[str, Any],
+        *,
+        state: dict[str, Any],
+        viewer: str = "player",
+    ) -> PanelSpec:
+        vitals = (
+            FieldSpec(
+                id="hp",
+                label="HP",
+                kind="resource",
+                value=int(sheet.get("hp", 0)),
+                max_value=int(sheet.get("max_hp", 0)),
+            ),
+            FieldSpec(
+                id="sanity",
+                label="理智",
+                kind="resource",
+                value=int(sheet.get("sanity", 0)),
+                max_value=int(sheet.get("max_sanity", 0)),
+            ),
+        )
+        attributes = tuple(
+            FieldSpec(
+                id=str(key),
+                label=str(key).upper(),
+                kind="number",
+                value=int(value),
+            )
+            for key, value in (sheet.get("attributes") or {}).items()
+        )
+        skills = tuple(
+            {
+                "id": str(key),
+                "label": str(key),
+                "value": int(value),
+                "proficient": int(value) >= 50,
+            }
+            for key, value in (sheet.get("skills") or {}).items()
+        )
+        return PanelSpec(
+            template="custom_d100.v1",
+            title=f"{sheet.get('name', '调查员')} · HP "
+            f"{sheet.get('hp', 0)}/{sheet.get('max_hp', 0)}",
+            sections=(
+                SectionSpec(id="vitals", title="状态", fields=vitals),
+                SectionSpec(id="attributes", title="属性", fields=attributes),
+                SectionSpec(id="skills", title="技能", kind="table", rows=skills),
+                SectionSpec(
+                    id="story",
+                    title="故事",
+                    kind="text",
+                    fields=(
+                        FieldSpec(
+                            id="story",
+                            label="背景",
+                            kind="text",
+                            value=sheet.get("story", ""),
+                        ),
+                    ),
+                ),
+                SectionSpec(
+                    id="inventory",
+                    title="背包",
+                    kind="fields",
+                    fields=(
+                        FieldSpec(
+                            id="inventory",
+                            label="物品",
+                            kind="list",
+                            value=list(sheet.get("inventory") or []),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+    def tool_specs(self, *, pack: Any = None) -> Sequence[ToolSpec]:
+        return (
+            ToolSpec(
+                name="roll_dice",
+                description="掷骰，表达式如 1d100、2d6+3。",
+                parameters={
+                    "type": "object",
+                    "properties": {"expr": {"type": "string"}},
+                    "additionalProperties": True,
+                },
+                handler_key="roll_dice",
+            ),
+            ToolSpec(
+                name="check_skill",
+                description="d100 技能检定：掷出 ≤ 技能值且 ≤ DC 为成功。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "skill": {"type": "string"},
+                        "dc": {"type": "integer"},
+                        "target_key": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="check",
+            ),
+            ToolSpec(
+                name="move_token",
+                description="在地图区域之间移动 token，并揭示目标区域。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "token_id": {"type": "string"},
+                        "to": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="move_token",
+            ),
+            ToolSpec(
+                name="update_character",
+                description="修改角色资源，目前支持 hp / sanity。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "field": {"enum": ["hp", "sanity"]},
+                        "delta": {"type": "integer"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="effect",
+            ),
+            ToolSpec(
+                name="resolve_node",
+                description="标记关键节点已解决，并按链接推进或结束本局。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "node_id": {"type": "string"},
+                        "outcome": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="resolve_node",
+            ),
+        )
+
+    def prompt_fragment(
+        self,
+        *,
+        module: Any = None,
+        scene: dict[str, Any] | None = None,
+        state: dict[str, Any] | None = None,
+        mode: str = "",
+    ) -> str:
+        return (
+            "当前使用自定义 d100 规则：检定掷 1d100，掷出 ≤ 技能值且 ≤ DC 为成功。\n"
+            "角色资源为 HP 与理智；任何状态变化必须通过工具执行，不要自行修改数值。\n"
+            "关键节点由工具推进，叙事不能绕过节点状态。"
+        )

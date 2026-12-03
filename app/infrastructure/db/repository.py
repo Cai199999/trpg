@@ -1,3 +1,4 @@
+import copy
 import json
 import secrets
 import string
@@ -19,6 +20,7 @@ from app.domain.views import (
 from app.infrastructure.db.models import (
     Character,
     Event,
+    Profile,
     Room,
     RoomCharacter,
     RoomMember,
@@ -72,13 +74,29 @@ class GameRepository:
     def create_demo_session(self, session: Session) -> Room:
         run_sheet = load_run_sheet()
         user = self.get_or_create_demo_user(session)
+        profile = session.scalar(
+            select(Profile).where(Profile.user_id == user.id, Profile.slot == "custom")
+        )
+        ruleset = run_sheet["ruleset"]
+        ruleset_version = ruleset["version"]
+        character_schema = ruleset["character_schema_version"]
+        content_pack_id = "custom_lighthouse"
+        content_pack_version = "1.0.0"
+        module_id = run_sheet["id"]
+
+        sheet = copy.deepcopy(DEMO_CHARACTER)
         character = Character(
             owner_id=user.id,
-            ruleset_id=run_sheet["ruleset"]["id"],
-            schema_version=run_sheet["ruleset"]["character_schema_version"],
-            name=DEMO_CHARACTER["name"],
-            sheet_json=DEMO_CHARACTER,
+            profile_id=profile.id if profile else None,
+            ruleset_id=ruleset["id"],
+            ruleset_version=ruleset_version,
+            schema_version=character_schema,
+            content_pack_id=content_pack_id,
+            content_pack_version=content_pack_version,
+            name=sheet["name"],
+            sheet_json=sheet,
             status="active",
+            version=1,
         )
         session.add(character)
         session.flush()
@@ -95,7 +113,13 @@ class GameRepository:
             status="lobby",
             dm_mode=False,
             difficulty=run_sheet["difficulty"],
-            ruleset_id=run_sheet["ruleset"]["id"],
+            ruleset_id=ruleset["id"],
+            ruleset_version=ruleset_version,
+            character_schema_version=character_schema,
+            content_pack_id=content_pack_id,
+            content_pack_version=content_pack_version,
+            module_id=module_id,
+            host_profile_id=profile.id if profile else None,
             min_players=run_sheet["players"]["min"],
             recommended_players=run_sheet["players"]["recommended"],
             max_players=run_sheet["players"]["max"],
@@ -107,8 +131,10 @@ class GameRepository:
                 "clues": [],
                 "ending": None,
                 "clock_min": 0,
+                "turn_count": 0,
             },
             last_event_seq=0,
+            updated_at=utcnow(),
         )
         session.add(room)
         session.flush()
@@ -116,6 +142,7 @@ class GameRepository:
         member = RoomMember(
             room_id=room.id,
             user_id=user.id,
+            profile_id=profile.id if profile else None,
             role="host",
             is_ai=False,
             seat_no=1,
@@ -130,7 +157,14 @@ class GameRepository:
                 room_id=room.id,
                 member_id=member.id,
                 character_id=character.id,
-                snapshot_json=DEMO_CHARACTER,
+                ruleset_id=ruleset["id"],
+                ruleset_version=ruleset_version,
+                schema_version=character_schema,
+                content_pack_id=content_pack_id,
+                content_pack_version=content_pack_version,
+                snapshot_json=copy.deepcopy(sheet),
+                state_json=copy.deepcopy(sheet),
+                snapshot_locked_at=utcnow(),
                 approval_status="approved",
             )
         )
@@ -139,6 +173,7 @@ class GameRepository:
                 room_id=room.id,
                 name=run_sheet["scene"]["name"],
                 map_mode="zone",
+                external_id=run_sheet["scene"].get("id"),
                 scene_json=run_sheet["scene"],
                 version=1,
             )
@@ -200,6 +235,8 @@ class GameRepository:
             author_type=author_type,
             author_id=author_id,
             canon=canon,
+            ruleset_id=room.ruleset_id,
+            ruleset_version=room.ruleset_version,
             payload_json=payload,
         )
         session.add(event)
@@ -282,6 +319,8 @@ class GameRepository:
                 "visibility": event.visibility,
                 "author_type": event.author_type,
                 "canon": event.canon,
+                "ruleset_id": event.ruleset_id,
+                "ruleset_version": event.ruleset_version,
                 "payload": event.payload_json,
             }
             for event in events
@@ -325,13 +364,28 @@ class GameRepository:
     def update_character(
         self, session: Session, room_character: RoomCharacter, sheet: dict
     ) -> None:
-        room_character.snapshot_json = dict(sheet)
+        # 快照开局后冻结；实时状态写 state_json。旧数据没有 state_json 时回退快照。
+        if room_character.state_json is not None:
+            room_character.state_json = dict(sheet)
+        else:
+            room_character.snapshot_json = dict(sheet)
 
-    def build_view(self, session: Session, room: Room) -> SessionView:
+    def build_view(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        ruleset_info: dict[str, Any] | None = None,
+        module_info: dict[str, Any] | None = None,
+        character_panel: dict[str, Any] | None = None,
+    ) -> SessionView:
         room_character = self.get_room_character(session, room.id)
         scene = self.get_scene(session, room.id)
+        # 实时状态优先；旧数据没有 state_json 时回退冻结快照。
         sheet = (
-            room_character.snapshot_json if room_character else None
+            (room_character.state_json or room_character.snapshot_json)
+            if room_character
+            else None
         ) or DEMO_CHARACTER
         scene_json = (scene.scene_json if scene else None) or {}
         zones = [
@@ -377,4 +431,7 @@ class GameRepository:
             ended=room.status == "ended",
             ending=state.get("ending"),
             state=state,
+            ruleset=ruleset_info,
+            module=module_info,
+            character_panel=character_panel,
         )

@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.0",
+  "id": "lighthouse_30",
+  "title": "灯塔最后一夜",
+  "genre": "cosmic_horror",
+  "tone": "压抑、克制",
+  "content_rating": "mature",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "custom_d100",
+    "version": "1.0",
+    "character_schema_version": "0.1"
+  },
+  "duration": {
+    "target_min": 30,
+    "hard_max_min": 45,
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 5
+      },
+      {
+        "id": "act2",
+        "budget_min": 15
+      },
+      {
+        "id": "act3",
+        "budget_min": 10
+      }
+    ]
+  },
+  "players": {
+    "min": 1,
+    "recommended": 1,
+    "max": 4
+  },
+  "premise": "守塔人失踪后，你们被派去接管灯塔。暴风雨封岛，灯塔的光每 13 分钟熄灭一次。",
+  "opening": "暴风雨把灯塔的铁门拍得作响。你们刚踏进一层，灯就灭了。远处传来一声闷响，像有什么东西在地下室里敲。守塔人不在。你们下一步做什么？",
+  "npcs": [
+    {
+      "id": "keeper",
+      "name": "守塔人",
+      "role": "失踪的守塔人",
+      "knowledge": [
+        "三天前他说灯塔的灯芯该换了",
+        "仓库里有一把旧撬棍",
+        "地下室的门很久没打开"
+      ],
+      "secret": "他已经被海底的东西改变，不再是人类",
+      "reply": "守塔人？三天前他还说要换灯芯。仓库里有把旧撬棍，地下室的门很久没开了。别下去。"
+    }
+  ],
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "地下室铁门",
+      "scene_id": "basement",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "attr": "str",
+              "gte": 12
+            },
+            {
+              "skill": "athletics",
+              "gte": 50
+            },
+            {
+              "item": "crowbar"
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_02",
+          "kind": "clue",
+          "bridge": "铁门后找到守塔人的日志",
+          "condition": "kn_01_resolved"
+        }
+      ],
+      "guidance": {
+        "story": "仓库里有撬棍，或者用力量硬推。",
+        "standard": "铁门锈死了，需要力量或工具。",
+        "hardcore": "只有一次机会，失败会惊动下面的东西。"
+      }
+    },
+    {
+      "id": "kn_02",
+      "title": "守塔人的日志",
+      "scene_id": "basement",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "attr": "int",
+              "gte": 12
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "日志指向灯塔控制台",
+          "condition": "kn_02_resolved"
+        }
+      ],
+      "guidance": {
+        "story": "日志被水泡过，但关键页还能读。",
+        "standard": "需要调查或智力才能读懂。",
+        "hardcore": "读错一页就会错过真相。"
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "灯塔控制台",
+      "scene_id": "top",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "occult",
+              "gte": 40
+            },
+            {
+              "attr": "int",
+              "gte": 12
+            }
+          ]
+        }
+      ],
+      "links": [],
+      "guidance": {
+        "story": "控制台上有三个开关，日志里写了顺序。",
+        "standard": "需要神秘学或智力。",
+        "hardcore": "拨错顺序会让灯塔彻底熄灭。"
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "铁门后面的墙上有一道新鲜的抓痕。",
+      "node_id": "kn_01"
+    },
+    {
+      "id": "clue_02",
+      "text": "日志最后一页写着：灯不是用来照路的，是用来压住下面的东西。",
+      "node_id": "kn_02"
+    },
+    {
+      "id": "clue_03",
+      "text": "控制台的三个开关顺序是：红、白、黑。",
+      "node_id": "kn_03"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_keep_light",
+      "condition": "kn_03_resolved",
+      "summary": "你按日志的顺序点亮了灯塔，海底的敲击声停了。",
+      "epilogue": "天亮时，守塔人还是没有回来。"
+    }
+  ],
+  "scene": {
+    "id": "lighthouse",
+    "name": "灯塔",
+    "zones": [
+      {
+        "id": "entrance",
+        "name": "一层入口",
+        "kind": "town",
+        "visible": true
+      },
+      {
+        "id": "stairs",
+        "name": "楼梯",
+        "kind": "town",
+        "visible": true
+      },
+      {
+        "id": "basement",
+        "name": "地下室",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "top",
+        "name": "灯塔顶层",
+        "kind": "event",
+        "visible": false
+      }
+    ],
+    "tokens": [
+      {
+        "id": "player",
+        "name": "你",
+        "position": "entrance",
+        "visible": true
+      },
+      {
+        "id": "keeper",
+        "name": "守塔人",
+        "position": "basement",
+        "visible": false
+      }
+    ]
+  }
+}

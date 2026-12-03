@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Custom d100 v1 Character",
+  "type": "object",
+  "required": ["name", "hp", "max_hp", "sanity", "max_sanity"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "hp": { "type": "integer", "minimum": 0 },
+    "max_hp": { "type": "integer", "minimum": 1 },
+    "sanity": { "type": "integer", "minimum": 0 },
+    "max_sanity": { "type": "integer", "minimum": 1 },
+    "attributes": { "type": "object" },
+    "skills": { "type": "object" },
+    "inventory": { "type": "array" },
+    "story": { "type": "string" }
+  }
+}

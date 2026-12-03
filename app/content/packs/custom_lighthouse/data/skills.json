@@ -1,0 +1,8 @@
+{
+  "skills": [
+    { "id": "athletics", "label": "运动" },
+    { "id": "investigation", "label": "调查" },
+    { "id": "occult", "label": "神秘学" },
+    { "id": "listen", "label": "聆听" }
+  ]
+}

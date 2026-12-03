@@ -59,3 +59,7 @@ class SessionView:
     ended: bool
     ending: str | None
     state: dict[str, Any]
+    # 新字段带默认值，保证旧调用方与旧测试继续可用。
+    ruleset: dict[str, Any] | None = None
+    module: dict[str, Any] | None = None
+    character_panel: dict[str, Any] | None = None

@@ -1,12 +1,17 @@
+from dataclasses import asdict
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.application.retrieval_service import RetrievalService
 from app.config import settings
+from app.domain.content import ContentPack
+from app.domain.rulesets.base import RuleSet
 from app.domain.views import MessageView
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
+from app.rulesets.custom_d100.common import active_sheet
+from app.rulesets.custom_d100.v1 import CustomD100V1
 
 
 class ContextService:
@@ -28,8 +33,16 @@ class ContextService:
         self.retrieval_service = retrieval_service or RetrievalService(repo)
 
     def build(
-        self, session: Session, room: Room, mode: str, action: str
+        self,
+        session: Session,
+        room: Room,
+        mode: str,
+        action: str,
+        *,
+        ruleset: RuleSet | None = None,
+        pack: ContentPack | None = None,
     ) -> dict[str, Any]:
+        ruleset = ruleset or CustomD100V1()
         all_messages = self.repo.list_messages(session, room.id)
         recent = all_messages[-self.recent_limit :]
         messages, message_meta = self._fit_messages(recent)
@@ -84,6 +97,41 @@ class ContextService:
             "discovered_clues": discovered_clues,
         }
 
+        module_id = room.module_id or run_sheet.get("id")
+        module_data = (
+            pack.module(module_id)
+            if pack is not None and module_id in pack.modules
+            else None
+        )
+        module_info = {
+            "id": module_id,
+            "content_pack_id": room.content_pack_id,
+            "content_pack_version": room.content_pack_version,
+            "title": module_data.title if module_data else room.title,
+            # Mock 引擎按脚本工作；真实 LLM 不会使用该字段。
+            "mock_script": module_data.mock_script if module_data else None,
+        }
+        scene_json = scene.scene_json if scene else {}
+        ruleset_info = {
+            "id": ruleset.descriptor.id,
+            "version": room.ruleset_version or ruleset.descriptor.version,
+            "engine_key": ruleset.descriptor.engine_key,
+            "name": ruleset.descriptor.name,
+            "character_schema_version": ruleset.descriptor.character_schema_version,
+            "license": {
+                "name": ruleset.descriptor.license_name,
+                "url": ruleset.descriptor.license_url,
+                "attribution": ruleset.descriptor.attribution,
+            },
+            "system_prompt": ruleset.prompt_fragment(
+                module=module_info,
+                scene=scene_json,
+                state=state,
+                mode=mode,
+            ),
+            "tool_catalog": [asdict(spec) for spec in ruleset.tool_specs(pack=pack)],
+        }
+
         return {
             "mode": mode,
             "action": action,
@@ -93,9 +141,12 @@ class ContextService:
             "run_sheet": run_sheet,
             "world": world,
             "state": state,
-            "character": room_character.snapshot_json if room_character else {},
-            "scene": scene.scene_json if scene else {},
+            "character": active_sheet(room_character),
+            "scene": scene_json,
             "messages": messages,
+            # 规则与模组：给 LLM 的规则提示、工具目录与 Mock 脚本。
+            "ruleset": ruleset_info,
+            "module": module_info,
             # 检索层：给模型的过去事件证据，与最近对话、摘要互补。
             "retrieval": retrieval,
             "memory": {"summaries": summaries, "highlights": highlights},
@@ -105,6 +156,8 @@ class ContextService:
                 "highlight_count": len(highlights),
                 "retrieved_count": retrieval["count"],
                 "retrieval_is_reference": retrieval["is_reference"],
+                "ruleset_id": ruleset_info["id"],
+                "ruleset_version": ruleset_info["version"],
             },
         }
 

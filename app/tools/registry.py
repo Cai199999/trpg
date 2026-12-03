@@ -1,12 +1,27 @@
+"""规则集作用域的工具网关。
+
+- 工具白名单与参数 schema 由当前规则引擎提供；
+- 通用工具（掷骰、地图、节点）在这里实现；
+- 规则相关工具通过 handler_key 调用引擎的 resolve_check / apply_effects；
+- 所有状态变更写事件，事件带房间锁定的规则版本。
+"""
+
+from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Any
 
+from jsonschema import ValidationError, validate
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.domain.content import ContentPack
+from app.domain.rulesets.base import RuleSet
+from app.domain.rulesets.dice import DiceRng
+from app.domain.rulesets.models import CheckRequest, Effect
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
-from app.tools.dice import check_d100, roll_dice
+from app.rulesets.custom_d100.common import active_sheet
 
 
 @dataclass
@@ -17,6 +32,8 @@ class GameContext:
     room_character: RoomCharacter
     scene: Scene
     run_sheet: dict
+    ruleset: RuleSet
+    pack: ContentPack | None = None
 
 
 class ToolRegistry:
@@ -28,16 +45,27 @@ class ToolRegistry:
     def execute(
         self, ctx: GameContext, tool: str, args: dict[str, Any]
     ) -> dict[str, Any]:
-        handler = getattr(self, f"_tool_{tool}", None)
+        specs = {spec.name: spec for spec in ctx.ruleset.tool_specs(pack=ctx.pack)}
+        spec = specs.get(tool)
+        if spec is None:
+            return {"ok": False, "error": f"当前规则不允许工具：{tool}"}
+        try:
+            validate(instance=args, schema=spec.parameters)
+        except ValidationError as exc:
+            return {"ok": False, "error": f"工具参数非法：{exc.message}"}
+
+        handler = getattr(self, f"_handle_{spec.handler_key}", None)
         if handler is None:
-            return {"ok": False, "error": f"未知工具：{tool}"}
+            return {"ok": False, "error": f"未实现工具处理器：{spec.handler_key}"}
         try:
             return {"ok": True, "result": handler(ctx, args)}
         except Exception as exc:  # 工具失败返回结构化错误，不改状态
             return {"ok": False, "error": str(exc)}
 
-    def _tool_roll_dice(self, ctx: GameContext, args: dict) -> dict:
-        result = roll_dice(str(args.get("expr", "1d100")), seed=settings.dice_seed)
+    # ---- 通用工具 ----
+
+    def _handle_roll_dice(self, ctx: GameContext, args: dict) -> dict:
+        result = DiceRng(settings.dice_seed).roll(str(args.get("expr", "1d100")))
         self.repo.append_event(
             ctx.session,
             ctx.room,
@@ -48,25 +76,38 @@ class ToolRegistry:
             None,
             {
                 "expr": result.expr,
-                "rolls": result.rolls,
+                "rolls": list(result.rolls),
                 "modifier": result.modifier,
                 "total": result.total,
             },
         )
         return {
             "expr": result.expr,
-            "rolls": result.rolls,
+            "rolls": list(result.rolls),
             "modifier": result.modifier,
             "total": result.total,
         }
 
-    def _tool_check_skill(self, ctx: GameContext, args: dict) -> dict:
-        skill = str(args.get("skill", "investigation"))
-        sheet = ctx.room_character.snapshot_json
-        target = int(sheet.get("skills", {}).get(skill, 30))
-        dc = int(args.get("dc", 50))
-        roll, success = check_d100(target, dc, seed=settings.dice_seed)
-        detail = f"{skill} 检定：掷出 {roll} ≤ {target}（DC {dc}），{'成功' if success else '失败'}"
+    def _handle_check(self, ctx: GameContext, args: dict) -> dict:
+        request = CheckRequest(
+            kind=str(args.get("kind", "skill")),
+            target_key=str(
+                args.get("skill") or args.get("target_key") or "investigation"
+            ),
+            difficulty=str(args.get("difficulty", "regular")),
+            dc=int(args["dc"]) if args.get("dc") is not None else None,
+            advantage=str(args.get("advantage", "normal")),
+            bonus_dice=int(args.get("bonus_dice", 0)),
+            penalty_dice=int(args.get("penalty_dice", 0)),
+            extra=dict(args.get("extra") or {}),
+        )
+        result = ctx.ruleset.resolve_check(
+            request, active_sheet(ctx.room_character), DiceRng(settings.dice_seed)
+        )
+        payload = dict(result.payload)
+        payload.setdefault("detail", result.detail)
+        payload.setdefault("success", result.success)
+        payload.setdefault("degree", result.degree)
         self.repo.append_event(
             ctx.session,
             ctx.room,
@@ -75,25 +116,51 @@ class ToolRegistry:
             "table",
             "system",
             None,
-            {
-                "skill": skill,
-                "roll": roll,
-                "target": target,
-                "dc": dc,
-                "success": success,
-                "detail": detail,
-            },
+            payload,
         )
+        return payload
+
+    def _handle_effect(self, ctx: GameContext, args: dict) -> dict:
+        field = str(args.get("field") or args.get("target") or "")
+        value = int(args.get("delta", args.get("value", 0)))
+        kind = str(args.get("effect_kind", "delta"))
+        result = ctx.ruleset.apply_effects(
+            active_sheet(ctx.room_character),
+            [Effect(kind=kind, target=field, value=value)],
+        )
+        if result.rejected:
+            raise ValueError(result.rejected[0].get("reason", "效果被拒绝"))
+        self.repo.update_character(ctx.session, ctx.room_character, result.actor)
+        for effect in result.applied:
+            before = effect.meta.get("before", 0)
+            after = effect.meta.get("after", 0)
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "state.changed",
+                "table",
+                "table",
+                "ai",
+                None,
+                {
+                    "field": effect.target,
+                    "before": before,
+                    "after": after,
+                    "reason": "tool",
+                },
+            )
         return {
-            "skill": skill,
-            "roll": roll,
-            "target": target,
-            "dc": dc,
-            "success": success,
-            "detail": detail,
+            "applied": [
+                {
+                    "field": effect.target,
+                    "before": effect.meta.get("before"),
+                    "after": effect.meta.get("after"),
+                }
+                for effect in result.applied
+            ]
         }
 
-    def _tool_move_token(self, ctx: GameContext, args: dict) -> dict:
+    def _handle_move_token(self, ctx: GameContext, args: dict) -> dict:
         token_id = str(args.get("token_id", "player"))
         to = str(args.get("to", ""))
         scene_json = dict(ctx.scene.scene_json)
@@ -144,29 +211,7 @@ class ToolRegistry:
             )
         return {"token_id": token_id, "from": before, "to": to}
 
-    def _tool_update_character(self, ctx: GameContext, args: dict) -> dict:
-        field = str(args.get("field", ""))
-        delta = int(args.get("delta", 0))
-        if field not in {"hp", "sanity"}:
-            raise ValueError(f"不支持的字段：{field}")
-        sheet = dict(ctx.room_character.snapshot_json)
-        before = int(sheet.get(field, 0))
-        after = max(0, before + delta)
-        sheet[field] = after
-        self.repo.update_character(ctx.session, ctx.room_character, sheet)
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "state.changed",
-            "table",
-            "table",
-            "ai",
-            None,
-            {"field": field, "before": before, "after": after, "reason": "tool"},
-        )
-        return {"field": field, "before": before, "after": after}
-
-    def _tool_resolve_node(self, ctx: GameContext, args: dict) -> dict:
+    def _handle_resolve_node(self, ctx: GameContext, args: dict) -> dict:
         node_id = str(args.get("node_id", ""))
         state = dict(ctx.room.state_json)
         nodes = ctx.run_sheet.get("key_nodes", [])

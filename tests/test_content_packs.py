@@ -171,6 +171,19 @@ def test_dnd_with_cc_by_and_notice_is_valid(tmp_path: Path) -> None:
     assert pack.license["spdx"] == "CC-BY-4.0"
 
 
+def test_real_custom_lighthouse_pack_loads() -> None:
+    pack = ContentPackLoader().get("custom_lighthouse", "1.0.0")
+
+    assert pack.ruleset_id == "custom_d100"
+    assert pack.supported_versions == ("1.0", "2.0")
+    module = pack.module("lighthouse_30")
+    assert module.title == "灯塔最后一夜"
+    assert module.mock_script and module.mock_script["stages"]
+    assert "reporter" in pack.pregens
+    assert module.summary["premise"]
+    assert "secret" not in json.dumps(module.summary, ensure_ascii=False)
+
+
 def test_coc_requires_compatibility_notice(tmp_path: Path) -> None:
     _build_pack(
         tmp_path / "coc_pack",

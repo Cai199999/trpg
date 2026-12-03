@@ -76,6 +76,23 @@ def test_ruleset_catalog_exposes_versions_and_licenses(client: TestClient) -> No
     assert coc_version["license"]["compatibility_notice"]
 
 
+def test_session_view_exposes_ruleset_module_and_dynamic_panel(
+    client: TestClient,
+) -> None:
+    created = client.post("/api/v1/demo/sessions").json()
+
+    assert created["ruleset"]["id"] == "custom_d100"
+    assert created["ruleset"]["engine_key"] == "custom_d100_v1"
+    assert created["module"]["id"] == "lighthouse_30"
+    assert created["character_panel"]["template"] == "custom_d100.v1"
+    assert {section["id"] for section in created["character_panel"]["sections"]} >= {
+        "vitals",
+        "skills",
+    }
+    # 旧扁平字段仍保留一个版本，避免旧前端与旧测试立刻失效。
+    assert created["character"]["hp"] == 12
+
+
 def test_unknown_profile_header_returns_404(client: TestClient) -> None:
     response = client.get("/api/v1/me", headers={"X-Profile-Id": "999999"})
 

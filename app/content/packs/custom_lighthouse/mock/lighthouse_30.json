@@ -1,0 +1,58 @@
+{
+  "stages": [
+    {
+      "id": "start",
+      "when": { "mode": "start" },
+      "narration": "暴风雨把灯塔的铁门拍得作响。你们刚踏进一层，灯就灭了。远处传来一声闷响，像有什么东西在地下室里敲。守塔人不在。你们下一步做什么？"
+    },
+    {
+      "id": "keeper",
+      "when": {
+        "keyword_groups": [
+          ["守塔人"],
+          ["问", "询问", "打听", "在哪", "哪里"]
+        ]
+      },
+      "narration": "守塔人？三天前他还说要换灯芯。仓库里有把旧撬棍，地下室的门很久没开了。别下去。"
+    },
+    {
+      "id": "kn_01",
+      "when": {
+        "current_node_id": "kn_01",
+        "keywords": ["门", "撬", "推", "力量", "地下"]
+      },
+      "narration": "你借着手电的光检查铁门。门轴锈死了，但门后有新鲜的抓痕。你用力把门推开，地下室的冷气涌了上来。",
+      "tool_calls": [
+        { "tool": "check_skill", "args": { "skill": "athletics", "dc": 50 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "basement" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "success" } }
+      ]
+    },
+    {
+      "id": "kn_02",
+      "when": {
+        "current_node_id": "kn_02",
+        "keywords": ["日志", "调查", "线索", "找", "读"]
+      },
+      "narration": "你翻开泡过水的日志。最后一页写着：灯不是用来照路的，是用来压住下面的东西。控制台的顺序是红、白、黑。",
+      "tool_calls": [
+        { "tool": "check_skill", "args": { "skill": "investigation", "dc": 50 } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "success" } }
+      ]
+    },
+    {
+      "id": "kn_03",
+      "when": {
+        "current_node_id": "kn_03",
+        "keywords": ["灯", "控制台", "点亮", "开关"]
+      },
+      "narration": "你按日志的顺序拨动开关：红、白、黑。灯塔重新亮起，海底的敲击声停了。天亮时，守塔人还是没有回来。",
+      "tool_calls": [
+        { "tool": "check_skill", "args": { "skill": "occult", "dc": 40 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "top" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "success" } }
+      ]
+    }
+  ],
+  "fallback": "你环顾四周。雨声更急了。你可以继续调查、向守塔人提问，或尝试打开某扇门。"
+}
