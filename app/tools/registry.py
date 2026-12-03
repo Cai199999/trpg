@@ -14,11 +14,12 @@ from typing import Any
 from jsonschema import ValidationError, validate
 from sqlalchemy.orm import Session
 
+from app.application.check_service import CheckService
 from app.config import settings
 from app.domain.content import ContentPack
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.dice import DiceRng
-from app.domain.rulesets.models import CheckRequest, Effect
+from app.domain.rulesets.models import Effect
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.rulesets.custom_d100.common import active_sheet
@@ -89,79 +90,33 @@ class ToolRegistry:
         }
 
     def _handle_check(self, ctx: GameContext, args: dict) -> dict:
-        extra = dict(args.get("extra") or {})
-        for key in (
-            "success_loss",
-            "failure_loss",
-            "opponent_target",
-            "damage",
-            "ac",
-            "slot_level",
-            "ability",
-        ):
-            if key in args:
-                extra.setdefault(key, args[key])
-        # 自定义 v2 等配置驱动规则可从内容包读取难度档位等机制参数。
-        if ctx.pack is not None and ctx.pack.mechanics:
-            extra.setdefault("mechanics", ctx.pack.mechanics)
-        request = CheckRequest(
-            kind=str(args.get("kind", "skill")),
-            target_key=str(
-                args.get("skill")
-                or args.get("target_key")
-                or args.get("attack")
-                or args.get("spell")
-                or args.get("ability")
-                or ""
-            ),
-            difficulty=str(args.get("difficulty", "regular")),
-            dc=int(args["dc"]) if args.get("dc") is not None else None,
-            advantage=str(args.get("advantage", "normal")),
-            bonus_dice=int(args.get("bonus_dice", 0)),
-            penalty_dice=int(args.get("penalty_dice", 0)),
-            extra=extra,
-        )
         sheet = active_sheet(ctx.room_character)
-        result = ctx.ruleset.resolve_check(request, sheet, DiceRng(settings.dice_seed))
-        payload = dict(result.payload)
-        payload.setdefault("detail", result.detail)
-        payload.setdefault("success", result.success)
-        payload.setdefault("degree", result.degree)
+        outcome = CheckService(ctx.ruleset, ctx.pack, settings.dice_seed).resolve(
+            sheet, args
+        )
+        payload = outcome.to_payload()
 
         # 检定自带的效果（如理智损失）在这里落地，并写 state.changed 事件。
-        if result.effects:
-            effect_result = ctx.ruleset.apply_effects(sheet, result.effects)
-            if effect_result.applied:
-                self.repo.update_character(
-                    ctx.session, ctx.room_character, effect_result.actor
+        if outcome.effect_result and outcome.effect_result.applied:
+            self.repo.update_character(
+                ctx.session, ctx.room_character, outcome.effect_result.actor
+            )
+            for effect in outcome.effect_result.applied:
+                self.repo.append_event(
+                    ctx.session,
+                    ctx.room,
+                    "state.changed",
+                    "table",
+                    "table",
+                    "system",
+                    None,
+                    {
+                        "field": effect.target,
+                        "before": effect.meta.get("before", 0),
+                        "after": effect.meta.get("after", 0),
+                        "reason": "check_effect",
+                    },
                 )
-                applied_payload = []
-                for effect in effect_result.applied:
-                    before = effect.meta.get("before", 0)
-                    after = effect.meta.get("after", 0)
-                    applied_payload.append(
-                        {
-                            "field": effect.target,
-                            "before": before,
-                            "after": after,
-                        }
-                    )
-                    self.repo.append_event(
-                        ctx.session,
-                        ctx.room,
-                        "state.changed",
-                        "table",
-                        "table",
-                        "system",
-                        None,
-                        {
-                            "field": effect.target,
-                            "before": before,
-                            "after": after,
-                            "reason": "check_effect",
-                        },
-                    )
-                payload["effects"] = applied_payload
 
         self.repo.append_event(
             ctx.session,

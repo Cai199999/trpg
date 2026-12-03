@@ -165,10 +165,16 @@ class CustomD100V1:
         dc = request.dc if request.dc is not None else DEFAULT_DC
         roll = rng.d100()
         success = roll <= target and roll <= dc
-        detail = (
-            f"{skill} 检定：掷出 {roll} ≤ {target}（DC {dc}），"
-            f"{'成功' if success else '失败'}"
-        )
+        if success:
+            reason = f"掷出 {roll} ≤ 目标 {target} 且 ≤ DC {dc}"
+        else:
+            reasons = []
+            if roll > target:
+                reasons.append(f"掷出 {roll} > 目标 {target}")
+            if roll > dc:
+                reasons.append(f"掷出 {roll} > DC {dc}")
+            reason = "；".join(reasons)
+        detail = f"{skill} 检定：{reason}，{'成功' if success else '失败'}"
         return CheckResult(
             success=success,
             degree="success" if success else "failure",

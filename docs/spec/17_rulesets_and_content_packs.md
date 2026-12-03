@@ -41,6 +41,28 @@ API (FastAPI)
 
 引擎不写数据库、不访问 Web、不读文件系统；事件与可见性由应用层负责。
 
+### 1.2 独立检定层
+
+`app/application/check_service.py` 把一次检定拆成三步：
+
+```text
+工具参数（skill/dc/attack/sanity…）
+  -> CheckService.build_request()  生成 CheckRequest（含内容包 mechanics）
+  -> ruleset.resolve_check()       引擎判定：掷骰、成功等级、效果
+  -> ruleset.apply_effects()       检定附带效果（如 SAN 损失）
+  -> CheckOutcome.to_payload()     统一事件 payload
+```
+
+`ToolRegistry` 只剩“持久化 + 写事件”，不再理解具体规则。这样：
+
+- d100 与 d20 的判定差异完全在引擎里；
+- 检定附带效果（理智、法术位）走同一条通道；
+- 单测可以直接调用 `CheckService`，不需要数据库。
+
+**roll-under 语义**（CoC/自定义 v1）：`掷出值 ≤ 目标` 且 `≤ DC` 才成功。
+所以 `52` 对 `42` 必然失败；v1 的详情会写成
+`掷出 52 > 目标 42；掷出 52 > DC 50，失败`，不再显示误导性的 `≤`。
+
 ## 2. 数据模型
 
 ### 2.1 新增表

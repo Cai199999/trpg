@@ -108,7 +108,15 @@ migrations/           0001_baseline → 0005_constraints_indexes
 - 对局档案导出、赛后流程、好友、语音、墓地、房主 DM 双频道未实现。
 - 发布前需把对外名称改为“宇宙恐怖 d100 / d20 奇幻”。
 
-## 9. 下一步
+## 9. 追加：独立检定层
+
+- 新增 `app/application/check_service.py`：工具参数 → CheckRequest → 引擎判定 → 附带效果 → 统一 payload。
+- `ToolRegistry._handle_check` 只负责持久化与事件，不再理解具体规则。
+- 修正 v1 检定详情：`52` 对 `42` 不再显示误导性的 `≤`，改为
+  `掷出 52 > 目标 42；掷出 52 > DC 50，失败`。
+- 新增 `tests/test_check_service.py`；全量 **84 passed**。
+
+## 10. 下一步
 
 1. 角色库创建/导入/版本迁移 UI；把 `character_revision` 接进编辑流程。
 2. 对局档案导出与赛后 10 分钟流程。
