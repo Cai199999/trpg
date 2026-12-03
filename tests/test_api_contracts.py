@@ -1,0 +1,83 @@
+from fastapi.testclient import TestClient
+
+
+def _profiles(client: TestClient) -> list[dict]:
+    return client.get("/api/v1/me/profiles").json()["items"]
+
+
+def _by_slot(profiles: list[dict], slot: str) -> dict:
+    return next(profile for profile in profiles if profile["slot"] == slot)
+
+
+def test_me_returns_three_profiles(client: TestClient) -> None:
+    body = client.get("/api/v1/me").json()
+
+    assert body["user"]["public_id"] == "DEMO0001"
+    assert {profile["slot"] for profile in body["profiles"]} == {
+        "coc",
+        "dnd",
+        "custom",
+    }
+    assert body["active_profile"]["slot"] in {"coc", "dnd", "custom"}
+
+
+def test_active_profile_switch_and_header_override(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _by_slot(profiles, "coc")
+    dnd = _by_slot(profiles, "dnd")
+    custom = _by_slot(profiles, "custom")
+
+    switched = client.post(
+        "/api/v1/me/active-profile", json={"profile_id": coc["id"]}
+    ).json()
+    assert switched["slot"] == "coc"
+    assert client.get("/api/v1/me").json()["active_profile"]["id"] == coc["id"]
+
+    # 请求头优先于账号默认档案。
+    override = client.get("/api/v1/me", headers={"X-Profile-Id": str(dnd["id"])}).json()
+    assert override["active_profile"]["id"] == dnd["id"]
+
+    client.post("/api/v1/me/active-profile", json={"profile_id": custom["id"]})
+
+
+def test_profile_can_be_renamed(client: TestClient) -> None:
+    profiles = _profiles(client)
+    dnd = _by_slot(profiles, "dnd")
+
+    updated = client.patch(
+        f"/api/v1/profiles/{dnd['id']}",
+        json={"display_name": "我的 DnD 档案", "preferences": {"theme": "dark"}},
+    ).json()
+
+    assert updated["display_name"] == "我的 DnD 档案"
+    assert updated["preferences"] == {"theme": "dark"}
+
+    # 还原，避免影响其他用例。
+    client.patch(f"/api/v1/profiles/{dnd['id']}", json={"display_name": "DnD 档案"})
+
+
+def test_ruleset_catalog_exposes_versions_and_licenses(client: TestClient) -> None:
+    items = client.get("/api/v1/rulesets").json()["items"]
+    by_id = {item["id"]: item for item in items}
+
+    assert {"coc7e", "dnd5e_srd", "custom_d100", "d100_core"} <= set(by_id)
+
+    custom_versions = {
+        version["version"]: version for version in by_id["custom_d100"]["versions"]
+    }
+    assert custom_versions["2.0"]["is_default"] is True
+    assert custom_versions["1.0"]["status"] == "legacy_selectable"
+
+    dnd_version = by_id["dnd5e_srd"]["versions"][0]
+    assert dnd_version["license"]["spdx"] == "CC-BY-4.0"
+    assert dnd_version["license"]["attribution"]
+
+    coc_version = by_id["coc7e"]["versions"][0]
+    assert coc_version["license"]["compatibility_notice"]
+
+
+def test_unknown_profile_header_returns_404(client: TestClient) -> None:
+    response = client.get("/api/v1/me", headers={"X-Profile-Id": "999999"})
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PROFILE_NOT_FOUND"

@@ -39,6 +39,134 @@ class User(Base):
     )
 
 
+class RuleSet(Base):
+    """规则系统目录（CoC / DnD / 自定义）。"""
+
+    __tablename__ = "ruleset"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    family: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class RuleSetVersion(Base):
+    """规则系统的具体版本；房间与角色绑定到这里。"""
+
+    __tablename__ = "ruleset_version"
+    __table_args__ = (
+        UniqueConstraint("ruleset_id", "version", name="uq_ruleset_version"),
+        Index(
+            "ix_ruleset_version_default",
+            "ruleset_id",
+            "status",
+            "is_default",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    ruleset_id: Mapped[str] = mapped_column(
+        ForeignKey("ruleset.id"), nullable=False, index=True
+    )
+    version: Mapped[str] = mapped_column(String(16), nullable=False)
+    engine_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    character_schema_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="active", nullable=False)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    capabilities_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    license_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class Profile(Base):
+    """账号下的独立档案：CoC / DnD / 自定义各一条。"""
+
+    __tablename__ = "profile"
+    __table_args__ = (
+        UniqueConstraint("user_id", "slot", name="uq_profile_user_slot"),
+        Index("ix_profile_user_status", "user_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id"), nullable=False, index=True
+    )
+    slot: Mapped[str] = mapped_column(String(16), nullable=False)
+    family: Mapped[str] = mapped_column(String(16), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    avatar_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    preferences_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class UserIdentity(Base):
+    """登录身份占位表：本轮不实现邮箱密码，但数据结构先留好。"""
+
+    __tablename__ = "user_identity"
+    __table_args__ = (
+        UniqueConstraint(
+            "provider", "provider_user_id", name="uq_identity_provider_user"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id"), nullable=False, index=True
+    )
+    provider: Mapped[str] = mapped_column(String(24), nullable=False)
+    provider_user_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    email_normalized: Mapped[str | None] = mapped_column(
+        String(255), nullable=True, unique=True
+    )
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class UserPreference(Base):
+    """账号级偏好；具体档案的偏好放 profile.preferences_json。"""
+
+    __tablename__ = "user_preference"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), primary_key=True)
+    active_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profile.id"), nullable=True
+    )
+    language: Mapped[str] = mapped_column(String(16), default="zh-CN", nullable=False)
+    content_rating: Mapped[str] = mapped_column(
+        String(16), default="mature", nullable=False
+    )
+    preferred_ruleset: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    preferred_genre: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    preferred_difficulty: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    voice_mode: Mapped[str] = mapped_column(String(16), default="off", nullable=False)
+    accessibility_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    privacy_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    notification_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    blocked_tags_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class Room(Base):
     __tablename__ = "room"
 
@@ -52,6 +180,17 @@ class Room(Base):
         String(16), default="standard", nullable=False
     )
     ruleset_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    # 房间开局时锁定规则版本与内容包；旧字段继续保留以兼容历史数据。
+    ruleset_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    character_schema_version: Mapped[str | None] = mapped_column(
+        String(16), nullable=True
+    )
+    content_pack_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    module_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    host_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profile.id"), nullable=True
+    )
     min_players: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     recommended_players: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     max_players: Mapped[int] = mapped_column(Integer, default=4, nullable=False)
@@ -61,6 +200,9 @@ class Room(Base):
     last_event_seq: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -74,6 +216,7 @@ class RoomMember(Base):
     __tablename__ = "room_member"
     __table_args__ = (
         UniqueConstraint("room_id", "seat_no", name="uq_room_member_seat"),
+        UniqueConstraint("room_id", "profile_id", name="uq_room_member_profile"),
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
@@ -81,6 +224,10 @@ class RoomMember(Base):
         ForeignKey("room.id"), nullable=False, index=True
     )
     user_id: Mapped[int | None] = mapped_column(ForeignKey("user.id"), nullable=True)
+    # 档案是房间座位的实际身份；AI 成员可以为空。
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profile.id"), nullable=True, index=True
+    )
     role: Mapped[str] = mapped_column(String(16), default="player", nullable=False)
     is_ai: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     seat_no: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
@@ -93,14 +240,53 @@ class Character(Base):
     __tablename__ = "character"
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    # owner_id 保留用于账号级统计；profile_id 是角色库的实际归属。
     owner_id: Mapped[int] = mapped_column(
         ForeignKey("user.id"), nullable=False, index=True
     )
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profile.id"), nullable=True, index=True
+    )
     ruleset_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    ruleset_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
     schema_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    content_pack_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     sheet_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class CharacterRevision(Base):
+    """角色卡历史版本；赛后回写与规则升级都追加新版本，不改旧行。"""
+
+    __tablename__ = "character_revision"
+    __table_args__ = (
+        UniqueConstraint(
+            "character_id", "version", name="uq_character_revision_version"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    character_id: Mapped[int] = mapped_column(
+        ForeignKey("character.id"), nullable=False, index=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    sheet_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    ruleset_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    ruleset_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    change_note: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
@@ -120,7 +306,17 @@ class RoomCharacter(Base):
     character_id: Mapped[int | None] = mapped_column(
         ForeignKey("character.id"), nullable=True
     )
+    # 快照在开局时冻结；实时状态写 state_json，避免回放时被改写。
+    ruleset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ruleset_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    schema_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    content_pack_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     snapshot_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    state_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    snapshot_locked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     approval_status: Mapped[str] = mapped_column(
         String(16), default="approved", nullable=False
     )
@@ -150,6 +346,9 @@ class Event(Base):
     )
     author_id: Mapped[int | None] = mapped_column(BigIntPK, nullable=True)
     canon: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # 新事件写入规则版本；历史事件保持 NULL，回放时按 room 的 pin 解析。
+    ruleset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ruleset_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
     payload_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
@@ -165,8 +364,58 @@ class Scene(Base):
     )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     map_mode: Mapped[str] = mapped_column(String(16), default="zone", nullable=False)
+    # 模组内的字符串 scene id，便于回放与内容包映射。
+    external_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     scene_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
+    )
+
+
+class SessionArchive(Base):
+    """对局档案：挂档案（profile），而不是只挂账号。"""
+
+    __tablename__ = "session_archive"
+    __table_args__ = (
+        UniqueConstraint("profile_id", "room_id", name="uq_archive_profile_room"),
+        Index(
+            "ix_archive_profile_status_ended",
+            "profile_id",
+            "status",
+            "ended_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id"), nullable=False, index=True
+    )
+    profile_id: Mapped[int] = mapped_column(
+        ForeignKey("profile.id"), nullable=False, index=True
+    )
+    room_id: Mapped[int] = mapped_column(
+        ForeignKey("room.id"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(80), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    transcript_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    character_snapshots_json: Mapped[dict] = mapped_column(
+        JSON, default=dict, nullable=False
+    )
+    run_sheet_summary: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    ruleset_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    ruleset_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    content_pack_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )

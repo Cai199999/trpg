@@ -1,0 +1,195 @@
+"""档案用例：保证一个账号下三条隔离档案，并支持切换。
+
+本轮仍使用 demo 用户；后续接入真实登录时，只需替换“当前用户”的来源，
+档案与角色库的隔离逻辑不变。
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.domain.errors import GameError
+from app.infrastructure.db.models import Profile, User, utcnow
+from app.infrastructure.db.repositories.profile import ProfileRepository
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+
+# slot, family, 显示后缀
+PROFILE_SLOTS = (
+    ("coc", "coc", "CoC"),
+    ("dnd", "dnd", "DnD"),
+    ("custom", "custom", "自定义"),
+)
+DEFAULT_SLOT = "custom"
+
+
+class ProfileService:
+    def __init__(
+        self,
+        repo: ProfileRepository | None = None,
+        game_repo: GameRepository | None = None,
+    ) -> None:
+        self.repo = repo or ProfileRepository()
+        self.game_repo = game_repo or GameRepository()
+
+    def ensure_profiles(self) -> list[dict[str, Any]]:
+        with db_session() as session:
+            user = self.game_repo.get_or_create_demo_user(session)
+            profiles = self._ensure_for_user(session, user)
+            return [self._to_dict(profile) for profile in profiles]
+
+    def me(self, requested_profile_id: int | None = None) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.game_repo.get_or_create_demo_user(session)
+            profiles = self._ensure_for_user(session, user)
+            active = self._select_profile(session, user, profiles, requested_profile_id)
+            return {
+                "user": self._user_dict(user),
+                "active_profile": self._to_dict(active),
+                "profiles": [self._to_dict(profile) for profile in profiles],
+            }
+
+    def list_profiles(self) -> list[dict[str, Any]]:
+        return self.ensure_profiles()
+
+    def set_active_profile(self, profile_id: int) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.game_repo.get_or_create_demo_user(session)
+            profile = self._require_owned_profile(session, user, profile_id)
+            preference = self.repo.get_preference(session, user.id)
+            if preference is None:
+                preference = self.repo.create_preference(
+                    session, user_id=user.id, active_profile_id=profile.id
+                )
+            preference.active_profile_id = profile.id
+            preference.updated_at = utcnow()
+            return self._to_dict(profile)
+
+    def update_profile(
+        self,
+        profile_id: int,
+        *,
+        display_name: str | None = None,
+        avatar_url: str | None = None,
+        preferences: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.game_repo.get_or_create_demo_user(session)
+            profile = self._require_owned_profile(session, user, profile_id)
+            self.repo.update_profile(
+                session,
+                profile,
+                display_name=display_name,
+                avatar_url=avatar_url,
+                preferences=preferences,
+                updated_at=utcnow(),
+            )
+            return self._to_dict(profile)
+
+    def list_characters(self, profile_id: int) -> list[dict[str, Any]]:
+        with db_session() as session:
+            user = self.game_repo.get_or_create_demo_user(session)
+            profile = self._require_owned_profile(session, user, profile_id)
+            characters = self.repo.list_characters(session, profile.id)
+            return [self._character_dict(character) for character in characters]
+
+    def _ensure_for_user(self, session: Session, user: User) -> list[Profile]:
+        profiles: list[Profile] = []
+        for slot, family, label in PROFILE_SLOTS:
+            profile = self.repo.get_profile_by_slot(session, user.id, slot)
+            if profile is None:
+                profile = self.repo.create_profile(
+                    session,
+                    user_id=user.id,
+                    slot=slot,
+                    family=family,
+                    display_name=f"{user.display_name}·{label}",
+                )
+            profiles.append(profile)
+
+        preference = self.repo.get_preference(session, user.id)
+        default_profile = next(
+            (profile for profile in profiles if profile.slot == DEFAULT_SLOT),
+            profiles[0],
+        )
+        if preference is None:
+            self.repo.create_preference(
+                session,
+                user_id=user.id,
+                active_profile_id=default_profile.id,
+            )
+        elif preference.active_profile_id is None:
+            preference.active_profile_id = default_profile.id
+        return profiles
+
+    def _select_profile(
+        self,
+        session: Session,
+        user: User,
+        profiles: list[Profile],
+        requested_profile_id: int | None,
+    ) -> Profile:
+        if requested_profile_id is not None:
+            for profile in profiles:
+                if profile.id == requested_profile_id:
+                    return profile
+            raise GameError(
+                "PROFILE_NOT_FOUND",
+                f"档案不存在或不属于当前账号：{requested_profile_id}",
+                404,
+            )
+        preference = self.repo.get_preference(session, user.id)
+        if preference and preference.active_profile_id:
+            for profile in profiles:
+                if profile.id == preference.active_profile_id:
+                    return profile
+        return next(
+            (profile for profile in profiles if profile.slot == DEFAULT_SLOT),
+            profiles[0],
+        )
+
+    def _require_owned_profile(
+        self, session: Session, user: User, profile_id: int
+    ) -> Profile:
+        profile = self.repo.get_profile(session, profile_id)
+        if profile is None or profile.user_id != user.id:
+            raise GameError(
+                "PROFILE_NOT_FOUND",
+                f"档案不存在或不属于当前账号：{profile_id}",
+                404,
+            )
+        return profile
+
+    def _user_dict(self, user: User) -> dict[str, Any]:
+        return {
+            "id": user.id,
+            "public_id": user.public_id,
+            "display_name": user.display_name,
+            "avatar_url": user.avatar_url,
+        }
+
+    def _to_dict(self, profile: Profile) -> dict[str, Any]:
+        return {
+            "id": profile.id,
+            "slot": profile.slot,
+            "family": profile.family,
+            "display_name": profile.display_name,
+            "avatar_url": profile.avatar_url,
+            "preferences": profile.preferences_json or {},
+            "status": profile.status,
+        }
+
+    def _character_dict(self, character) -> dict[str, Any]:
+        return {
+            "id": character.id,
+            "name": character.name,
+            "ruleset_id": character.ruleset_id,
+            "ruleset_version": character.ruleset_version,
+            "schema_version": character.schema_version,
+            "content_pack_id": character.content_pack_id,
+            "content_pack_version": character.content_pack_version,
+            "status": character.status,
+            "version": character.version,
+        }
