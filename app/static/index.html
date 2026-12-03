@@ -221,11 +221,43 @@
           <button class="drawer-close" data-drawer="create-room-modal">×</button>
         </header>
 
-        <label class="field-label">官方预设</label>
-        <div id="preset-options" class="preset-options"></div>
+        <label class="field-label" for="room-story-source">故事来源</label>
+        <select id="room-story-source" class="modal-input">
+          <option value="generated" selected>按标签生成</option>
+          <option value="preset">官方预设</option>
+        </select>
 
-        <label class="field-label" for="room-title-input">房间标题</label>
-        <input id="room-title-input" class="modal-input" autocomplete="off" />
+        <div id="preset-section" hidden>
+          <label class="field-label">官方预设</label>
+          <div id="preset-options" class="preset-options"></div>
+        </div>
+
+        <label class="field-label" for="room-title-input">房间标题（可选）</label>
+        <input
+          id="room-title-input"
+          class="modal-input"
+          autocomplete="off"
+          placeholder="留空则自动生成"
+        />
+
+        <label class="field-label" for="room-time-target">时长</label>
+        <select id="room-time-target" class="modal-input">
+          <option value="30" selected>30 分钟</option>
+          <option value="45">45 分钟</option>
+          <option value="60">60 分钟</option>
+        </select>
+
+        <label class="field-label" for="room-visibility">可见性</label>
+        <select id="room-visibility" class="modal-input">
+          <option value="public" selected>公开（大厅可搜索）</option>
+          <option value="private">私人（凭房间号加入）</option>
+        </select>
+
+        <label class="field-label">房间规则</label>
+        <div class="check-row">
+          <label><input id="room-allow-late" type="checkbox" /> 允许中途加入</label>
+          <label><input id="room-allow-custom" type="checkbox" checked /> 允许自带卡</label>
+        </div>
 
         <label class="field-label" for="room-difficulty">难度</label>
         <select id="room-difficulty" class="modal-input">
@@ -243,8 +275,8 @@
         <label class="field-label" for="room-character-select">角色</label>
         <select id="room-character-select" class="modal-input"></select>
 
-        <label class="field-label">偏好标签</label>
-        <div id="create-tags" class="chips"></div>
+        <label class="field-label">故事标签（元素 / 风格 / 机制）</label>
+        <div id="create-tags" class="tag-catalog"></div>
 
         <div class="modal-actions">
           <button id="cancel-create-room" class="ghost">取消</button>

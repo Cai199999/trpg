@@ -16,6 +16,7 @@ from app.application.room_service import RoomCreateSpec, RoomService
 from app.application.ruleset_registry import RuleSetRegistry
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
+from app.domain.tags import catalog_payload
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import Profile
 from app.infrastructure.db.repositories.catalog import CatalogRepository
@@ -92,7 +93,9 @@ class LobbyService:
                 if config["graveyard"]
                 else []
             )
-            rooms = self.lobby_repo.list_open_rooms(session, config["ruleset_id"])
+            rooms = self.lobby_repo.list_open_rooms(
+                session, config["ruleset_id"], profile_id=profile.id
+            )
             for room in rooms:
                 room["mine"] = room["host_profile_id"] == profile.id
             official_presets = [
@@ -121,6 +124,7 @@ class LobbyService:
                         "graveyard": bool(config["graveyard"]),
                     },
                     "official_presets": official_presets,
+                    "tag_catalog": catalog_payload(),
                     "content_pack": {
                         "id": pack.id,
                         "version": pack.version,
@@ -180,7 +184,9 @@ class LobbyService:
                 )
             version = version_record.version
 
-            for room in self.lobby_repo.list_open_rooms(session, config["ruleset_id"]):
+            for room in self.lobby_repo.list_open_rooms(
+                session, config["ruleset_id"], profile_id=profile.id
+            ):
                 if (
                     room["host_profile_id"] == profile.id
                     and room["status"] == "lobby"

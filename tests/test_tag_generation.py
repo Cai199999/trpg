@@ -1,0 +1,197 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.application.story_generator_service import StoryGeneratorService
+from app.infrastructure.db.models import Profile, Room
+from app.infrastructure.db.repositories.lobby import LobbyRepository
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+from app.rulesets.custom_d100.v1 import CustomD100V1
+
+
+def _second_profile(client: TestClient) -> int:
+    with db_session() as session:
+        user = GameRepository().get_or_create_demo_user(session)
+        profile = session.scalar(
+            select(Profile).where(Profile.user_id == user.id, Profile.slot == "test2")
+        )
+        if profile is None:
+            profile = Profile(
+                user_id=user.id,
+                slot="test2",
+                family="custom",
+                display_name="玩家二",
+                preferences_json={},
+                status="active",
+            )
+            session.add(profile)
+            session.flush()
+        return profile.id
+
+
+def _profiles(client: TestClient) -> dict[str, dict]:
+    items = client.get("/api/v1/me/profiles").json()["items"]
+    return {profile["slot"]: profile for profile in items}
+
+
+def _custom_profile(client: TestClient) -> dict:
+    return _profiles(client)["custom"]
+
+
+def test_generator_builds_valid_tagged_run_sheet() -> None:
+    generated = StoryGeneratorService().generate(
+        ruleset_id="custom_d100",
+        ruleset_version="2.0",
+        character_schema_version="2.0",
+        tags=["urban_legend", "investigation", "dark"],
+        difficulty="standard",
+        duration_min=45,
+        seed=7,
+    )
+
+    assert "都市怪谈" in generated["premise"]
+    assert "调查" in generated["premise"]
+    assert len(generated["key_nodes"]) == 3
+    assert generated["mock_script"]["stages"]
+    assert generated["tags"] == ["urban_legend", "investigation", "dark"]
+    assert CustomD100V1().validate_run_sheet(generated).ok
+
+
+def test_create_generated_room_with_settings_and_play(
+    client: TestClient,
+) -> None:
+    profile = _custom_profile(client)
+    response = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": profile["id"],
+            "ruleset_id": "custom_d100",
+            "content_pack_id": "custom_lighthouse",
+            "story_source": "generated",
+            "tags": ["urban_legend", "investigation", "dark"],
+            "difficulty": "standard",
+            "time_target_min": 45,
+            "visibility": "private",
+            "allow_late_join": True,
+            "allow_custom_character": False,
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    )
+
+    assert response.status_code == 200
+    view = response.json()
+    room_id = view["session_id"]
+    assert view["status"] == "lobby"
+    assert view["target_min"] == 45
+    assert view["module"]["id"].startswith("generated_")
+
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        assert room is not None
+        assert room.story_source == "generated"
+        assert room.visibility == "private"
+        assert room.allow_late_join is True
+        assert room.allow_custom_character is False
+        assert room.tags_json == ["urban_legend", "investigation", "dark"]
+        assert room.run_sheet_json["tags"] == [
+            "urban_legend",
+            "investigation",
+            "dark",
+        ]
+
+    client.post(f"/api/v1/rooms/{room_id}/start")
+    for action in ["我调查现场", "我继续追查", "我面对真相"]:
+        view = client.post(
+            f"/api/v1/rooms/{room_id}/actions", json={"text": action}
+        ).json()
+    assert view["ended"] is True
+
+
+def test_private_room_is_hidden_from_other_profiles(
+    client: TestClient,
+) -> None:
+    profile = _custom_profile(client)
+    created = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": profile["id"],
+            "ruleset_id": "custom_d100",
+            "content_pack_id": "custom_lighthouse",
+            "story_source": "generated",
+            "tags": ["mystery"],
+            "visibility": "private",
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    ).json()
+    room_id = created["session_id"]
+    repo = LobbyRepository()
+
+    with db_session() as session:
+        own_rooms = repo.list_open_rooms(
+            session, "custom_d100", profile_id=profile["id"], limit=100
+        )
+        other_rooms = repo.list_open_rooms(
+            session, "custom_d100", profile_id=999999, limit=100
+        )
+
+    assert any(room["id"] == room_id for room in own_rooms)
+    assert all(room["id"] != room_id for room in other_rooms)
+
+
+def test_late_join_and_custom_card_policy(client: TestClient) -> None:
+    profile = _custom_profile(client)
+    second = _second_profile(client)
+
+    closed = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": profile["id"],
+            "ruleset_id": "custom_d100",
+            "content_pack_id": "custom_lighthouse",
+            "story_source": "generated",
+            "tags": ["mystery"],
+            "allow_late_join": False,
+            "allow_custom_character": False,
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    ).json()
+    closed_id = closed["session_id"]
+    client.post(f"/api/v1/rooms/{closed_id}/start")
+
+    late = client.post(
+        f"/api/v1/rooms/{closed_id}/join",
+        json={"profile_id": second, "character": {"source": "pregen"}},
+    )
+    assert late.status_code == 409
+    assert late.json()["error"]["code"] == "LATE_JOIN_CLOSED"
+
+    open_room = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": profile["id"],
+            "ruleset_id": "custom_d100",
+            "content_pack_id": "custom_lighthouse",
+            "story_source": "generated",
+            "tags": ["mystery"],
+            "allow_late_join": True,
+            "allow_custom_character": False,
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    ).json()
+    open_id = open_room["session_id"]
+
+    custom_card = client.post(
+        f"/api/v1/rooms/{open_id}/join",
+        json={
+            "profile_id": second,
+            "character": {"source": "library", "character_id": 1},
+        },
+    )
+    assert custom_card.status_code == 409
+    assert custom_card.json()["error"]["code"] == "CHARACTER_POLICY"
+
+    joined = client.post(
+        f"/api/v1/rooms/{open_id}/join",
+        json={"profile_id": second, "character": {"source": "pregen"}},
+    )
+    assert joined.status_code == 200

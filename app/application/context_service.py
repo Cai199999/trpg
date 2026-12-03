@@ -7,6 +7,7 @@ from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.content import ContentPack
 from app.domain.rulesets.base import RuleSet
+from app.domain.tags import tag_labels
 from app.domain.views import MessageView
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
@@ -111,9 +112,18 @@ class ContextService:
             "id": module_id,
             "content_pack_id": room.content_pack_id,
             "content_pack_version": room.content_pack_version,
-            "title": module_data.title if module_data else room.title,
+            "title": (
+                module_data.title
+                if module_data
+                else (run_sheet.get("title") or room.title)
+            ),
             # Mock 引擎按脚本工作；真实 LLM 不会使用该字段。
-            "mock_script": module_data.mock_script if module_data else None,
+            # 生成式故事没有内容包 module，脚本放在 run_sheet 里。
+            "mock_script": (
+                module_data.mock_script if module_data else run_sheet.get("mock_script")
+            ),
+            "story_tags": tag_labels(state.get("tags", [])),
+            "story_source": state.get("story_source", "preset"),
         }
         scene_json = scene.scene_json if scene else {}
         ruleset_info = {

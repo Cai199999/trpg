@@ -111,6 +111,12 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="preset-options"' in html
     assert 'id="room-character-select"' in html
     assert 'id="room-dm-mode"' in html
+    assert 'id="room-story-source"' in html
+    assert 'id="room-time-target"' in html
+    assert 'id="room-visibility"' in html
+    assert 'id="room-allow-late"' in html
+    assert 'id="room-allow-custom"' in html
+    assert 'id="preset-section"' in html
     assert 'id="create-tags"' in html
     assert 'id="match-modal"' in html
     assert 'id="match-tags"' in html
@@ -143,6 +149,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "renderPanel" in script
     assert "openMatchModal" in script
     assert "openCharacterCreate" in script
+    assert "renderTagCatalog" in script
     assert "importCharacterFile" in script
     assert "useWaitingCharacter" in script
     assert "connectWebSocket" in script

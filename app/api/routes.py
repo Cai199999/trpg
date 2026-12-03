@@ -216,6 +216,11 @@ def create_room(payload: RoomCreateRequest) -> dict:
             title=payload.title,
             character=character,
             tags=payload.tags,
+            story_source=payload.story_source,
+            time_target_min=payload.time_target_min,
+            visibility=payload.visibility,
+            allow_late_join=payload.allow_late_join,
+            allow_custom_character=payload.allow_custom_character,
         )
     )
     return asdict(service.get_session(room_id))

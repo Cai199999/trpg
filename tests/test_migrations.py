@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0005_constraints_indexes"
+HEAD = "0006_room_settings"
 
 
 def _config(url: str) -> Config:

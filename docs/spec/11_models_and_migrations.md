@@ -552,6 +552,7 @@
 | `0003_profiles` | 新增 `profile`、`user_identity`、`user_preference`、`character_revision`；为已有 user 回填三条档案与账号偏好 |
 | `0004_version_bindings` | 新增 `session_archive`；给 `character/room/room_member/room_character/event/scene` 加版本/档案列并回填 |
 | `0005_constraints_indexes` | 档案、版本、座位唯一索引 |
+| `0006_room_settings` | 房间可见性、中途加入、自带卡、标签、故事来源 |
 
 ### 8.2 新增/修改字段
 
@@ -562,7 +563,7 @@
 - `character_revision`：角色卡历史版本。
 - `session_archive`：挂 `profile_id` 的对局档案。
 - `character`：`profile_id`、`ruleset_version`、`content_pack_id/version`、`version`、`updated_at`、`deleted_at`。
-- `room`：`ruleset_version`、`character_schema_version`、`content_pack_id/version`、`module_id`、`host_profile_id`、`updated_at`。
+- `room`：`ruleset_version`、`character_schema_version`、`content_pack_id/version`、`module_id`、`host_profile_id`、`updated_at`、`visibility`、`allow_late_join`、`allow_custom_character`、`tags_json`、`story_source`。
 - `room_member`：`profile_id`；唯一索引 `(room_id, profile_id)`。
 - `room_character`：`ruleset_id/version`、`schema_version`、`content_pack_id/version`、`state_json`、`snapshot_locked_at`。
 - `event`：`ruleset_id`、`ruleset_version`（历史行为 NULL，不回写）。

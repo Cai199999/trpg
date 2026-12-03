@@ -168,7 +168,24 @@ migrations/           0001_baseline → 0005_constraints_indexes
 - 大厅房间支持“加入”；房间内新增等待区、准备/开始/取消/暂停/继续/结束按钮。
 - 全量 **108 passed**。
 
-## 14. 下一步
+## 14. 标签驱动建房、房间设置与角色入口调整
+
+- 创建房间不再强制官方预设与标题。
+- 新增 `StoryGeneratorService`：按元素/风格/机制标签生成 3 节点短局与 Mock 脚本。
+- 新增标签目录 `app/domain/tags.py` 与规格 `docs/spec/18_tag_taxonomy.md`。
+- 房间新增设置（迁移 `0006_room_settings`）：
+  - `visibility` 公开/私人；
+  - `allow_late_join`；
+  - `allow_custom_character`；
+  - `tags_json`、`story_source`。
+- 标签写入房间并注入 Agent 上下文作为元素锚点。
+- 创建房间弹窗支持：故事来源、可选标题、时长、可见性、中途加入、自带卡、主持模式、标签。
+- 我的角色抽屉新增创建角色与导入角色；导入校验规则集。
+- 创建角色移入房间等待区；等待区支持换卡/创建角色；创建房间弹窗不再新建角色。
+- 修复 `el.gameMain` undefined。
+- 全量 **114 passed**。
+
+## 15. 下一步
 
 1. 角色库创建/导入/版本迁移 UI；把 `character_revision` 接进编辑流程。
 2. 对局档案导出与赛后 10 分钟流程。

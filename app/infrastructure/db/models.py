@@ -191,6 +191,19 @@ class Room(Base):
     host_profile_id: Mapped[int | None] = mapped_column(
         ForeignKey("profile.id"), nullable=True
     )
+    visibility: Mapped[str] = mapped_column(
+        String(16), default="public", nullable=False
+    )
+    allow_late_join: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    allow_custom_character: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False
+    )
+    tags_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    story_source: Mapped[str] = mapped_column(
+        String(16), default="preset", nullable=False
+    )
     min_players: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     recommended_players: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     max_players: Mapped[int] = mapped_column(Integer, default=4, nullable=False)

@@ -91,8 +91,14 @@ const el = {
   roomSearch: document.getElementById("room-search"),
   roomList: document.getElementById("room-list"),
   createRoomModal: document.getElementById("create-room-modal"),
+  roomStorySource: document.getElementById("room-story-source"),
+  presetSection: document.getElementById("preset-section"),
   presetOptions: document.getElementById("preset-options"),
   roomTitleInput: document.getElementById("room-title-input"),
+  roomTimeTarget: document.getElementById("room-time-target"),
+  roomVisibility: document.getElementById("room-visibility"),
+  roomAllowLate: document.getElementById("room-allow-late"),
+  roomAllowCustom: document.getElementById("room-allow-custom"),
   roomDifficulty: document.getElementById("room-difficulty"),
   roomDmMode: document.getElementById("room-dm-mode"),
   roomCharacterSelect: document.getElementById("room-character-select"),
@@ -350,9 +356,12 @@ function renderRooms(rooms) {
     const meta = document.createElement("span");
     meta.className = "muted";
     const tags = (room.tags || []).join(" / ");
+    const visibility = room.visibility === "private" ? "私人" : "公开";
     meta.textContent = `${room.status === "playing" ? "进行中" : "等待中"} · ${
       room.member_count
-    }/${room.max_players} 人 · ${room.host_name}${tags ? ` · ${tags}` : ""}`;
+    }/${room.max_players} 人 · ${visibility} · ${room.host_name}${
+      tags ? ` · ${tags}` : ""
+    }`;
     info.append(title, meta);
 
     let action;
@@ -571,13 +580,52 @@ async function openCreateRoom() {
     });
     el.presetOptions.appendChild(option);
   }
-  el.roomTitleInput.value = presets[0]?.title || "";
+  el.roomStorySource.value = "generated";
+  el.presetSection.hidden = true;
+  el.roomTitleInput.value = "";
+  el.roomTimeTarget.value = "30";
+  el.roomVisibility.value = "public";
+  el.roomAllowLate.checked = false;
+  el.roomAllowCustom.checked = true;
   el.roomDifficulty.value = "standard";
+  el.roomDmMode.value = "ai";
   state.createTags = new Set();
-  renderTagChips(el.createTags, lobby.tags || [], state.createTags);
+  renderTagCatalog(lobby.tag_catalog, state.createTags);
   await loadRoomCharacters();
   renderCharacterSelect(lobby);
   openDrawer(el.createRoomModal);
+}
+
+function renderTagCatalog(payload, selectedSet) {
+  el.createTags.replaceChildren();
+  const catalog = payload?.catalog || {};
+  const categories = payload?.categories || [
+    { id: "element", label: "元素" },
+    { id: "style", label: "风格" },
+    { id: "mechanic", label: "机制" },
+  ];
+  for (const category of categories) {
+    const group = document.createElement("div");
+    group.className = "tag-group";
+    const title = document.createElement("h5");
+    title.textContent = category.label;
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    for (const tag of catalog[category.id] || []) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip tag-chip";
+      chip.textContent = tag.label;
+      chip.addEventListener("click", () => {
+        if (selectedSet.has(tag.id)) selectedSet.delete(tag.id);
+        else selectedSet.add(tag.id);
+        chip.classList.toggle("selected", selectedSet.has(tag.id));
+      });
+      chips.appendChild(chip);
+    }
+    group.append(title, chips);
+    el.createTags.appendChild(group);
+  }
 }
 
 async function loadRoomCharacters() {
@@ -658,11 +706,17 @@ async function startMatch() {
 async function createRoomFromModal() {
   const lobby = state.lobbyData?.lobby;
   if (!lobby) return;
+  const source = el.roomStorySource.value;
   const presets = lobby.official_presets || [];
   const preset =
     presets.find((item) => item.id === state.selectedPresetId) || presets[0];
-  if (!preset) {
+  if (source === "preset" && !preset) {
     showError("没有可用的官方预设");
+    return;
+  }
+  const tags = Array.from(state.createTags);
+  if (source === "generated" && tags.length === 0) {
+    showError("按标签生成时，请至少选择一个故事标签");
     return;
   }
   const pack = lobby.content_pack || {};
@@ -679,14 +733,19 @@ async function createRoomFromModal() {
   const options = {
     ruleset_id: lobby.ruleset.id,
     ruleset_version: lobby.ruleset.version,
-    content_pack_id: preset.content_pack_id || pack.id,
-    content_pack_version: preset.content_pack_version || pack.version,
-    module_id: preset.id,
+    content_pack_id: preset?.content_pack_id || pack.id,
+    content_pack_version: preset?.content_pack_version || pack.version,
+    module_id: source === "preset" ? preset.id : undefined,
+    story_source: source,
     difficulty: el.roomDifficulty.value,
     dm_mode: el.roomDmMode.value === "host_dm",
-    title: el.roomTitleInput.value.trim() || preset.title,
+    title: el.roomTitleInput.value.trim() || undefined,
     character,
-    tags: Array.from(state.createTags),
+    tags,
+    time_target_min: Number(el.roomTimeTarget.value),
+    visibility: el.roomVisibility.value,
+    allow_late_join: el.roomAllowLate.checked,
+    allow_custom_character: el.roomAllowCustom.checked,
   };
   closeDrawer(el.createRoomModal);
   await startGame(options);
@@ -1415,6 +1474,9 @@ function openAccountDrawer() {
 
 el.quickMatch.addEventListener("click", openMatchModal);
 el.createRoom.addEventListener("click", openCreateRoom);
+el.roomStorySource.addEventListener("change", () => {
+  el.presetSection.hidden = el.roomStorySource.value !== "preset";
+});
 el.cancelCreateRoom.addEventListener("click", () =>
   closeDrawer(el.createRoomModal)
 );

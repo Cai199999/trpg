@@ -32,12 +32,17 @@ class RoomCreateRequest(BaseModel):
     ruleset_version: str | None = Field(default=None, max_length=16)
     content_pack_id: str = Field(min_length=1, max_length=64)
     content_pack_version: str | None = Field(default=None, max_length=32)
-    module_id: str = Field(min_length=1, max_length=64)
+    module_id: str | None = Field(default=None, max_length=64)
     difficulty: str = Field(default="standard", max_length=16)
     dm_mode: bool = False
     title: str | None = Field(default=None, max_length=80)
     character: RoomCharacterSpec | None = None
-    tags: list[str] = Field(default_factory=list, max_length=12)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    story_source: Literal["preset", "generated"] = "preset"
+    time_target_min: int | None = Field(default=None, ge=10, le=180)
+    visibility: Literal["public", "private"] = "public"
+    allow_late_join: bool = False
+    allow_custom_character: bool = True
 
 
 class LobbyMatchRequest(BaseModel):

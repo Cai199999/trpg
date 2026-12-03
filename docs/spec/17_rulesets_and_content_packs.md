@@ -105,7 +105,7 @@ DeepSeek prompt 在 narrate 阶段明确要求“失败/大失败不得写成成
 
 ### 2.2 版本绑定
 
-- `room`：`ruleset_id`、`ruleset_version`、`character_schema_version`、`content_pack_id/version`、`module_id`、`host_profile_id`。
+- `room`：`ruleset_id`、`ruleset_version`、`character_schema_version`、`content_pack_id/version`、`module_id`、`host_profile_id`、`visibility`、`allow_late_join`、`allow_custom_character`、`tags_json`、`story_source`。
 - `character`：`profile_id`、`ruleset_version`、`content_pack_id/version`、`version`。
 - `room_character`：同一组版本 pin + `snapshot_json`（冻结快照）+ `state_json`（实时状态）。
 - `event`：新事件写入 `ruleset_id/ruleset_version`；历史事件保持 NULL，回放按 room 解析。
@@ -207,6 +207,7 @@ GET  /api/v1/rulesets
 GET  /api/v1/content-packs?ruleset_id=&ruleset_version=
 GET  /api/v1/content-packs/{pack_id}/{pack_version}/modules/{module_id}
 POST /api/v1/rooms
+PUT  /api/v1/rooms/{id}/character
 POST /api/v1/rooms/{id}/join
 POST /api/v1/rooms/{id}/ready
 POST /api/v1/rooms/{id}/reconnect
@@ -279,7 +280,42 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
 - 当前展示账号标识、三条档案与当前档案；
 - 偏好、隐私、通知、训练授权等后续接入。
 
-### 6.5 P0：多人房间与事件可见性（已实现）
+### 6.5 标签驱动房间与生成式故事（已实现）
+
+房间不再强制官方预设与标题：
+
+- `story_source=preset`：使用内容包官方预设；
+- `story_source=generated`：用元素 / 风格 / 机制标签生成 3 节点短局；
+- 标题可选，留空自动生成。
+
+标签目录（`app/domain/tags.py`）：
+
+| 类别 | 示例 |
+| --- | --- |
+| `element` 元素 | 宇宙恐怖、奇幻、悬疑、都市怪谈、赛博朋克、民国、武侠、海洋、雪原、古堡、列车、校园、宫廷… |
+| `style` 风格 | 黑暗、轻松、史诗、快节奏、慢热、角色驱动、沙盒 |
+| `mechanic` 机制 | 调查、战斗、解谜、社交、潜行、生存、追逐、恐怖、理智、资源管理 |
+
+房间设置（`room` 新字段，迁移 `0006_room_settings`）：
+
+- `visibility`：`public` / `private`；公开房间进大厅，私人房间凭房间号加入。
+- `allow_late_join`：是否允许中途加入。
+- `allow_custom_character`：是否允许自带卡；false 时只允许预制卡。
+- `tags_json`：房间标签。
+- `story_source`：`preset` / `generated`。
+
+生成流程：
+
+1. `StoryGeneratorService` 用标签生成 premise/opening/NPC/节点/结局/scene；
+2. `StoryService` 再为每个房间注入独立实例；
+3. 标签写入 `room.state_json.tags` 与 `room.tags_json`；
+4. `ContextService` 把标签作为 `story_tags` 注入上下文；
+5. `OpenAICompatibleClient` 在 system prompt 中把标签声明为“元素与锚点”；
+6. 生成式故事自带 `mock_script`，无内容包模组也能在 Mock 下跑通。
+
+仍待补：标签搜索索引、跨规则集标签过滤、元素标签专属 Agent、房间号加入 UI。
+
+### 6.6 P0：多人房间与事件可见性（已实现）
 
 - 房间状态机：`lobby → playing → paused/ended/cancelled`；`voting/starting/wrapping/closed` 预留。
 - 多人加入：

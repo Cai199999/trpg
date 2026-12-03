@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.ruleset_registry import RuleSetRegistry
+from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_service import StoryService
 from app.config import settings
 from app.domain.content import ContentPack, ModuleData
@@ -49,7 +50,7 @@ class RoomCreateSpec:
     profile_id: int
     ruleset_id: str
     content_pack_id: str
-    module_id: str
+    module_id: str | None = None
     ruleset_version: str | None = None
     content_pack_version: str | None = None
     difficulty: str = "standard"
@@ -57,6 +58,11 @@ class RoomCreateSpec:
     title: str | None = None
     character: dict[str, Any] | None = None
     tags: list[str] = field(default_factory=list)
+    story_source: str = "preset"
+    time_target_min: int | None = None
+    visibility: str = "public"
+    allow_late_join: bool = False
+    allow_custom_character: bool = True
 
 
 class RoomService:
@@ -68,11 +74,15 @@ class RoomService:
         ruleset_registry: RuleSetRegistry | None = None,
         content_loader: ContentPackLoader | None = None,
         story_service: StoryService | None = None,
+        story_generator_service: StoryGeneratorService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         self.profile_repo = profile_repo or ProfileRepository()
         self.catalog_repo = catalog_repo or CatalogRepository()
         self.story_service = story_service or StoryService()
+        self.story_generator_service = (
+            story_generator_service or StoryGeneratorService()
+        )
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
 
@@ -105,7 +115,44 @@ class RoomService:
                 spec.content_pack_id, spec.content_pack_version
             )
             self._check_pack_compatible(pack, spec.ruleset_id, version)
-            module = self._module(pack, spec.module_id)
+            if spec.module_id:
+                module = self._module(pack, spec.module_id)
+                story_source = "preset"
+            else:
+                generated = self.story_generator_service.generate(
+                    ruleset_id=spec.ruleset_id,
+                    ruleset_version=version,
+                    character_schema_version=(
+                        ruleset.descriptor.character_schema_version
+                    ),
+                    tags=spec.tags,
+                    difficulty=spec.difficulty,
+                    duration_min=spec.time_target_min or 30,
+                    title=spec.title,
+                )
+                module = ModuleData(
+                    id=generated["id"],
+                    title=generated["title"],
+                    schema_version=generated.get("schema_version", "1.0"),
+                    path="",
+                    duration_min=int(generated["duration"]["target_min"]),
+                    players=dict(generated["players"]),
+                    content_rating=generated.get("content_rating", "teen"),
+                    data=generated,
+                    mock_script=generated.get("mock_script"),
+                    summary={
+                        "id": generated["id"],
+                        "title": generated["title"],
+                        "premise": generated["premise"],
+                        "duration_min": generated["duration"]["target_min"],
+                        "players": generated["players"],
+                        "content_rating": generated.get("content_rating", "teen"),
+                        "genre": generated.get("genre", ""),
+                        "tone": generated.get("tone", ""),
+                        "difficulty": generated.get("difficulty", spec.difficulty),
+                    },
+                )
+                story_source = "generated"
             sheet, character_id = self._resolve_character(
                 session,
                 user,
@@ -149,6 +196,7 @@ class RoomService:
                 module=module,
                 sheet=sheet,
                 character_id=character_id,
+                story_source=story_source,
             )
             return room.id
 
@@ -170,10 +218,26 @@ class RoomService:
             room = session.get(Room, room_id)
             if room is None:
                 raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
-            if room.status != "lobby":
+            if room.status == "playing":
+                if not room.allow_late_join:
+                    raise GameError(
+                        "LATE_JOIN_CLOSED",
+                        "这个房间不允许中途加入",
+                        409,
+                    )
+            elif room.status != "lobby":
                 raise GameError(
                     "ROOM_STATE_INVALID",
                     f"房间当前状态为 {room.status}，不能加入",
+                    409,
+                )
+            if (
+                not room.allow_custom_character
+                and (character_spec or {}).get("source", "pregen") != "pregen"
+            ):
+                raise GameError(
+                    "CHARACTER_POLICY",
+                    "这个房间只允许使用预制卡",
                     409,
                 )
             existing = session.scalar(
@@ -548,6 +612,7 @@ class RoomService:
         module: ModuleData,
         sheet: dict[str, Any],
         character_id: int | None,
+        story_source: str,
     ) -> Room:
         code = self._room_code(session)
         # 预设模组只作为模板；每个房间实例化独立故事与细节。
@@ -558,6 +623,7 @@ class RoomService:
         state = ruleset.initial_state(story_data)
         state["story_instance_id"] = story_data["instance"]["id"]
         state["tags"] = list(spec.tags)
+        state["story_source"] = story_source
         room = Room(
             code=code,
             title=title,
@@ -575,7 +641,12 @@ class RoomService:
             min_players=int(players.get("min", 1)),
             recommended_players=int(players.get("recommended", 1)),
             max_players=int(players.get("max", 4)),
-            time_target_min=int(module.duration_min or 30),
+            time_target_min=int(spec.time_target_min or module.duration_min or 30),
+            visibility=spec.visibility,
+            allow_late_join=spec.allow_late_join,
+            allow_custom_character=spec.allow_custom_character,
+            tags_json=list(spec.tags),
+            story_source=story_source,
             run_sheet_json=story_data,
             state_json=state,
             last_event_seq=0,

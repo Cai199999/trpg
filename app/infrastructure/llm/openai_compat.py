@@ -55,6 +55,11 @@ def build_system_prompt(context: dict[str, Any]) -> str:
     if fragment:
         parts.append(str(fragment))
     parts.append(_render_tool_catalog(context))
+    story_tags = (context.get("module") or {}).get("story_tags") or []
+    if story_tags:
+        parts.append(
+            "生成与叙述故事时，把以下标签作为元素与锚点：" + "、".join(story_tags)
+        )
     instruction = _phase_instruction(context)
     if instruction:
         parts.append(instruction)

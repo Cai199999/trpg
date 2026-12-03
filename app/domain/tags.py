@@ -1,0 +1,84 @@
+"""故事标签目录。
+
+按常见 TRPG 题材/风格/机制整理，不绑定灯塔或第十三声钟等单模组。
+标签同时用于房间筛选、生成故事锚点和 Agent 提示。
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+TAG_CATALOG: dict[str, list[dict[str, str]]] = {
+    "element": [
+        {
+            "id": "cosmic_horror",
+            "label": "宇宙恐怖",
+            "prompt": "不可名状的存在与理智危机",
+        },
+        {"id": "fantasy", "label": "奇幻", "prompt": "剑与魔法、古老遗迹与异族"},
+        {"id": "mystery", "label": "悬疑", "prompt": "线索、秘密与反转"},
+        {"id": "urban_legend", "label": "都市怪谈", "prompt": "现代城市里的异常传闻"},
+        {"id": "cyberpunk", "label": "赛博朋克", "prompt": "霓虹、义体与巨型企业"},
+        {"id": "steampunk", "label": "蒸汽朋克", "prompt": "蒸汽机械与维多利亚风格"},
+        {"id": "wasteland", "label": "废土", "prompt": "灾后世界与资源匮乏"},
+        {"id": "republic", "label": "民国", "prompt": "旧上海、雨夜与家国往事"},
+        {"id": "wuxia", "label": "武侠", "prompt": "江湖恩怨与门派对决"},
+        {"id": "xianxia", "label": "仙侠", "prompt": "修行、洞天与因果"},
+        {"id": "ocean", "label": "海洋", "prompt": "孤岛、风暴与深海"},
+        {"id": "snow", "label": "雪原", "prompt": "极寒、封闭与求生"},
+        {"id": "castle", "label": "古堡", "prompt": "古老宅邸与家族秘密"},
+        {"id": "train", "label": "列车", "prompt": "封闭车厢与旅途谜案"},
+        {"id": "campus", "label": "校园", "prompt": "青春、社团与隐藏规则"},
+        {"id": "court", "label": "宫廷", "prompt": "权谋、礼仪与暗流"},
+    ],
+    "style": [
+        {"id": "dark", "label": "黑暗", "prompt": "压抑、代价与灰色选择"},
+        {"id": "light", "label": "轻松", "prompt": "幽默、温暖与低压力"},
+        {"id": "epic", "label": "史诗", "prompt": "宏大目标与命运感"},
+        {"id": "fast", "label": "快节奏", "prompt": "短场景、强冲突"},
+        {"id": "slow", "label": "慢热", "prompt": "铺垫、氛围与人物关系"},
+        {"id": "character_driven", "label": "角色驱动", "prompt": "围绕角色动机与关系"},
+        {"id": "sandbox", "label": "沙盒", "prompt": "多路径、高自由度"},
+    ],
+    "mechanic": [
+        {"id": "investigation", "label": "调查", "prompt": "线索搜集与推理"},
+        {"id": "combat", "label": "战斗", "prompt": "冲突与战术"},
+        {"id": "puzzle", "label": "解谜", "prompt": "机关、密码与逻辑"},
+        {"id": "social", "label": "社交", "prompt": "谈判、说服与关系"},
+        {"id": "stealth", "label": "潜行", "prompt": "潜入、躲避与风险"},
+        {"id": "survival", "label": "生存", "prompt": "资源、环境与压力"},
+        {"id": "chase", "label": "追逐", "prompt": "动态追逐与逃脱"},
+        {"id": "horror", "label": "恐怖", "prompt": "恐惧、未知与压迫感"},
+        {"id": "sanity", "label": "理智", "prompt": "精神压力与认知危机"},
+        {"id": "resource", "label": "资源管理", "prompt": "有限资源与取舍"},
+    ],
+}
+
+TAG_LOOKUP: dict[str, dict[str, str]] = {
+    tag["id"]: {**tag, "category": category}
+    for category, tags in TAG_CATALOG.items()
+    for tag in tags
+}
+
+
+def tag_labels(tags: list[str]) -> list[str]:
+    return [TAG_LOOKUP.get(tag, {"label": tag})["label"] for tag in tags]
+
+
+def tags_by_category(tags: list[str], category: str) -> list[dict[str, str]]:
+    return [
+        TAG_LOOKUP[tag]
+        for tag in tags
+        if tag in TAG_LOOKUP and TAG_LOOKUP[tag]["category"] == category
+    ]
+
+
+def catalog_payload() -> dict[str, Any]:
+    return {
+        "catalog": TAG_CATALOG,
+        "categories": [
+            {"id": "element", "label": "元素"},
+            {"id": "style", "label": "风格"},
+            {"id": "mechanic", "label": "机制"},
+        ],
+    }

@@ -52,6 +52,8 @@ def test_three_lobbies_have_distinct_style_tags_and_panel(
     assert coc["official_presets"][0]["content_pack_id"] == "core_coc7e"
     assert dnd["content_pack"]["id"] == "core_dnd5e_srd"
     assert isinstance(coc["rooms"], list)
+    assert "element" in coc["tag_catalog"]["catalog"]
+    assert "mechanic" in coc["tag_catalog"]["catalog"]
 
 
 def test_lobby_lists_only_same_ruleset_rooms(client: TestClient) -> None:
