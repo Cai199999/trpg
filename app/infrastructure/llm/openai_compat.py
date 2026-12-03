@@ -41,6 +41,12 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "这是工具规划阶段：只输出 JSON "
             '{"tool_calls": [{"tool": "工具名", "args": {}}]}，不要输出叙事。'
             "不需要工具时输出空数组。"
+            "当玩家行动正面处理 world.current_node 时，除检定/战斗工具外，"
+            "还必须同时规划 resolve_node，参数使用 "
+            '{"node_id": world.current_node.id, "outcome": "pending"}；'
+            "已经出现在 world.resolved_node_ids 的节点不要重复结算。"
+            "只有玩家仍在打听、赶路、闲聊、没有真正处理当前节点时才不调用 "
+            "resolve_node。"
         )
     if phase == "narrate":
         state = context.get("check_state")
@@ -113,6 +119,7 @@ class OpenAICompatibleClient:
             response.raise_for_status()
             data = response.json()
         text = data["choices"][0]["message"]["content"]
+        usage = data.get("usage")
         phase = context.get("phase")
         try:
             parsed = _extract_json(text)
@@ -120,16 +127,19 @@ class OpenAICompatibleClient:
                 return LLMResult(
                     narration="",
                     tool_calls=list(parsed.get("tool_calls", [])),
+                    usage=usage,
                 )
             if phase == "narrate":
                 return LLMResult(
-                    narration=str(parsed.get("narration", "")).strip() or "……"
+                    narration=str(parsed.get("narration", "")).strip() or "……",
+                    usage=usage,
                 )
             return LLMResult(
                 narration=str(parsed.get("narration", "")).strip() or "……",
                 tool_calls=list(parsed.get("tool_calls", [])),
+                usage=usage,
             )
         except Exception:
             if phase == "plan":
-                return LLMResult(narration="", tool_calls=[])
-            return LLMResult(narration=text.strip() or "……")
+                return LLMResult(narration="", tool_calls=[], usage=usage)
+            return LLMResult(narration=text.strip() or "……", usage=usage)

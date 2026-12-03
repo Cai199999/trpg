@@ -151,6 +151,7 @@ class StoryGeneratorService:
         ]
         key_nodes = []
         for index, node_id in enumerate(node_ids):
+            node_skill, threshold = self._node_skill(ruleset_id, index)
             key_nodes.append(
                 {
                     "id": node_id,
@@ -159,9 +160,7 @@ class StoryGeneratorService:
                     "recommended_capabilities": [
                         {
                             "any_of": [
-                                {"skill": "investigation", "gte": 50},
-                                {"skill": "spot_hidden", "gte": 50},
-                                {"skill": "perception", "gte": 50},
+                                {"skill": node_skill, "gte": threshold},
                             ]
                         }
                     ],
@@ -326,6 +325,29 @@ class StoryGeneratorService:
             adj=rng.choice(adjectives),
         )
 
+    def _node_skill(self, ruleset_id: str, index: int) -> tuple[str, int]:
+        """生成节点推荐能力与 Mock 检定共用同一份技能表，避免节点跳关。"""
+        table = {
+            "coc7e": [
+                ("spot_hidden", 50),
+                ("psychology", 45),
+                ("occult", 40),
+            ],
+            "dnd5e_srd": [
+                ("investigation", 12),
+                ("insight", 12),
+                ("perception", 13),
+            ],
+        }.get(
+            ruleset_id,
+            [
+                ("investigation", 50),
+                ("athletics", 50),
+                ("occult", 40),
+            ],
+        )
+        return table[min(index, len(table) - 1)]
+
     def _mock_script(
         self,
         ruleset_id: str,
@@ -344,12 +366,13 @@ class StoryGeneratorService:
             }
         ]
         for index, node_id in enumerate(node_ids):
+            node_skill, threshold = self._node_skill(ruleset_id, index)
             if ruleset_id == "coc7e":
                 check = {
                     "tool": "coc_check",
                     "args": {
                         "kind": "skill",
-                        "skill": ["spot_hidden", "psychology", "occult"][index],
+                        "skill": node_skill,
                         "difficulty": "regular",
                     },
                 }
@@ -358,16 +381,16 @@ class StoryGeneratorService:
                     "tool": "dnd_check",
                     "args": {
                         "kind": "skill",
-                        "skill": ["investigation", "insight", "perception"][index],
-                        "dc": [12, 13, 14][index],
+                        "skill": node_skill,
+                        "dc": threshold,
                     },
                 }
             else:
                 check = {
                     "tool": "check_skill",
                     "args": {
-                        "skill": ["investigation", "athletics", "occult"][index],
-                        "dc": [50, 50, 40][index],
+                        "skill": node_skill,
+                        "dc": threshold,
                     },
                 }
             stages.append(

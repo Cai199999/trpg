@@ -151,15 +151,39 @@ app/content/packs/<pack_id>/
 
 完整声明见根目录 [`NOTICE.md`](NOTICE.md)。
 
+## E2E 评测
+
+```bash
+# 确定性 Mock：不消耗 API，用于回归
+python scripts/eval_e2e.py --mock
+
+# 真实 DeepSeek：每个场景跑 2 局
+python scripts/eval_e2e.py --repeats 2
+
+# 只跑指定场景
+python scripts/eval_e2e.py --scenario coc --scenario dnd
+```
+
+- 每次运行使用独立 SQLite 库 `data/eval/eval_<timestamp>.db`，不会污染 `data/trpg.db`。
+- 报告写入 `data/eval/e2e_<provider>_<timestamp>.json/.md`。
+- 指标：完局率、回合数、端到端耗时、LLM 延迟、token、fallback、秘密/节点/结局泄露、
+  DM 频道泄露、检定四态缺失、工具失败、服务端自动推进节点数。
+- 节点推进有服务端兜底：LLM 漏调 `resolve_node` 时，只要本轮完成了与当前节点匹配的
+  检定/战斗，会自动结算；LLM 提前结算不匹配节点会被拦截，避免跳关。
+- 最近一次 DeepSeek 结果（2 局/场景）：**6/6 完局**，每局 4 回合，
+  0 泄露、0 fallback、0 工具失败、0 自动推进，平均 17–20 秒/局。
+- DeepSeek 余额不足（402）等供应商错误会记入 `LLM 错误` 列，脚本以非 0 退出；
+  这类失败会降级为占位叙事，不会让接口 500。
+
 ## 测试
 
 ```bash
 pytest -q
-black --check app tests migrations
+black --check app tests migrations scripts
 ```
 
 当前覆盖：迁移、内容包、规则引擎（d100/d20/理智/法术位）、三套黄金流程、
-档案隔离、版本锁定、建房 API、检索与可见性隔离。
+档案隔离、版本锁定、建房 API、检索与可见性隔离、真实 E2E 评测框架（Mock）。
 
 ## 目录
 
@@ -174,6 +198,7 @@ app/
   content/packs/   内容包
   static/          原生 HTML/JS/CSS
 migrations/        Alembic 迁移
+scripts/          评测与运维脚本
 tests/             规则、迁移、API、黄金流程
 docs/spec/         规格与基线
 ```

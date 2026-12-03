@@ -7,3 +7,4 @@ __pycache__/
 .archify/
 data/*.db
 data/*.log
+data/eval/

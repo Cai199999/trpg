@@ -1,3 +1,4 @@
+import re
 from dataclasses import asdict
 from typing import Any
 
@@ -234,9 +235,14 @@ class GameService:
                 pack,
                 actor_character,
             )
+            deferred_resolves: list[dict] = []
             for call in plan.tool_calls:
                 tool = str(call.get("tool", ""))
                 args = call.get("args", {}) or {}
+                if tool == "resolve_node":
+                    # 节点结算要等其他检定结果出来后再校验，避免 LLM 提前推进。
+                    deferred_resolves.append(args)
+                    continue
                 tool_result = self.tools.execute(ctx, tool, args)
                 tool_results.append(
                     {
@@ -257,6 +263,33 @@ class GameService:
                         None,
                         {
                             "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}"
+                        },
+                    )
+            for args in deferred_resolves:
+                node_id = str(args.get("node_id", ""))
+                if not self._can_resolve_node(ctx, node_id, tool_results, text):
+                    continue
+                tool_result = self.tools.execute(ctx, "resolve_node", args)
+                tool_results.append(
+                    {
+                        "tool": "resolve_node",
+                        "ok": bool(tool_result.get("ok")),
+                        "result": tool_result.get("result"),
+                        "error": tool_result.get("error"),
+                    }
+                )
+                if not tool_result.get("ok"):
+                    self.repo.append_event(
+                        session,
+                        room,
+                        "system.message",
+                        "system",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "text": "工具 resolve_node 失败："
+                            f"{tool_result.get('error', '未知错误')}"
                         },
                     )
 
@@ -289,6 +322,19 @@ class GameService:
         # 6) 短事务：写叙事、时钟与记忆摘要。
         with db_session() as session:
             room = self._require_room(session, session_id)
+            member = self._select_member(session, room, profile_id)
+            actor_character = self._member_character(session, room, member)
+            # LLM 偶尔会漏掉 resolve_node，导致节点永远停住。
+            # 这里做确定性兜底：只要本轮完成了与当前节点匹配的检定/战斗，
+            # 就自动结算当前节点，保证剧情能继续推进。
+            self._auto_resolve_current_node(
+                session,
+                room,
+                member,
+                actor_character,
+                tool_results,
+                check_state,
+            )
             guard = self.narration_guard.inspect(
                 narration.narration.strip() or "……", room.run_sheet_json
             )
@@ -461,6 +507,135 @@ class GameService:
                 if result.get("detail"):
                     details.append(str(result["detail"]))
         return aggregate_states(states), "；".join(details)
+
+    def _can_resolve_node(
+        self,
+        ctx: GameContext,
+        node_id: str,
+        tool_results: list[dict],
+        action: str,
+    ) -> bool:
+        """校验 LLM 的 resolve_node 是否真的在处理当前节点。
+
+        真实 LLM 容易在“打听方向”时也顺手结算当前节点，导致跳关。
+        规则：
+        - 只能结算当前节点；
+        - 本轮有匹配当前节点的检定/战斗 → 允许；
+        - 本轮有检定但不匹配 → 拒绝（说明玩家还在处理别处）；
+        - 本轮没有检定 → 只有行动明确提到节点标题时才允许。
+        """
+        state = dict(ctx.room.state_json or {})
+        if not node_id or node_id != state.get("current_node_id"):
+            return False
+        node = next(
+            (
+                item
+                for item in (ctx.run_sheet or {}).get("key_nodes", [])
+                if item.get("id") == node_id
+            ),
+            None,
+        )
+        if node is None:
+            return False
+        if self._node_check_relevant(node, tool_results):
+            return True
+        has_check = any(
+            isinstance(item.get("result"), dict) and bool(item["result"].get("state"))
+            for item in tool_results
+        )
+        if has_check:
+            return False
+        return self._action_mentions_node(action, node)
+
+    def _auto_resolve_current_node(
+        self,
+        session: Session,
+        room: Room,
+        member,
+        room_character,
+        tool_results: list[dict],
+        check_state: str | None,
+    ) -> dict | None:
+        """确定性节点兜底：避免真实 LLM 漏调 resolve_node 卡住剧情。
+
+        只有本轮确实执行了与当前节点匹配的检定/战斗才推进；
+        玩家还在打听、赶路或闲聊时不会误触发。
+        """
+        if any(
+            item.get("tool") == "resolve_node" and item.get("ok")
+            for item in tool_results
+        ):
+            return None
+        state = dict(room.state_json or {})
+        node_id = state.get("current_node_id")
+        if not node_id or node_id in state.get("resolved_nodes", []):
+            return None
+        run_sheet = room.run_sheet_json or {}
+        node = next(
+            (
+                item
+                for item in run_sheet.get("key_nodes", [])
+                if item.get("id") == node_id
+            ),
+            None,
+        )
+        if node is None or not self._node_check_relevant(node, tool_results):
+            return None
+        scene = self.repo.get_scene(session, room.id)
+        if scene is None:
+            return None
+        ruleset, pack = self._resolve_room_ruleset(session, room)
+        ctx = GameContext(
+            session=session,
+            room=room,
+            member=member,
+            room_character=room_character,
+            scene=scene,
+            run_sheet=run_sheet,
+            ruleset=ruleset,
+            pack=pack,
+        )
+        return self.tools.execute(
+            ctx,
+            "resolve_node",
+            {
+                "node_id": node_id,
+                "outcome": check_state or "auto",
+                "auto": True,
+            },
+        )
+
+    def _node_check_relevant(self, node: dict, tool_results: list[dict]) -> bool:
+        """判断本轮检定是否在正面处理当前关键节点。"""
+        skills: set[str] = set()
+        for capability in node.get("recommended_capabilities", []) or []:
+            for requirement in capability.get("any_of", []) or []:
+                if requirement.get("skill"):
+                    skills.add(str(requirement["skill"]))
+        for item in tool_results:
+            if not item.get("ok"):
+                continue
+            result = item.get("result")
+            if not isinstance(result, dict) or not result.get("state"):
+                continue
+            kind = result.get("kind")
+            skill = result.get("skill")
+            if kind == "sanity":
+                return True
+            # 战斗只在终局节点作为推进条件；社交/调查节点里的攻击不推进剧情。
+            if kind == "attack" and not node.get("links"):
+                return True
+            if skill and str(skill) in skills:
+                return True
+        return False
+
+    def _action_mentions_node(self, action: str, node: dict) -> bool:
+        """用节点标题片段判断玩家是否明确在描述当前节点。"""
+        title = str(node.get("title") or "").strip()
+        if not title:
+            return False
+        segments = [part for part in re.split(r"[的与和·\s]+", title) if len(part) >= 2]
+        return any(segment in action for segment in (segments or [title]))
 
     def _tool_context(
         self,

@@ -239,3 +239,28 @@ migrations/           0001_baseline → 0005_constraints_indexes
 4. 真实登录 + 三档案绑定；档案级配额与偏好。
 5. 房主 DM 双频道、好友、语音、墓地。
 6. 跑 10 局评测：完局率、泄露探针、规则用例、成本与延迟。
+
+## 20. 真实 E2E 评测
+
+- 新增 `app/application/eval_service.py`：
+  - 三个场景：自定义灯塔、CoC 第十三声钟、DnD 灰石誓约；
+  - `InstrumentedLLM` 记录阶段、延迟、token、工具调用与异常；
+  - `EvalRunner` 走真实建房 → 开局 → 多轮行动 → 结局，并汇总完局率、回合、耗时、
+    token、fallback、秘密/节点/结局泄露、DM 泄露、四态缺失、工具失败、自动推进节点。
+- 新增 `scripts/eval_e2e.py`：
+  - 每次运行使用独立 SQLite 库 `data/eval/eval_<timestamp>.db`；
+  - 支持 `--mock`、`--provider`、`--repeats`、`--scenario`、`--out`；
+  - 报告写 JSON + Markdown 到 `data/eval/`（已加入 `.gitignore`）。
+- LLM 结果新增 `usage`，`OpenAICompatibleClient` 回传 prompt/completion/total tokens。
+- 首轮真实 DeepSeek 评测发现 CoC/DnD 只完成 0%：LLM 执行了检定但漏调 `resolve_node`，
+  剧情停在节点中。修复：
+  - plan prompt 明确要求处理当前节点时同时规划 `resolve_node`；
+  - `GameService` 延迟执行 `resolve_node`，校验节点必须是当前节点且本轮检定与节点匹配；
+  - 漏调时由服务端按“匹配检定/战斗”自动结算，避免卡关；
+  - 生成式故事的节点推荐技能与 Mock 脚本改用同一张技能表，避免自相矛盾。
+- 最终真实 DeepSeek 评测（2 局/场景）：
+  - **6/6 完局**，每局 4 回合；
+  - 0 泄露、0 fallback、0 工具失败、0 自动推进；
+  - 平均 17–20 秒/局，CoC 约 6.5 万 tokens/局、DnD 约 7.2 万 tokens/局。
+- 新增 `tests/test_eval_harness.py`，覆盖全场景 Mock 评测、用量采集、LLM 漏调节点兜底、
+  提前结算拦截；全量 **127 passed**。

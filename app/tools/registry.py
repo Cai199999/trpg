@@ -285,6 +285,9 @@ class ToolRegistry:
     def _handle_resolve_node(self, ctx: GameContext, args: dict) -> dict:
         node_id = str(args.get("node_id", ""))
         state = dict(ctx.room.state_json)
+        current_node_id = state.get("current_node_id")
+        if current_node_id and node_id != current_node_id:
+            raise ValueError(f"只能结算当前节点：{current_node_id}")
         nodes = ctx.run_sheet.get("key_nodes", [])
         node = next((item for item in nodes if item["id"] == node_id), None)
         if node is None:
@@ -324,6 +327,7 @@ class ToolRegistry:
                 "node_id": node_id,
                 "next": next_node,
                 "outcome": args.get("outcome", "success"),
+                "auto": bool(args.get("auto", False)),
             },
             canon=True,
         )
