@@ -522,8 +522,18 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   transform-style: preserve-3d; will-change: transform, opacity;
   filter: drop-shadow(0 26px 22px rgba(0, 0, 0, .55));
 }
+.dice-token.pair { width: clamp(200px, 36vw, 330px); aspect-ratio: 2 / 1; }
 .dice-face { width: 100%; height: 100%; }
+.dice-pair {
+  display: flex; width: 100%; height: 100%;
+  gap: clamp(8px, 1.4vw, 16px); align-items: center; justify-content: center;
+}
+.dice-pair .dice-die { flex: 1; aspect-ratio: 1; height: auto; }
+.dice-pair .dice-die:first-child { transform: rotate(-5deg); }
+.dice-pair .dice-die:last-child { transform: rotate(4deg); }
+.dice-die { width: 100%; height: 100%; }
 .dice-face svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dice-overlay.pair .dice-shadow { width: 82%; }
 .dice-face text {
   font-family: "Trebuchet MS", "Arial Black", "Noto Sans SC", sans-serif;
   font-weight: 800; letter-spacing: -.04em;

@@ -1103,6 +1103,8 @@ function resetDiceTracker() {
   el.diceCaption.replaceChildren();
   el.diceShadow.style.opacity = "0";
   el.diceToken.style.opacity = "1";
+  el.diceToken.classList.remove("pair");
+  el.diceOverlay.classList.remove("pair");
 }
 
 function trackDiceMessages(messages) {
@@ -1137,6 +1139,26 @@ async function runDiceQueue() {
   el.diceCaption.classList.remove("show");
 }
 
+function diceFaceValues(value, isD20) {
+  if (isD20) return [String(value)];
+  // CoC 的 d100 用两枚 d10 表示：十位 + 个位；100 显示为 00。
+  return [String(Math.floor(value / 10) % 10), String(value % 10)];
+}
+
+function randomDiceFaceValues(isD20) {
+  if (isD20) return [String(1 + Math.floor(Math.random() * 20))];
+  return [
+    String(Math.floor(Math.random() * 10)),
+    String(Math.floor(Math.random() * 10)),
+  ];
+}
+
+function applyDiceFaceValues(nodes, values) {
+  nodes.forEach((node, index) => {
+    node.textContent = values[index] ?? "0";
+  });
+}
+
 async function animateDiceMessage(message, epoch) {
   if (epoch !== state.diceEpoch || !el.diceOverlay) return;
   const isD20 = (state.session?.ruleset?.id || "") === "dnd5e_srd";
@@ -1151,21 +1173,17 @@ async function animateDiceMessage(message, epoch) {
     save: "豁免检定",
   };
   const kindLabel = kindLabels[payload.kind] || "检定";
-  const formatValue = (value) =>
-    isD20 ? String(value) : String(value).padStart(2, "0");
-  const randomValue = () =>
-    isD20
-      ? 1 + Math.floor(Math.random() * 20)
-      : 1 + Math.floor(Math.random() * 100);
 
+  el.diceToken.classList.toggle("pair", !isD20);
+  el.diceOverlay.classList.toggle("pair", !isD20);
   el.diceFace.innerHTML = diceSvgMarkup(isD20);
-  const valueNode = el.diceFace.querySelector(".dice-value");
-  if (!valueNode) return;
-  valueNode.textContent = formatValue(randomValue());
+  const valueNodes = Array.from(el.diceFace.querySelectorAll(".dice-value"));
+  if (!valueNodes.length) return;
+  applyDiceFaceValues(valueNodes, randomDiceFaceValues(isD20));
   el.diceCaption.replaceChildren();
   const title = document.createElement("span");
   title.className = "dice-title";
-  title.textContent = `${isD20 ? "D20" : "D100"} · ${kindLabel}${
+  title.textContent = `${isD20 ? "D20" : "D100 · 2×D10"} · ${kindLabel}${
     outcome.label ? ` · ${outcome.label}` : ""
   }`;
   const body = document.createElement("span");
@@ -1187,7 +1205,7 @@ async function animateDiceMessage(message, epoch) {
     "(prefers-reduced-motion: reduce)"
   ).matches;
   if (reducedMotion) {
-    valueNode.textContent = formatValue(finalValue);
+    applyDiceFaceValues(valueNodes, diceFaceValues(finalValue, isD20));
     el.diceShadow.style.opacity = ".55";
     el.diceCaption.classList.add("show");
     await wait(1500);
@@ -1258,13 +1276,13 @@ async function animateDiceMessage(message, epoch) {
   state.diceActiveAnimations.push(flight, shadow);
   const tumble = setInterval(() => {
     if (epoch !== state.diceEpoch) return;
-    valueNode.textContent = formatValue(randomValue());
+    applyDiceFaceValues(valueNodes, randomDiceFaceValues(isD20));
   }, 65);
 
   await wait(duration * 0.56);
   clearInterval(tumble);
   if (epoch !== state.diceEpoch) return;
-  valueNode.textContent = formatValue(finalValue);
+  applyDiceFaceValues(valueNodes, diceFaceValues(finalValue, isD20));
   el.diceShadow.style.opacity = ".55";
   el.diceCaption.classList.add("show");
   playDiceClack(0.9);
@@ -1307,58 +1325,59 @@ async function animateDiceMessage(message, epoch) {
 function diceSvgMarkup(isD20) {
   if (isD20) {
     return `
+      <div class="dice-die">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <defs>
+            <linearGradient id="diceGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff2c9"/>
+              <stop offset=".38" stop-color="#e7c47a"/>
+              <stop offset=".72" stop-color="#ba8b3d"/>
+              <stop offset="1" stop-color="#76501d"/>
+            </linearGradient>
+            <linearGradient id="diceFace" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="rgba(255,255,255,.3)"/>
+              <stop offset="1" stop-color="rgba(90,58,20,.18)"/>
+            </linearGradient>
+          </defs>
+          <polygon points="63,7 112,33 112,95 63,121 14,95 14,33" fill="#5b3f16" opacity=".55"/>
+          <polygon points="60,3 109,29 109,91 60,117 11,91 11,29" fill="url(#diceGold)" stroke="#5b3f16" stroke-width="2.2"/>
+          <polygon points="60,22 92,72 60,105 28,72" fill="url(#diceFace)" stroke="rgba(83,55,19,.45)" stroke-width="1.2"/>
+          <path d="M60 3 L60 22 M109 29 L92 72 M109 91 L60 105 M60 117 L60 105 M11 91 L28 72 M11 29 L60 22" fill="none" stroke="rgba(83,55,19,.48)" stroke-width="1.3"/>
+          <polygon points="60,22 76,47 60,58 44,47" fill="rgba(255,255,255,.12)"/>
+          <text class="dice-value" x="60" y="71" text-anchor="middle" font-size="31" fill="#2b1b06">20</text>
+        </svg>
+      </div>`;
+  }
+  return `<div class="dice-pair">${d10SvgMarkup("A", "十位")}${d10SvgMarkup(
+    "B",
+    "个位"
+  )}</div>`;
+}
+
+function d10SvgMarkup(suffix, label) {
+  return `
+    <div class="dice-die">
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <defs>
-          <linearGradient id="diceGold" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id="diceGold${suffix}" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stop-color="#fff2c9"/>
-            <stop offset=".38" stop-color="#e7c47a"/>
-            <stop offset=".72" stop-color="#ba8b3d"/>
-            <stop offset="1" stop-color="#76501d"/>
+            <stop offset=".36" stop-color="#e7c47a"/>
+            <stop offset=".7" stop-color="#b38536"/>
+            <stop offset="1" stop-color="#6d4a1b"/>
           </linearGradient>
-          <linearGradient id="diceFace" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="rgba(255,255,255,.3)"/>
-            <stop offset="1" stop-color="rgba(90,58,20,.18)"/>
+          <linearGradient id="diceFace${suffix}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="rgba(255,255,255,.28)"/>
+            <stop offset="1" stop-color="rgba(90,58,20,.2)"/>
           </linearGradient>
         </defs>
-        <polygon points="63,7 112,33 112,95 63,121 14,95 14,33" fill="#5b3f16" opacity=".55"/>
-        <polygon points="60,3 109,29 109,91 60,117 11,91 11,29" fill="url(#diceGold)" stroke="#5b3f16" stroke-width="2.2"/>
-        <polygon points="60,22 92,72 60,105 28,72" fill="url(#diceFace)" stroke="rgba(83,55,19,.45)" stroke-width="1.2"/>
-        <path d="M60 3 L60 22 M109 29 L92 72 M109 91 L60 105 M60 117 L60 105 M11 91 L28 72 M11 29 L60 22" fill="none" stroke="rgba(83,55,19,.48)" stroke-width="1.3"/>
-        <polygon points="60,22 76,47 60,58 44,47" fill="rgba(255,255,255,.12)"/>
-        <text class="dice-value" x="60" y="71" text-anchor="middle" font-size="31" fill="#2b1b06">20</text>
-      </svg>`;
-  }
-  let spokes = "";
-  for (let index = 0; index < 24; index += 1) {
-    const angle = (index / 24) * Math.PI * 2 - Math.PI / 2;
-    const x = 60 + Math.cos(angle) * 54;
-    const y = 60 + Math.sin(angle) * 54;
-    spokes += `<line x1="60" y1="60" x2="${x.toFixed(1)}" y2="${y.toFixed(
-      1
-    )}" />`;
-  }
-  return `
-    <svg viewBox="0 0 120 120" aria-hidden="true">
-      <defs>
-        <linearGradient id="diceGold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#fff2c9"/>
-          <stop offset=".36" stop-color="#e7c47a"/>
-          <stop offset=".7" stop-color="#b38536"/>
-          <stop offset="1" stop-color="#6d4a1b"/>
-        </linearGradient>
-        <radialGradient id="diceSheen" cx=".35" cy=".25" r=".8">
-          <stop offset="0" stop-color="rgba(255,255,255,.34)"/>
-          <stop offset=".55" stop-color="rgba(255,255,255,.05)"/>
-          <stop offset="1" stop-color="rgba(0,0,0,.16)"/>
-        </radialGradient>
-      </defs>
-      <circle cx="64" cy="65" r="56" fill="#5b3f16" opacity=".55"/>
-      <circle cx="60" cy="60" r="56" fill="url(#diceGold)" stroke="#5b3f16" stroke-width="2.2"/>
-      <g stroke="rgba(83,55,19,.3)" stroke-width=".9">${spokes}</g>
-      <circle cx="60" cy="60" r="43" fill="url(#diceSheen)" stroke="rgba(255,255,255,.22)" stroke-width="1"/>
-      <text class="dice-value" x="60" y="69" text-anchor="middle" font-size="30" fill="#2b1b06">52</text>
-      <text x="60" y="88" text-anchor="middle" font-size="8" letter-spacing="2.2" fill="#5b3f16">D100</text>
-    </svg>`;
+        <polygon points="63,7 116,46 96,117 30,117 10,46" fill="#5b3f16" opacity=".55"/>
+        <polygon points="60,3 113,42 93,113 27,113 7,42" fill="url(#diceGold${suffix})" stroke="#5b3f16" stroke-width="2.2"/>
+        <polygon points="60,15 96,47 81,98 39,98 24,47" fill="url(#diceFace${suffix})" stroke="rgba(83,55,19,.4)" stroke-width="1.1"/>
+        <path d="M60 3 L60 62 M113 42 L60 62 M93 113 L60 62 M27 113 L60 62 M7 42 L60 62" fill="none" stroke="rgba(83,55,19,.46)" stroke-width="1.2"/>
+        <text class="dice-value" x="60" y="71" text-anchor="middle" font-size="38" fill="#2b1b06">0</text>
+        <text x="60" y="105" text-anchor="middle" font-size="8" letter-spacing="1.5" fill="#5b3f16">${label}</text>
+      </svg>
+    </div>`;
 }
 
 function diceRollFromMessage(message, isD20) {

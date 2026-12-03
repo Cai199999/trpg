@@ -24,10 +24,14 @@ class DiceRoll:
 
 
 class DiceRng:
-    """带 seed 的确定性随机源。"""
+    """骰子随机源。
+
+    seed 为 None 或 0 时使用系统随机源（正常游玩）；
+    seed 为正整数时用于测试/回放，保证结果可复现。
+    """
 
     def __init__(self, seed: int | None = None) -> None:
-        self._rng = random.Random(seed)
+        self._rng = random.Random(None if seed == 0 else seed)
 
     def die(self, sides: int) -> int:
         if sides <= 0:

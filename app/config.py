@@ -14,7 +14,8 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"
-    dice_seed: int = 7
+    # 0 表示每次检定使用系统随机源；正整数仅用于测试/回放。
+    dice_seed: int = 0
     context_recent_messages: int = 12
     context_message_budget: int = 3000
     memory_summary_every: int = 8
