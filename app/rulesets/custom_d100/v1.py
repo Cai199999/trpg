@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
+from app.domain.character_labels import CUSTOM_ATTRIBUTE_LABELS
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
     CheckRequest,
@@ -265,7 +266,8 @@ class CustomD100V1:
         attributes = tuple(
             FieldSpec(
                 id=str(key),
-                label=str(key).upper(),
+                label=f"{str(key).upper()} "
+                f"{CUSTOM_ATTRIBUTE_LABELS.get(str(key), '')}",
                 kind="number",
                 value=int(value),
             )

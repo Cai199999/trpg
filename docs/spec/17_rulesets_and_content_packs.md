@@ -213,6 +213,7 @@ POST /api/v1/rooms/{id}/ready
 POST /api/v1/rooms/{id}/reconnect
 GET  /api/v1/rooms/{id}?profile_id=
 GET  /api/v1/rooms/{id}/events?after_seq=&profile_id=
+GET  /api/v1/rooms/{id}/zones/{zone_id}?profile_id=
 POST /api/v1/rooms/{id}/start
 POST /api/v1/rooms/{id}/pause
 POST /api/v1/rooms/{id}/resume
@@ -288,7 +289,8 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
 
 - `story_source=preset`：使用内容包官方预设；
 - `story_source=generated`：用元素 / 风格 / 机制标签生成 3 节点短局；
-- 标题可选，留空自动生成。
+- 标题可选，留空由标题生成器产出自然标题（地点 + 物/形容词组合，不再拼接“标签·标签”）；
+- 创建房间不选角色；角色在进入房间后的等待区选择/创建。
 
 标签目录（`app/domain/tags.py`）：
 
@@ -341,6 +343,13 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
   - 房主才能 `start/pause/resume/end/cancel`；
   - 开局要求人数 ≥ `min_players` 且全员准备。
 - 行动归属：`profile_id` 决定当前成员；行动、检定、角色面板都使用该成员的 `room_character`。
+- 地图区域可点击查看详情：
+  - `GET /rooms/{id}/zones/{zone_id}` 按当前时间、故事标签与已发现线索实时生成描述；
+  - 未探索区域只返回“迷雾”提示；
+  - 生成式故事的 zone 自带标签化 `detail` 作为锚点。
+- 角色展示：
+  - 房间侧栏顶部显示角色头像（`sheet.avatar`，未上传使用预设头像）；
+  - 属性字段显示“英文缩写 + 中文大意”，如 `STR 力量`、`WIS 感知`。
 - 玩家可见事件：
   - 排除 `channel=dm`；
   - 只保留 `visibility=table/public/player:<id>`；

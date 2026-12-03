@@ -22,6 +22,7 @@ from app.application.character_agent_service import CharacterAgentService
 from app.application.character_service import CharacterService
 from app.application.game_service import GameService
 from app.application.lobby_service import LobbyService
+from app.application.map_service import MapService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.domain.errors import GameError
@@ -33,6 +34,7 @@ profile_service = ProfileService()
 catalog_service = CatalogService()
 room_service = RoomService()
 lobby_service = LobbyService()
+map_service = MapService()
 character_service = CharacterService()
 character_agent_service = CharacterAgentService(character_service)
 content_loader = ContentPackLoader()
@@ -263,6 +265,15 @@ def set_room_character(room_id: int, payload: SetRoomCharacterRequest) -> dict:
 @router.get("/rooms/{room_id}")
 def get_room_view(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
     return asdict(service.get_session(room_id, profile_id=profile_id))
+
+
+@router.get("/rooms/{room_id}/zones/{zone_id}")
+def get_zone_detail(
+    room_id: int,
+    zone_id: str,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    return map_service.zone_detail(room_id, zone_id, profile_id=profile_id)
 
 
 @router.get("/rooms/{room_id}/events")

@@ -168,6 +168,9 @@
           </section>
 
           <aside class="side-panel">
+            <div id="room-avatar" class="room-avatar">
+              <img id="room-avatar-img" alt="角色头像" />
+            </div>
             <div id="character" class="character">
               <p class="muted">角色面板由当前规则引擎生成。</p>
             </div>
@@ -272,9 +275,6 @@
           <option value="host_dm">房主 DM + AI 副驾</option>
         </select>
 
-        <label class="field-label" for="room-character-select">角色</label>
-        <select id="room-character-select" class="modal-input"></select>
-
         <label class="field-label">故事标签（元素 / 风格 / 机制）</label>
         <div id="create-tags" class="tag-catalog"></div>
 
@@ -313,6 +313,17 @@
         <div class="drawer-empty">
           个人中心（偏好、隐私、通知与训练授权）后续版本接入。
         </div>
+      </div>
+    </div>
+
+    <!-- 地图区域详情 -->
+    <div id="zone-detail-modal" class="drawer modal" hidden>
+      <div class="modal-panel">
+        <header class="drawer-head">
+          <h3 id="zone-detail-title">地点详情</h3>
+          <button class="drawer-close" data-drawer="zone-detail-modal">×</button>
+        </header>
+        <p id="zone-detail-body" class="muted"></p>
       </div>
     </div>
 

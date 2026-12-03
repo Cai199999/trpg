@@ -64,6 +64,8 @@ def test_panel_and_tools_are_present() -> None:
     panel = engine.build_panel(clone_default_character(), state={})
     assert panel.template == "custom_d100.v1"
     assert {section.id for section in panel.sections} >= {"vitals", "skills"}
+    labels = {field.label for section in panel.sections for field in section.fields}
+    assert "STR 力量" in labels
 
     names = {spec.name for spec in engine.tool_specs()}
     assert names == {

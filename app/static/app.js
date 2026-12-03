@@ -27,7 +27,7 @@ const MODE_META = {
   coc: {
     title: "CoC",
     image: "/static/images/coc.svg",
-    avatar: "/static/images/coc.svg",
+    avatar: "/static/images/avatar-detective.svg",
     alt: "月下的钟楼与宇宙恐怖",
     description:
       "宇宙恐怖调查员：d100 检定、理智损失与不可名状的低语。今晚，盐沼镇多出了第十三声钟。",
@@ -35,7 +35,7 @@ const MODE_META = {
   dnd: {
     title: "DnD",
     image: "/static/images/dnd.svg",
-    avatar: "/static/images/dnd.svg",
+    avatar: "/static/images/avatar-detective.svg",
     alt: "石拱门、长剑与二十面骰",
     description:
       "d20 奇幻冒险：属性检定、豁免、AC 与法术位。灰石祭坛下，有人念着你的名字。",
@@ -43,7 +43,7 @@ const MODE_META = {
   custom: {
     title: "自定义",
     image: "/static/images/custom.svg",
-    avatar: "/static/images/custom.svg",
+    avatar: "/static/images/avatar-detective.svg",
     alt: "暴风雨中的灯塔",
     description:
       "自研 d100：暴风雨、灯塔与旧谜团。旧版与新版规则并存，房间会锁定开局版本。",
@@ -106,7 +106,6 @@ const el = {
   roomAllowCustom: document.getElementById("room-allow-custom"),
   roomDifficulty: document.getElementById("room-difficulty"),
   roomDmMode: document.getElementById("room-dm-mode"),
-  roomCharacterSelect: document.getElementById("room-character-select"),
   createTags: document.getElementById("create-tags"),
   cancelCreateRoom: document.getElementById("cancel-create-room"),
   confirmCreateRoom: document.getElementById("confirm-create-room"),
@@ -156,6 +155,7 @@ const el = {
   input: document.getElementById("action-input"),
   send: document.getElementById("send-btn"),
   character: document.getElementById("character"),
+  roomAvatarImg: document.getElementById("room-avatar-img"),
   map: document.getElementById("map"),
   license: document.getElementById("license"),
   playerName: document.getElementById("player-name"),
@@ -165,6 +165,9 @@ const el = {
   // 抽屉
   friendsDrawer: document.getElementById("friends-drawer"),
   charactersDrawer: document.getElementById("characters-drawer"),
+  zoneDetailModal: document.getElementById("zone-detail-modal"),
+  zoneDetailTitle: document.getElementById("zone-detail-title"),
+  zoneDetailBody: document.getElementById("zone-detail-body"),
   charactersList: document.getElementById("characters-list"),
   createCharacterBtn: document.getElementById("create-character-btn"),
   importCharacterBtn: document.getElementById("import-character-btn"),
@@ -629,8 +632,6 @@ async function openCreateRoom() {
   el.roomDmMode.value = "ai";
   state.createTags = new Set();
   renderTagCatalog(el.createTags, lobby.tag_catalog, state.createTags);
-  await loadRoomCharacters();
-  renderCharacterSelect(lobby);
   openDrawer(el.createRoomModal);
 }
 
@@ -663,33 +664,6 @@ function renderTagCatalog(container, payload, selectedSet) {
     }
     group.append(title, chips);
     container.appendChild(group);
-  }
-}
-
-async function loadRoomCharacters() {
-  state.roomCharacters = [];
-  if (!state.activeProfile) return;
-  try {
-    const data = await request(
-      `/api/v1/me/characters?profile_id=${state.activeProfile.id}`
-    );
-    state.roomCharacters = data.items || [];
-  } catch (error) {
-    showError(error.message);
-  }
-}
-
-function renderCharacterSelect(lobby) {
-  el.roomCharacterSelect.replaceChildren();
-  const pregen = document.createElement("option");
-  pregen.value = "pregen";
-  pregen.textContent = `预制卡：${lobby.pregen?.name || "默认角色"}`;
-  el.roomCharacterSelect.appendChild(pregen);
-  for (const character of state.roomCharacters) {
-    const option = document.createElement("option");
-    option.value = `char-${character.id}`;
-    option.textContent = `${character.name} · ${character.ruleset_id}`;
-    el.roomCharacterSelect.appendChild(option);
   }
 }
 
@@ -758,16 +732,9 @@ async function createRoomFromModal() {
     return;
   }
   const pack = lobby.content_pack || {};
-  const characterValue = el.roomCharacterSelect.value;
-  const character =
-    characterValue === "pregen"
-      ? lobby.pregen
-        ? { source: "pregen", id: lobby.pregen.id }
-        : undefined
-      : {
-          source: "library",
-          character_id: Number(characterValue.replace("char-", "")),
-        };
+  const character = lobby.pregen
+    ? { source: "pregen", id: lobby.pregen.id }
+    : undefined;
   const options = {
     ruleset_id: lobby.ruleset.id,
     ruleset_version: lobby.ruleset.version,
@@ -990,6 +957,11 @@ function render() {
     renderWaitingMembers(members, session.current_member_id);
   }
 
+  const mode = modeFromRuleset(ruleset.id);
+  el.roomAvatarImg.src =
+    session.character?.avatar ||
+    MODE_META[mode]?.avatar ||
+    MODE_META.custom.avatar;
   renderMessages(session.messages);
   if (session.character_panel) {
     renderPanel(session.character_panel);
@@ -1007,6 +979,12 @@ function render() {
     clearInterval(state.polling);
     state.polling = null;
   }
+}
+
+function modeFromRuleset(rulesetId) {
+  if (rulesetId === "coc7e") return "coc";
+  if (rulesetId === "dnd5e_srd") return "dnd";
+  return "custom";
 }
 
 function renderWaitingMembers(members, currentMemberId) {
@@ -1203,6 +1181,7 @@ function renderMap(map) {
     kind.className = "kind";
     kind.textContent = zone.visible ? zone.kind : "未探索";
     card.append(name, kind);
+    card.addEventListener("click", () => openZoneDetail(zone));
     for (const token of tokensByZone.get(zone.id) || []) {
       const chip = document.createElement("span");
       chip.className = "token";
@@ -1210,6 +1189,20 @@ function renderMap(map) {
       card.appendChild(chip);
     }
     el.map.appendChild(card);
+  }
+}
+
+async function openZoneDetail(zone) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    const data = await request(
+      `/api/v1/rooms/${state.sessionId}/zones/${zone.id}?profile_id=${state.activeProfile.id}`
+    );
+    el.zoneDetailTitle.textContent = data.name || zone.name;
+    el.zoneDetailBody.textContent = data.detail || "暂无详情。";
+    openDrawer(el.zoneDetailModal);
+  } catch (error) {
+    showError(error.message);
   }
 }
 
@@ -1598,6 +1591,7 @@ for (const drawer of [
   el.matchModal,
   el.accountDrawer,
   el.characterCreateView,
+  el.zoneDetailModal,
 ]) {
   drawer.addEventListener("click", (event) => {
     if (event.target === drawer) closeDrawer(drawer);

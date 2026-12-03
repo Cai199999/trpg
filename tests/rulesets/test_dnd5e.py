@@ -128,6 +128,9 @@ def test_panel_and_tools() -> None:
         "abilities",
         "attacks",
     }
+    labels = {field.label for section in panel.sections for field in section.fields}
+    assert "STR 力量" in labels
+    assert "WIS 感知" in labels
 
     names = {spec.name for spec in engine.tool_specs()}
     assert {"dnd_check", "dnd_save", "dnd_attack", "dnd_rest"} <= names

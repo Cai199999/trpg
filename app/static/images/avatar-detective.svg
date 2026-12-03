@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="穿福尔摩斯风格风衣的成熟女性头像">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="36%" r="72%">
+      <stop offset="0" stop-color="#3a4356"/>
+      <stop offset="1" stop-color="#121823"/>
+    </radialGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b5540"/>
+      <stop offset="1" stop-color="#3b2d22"/>
+    </linearGradient>
+    <linearGradient id="hat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7a6450"/>
+      <stop offset="1" stop-color="#463629"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1d3bc"/>
+      <stop offset="1" stop-color="#d8ab8d"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- shoulders / coat -->
+  <path d="M34 256 C38 196 74 170 128 170 C182 170 218 196 222 256 Z" fill="url(#coat)"/>
+  <path d="M96 176 L128 206 L160 176 L146 168 L128 186 L110 168 Z" fill="#2d2118"/>
+  <path d="M92 186 L128 222 L164 186" fill="none" stroke="#8d765e" stroke-width="3"/>
+  <path d="M110 170 L128 196 L146 170" fill="#c9b39a"/>
+  <!-- neck -->
+  <path d="M112 148 L112 174 Q128 184 144 174 L144 148 Z" fill="#cf9f80"/>
+  <!-- face -->
+  <path d="M92 92 Q92 60 128 58 Q164 60 164 92 L164 118 Q164 152 128 160 Q92 152 92 118 Z" fill="url(#skin)"/>
+  <!-- hair -->
+  <path d="M88 108 Q82 66 128 56 Q174 66 168 108 Q160 88 148 82 Q128 74 108 82 Q96 88 88 108 Z" fill="#2b211c"/>
+  <path d="M88 108 Q84 144 94 166 L106 158 Q96 132 98 110 Z" fill="#2b211c"/>
+  <path d="M168 108 Q172 144 162 166 L150 158 Q160 132 158 110 Z" fill="#2b211c"/>
+  <!-- eyes / brows -->
+  <path d="M104 104 Q112 100 120 104" fill="none" stroke="#3a2a22" stroke-width="3" stroke-linecap="round"/>
+  <path d="M136 104 Q144 100 152 104" fill="none" stroke="#3a2a22" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="112" cy="114" rx="5" ry="4" fill="#2c1d16"/>
+  <ellipse cx="144" cy="114" rx="5" ry="4" fill="#2c1d16"/>
+  <circle cx="113.5" cy="113" r="1.4" fill="#f8efe6"/>
+  <circle cx="145.5" cy="113" r="1.4" fill="#f8efe6"/>
+  <!-- nose / mouth -->
+  <path d="M128 116 L125 132 L131 132" fill="none" stroke="#b07f63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M118 142 Q128 148 138 142" fill="none" stroke="#9c5d58" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- cheek lines -->
+  <path d="M102 132 Q106 136 110 136" fill="none" stroke="#c48f73" stroke-width="1.6" opacity=".7"/>
+  <path d="M154 132 Q150 136 146 136" fill="none" stroke="#c48f73" stroke-width="1.6" opacity=".7"/>
+  <!-- deerstalker hat -->
+  <path d="M84 86 Q88 48 128 44 Q168 48 172 86 Q150 74 128 74 Q106 74 84 86 Z" fill="url(#hat)"/>
+  <path d="M84 86 Q78 96 90 104 L104 92 Z" fill="#5a4637"/>
+  <path d="M172 86 Q178 96 166 104 L152 92 Z" fill="#5a4637"/>
+  <path d="M98 66 Q128 56 158 66" fill="none" stroke="#241b14" stroke-width="2.2" opacity=".6"/>
+  <!-- scarf -->
+  <path d="M100 172 Q128 186 156 172 L164 188 Q128 204 92 188 Z" fill="#7d2f38"/>
+  <path d="M146 184 L158 206 L148 210 L138 190 Z" fill="#9c3d48"/>
+  <!-- magnifying glass -->
+  <circle cx="196" cy="196" r="20" fill="none" stroke="#c7a96b" stroke-width="6"/>
+  <circle cx="196" cy="196" r="14" fill="#a9c4d4" opacity=".35"/>
+  <path d="M210 210 L230 232" stroke="#8b6f43" stroke-width="7" stroke-linecap="round"/>
+  <!-- pipe -->
+  <path d="M78 152 Q70 160 76 168 Q84 174 90 166 L92 158" fill="none" stroke="#4a3525" stroke-width="5" stroke-linecap="round"/>
+  <path d="M92 158 L98 154 L102 160 L96 166 Z" fill="#4a3525"/>
+  <!-- collar highlights -->
+  <path d="M92 188 Q128 206 164 188" fill="none" stroke="#a78b6c" stroke-width="2" opacity=".7"/>
+</svg>

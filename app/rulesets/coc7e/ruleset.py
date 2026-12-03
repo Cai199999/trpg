@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 from typing import Any, Sequence
 
+from app.domain.character_labels import COC_CHARACTERISTIC_LABELS
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
     CheckRequest,
@@ -556,7 +557,7 @@ class CoC7eRuleSet:
         characteristics = tuple(
             FieldSpec(
                 id=key,
-                label=key.upper(),
+                label=f"{key.upper()} {COC_CHARACTERISTIC_LABELS.get(key, '')}",
                 kind="number",
                 value=int(value),
             )

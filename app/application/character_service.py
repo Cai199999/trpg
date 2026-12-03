@@ -9,6 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.application.mode_config import MODE_CONFIG
 from app.application.ruleset_registry import RuleSetRegistry
+from app.domain.character_labels import (
+    COC_CHARACTERISTIC_LABELS,
+    CUSTOM_ATTRIBUTE_LABELS,
+    DND_ABILITY_LABELS,
+)
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.rulesets.base import RuleSet
@@ -275,7 +280,8 @@ class CharacterService:
                         "fields": [
                             _field(
                                 key,
-                                key.upper(),
+                                f"{key.upper()} "
+                                f"{COC_CHARACTERISTIC_LABELS.get(key, '')}",
                                 f"characteristics.{key}",
                                 "number",
                                 min=1,
@@ -338,7 +344,7 @@ class CharacterService:
                         "fields": [
                             _field(
                                 key,
-                                key.upper(),
+                                f"{key.upper()} " f"{DND_ABILITY_LABELS.get(key, '')}",
                                 f"abilities.{key}",
                                 "number",
                                 min=1,
@@ -383,7 +389,7 @@ class CharacterService:
                     "fields": [
                         _field(
                             key,
-                            key.upper(),
+                            f"{key.upper()} " f"{CUSTOM_ATTRIBUTE_LABELS.get(key, '')}",
                             f"attributes.{key}",
                             "number",
                             min=1,

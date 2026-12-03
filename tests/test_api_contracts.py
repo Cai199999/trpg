@@ -109,7 +109,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="room-list"' in html
     assert 'id="create-room-modal"' in html
     assert 'id="preset-options"' in html
-    assert 'id="room-character-select"' in html
+    assert 'id="room-character-select"' not in html
     assert 'id="room-dm-mode"' in html
     assert 'id="room-story-source"' in html
     assert 'id="room-time-target"' in html
@@ -129,6 +129,8 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="room-tag-filter"' in html
     assert 'id="character-avatar"' in html
     assert 'id="character-avatar-file"' in html
+    assert 'id="room-avatar-img"' in html
+    assert 'id="zone-detail-modal"' in html
     assert 'id="lobby-graveyard-card"' in html
     assert 'id="back-lobby-btn"' in html
     assert 'id="waiting-panel"' in html
@@ -155,6 +157,8 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "renderTagCatalog" in script
     assert "importCharacterFile" in script
     assert "useWaitingCharacter" in script
+    assert "openZoneDetail" in script
+    assert "modeFromRuleset" in script
     assert "connectWebSocket" in script
     assert "toggleReady" in script
     assert "startRoom" in script
@@ -162,7 +166,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "charactersDrawer" in script
     assert "accountDrawer" in script
 
-    for name in ("coc", "dnd", "custom"):
+    for name in ("coc", "dnd", "custom", "avatar-detective"):
         image = client.get(f"/static/images/{name}.svg")
         assert image.status_code == 200
         assert "<svg" in image.text

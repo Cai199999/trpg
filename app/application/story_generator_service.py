@@ -5,10 +5,61 @@
 
 from __future__ import annotations
 
+import random
 import secrets
 from typing import Any
 
 from app.domain.tags import TAG_LOOKUP, tag_labels, tags_by_category
+
+_TITLE_PLACES = {
+    "cosmic_horror": ["雾港", "黑水镇", "旧钟楼", "沉没的教堂", "月蚀湾"],
+    "mystery": ["旧宅", "雨夜车站", "档案馆", "无灯旅馆"],
+    "occult": ["灰石修道院", "无名祭坛", "旧图书馆"],
+    "cult": ["海边村落", "地下礼拜堂", "封闭社区"],
+    "asylum": ["白墙疗养院", "旧病栋", "封闭病房"],
+    "ancient_relic": ["荒原遗址", "沉船", "古墓"],
+    "dreamlands": ["梦中的城", "没有出口的走廊", "倒悬的花园"],
+    "1920s": ["爵士酒馆", "旧报社", "码头仓库"],
+    "sea": ["孤岛", "潮汐洞窟", "废弃灯塔"],
+    "snow": ["雪原哨站", "封山旅馆", "冰湖"],
+    "castle": ["山间古堡", "旧宅邸", "家族墓室"],
+    "dungeon": ["地下遗迹", "废弃矿坑", "石砌回廊"],
+    "fantasy": ["灰石村", "边境驿站", "古老森林"],
+    "default": ["雾中的小镇", "旧车站", "边缘地带"],
+}
+
+_TITLE_THINGS = {
+    "investigation": ["证词", "档案", "最后一封信", "线索"],
+    "combat": ["断刃", "余烬", "战场"],
+    "puzzle": ["机关", "密码", "钥匙"],
+    "social": ["宴会", "密谈", "请柬"],
+    "stealth": ["夜行", "脚印", "暗门"],
+    "survival": ["补给", "避难所", "余粮"],
+    "chase": ["足迹", "末班车", "追捕"],
+    "horror": ["尖叫", "低语", "阴影"],
+    "sanity": ["幻听", "噩梦", "镜中人"],
+    "resource": ["账本", "库存", "欠条"],
+    "default": ["记录", "回声", "秘密"],
+}
+
+_TITLE_ADJECTIVES = {
+    "dark": ["无声", "潮湿", "破碎", "失落"],
+    "light": ["明亮", "轻快", "温暖"],
+    "epic": ["最后的", "远方的", "失落的"],
+    "fast": ["急促的", "短暂的"],
+    "slow": ["漫长的", "缓慢的"],
+    "character_driven": ["未寄出的", "私人的"],
+    "sandbox": ["无名的", "多岔路的"],
+    "default": ["未完成的", "沉默的"],
+}
+
+_TITLE_TEMPLATES = (
+    "{place}的{thing}",
+    "关于{thing}的{adj}记录",
+    "{adj}{place}",
+    "在{place}醒来",
+    "最后一封{thing}",
+)
 
 
 class StoryGeneratorService:
@@ -42,7 +93,9 @@ class StoryGeneratorService:
         element_prompt = elements[0].get("prompt", element_label)
         mechanic_prompt = mechanics[0].get("prompt", mechanic_label)
 
-        story_title = title or f"{element_label}·{mechanic_label}"
+        story_title = title or self._generate_title(
+            elements[0], styles[0], mechanics[0], seed
+        )
         character_name = ""
         character_background = ""
         if character:
@@ -139,9 +192,27 @@ class StoryGeneratorService:
             "name": f"{element_label}的故事",
             "map_mode": "zone",
             "zones": [
-                {"id": "start", "name": "入口", "kind": "town", "visible": True},
-                {"id": "clue", "name": "线索点", "kind": "event", "visible": False},
-                {"id": "final", "name": "终局", "kind": "event", "visible": False},
+                {
+                    "id": "start",
+                    "name": "入口",
+                    "kind": "town",
+                    "visible": True,
+                    "detail": f"{element_label}故事的入口，线索从这里开始。",
+                },
+                {
+                    "id": "clue",
+                    "name": "线索点",
+                    "kind": "event",
+                    "visible": False,
+                    "detail": f"与{mechanic_label}有关的关键地点。",
+                },
+                {
+                    "id": "final",
+                    "name": "终局",
+                    "kind": "event",
+                    "visible": False,
+                    "detail": f"{element_label}的终局所在。",
+                },
             ],
             "tokens": [
                 {
@@ -227,6 +298,27 @@ class StoryGeneratorService:
             "tags": selected,
             "tag_labels": tag_labels(selected),
         }
+
+    def _generate_title(
+        self,
+        element: dict[str, str],
+        style: dict[str, str],
+        mechanic: dict[str, str],
+        seed: int,
+    ) -> str:
+        rng = random.Random(seed)
+        element_id = element.get("id", "default")
+        style_id = style.get("id", "default")
+        mechanic_id = mechanic.get("id", "default")
+        places = _TITLE_PLACES.get(element_id, _TITLE_PLACES["default"])
+        things = _TITLE_THINGS.get(mechanic_id, _TITLE_THINGS["default"])
+        adjectives = _TITLE_ADJECTIVES.get(style_id, _TITLE_ADJECTIVES["default"])
+        template = rng.choice(_TITLE_TEMPLATES)
+        return template.format(
+            place=rng.choice(places),
+            thing=rng.choice(things),
+            adj=rng.choice(adjectives),
+        )
 
     def _mock_script(
         self,

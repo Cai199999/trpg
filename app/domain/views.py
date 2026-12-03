@@ -22,6 +22,7 @@ class CharacterView:
     skills: dict[str, int]
     inventory: list[str]
     story: str
+    avatar: str | None = None
 
 
 @dataclass

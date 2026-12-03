@@ -529,6 +529,7 @@ class GameRepository:
             skills=dict(sheet.get("skills", {})),
             inventory=list(sheet.get("inventory") or sheet.get("equipment") or []),
             story=str(story),
+            avatar=sheet.get("avatar"),
         )
         state = dict(room.state_json or {})
         return SessionView(

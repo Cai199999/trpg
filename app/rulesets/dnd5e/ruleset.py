@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 from typing import Any, Sequence
 
+from app.domain.character_labels import DND_ABILITY_LABELS
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
     CheckRequest,
@@ -664,7 +665,7 @@ class DnD5eRuleSet:
         abilities = tuple(
             FieldSpec(
                 id=key,
-                label=key.upper(),
+                label=f"{key.upper()} {DND_ABILITY_LABELS.get(key, '')}",
                 kind="number",
                 value=int(value),
                 hint=f"{character['derived']['modifiers'][key]:+d}",

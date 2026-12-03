@@ -95,6 +95,9 @@ def test_panel_and_tools() -> None:
         "skills",
         "combat",
     }
+    labels = {field.label for section in panel.sections for field in section.fields}
+    assert "STR 力量" in labels
+    assert "DEX 敏捷" in labels
 
     names = {spec.name for spec in engine.tool_specs()}
     assert {"coc_check", "coc_sanity_check", "coc_attack", "coc_damage"} <= names

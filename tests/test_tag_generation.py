@@ -57,6 +57,8 @@ def test_generator_builds_valid_tagged_run_sheet() -> None:
     assert "调查" in generated["premise"]
     assert "艾琳" in generated["premise"]
     assert "追查钟楼失踪案" in generated["premise"]
+    assert "·" not in generated["title"]
+    assert generated["title"] not in {"都市怪谈·调查", "悬疑·调查"}
     assert len(generated["key_nodes"]) == 3
     assert generated["mock_script"]["stages"]
     assert generated["tags"] == ["urban_legend", "investigation", "dark"]
