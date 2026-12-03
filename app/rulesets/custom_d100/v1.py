@@ -175,9 +175,17 @@ class CustomD100V1:
                 reasons.append(f"掷出 {roll} > DC {dc}")
             reason = "；".join(reasons)
         detail = f"{skill} 检定：{reason}，{'成功' if success else '失败'}"
+        if roll == 1:
+            degree = "critical"
+        elif roll == 100:
+            degree = "fumble"
+        elif success:
+            degree = "success"
+        else:
+            degree = "failure"
         return CheckResult(
             success=success,
-            degree="success" if success else "failure",
+            degree=degree,
             rolls=(roll,),
             total=roll,
             target=target,

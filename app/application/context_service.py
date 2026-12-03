@@ -41,6 +41,7 @@ class ContextService:
         *,
         ruleset: RuleSet | None = None,
         pack: ContentPack | None = None,
+        phase: str = "",
     ) -> dict[str, Any]:
         ruleset = ruleset or CustomD100V1()
         all_messages = self.repo.list_messages(session, room.id)
@@ -134,6 +135,7 @@ class ContextService:
 
         return {
             "mode": mode,
+            "phase": phase,
             "action": action,
             "title": room.title,
             "difficulty": room.difficulty,

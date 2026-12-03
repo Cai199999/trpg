@@ -2,15 +2,25 @@
   "stages": [
     {
       "id": "start",
-      "when": { "mode": "start" },
+      "when": {
+        "mode": "start"
+      },
       "narration": "暴风雨把灯塔的铁门拍得作响。你们刚踏进一层，灯就灭了。远处传来一声闷响，像有什么东西在地下室里敲。守塔人不在。你们下一步做什么？"
     },
     {
       "id": "keeper",
       "when": {
         "keyword_groups": [
-          ["守塔人"],
-          ["问", "询问", "打听", "在哪", "哪里"]
+          [
+            "守塔人"
+          ],
+          [
+            "问",
+            "询问",
+            "打听",
+            "在哪",
+            "哪里"
+          ]
         ]
       },
       "narration": "守塔人？三天前他还说要换灯芯。仓库里有把旧撬棍，地下室的门很久没开了。别下去。"
@@ -19,39 +29,122 @@
       "id": "kn_01",
       "when": {
         "current_node_id": "kn_01",
-        "keywords": ["门", "撬", "推", "力量", "地下"]
+        "keywords": [
+          "门",
+          "撬",
+          "推",
+          "力量",
+          "地下"
+        ]
       },
       "narration": "你借着手电的光检查铁门。门轴锈死了，但门后有新鲜的抓痕。你用力把门推开，地下室的冷气涌了上来。",
       "tool_calls": [
-        { "tool": "check_skill", "args": { "skill": "athletics", "dc": 50 } },
-        { "tool": "move_token", "args": { "token_id": "player", "to": "basement" } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "success" } }
-      ]
+        {
+          "tool": "check_skill",
+          "args": {
+            "skill": "athletics",
+            "dc": 50
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "basement"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_01",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你借着手电的光检查铁门。门轴锈死了，但门后有新鲜的抓痕。你用力把门推开，地下室的冷气涌了上来。",
+        "failure": "你用力推门，铁门只发出沉闷的响声，门轴纹丝不动。你换了个角度，终于把门挤开一条缝，侧身钻了进去。门后的抓痕离你很近。",
+        "critical_success": "门轴在你手下发出一声脆响，铁门直接向内倒下。你几乎没有费力就看清了门后的抓痕。",
+        "critical_failure": "你脚下打滑，肩膀重重撞在门上。门没开，地下室的冷气却从门缝里渗出来，像有什么东西在门后呼吸。你勉强把门撬开了一条缝。"
+      }
     },
     {
       "id": "kn_02",
       "when": {
         "current_node_id": "kn_02",
-        "keywords": ["日志", "调查", "线索", "找", "读"]
+        "keywords": [
+          "日志",
+          "调查",
+          "线索",
+          "找",
+          "读"
+        ]
       },
       "narration": "你翻开泡过水的日志。最后一页写着：灯不是用来照路的，是用来压住下面的东西。控制台的顺序是红、白、黑。",
       "tool_calls": [
-        { "tool": "check_skill", "args": { "skill": "investigation", "dc": 50 } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "success" } }
-      ]
+        {
+          "tool": "check_skill",
+          "args": {
+            "skill": "investigation",
+            "dc": 50
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_02",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你翻开泡过水的日志。最后一页写着：灯不是用来照路的，是用来压住下面的东西。控制台的顺序是红、白、黑。",
+        "failure": "日志被水泡烂了大半，你只勉强读出几个词：红、白、黑。控制台的顺序拼不完整。",
+        "critical_success": "你不仅读懂了日志，还发现夹层里藏着守塔人的最后一页记录：灯是用来压住下面的东西。",
+        "critical_failure": "你一翻页，脆弱的纸页碎在手里。你只看见一抹红色，其余都成了纸浆。"
+      }
     },
     {
       "id": "kn_03",
       "when": {
         "current_node_id": "kn_03",
-        "keywords": ["灯", "控制台", "点亮", "开关"]
+        "keywords": [
+          "灯",
+          "控制台",
+          "点亮",
+          "开关"
+        ]
       },
       "narration": "你按日志的顺序拨动开关：红、白、黑。灯塔重新亮起，海底的敲击声停了。天亮时，守塔人还是没有回来。",
       "tool_calls": [
-        { "tool": "check_skill", "args": { "skill": "occult", "dc": 40 } },
-        { "tool": "move_token", "args": { "token_id": "player", "to": "top" } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "success" } }
-      ]
+        {
+          "tool": "check_skill",
+          "args": {
+            "skill": "occult",
+            "dc": 40
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "top"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_03",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你按日志的顺序拨动开关：红、白、黑。灯塔重新亮起，海底的敲击声停了。天亮时，守塔人还是没有回来。",
+        "failure": "你按记忆里的顺序拨动开关，灯塔闪了一下又灭了。海底的敲击声停了，像在等你再试一次。你咬咬牙，凭直觉补上了最后一个开关。",
+        "critical_success": "你几乎没有犹豫就拨对了顺序。灯塔的光柱刺穿雨幕，海底的敲击声彻底消失。",
+        "critical_failure": "你拨错了一个开关，灯塔剧烈闪烁。你扑过去强行合上总闸，灯终于亮起，但你的手一直在抖。"
+      }
     }
   ],
   "fallback": "你环顾四周。雨声更急了。你可以继续调查、向守塔人提问，或尝试打开某扇门。"

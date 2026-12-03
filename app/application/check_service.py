@@ -18,6 +18,7 @@ from app.domain.rulesets.models import (
     CheckResult,
     EffectResult,
 )
+from app.domain.rulesets.states import state_from_result
 
 # 工具参数中需要透传给引擎的额外字段。
 _EXTRA_KEYS = (
@@ -42,6 +43,10 @@ class CheckOutcome:
         payload.setdefault("detail", self.result.detail)
         payload.setdefault("success", self.result.success)
         payload.setdefault("degree", self.result.degree)
+        # AI 只消费四态：大失败 / 失败 / 成功 / 大成功。
+        payload.setdefault(
+            "state", state_from_result(self.result.degree, self.result.success)
+        )
         if self.effect_result and self.effect_result.applied:
             payload["effects"] = [
                 {

@@ -108,13 +108,18 @@ migrations/           0001_baseline → 0005_constraints_indexes
 - 对局档案导出、赛后流程、好友、语音、墓地、房主 DM 双频道未实现。
 - 发布前需把对外名称改为“宇宙恐怖 d100 / d20 奇幻”。
 
-## 9. 追加：独立检定层
+## 9. 追加：独立检定层与四态状态机
 
 - 新增 `app/application/check_service.py`：工具参数 → CheckRequest → 引擎判定 → 附带效果 → 统一 payload。
 - `ToolRegistry._handle_check` 只负责持久化与事件，不再理解具体规则。
+- 新增 `app/domain/rulesets/states.py`：大失败 / 失败 / 成功 / 大成功四态；
+  多检定取最坏状态作为叙事基调。
+- 行动循环改为两阶段：plan 只出工具 → 执行并得到四态 → narrate 按状态写叙事。
+  失败不再复用成功文本；`narrative.completed` 记录 `check_state`。
+- Mock 脚本增加 `narration_by_state`；DeepSeek prompt 在 narrate 阶段强制按状态叙事。
 - 修正 v1 检定详情：`52` 对 `42` 不再显示误导性的 `≤`，改为
   `掷出 52 > 目标 42；掷出 52 > DC 50，失败`。
-- 新增 `tests/test_check_service.py`；全量 **84 passed**。
+- 新增 `tests/test_check_service.py`、`tests/test_check_state.py`；全量 **89 passed**。
 
 ## 10. 下一步
 

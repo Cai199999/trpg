@@ -1,4 +1,9 @@
-"""确定性 GM：按内容包里的 mock 脚本工作，用于无 API Key 的演示与测试。"""
+"""确定性 GM：按内容包里的 mock 脚本工作，用于无 API Key 的演示与测试。
+
+两阶段：
+- phase="plan"：只返回 tool_calls；
+- phase="narrate"：按检定四态（大失败/失败/成功/大成功）选择不同叙事。
+"""
 
 from __future__ import annotations
 
@@ -17,15 +22,60 @@ class MockLLMClient:
         mode = str(context.get("mode", ""))
         action = str(context.get("action", ""))
         state = context.get("state", {}) or {}
+        stages = script.get("stages", [])
+        phase = str(
+            context.get("phase")
+            or ("start" if context.get("mode") == "start" else "narrate")
+        )
 
-        for stage in script.get("stages", []):
+        if phase == "plan":
+            stage = self._find_stage(stages, mode, action, state)
+            if stage is None:
+                return LLMResult(narration="", tool_calls=[], meta={"stage_id": None})
+            return LLMResult(
+                narration="",
+                tool_calls=list(stage.get("tool_calls", [])),
+                meta={"stage_id": stage.get("id")},
+            )
+
+        if phase == "start":
+            stage = self._find_stage(stages, mode, action, state)
+            return LLMResult(narration=self._pick_narration(stage, None, script))
+
+        # phase == "narrate"：优先使用规划阶段选中的 stage。
+        planned_id = context.get("planned_stage_id")
+        stage = next((item for item in stages if item.get("id") == planned_id), None)
+        if stage is None:
+            stage = self._find_stage(stages, mode, action, state)
+        check_state = context.get("check_state")
+        return LLMResult(narration=self._pick_narration(stage, check_state, script))
+
+    def _find_stage(
+        self,
+        stages: list[dict[str, Any]],
+        mode: str,
+        action: str,
+        state: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        for stage in stages:
             if self._matches(stage.get("when", {}), mode, action, state):
-                return LLMResult(
-                    narration=str(stage.get("narration", "")),
-                    tool_calls=list(stage.get("tool_calls", [])),
-                )
+                return stage
+        return None
 
-        return LLMResult(narration=str(script.get("fallback") or "你们下一步做什么？"))
+    def _pick_narration(
+        self,
+        stage: dict[str, Any] | None,
+        check_state: str | None,
+        script: dict[str, Any],
+    ) -> str:
+        if not stage:
+            return str(script.get("fallback") or "你们下一步做什么？")
+        mapping = stage.get("narration_by_state") or {}
+        if check_state and check_state in mapping:
+            return str(mapping[check_state])
+        return str(
+            stage.get("narration") or script.get("fallback") or "你们下一步做什么？"
+        )
 
     def _matches(
         self,

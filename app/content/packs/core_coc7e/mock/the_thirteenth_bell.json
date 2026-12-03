@@ -2,15 +2,26 @@
   "stages": [
     {
       "id": "start",
-      "when": { "mode": "start" },
+      "when": {
+        "mode": "start"
+      },
       "narration": "盐沼镇的钟楼每晚敲十二下。今晚，你数到了第十三声。镇上的人都说，听到第十三声的人，第二天会忘记自己做过什么。雨停了，钟楼的门虚掩着。你下一步做什么？"
     },
     {
       "id": "innkeeper",
       "when": {
         "keyword_groups": [
-          ["老板", "旅店", "问", "打听"],
-          ["钟", "十三", "失踪"]
+          [
+            "老板",
+            "旅店",
+            "问",
+            "打听"
+          ],
+          [
+            "钟",
+            "十三",
+            "失踪"
+          ]
         ]
       },
       "narration": "老板擦着杯子，眼神躲闪：最近失踪的人？都在钟楼附近见过。听我一句，钟声响的时候别数到十三。"
@@ -19,23 +30,59 @@
       "id": "kn_01",
       "when": {
         "current_node_id": "kn_01",
-        "keywords": ["抓痕", "钟楼", "门", "调查", "查看", "推"]
+        "keywords": [
+          "抓痕",
+          "钟楼",
+          "门",
+          "调查",
+          "查看",
+          "推"
+        ]
       },
       "narration": "你借着手电贴近钟楼木门。门缝里有一道从里面抓出来的痕迹，指甲印很深。门后是通往钟室的窄楼梯。",
       "tool_calls": [
         {
           "tool": "coc_check",
-          "args": { "kind": "skill", "skill": "spot_hidden", "difficulty": "regular" }
+          "args": {
+            "kind": "skill",
+            "skill": "spot_hidden",
+            "difficulty": "regular"
+          }
         },
-        { "tool": "move_token", "args": { "token_id": "player", "to": "tower_stairs" } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "success" } }
-      ]
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "tower_stairs"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_01",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你借着手电贴近钟楼木门。门缝里有一道从里面抓出来的痕迹，指甲印很深。门后是通往钟室的窄楼梯。",
+        "failure": "你贴着门缝看了很久，只看见一片黑。直到手电扫过门框，你才发现那道抓痕——它比你想的更深。",
+        "critical_success": "你一眼就看见抓痕的走向，还发现门框上有一小片干涸的灰白皮肤。",
+        "critical_failure": "你靠得太近，门后突然传来一声闷响。你后退时撞在墙上，手电滚进了水洼。抓痕还在，但你花了不少时间才找回光。"
+      }
     },
     {
       "id": "kn_02",
       "when": {
         "current_node_id": "kn_02",
-        "keywords": ["钟室", "影子", "上去", "推门", "看", "楼梯"]
+        "keywords": [
+          "钟室",
+          "影子",
+          "上去",
+          "推门",
+          "看",
+          "楼梯"
+        ]
       },
       "narration": "你推开钟室的门。钟绳旁站着一个背对你的影子，它没有脚。你听见它用守夜人的声音数：十一、十二……",
       "tool_calls": [
@@ -47,15 +94,40 @@
             "failure_loss": 3
           }
         },
-        { "tool": "move_token", "args": { "token_id": "player", "to": "bell_room" } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "success" } }
-      ]
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "bell_room"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_02",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你推开钟室的门。钟绳旁站着一个背对你的影子，它没有脚。你听见它用守夜人的声音数：十一、十二……",
+        "failure": "你推开钟室的门。影子转过身，你没有看清它的脸，但你的手开始发抖。钟绳就在几步之外。",
+        "critical_success": "你稳住呼吸，看清了影子的轮廓——它只是一个被钟声困住的回声。钟绳就在手边。",
+        "critical_failure": "影子转过身的瞬间，你的视野被一片刺眼的白光吞没。你听见自己数到十三，然后什么都不记得了。你回过神时，已经跪在钟室里。"
+      }
     },
     {
       "id": "kn_03",
       "when": {
         "current_node_id": "kn_03",
-        "keywords": ["钟绳", "割", "阻止", "第十三", "钟", "影子"]
+        "keywords": [
+          "钟绳",
+          "割",
+          "阻止",
+          "第十三",
+          "钟",
+          "影子"
+        ]
       },
       "narration": "影子转过身。你冲向钟绳，它伸手抓向你。你割断绳子的瞬间，第十三声卡在钟腔里，像一声没出口的尖叫。",
       "tool_calls": [
@@ -67,9 +139,27 @@
             "damage": "1d4"
           }
         },
-        { "tool": "coc_damage", "args": { "field": "hp", "delta": -2 } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "success" } }
-      ]
+        {
+          "tool": "coc_damage",
+          "args": {
+            "field": "hp",
+            "delta": -2
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_03",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "影子转过身。你冲向钟绳，它伸手抓向你。你割断绳子的瞬间，第十三声卡在钟腔里，像一声没出口的尖叫。",
+        "failure": "你扑向钟绳，影子抢先一步抓住你的手腕。你没能击中它，但绳子还是被你的刀锋割断了一半。第十三声卡在钟腔里，像一声没出口的尖叫。",
+        "critical_success": "你抓住影子的空档，一刀割断钟绳。第十三声还没来得及响起就断了。",
+        "critical_failure": "你的攻击落空，影子把你按在钟壁上。你几乎握不住刀，最后是用牙咬断钟绳的。第十三声没有响，但你听见自己的心跳乱了拍。"
+      }
     }
   ],
   "fallback": "雨水从钟楼檐角滴下来。你可以向镇上的人打听、检查钟楼，或直接上楼。"

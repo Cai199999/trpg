@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.domain.rulesets.states import STATE_LABELS
 from app.infrastructure.llm.base import LLMResult
 
 SYSTEM_PROMPT = """你是 AI 跑团 GM。用中文叙事，规则、骰子、状态由工具执行，你只负责叙事和建议。
@@ -28,12 +29,35 @@ def _render_tool_catalog(context: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _phase_instruction(context: dict[str, Any]) -> str:
+    phase = context.get("phase")
+    if phase == "plan":
+        return (
+            "这是工具规划阶段：只输出 JSON "
+            '{"tool_calls": [{"tool": "工具名", "args": {}}]}，不要输出叙事。'
+            "不需要工具时输出空数组。"
+        )
+    if phase == "narrate":
+        state = context.get("check_state")
+        label = STATE_LABELS.get(state, "无检定") if state else "无检定"
+        return (
+            f"这是叙事阶段。检定状态：{state or 'none'}（{label}）。"
+            "必须严格按状态叙事：大失败/失败绝不能写成成功，"
+            "大成功可以写得比普通成功更有利。"
+            '只输出 JSON {"narration": "公开叙事"}，不要输出 tool_calls。'
+        )
+    return ""
+
+
 def build_system_prompt(context: dict[str, Any]) -> str:
     parts = [SYSTEM_PROMPT]
     fragment = (context.get("ruleset") or {}).get("system_prompt")
     if fragment:
         parts.append(str(fragment))
     parts.append(_render_tool_catalog(context))
+    instruction = _phase_instruction(context)
+    if instruction:
+        parts.append(instruction)
     return "\n\n".join(parts)
 
 
@@ -74,11 +98,23 @@ class OpenAICompatibleClient:
             response.raise_for_status()
             data = response.json()
         text = data["choices"][0]["message"]["content"]
+        phase = context.get("phase")
         try:
             parsed = _extract_json(text)
+            if phase == "plan":
+                return LLMResult(
+                    narration="",
+                    tool_calls=list(parsed.get("tool_calls", [])),
+                )
+            if phase == "narrate":
+                return LLMResult(
+                    narration=str(parsed.get("narration", "")).strip() or "……"
+                )
             return LLMResult(
                 narration=str(parsed.get("narration", "")).strip() or "……",
                 tool_calls=list(parsed.get("tool_calls", [])),
             )
         except Exception:
+            if phase == "plan":
+                return LLMResult(narration="", tool_calls=[])
             return LLMResult(narration=text.strip() or "……")

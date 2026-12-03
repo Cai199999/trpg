@@ -9,6 +9,7 @@ from app.application.ruleset_registry import RuleSetRegistry
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.rulesets.base import RuleSet
+from app.domain.rulesets.states import aggregate_states
 from app.domain.views import SessionView
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import Room, utcnow
@@ -80,7 +81,13 @@ class GameService:
                 ruleset, pack = self._resolve_room_ruleset(session, room)
                 result = self.llm.respond(
                     self.context_service.build(
-                        session, room, "start", "", ruleset=ruleset, pack=pack
+                        session,
+                        room,
+                        "start",
+                        "",
+                        ruleset=ruleset,
+                        pack=pack,
+                        phase="start",
                     )
                 )
                 self.repo.append_event(
@@ -117,16 +124,33 @@ class GameService:
                 {"text": text, "member_id": member.id},
             )
             ruleset, pack = self._resolve_room_ruleset(session, room)
-            result = self.llm.respond(
+
+            # 第一阶段：只规划工具，不写叙事。
+            plan = self.llm.respond(
                 self.context_service.build(
-                    session, room, "action", text, ruleset=ruleset, pack=pack
+                    session,
+                    room,
+                    "action",
+                    text,
+                    ruleset=ruleset,
+                    pack=pack,
+                    phase="plan",
                 )
             )
             ctx = self._tool_context(session, room, member, ruleset, pack)
-            for call in result.tool_calls:
+            tool_results: list[dict] = []
+            for call in plan.tool_calls:
                 tool = str(call.get("tool", ""))
                 args = call.get("args", {}) or {}
                 tool_result = self.tools.execute(ctx, tool, args)
+                tool_results.append(
+                    {
+                        "tool": tool,
+                        "ok": bool(tool_result.get("ok")),
+                        "result": tool_result.get("result"),
+                        "error": tool_result.get("error"),
+                    }
+                )
                 if not tool_result.get("ok"):
                     self.repo.append_event(
                         session,
@@ -140,6 +164,24 @@ class GameService:
                             "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}"
                         },
                     )
+
+            # 第二阶段：把检定四态与工具结果交给 AI，再生成叙事。
+            check_state, check_detail = self._extract_check_state(tool_results)
+            narrate_context = self.context_service.build(
+                session,
+                room,
+                "action",
+                text,
+                ruleset=ruleset,
+                pack=pack,
+                phase="narrate",
+            )
+            narrate_context["tool_results"] = tool_results
+            narrate_context["check_state"] = check_state
+            narrate_context["check_detail"] = check_detail
+            narrate_context["planned_stage_id"] = plan.meta.get("stage_id")
+            narration = self.llm.respond(narrate_context)
+
             state = dict(room.state_json or {})
             state["clock_min"] = int(state.get("clock_min", 0)) + 1
             self.repo.update_state(session, room, state)
@@ -151,7 +193,11 @@ class GameService:
                 "table",
                 "ai",
                 None,
-                {"text": result.narration},
+                {
+                    "text": narration.narration.strip() or "……",
+                    "check_state": check_state,
+                    "check_detail": check_detail,
+                },
             )
             self.memory_service.maybe_summarize(session, room)
             return self._build_view(session, room)
@@ -175,6 +221,21 @@ class GameService:
         if room is None:
             raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
         return room
+
+    def _extract_check_state(self, tool_results: list[dict]) -> tuple[str | None, str]:
+        """从工具结果中提取检定四态；多检定取最坏状态作为叙事基调。"""
+        states: list[str] = []
+        details: list[str] = []
+        for item in tool_results:
+            result = item.get("result")
+            if not isinstance(result, dict):
+                continue
+            state = result.get("state")
+            if state:
+                states.append(str(state))
+                if result.get("detail"):
+                    details.append(str(result["detail"]))
+        return aggregate_states(states), "；".join(details)
 
     def _tool_context(
         self,

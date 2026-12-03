@@ -63,6 +63,32 @@ API (FastAPI)
 所以 `52` 对 `42` 必然失败；v1 的详情会写成
 `掷出 52 > 目标 42；掷出 52 > DC 50，失败`，不再显示误导性的 `≤`。
 
+### 1.3 检定状态机与两阶段行动
+
+引擎的 `degree + success` 归一成四态（`app/domain/rulesets/states.py`）：
+
+| 状态 | 含义 | 来源示例 |
+| --- | --- | --- |
+| `critical_failure` | 大失败 | CoC `fumble`（100，或目标<50 时 96–99）；DnD 自然 1 |
+| `failure` | 失败 | 掷出值超过目标/DC/AC |
+| `success` | 成功 | CoC 常规/困难/极难成功；DnD 命中 |
+| `critical_success` | 大成功 | CoC `01`；DnD 自然 20 |
+
+一次行动可能有多个检定，`aggregate_states()` 取“最坏”的状态作为叙事基调
+（大失败 > 失败 > 大成功 > 成功），避免失败被成功叙事覆盖。
+
+行动循环改为两阶段：
+
+```text
+1. plan    LLM 只输出 tool_calls，不写叙事
+2. execute 工具执行，check.resolved 事件写入四态 state
+3. narrate 把 check_state + tool_results 交给 AI，按状态写叙事
+4. 写 narrative.completed（含 check_state）
+```
+
+Mock 脚本用 `narration_by_state` 为四个状态提供不同文本；
+DeepSeek prompt 在 narrate 阶段明确要求“失败/大失败不得写成成功”。
+
 ## 2. 数据模型
 
 ### 2.1 新增表

@@ -2,15 +2,25 @@
   "stages": [
     {
       "id": "start",
-      "when": { "mode": "start" },
+      "when": {
+        "mode": "start"
+      },
       "narration": "石桥村的雨下了一整夜。村长玛拉在村口拦住你：矿坑停工三天了，矿工们说听见祭坛下面有人念他们的名字。她盯着你，等你回答。你下一步做什么？"
     },
     {
       "id": "elder",
       "when": {
         "keyword_groups": [
-          ["村长", "玛拉"],
-          ["打听", "询问", "在哪", "告诉我"]
+          [
+            "村长",
+            "玛拉"
+          ],
+          [
+            "打听",
+            "询问",
+            "在哪",
+            "告诉我"
+          ]
         ]
       },
       "narration": "玛拉压低声音：矿坑三天前就停了。灰石祭坛比村子还老，矿工哈罗德是最后一个下坑的人。你们最好赶在天黑前回来。"
@@ -19,49 +29,135 @@
       "id": "kn_01",
       "when": {
         "current_node_id": "kn_01",
-        "keywords": ["盘问", "说服", "洞察", "追问", "村长"]
+        "keywords": [
+          "盘问",
+          "说服",
+          "洞察",
+          "追问",
+          "村长"
+        ]
       },
       "narration": "你没有直接逼问，而是把话题引向矿工。玛拉沉默了一会儿，终于指向村后的旧矿坑：哈罗德最后下去的地方。",
       "tool_calls": [
         {
           "tool": "dnd_check",
-          "args": { "kind": "skill", "skill": "persuasion", "dc": 12 }
+          "args": {
+            "kind": "skill",
+            "skill": "persuasion",
+            "dc": 12
+          }
         },
-        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "success" } }
-      ]
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_01",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你没有直接逼问，而是把话题引向矿工。玛拉沉默了一会儿，终于指向村后的旧矿坑：哈罗德最后下去的地方。",
+        "failure": "玛拉没有直接回答，但她的目光不自觉地飘向村后的矿坑。你顺着她的视线看过去，心里已经有了答案。",
+        "critical_success": "玛拉叹了口气，把矿坑的旧钥匙也交给了你：哈罗德最后下去的地方，就在祭坛下面。",
+        "critical_failure": "你话说得太急，玛拉反而闭紧了嘴。她转身要走，你只来得及看见她袖口沾着的灰石粉末。你决定自己去矿坑看看。"
+      }
     },
     {
       "id": "kn_02",
       "when": {
         "current_node_id": "kn_02",
-        "keywords": ["矿坑", "调查", "痕迹", "脚印", "查看", "入口"]
+        "keywords": [
+          "矿坑",
+          "调查",
+          "痕迹",
+          "脚印",
+          "查看",
+          "入口"
+        ]
       },
       "narration": "你在矿坑入口找到拖拽的痕迹，一直延伸进黑暗。坑道深处露出一扇刻着灰石纹路的门。",
       "tool_calls": [
         {
           "tool": "dnd_check",
-          "args": { "kind": "skill", "skill": "investigation", "dc": 13 }
+          "args": {
+            "kind": "skill",
+            "skill": "investigation",
+            "dc": 13
+          }
         },
-        { "tool": "move_token", "args": { "token_id": "player", "to": "mine_entrance" } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "success" } }
-      ]
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "mine_entrance"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_02",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你在矿坑入口找到拖拽的痕迹，一直延伸进黑暗。坑道深处露出一扇刻着灰石纹路的门。",
+        "failure": "你顺着拖拽的痕迹走进矿坑，但线索在岔路口断了。你只能凭直觉选了一条路，最后仍找到了那扇灰石门。",
+        "critical_success": "你不仅找到了拖拽痕迹，还发现墙上用血画着祭坛的方位。",
+        "critical_failure": "你在矿坑里绕了很久，脚印和拖痕混在一起。等你找到灰石门时，天已经黑了，门后传来低沉的念诵声。"
+      }
     },
     {
       "id": "kn_03",
       "when": {
         "current_node_id": "kn_03",
-        "keywords": ["祭坛", "灰石", "战斗", "攻击", "守誓者", "冲"]
+        "keywords": [
+          "祭坛",
+          "灰石",
+          "战斗",
+          "攻击",
+          "守誓者",
+          "冲"
+        ]
       },
       "narration": "灰石祭坛下站着一具披着矿工外衣的骨架。它抬起手，灰石纹路顺着石壁亮起。你必须在誓约完成前打断它。",
       "tool_calls": [
         {
           "tool": "dnd_attack",
-          "args": { "kind": "attack", "attack": "shortsword", "ac": 13 }
+          "args": {
+            "kind": "attack",
+            "attack": "shortsword",
+            "ac": 13
+          }
         },
-        { "tool": "dnd_damage", "args": { "field": "hp", "delta": -3 } },
-        { "tool": "move_token", "args": { "token_id": "player", "to": "altar" } },
-        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "success" } }
-      ]
+        {
+          "tool": "dnd_damage",
+          "args": {
+            "field": "hp",
+            "delta": -3
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "altar"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_03",
+            "outcome": "success"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "灰石祭坛下站着一具披着矿工外衣的骨架。它抬起手，灰石纹路顺着石壁亮起。你必须在誓约完成前打断它。",
+        "failure": "你的短剑擦着骨架的肩甲滑开，没能造成致命伤。但骨架被撞离祭坛，灰石纹路暗了一瞬。你抓住机会冲上去，打断了誓约。",
+        "critical_success": "你一剑劈开骨架的胸甲，灰石纹路应声碎裂。誓约在它倒下前就断了。",
+        "critical_failure": "你的攻击落空，骨架反手把你掀翻在地。你咳着血爬起来，用肩膀撞向灰石祭坛。纹路碎了，但你的肋骨也断了一根。"
+      }
     }
   ],
   "fallback": "雨水顺着矿坑口往下淌。你可以向村长打听、检查矿坑，或直接下坑。"
