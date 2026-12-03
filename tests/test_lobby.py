@@ -49,6 +49,8 @@ def test_three_lobbies_have_distinct_style_tags_and_panel(
     assert coc["official_presets"][0]["id"] == "the_thirteenth_bell"
     assert dnd["official_presets"][0]["id"] == "the_grey_stone_oath"
     assert custom["official_presets"][0]["id"] == "lighthouse_30"
+    assert coc["official_presets"][0]["content_pack_id"] == "core_coc7e"
+    assert dnd["content_pack"]["id"] == "core_dnd5e_srd"
     assert isinstance(coc["rooms"], list)
 
 

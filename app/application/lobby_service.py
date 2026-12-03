@@ -125,6 +125,8 @@ class LobbyService:
                     "premise": item.summary.get("premise", ""),
                     "duration_min": item.duration_min,
                     "players": item.players,
+                    "content_pack_id": pack.id,
+                    "content_pack_version": pack.version,
                 }
                 for item in pack.modules.values()
             ]
@@ -142,6 +144,10 @@ class LobbyService:
                         "graveyard": bool(config["graveyard"]),
                     },
                     "official_presets": official_presets,
+                    "content_pack": {
+                        "id": pack.id,
+                        "version": pack.version,
+                    },
                     "rooms": rooms,
                     "ruleset": {
                         "id": ruleset.descriptor.id,

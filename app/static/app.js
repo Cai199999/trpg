@@ -5,6 +5,7 @@ const state = {
   activeProfile: null,
   lobbyData: null,
   roomFilter: "",
+  selectedPresetId: null,
   polling: null,
 };
 
@@ -69,18 +70,20 @@ const el = {
   lobbyTitle: document.getElementById("lobby-title"),
   lobbyEyebrow: document.getElementById("lobby-eyebrow"),
   lobbyTags: document.getElementById("lobby-tags"),
-  lobbyCharacter: document.getElementById("lobby-character"),
+  lobbySide: document.getElementById("lobby-side"),
   lobbyGraveyardCard: document.getElementById("lobby-graveyard-card"),
   lobbyGraveyard: document.getElementById("lobby-graveyard"),
   matchStatus: document.getElementById("match-status"),
   quickMatch: document.getElementById("quick-match-btn"),
   createRoom: document.getElementById("create-room-btn"),
-  officialTitle: document.getElementById("official-title"),
-  officialPremise: document.getElementById("official-premise"),
-  officialMeta: document.getElementById("official-meta"),
-  start: document.getElementById("start-btn"),
   roomSearch: document.getElementById("room-search"),
   roomList: document.getElementById("room-list"),
+  createRoomModal: document.getElementById("create-room-modal"),
+  presetOptions: document.getElementById("preset-options"),
+  roomTitleInput: document.getElementById("room-title-input"),
+  roomDifficulty: document.getElementById("room-difficulty"),
+  cancelCreateRoom: document.getElementById("cancel-create-room"),
+  confirmCreateRoom: document.getElementById("confirm-create-room"),
   // 对局
   gameView: document.getElementById("game-view"),
   title: document.getElementById("room-title"),
@@ -174,7 +177,6 @@ function renderModeCards() {
 
 function showModeOverlay() {
   el.modeOverlay.hidden = false;
-  el.start.disabled = true;
   renderModeCards();
 }
 
@@ -216,8 +218,6 @@ async function showLobby() {
   el.lobbyView.hidden = false;
   el.input.disabled = true;
   el.send.disabled = true;
-  el.start.disabled = false;
-  el.start.textContent = "用官方预设开局";
   updateLobbyModeLabel();
   try {
     const data = await request(
@@ -255,18 +255,10 @@ function renderLobby(data) {
     el.lobbyTags.appendChild(chip);
   }
 
-  const official =
-    (lobby.official_presets || [])[0] || lobby.module;
-  el.officialTitle.textContent = official.title || lobby.module.title;
-  el.officialPremise.textContent =
-    official.premise || lobby.module.premise || "";
-  const players = official.players || lobby.module.players || {};
-  el.officialMeta.textContent = `${official.duration_min || lobby.module.duration_min} 分钟 · ${
-    players.min || 1
-  }-${players.max || 4} 人`;
   el.matchStatus.textContent = `${lobby.ruleset.name} ${lobby.ruleset.version}`;
+  el.lobbySide.hidden = !lobby.features.graveyard;
+  el.lobbyView.classList.toggle("no-side", !lobby.features.graveyard);
 
-  renderPanel(lobby.character_panel, el.lobbyCharacter);
   if (lobby.features.graveyard) {
     el.lobbyGraveyardCard.hidden = false;
     renderRoster(el.lobbyGraveyard, lobby.graveyard, null, "墓地");
@@ -348,6 +340,74 @@ async function enterRoom(roomId) {
   }
 }
 
+function openCreateRoom() {
+  const lobby = state.lobbyData?.lobby;
+  if (!lobby) {
+    showError("大厅还没有加载完成");
+    return;
+  }
+  const presets = lobby.official_presets || [];
+  state.selectedPresetId = presets[0]?.id || null;
+  el.presetOptions.replaceChildren();
+  for (const preset of presets) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = `preset-option${
+      preset.id === state.selectedPresetId ? " selected" : ""
+    }`;
+    const title = document.createElement("strong");
+    title.textContent = preset.title;
+    const meta = document.createElement("span");
+    meta.className = "muted";
+    const players = preset.players || {};
+    meta.textContent = `${preset.duration_min} 分钟 · ${
+      players.min || 1
+    }-${players.max || 4} 人`;
+    const premise = document.createElement("p");
+    premise.className = "muted";
+    premise.textContent = preset.premise || "";
+    option.append(title, meta, premise);
+    option.addEventListener("click", () => {
+      state.selectedPresetId = preset.id;
+      for (const child of el.presetOptions.children) {
+        child.classList.toggle("selected", child === option);
+      }
+      el.roomTitleInput.value = preset.title;
+    });
+    el.presetOptions.appendChild(option);
+  }
+  el.roomTitleInput.value = presets[0]?.title || "";
+  el.roomDifficulty.value = "standard";
+  openDrawer(el.createRoomModal);
+}
+
+async function createRoomFromModal() {
+  const lobby = state.lobbyData?.lobby;
+  if (!lobby) return;
+  const presets = lobby.official_presets || [];
+  const preset =
+    presets.find((item) => item.id === state.selectedPresetId) || presets[0];
+  if (!preset) {
+    showError("没有可用的官方预设");
+    return;
+  }
+  const pack = lobby.content_pack || {};
+  const options = {
+    ruleset_id: lobby.ruleset.id,
+    ruleset_version: lobby.ruleset.version,
+    content_pack_id: preset.content_pack_id || pack.id,
+    content_pack_version: preset.content_pack_version || pack.version,
+    module_id: preset.id,
+    difficulty: el.roomDifficulty.value,
+    title: el.roomTitleInput.value.trim() || preset.title,
+    character: lobby.pregen
+      ? { source: "pregen", id: lobby.pregen.id }
+      : undefined,
+  };
+  closeDrawer(el.createRoomModal);
+  await startGame(options);
+}
+
 function renderRoster(target, items, pregen, emptyLabel) {
   target.replaceChildren();
   if (!items || !items.length) {
@@ -380,14 +440,13 @@ function renderRoster(target, items, pregen, emptyLabel) {
 
 // ==================== 对局 ====================
 
-async function startGame() {
+async function startGame(options = null) {
   if (!state.activeProfile) {
     showModeOverlay();
     return;
   }
   const slot = state.activeProfile.slot || "custom";
-  const config = ROOM_CONFIG[slot] || ROOM_CONFIG.custom;
-  el.start.disabled = true;
+  const config = options || ROOM_CONFIG[slot] || ROOM_CONFIG.custom;
   try {
     const created = await request("/api/v1/rooms", {
       method: "POST",
@@ -408,7 +467,6 @@ async function startGame() {
     el.input.focus();
     startPolling();
   } catch (error) {
-    el.start.disabled = false;
     showError(error.message);
   }
 }
@@ -710,9 +768,12 @@ async function loadCharactersDrawer() {
 
 // ==================== 事件绑定 ====================
 
-el.start.addEventListener("click", startGame);
-el.quickMatch.addEventListener("click", startGame);
-el.createRoom.addEventListener("click", startGame);
+el.quickMatch.addEventListener("click", () => startGame());
+el.createRoom.addEventListener("click", openCreateRoom);
+el.cancelCreateRoom.addEventListener("click", () =>
+  closeDrawer(el.createRoomModal)
+);
+el.confirmCreateRoom.addEventListener("click", createRoomFromModal);
 el.lobbySwitchMode.addEventListener("click", showModeOverlay);
 el.backLobby.addEventListener("click", showLobby);
 el.roomSearch.addEventListener("input", () => {
@@ -729,7 +790,11 @@ for (const button of document.querySelectorAll(".drawer-close")) {
     closeDrawer(document.getElementById(button.dataset.drawer));
   });
 }
-for (const drawer of [el.friendsDrawer, el.charactersDrawer]) {
+for (const drawer of [
+  el.friendsDrawer,
+  el.charactersDrawer,
+  el.createRoomModal,
+]) {
   drawer.addEventListener("click", (event) => {
     if (event.target === drawer) closeDrawer(drawer);
   });

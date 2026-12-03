@@ -106,10 +106,14 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="friends-btn"' in html
     assert 'id="characters-btn"' in html
     assert 'id="room-list"' in html
+    assert 'id="create-room-modal"' in html
+    assert 'id="preset-options"' in html
     assert 'id="lobby-graveyard-card"' in html
     assert 'id="back-lobby-btn"' in html
     assert "今天想玩什么" in html
     assert 'id="character"' in html
+    # 角色预览只在对局视图，不在大厅。
+    assert 'id="lobby-character"' not in html
     # GM / 玩家头像只在对局视图里，不在大厅。
     assert html.index('id="game-view"') < html.index('id="players"')
 

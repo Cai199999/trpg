@@ -71,16 +71,6 @@
               </div>
             </section>
 
-            <section class="lobby-card official-card">
-              <div class="card-head">
-                <span class="badge">官方预设</span>
-                <span id="official-meta" class="muted"></span>
-              </div>
-              <h3 id="official-title"></h3>
-              <p id="official-premise"></p>
-              <button id="start-btn" class="primary">用官方预设开局</button>
-            </section>
-
             <section class="lobby-card rooms-card">
               <div class="card-head">
                 <h3>开放房间</h3>
@@ -95,11 +85,7 @@
             </section>
           </main>
 
-          <aside class="lobby-side">
-            <section class="lobby-card">
-              <h3>角色预览</h3>
-              <div id="lobby-character" class="character lobby-character"></div>
-            </section>
+          <aside id="lobby-side" class="lobby-side" hidden>
             <section id="lobby-graveyard-card" class="lobby-card" hidden>
               <h3>墓地</h3>
               <div id="lobby-graveyard" class="lobby-roster"></div>
@@ -183,6 +169,34 @@
           <button class="drawer-close" data-drawer="characters-drawer">×</button>
         </header>
         <div id="characters-list" class="lobby-roster"></div>
+      </div>
+    </div>
+
+    <!-- 创建房间：官方预设放在这里 -->
+    <div id="create-room-modal" class="drawer modal" hidden>
+      <div class="modal-panel">
+        <header class="drawer-head">
+          <h3>创建房间</h3>
+          <button class="drawer-close" data-drawer="create-room-modal">×</button>
+        </header>
+
+        <label class="field-label">官方预设</label>
+        <div id="preset-options" class="preset-options"></div>
+
+        <label class="field-label" for="room-title-input">房间标题</label>
+        <input id="room-title-input" class="modal-input" autocomplete="off" />
+
+        <label class="field-label" for="room-difficulty">难度</label>
+        <select id="room-difficulty" class="modal-input">
+          <option value="story">故事</option>
+          <option value="standard" selected>标准</option>
+          <option value="hardcore">硬核</option>
+        </select>
+
+        <div class="modal-actions">
+          <button id="cancel-create-room" class="ghost">取消</button>
+          <button id="confirm-create-room" class="primary">创建并进入</button>
+        </div>
       </div>
     </div>
 
