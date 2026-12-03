@@ -21,6 +21,13 @@ const state = {
   ws: null,
   wsRetry: null,
   refreshTimer: null,
+  // 骰子动画：按消息 id 去重，避免轮询重复播放。
+  seenDice: new Set(),
+  diceInitialized: false,
+  diceQueue: [],
+  diceBusy: false,
+  diceEpoch: 0,
+  diceActiveAnimations: [],
 };
 
 // 登录后的模式选择卡片：图片 + 标题 + 一段描述。
@@ -169,6 +176,11 @@ const el = {
   rulesetHint: document.getElementById("ruleset-hint"),
   backLobby: document.getElementById("back-lobby-btn"),
   error: document.getElementById("error"),
+  diceOverlay: document.getElementById("dice-overlay"),
+  diceToken: document.getElementById("dice-token"),
+  diceFace: document.getElementById("dice-face"),
+  diceShadow: document.getElementById("dice-shadow"),
+  diceCaption: document.getElementById("dice-caption"),
   // 抽屉
   friendsDrawer: document.getElementById("friends-drawer"),
   charactersDrawer: document.getElementById("characters-drawer"),
@@ -294,6 +306,7 @@ async function showLobby() {
     return;
   }
   disconnectWebSocket();
+  resetDiceTracker();
   if (state.polling) {
     clearInterval(state.polling);
     state.polling = null;
@@ -457,6 +470,7 @@ async function enterRoom(roomId) {
     );
     state.sessionId = roomId;
     state.session = view;
+    resetDiceTracker();
     showGame();
     render();
     loadWaitingCharacters();
@@ -482,6 +496,7 @@ async function joinRoom(roomId) {
     });
     state.sessionId = roomId;
     state.session = view;
+    resetDiceTracker();
     showGame();
     render();
     loadWaitingCharacters();
@@ -828,6 +843,7 @@ async function startGame(options = null) {
     });
     state.sessionId = created.session_id;
     state.session = created;
+    resetDiceTracker();
     showGame();
     render();
     loadWaitingCharacters();
@@ -1037,6 +1053,7 @@ function renderWaitingMembers(members, currentMemberId) {
 }
 
 function renderMessages(messages) {
+  trackDiceMessages(messages);
   el.messages.replaceChildren();
   if (!messages.length) {
     const empty = document.createElement("div");
@@ -1056,6 +1073,355 @@ function renderMessages(messages) {
     el.messages.appendChild(bubble);
   }
   el.messages.scrollTop = el.messages.scrollHeight;
+}
+
+// ==================== 检定骰子动画 ====================
+
+function resetDiceTracker() {
+  state.diceEpoch += 1;
+  state.seenDice = new Set();
+  state.diceInitialized = false;
+  state.diceQueue = [];
+  state.diceBusy = false;
+  for (const animation of state.diceActiveAnimations) {
+    try {
+      animation.cancel();
+    } catch {
+      // 动画已结束或已被取消，忽略。
+    }
+  }
+  state.diceActiveAnimations = [];
+  if (!el.diceOverlay) return;
+  el.diceOverlay.hidden = true;
+  el.diceCaption.classList.remove(
+    "show",
+    "success",
+    "failure",
+    "critical-success",
+    "critical-failure"
+  );
+  el.diceCaption.replaceChildren();
+  el.diceShadow.style.opacity = "0";
+  el.diceToken.style.opacity = "1";
+}
+
+function trackDiceMessages(messages) {
+  const diceMessages = messages.filter((message) => message.kind === "dice");
+  if (!state.diceInitialized) {
+    // 首次进入房间时，已有检定直接视为历史记录，不重播动画。
+    state.diceInitialized = true;
+    for (const message of diceMessages) state.seenDice.add(message.id);
+    return;
+  }
+  let queued = false;
+  for (const message of diceMessages) {
+    if (state.seenDice.has(message.id)) continue;
+    state.seenDice.add(message.id);
+    state.diceQueue.push(message);
+    queued = true;
+  }
+  if (queued && !state.diceBusy) runDiceQueue();
+}
+
+async function runDiceQueue() {
+  if (state.diceBusy) return;
+  const epoch = state.diceEpoch;
+  state.diceBusy = true;
+  while (state.diceQueue.length && epoch === state.diceEpoch) {
+    const message = state.diceQueue.shift();
+    await animateDiceMessage(message, epoch);
+  }
+  if (epoch !== state.diceEpoch) return;
+  state.diceBusy = false;
+  el.diceOverlay.hidden = true;
+  el.diceCaption.classList.remove("show");
+}
+
+async function animateDiceMessage(message, epoch) {
+  if (epoch !== state.diceEpoch || !el.diceOverlay) return;
+  const isD20 = (state.session?.ruleset?.id || "") === "dnd5e_srd";
+  const payload = message.payload || {};
+  const finalValue = diceRollFromMessage(message, isD20);
+  const outcome = diceOutcomeMeta(payload, message.text || "");
+  const kindLabels = {
+    skill: "技能检定",
+    sanity: "理智检定",
+    opposed: "对抗检定",
+    attack: "攻击检定",
+    save: "豁免检定",
+  };
+  const kindLabel = kindLabels[payload.kind] || "检定";
+  const formatValue = (value) =>
+    isD20 ? String(value) : String(value).padStart(2, "0");
+  const randomValue = () =>
+    isD20
+      ? 1 + Math.floor(Math.random() * 20)
+      : 1 + Math.floor(Math.random() * 100);
+
+  el.diceFace.innerHTML = diceSvgMarkup(isD20);
+  const valueNode = el.diceFace.querySelector(".dice-value");
+  if (!valueNode) return;
+  valueNode.textContent = formatValue(randomValue());
+  el.diceCaption.replaceChildren();
+  const title = document.createElement("span");
+  title.className = "dice-title";
+  title.textContent = `${isD20 ? "D20" : "D100"} · ${kindLabel}${
+    outcome.label ? ` · ${outcome.label}` : ""
+  }`;
+  const body = document.createElement("span");
+  body.textContent = message.text || "检定完成";
+  el.diceCaption.append(title, body);
+  el.diceCaption.classList.remove(
+    "show",
+    "success",
+    "failure",
+    "critical-success",
+    "critical-failure"
+  );
+  if (outcome.className) el.diceCaption.classList.add(outcome.className);
+  el.diceOverlay.hidden = false;
+  el.diceToken.style.opacity = "1";
+  el.diceShadow.style.opacity = "0";
+
+  const reducedMotion = window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+  ).matches;
+  if (reducedMotion) {
+    valueNode.textContent = formatValue(finalValue);
+    el.diceShadow.style.opacity = ".55";
+    el.diceCaption.classList.add("show");
+    await wait(1500);
+    if (epoch !== state.diceEpoch) return;
+    el.diceCaption.classList.remove("show");
+    el.diceOverlay.hidden = true;
+    return;
+  }
+
+  const duration = 1450;
+  const fromX =
+    (Math.random() < 0.5 ? -1 : 1) *
+    window.innerWidth *
+    (0.55 + Math.random() * 0.25);
+  const fromY = -window.innerHeight * (0.65 + Math.random() * 0.25);
+  const flight = el.diceToken.animate(
+    [
+      {
+        offset: 0,
+        opacity: 0,
+        transform: `translate3d(${fromX}px, ${fromY}px, 0) rotateX(-880deg) rotateY(680deg) rotateZ(-140deg) scale(.32)`,
+      },
+      { offset: 0.1, opacity: 1 },
+      {
+        offset: 0.55,
+        transform:
+          "translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1.08)",
+      },
+      {
+        offset: 0.62,
+        transform:
+          "translate3d(0, -9vh, 0) rotateX(20deg) rotateY(-12deg) rotateZ(4deg) scale(.96)",
+      },
+      {
+        offset: 0.7,
+        transform:
+          "translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1.04)",
+      },
+      {
+        offset: 0.77,
+        transform:
+          "translate3d(0, -3.2vh, 0) rotateX(7deg) rotateY(-4deg) rotateZ(-2deg) scale(.99)",
+      },
+      {
+        offset: 0.84,
+        transform:
+          "translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)",
+      },
+      {
+        offset: 1,
+        transform:
+          "translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1)",
+      },
+    ],
+    { duration, easing: "cubic-bezier(.18,.82,.28,1)" }
+  );
+  const shadow = el.diceShadow.animate(
+    [
+      { offset: 0, opacity: 0, transform: "translate(-50%, 0) scale(.35)" },
+      { offset: 0.55, opacity: 0.55, transform: "translate(-50%, 0) scale(1)" },
+      { offset: 0.62, opacity: 0.35, transform: "translate(-50%, 0) scale(.78)" },
+      { offset: 0.7, opacity: 0.62, transform: "translate(-50%, 0) scale(1.03)" },
+      { offset: 0.8, opacity: 0.52, transform: "translate(-50%, 0) scale(.9)" },
+      { offset: 1, opacity: 0.55, transform: "translate(-50%, 0) scale(1)" },
+    ],
+    { duration, easing: "ease-out" }
+  );
+  state.diceActiveAnimations.push(flight, shadow);
+  const tumble = setInterval(() => {
+    if (epoch !== state.diceEpoch) return;
+    valueNode.textContent = formatValue(randomValue());
+  }, 65);
+
+  await wait(duration * 0.56);
+  clearInterval(tumble);
+  if (epoch !== state.diceEpoch) return;
+  valueNode.textContent = formatValue(finalValue);
+  el.diceShadow.style.opacity = ".55";
+  el.diceCaption.classList.add("show");
+  playDiceClack(0.9);
+  for (const [delay, strength] of [
+    [110, 0.6],
+    [240, 0.4],
+  ]) {
+    setTimeout(() => {
+      if (epoch === state.diceEpoch) playDiceClack(strength);
+    }, delay);
+  }
+
+  await wait(duration * 0.3 + 820);
+  if (epoch !== state.diceEpoch) return;
+  el.diceCaption.classList.remove("show");
+  const fade = el.diceToken.animate(
+    [
+      { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+      { opacity: 0, transform: "translate3d(0, -8px, 0) scale(.88)" },
+    ],
+    { duration: 260, easing: "ease-in", fill: "forwards" }
+  );
+  state.diceActiveAnimations.push(fade);
+  await fade.finished.catch(() => {});
+  if (epoch !== state.diceEpoch) return;
+  el.diceOverlay.hidden = true;
+  el.diceToken.style.opacity = "1";
+  el.diceShadow.style.opacity = "0";
+  el.diceCaption.replaceChildren();
+  for (const animation of state.diceActiveAnimations) {
+    try {
+      animation.cancel();
+    } catch {
+      // 已取消。
+    }
+  }
+  state.diceActiveAnimations = [];
+}
+
+function diceSvgMarkup(isD20) {
+  if (isD20) {
+    return `
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <linearGradient id="diceGold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fff2c9"/>
+            <stop offset=".38" stop-color="#e7c47a"/>
+            <stop offset=".72" stop-color="#ba8b3d"/>
+            <stop offset="1" stop-color="#76501d"/>
+          </linearGradient>
+          <linearGradient id="diceFace" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="rgba(255,255,255,.3)"/>
+            <stop offset="1" stop-color="rgba(90,58,20,.18)"/>
+          </linearGradient>
+        </defs>
+        <polygon points="63,7 112,33 112,95 63,121 14,95 14,33" fill="#5b3f16" opacity=".55"/>
+        <polygon points="60,3 109,29 109,91 60,117 11,91 11,29" fill="url(#diceGold)" stroke="#5b3f16" stroke-width="2.2"/>
+        <polygon points="60,22 92,72 60,105 28,72" fill="url(#diceFace)" stroke="rgba(83,55,19,.45)" stroke-width="1.2"/>
+        <path d="M60 3 L60 22 M109 29 L92 72 M109 91 L60 105 M60 117 L60 105 M11 91 L28 72 M11 29 L60 22" fill="none" stroke="rgba(83,55,19,.48)" stroke-width="1.3"/>
+        <polygon points="60,22 76,47 60,58 44,47" fill="rgba(255,255,255,.12)"/>
+        <text class="dice-value" x="60" y="71" text-anchor="middle" font-size="31" fill="#2b1b06">20</text>
+      </svg>`;
+  }
+  let spokes = "";
+  for (let index = 0; index < 24; index += 1) {
+    const angle = (index / 24) * Math.PI * 2 - Math.PI / 2;
+    const x = 60 + Math.cos(angle) * 54;
+    const y = 60 + Math.sin(angle) * 54;
+    spokes += `<line x1="60" y1="60" x2="${x.toFixed(1)}" y2="${y.toFixed(
+      1
+    )}" />`;
+  }
+  return `
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <linearGradient id="diceGold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff2c9"/>
+          <stop offset=".36" stop-color="#e7c47a"/>
+          <stop offset=".7" stop-color="#b38536"/>
+          <stop offset="1" stop-color="#6d4a1b"/>
+        </linearGradient>
+        <radialGradient id="diceSheen" cx=".35" cy=".25" r=".8">
+          <stop offset="0" stop-color="rgba(255,255,255,.34)"/>
+          <stop offset=".55" stop-color="rgba(255,255,255,.05)"/>
+          <stop offset="1" stop-color="rgba(0,0,0,.16)"/>
+        </radialGradient>
+      </defs>
+      <circle cx="64" cy="65" r="56" fill="#5b3f16" opacity=".55"/>
+      <circle cx="60" cy="60" r="56" fill="url(#diceGold)" stroke="#5b3f16" stroke-width="2.2"/>
+      <g stroke="rgba(83,55,19,.3)" stroke-width=".9">${spokes}</g>
+      <circle cx="60" cy="60" r="43" fill="url(#diceSheen)" stroke="rgba(255,255,255,.22)" stroke-width="1"/>
+      <text class="dice-value" x="60" y="69" text-anchor="middle" font-size="30" fill="#2b1b06">52</text>
+      <text x="60" y="88" text-anchor="middle" font-size="8" letter-spacing="2.2" fill="#5b3f16">D100</text>
+    </svg>`;
+}
+
+function diceRollFromMessage(message, isD20) {
+  const max = isD20 ? 20 : 100;
+  const clamp = (value) => Math.max(1, Math.min(max, Math.floor(value)));
+  const payload = message.payload || {};
+  const payloadRoll = Number(payload.roll);
+  if (Number.isFinite(payloadRoll) && payloadRoll > 0) return clamp(payloadRoll);
+  const text = message.text || "";
+  const patterns = isD20
+    ? [/d20\s*=\s*(\d+)/i, /掷出\s*(\d+)/, /(\d+)\s*\+/]
+    : [/掷出\s*(\d+)/, /(\d+)\s*\/\s*/];
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return clamp(Number(match[1]));
+  }
+  return clamp(1 + Math.random() * max);
+}
+
+function diceOutcomeMeta(payload, text) {
+  const labels = {
+    critical_success: "大成功",
+    success: "成功",
+    failure: "失败",
+    critical_failure: "大失败",
+  };
+  let stateKey = payload.state;
+  if (!stateKey && /大失败/.test(text)) stateKey = "critical_failure";
+  if (!stateKey && /大成功/.test(text)) stateKey = "critical_success";
+  if (!stateKey && /失败/.test(text)) stateKey = "failure";
+  if (!stateKey && /成功/.test(text)) stateKey = "success";
+  const className = stateKey ? stateKey.replace("_", "-") : "";
+  return { className, label: labels[stateKey] || "" };
+}
+
+let diceAudioContext = null;
+
+function playDiceClack(strength = 1) {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    diceAudioContext = diceAudioContext || new AudioContext();
+    if (diceAudioContext.state === "suspended") diceAudioContext.resume();
+    const now = diceAudioContext.currentTime;
+    const oscillator = diceAudioContext.createOscillator();
+    const gain = diceAudioContext.createGain();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(210 + Math.random() * 130, now);
+    oscillator.frequency.exponentialRampToValueAtTime(75, now + 0.075);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.055 * strength, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    oscillator.connect(gain);
+    gain.connect(diceAudioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.13);
+  } catch {
+    // 浏览器限制音频时静默降级。
+  }
+}
+
+function wait(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
 // ---- 动态角色面板：只按后端 PanelSpec 的 kind 渲染 ----

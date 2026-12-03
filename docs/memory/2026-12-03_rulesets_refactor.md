@@ -264,3 +264,16 @@ migrations/           0001_baseline → 0005_constraints_indexes
   - 平均 17–20 秒/局，CoC 约 6.5 万 tokens/局、DnD 约 7.2 万 tokens/局。
 - 新增 `tests/test_eval_harness.py`，覆盖全场景 Mock 评测、用量采集、LLM 漏调节点兜底、
   提前结算拦截；全量 **127 passed**。
+
+## 21. 检定骰子动画
+
+- `MessageView` 新增 `payload`，`check.resolved` 消息把 `roll / total / state / detail`
+  等结构化结果透传给前端。
+- 前端新增全屏骰子动画：
+  - 骰子从屏幕外飞入，带 3D 旋转、落地弹跳、阴影缩放与滚动点数；
+  - DnD 使用 d20，CoC / 自定义使用 d100；
+  - 落地后展示检定详情与成功/失败/大成功/大失败配色；
+  - 多检定按队列依次播放，用消息 id 去重，避免轮询重播；
+  - WebAudio 合成轻量骰子碰撞声，`prefers-reduced-motion` 下退化为淡入；
+  - 进入/切换房间时重置动画状态，历史检定不重播。
+- `tests/test_golden_custom_v2.py` 增加骰子 payload 契约断言。

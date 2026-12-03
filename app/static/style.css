@@ -504,3 +504,64 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (hover: none) {
   .mode-grid:hover .mode-card:not(:hover) { filter: none; transform: none; }
 }
+
+/* ---- 检定骰子：飞入、旋转、弹跳落地 ---- */
+.dice-overlay {
+  position: fixed; inset: 0; z-index: 120; pointer-events: none;
+  display: grid; place-items: center; overflow: hidden;
+  perspective: 1300px;
+  background: radial-gradient(circle at 50% 48%, rgba(8, 12, 18, .12), transparent 42%);
+}
+.dice-overlay[hidden] { display: none; }
+.dice-stage {
+  position: relative; width: min(52vw, 260px); aspect-ratio: 1;
+  display: grid; place-items: center; transform-style: preserve-3d;
+}
+.dice-token {
+  position: relative; width: clamp(116px, 19vw, 190px); aspect-ratio: 1;
+  transform-style: preserve-3d; will-change: transform, opacity;
+  filter: drop-shadow(0 26px 22px rgba(0, 0, 0, .55));
+}
+.dice-face { width: 100%; height: 100%; }
+.dice-face svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dice-face text {
+  font-family: "Trebuchet MS", "Arial Black", "Noto Sans SC", sans-serif;
+  font-weight: 800; letter-spacing: -.04em;
+  paint-order: stroke fill;
+}
+.dice-shadow {
+  position: absolute; left: 50%; bottom: 7%; width: 62%; height: 15%;
+  transform: translate(-50%, 0) scale(.55);
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, .62), transparent 70%);
+  filter: blur(6px); opacity: 0;
+}
+.dice-caption {
+  position: absolute; top: calc(100% + 16px); left: 50%;
+  min-width: 220px; max-width: min(86vw, 470px); padding: 10px 15px;
+  border: 1px solid var(--line); border-radius: 11px;
+  background: rgba(13, 17, 23, .92); backdrop-filter: blur(9px);
+  color: var(--text); font-size: 13px; line-height: 1.45; text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .46);
+  opacity: 0; transform: translate(-50%, 10px) scale(.97);
+  transition: opacity .18s ease, transform .2s ease;
+}
+.dice-caption.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.dice-caption .dice-title {
+  display: block; margin-bottom: 3px; color: var(--muted);
+  font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+}
+.dice-caption.success { border-color: #2f6b42; box-shadow: 0 0 28px rgba(63, 185, 80, .2); }
+.dice-caption.failure { border-color: #7a3030; box-shadow: 0 0 28px rgba(248, 81, 73, .18); }
+.dice-caption.critical-success { border-color: #b08a2e; box-shadow: 0 0 32px rgba(240, 213, 140, .42); }
+.dice-caption.critical-failure { border-color: #8a2d2d; box-shadow: 0 0 32px rgba(248, 81, 73, .38); }
+.dice-caption .dice-number { font-weight: 800; color: #f0d58c; }
+
+@media (max-width: 600px) {
+  .dice-stage { width: 76vw; }
+  .dice-caption { top: calc(100% + 8px); min-width: 190px; font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dice-caption { transition: none; }
+}

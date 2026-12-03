@@ -38,6 +38,11 @@ def test_custom_v2_golden_flow() -> None:
     assert view.ended is True
     assert "点亮了灯塔" in (view.ending or "")
 
+    # 前端骰子动画依赖结构化 payload 中的点数与四态。
+    dice_messages = [message for message in view.messages if message.kind == "dice"]
+    assert dice_messages
+    assert all({"roll", "state"} <= set(message.payload) for message in dice_messages)
+
     events = service.get_events(room_id)
     assert all(event["ruleset_version"] == "2.0" for event in events)
     checks = [event["payload"] for event in events if event["type"] == "check.resolved"]

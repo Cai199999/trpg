@@ -9,6 +9,8 @@ class MessageView:
     kind: str
     text: str
     created_at: str
+    # 检定等结构化消息附带原始 payload，供前端骰子动画读取点数与结果。
+    payload: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
