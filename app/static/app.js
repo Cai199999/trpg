@@ -1208,14 +1208,14 @@ async function animateDiceMessage(message, epoch) {
     applyDiceFaceValues(valueNodes, diceFaceValues(finalValue, isD20));
     el.diceShadow.style.opacity = ".55";
     el.diceCaption.classList.add("show");
-    await wait(1500);
+    await wait(2200);
     if (epoch !== state.diceEpoch) return;
     el.diceCaption.classList.remove("show");
     el.diceOverlay.hidden = true;
     return;
   }
 
-  const duration = 1450;
+  const duration = 2200;
   const fromX =
     (Math.random() < 0.5 ? -1 : 1) *
     window.innerWidth *
@@ -1295,7 +1295,7 @@ async function animateDiceMessage(message, epoch) {
     }, delay);
   }
 
-  await wait(duration * 0.3 + 820);
+  await wait(duration * 0.3 + 1800);
   if (epoch !== state.diceEpoch) return;
   el.diceCaption.classList.remove("show");
   const fade = el.diceToken.animate(
@@ -1303,7 +1303,7 @@ async function animateDiceMessage(message, epoch) {
       { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
       { opacity: 0, transform: "translate3d(0, -8px, 0) scale(.88)" },
     ],
-    { duration: 260, easing: "ease-in", fill: "forwards" }
+    { duration: 320, easing: "ease-in", fill: "forwards" }
   );
   state.diceActiveAnimations.push(fade);
   await fade.finished.catch(() => {});
