@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trpg-agent.local/schemas/content-pack-manifest.json",
+  "title": "Content Pack Manifest",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "manifest_version",
+    "id",
+    "version",
+    "kind",
+    "ruleset",
+    "license",
+    "modules",
+    "character_schema",
+    "run_sheet_schema",
+    "tools"
+  ],
+  "properties": {
+    "manifest_version": { "type": "string" },
+    "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "version": { "type": "string" },
+    "kind": { "enum": ["official", "sample", "community"] },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "ruleset": {
+      "type": "object",
+      "required": ["id", "supported_versions", "character_schemas"],
+      "properties": {
+        "id": { "type": "string" },
+        "supported_versions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "character_schemas": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "license": {
+      "type": "object",
+      "required": ["spdx", "name", "attribution"],
+      "properties": {
+        "spdx": { "type": "string" },
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "attribution": { "type": "string" },
+        "notice_file": { "type": "string" },
+        "compatibility_notice": { "type": "string" }
+      }
+    },
+    "requires_engine": { "type": "string" },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "path", "schema_version", "title"],
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "string" },
+          "schema_version": { "type": "string" },
+          "title": { "type": "string" },
+          "duration_min": { "type": "integer", "minimum": 1 },
+          "players": {
+            "type": "object",
+            "properties": {
+              "min": { "type": "integer", "minimum": 1 },
+              "recommended": { "type": "integer", "minimum": 1 },
+              "max": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "content_rating": { "type": "string" },
+          "mock_script": { "type": "string" }
+        }
+      }
+    },
+    "character_schema": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string" },
+        "engine_owned": { "type": "boolean" }
+      }
+    },
+    "run_sheet_schema": {
+      "type": "object",
+      "required": ["path"],
+      "properties": { "path": { "type": "string" } }
+    },
+    "pregens": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path"],
+        "properties": {
+          "id": { "type": "string" },
+          "path": { "type": "string" },
+          "module_ids": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "check_config": {
+      "type": "object",
+      "properties": { "path": { "type": "string" } }
+    },
+    "mechanics": {
+      "type": "object",
+      "properties": { "path": { "type": "string" } }
+    },
+    "tools": {
+      "type": "object",
+      "required": ["allow"],
+      "properties": {
+        "allow": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
