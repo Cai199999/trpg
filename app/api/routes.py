@@ -11,6 +11,7 @@ from app.api.schemas import (
 )
 from app.application.catalog_service import CatalogService
 from app.application.game_service import GameService
+from app.application.lobby_service import LobbyService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.domain.errors import GameError
@@ -21,6 +22,7 @@ service = GameService()
 profile_service = ProfileService()
 catalog_service = CatalogService()
 room_service = RoomService()
+lobby_service = LobbyService()
 content_loader = ContentPackLoader()
 
 
@@ -91,6 +93,12 @@ def set_active_profile(payload: ActiveProfileRequest) -> dict:
 @router.get("/me/characters")
 def list_my_characters(profile_id: int = Query(..., gt=0)) -> dict:
     return {"items": profile_service.list_characters(profile_id)}
+
+
+@router.get("/me/lobby")
+def get_lobby(profile_id: int = Query(..., gt=0)) -> dict:
+    """档案独立大厅：背景、标签、角色面板、角色库与墓地。"""
+    return lobby_service.get_lobby(profile_id)
 
 
 # ---- 规则目录 ----

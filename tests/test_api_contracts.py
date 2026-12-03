@@ -101,6 +101,9 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="mode-grid"' in html
     assert 'id="lobby-switch-mode"' in html
     assert 'id="lobby-mode"' in html
+    assert 'id="lobby"' in html
+    assert 'id="lobby-graveyard-card"' in html
+    assert 'id="back-lobby-btn"' in html
     assert "今天想玩什么" in html
     assert 'id="character"' in html
 

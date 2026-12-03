@@ -198,6 +198,7 @@ GET  /api/v1/me/profiles
 POST /api/v1/me/profiles/ensure
 POST /api/v1/me/active-profile
 PATCH /api/v1/profiles/{id}
+GET  /api/v1/me/lobby?profile_id=
 GET  /api/v1/rulesets
 GET  /api/v1/content-packs?ruleset_id=&ruleset_version=
 GET  /api/v1/content-packs/{pack_id}/{pack_version}/modules/{module_id}
@@ -206,6 +207,19 @@ GET  /api/v1/rooms/{id}
 POST /api/v1/rooms/{id}/start
 POST /api/v1/rooms/{id}/actions
 ```
+
+### 6.1 三套独立大厅
+
+选择模式后先进入该档案的大厅，而不是直接开局。`LobbyService` 返回：
+
+- `background` / `tags`：三套大厅各自的视觉风格与标签；
+- `ruleset` / `module` / `pregen`：当前规则、入门模组与预制卡；
+- `character_panel`：按规则引擎生成的属性预览（CoC/DnD/自定义各不相同）；
+- `characters`：当前档案角色库；
+- `features.graveyard`：**仅 DnD 与自定义为 true**，CoC 不显示墓地；
+- `graveyard`：该档案中 `status=dead` 的角色。
+
+好友与角色库能力三套大厅共用；只有规则专属属性与墓地区别。
 
 房间视图包含：
 

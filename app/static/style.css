@@ -99,6 +99,53 @@ button.ghost { background: transparent; }
 .avatar.ai { background: #2b1f3a; border-color: #6e40c9; color: #d2a8ff; }
 
 .main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+.main[hidden] { display: none; }
+
+/* ---- 模式大厅 ---- */
+.lobby { margin-top: 0; }
+.lobby[hidden] { display: none; }
+.lobby-hero {
+  position: relative; overflow: hidden; display: flex; align-items: flex-end;
+  min-height: 220px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--panel);
+}
+.lobby-hero img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; opacity: .45;
+}
+.lobby-hero::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(5,8,13,.05), rgba(5,8,13,.92));
+}
+.lobby-hero-body { position: relative; z-index: 1; padding: 24px; }
+.lobby-hero-body h1 { margin: 4px 0 10px; font-size: clamp(26px, 4vw, 44px); }
+.lobby-coc .lobby-hero { border-color: #3b4252; }
+.lobby-dnd .lobby-hero { border-color: #6d5a2a; }
+.lobby-custom .lobby-hero { border-color: #1f5f6b; }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  background: #1f2d40; border: 1px solid var(--line); border-radius: 99px;
+  padding: 2px 9px; font-size: 11px; color: var(--text);
+}
+
+.lobby-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px; margin-top: 12px;
+}
+.lobby-card {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px; min-width: 0;
+}
+.lobby-card h3 { margin: 0 0 8px; font-size: 15px; }
+.lobby-start-card { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.lobby-module { margin: 0; color: var(--text); }
+.lobby-character { max-height: 34vh; }
+.lobby-roster { display: flex; flex-direction: column; gap: 6px; }
+.roster-row {
+  display: flex; justify-content: space-between; gap: 8px;
+  border-bottom: 1px dashed #243040; padding: 4px 0;
+}
 
 .chat-panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -167,6 +214,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .mode-grid { grid-template-columns: 1fr; }
   .mode-card { display: grid; grid-template-columns: 120px 1fr; }
   .mode-card img { height: 100%; min-height: 110px; }
+  .lobby-grid { grid-template-columns: 1fr; }
+  .lobby-hero { min-height: 180px; }
 }
 
 @media (hover: none) {

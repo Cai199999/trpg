@@ -68,6 +68,19 @@ const el = {
   modeGrid: document.getElementById("mode-grid"),
   lobbySwitchMode: document.getElementById("lobby-switch-mode"),
   lobbyMode: document.getElementById("lobby-mode"),
+  lobby: document.getElementById("lobby"),
+  lobbyBg: document.getElementById("lobby-bg"),
+  lobbyTitle: document.getElementById("lobby-title"),
+  lobbyEyebrow: document.getElementById("lobby-eyebrow"),
+  lobbyTags: document.getElementById("lobby-tags"),
+  lobbyModule: document.getElementById("lobby-module"),
+  lobbyMeta: document.getElementById("lobby-meta"),
+  lobbyCharacter: document.getElementById("lobby-character"),
+  lobbyRoster: document.getElementById("lobby-roster"),
+  lobbyGraveyardCard: document.getElementById("lobby-graveyard-card"),
+  lobbyGraveyard: document.getElementById("lobby-graveyard"),
+  gameMain: document.getElementById("game-main"),
+  backLobby: document.getElementById("back-lobby-btn"),
   license: document.getElementById("license"),
   playerName: document.getElementById("player-name"),
   rulesetHint: document.getElementById("ruleset-hint"),
@@ -147,11 +160,6 @@ function showModeOverlay() {
   renderModeCards();
 }
 
-function hideModeOverlay() {
-  el.modeOverlay.hidden = true;
-  el.start.disabled = false;
-}
-
 async function selectMode(profile) {
   try {
     state.activeProfile = await request("/api/v1/me/active-profile", {
@@ -160,10 +168,108 @@ async function selectMode(profile) {
       body: JSON.stringify({ profile_id: profile.id }),
     });
     updateProfileHint();
-    hideModeOverlay();
-    el.start.textContent = "开始一局";
+    await showLobby();
   } catch (error) {
     showError(error.message);
+  }
+}
+
+function showGame() {
+  el.modeOverlay.hidden = true;
+  el.lobby.hidden = true;
+  el.gameMain.hidden = false;
+  el.backLobby.hidden = false;
+}
+
+async function showLobby() {
+  if (state.polling) {
+    clearInterval(state.polling);
+    state.polling = null;
+  }
+  el.modeOverlay.hidden = true;
+  el.gameMain.hidden = true;
+  el.lobby.hidden = false;
+  el.backLobby.hidden = true;
+  el.start.disabled = false;
+  el.start.textContent = "开始一局";
+  el.title.textContent = "trpg-agent";
+  el.meta.textContent = "选择档案后进入大厅";
+  el.clock.textContent = "--:--";
+  el.input.disabled = true;
+  el.send.disabled = true;
+  try {
+    const data = await request(
+      `/api/v1/me/lobby?profile_id=${state.activeProfile.id}`
+    );
+    renderLobby(data);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function renderLobby(data) {
+  const { profile, lobby } = data;
+  const meta = MODE_META[lobby.mode] || MODE_META.custom;
+  el.lobby.className = `lobby lobby-${lobby.background || lobby.mode}`;
+  el.lobbyBg.src = meta.image;
+  el.lobbyBg.alt = meta.alt;
+  el.lobbyTitle.textContent = lobby.title;
+  el.lobbyEyebrow.textContent = `${profile.display_name} · ${lobby.module.title}`;
+
+  el.lobbyTags.replaceChildren();
+  for (const tag of lobby.tags || []) {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.textContent = tag;
+    el.lobbyTags.appendChild(chip);
+  }
+
+  el.lobbyModule.textContent = lobby.module.premise || "";
+  const players = lobby.module.players || {};
+  el.lobbyMeta.textContent =
+    `${lobby.module.duration_min} 分钟 · ${players.min || 1}-${
+      players.max || 4
+    } 人 · ${lobby.ruleset.name} ${lobby.ruleset.version}`;
+
+  renderPanel(lobby.character_panel, el.lobbyCharacter);
+  renderRoster(el.lobbyRoster, lobby.characters, lobby.pregen, "角色库");
+
+  if (lobby.features.graveyard) {
+    el.lobbyGraveyardCard.hidden = false;
+    renderRoster(el.lobbyGraveyard, lobby.graveyard, null, "墓地");
+  } else {
+    el.lobbyGraveyardCard.hidden = true;
+    el.lobbyGraveyard.replaceChildren();
+  }
+}
+
+function renderRoster(target, items, pregen, emptyLabel) {
+  target.replaceChildren();
+  if (!items || !items.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    if (emptyLabel === "墓地") {
+      empty.textContent = "还没有角色进入墓地。";
+    } else if (pregen) {
+      empty.textContent = `角色库为空；开局将使用预制卡：${pregen.name}。`;
+    } else {
+      empty.textContent = "角色库为空。";
+    }
+    target.appendChild(empty);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.className = "roster-row";
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    const info = document.createElement("span");
+    info.className = "muted";
+    info.textContent = `${item.ruleset_id || ""} ${
+      item.ruleset_version || ""
+    } · ${item.status || ""}`.trim();
+    row.append(name, info);
+    target.appendChild(row);
   }
 }
 
@@ -202,6 +308,7 @@ async function startGame() {
       method: "POST",
     });
     render();
+    showGame();
     el.start.textContent = "本局进行中";
     el.start.disabled = true;
     el.input.disabled = false;
@@ -302,34 +409,34 @@ function renderMessages(messages) {
 
 // ---- 动态角色面板：只按后端 PanelSpec 的 kind 渲染 ----
 
-function renderPanel(panel) {
-  el.character.replaceChildren();
+function renderPanel(panel, target = el.character) {
+  target.replaceChildren();
   const title = document.createElement("h4");
   title.textContent = panel.title || "角色";
-  el.character.appendChild(title);
+  target.appendChild(title);
 
   for (const section of panel.sections || []) {
     const heading = document.createElement("h5");
     heading.textContent = section.title || "";
-    el.character.appendChild(heading);
+    target.appendChild(heading);
 
     if (section.kind === "table") {
-      renderTable(section.rows || []);
+      renderTable(section.rows || [], target);
       continue;
     }
     for (const field of section.fields || []) {
-      renderField(field);
+      renderField(field, target);
     }
   }
 }
 
-function renderField(field) {
+function renderField(field, target = el.character) {
   if (!field || field.kind === "hidden") return;
   if (field.kind === "text") {
     const text = document.createElement("p");
     text.className = "field-text";
     text.textContent = String(field.value ?? "");
-    el.character.appendChild(text);
+    target.appendChild(text);
     return;
   }
   if (field.kind === "list") {
@@ -339,7 +446,7 @@ function renderField(field) {
       li.textContent = String(item);
       list.appendChild(li);
     }
-    el.character.appendChild(list);
+    target.appendChild(list);
     return;
   }
   if (field.kind === "tags") {
@@ -351,17 +458,17 @@ function renderField(field) {
       chip.textContent = String(item);
       wrap.appendChild(chip);
     }
-    el.character.appendChild(wrap);
+    target.appendChild(wrap);
     return;
   }
   if (field.kind === "resource") {
-    addResource(field);
+    addResource(field, target);
     return;
   }
-  addRow(field.label || field.id, formatValue(field));
+  addRow(field.label || field.id, formatValue(field), target);
 }
 
-function renderTable(rows) {
+function renderTable(rows, target = el.character) {
   if (!rows.length) return;
   const table = document.createElement("table");
   table.className = "panel-table";
@@ -375,10 +482,10 @@ function renderTable(rows) {
     tr.append(left, right);
     table.appendChild(tr);
   }
-  el.character.appendChild(table);
+  target.appendChild(table);
 }
 
-function addResource(field) {
+function addResource(field, target = el.character) {
   const row = document.createElement("div");
   row.className = "row resource-row";
   const left = document.createElement("span");
@@ -393,7 +500,7 @@ function addResource(field) {
   const max = Number(field.max_value) || 0;
   fill.style.width = `${max ? Math.max(0, Math.min(100, (Number(field.value) / max) * 100)) : 0}%`;
   bar.appendChild(fill);
-  el.character.append(row, bar);
+  target.append(row, bar);
 }
 
 function formatValue(field) {
@@ -406,23 +513,23 @@ function formatValue(field) {
   return text;
 }
 
-function renderFallbackCharacter(character) {
-  el.character.replaceChildren();
+function renderFallbackCharacter(character, target = el.character) {
+  target.replaceChildren();
   if (!character) return;
   const title = document.createElement("h4");
   title.textContent = `${character.name} · HP ${character.hp}/${character.max_hp}`;
-  el.character.appendChild(title);
-  addRow("HP", `${character.hp}/${character.max_hp}`);
-  addRow("理智", `${character.sanity}/${character.max_sanity}`);
+  target.appendChild(title);
+  addRow("HP", `${character.hp}/${character.max_hp}`, target);
+  addRow("理智", `${character.sanity}/${character.max_sanity}`, target);
   for (const [key, value] of Object.entries(character.attributes || {})) {
-    addRow(key.toUpperCase(), value);
+    addRow(key.toUpperCase(), value, target);
   }
   for (const [key, value] of Object.entries(character.skills || {})) {
-    addRow(key, value);
+    addRow(key, value, target);
   }
 }
 
-function addRow(label, value) {
+function addRow(label, value, target = el.character) {
   const row = document.createElement("div");
   row.className = "row";
   const left = document.createElement("span");
@@ -430,7 +537,7 @@ function addRow(label, value) {
   const right = document.createElement("strong");
   right.textContent = String(value);
   row.append(left, right);
-  el.character.appendChild(row);
+  target.appendChild(row);
 }
 
 function renderMap(map) {
@@ -474,6 +581,7 @@ function renderLicense(ruleset) {
 
 el.start.addEventListener("click", startGame);
 el.lobbySwitchMode.addEventListener("click", showModeOverlay);
+el.backLobby.addEventListener("click", showLobby);
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendAction(el.input.value);

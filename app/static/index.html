@@ -18,7 +18,7 @@
           <div class="mode-loading">正在加载档案…</div>
         </div>
         <p class="muted mode-hint">
-          鼠标移到卡片上会高亮，其余选项自动模糊；点击进入。之后可在右上角“切换模式”。
+          鼠标移到卡片上会高亮，其余选项自动模糊；点击进入大厅。
         </p>
       </div>
     </div>
@@ -27,11 +27,11 @@
       <header class="topbar">
         <div>
           <strong id="room-title">trpg-agent</strong>
-          <span id="room-meta" class="muted">选择档案后开始一局</span>
+          <span id="room-meta" class="muted">选择档案后进入大厅</span>
         </div>
         <div class="top-actions">
           <span id="clock" class="pill">--:--</span>
-          <button id="start-btn" class="primary">开始一局</button>
+          <button id="back-lobby-btn" class="ghost" hidden>返回大厅</button>
         </div>
       </header>
 
@@ -52,10 +52,50 @@
         <button id="lobby-switch-mode" class="ghost">切换模式</button>
       </section>
 
-      <main class="main">
+      <section id="lobby" class="lobby" hidden>
+        <div class="lobby-hero">
+          <img id="lobby-bg" alt="" />
+          <div class="lobby-hero-body">
+            <p class="eyebrow" id="lobby-eyebrow">档案大厅</p>
+            <h1 id="lobby-title">大厅</h1>
+            <div id="lobby-tags" class="chips"></div>
+          </div>
+        </div>
+
+        <div class="lobby-grid">
+          <section class="lobby-card lobby-start-card">
+            <h3>开始一局</h3>
+            <p id="lobby-module" class="lobby-module"></p>
+            <p id="lobby-meta" class="muted"></p>
+            <button id="start-btn" class="primary">开始一局</button>
+          </section>
+
+          <section class="lobby-card">
+            <h3>角色预览</h3>
+            <div id="lobby-character" class="character lobby-character"></div>
+          </section>
+
+          <section class="lobby-card">
+            <h3>我的角色</h3>
+            <div id="lobby-roster" class="lobby-roster"></div>
+          </section>
+
+          <section class="lobby-card">
+            <h3>好友</h3>
+            <p class="muted">好友功能与档案无关，三条大厅共用；后续版本开放。</p>
+          </section>
+
+          <section id="lobby-graveyard-card" class="lobby-card" hidden>
+            <h3>墓地</h3>
+            <div id="lobby-graveyard" class="lobby-roster"></div>
+          </section>
+        </div>
+      </section>
+
+      <main id="game-main" class="main" hidden>
         <section class="chat-panel">
           <div id="messages" class="messages">
-            <div class="empty">选择档案，点“开始一局”，AI 会给出背景和当前局面。</div>
+            <div class="empty">点“开始一局”，AI 会给出背景和当前局面。</div>
           </div>
           <form id="composer" class="composer">
             <input
