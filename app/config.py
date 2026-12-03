@@ -28,3 +28,18 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def resolve_database_url() -> str:
+    """把相对 SQLite 路径转成绝对路径。
+
+    Alembic 与应用可能从不同工作目录启动；相对路径会让它们连到不同的库。
+    统一基于项目根目录解析，保证迁移和运行时指向同一个文件。
+    """
+    url = settings.database_url
+    prefix = "sqlite:///"
+    if url.startswith(prefix) and not url.startswith("sqlite:////"):
+        raw = url[len(prefix) :]
+        if raw and raw != ":memory:" and not Path(raw).is_absolute():
+            return prefix + str((BASE_DIR / raw).resolve())
+    return url
