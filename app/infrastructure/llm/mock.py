@@ -40,7 +40,11 @@ class MockLLMClient:
 
         if phase == "start":
             stage = self._find_stage(stages, mode, action, state)
-            return LLMResult(narration=self._pick_narration(stage, None, script))
+            # 使用房间实例化后的 opening（含本局细节），而不是全局模板。
+            opening = (context.get("run_sheet") or {}).get("opening")
+            return LLMResult(
+                narration=opening or self._pick_narration(stage, None, script)
+            )
 
         # phase == "narrate"：优先使用规划阶段选中的 stage。
         planned_id = context.get("planned_stage_id")

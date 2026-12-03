@@ -55,6 +55,7 @@ class LobbyRepository:
                 "min_players": room.min_players,
                 "max_players": room.max_players,
                 "member_count": counts.get(room.id, 0),
+                "tags": list((room.state_json or {}).get("tags", [])),
                 "host_profile_id": room.host_profile_id,
                 "host_name": hosts.get(room.host_profile_id, "未知房主"),
                 "created_at": (room.created_at.isoformat() if room.created_at else ""),

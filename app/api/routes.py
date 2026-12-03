@@ -6,10 +6,15 @@ from app.api.deps import profile_header
 from app.api.schemas import (
     ActionRequest,
     ActiveProfileRequest,
+    CharacterChatRequest,
+    CharacterCreateRequest,
+    LobbyMatchRequest,
     ProfileUpdate,
     RoomCreateRequest,
 )
 from app.application.catalog_service import CatalogService
+from app.application.character_agent_service import CharacterAgentService
+from app.application.character_service import CharacterService
 from app.application.game_service import GameService
 from app.application.lobby_service import LobbyService
 from app.application.profile_service import ProfileService
@@ -23,6 +28,8 @@ profile_service = ProfileService()
 catalog_service = CatalogService()
 room_service = RoomService()
 lobby_service = LobbyService()
+character_service = CharacterService()
+character_agent_service = CharacterAgentService(character_service)
 content_loader = ContentPackLoader()
 
 
@@ -95,10 +102,37 @@ def list_my_characters(profile_id: int = Query(..., gt=0)) -> dict:
     return {"items": profile_service.list_characters(profile_id)}
 
 
+@router.get("/me/characters/form")
+def get_character_form(profile_id: int = Query(..., gt=0)) -> dict:
+    return character_service.get_form(profile_id)
+
+
+@router.post("/me/characters")
+def create_character(payload: CharacterCreateRequest) -> dict:
+    return character_service.create_character(
+        payload.profile_id, payload.name, payload.sheet
+    )
+
+
+@router.post("/me/characters/chat")
+def character_agent_chat(payload: CharacterChatRequest) -> dict:
+    return character_agent_service.chat(
+        payload.profile_id,
+        [message.model_dump() for message in payload.messages],
+        payload.draft,
+    )
+
+
 @router.get("/me/lobby")
 def get_lobby(profile_id: int = Query(..., gt=0)) -> dict:
     """档案独立大厅：背景、标签、角色面板、角色库与墓地。"""
     return lobby_service.get_lobby(profile_id)
+
+
+@router.post("/me/lobby/match")
+def match_lobby(payload: LobbyMatchRequest) -> dict:
+    """按偏好标签匹配：复用同标签等待房间或创建新房间。"""
+    return lobby_service.match(payload.profile_id, payload.tags)
 
 
 # ---- 规则目录 ----
@@ -171,6 +205,7 @@ def create_room(payload: RoomCreateRequest) -> dict:
             dm_mode=payload.dm_mode,
             title=payload.title,
             character=character,
+            tags=payload.tags,
         )
     )
     return asdict(service.get_session(room_id))

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     memory_highlight_limit: int = 8
     retrieval_top_k: int = 5
     retrieval_context_budget: int = 800
+    test_room_limit: int = 10
     content_dir: Path = BASE_DIR / "app" / "content"
     static_dir: Path = BASE_DIR / "app" / "static"
 

@@ -254,6 +254,69 @@ button.ghost { background: transparent; }
 .modal-actions {
   display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px;
 }
+.tag-chip { cursor: pointer; font-size: 12px; }
+.tag-chip.selected {
+  border-color: var(--accent); color: var(--accent); background: #10233f;
+}
+
+/* 角色创建页 */
+.character-panel {
+  width: min(1100px, 100%); height: min(86vh, 820px);
+  display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 16px; padding: 20px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .5);
+}
+.character-layout {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+  gap: 18px; min-height: 0; flex: 1;
+}
+.character-form-pane {
+  overflow-y: auto; padding-right: 6px;
+}
+.character-form-pane h4 {
+  margin: 14px 0 8px; font-size: 14px; color: var(--muted);
+}
+.form-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.form-field { display: flex; flex-direction: column; min-width: 0; }
+.form-field textarea { resize: vertical; min-height: 70px; }
+.character-agent-pane {
+  display: flex; flex-direction: column; min-height: 0;
+  border-left: 1px solid var(--line); padding-left: 18px;
+}
+.character-agent-pane h3 { margin: 0 0 4px; }
+.agent-messages {
+  flex: 1; overflow-y: auto; display: flex; flex-direction: column;
+  gap: 8px; margin: 10px 0; min-height: 140px;
+}
+.agent-msg {
+  max-width: 92%; padding: 8px 10px; border-radius: 10px;
+  white-space: pre-wrap; font-size: 13px;
+}
+.agent-msg .who {
+  display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px;
+}
+.agent-msg.user {
+  align-self: flex-end; background: #173a2a; border: 1px solid #245c3f;
+}
+.agent-msg.assistant {
+  align-self: flex-start; background: #1a2635; border: 1px solid #26384d;
+}
+.agent-composer { display: flex; gap: 8px; }
+.agent-composer input { flex: 1; }
+
+@media (max-width: 900px) {
+  .character-panel { height: 92vh; }
+  .character-layout { grid-template-columns: 1fr; overflow-y: auto; }
+  .character-agent-pane {
+    border-left: none; border-top: 1px solid var(--line);
+    padding-left: 0; padding-top: 14px; min-height: 320px;
+  }
+  .form-grid { grid-template-columns: 1fr; }
+}
 
 .chat-panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;

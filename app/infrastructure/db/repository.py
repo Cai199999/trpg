@@ -5,7 +5,7 @@ import string
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -25,6 +25,7 @@ from app.infrastructure.db.models import (
     RoomCharacter,
     RoomMember,
     Scene,
+    SessionArchive,
     User,
     utcnow,
 )
@@ -192,6 +193,35 @@ class GameRepository:
 
     def get_room(self, session: Session, room_id: int) -> Room | None:
         return session.get(Room, room_id)
+
+    def prune_owned_rooms(
+        self, session: Session, profile_id: int, keep: int
+    ) -> list[int]:
+        """测试阶段房间上限：保留最新 keep 个，删除其余旧房间及其子数据。"""
+        keep = max(0, int(keep))
+        rooms = list(
+            session.scalars(
+                select(Room)
+                .where(Room.host_profile_id == profile_id)
+                .order_by(Room.created_at.asc())
+            ).all()
+        )
+        doomed = rooms[: max(0, len(rooms) - keep)]
+        if not doomed:
+            return []
+        room_ids = [room.id for room in doomed]
+        # 先删子表，再删房间，避免 SQLite 外键失败。
+        session.execute(delete(Event).where(Event.room_id.in_(room_ids)))
+        session.execute(
+            delete(RoomCharacter).where(RoomCharacter.room_id.in_(room_ids))
+        )
+        session.execute(delete(RoomMember).where(RoomMember.room_id.in_(room_ids)))
+        session.execute(delete(Scene).where(Scene.room_id.in_(room_ids)))
+        session.execute(
+            delete(SessionArchive).where(SessionArchive.room_id.in_(room_ids))
+        )
+        session.execute(delete(Room).where(Room.id.in_(room_ids)))
+        return room_ids
 
     def get_member(self, session: Session, room_id: int) -> RoomMember | None:
         return session.scalar(

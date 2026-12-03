@@ -199,6 +199,10 @@ POST /api/v1/me/profiles/ensure
 POST /api/v1/me/active-profile
 PATCH /api/v1/profiles/{id}
 GET  /api/v1/me/lobby?profile_id=
+POST /api/v1/me/lobby/match
+GET  /api/v1/me/characters/form?profile_id=
+POST /api/v1/me/characters
+POST /api/v1/me/characters/chat
 GET  /api/v1/rulesets
 GET  /api/v1/content-packs?ruleset_id=&ruleset_version=
 GET  /api/v1/content-packs/{pack_id}/{pack_version}/modules/{module_id}
@@ -230,6 +234,41 @@ POST /api/v1/rooms/{id}/actions
 - 角色面板（属性/技能/资源）只在对局房间里显示，不在大厅；
 - AI GM 与玩家头像只在房间（对局视图）显示；
 - 好友与角色库能力三套大厅共用，只有规则专属属性与墓地区别。
+
+### 6.2 匹配、房间上限与故事实例
+
+- `POST /me/lobby/match` 接收偏好标签：
+  - 优先复用同一档案、同标签、等待中的房间；
+  - 否则按默认规则/模组创建新房间，并把标签写入 `room.state_json.tags`。
+- 测试阶段房间上限由 `TEST_ROOM_LIMIT` 控制（默认 10）：
+  - 建房前保留最新 `N-1` 个房间；
+  - 超出部分连同事件、成员、角色快照、场景与档案一并删除。
+- 预设模组只作为模板：
+  - `StoryService` 为每个房间深拷贝模组并注入 `instance.id/seed/detail`；
+  - 开场白追加本局细节；
+  - `room.state_json.story_instance_id` 记录实例；
+  - Mock/LLM 使用房间实例化后的 opening，不复用全局模板状态。
+
+### 6.3 角色创建与角色 Agent
+
+- `GET /me/characters/form` 返回：
+  - 当前规则、默认角色卡、按规则生成的分段表单；
+  - CoC：属性/技能/背景；DnD：种族/职业/等级/属性/技能熟练；自定义：基础属性/技能/背景。
+- `POST /me/characters` 校验并保存角色卡，同时写入 `character_revision`。
+- `POST /me/characters/chat` 是角色 Agent 的多轮入口：
+  - 客户端提交完整 `messages` 与当前 `draft`；
+  - 服务端不保存会话状态（A2A 风格）；
+  - 返回 `reply`、`sheet`、`ready`；
+  - Mock 下确定性引导；配置 DeepSeek 后走真实模型。
+- 入口：
+  - 大厅“我的角色”抽屉；
+  - 创建房间弹窗中的“新建角色”。
+
+### 6.4 个人中心
+
+- 大厅右上角用户图标打开“个人中心”抽屉；
+- 当前展示账号标识、三条档案与当前档案；
+- 偏好、隐私、通知、训练授权等后续接入。
 
 房间视图包含：
 

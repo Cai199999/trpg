@@ -32,6 +32,12 @@
             <span id="lobby-mode-label" class="muted">大厅</span>
           </div>
           <div class="top-actions">
+            <button id="account-btn" class="icon-btn" title="个人中心" aria-label="个人中心">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
+              </svg>
+            </button>
             <button id="friends-btn" class="icon-btn" title="好友" aria-label="好友">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="8" r="4" />
@@ -64,7 +70,7 @@
                 <h3>开始匹配</h3>
                 <span id="match-status" class="muted"></span>
               </div>
-              <p class="muted">直接匹配一局 30 分钟短局，或创建自己的房间。</p>
+              <p class="muted">直接匹配一局，或创建自己的房间。</p>
               <div class="match-actions">
                 <button id="quick-match-btn" class="primary">快速匹配</button>
                 <button id="create-room-btn" class="ghost">创建房间</button>
@@ -193,9 +199,89 @@
           <option value="hardcore">硬核</option>
         </select>
 
+        <label class="field-label" for="room-character-select">角色</label>
+        <select id="room-character-select" class="modal-input"></select>
+        <button id="create-character-in-room" class="ghost" type="button">
+          新建角色
+        </button>
+
+        <label class="field-label">偏好标签</label>
+        <div id="create-tags" class="chips"></div>
+
         <div class="modal-actions">
           <button id="cancel-create-room" class="ghost">取消</button>
           <button id="confirm-create-room" class="primary">创建并进入</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 快速匹配偏好 -->
+    <div id="match-modal" class="drawer modal" hidden>
+      <div class="modal-panel">
+        <header class="drawer-head">
+          <h3>选择匹配偏好</h3>
+          <button class="drawer-close" data-drawer="match-modal">×</button>
+        </header>
+        <p class="muted">选择你想要的标签，系统会优先匹配同标签的等待房间。</p>
+        <div id="match-tags" class="chips"></div>
+        <div class="modal-actions">
+          <button id="cancel-match" class="ghost">取消</button>
+          <button id="start-match" class="primary">开始匹配</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 个人中心 -->
+    <div id="account-drawer" class="drawer" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3>个人中心</h3>
+          <button class="drawer-close" data-drawer="account-drawer">×</button>
+        </header>
+        <p id="account-name" class="muted"></p>
+        <div id="account-profiles" class="lobby-roster"></div>
+        <div class="drawer-empty">
+          个人中心（偏好、隐私、通知与训练授权）后续版本接入。
+        </div>
+      </div>
+    </div>
+
+    <!-- 创建角色页 -->
+    <div id="character-create-view" class="drawer modal character-create" hidden>
+      <div class="character-panel">
+        <header class="drawer-head">
+          <div>
+            <h3>创建角色</h3>
+            <span id="character-mode-label" class="muted"></span>
+          </div>
+          <button class="drawer-close" data-drawer="character-create-view">×</button>
+        </header>
+        <div class="character-layout">
+          <section class="character-form-pane">
+            <div id="character-form"></div>
+            <div class="modal-actions">
+              <button id="character-save" class="primary">保存角色</button>
+            </div>
+          </section>
+          <aside class="character-agent-pane">
+            <h3>角色 Agent</h3>
+            <p class="muted">
+              和 Agent 讨论你想要的角色与背景；它会帮你填写左侧表单。
+            </p>
+            <div id="agent-messages" class="agent-messages"></div>
+            <form id="agent-form" class="agent-composer">
+              <input
+                id="agent-input"
+                class="modal-input"
+                placeholder="例如：我想扮演一个调查钟楼的记者…"
+                autocomplete="off"
+              />
+              <button id="agent-send" class="primary">发送</button>
+            </form>
+            <button id="agent-apply" class="ghost" hidden>
+              应用 Agent 建议
+            </button>
+          </aside>
         </div>
       </div>
     </div>

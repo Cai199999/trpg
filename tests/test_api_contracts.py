@@ -103,11 +103,18 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="game-view"' in html
     assert 'id="lobby-switch-mode"' in html
     assert 'id="lobby-mode-label"' in html
+    assert 'id="account-btn"' in html
     assert 'id="friends-btn"' in html
     assert 'id="characters-btn"' in html
     assert 'id="room-list"' in html
     assert 'id="create-room-modal"' in html
     assert 'id="preset-options"' in html
+    assert 'id="room-character-select"' in html
+    assert 'id="create-tags"' in html
+    assert 'id="match-modal"' in html
+    assert 'id="match-tags"' in html
+    assert 'id="character-create-view"' in html
+    assert 'id="agent-messages"' in html
     assert 'id="lobby-graveyard-card"' in html
     assert 'id="back-lobby-btn"' in html
     assert "今天想玩什么" in html
@@ -120,12 +127,16 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     script = client.get("/static/app.js").text
     assert "/api/v1/rooms" in script
     assert "/api/v1/me/lobby" in script
+    assert "/api/v1/me/characters/chat" in script
     assert "MODE_META" in script
     assert "mode-card" in script
     assert "character_panel" in script
     assert "renderPanel" in script
+    assert "openMatchModal" in script
+    assert "openCharacterCreate" in script
     assert "friendsDrawer" in script
     assert "charactersDrawer" in script
+    assert "accountDrawer" in script
 
     for name in ("coc", "dnd", "custom"):
         image = client.get(f"/static/images/{name}.svg")

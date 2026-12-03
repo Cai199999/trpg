@@ -4,8 +4,17 @@ const state = {
   profiles: [],
   activeProfile: null,
   lobbyData: null,
+  user: null,
   roomFilter: "",
   selectedPresetId: null,
+  matchTags: new Set(),
+  createTags: new Set(),
+  roomCharacters: [],
+  characterData: null,
+  characterSheet: null,
+  agentMessages: [],
+  agentSheet: null,
+  returnToCreateRoom: false,
   polling: null,
 };
 
@@ -82,8 +91,30 @@ const el = {
   presetOptions: document.getElementById("preset-options"),
   roomTitleInput: document.getElementById("room-title-input"),
   roomDifficulty: document.getElementById("room-difficulty"),
+  roomCharacterSelect: document.getElementById("room-character-select"),
+  createCharacterInRoom: document.getElementById("create-character-in-room"),
+  createTags: document.getElementById("create-tags"),
   cancelCreateRoom: document.getElementById("cancel-create-room"),
   confirmCreateRoom: document.getElementById("confirm-create-room"),
+  // 匹配偏好
+  matchModal: document.getElementById("match-modal"),
+  matchTags: document.getElementById("match-tags"),
+  cancelMatch: document.getElementById("cancel-match"),
+  startMatch: document.getElementById("start-match"),
+  // 个人中心 / 角色创建
+  accountBtn: document.getElementById("account-btn"),
+  accountDrawer: document.getElementById("account-drawer"),
+  accountName: document.getElementById("account-name"),
+  accountProfiles: document.getElementById("account-profiles"),
+  characterCreateView: document.getElementById("character-create-view"),
+  characterModeLabel: document.getElementById("character-mode-label"),
+  characterForm: document.getElementById("character-form"),
+  characterSave: document.getElementById("character-save"),
+  agentMessages: document.getElementById("agent-messages"),
+  agentForm: document.getElementById("agent-form"),
+  agentInput: document.getElementById("agent-input"),
+  agentSend: document.getElementById("agent-send"),
+  agentApply: document.getElementById("agent-apply"),
   // 对局
   gameView: document.getElementById("game-view"),
   title: document.getElementById("room-title"),
@@ -127,6 +158,7 @@ async function loadProfiles() {
   const body = await request("/api/v1/me");
   state.profiles = body.profiles || [];
   state.activeProfile = body.active_profile || null;
+  state.user = body.user || null;
   el.playerName.textContent = body.user?.display_name || "测试玩家";
   updateLobbyModeLabel();
   showModeOverlay();
@@ -295,9 +327,10 @@ function renderRooms(rooms) {
     title.textContent = `${room.title} · ${room.code}`;
     const meta = document.createElement("span");
     meta.className = "muted";
+    const tags = (room.tags || []).join(" / ");
     meta.textContent = `${room.status === "playing" ? "进行中" : "等待中"} · ${
       room.member_count
-    }/${room.max_players} 人 · ${room.host_name}`;
+    }/${room.max_players} 人 · ${room.host_name}${tags ? ` · ${tags}` : ""}`;
     info.append(title, meta);
 
     let action;
@@ -340,7 +373,7 @@ async function enterRoom(roomId) {
   }
 }
 
-function openCreateRoom() {
+async function openCreateRoom() {
   const lobby = state.lobbyData?.lobby;
   if (!lobby) {
     showError("大厅还没有加载完成");
@@ -378,7 +411,86 @@ function openCreateRoom() {
   }
   el.roomTitleInput.value = presets[0]?.title || "";
   el.roomDifficulty.value = "standard";
+  state.createTags = new Set();
+  renderTagChips(el.createTags, lobby.tags || [], state.createTags);
+  await loadRoomCharacters();
+  renderCharacterSelect(lobby);
   openDrawer(el.createRoomModal);
+}
+
+async function loadRoomCharacters() {
+  state.roomCharacters = [];
+  if (!state.activeProfile) return;
+  try {
+    const data = await request(
+      `/api/v1/me/characters?profile_id=${state.activeProfile.id}`
+    );
+    state.roomCharacters = data.items || [];
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function renderCharacterSelect(lobby) {
+  el.roomCharacterSelect.replaceChildren();
+  const pregen = document.createElement("option");
+  pregen.value = "pregen";
+  pregen.textContent = `预制卡：${lobby.pregen?.name || "默认角色"}`;
+  el.roomCharacterSelect.appendChild(pregen);
+  for (const character of state.roomCharacters) {
+    const option = document.createElement("option");
+    option.value = `char-${character.id}`;
+    option.textContent = `${character.name} · ${character.ruleset_id}`;
+    el.roomCharacterSelect.appendChild(option);
+  }
+}
+
+function renderTagChips(container, tags, selectedSet) {
+  container.replaceChildren();
+  for (const tag of tags) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `chip tag-chip${
+      selectedSet.has(tag) ? " selected" : ""
+    }`;
+    chip.textContent = tag;
+    chip.addEventListener("click", () => {
+      if (selectedSet.has(tag)) selectedSet.delete(tag);
+      else selectedSet.add(tag);
+      chip.classList.toggle("selected", selectedSet.has(tag));
+    });
+    container.appendChild(chip);
+  }
+}
+
+function openMatchModal() {
+  const lobby = state.lobbyData?.lobby;
+  if (!lobby) {
+    showError("大厅还没有加载完成");
+    return;
+  }
+  state.matchTags = new Set();
+  renderTagChips(el.matchTags, lobby.tags || [], state.matchTags);
+  openDrawer(el.matchModal);
+}
+
+async function startMatch() {
+  if (!state.activeProfile) return;
+  const tags = Array.from(state.matchTags);
+  closeDrawer(el.matchModal);
+  try {
+    const result = await request("/api/v1/me/lobby/match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        profile_id: state.activeProfile.id,
+        tags,
+      }),
+    });
+    await enterRoom(result.room_id);
+  } catch (error) {
+    showError(error.message);
+  }
 }
 
 async function createRoomFromModal() {
@@ -392,6 +504,16 @@ async function createRoomFromModal() {
     return;
   }
   const pack = lobby.content_pack || {};
+  const characterValue = el.roomCharacterSelect.value;
+  const character =
+    characterValue === "pregen"
+      ? lobby.pregen
+        ? { source: "pregen", id: lobby.pregen.id }
+        : undefined
+      : {
+          source: "library",
+          character_id: Number(characterValue.replace("char-", "")),
+        };
   const options = {
     ruleset_id: lobby.ruleset.id,
     ruleset_version: lobby.ruleset.version,
@@ -400,9 +522,8 @@ async function createRoomFromModal() {
     module_id: preset.id,
     difficulty: el.roomDifficulty.value,
     title: el.roomTitleInput.value.trim() || preset.title,
-    character: lobby.pregen
-      ? { source: "pregen", id: lobby.pregen.id }
-      : undefined,
+    character,
+    tags: Array.from(state.createTags),
   };
   closeDrawer(el.createRoomModal);
   await startGame(options);
@@ -766,14 +887,247 @@ async function loadCharactersDrawer() {
   }
 }
 
+// ==================== 角色创建页 ====================
+
+function getPath(obj, path) {
+  return path
+    .split(".")
+    .reduce(
+      (current, key) =>
+        current === null || current === undefined ? undefined : current[key],
+      obj
+    );
+}
+
+function setPath(obj, path, value) {
+  const parts = path.split(".");
+  let current = obj;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    if (
+      current[parts[index]] === null ||
+      typeof current[parts[index]] !== "object"
+    ) {
+      current[parts[index]] = {};
+    }
+    current = current[parts[index]];
+  }
+  current[parts[parts.length - 1]] = value;
+}
+
+function deepMerge(target, source) {
+  if (Array.isArray(source)) return source.slice();
+  if (source && typeof source === "object") {
+    const result =
+      target && typeof target === "object" && !Array.isArray(target)
+        ? target
+        : {};
+    for (const [key, value] of Object.entries(source)) {
+      result[key] = deepMerge(result[key], value);
+    }
+    return result;
+  }
+  return source;
+}
+
+async function openCharacterCreate(returnToRoom = false) {
+  if (!state.activeProfile) return;
+  state.returnToCreateRoom = returnToRoom;
+  try {
+    const data = await request(
+      `/api/v1/me/characters/form?profile_id=${state.activeProfile.id}`
+    );
+    state.characterData = data;
+    state.characterSheet = JSON.parse(JSON.stringify(data.default_sheet));
+    state.agentMessages = [];
+    state.agentSheet = null;
+    el.characterModeLabel.textContent = `${data.ruleset.name} ${data.ruleset.version}`;
+    renderCharacterForm();
+    renderAgentMessages();
+    el.agentApply.hidden = true;
+    if (returnToRoom) closeDrawer(el.createRoomModal);
+    openDrawer(el.characterCreateView);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function renderCharacterForm() {
+  el.characterForm.replaceChildren();
+  if (!state.characterData) return;
+  for (const section of state.characterData.form.sections || []) {
+    const heading = document.createElement("h4");
+    heading.textContent = section.title;
+    el.characterForm.appendChild(heading);
+
+    const grid = document.createElement("div");
+    grid.className = "form-grid";
+    for (const field of section.fields || []) {
+      const wrapper = document.createElement("label");
+      wrapper.className = "form-field";
+      const label = document.createElement("span");
+      label.className = "field-label";
+      label.textContent = field.label;
+
+      const value = getPath(state.characterSheet, field.path);
+      let input;
+      if (field.kind === "textarea") {
+        input = document.createElement("textarea");
+        input.className = "modal-input";
+        input.rows = 3;
+        input.value = value ?? "";
+      } else if (field.kind === "select") {
+        input = document.createElement("select");
+        input.className = "modal-input";
+        for (const option of field.options || []) {
+          const item = document.createElement("option");
+          item.value = option.value;
+          item.textContent = option.label;
+          if (option.value === value) item.selected = true;
+          input.appendChild(item);
+        }
+      } else {
+        input = document.createElement("input");
+        input.className = "modal-input";
+        input.type = field.kind === "number" ? "number" : "text";
+        if (field.min !== undefined) input.min = field.min;
+        if (field.max !== undefined) input.max = field.max;
+        input.value = value ?? "";
+      }
+      input.addEventListener("input", () => {
+        let next = input.value;
+        if (field.kind === "number") {
+          next = next === "" ? 0 : Number(next);
+        }
+        setPath(state.characterSheet, field.path, next);
+      });
+      wrapper.append(label, input);
+      grid.appendChild(wrapper);
+    }
+    el.characterForm.appendChild(grid);
+  }
+}
+
+async function saveCharacter() {
+  if (!state.activeProfile || !state.characterSheet) return;
+  el.characterSave.disabled = true;
+  try {
+    await request("/api/v1/me/characters", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        profile_id: state.activeProfile.id,
+        name: state.characterSheet.name,
+        sheet: state.characterSheet,
+      }),
+    });
+    closeDrawer(el.characterCreateView);
+    if (state.returnToCreateRoom) {
+      await showLobby();
+      await openCreateRoom();
+    } else {
+      await showLobby();
+      openDrawer(el.charactersDrawer);
+      await loadCharactersDrawer();
+    }
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    el.characterSave.disabled = false;
+  }
+}
+
+function renderAgentMessages() {
+  el.agentMessages.replaceChildren();
+  if (!state.agentMessages.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "从一句话开始：你想扮演谁？";
+    el.agentMessages.appendChild(empty);
+    return;
+  }
+  for (const message of state.agentMessages) {
+    const bubble = document.createElement("div");
+    bubble.className = `agent-msg ${message.role}`;
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = message.role === "user" ? "你" : "角色 Agent";
+    bubble.append(who, document.createTextNode(message.content));
+    el.agentMessages.appendChild(bubble);
+  }
+  el.agentMessages.scrollTop = el.agentMessages.scrollHeight;
+}
+
+async function sendAgentMessage() {
+  const text = el.agentInput.value.trim();
+  if (!text || !state.activeProfile) return;
+  state.agentMessages.push({ role: "user", content: text });
+  el.agentInput.value = "";
+  renderAgentMessages();
+  el.agentSend.disabled = true;
+  try {
+    const data = await request("/api/v1/me/characters/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        profile_id: state.activeProfile.id,
+        messages: state.agentMessages,
+        draft: state.characterSheet,
+      }),
+    });
+    state.agentMessages.push({ role: "assistant", content: data.reply });
+    state.agentSheet = data.sheet || null;
+    el.agentApply.hidden = !state.agentSheet;
+    renderAgentMessages();
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    el.agentSend.disabled = false;
+  }
+}
+
+function applyAgentSheet() {
+  if (!state.agentSheet) return;
+  state.characterSheet = deepMerge(state.characterSheet, state.agentSheet);
+  renderCharacterForm();
+}
+
+// ==================== 个人中心 ====================
+
+function openAccountDrawer() {
+  el.accountName.textContent = state.user
+    ? `${state.user.display_name} · ${state.user.public_id}`
+    : "未登录";
+  el.accountProfiles.replaceChildren();
+  for (const profile of state.profiles) {
+    const row = document.createElement("div");
+    row.className = "roster-row";
+    const name = document.createElement("strong");
+    const meta = MODE_META[profile.slot] || { title: profile.slot };
+    name.textContent = `${meta.title} · ${profile.display_name}`;
+    const badge = document.createElement("span");
+    badge.className =
+      profile.id === state.activeProfile?.id ? "badge" : "muted";
+    badge.textContent =
+      profile.id === state.activeProfile?.id ? "当前" : "档案";
+    row.append(name, badge);
+    el.accountProfiles.appendChild(row);
+  }
+  openDrawer(el.accountDrawer);
+}
+
 // ==================== 事件绑定 ====================
 
-el.quickMatch.addEventListener("click", () => startGame());
+el.quickMatch.addEventListener("click", openMatchModal);
 el.createRoom.addEventListener("click", openCreateRoom);
 el.cancelCreateRoom.addEventListener("click", () =>
   closeDrawer(el.createRoomModal)
 );
 el.confirmCreateRoom.addEventListener("click", createRoomFromModal);
+el.createCharacterInRoom.addEventListener("click", () =>
+  openCharacterCreate(true)
+);
+el.cancelMatch.addEventListener("click", () => closeDrawer(el.matchModal));
+el.startMatch.addEventListener("click", startMatch);
 el.lobbySwitchMode.addEventListener("click", showModeOverlay);
 el.backLobby.addEventListener("click", showLobby);
 el.roomSearch.addEventListener("input", () => {
@@ -781,9 +1135,16 @@ el.roomSearch.addEventListener("input", () => {
   renderRooms(state.lobbyData?.lobby?.rooms || []);
 });
 el.friendsBtn.addEventListener("click", () => openDrawer(el.friendsDrawer));
+el.accountBtn.addEventListener("click", openAccountDrawer);
 el.charactersBtn.addEventListener("click", async () => {
   openDrawer(el.charactersDrawer);
   await loadCharactersDrawer();
+});
+el.characterSave.addEventListener("click", saveCharacter);
+el.agentApply.addEventListener("click", applyAgentSheet);
+el.agentForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendAgentMessage();
 });
 for (const button of document.querySelectorAll(".drawer-close")) {
   button.addEventListener("click", () => {
@@ -794,6 +1155,9 @@ for (const drawer of [
   el.friendsDrawer,
   el.charactersDrawer,
   el.createRoomModal,
+  el.matchModal,
+  el.accountDrawer,
+  el.characterCreateView,
 ]) {
   drawer.addEventListener("click", (event) => {
     if (event.target === drawer) closeDrawer(drawer);

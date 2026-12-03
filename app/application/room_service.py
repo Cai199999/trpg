@@ -13,13 +13,15 @@ from __future__ import annotations
 import copy
 import secrets
 import string
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.ruleset_registry import RuleSetRegistry
+from app.application.story_service import StoryService
+from app.config import settings
 from app.domain.content import ContentPack, ModuleData
 from app.domain.errors import GameError
 from app.domain.rulesets.base import RuleSet
@@ -54,6 +56,7 @@ class RoomCreateSpec:
     dm_mode: bool = False
     title: str | None = None
     character: dict[str, Any] | None = None
+    tags: list[str] = field(default_factory=list)
 
 
 class RoomService:
@@ -64,10 +67,12 @@ class RoomService:
         catalog_repo: CatalogRepository | None = None,
         ruleset_registry: RuleSetRegistry | None = None,
         content_loader: ContentPackLoader | None = None,
+        story_service: StoryService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         self.profile_repo = profile_repo or ProfileRepository()
         self.catalog_repo = catalog_repo or CatalogRepository()
+        self.story_service = story_service or StoryService()
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
 
@@ -127,6 +132,11 @@ class RoomService:
                     422,
                 )
             sheet = char_report.normalized or sheet
+
+            # 测试阶段房间上限：保留最新 N-1 个，给即将创建的房间留位置。
+            limit = settings.test_room_limit
+            if limit > 0:
+                self.repo.prune_owned_rooms(session, profile.id, keep=max(0, limit - 1))
 
             room = self._create_rows(
                 session,
@@ -264,9 +274,14 @@ class RoomService:
         character_id: int | None,
     ) -> Room:
         code = self._room_code(session)
-        scene_json = module.data.get("scene") or {}
+        # 预设模组只作为模板；每个房间实例化独立故事与细节。
+        story_data = self.story_service.instantiate(module.data)
+        scene_json = story_data.get("scene") or {}
         players = module.players or {"min": 1, "recommended": 1, "max": 4}
         title = spec.title or module.title
+        state = ruleset.initial_state(story_data)
+        state["story_instance_id"] = story_data["instance"]["id"]
+        state["tags"] = list(spec.tags)
         room = Room(
             code=code,
             title=title,
@@ -285,8 +300,8 @@ class RoomService:
             recommended_players=int(players.get("recommended", 1)),
             max_players=int(players.get("max", 4)),
             time_target_min=int(module.duration_min or 30),
-            run_sheet_json=module.data,
-            state_json=ruleset.initial_state(module.data),
+            run_sheet_json=story_data,
+            state_json=state,
             last_event_seq=0,
             updated_at=utcnow(),
         )

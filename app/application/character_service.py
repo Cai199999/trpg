@@ -1,0 +1,398 @@
+"""角色创建用例：按档案规则生成表单、校验并保存角色卡。"""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.application.mode_config import MODE_CONFIG
+from app.application.ruleset_registry import RuleSetRegistry
+from app.domain.content import ContentPack
+from app.domain.errors import GameError
+from app.domain.rulesets.base import RuleSet
+from app.infrastructure.content.loader import ContentPackLoader
+from app.infrastructure.db.models import Character, CharacterRevision, utcnow
+from app.infrastructure.db.repositories.catalog import CatalogRepository
+from app.infrastructure.db.repositories.profile import ProfileRepository
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+from app.rulesets.factory import default_registry
+
+COC_CHARACTERISTICS = ("str", "con", "siz", "dex", "app", "int", "pow", "edu")
+COC_SKILLS = (
+    ("spot_hidden", "侦查"),
+    ("listen", "聆听"),
+    ("library_use", "图书馆使用"),
+    ("psychology", "心理学"),
+    ("fighting_brawl", "格斗（斗殴）"),
+    ("dodge", "闪避"),
+    ("firearms_handgun", "射击（手枪）"),
+    ("occult", "神秘学"),
+    ("first_aid", "急救"),
+)
+DND_ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
+DND_SKILLS = (
+    ("athletics", "运动"),
+    ("stealth", "隐匿"),
+    ("investigation", "调查"),
+    ("perception", "察觉"),
+    ("insight", "洞悉"),
+    ("survival", "生存"),
+    ("persuasion", "说服"),
+    ("intimidation", "威吓"),
+)
+CUSTOM_ATTRIBUTES = ("str", "dex", "int", "con", "cha")
+CUSTOM_SKILLS = (
+    ("athletics", "运动"),
+    ("investigation", "调查"),
+    ("occult", "神秘学"),
+    ("listen", "聆听"),
+)
+
+
+def _field(
+    field_id: str,
+    label: str,
+    path: str,
+    kind: str = "text",
+    **extra: Any,
+) -> dict[str, Any]:
+    return {"id": field_id, "label": label, "path": path, "kind": kind, **extra}
+
+
+def _skill_options() -> list[dict[str, str]]:
+    return [
+        {"value": "none", "label": "不熟练"},
+        {"value": "proficient", "label": "熟练"},
+        {"value": "expertise", "label": "专精"},
+    ]
+
+
+class CharacterService:
+    def __init__(
+        self,
+        repo: GameRepository | None = None,
+        profile_repo: ProfileRepository | None = None,
+        catalog_repo: CatalogRepository | None = None,
+        ruleset_registry: RuleSetRegistry | None = None,
+        content_loader: ContentPackLoader | None = None,
+    ) -> None:
+        self.repo = repo or GameRepository()
+        self.profile_repo = profile_repo or ProfileRepository()
+        self.catalog_repo = catalog_repo or CatalogRepository()
+        self.ruleset_registry = ruleset_registry or default_registry()
+        self.content_loader = content_loader or ContentPackLoader()
+
+    def get_form(self, profile_id: int) -> dict[str, Any]:
+        with db_session() as session:
+            (
+                user,
+                profile,
+                config,
+                version,
+                ruleset,
+                pack,
+                pregen,
+            ) = self._resolve(session, profile_id)
+            default_sheet = ruleset.initial_character(
+                pregen=pregen.sheet if pregen else None, pack=pack
+            )
+            characters = self.profile_repo.list_characters(session, profile.id)
+            return {
+                "profile": {
+                    "id": profile.id,
+                    "slot": profile.slot,
+                    "display_name": profile.display_name,
+                },
+                "mode": profile.slot,
+                "ruleset": {
+                    "id": ruleset.descriptor.id,
+                    "version": version,
+                    "name": ruleset.descriptor.name,
+                },
+                "default_sheet": default_sheet,
+                "form": self._form_for(profile.slot, pack),
+                "pregen": ({"id": pregen.id, "name": pregen.name} if pregen else None),
+                "characters": [
+                    self._character_dict(character) for character in characters
+                ],
+            }
+
+    def create_character(
+        self, profile_id: int, name: str | None, sheet: dict[str, Any]
+    ) -> dict[str, Any]:
+        with db_session() as session:
+            (
+                user,
+                profile,
+                config,
+                version,
+                ruleset,
+                pack,
+                pregen,
+            ) = self._resolve(session, profile_id)
+            report = ruleset.validate_character(sheet, pack=pack)
+            if not report.ok:
+                raise GameError(
+                    "CHARACTER_SCHEMA_INVALID",
+                    "; ".join(issue.message for issue in report.issues),
+                    422,
+                )
+            normalized = report.normalized or copy.deepcopy(sheet)
+            character_name = (
+                name or str(normalized.get("name") or "").strip() or "未命名角色"
+            )
+            character = Character(
+                owner_id=user.id,
+                profile_id=profile.id,
+                ruleset_id=config["ruleset_id"],
+                ruleset_version=version,
+                schema_version=ruleset.descriptor.character_schema_version,
+                content_pack_id=pack.id,
+                content_pack_version=pack.version,
+                name=character_name,
+                sheet_json=normalized,
+                status="active",
+                version=1,
+                updated_at=utcnow(),
+            )
+            session.add(character)
+            session.flush()
+            session.add(
+                CharacterRevision(
+                    character_id=character.id,
+                    version=1,
+                    sheet_json=normalized,
+                    ruleset_id=config["ruleset_id"],
+                    ruleset_version=version,
+                    schema_version=ruleset.descriptor.character_schema_version,
+                    change_note="created",
+                )
+            )
+            return self._character_dict(character)
+
+    def _resolve(
+        self, session: Session, profile_id: int
+    ) -> tuple[Any, Any, dict[str, Any], str, RuleSet, ContentPack, Any]:
+        user = self.repo.get_or_create_demo_user(session)
+        profile = self.profile_repo.get_profile(session, profile_id)
+        if profile is None or profile.user_id != user.id:
+            raise GameError(
+                "PROFILE_NOT_FOUND",
+                f"档案不存在或不属于当前账号：{profile_id}",
+                404,
+            )
+        config = MODE_CONFIG.get(profile.slot)
+        if config is None:
+            raise GameError(
+                "PROFILE_MODE_UNSUPPORTED",
+                f"档案模式不受支持：{profile.slot}",
+                422,
+            )
+        version_record = self.catalog_repo.get_default_version(
+            session, config["ruleset_id"]
+        )
+        if version_record is None:
+            raise GameError(
+                "RULESET_VERSION_NOT_SUPPORTED",
+                f"规则系统没有默认版本：{config['ruleset_id']}",
+                404,
+            )
+        version = version_record.version
+        ruleset = self.ruleset_registry.resolve(config["ruleset_id"], version)
+        pack = self._pack_for(config, version)
+        pregen = next(iter(pack.pregens.values()), None)
+        return user, profile, config, version, ruleset, pack, pregen
+
+    def _pack_for(self, config: dict[str, Any], version: str) -> ContentPack:
+        for pack in self.content_loader.load_all():
+            if (
+                pack.id == config["content_pack_hint"]
+                and version in pack.supported_versions
+            ):
+                return pack
+        for pack in self.content_loader.load_all():
+            if (
+                pack.ruleset_id == config["ruleset_id"]
+                and version in pack.supported_versions
+            ):
+                return pack
+        raise GameError(
+            "CONTENT_PACK_NOT_FOUND",
+            f"没有支持 {config['ruleset_id']}@{version} 的内容包",
+            404,
+        )
+
+    def _form_for(self, slot: str, pack: ContentPack) -> dict[str, Any]:
+        if slot == "coc":
+            return {
+                "sections": [
+                    {
+                        "id": "meta",
+                        "title": "基本信息",
+                        "fields": [
+                            _field("name", "姓名", "name"),
+                            _field("occupation", "职业", "occupation"),
+                            _field("age", "年龄", "age", "number", min=1, max=120),
+                        ],
+                    },
+                    {
+                        "id": "characteristics",
+                        "title": "属性",
+                        "fields": [
+                            _field(
+                                key,
+                                key.upper(),
+                                f"characteristics.{key}",
+                                "number",
+                                min=1,
+                                max=99,
+                            )
+                            for key in COC_CHARACTERISTICS
+                        ],
+                    },
+                    {
+                        "id": "skills",
+                        "title": "技能",
+                        "fields": [
+                            _field(
+                                key,
+                                label,
+                                f"skills.{key}",
+                                "number",
+                                min=0,
+                                max=99,
+                            )
+                            for key, label in COC_SKILLS
+                        ],
+                    },
+                    {
+                        "id": "background",
+                        "title": "背景",
+                        "fields": [
+                            _field(
+                                "personal_description",
+                                "人物描述",
+                                "background.personal_description",
+                                "textarea",
+                            ),
+                            _field(
+                                "ideology",
+                                "信念",
+                                "background.ideology",
+                                "textarea",
+                            ),
+                        ],
+                    },
+                ]
+            }
+        if slot == "dnd":
+            return {
+                "sections": [
+                    {
+                        "id": "meta",
+                        "title": "基本信息",
+                        "fields": [
+                            _field("name", "姓名", "name"),
+                            _field("race", "种族", "race"),
+                            _field("class", "职业", "class"),
+                            _field("level", "等级", "level", "number", min=1, max=20),
+                        ],
+                    },
+                    {
+                        "id": "abilities",
+                        "title": "属性",
+                        "fields": [
+                            _field(
+                                key,
+                                key.upper(),
+                                f"abilities.{key}",
+                                "number",
+                                min=1,
+                                max=30,
+                            )
+                            for key in DND_ABILITIES
+                        ],
+                    },
+                    {
+                        "id": "skills",
+                        "title": "技能熟练",
+                        "fields": [
+                            _field(
+                                key,
+                                label,
+                                f"skills.{key}",
+                                "select",
+                                options=_skill_options(),
+                            )
+                            for key, label in DND_SKILLS
+                        ],
+                    },
+                    {
+                        "id": "background",
+                        "title": "背景",
+                        "fields": [
+                            _field("background", "背景故事", "background", "textarea")
+                        ],
+                    },
+                ]
+            }
+        return {
+            "sections": [
+                {
+                    "id": "meta",
+                    "title": "基本信息",
+                    "fields": [_field("name", "姓名", "name")],
+                },
+                {
+                    "id": "attributes",
+                    "title": "属性",
+                    "fields": [
+                        _field(
+                            key,
+                            key.upper(),
+                            f"attributes.{key}",
+                            "number",
+                            min=1,
+                            max=99,
+                        )
+                        for key in CUSTOM_ATTRIBUTES
+                    ],
+                },
+                {
+                    "id": "skills",
+                    "title": "技能",
+                    "fields": [
+                        _field(
+                            key,
+                            label,
+                            f"skills.{key}",
+                            "number",
+                            min=0,
+                            max=99,
+                        )
+                        for key, label in CUSTOM_SKILLS
+                    ],
+                },
+                {
+                    "id": "background",
+                    "title": "背景",
+                    "fields": [_field("story", "人物与背景", "story", "textarea")],
+                },
+            ]
+        }
+
+    def _character_dict(self, character: Character) -> dict[str, Any]:
+        return {
+            "id": character.id,
+            "name": character.name,
+            "ruleset_id": character.ruleset_id,
+            "ruleset_version": character.ruleset_version,
+            "schema_version": character.schema_version,
+            "content_pack_id": character.content_pack_id,
+            "content_pack_version": character.content_pack_version,
+            "status": character.status,
+            "version": character.version,
+        }

@@ -37,3 +37,26 @@ class RoomCreateRequest(BaseModel):
     dm_mode: bool = False
     title: str | None = Field(default=None, max_length=80)
     character: RoomCharacterSpec | None = None
+    tags: list[str] = Field(default_factory=list, max_length=12)
+
+
+class LobbyMatchRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+
+
+class CharacterCreateRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    name: str | None = Field(default=None, max_length=64)
+    sheet: dict[str, Any]
+
+
+class CharacterChatMessage(BaseModel):
+    role: Literal["user", "assistant", "system"] = "user"
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class CharacterChatRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    messages: list[CharacterChatMessage] = Field(default_factory=list, max_length=40)
+    draft: dict[str, Any] | None = None
