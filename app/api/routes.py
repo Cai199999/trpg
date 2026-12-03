@@ -3,15 +3,25 @@ from dataclasses import asdict
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import profile_header
-from app.api.schemas import ActionRequest, ActiveProfileRequest, ProfileUpdate
+from app.api.schemas import (
+    ActionRequest,
+    ActiveProfileRequest,
+    ProfileUpdate,
+    RoomCreateRequest,
+)
 from app.application.catalog_service import CatalogService
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
+from app.domain.errors import GameError
+from app.infrastructure.content.loader import ContentPackLoader
 
 router = APIRouter(prefix="/api/v1", tags=["game"])
 service = GameService()
 profile_service = ProfileService()
 catalog_service = CatalogService()
+room_service = RoomService()
+content_loader = ContentPackLoader()
 
 
 @router.post("/demo/sessions")
@@ -89,3 +99,85 @@ def list_my_characters(profile_id: int = Query(..., gt=0)) -> dict:
 @router.get("/rulesets")
 def list_rulesets() -> dict:
     return {"items": catalog_service.list_rulesets()}
+
+
+# ---- 内容包目录 ----
+
+
+@router.get("/content-packs")
+def list_content_packs(
+    ruleset_id: str | None = Query(default=None),
+    ruleset_version: str | None = Query(default=None),
+) -> dict:
+    items = []
+    for pack in content_loader.load_all():
+        if ruleset_id and pack.ruleset_id != ruleset_id:
+            continue
+        if ruleset_version and ruleset_version not in pack.supported_versions:
+            continue
+        items.append(
+            {
+                "id": pack.id,
+                "version": pack.version,
+                "kind": pack.kind,
+                "title": pack.title,
+                "description": pack.description,
+                "ruleset_id": pack.ruleset_id,
+                "supported_versions": list(pack.supported_versions),
+                "license": pack.license,
+                "modules": [module.summary for module in pack.modules.values()],
+            }
+        )
+    return {"items": items}
+
+
+@router.get("/content-packs/{pack_id}/{pack_version}/modules/{module_id}")
+def get_module_summary(pack_id: str, pack_version: str, module_id: str) -> dict:
+    pack = content_loader.get(pack_id, pack_version)
+    if module_id not in pack.modules:
+        raise GameError(
+            "MODULE_NOT_FOUND", f"内容包 {pack.id} 不存在模组：{module_id}", 404
+        )
+    return pack.modules[module_id].summary
+
+
+# ---- 建房 ----
+
+
+@router.post("/rooms")
+def create_room(payload: RoomCreateRequest) -> dict:
+    character = (
+        payload.character.model_dump(exclude_none=True)
+        if payload.character is not None
+        else None
+    )
+    room_id = room_service.create_room(
+        RoomCreateSpec(
+            profile_id=payload.profile_id,
+            ruleset_id=payload.ruleset_id,
+            ruleset_version=payload.ruleset_version,
+            content_pack_id=payload.content_pack_id,
+            content_pack_version=payload.content_pack_version,
+            module_id=payload.module_id,
+            difficulty=payload.difficulty,
+            dm_mode=payload.dm_mode,
+            title=payload.title,
+            character=character,
+        )
+    )
+    return asdict(service.get_session(room_id))
+
+
+@router.get("/rooms/{room_id}")
+def get_room_view(room_id: int) -> dict:
+    return asdict(service.get_session(room_id))
+
+
+@router.post("/rooms/{room_id}/start")
+def start_room(room_id: int) -> dict:
+    return asdict(service.start(room_id))
+
+
+@router.post("/rooms/{room_id}/actions")
+def room_action(room_id: int, payload: ActionRequest) -> dict:
+    return asdict(service.act(room_id, payload.text))

@@ -101,6 +101,9 @@ class ToolRegistry:
         ):
             if key in args:
                 extra.setdefault(key, args[key])
+        # 自定义 v2 等配置驱动规则可从内容包读取难度档位等机制参数。
+        if ctx.pack is not None and ctx.pack.mechanics:
+            extra.setdefault("mechanics", ctx.pack.mechanics)
         request = CheckRequest(
             kind=str(args.get("kind", "skill")),
             target_key=str(

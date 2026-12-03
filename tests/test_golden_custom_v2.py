@@ -1,0 +1,46 @@
+from app.application.game_service import GameService
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
+
+
+def test_custom_v2_golden_flow() -> None:
+    profile = next(
+        profile
+        for profile in ProfileService().ensure_profiles()
+        if profile["slot"] == "custom"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="custom_d100",
+            ruleset_version="2.0",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    service = GameService()
+
+    view = service.get_session(room_id)
+    assert view.ruleset["version"] == "2.0"
+    assert view.ruleset["engine_key"] == "custom_d100_v2"
+
+    view = service.start(room_id)
+    assert "暴风雨" in view.messages[0].text
+
+    for action in [
+        "我撬开地下室铁门",
+        "我调查守塔人的日志",
+        "我点亮灯塔控制台",
+    ]:
+        view = service.act(room_id, action)
+
+    assert view.ended is True
+    assert "点亮了灯塔" in (view.ending or "")
+
+    events = service.get_events(room_id)
+    assert all(event["ruleset_version"] == "2.0" for event in events)
+    checks = [event["payload"] for event in events if event["type"] == "check.resolved"]
+    assert checks
+    assert all(check.get("ruleset_version") == "2.0" for check in checks)
+    assert any(check.get("tier") == 1.0 for check in checks)

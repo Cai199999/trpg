@@ -82,6 +82,16 @@ class RoomService:
                     404,
                 )
 
+            if spec.ruleset_version is not None:
+                record = self.catalog_repo.get_version(
+                    session, spec.ruleset_id, spec.ruleset_version
+                )
+                if record is None:
+                    raise GameError(
+                        "RULESET_VERSION_NOT_SUPPORTED",
+                        f"规则版本不存在：{spec.ruleset_id}@{spec.ruleset_version}",
+                        404,
+                    )
             version = spec.ruleset_version or self._default_version(
                 session, spec.ruleset_id
             )
@@ -92,7 +102,14 @@ class RoomService:
             self._check_pack_compatible(pack, spec.ruleset_id, version)
             module = self._module(pack, spec.module_id)
             sheet, character_id = self._resolve_character(
-                session, user, profile, spec.character, pack, ruleset, version
+                session,
+                user,
+                profile,
+                spec.character,
+                pack,
+                ruleset,
+                version,
+                requested_ruleset_id=spec.ruleset_id,
             )
 
             run_report = ruleset.validate_run_sheet(module.data, pack=pack)
@@ -169,6 +186,8 @@ class RoomService:
         pack: ContentPack,
         ruleset: RuleSet,
         version: str,
+        *,
+        requested_ruleset_id: str,
     ) -> tuple[dict[str, Any], int | None]:
         spec = dict(character_spec or {})
         source = str(spec.get("source") or "pregen")
@@ -194,7 +213,8 @@ class RoomService:
                 raise GameError(
                     "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
                 )
-            if character.ruleset_id != ruleset.descriptor.id or (
+            allowed_rulesets = {ruleset.descriptor.id, requested_ruleset_id}
+            if character.ruleset_id not in allowed_rulesets or (
                 character.ruleset_version and character.ruleset_version != version
             ):
                 raise GameError(

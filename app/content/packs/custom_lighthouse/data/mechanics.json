@@ -1,0 +1,14 @@
+{
+  "difficulty_tiers": {
+    "regular": 1.0,
+    "hard": 0.5,
+    "extreme": 0.2
+  },
+  "partial_success": false,
+  "resources": [
+    { "id": "hp", "label": "HP", "kind": "resource" },
+    { "id": "sanity", "label": "理智", "kind": "resource" }
+  ],
+  "sanity_rules": { "enabled": true },
+  "tool_aliases": {}
+}

@@ -34,6 +34,7 @@
   ],
   "character_schema": { "path": "schemas/character.schema.json" },
   "run_sheet_schema": { "path": "schemas/run_sheet.schema.json" },
+  "mechanics": { "path": "data/mechanics.json" },
   "pregens": [
     {
       "id": "reporter",
