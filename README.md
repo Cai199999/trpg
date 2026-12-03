@@ -1,9 +1,14 @@
 # trpg-agent
 
-房间制 AI 跑团的**最小可玩 MVP**：一局 30 分钟、AI GM、文字对话、角色卡、区域地图、骰子/检定工具、事件日志。
+房间制 AI 跑团平台：一个账号下三条独立档案（CoC / DnD / 自定义），
+每条档案绑定自己的规则、角色库、对局档案与内容包。
+
+- **CoC 7e 兼容核心**：d100 roll-under、困难/极难、奖励/惩罚骰、理智、对抗、最小战斗。
+- **D&D 5e SRD 5.1**：d20 检定/豁免、优势劣势、AC/HP、攻击暴击、法术位、短休/长休。
+- **自定义 d100**：v1（旧版灯塔）与 v2（可更新配置）并存，旧房间锁定原版本。
 
 基线文档：[`docs/spec/baseline/BASELINE_v1.md`](docs/spec/baseline/BASELINE_v1.md)  
-黄金局：[`docs/spec/baseline/golden_set.md`](docs/spec/baseline/golden_set.md)
+规则与内容包：[`docs/spec/17_rulesets_and_content_packs.md`](docs/spec/17_rulesets_and_content_packs.md)
 
 ## 本地运行
 
@@ -15,46 +20,120 @@ cp .env.example .env
 uvicorn app.main:app --host 127.0.0.1 --port 8900 --reload
 ```
 
-打开 <http://127.0.0.1:8900>，点“开始一局”。
+打开 <http://127.0.0.1:8900>，在页面顶部选择档案，点“开始一局”。
 
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。
 
-## 检索“刚才/之前”
+## 数据库迁移
 
-上下文会自动加入与当前行动相关的过去事件；指代查询（“刚才/之前/你说过”）会额外回看最近对话。
+启动时 `init_db()` 会自动把库升级到最新 Alembic 版本：
 
-也可以直接查：
+- 空库：从 `0001_baseline` 建到 head；
+- 重构前的老库（有表、无 `alembic_version`）：先 stamp 基线再升级；
+- 已版本化：幂等升级。
+
+升级真实库前建议先备份：
 
 ```bash
-curl "http://127.0.0.1:8900/api/v1/sessions/1/recall?q=刚才门后有什么"
+cp data/trpg.db data/trpg.db.bak-$(date +%Y%m%d%H%M)
 ```
 
-接口默认 `player` 视角：不返回 DM 频道与秘密事件。
+## 规则与档案 API
+
+```text
+GET  /api/v1/me                    当前账号、当前档案与三条档案
+GET  /api/v1/me/profiles           档案列表
+POST /api/v1/me/active-profile     切换当前档案
+PATCH /api/v1/profiles/{id}        修改档案昵称/头像/偏好
+GET  /api/v1/rulesets              规则系统与版本目录
+GET  /api/v1/content-packs         内容包目录（可按 ruleset 过滤）
+POST /api/v1/rooms                 建房（规则/版本/内容包/模组/角色）
+GET  /api/v1/rooms/{id}            房间视图
+POST /api/v1/rooms/{id}/start      开局
+POST /api/v1/rooms/{id}/actions    行动
+GET  /api/v1/sessions/{id}/recall  玩家视角检索“刚才/之前”
+```
+
+建房示例：
+
+```bash
+curl -X POST http://127.0.0.1:8900/api/v1/rooms \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "profile_id": 1,
+    "ruleset_id": "coc7e",
+    "content_pack_id": "core_coc7e",
+    "module_id": "the_thirteenth_bell",
+    "character": {"source": "pregen", "id": "reporter"}
+  }'
+```
+
+保留 `POST /api/v1/demo/sessions` 作为经典灯塔演示入口，固定走
+`d100_core@0.1.0 + custom_lighthouse`。
+
+## 内容包
+
+```text
+app/content/packs/<pack_id>/
+  manifest.json          规则、版本、许可、模组、工具白名单
+  NOTICE.md              许可与署名
+  schemas/               角色卡与 run sheet schema
+  modules/<module>.json  run sheet
+  pregens/<pregen>.json  预制角色
+  mock/<module>.json     Mock GM 脚本
+  data/                  技能、武器、机制参数
+```
+
+内置包：
+
+| 包 | 规则 | 内容 |
+| --- | --- | --- |
+| `core_coc7e` | `coc7e@1.0` | 原创《第十三声钟》 |
+| `core_dnd5e_srd` | `dnd5e_srd@5.1` | 原创《灰石誓约》 |
+| `custom_lighthouse` | `custom_d100@1.0/2.0` | 经典《灯塔最后一夜》 |
+
+## 许可与版权
+
+- **D&D 5e**：内容包只使用 SRD 5.1 的通用机制与内容，按 **CC BY 4.0** 署名；
+  详见 `app/content/packs/core_dnd5e_srd/NOTICE.md`。D&D 是 Wizards of the Coast 的商标，
+  本作品不是官方产品。
+- **CoC 7e**：只实现机制与原创表述，不含 Chaosium 官方规则书文本、表格、角色卡或模组；
+  为非官方兼容作品，与 Chaosium 无关联。发布前建议把 UI 名称改为“宇宙恐怖 d100”。
+- **自定义规则**：trpg-agent 原创。
+
+完整声明见根目录 [`NOTICE.md`](NOTICE.md)。
 
 ## 测试
 
 ```bash
 pytest -q
+black --check app tests migrations
 ```
+
+当前覆盖：迁移、内容包、规则引擎（d100/d20/理智/法术位）、三套黄金流程、
+档案隔离、版本锁定、建房 API、检索与可见性隔离。
 
 ## 目录
 
 ```text
 app/
-  api/            FastAPI 路由
-  application/    用例编排
-  domain/         枚举、视图、错误
-  infrastructure/ SQLAlchemy、仓库、LLM
-  tools/          骰子与游戏工具
-  content/        run sheet / 模组
-  static/         原生 HTML/JS/CSS
-tests/            骰子与黄金局
-docs/spec/        规格与基线
+  api/             FastAPI 路由与请求模型
+  application/     用例：房间、档案、目录、上下文、记忆、检索
+  domain/          规则协议、内容包模型、视图、错误
+  rulesets/        coc7e / dnd5e / custom_d100 引擎
+  infrastructure/  SQLAlchemy、Alembic、内容包 loader、LLM
+  tools/           规则集作用域工具网关
+  content/packs/   内容包
+  static/          原生 HTML/JS/CSS
+migrations/        Alembic 迁移
+tests/             规则、迁移、API、黄金流程
+docs/spec/         规格与基线
 ```
 
-## 本 MVP 不包含
+## 本版本不包含
 
-好友、语音、公开匹配、房主 DM 双频道、墓地、档案上限、举报后台、MySQL/Java/Kafka、微调。
+完整邮箱/密码认证、完整 SRD 职业/法术/怪物图鉴、完整 CoC 技能/法术/疯狂表、
+语音、好友、公开匹配、房主 DM 双频道、墓地、举报后台、MySQL/Java/Kafka、微调。
 
 端口 8900 为本地临时验证用；正式使用前需在 `~/Workspace/RESOURCES.md` 登记。

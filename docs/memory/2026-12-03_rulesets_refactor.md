@@ -1,0 +1,118 @@
+# 2026-12-03 三规则系统重构记录
+
+> 状态：CoC / DnD / 自定义三模式、三档案、内容包、版本锁定均已落地  
+> 基线：冻结 v1.0 的语义不变；旧灯塔房间通过别名继续可玩  
+> 测试：80 passed；black 通过
+
+## 1. 本次目标
+
+把单规则原型重构成“规则引擎 + 内容包”平台：
+
+- 三种模式：CoC 7e 兼容、D&D 5e SRD 5.1、自定义 d100；
+- 一个账号下三条独立档案（角色库、对局档案、偏好、昵称头像隔离）；
+- 第一版核心机制 + 每套一个原创入门模组；
+- 自定义 v1/v2 并存，旧房间锁定原版本；
+- 内容包可替换，不把官方/自定义内容写死在代码里。
+
+## 2. 已确认的产品决策
+
+| 决策 | 结论 |
+| --- | --- |
+| 子账号 | 同一 user 下三条 profile，不单独登录 |
+| 规则深度 | 核心机制 + 入门模组 |
+| 内容来源 | DnD 用 SRD 5.1（CC BY 4.0）；CoC 只做机制与原创表述；同时做内容包接口 |
+| 自定义版本 | v1/v2 并存，新房间默认 v2，旧房间固定 v1 |
+| 自定义 v2 | 重点是“可更新的能力”，机制由内容包配置驱动 |
+| 账号范围 | 仅档案模型 + 切换，登录仍用 demo 用户 |
+| DnD 版本 | SRD 5.1 |
+| 命名 | 开发期用 CoC/DnD，发布前改中性名 |
+
+## 3. 实施阶段与提交
+
+| 阶段 | 内容 | 提交 |
+| --- | --- | --- |
+| P0 | Alembic 基线、旧库自动 stamp、迁移测试 | `13b4b36` |
+| P1 | RuleSet 协议、规则注册表、内容包 loader | `57a065d` |
+| P2 | ruleset/profile/archive 表、迁移 0002–0005、档案与规则目录 API | `69b850e` |
+| P3 | 旧 d100 封装为 v1 引擎、工具网关、动态上下文、灯塔内容包 | `458311a` |
+| P4 | CoC 7e 核心、原创《第十三声钟》、RoomService | `269a5af` |
+| P5 | DnD 5e SRD 5.1 核心、原创《灰石誓约》、CC BY 署名 | `91a44a9` |
+| P6 | 自定义 v2 配置化、版本锁定、POST /rooms 与内容包 API | `1ef2bc9` |
+| P7 | 前端档案切换、动态 PanelSpec 渲染、许可展示 | `4d51934` |
+| P8 | README、NOTICE、规格 17、模型文档与最终验收 | 本次提交 |
+
+## 4. 架构与关键文件
+
+```text
+app/domain/rulesets/   RuleSet 协议、CheckRequest/Result、PanelSpec、ToolSpec
+app/rulesets/
+  coc7e/               d100 roll-under、奖励惩罚骰、理智、对抗、战斗
+  dnd5e/               d20、优势劣势、AC/HP、攻击暴击、法术位、长休
+  custom_d100/         v1 旧行为；v2 配置化难度档位
+app/application/
+  room_service.py      建房：档案 + 规则版本 + 内容包 + 模组 + 角色
+  profile_service.py   三条档案与切换
+  catalog_service.py   规则目录
+  context_service.py   注入规则提示、工具目录、Mock 脚本
+app/infrastructure/content/loader.py   manifest 校验、路径安全、许可校验、缓存
+app/content/packs/    custom_lighthouse / core_coc7e / core_dnd5e_srd
+migrations/           0001_baseline → 0005_constraints_indexes
+```
+
+## 5. 数据与版本语义
+
+- `ruleset_version` 目录：CoC 1.0、DnD 5.1、自定义 2.0（默认）/1.0（legacy）/d100_core 0.1.0（alias）。
+- 房间建房时锁定：`ruleset_id/version`、`character_schema_version`、`content_pack_id/version`、`module_id`。
+- 角色与 `room_character` 复制同一组 pin；`snapshot_json` 冻结，实时状态写 `state_json`。
+- 事件追加时写入规则版本；历史事件保持 NULL，按 room 解析。
+- 旧 `data/trpg.db` 自动 stamp `0001_baseline` 后升级；迁移演练确认 1 user / 4 rooms / 4 characters / 63 events 无损。
+
+## 6. 三套规则第一版
+
+### CoC 7e（原创《第十三声钟》）
+
+- 八属性与派生 HP/MP/SAN/MOV/闪避/伤害加值；
+- d100 roll-under、困难/极难、奖励/惩罚骰、01/100/96–99 规则；
+- 理智检定与损失、单次 ≥5 临时疯狂提示；
+- 对抗、最小攻击/伤害、急救；
+- 技能、理智、战斗面板。
+
+### D&D 5e SRD 5.1（原创《灰石誓约》）
+
+- 六属性/调整值/熟练、AC/HP/先攻/速度；
+- d20 检定/豁免、优势劣势、自然 20 暴击；
+- 攻击 vs AC、伤害骰翻倍、法术位消耗、长休；
+- manifest/NOTICE/README/UI 均带 CC BY 4.0 署名。
+
+### 自定义 d100
+
+- v1：旧灯塔行为完全保留；
+- v2：从 `custom_lighthouse/data/mechanics.json` 读取难度档位；
+- 新房间默认 v2，旧房间固定 v1；跨版本角色卡被拒。
+
+## 7. 验证
+
+- `pytest -q`：**80 passed**
+- `black --check app tests migrations`：通过
+- 迁移：空库 upgrade/downgrade/upgrade；旧库 stamp+upgrade；真实库副本无损
+- 三套黄金流程：灯塔 v1/v2、第十三声钟、灰石誓约
+- 档案隔离、版本锁定、建房 API、内容包许可、可见性隔离均有测试
+- 前端 JS `node --check` 通过；静态资源契约测试通过
+
+## 8. 已知限制
+
+- 未实现完整邮箱/密码登录；当前仍是 demo 用户 + 三档案。
+- DnD 只覆盖 SRD 5.1 入门子集，不含完整职业/法术/怪物。
+- CoC 只覆盖核心机制，不含全技能/法术/疯狂表；未接 Chaosium 授权。
+- 地图仍以 zone 为主，grid 只保留契约。
+- 对局档案导出、赛后流程、好友、语音、墓地、房主 DM 双频道未实现。
+- 发布前需把对外名称改为“宇宙恐怖 d100 / d20 奇幻”。
+
+## 9. 下一步
+
+1. 角色库创建/导入/版本迁移 UI；把 `character_revision` 接进编辑流程。
+2. 对局档案导出与赛后 10 分钟流程。
+3. 完整 SRD 子集与 CoC 技能表分阶段导入内容包。
+4. 真实登录 + 三档案绑定；档案级配额与偏好。
+5. 房主 DM 双频道、好友、语音、墓地。
+6. 跑 10 局评测：完局率、泄露探针、规则用例、成本与延迟。

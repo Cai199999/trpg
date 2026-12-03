@@ -1,7 +1,7 @@
 # 项目简报：trpg-agent
 
 > 更新：2026-12-03  
-> 状态：最小 MVP 已跑通；上下文/记忆 v1.1 第 3 步（检索/指代）完成；基线 v1.0 已冻结
+> 状态：最小 MVP 已跑通；上下文/记忆 v1.1 第 3 步（检索/指代）完成；三规则重构（CoC / DnD / 自定义）已落地；基线 v1.0 已冻结
 
 ## 项目名称与目标
 
@@ -100,7 +100,8 @@
 - 赛后、墓地与社交：[docs/spec/13_postgame_graveyard_social.md](../spec/13_postgame_graveyard_social.md)
 - 账号档案、审核、语音与好友：[docs/spec/14_account_archive_social_voice.md](../spec/14_account_archive_social_voice.md)
 - Agent、工具与鉴权层：[docs/spec/15_agent_tool_auth.md](../spec/15_agent_tool_auth.md)
-- 工作记录：[2026-12-02_worklog.md](2026-12-02_worklog.md) / [2026-12-03_worklog.md](2026-12-03_worklog.md)
+- 工作记录：[2026-12-02_worklog.md](2026-12-02_worklog.md) / [2026-12-03_worklog.md](2026-12-03_worklog.md) / [2026-12-03_rulesets_refactor.md](2026-12-03_rulesets_refactor.md)
+- 规则系统与内容包：[docs/spec/17_rulesets_and_content_packs.md](../spec/17_rulesets_and_content_packs.md)
 - 冻结基线：[docs/spec/baseline/BASELINE_v1.md](../spec/baseline/BASELINE_v1.md)
 - 黄金集：[docs/spec/baseline/golden_set.md](../spec/baseline/golden_set.md)
 - 上下文、幻觉与检索：[docs/spec/16_context_memory_retrieval.md](../spec/16_context_memory_retrieval.md)
@@ -109,10 +110,10 @@
 
 ## 下一步
 
-1. 把 run sheet 12 个字段写成 schema。
-2. 把用户、身份、偏好、角色库与 `room_character` 快照的 schema 定死。
-3. 把角色卡 rubric 的阈值与审批报告字段定死。
-4. 按事件类型拆 `event.payload_json` schema。
-5. 写 API 契约与 SQLAlchemy 模型。
-6. 写状态机与投票测试用例。
-7. 以上完成后再开始编码。
+1. 角色库创建/导入/编辑与 `character_revision` 接入。
+2. 对局档案导出与赛后 10 分钟流程。
+3. 分阶段扩充 SRD 5.1 子集与 CoC 技能/法术表。
+4. 真实登录 + 三档案绑定；档案级配额与偏好。
+5. 房主 DM 双频道、好友、语音、墓地。
+6. 跑 10 局评测：完局率、泄露探针、规则用例、成本与延迟。
+7. 发布前把对外名称改为中性名（宇宙恐怖 d100 / d20 奇幻）。

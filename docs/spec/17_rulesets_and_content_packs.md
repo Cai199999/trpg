@@ -1,0 +1,194 @@
+# 规则系统与内容包
+
+> 版本：v1.0  
+> 更新：2026-12-03  
+> 状态：已实现；冻结基线 v1.0 的扩展，不改原有房间/事件语义
+
+## 0. 结论
+
+- 平台采用“**规则引擎 + 内容包**”双层模型：机制在 Python 引擎，模组与数据在 JSON 内容包。
+- 三套规则：`coc7e@1.0`、`dnd5e_srd@5.1`、`custom_d100@1.0/2.0`。
+- 一个账号下三条独立档案（`profile`）：CoC / DnD / 自定义；角色库、对局档案、偏好、昵称头像隔离。
+- 房间建房时一次性锁定规则版本、内容包版本与模组；旧房间不随默认版本变化。
+- 自定义 v2 的差异由内容包 `mechanics` 配置驱动，重点是“规则可更新”。
+
+## 1. 分层
+
+```text
+API (FastAPI)
+  -> Application (RoomService / ProfileService / CatalogService / GameService)
+     -> Domain (RuleSet Protocol / content dataclass / views / errors)
+        -> Rulesets (coc7e / dnd5e / custom_d100)
+     -> Infrastructure (SQLAlchemy / Alembic / ContentPackLoader / LLM)
+```
+
+### 1.1 RuleSet 协议
+
+`app/domain/rulesets/base.py`：
+
+| 方法 | 职责 |
+| --- | --- |
+| `character_schema()` | 返回角色卡 JSON schema 描述 |
+| `validate_character(sheet, pack)` | 校验并返回规范化角色 |
+| `initial_character(pregen, options, pack)` | 默认角色/预制卡 |
+| `validate_run_sheet(run_sheet, pack)` | 模组结构校验 |
+| `initial_state(run_sheet, party)` | 房间初始状态 |
+| `resolve_check(request, actor, rng)` | 检定/理智/攻击/法术 |
+| `apply_effects(actor, effects)` | HP/MP/SAN/法术位/休息等 |
+| `build_panel(sheet, state)` | 玩家面板 `PanelSpec` |
+| `tool_specs(pack)` | 工具白名单与参数 schema |
+| `prompt_fragment(module, scene, state, mode)` | 规则提示词片段 |
+
+引擎不写数据库、不访问 Web、不读文件系统；事件与可见性由应用层负责。
+
+## 2. 数据模型
+
+### 2.1 新增表
+
+| 表 | 关键字段 |
+| --- | --- |
+| `ruleset` | `id`、`name`、`family`、`status`、`description` |
+| `ruleset_version` | `ruleset_id`、`version`、`engine_key`、`character_schema_version`、`status`、`is_default`、`capabilities_json`、`license_json` |
+| `profile` | `user_id`、`slot`（coc/dnd/custom）、`family`、`display_name`、`avatar_url`、`preferences_json` |
+| `user_identity` | 登录身份占位（本轮不启用邮箱密码） |
+| `user_preference` | `active_profile_id` 与账号级偏好 |
+| `character_revision` | 角色卡历史版本 |
+| `session_archive` | 挂 `profile_id` 的对局档案 |
+
+### 2.2 版本绑定
+
+- `room`：`ruleset_id`、`ruleset_version`、`character_schema_version`、`content_pack_id/version`、`module_id`、`host_profile_id`。
+- `character`：`profile_id`、`ruleset_version`、`content_pack_id/version`、`version`。
+- `room_character`：同一组版本 pin + `snapshot_json`（冻结快照）+ `state_json`（实时状态）。
+- `event`：新事件写入 `ruleset_id/ruleset_version`；历史事件保持 NULL，回放按 room 解析。
+
+### 2.3 迁移
+
+| 版本 | 内容 |
+| --- | --- |
+| `0001_baseline` | 重构前 7 张表 |
+| `0002_ruleset_catalog` | 规则目录与版本 seed |
+| `0003_profiles` | 档案、身份占位、偏好、角色修订；回填三条档案 |
+| `0004_version_bindings` | 对局档案；房间/角色/快照/事件/场景版本列与回填 |
+| `0005_constraints_indexes` | 档案、版本、座位索引 |
+
+`init_db()` 自动处理空库、无版本旧库（先 stamp）与已版本库。
+
+## 3. 规则版本目录
+
+| ruleset_id | version | engine_key | 状态 | 默认 |
+| --- | --- | --- | --- | --- |
+| `coc7e` | `1.0` | `coc7e_v1` | active | 是 |
+| `dnd5e_srd` | `5.1` | `dnd5e_srd_v1` | active | 是 |
+| `custom_d100` | `2.0` | `custom_d100_v2` | active | 是 |
+| `custom_d100` | `1.0` | `custom_d100_v1` | legacy_selectable | 否 |
+| `d100_core` | `0.1.0` | `custom_d100_v1` | alias | 否 |
+
+旧房间 `d100_core@0.1.0` 通过别名解析到 v1 引擎，事件与快照不迁移。
+
+## 4. 内容包契约
+
+```text
+app/content/packs/<pack_id>/
+  manifest.json
+  NOTICE.md
+  schemas/character.schema.json
+  schemas/run_sheet.schema.json
+  modules/<module_id>.json
+  pregens/<pregen_id>.json
+  mock/<module_id>.json
+  data/{skills,weapons,mechanics}.json
+```
+
+manifest 必填：
+
+- `manifest_version`、`id`、`version`、`kind`、`title`、`description`；
+- `ruleset.{id,supported_versions,character_schemas}`；
+- `license.{spdx,name,attribution,notice_file,compatibility_notice}`；
+- `requires_engine`；
+- `modules[]`（id、path、schema_version、title、duration、players、mock_script）；
+- `character_schema`、`run_sheet_schema`、`pregens[]`、`tools.allow[]`。
+
+校验：
+
+- manifest 走 JSON Schema；
+- 路径必须在包根内，拒绝绝对路径、`..` 与符号链接逃逸；
+- 模组 `ruleset.id` 必须与包一致；
+- mock 脚本只能调用 `tools.allow` 中的工具；
+- `dnd5e_srd` 强制 `CC-BY-4.0` + attribution + NOTICE；
+- `coc7e` 强制非官方兼容声明。
+
+## 5. 三套规则第一版范围
+
+### CoC 7e
+
+- 八属性、派生 HP/MP/SAN/MOV/闪避/伤害加值；
+- d100 roll-under、困难/极难、奖励/惩罚骰、成功等级；
+- 理智检定与损失、单次 ≥5 临时疯狂提示；
+- 对抗、最小攻击/伤害、急救；
+- 原创《第十三声钟》。
+
+### D&D 5e SRD 5.1
+
+- 六属性、调整值、熟练加值、AC/HP/先攻/速度；
+- d20 技能/属性检定、豁免、优势/劣势；
+- 攻击 vs AC、自然 20 暴击、伤害骰翻倍；
+- 法术攻击与法术位消耗、长休恢复；
+- 原创《灰石誓约》，带 CC BY 4.0 署名。
+
+### 自定义 d100
+
+- v1：旧灯塔行为，现有测试与旧房间兼容；
+- v2：从 `mechanics.json` 读取难度档位（regular/hard/extreme），
+  房间默认 v2，旧房间固定 v1。
+
+## 6. API
+
+```text
+GET  /api/v1/me
+GET  /api/v1/me/profiles
+POST /api/v1/me/profiles/ensure
+POST /api/v1/me/active-profile
+PATCH /api/v1/profiles/{id}
+GET  /api/v1/rulesets
+GET  /api/v1/content-packs?ruleset_id=&ruleset_version=
+GET  /api/v1/content-packs/{pack_id}/{pack_version}/modules/{module_id}
+POST /api/v1/rooms
+GET  /api/v1/rooms/{id}
+POST /api/v1/rooms/{id}/start
+POST /api/v1/rooms/{id}/actions
+```
+
+房间视图包含：
+
+- `ruleset`：id、version、engine_key、license/attribution；
+- `module`：内容包与模组；
+- `character_panel`：通用 `PanelSpec`；
+- 旧 `character` 扁平字段保留一个版本兼容。
+
+## 7. 许可
+
+- DnD：CC BY 4.0，必须署名；见 `core_dnd5e_srd/NOTICE.md`。
+- CoC：只做机制与原创表述，非官方兼容；发布前建议改中性名。
+- 自定义：trpg-agent 原创。
+- 根目录 `NOTICE.md` 汇总。
+
+## 8. 验收
+
+- [x] 空库/旧库迁移与回填无损。
+- [x] 三套规则引擎单测与黄金流程。
+- [x] 档案隔离与切换；角色库按档案隔离。
+- [x] 新建自定义房间默认 v2；旧房间固定 v1；跨版本角色被拒。
+- [x] 内容包 manifest、路径、许可、mock 工具校验。
+- [x] 玩家视角不返回 DM 秘密。
+- [x] 动态面板由 `PanelSpec` 驱动。
+- [x] 全量测试与 black 通过。
+
+## 9. 待办
+
+- 完整 SRD 职业/法术/怪物图鉴与 CoC 技能/法术/疯狂表；
+- 角色库创建/导入/版本迁移 UI；
+- 对局档案导出与赛后流程；
+- 房主 DM + 双频道、好友、语音、墓地；
+- 真实登录与三档案绑定；
+- 对局档案与规则版本的审计报表。

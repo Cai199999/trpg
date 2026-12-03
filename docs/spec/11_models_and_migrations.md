@@ -538,3 +538,51 @@
 | 缺少难度与节点状态 | `room.difficulty`、`room.state_json/state_version`；节点定义在 run sheet |
 | 缺少墓地、社交、举报、反馈 | `character.status=dead` + 墓地字段；新增 `friendship`、`moderation_report`、`session_feedback` |
 | 缺少账号档案、同意、黑名单、邀请、私聊 | 新增 `session_archive`、`user_block`、`room_invite`、`direct_message`；`user` 加同意字段 |
+
+## 8. 2026-12-03 三规则重构实现（实际落地）
+
+> 本节记录**已实现的迁移**，与上文“规划中的 0001–0012”并行存在；实际版本号以 `migrations/versions/` 为准。
+
+### 8.1 实际迁移链
+
+| 版本 | 内容 |
+| --- | --- |
+| `0001_baseline` | 冻结重构前 7 张表：`user`、`room`、`room_member`、`character`、`room_character`、`event`、`scene` |
+| `0002_ruleset_catalog` | 新增 `ruleset`、`ruleset_version`；seed `coc7e/dnd5e_srd/custom_d100/d100_core` |
+| `0003_profiles` | 新增 `profile`、`user_identity`、`user_preference`、`character_revision`；为已有 user 回填三条档案与账号偏好 |
+| `0004_version_bindings` | 新增 `session_archive`；给 `character/room/room_member/room_character/event/scene` 加版本/档案列并回填 |
+| `0005_constraints_indexes` | 档案、版本、座位唯一索引 |
+
+### 8.2 新增/修改字段
+
+- `ruleset`：`id`、`name`、`family`、`status`、`description`。
+- `ruleset_version`：`ruleset_id`、`version`、`engine_key`、`character_schema_version`、`status`、`is_default`、`capabilities_json`、`license_json`。
+- `profile`：`user_id`、`slot`、`family`、`display_name`、`avatar_url`、`preferences_json`。
+- `user_preference`：`active_profile_id` + 账号级偏好。
+- `character_revision`：角色卡历史版本。
+- `session_archive`：挂 `profile_id` 的对局档案。
+- `character`：`profile_id`、`ruleset_version`、`content_pack_id/version`、`version`、`updated_at`、`deleted_at`。
+- `room`：`ruleset_version`、`character_schema_version`、`content_pack_id/version`、`module_id`、`host_profile_id`、`updated_at`。
+- `room_member`：`profile_id`；唯一索引 `(room_id, profile_id)`。
+- `room_character`：`ruleset_id/version`、`schema_version`、`content_pack_id/version`、`state_json`、`snapshot_locked_at`。
+- `event`：`ruleset_id`、`ruleset_version`（历史行为 NULL，不回写）。
+- `scene`：`external_id`。
+
+### 8.3 回填规则
+
+- 旧角色与旧座位归到该 user 的 `custom` 档案；
+- 旧房间 `ruleset_version` 取 `run_sheet_json.ruleset.version`（通常 `0.1.0`）；
+- 旧房间内容包固定为 `custom_lighthouse@1.0.0`；
+- `room_character.state_json` 复制自 `snapshot_json`；
+- 事件历史不改写，按 room 的版本 pin 解析。
+
+### 8.4 启动与迁移
+
+`app/infrastructure/db/session.py::init_db()`：
+
+1. 空库 → `alembic upgrade head`；
+2. 有表但无 `alembic_version` → `alembic stamp 0001_baseline` 后升级；
+3. 已版本 → 幂等升级。
+
+真实库升级前先备份；`tests/test_migrations.py` 覆盖空库、降级、旧库回填与
+`PRAGMA foreign_key_check`。
