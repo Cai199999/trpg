@@ -15,12 +15,25 @@
     "target_min": 30,
     "hard_max_min": 45,
     "acts": [
-      { "id": "act1", "budget_min": 8 },
-      { "id": "act2", "budget_min": 10 },
-      { "id": "act3", "budget_min": 12 }
+      {
+        "id": "act1",
+        "budget_min": 8
+      },
+      {
+        "id": "act2",
+        "budget_min": 10
+      },
+      {
+        "id": "act3",
+        "budget_min": 12
+      }
     ]
   },
-  "players": { "min": 1, "recommended": 1, "max": 4 },
+  "players": {
+    "min": 1,
+    "recommended": 1,
+    "max": 4
+  },
   "premise": "石桥村的矿坑停工三天了。村长说矿工们听见灰石祭坛下面有人在念他们的名字。",
   "opening": "石桥村的雨下了一整夜。村长玛拉在村口拦住你：矿坑停工三天了，矿工们说听见祭坛下面有人念他们的名字。她盯着你，等你回答。你下一步做什么？",
   "npcs": [
@@ -57,8 +70,14 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "persuasion", "gte": 12 },
-            { "skill": "insight", "gte": 12 }
+            {
+              "skill": "persuasion",
+              "gte": 12
+            },
+            {
+              "skill": "insight",
+              "gte": 12
+            }
           ]
         }
       ],
@@ -83,8 +102,14 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "investigation", "gte": 13 },
-            { "skill": "perception", "gte": 13 }
+            {
+              "skill": "investigation",
+              "gte": 13
+            },
+            {
+              "skill": "perception",
+              "gte": 13
+            }
           ]
         }
       ],
@@ -109,8 +134,14 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "athletics", "gte": 13 },
-            { "skill": "arcana", "gte": 13 }
+            {
+              "skill": "athletics",
+              "gte": 13
+            },
+            {
+              "skill": "arcana",
+              "gte": 13
+            }
           ]
         }
       ],
@@ -156,16 +187,55 @@
   "scene": {
     "id": "stonebridge",
     "name": "石桥村",
-    "map_mode": "zone",
+    "map_mode": "grid",
     "zones": [
-      { "id": "village", "name": "村口", "kind": "town", "visible": true },
-      { "id": "mine_entrance", "name": "旧矿坑", "kind": "event", "visible": false },
-      { "id": "altar", "name": "灰石祭坛", "kind": "event", "visible": false },
-      { "id": "shrine", "name": "封印石室", "kind": "event", "visible": false }
+      {
+        "id": "village",
+        "name": "村口",
+        "kind": "town",
+        "visible": true
+      },
+      {
+        "id": "mine_entrance",
+        "name": "旧矿坑",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "altar",
+        "name": "灰石祭坛",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "shrine",
+        "name": "封印石室",
+        "kind": "event",
+        "visible": false
+      }
     ],
     "tokens": [
-      { "id": "player", "name": "你", "position": "village", "visible": true },
-      { "id": "elder_mara", "name": "村长玛拉", "position": "village", "visible": true }
-    ]
+      {
+        "id": "player",
+        "name": "你",
+        "position": "village",
+        "visible": true,
+        "x": 2,
+        "y": 7
+      },
+      {
+        "id": "elder_mara",
+        "name": "村长玛拉",
+        "position": "village",
+        "visible": true,
+        "x": 4,
+        "y": 6
+      }
+    ],
+    "grid": {
+      "width": 12,
+      "height": 9,
+      "cell_ft": 5
+    }
   }
 }

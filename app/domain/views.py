@@ -31,6 +31,8 @@ class MapTokenView:
     name: str
     position: str
     visible: bool
+    x: int | None = None
+    y: int | None = None
 
 
 @dataclass
@@ -45,6 +47,8 @@ class MapZoneView:
 class MapView:
     zones: list[MapZoneView] = field(default_factory=list)
     tokens: list[MapTokenView] = field(default_factory=list)
+    mode: str = "zone"
+    grid: dict[str, Any] | None = None
 
 
 @dataclass

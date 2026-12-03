@@ -65,6 +65,23 @@ def test_generator_builds_valid_tagged_run_sheet() -> None:
     assert CustomD100V1().validate_run_sheet(generated).ok
 
 
+def test_dnd_generation_defaults_to_fantasy_and_grid_map() -> None:
+    generated = StoryGeneratorService().generate(
+        ruleset_id="dnd5e_srd",
+        ruleset_version="5.1",
+        character_schema_version="1.0",
+        tags=[],
+        difficulty="standard",
+        duration_min=30,
+        seed=7,
+    )
+
+    assert "奇幻" in generated["premise"]
+    assert "悬疑" not in generated["premise"]
+    assert generated["scene"]["map_mode"] == "grid"
+    assert generated["scene"]["grid"]["width"] == 12
+
+
 def test_create_generated_room_with_settings_and_play(
     client: TestClient,
 ) -> None:

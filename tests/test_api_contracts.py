@@ -127,6 +127,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="room-create-character-btn"' in html
     assert 'id="waiting-character-select"' in html
     assert 'id="room-tag-filter"' in html
+    assert 'id="room-tag-toggle"' in html
     assert 'id="character-avatar"' in html
     assert 'id="character-avatar-file"' in html
     assert 'id="room-avatar-img"' in html
@@ -158,6 +159,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "importCharacterFile" in script
     assert "useWaitingCharacter" in script
     assert "openZoneDetail" in script
+    assert "renderGridMap" in script
     assert "modeFromRuleset" in script
     assert "connectWebSocket" in script
     assert "toggleReady" in script

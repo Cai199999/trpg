@@ -80,12 +80,17 @@
             <section class="lobby-card rooms-card">
               <div class="card-head">
                 <h3>开放房间</h3>
-                <input
-                  id="room-search"
-                  class="room-search"
-                  placeholder="搜索房间号 / 标题"
-                  autocomplete="off"
-                />
+                <div class="room-head-actions">
+                  <input
+                    id="room-search"
+                    class="room-search"
+                    placeholder="搜索房间号 / 标题"
+                    autocomplete="off"
+                  />
+                  <button id="room-tag-toggle" class="ghost tiny" type="button">
+                    展开标签 ▾
+                  </button>
+                </div>
               </div>
               <div id="room-tag-filter" class="tag-catalog room-tag-filter"></div>
               <div id="room-list" class="room-list"></div>

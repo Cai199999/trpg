@@ -497,6 +497,8 @@ class GameRepository:
                 name=token["name"],
                 position=token.get("position", ""),
                 visible=bool(token.get("visible", True)),
+                x=token.get("x"),
+                y=token.get("y"),
             )
             for token in scene_json.get("tokens", [])
             if token.get("visible", True)
@@ -539,7 +541,12 @@ class GameRepository:
             clock_min=int(state.get("clock_min", 0)),
             target_min=room.time_target_min,
             character=character,
-            map=MapView(zones=zones, tokens=tokens),
+            map=MapView(
+                zones=zones,
+                tokens=tokens,
+                mode=scene.map_mode if scene else "zone",
+                grid=scene_json.get("grid"),
+            ),
             messages=self.list_messages(session, room.id, profile_id=viewer_profile_id),
             ended=room.status == "ended",
             ending=state.get("ending"),

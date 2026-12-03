@@ -3,6 +3,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.application.mode_config import AGENT_BACKGROUNDS, MODE_BY_RULESET
 from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.content import ContentPack
@@ -131,6 +132,9 @@ class ContextService:
             "version": room.ruleset_version or ruleset.descriptor.version,
             "engine_key": ruleset.descriptor.engine_key,
             "name": ruleset.descriptor.name,
+            "agent_background": AGENT_BACKGROUNDS.get(
+                MODE_BY_RULESET.get(ruleset.descriptor.id, "custom"), ""
+            ),
             "character_schema_version": ruleset.descriptor.character_schema_version,
             "license": {
                 "name": ruleset.descriptor.license_name,

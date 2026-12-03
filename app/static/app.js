@@ -10,6 +10,7 @@ const state = {
   matchTags: new Set(),
   createTags: new Set(),
   roomTagFilter: new Set(),
+  roomTagExpanded: false,
   roomCharacters: [],
   characterData: null,
   characterSheet: null,
@@ -94,6 +95,7 @@ const el = {
   createRoom: document.getElementById("create-room-btn"),
   roomSearch: document.getElementById("room-search"),
   roomTagFilter: document.getElementById("room-tag-filter"),
+  roomTagToggle: document.getElementById("room-tag-toggle"),
   roomList: document.getElementById("room-list"),
   createRoomModal: document.getElementById("create-room-modal"),
   roomStorySource: document.getElementById("room-story-source"),
@@ -288,6 +290,9 @@ async function showLobby() {
   el.lobbyView.hidden = false;
   el.input.disabled = true;
   el.send.disabled = true;
+  state.roomFilter = "";
+  state.roomTagExpanded = false;
+  if (el.roomSearch) el.roomSearch.value = "";
   updateLobbyModeLabel();
   try {
     const data = await request(
@@ -362,6 +367,10 @@ function renderRoomTagFilter(payload) {
     });
     el.roomTagFilter.appendChild(chip);
   }
+  el.roomTagFilter.classList.toggle("expanded", state.roomTagExpanded);
+  el.roomTagToggle.textContent = state.roomTagExpanded
+    ? "收起标签 ▴"
+    : "展开标签 ▾";
 }
 
 function renderRooms(rooms) {
@@ -1166,7 +1175,14 @@ function addRow(label, value, target = el.character) {
 
 function renderMap(map) {
   el.map.replaceChildren();
+  el.map.className = "map";
+  el.map.style.gridTemplateColumns = "";
+  el.map.title = "";
   if (!map) return;
+  if (map.mode === "grid") {
+    renderGridMap(map);
+    return;
+  }
   const tokensByZone = new Map();
   for (const token of map.tokens || []) {
     if (!tokensByZone.has(token.position)) tokensByZone.set(token.position, []);
@@ -1203,6 +1219,36 @@ async function openZoneDetail(zone) {
     openDrawer(el.zoneDetailModal);
   } catch (error) {
     showError(error.message);
+  }
+}
+
+function renderGridMap(map) {
+  const grid = map.grid || { width: 12, height: 9, cell_ft: 5 };
+  const width = Number(grid.width) || 12;
+  const height = Number(grid.height) || 9;
+  el.map.className = "map grid-map";
+  el.map.style.gridTemplateColumns = `repeat(${width}, minmax(0, 1fr))`;
+  el.map.title = `网格地图（${width}×${height}，每格 ${grid.cell_ft || 5} 尺；导入格式预留）`;
+  const cells = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const cell = document.createElement("div");
+      cell.className = "grid-cell";
+      cell.dataset.x = String(x);
+      cell.dataset.y = String(y);
+      el.map.appendChild(cell);
+      cells.push(cell);
+    }
+  }
+  for (const token of map.tokens || []) {
+    const x = Number(token.x ?? 0);
+    const y = Number(token.y ?? 0);
+    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+    const cell = cells[y * width + x];
+    const chip = document.createElement("span");
+    chip.className = "token grid-token";
+    chip.textContent = token.name;
+    cell.appendChild(chip);
   }
 }
 
@@ -1564,6 +1610,13 @@ el.backLobby.addEventListener("click", showLobby);
 el.roomSearch.addEventListener("input", () => {
   state.roomFilter = el.roomSearch.value;
   renderRooms(state.lobbyData?.lobby?.rooms || []);
+});
+el.roomTagToggle.addEventListener("click", () => {
+  state.roomTagExpanded = !state.roomTagExpanded;
+  el.roomTagFilter.classList.toggle("expanded", state.roomTagExpanded);
+  el.roomTagToggle.textContent = state.roomTagExpanded
+    ? "收起标签 ▴"
+    : "展开标签 ▾";
 });
 el.friendsBtn.addEventListener("click", () => openDrawer(el.friendsDrawer));
 el.accountBtn.addEventListener("click", openAccountDrawer);

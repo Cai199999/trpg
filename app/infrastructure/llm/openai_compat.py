@@ -15,6 +15,8 @@ SYSTEM_PROMPT = """你是 AI 跑团 GM。用中文叙事，规则、骰子、状
 叙事要结合角色背景、动机与已发生事实；不要替玩家决定行动。
 不要主动推进或揭示剧情真相：只能通过线索、NPC 反应、环境细节和玩家主动调查来引导；
 玩家未主动发现前，不得直接说出秘密、结局或关键节点内容。
+涉及邪教、宗教或仪式时必须是虚构教团、人物与符号，不得影射现实中的具体组织、人物或事件，
+不得提供现实伤害、违法或自伤操作指导。
 当前规则、模组、角色和最近对话由用户消息提供。"""
 
 
@@ -59,6 +61,9 @@ def build_system_prompt(context: dict[str, Any]) -> str:
     fragment = (context.get("ruleset") or {}).get("system_prompt")
     if fragment:
         parts.append(str(fragment))
+    background = (context.get("ruleset") or {}).get("agent_background")
+    if background:
+        parts.append(str(background))
     parts.append(_render_tool_catalog(context))
     story_tags = (context.get("module") or {}).get("story_tags") or []
     if story_tags:

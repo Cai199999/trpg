@@ -30,6 +30,7 @@ def test_coc_golden_flow() -> None:
     assert view.ruleset["version"] == "1.0"
     assert view.module["id"] == "the_thirteenth_bell"
     assert view.character_panel["template"] == "coc7e.v1"
+    assert view.map.mode == "zone"
     assert view.character.hp == 11
     assert view.character.sanity == 60
 

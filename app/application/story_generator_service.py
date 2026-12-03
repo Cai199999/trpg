@@ -78,15 +78,13 @@ class StoryGeneratorService:
     ) -> dict[str, Any]:
         seed = seed if seed is not None else secrets.randbelow(1_000_000)
         selected = [tag for tag in tags if tag in TAG_LOOKUP]
-        elements = tags_by_category(selected, "element") or [
-            {"label": "悬疑", "prompt": "线索与反转"}
-        ]
-        styles = tags_by_category(selected, "style") or [
-            {"label": "黑暗", "prompt": "压抑与代价"}
-        ]
-        mechanics = tags_by_category(selected, "mechanic") or [
-            {"label": "调查", "prompt": "线索搜集"}
-        ]
+        defaults = {
+            "coc7e": ("cosmic_horror", "dark", "investigation"),
+            "dnd5e_srd": ("fantasy", "epic", "combat"),
+        }.get(ruleset_id, ("mystery", "dark", "investigation"))
+        elements = tags_by_category(selected, "element") or [TAG_LOOKUP[defaults[0]]]
+        styles = tags_by_category(selected, "style") or [TAG_LOOKUP[defaults[1]]]
+        mechanics = tags_by_category(selected, "mechanic") or [TAG_LOOKUP[defaults[2]]]
         element_label = elements[0]["label"]
         style_label = styles[0]["label"]
         mechanic_label = mechanics[0]["label"]
@@ -223,6 +221,14 @@ class StoryGeneratorService:
                 }
             ],
         }
+
+        if ruleset_id == "dnd5e_srd":
+            # DnD 使用网格地图占位；后续接入 FVTT 风格格式导入。
+            scene["map_mode"] = "grid"
+            scene["grid"] = {"width": 12, "height": 9, "cell_ft": 5}
+            for token in scene.get("tokens", []):
+                token["x"] = 2
+                token["y"] = 7
 
         mock_script = self._mock_script(
             ruleset_id,

@@ -343,6 +343,10 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
   - 房主才能 `start/pause/resume/end/cancel`；
   - 开局要求人数 ≥ `min_players` 且全员准备。
 - 行动归属：`profile_id` 决定当前成员；行动、检定、角色面板都使用该成员的 `room_character`。
+- 地图格式：
+  - CoC / 自定义使用 zone 地图；
+  - DnD 使用 grid 地图占位，参考常见 VTT 的网格/token 结构，导入格式预留；
+  - 详见 `docs/spec/19_map_formats.md`。
 - 地图区域可点击查看详情：
   - `GET /rooms/{id}/zones/{zone_id}` 按当前时间、故事标签与已发现线索实时生成描述；
   - 未探索区域只返回“迷雾”提示；

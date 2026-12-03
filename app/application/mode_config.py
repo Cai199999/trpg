@@ -4,6 +4,28 @@ from __future__ import annotations
 
 from typing import Any
 
+MODE_BY_RULESET = {
+    "coc7e": "coc",
+    "dnd5e_srd": "dnd",
+    "custom_d100": "custom",
+    "d100_core": "custom",
+}
+
+AGENT_BACKGROUNDS = {
+    "coc": (
+        "你是宇宙恐怖调查故事的 GM：默认基调是秘密、线索、理智压力、"
+        "不可名状的存在与代价；不要默认写成英雄奇幻或轻松冒险。"
+    ),
+    "dnd": (
+        "你是英雄奇幻冒险的 GM：默认基调是探索、战斗、魔法、宝物、"
+        "阵营冲突与英雄选择；不要默认写成悬疑或宇宙恐怖。"
+    ),
+    "custom": (
+        "你是自定义 d100 故事的 GM：以房间标签、角色背景与已发生事实为锚点，"
+        "不要套用其他规则书的默认基调。"
+    ),
+}
+
 MODE_CONFIG: dict[str, dict[str, Any]] = {
     "coc": {
         "ruleset_id": "coc7e",

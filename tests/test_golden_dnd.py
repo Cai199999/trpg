@@ -32,6 +32,9 @@ def test_dnd_golden_flow() -> None:
     assert "System Reference Document 5.1" in view.ruleset["license"]["attribution"]
     assert view.character_panel["template"] == "dnd5e_srd.v1"
     assert view.character.hp == 24
+    assert view.map.mode == "grid"
+    assert view.map.grid["width"] == 12
+    assert view.map.tokens[0].x == 2
 
     view = service.start(room_id)
     assert "石桥村" in view.messages[0].text
