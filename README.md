@@ -20,7 +20,9 @@ cp .env.example .env
 uvicorn app.main:app --host 127.0.0.1 --port 8900 --reload
 ```
 
-打开 <http://127.0.0.1:8900>，在页面顶部选择档案，点“开始一局”。
+打开 <http://127.0.0.1:8900>，首次进入会弹出“今天想玩什么？”模式选择页：
+CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；选择后点“开始一局”。
+进入大厅后，玩家栏下方有“切换模式”按钮，可随时重新打开选择页。
 
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。

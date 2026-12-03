@@ -121,7 +121,14 @@ migrations/           0001_baseline → 0005_constraints_indexes
   `掷出 52 > 目标 42；掷出 52 > DC 50，失败`。
 - 新增 `tests/test_check_service.py`、`tests/test_check_state.py`；全量 **89 passed**。
 
-## 10. 下一步
+## 10. UI：登录后的模式选择页
+
+- 移除顶部档案切换条，改为全屏“今天想玩什么？”选择页。
+- 三张卡片：原创 SVG 插画 + 标题 + 一段描述（CoC / DnD / 自定义）。
+- 悬停卡片高亮，其余两张模糊；点击后写入 active_profile 并进入主界面。
+- 大厅玩家栏下方提供“切换模式”按钮，可随时重新打开选择页。
+
+## 11. 下一步
 
 1. 角色库创建/导入/版本迁移 UI；把 `character_revision` 接进编辑流程。
 2. 对局档案导出与赛后 10 分钟流程。

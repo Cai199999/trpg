@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="宇宙恐怖：月下的钟楼">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#05070f"/>
+      <stop offset="0.55" stop-color="#0d1626"/>
+      <stop offset="1" stop-color="#1a2435"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f4efe2"/>
+      <stop offset="0.7" stop-color="#cfc6b4"/>
+      <stop offset="1" stop-color="#8f8779"/>
+    </radialGradient>
+    <linearGradient id="fog" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#111827" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#334155" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#111827" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <circle cx="510" cy="92" r="46" fill="url(#moon)" opacity="0.9"/>
+  <circle cx="510" cy="92" r="62" fill="none" stroke="#94a3b8" stroke-opacity="0.15"/>
+  <path d="M0 300 Q120 270 240 292 T480 286 T640 300 L640 360 L0 360 Z" fill="#070b12"/>
+  <path d="M0 318 Q140 294 280 314 T640 308 L640 360 L0 360 Z" fill="#04060a"/>
+  <g>
+    <path d="M116 360 L116 196 L196 148 L276 196 L276 360 Z" fill="#0b1220" stroke="#2b3a4d" stroke-width="2"/>
+    <path d="M196 148 L196 96" stroke="#64748b" stroke-width="4"/>
+    <path d="M196 108 L238 124 L196 140 Z" fill="#94a3b8" opacity="0.75"/>
+    <rect x="174" y="238" width="44" height="122" rx="3" fill="#03050a"/>
+    <circle cx="196" cy="214" r="10" fill="#7f1d1d" opacity="0.85"/>
+    <circle cx="196" cy="214" r="20" fill="#ef4444" opacity="0.08"/>
+    <path d="M156 288 L236 288" stroke="#334155" stroke-width="2"/>
+  </g>
+  <rect x="0" y="286" width="640" height="34" fill="url(#fog)" opacity="0.8"/>
+  <g stroke="#cbd5e1" stroke-opacity="0.35" stroke-width="1">
+    <path d="M70 40 L58 78"/><path d="M112 62 L100 100"/><path d="M160 30 L148 68"/>
+    <path d="M340 52 L328 90"/><path d="M388 28 L376 66"/><path d="M430 60 L418 98"/>
+  </g>
+  <circle cx="196" cy="214" r="3" fill="#fca5a5"/>
+  <text x="196" y="342" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#94a3b8" opacity="0.75">COSMIC HORROR · d100</text>
+</svg>

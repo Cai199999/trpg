@@ -6,7 +6,30 @@ const state = {
   polling: null,
 };
 
-const SLOT_LABELS = { coc: "CoC", dnd: "DnD", custom: "自定义" };
+// 登录后的模式选择卡片：图片 + 标题 + 一段描述。
+const MODE_META = {
+  coc: {
+    title: "CoC",
+    image: "/static/images/coc.svg",
+    alt: "月下的钟楼与宇宙恐怖",
+    description:
+      "宇宙恐怖调查员：d100 检定、理智损失与不可名状的低语。今晚，盐沼镇多出了第十三声钟。",
+  },
+  dnd: {
+    title: "DnD",
+    image: "/static/images/dnd.svg",
+    alt: "石拱门、长剑与二十面骰",
+    description:
+      "d20 奇幻冒险：属性检定、豁免、AC 与法术位。灰石祭坛下，有人念着你的名字。",
+  },
+  custom: {
+    title: "自定义",
+    image: "/static/images/custom.svg",
+    alt: "暴风雨中的灯塔",
+    description:
+      "自研 d100：暴风雨、灯塔与旧谜团。旧版与新版规则并存，房间会锁定开局版本。",
+  },
+};
 
 // 每个档案默认使用的规则、内容包、模组与预制卡。
 const ROOM_CONFIG = {
@@ -41,7 +64,10 @@ const el = {
   send: document.getElementById("send-btn"),
   character: document.getElementById("character"),
   map: document.getElementById("map"),
-  profiles: document.getElementById("profiles"),
+  modeOverlay: document.getElementById("mode-overlay"),
+  modeGrid: document.getElementById("mode-grid"),
+  lobbySwitchMode: document.getElementById("lobby-switch-mode"),
+  lobbyMode: document.getElementById("lobby-mode"),
   license: document.getElementById("license"),
   playerName: document.getElementById("player-name"),
   rulesetHint: document.getElementById("ruleset-hint"),
@@ -68,54 +94,95 @@ async function loadProfiles() {
   state.profiles = body.profiles || [];
   state.activeProfile = body.active_profile || null;
   el.playerName.textContent = body.user?.display_name || "测试玩家";
-  renderProfiles();
   updateProfileHint();
+  showModeOverlay();
 }
 
-function renderProfiles() {
-  el.profiles.replaceChildren();
+function renderModeCards() {
+  el.modeGrid.replaceChildren();
+  if (!state.profiles.length) {
+    const empty = document.createElement("div");
+    empty.className = "mode-loading";
+    empty.textContent = "没有可用档案";
+    el.modeGrid.appendChild(empty);
+    return;
+  }
   for (const profile of state.profiles) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `profile-btn${
+    const meta =
+      MODE_META[profile.slot] || {
+        title: profile.display_name,
+        image: MODE_META.custom.image,
+        alt: profile.display_name,
+        description: "进入这条档案。",
+      };
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `mode-card${
       profile.id === state.activeProfile?.id ? " active" : ""
     }`;
-    button.textContent = SLOT_LABELS[profile.slot] || profile.slot;
-    button.title = profile.display_name;
-    button.addEventListener("click", () => switchProfile(profile));
-    el.profiles.appendChild(button);
+    card.setAttribute("aria-label", `${meta.title}：${meta.description}`);
+
+    const image = document.createElement("img");
+    image.src = meta.image;
+    image.alt = meta.alt;
+    image.loading = "lazy";
+
+    const body = document.createElement("div");
+    body.className = "mode-body";
+    const title = document.createElement("h3");
+    title.textContent = meta.title;
+    const description = document.createElement("p");
+    description.textContent = meta.description;
+    body.append(title, description);
+
+    card.append(image, body);
+    card.addEventListener("click", () => selectMode(profile));
+    el.modeGrid.appendChild(card);
   }
 }
 
-function updateProfileHint() {
-  const slot = state.activeProfile?.slot || "custom";
-  const config = ROOM_CONFIG[slot];
-  el.rulesetHint.textContent =
-    slot === "custom"
-      ? "自定义规则：新版默认，旧版仍可用于旧房间"
-      : `准备使用 ${config.ruleset_id} 入门模组`;
+function showModeOverlay() {
+  el.modeOverlay.hidden = false;
+  el.start.disabled = true;
+  renderModeCards();
 }
 
-async function switchProfile(profile) {
+function hideModeOverlay() {
+  el.modeOverlay.hidden = true;
+  el.start.disabled = false;
+}
+
+async function selectMode(profile) {
   try {
     state.activeProfile = await request("/api/v1/me/active-profile", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ profile_id: profile.id }),
     });
-    renderProfiles();
     updateProfileHint();
+    hideModeOverlay();
+    el.start.textContent = "开始一局";
   } catch (error) {
     showError(error.message);
   }
 }
 
+function updateProfileHint() {
+  const slot = state.activeProfile?.slot || "custom";
+  const config = ROOM_CONFIG[slot] || ROOM_CONFIG.custom;
+  const meta = MODE_META[slot] || MODE_META.custom;
+  el.rulesetHint.textContent =
+    slot === "custom"
+      ? "自定义档案：新版默认，旧版仍可用于旧房间"
+      : `${meta.title} 档案：准备使用 ${config.ruleset_id} 入门模组`;
+  el.lobbyMode.textContent = state.activeProfile
+    ? `当前模式：${meta.title} 档案`
+    : "当前模式：未选择";
+}
+
 async function startGame() {
   if (!state.activeProfile) {
-    await loadProfiles();
-  }
-  if (!state.activeProfile) {
-    showError("没有可用档案");
+    showModeOverlay();
     return;
   }
   const slot = state.activeProfile.slot || "custom";
@@ -406,9 +473,17 @@ function renderLicense(ruleset) {
 }
 
 el.start.addEventListener("click", startGame);
+el.lobbySwitchMode.addEventListener("click", showModeOverlay);
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendAction(el.input.value);
 });
 
-loadProfiles().catch((error) => showError(error.message));
+loadProfiles().catch((error) => {
+  showError(error.message);
+  el.modeGrid.replaceChildren();
+  const message = document.createElement("div");
+  message.className = "mode-loading";
+  message.textContent = error.message;
+  el.modeGrid.appendChild(message);
+});

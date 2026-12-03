@@ -93,17 +93,28 @@ def test_session_view_exposes_ruleset_module_and_dynamic_panel(
     assert created["character"]["hp"] == 12
 
 
-def test_static_assets_expose_profile_switch_and_dynamic_panel(
+def test_static_assets_expose_mode_picker_and_dynamic_panel(
     client: TestClient,
 ) -> None:
     html = client.get("/").text
-    assert 'id="profiles"' in html
+    assert 'id="mode-overlay"' in html
+    assert 'id="mode-grid"' in html
+    assert 'id="lobby-switch-mode"' in html
+    assert 'id="lobby-mode"' in html
+    assert "今天想玩什么" in html
     assert 'id="character"' in html
 
     script = client.get("/static/app.js").text
     assert "/api/v1/rooms" in script
+    assert "MODE_META" in script
+    assert "mode-card" in script
     assert "character_panel" in script
     assert "renderPanel" in script
+
+    for name in ("coc", "dnd", "custom"):
+        image = client.get(f"/static/images/{name}.svg")
+        assert image.status_code == 200
+        assert "<svg" in image.text
 
 
 def test_unknown_profile_header_returns_404(client: TestClient) -> None:
