@@ -93,6 +93,19 @@ def test_session_view_exposes_ruleset_module_and_dynamic_panel(
     assert created["character"]["hp"] == 12
 
 
+def test_static_assets_expose_profile_switch_and_dynamic_panel(
+    client: TestClient,
+) -> None:
+    html = client.get("/").text
+    assert 'id="profiles"' in html
+    assert 'id="character"' in html
+
+    script = client.get("/static/app.js").text
+    assert "/api/v1/rooms" in script
+    assert "character_panel" in script
+    assert "renderPanel" in script
+
+
 def test_unknown_profile_header_returns_404(client: TestClient) -> None:
     response = client.get("/api/v1/me", headers={"X-Profile-Id": "999999"})
 

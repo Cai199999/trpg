@@ -35,6 +35,13 @@ body {
   padding: 4px 10px; border-radius: 99px; font-variant-numeric: tabular-nums;
 }
 
+.profiles {
+  display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 0; padding: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+}
+.profile-btn { padding: 6px 14px; font-size: 13px; }
+.profile-btn.active { border-color: var(--accent); color: var(--accent); background: #10233f; }
+
 .players {
   display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; padding: 10px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
@@ -81,10 +88,22 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .tab { padding: 6px 9px; font-size: 12px; }
 .tab.active { border-color: var(--accent); color: var(--accent); }
-.character { background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px; min-height: 120px; }
+.character { background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px; min-height: 120px; max-height: 58vh; overflow-y: auto; }
 .character h4 { margin: 0 0 6px; }
+.character h5 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .character .row { display: flex; justify-content: space-between; border-bottom: 1px dashed #243040; padding: 3px 0; }
 .character ul { margin: 6px 0 0; padding-left: 18px; }
+.character .field-text { margin: 4px 0; color: var(--text); }
+.character .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.character .chip { background: #1f2d40; border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; font-size: 11px; }
+.character .panel-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.character .panel-table td { padding: 2px 0; border-bottom: 1px dashed #243040; }
+.character .panel-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.character .panel-table td.proficient { color: #7ee787; }
+.resource-row { border-bottom: none; }
+.bar { height: 4px; background: #243040; border-radius: 99px; margin: 2px 0 6px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); }
+.license { margin: 12px 0 0; line-height: 1.5; }
 
 .map { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .zone {
