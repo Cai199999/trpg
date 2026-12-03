@@ -156,7 +156,19 @@ migrations/           0001_baseline → 0005_constraints_indexes
 - 右上角新增个人中心入口（占位）。
 - 全量 **103 passed**。
 
-## 13. 下一步
+## 13. P0：多人房间与事件可见性
+
+- 房间状态机：`lobby → playing → paused/ended/cancelled`，非法转移返回 `ROOM_STATE_INVALID`。
+- 新增 `join/ready/start/pause/resume/end/cancel`。
+- 全员准备且人数达标才能开局；房主才能控制房间。
+- 行动按 `profile_id` 归属成员，角色面板与工具使用该成员的 `room_character`。
+- 玩家可见事件过滤 DM 频道，只返回 table/public/player:<id>。
+- `GET /rooms/{id}/events?after_seq=` 增量补发；`reconnect` 返回视图与 `last_seq`。
+- 新增 WebSocket `/ws/rooms/{id}`，P0 以 1 秒轮询推送新增可见事件；前端保留 HTTP 轮询兜底。
+- 大厅房间支持“加入”；房间内新增等待区、准备/开始/取消/暂停/继续/结束按钮。
+- 全量 **108 passed**。
+
+## 14. 下一步
 
 1. 角色库创建/导入/版本迁移 UI；把 `character_revision` 接进编辑流程。
 2. 对局档案导出与赛后 10 分钟流程。

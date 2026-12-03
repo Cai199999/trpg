@@ -45,6 +45,20 @@ class LobbyMatchRequest(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=12)
 
 
+class JoinRoomRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    character: RoomCharacterSpec | None = None
+
+
+class ReadyRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    ready: bool = True
+
+
+class ReconnectRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+
+
 class CharacterCreateRequest(BaseModel):
     profile_id: int = Field(gt=0)
     name: str | None = Field(default=None, max_length=64)

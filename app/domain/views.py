@@ -63,3 +63,6 @@ class SessionView:
     ruleset: dict[str, Any] | None = None
     module: dict[str, Any] | None = None
     character_panel: dict[str, Any] | None = None
+    members: list[dict[str, Any]] = field(default_factory=list)
+    current_member_id: int | None = None
+    last_seq: int = 0

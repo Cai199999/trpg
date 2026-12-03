@@ -8,8 +8,11 @@ from app.api.schemas import (
     ActiveProfileRequest,
     CharacterChatRequest,
     CharacterCreateRequest,
+    JoinRoomRequest,
     LobbyMatchRequest,
     ProfileUpdate,
+    ReadyRequest,
+    ReconnectRequest,
     RoomCreateRequest,
 )
 from app.application.catalog_service import CatalogService
@@ -211,16 +214,76 @@ def create_room(payload: RoomCreateRequest) -> dict:
     return asdict(service.get_session(room_id))
 
 
+@router.post("/rooms/{room_id}/join")
+def join_room(room_id: int, payload: JoinRoomRequest) -> dict:
+    room_service.join_room(
+        room_id,
+        payload.profile_id,
+        (
+            payload.character.model_dump(exclude_none=True)
+            if payload.character is not None
+            else None
+        ),
+    )
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.post("/rooms/{room_id}/ready")
+def ready_room(room_id: int, payload: ReadyRequest) -> dict:
+    room_service.set_ready(room_id, payload.profile_id, payload.ready)
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
 @router.get("/rooms/{room_id}")
-def get_room_view(room_id: int) -> dict:
-    return asdict(service.get_session(room_id))
+def get_room_view(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
+    return asdict(service.get_session(room_id, profile_id=profile_id))
+
+
+@router.get("/rooms/{room_id}/events")
+def room_events(
+    room_id: int,
+    after_seq: int = Query(default=0, ge=0),
+    profile_id: int | None = Query(default=None),
+) -> list[dict]:
+    return service.get_visible_events(
+        room_id, after_seq=after_seq, profile_id=profile_id
+    )
+
+
+@router.post("/rooms/{room_id}/reconnect")
+def reconnect_room(room_id: int, payload: ReconnectRequest) -> dict:
+    return service.reconnect(room_id, payload.profile_id)
 
 
 @router.post("/rooms/{room_id}/start")
-def start_room(room_id: int) -> dict:
-    return asdict(service.start(room_id))
+def start_room(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
+    return asdict(service.start(room_id, profile_id=profile_id))
+
+
+@router.post("/rooms/{room_id}/pause")
+def pause_room(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
+    return asdict(service.pause(room_id, profile_id=profile_id))
+
+
+@router.post("/rooms/{room_id}/resume")
+def resume_room(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
+    return asdict(service.resume(room_id, profile_id=profile_id))
+
+
+@router.post("/rooms/{room_id}/end")
+def end_room(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
+    return asdict(service.end(room_id, profile_id=profile_id))
+
+
+@router.post("/rooms/{room_id}/cancel")
+def cancel_room(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
+    return asdict(service.cancel(room_id, profile_id=profile_id))
 
 
 @router.post("/rooms/{room_id}/actions")
-def room_action(room_id: int, payload: ActionRequest) -> dict:
-    return asdict(service.act(room_id, payload.text))
+def room_action(
+    room_id: int,
+    payload: ActionRequest,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    return asdict(service.act(room_id, payload.text, profile_id=profile_id))

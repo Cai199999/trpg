@@ -1,0 +1,215 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app.infrastructure.db.models import Profile, Room
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+
+
+def _profiles(client: TestClient) -> dict[str, dict]:
+    items = client.get("/api/v1/me/profiles").json()["items"]
+    return {profile["slot"]: profile for profile in items}
+
+
+def _second_profile() -> int:
+    with db_session() as session:
+        user = GameRepository().get_or_create_demo_user(session)
+        profile = session.scalar(
+            select(Profile).where(Profile.user_id == user.id, Profile.slot == "test2")
+        )
+        if profile is None:
+            profile = Profile(
+                user_id=user.id,
+                slot="test2",
+                family="custom",
+                display_name="玩家二",
+                preferences_json={},
+                status="active",
+            )
+            session.add(profile)
+            session.flush()
+        return profile.id
+
+
+def _create_custom_room(client: TestClient) -> tuple[int, dict, int]:
+    profiles = _profiles(client)
+    host = profiles["custom"]
+    created = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": host["id"],
+            "ruleset_id": "custom_d100",
+            "content_pack_id": "custom_lighthouse",
+            "module_id": "lighthouse_30",
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    ).json()
+    return created["session_id"], host, _second_profile()
+
+
+def test_join_ready_start_and_per_member_actions(client: TestClient) -> None:
+    room_id, host, second = _create_custom_room(client)
+
+    joined = client.post(
+        f"/api/v1/rooms/{room_id}/join",
+        json={
+            "profile_id": second,
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    )
+    assert joined.status_code == 200
+    joined_view = joined.json()
+    assert len(joined_view["members"]) == 2
+    assert joined_view["current_member_id"] == next(
+        member["member_id"]
+        for member in joined_view["members"]
+        if member["profile_id"] == second
+    )
+
+    duplicate = client.post(
+        f"/api/v1/rooms/{room_id}/join", json={"profile_id": second}
+    )
+    assert duplicate.status_code == 409
+    assert duplicate.json()["error"]["code"] == "ALREADY_MEMBER"
+
+    not_ready = client.post(
+        f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]}
+    )
+    assert not_ready.status_code == 409
+    assert not_ready.json()["error"]["code"] == "READY_REQUIRED"
+
+    ready = client.post(
+        f"/api/v1/rooms/{room_id}/ready",
+        json={"profile_id": second, "ready": True},
+    )
+    assert ready.status_code == 200
+    assert all(member["ready"] for member in ready.json()["members"])
+
+    started = client.post(
+        f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]}
+    )
+    assert started.status_code == 200
+    assert started.json()["status"] == "playing"
+
+    acted = client.post(
+        f"/api/v1/rooms/{room_id}/actions",
+        params={"profile_id": second},
+        json={"text": "我撬开地下室铁门"},
+    )
+    assert acted.status_code == 200
+    acted_view = acted.json()
+    assert acted_view["current_member_id"] != started.json()["current_member_id"]
+    assert any(member["profile_id"] == second for member in acted_view["members"])
+
+    events = client.get(f"/api/v1/sessions/{room_id}/events").json()
+    action_events = [event for event in events if event["type"] == "action.declared"]
+    assert action_events[-1]["payload"]["author_name"] == "玩家二"
+
+
+def test_non_host_cannot_start_or_pause(client: TestClient) -> None:
+    room_id, host, second = _create_custom_room(client)
+    client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})
+    client.post(
+        f"/api/v1/rooms/{room_id}/ready",
+        json={"profile_id": second, "ready": True},
+    )
+
+    response = client.post(
+        f"/api/v1/rooms/{room_id}/start", params={"profile_id": second}
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "NOT_HOST"
+
+
+def test_pause_resume_and_cancel(client: TestClient) -> None:
+    room_id, host, second = _create_custom_room(client)
+    client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})
+    client.post(
+        f"/api/v1/rooms/{room_id}/ready",
+        json={"profile_id": second, "ready": True},
+    )
+    client.post(f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]})
+
+    paused = client.post(
+        f"/api/v1/rooms/{room_id}/pause", params={"profile_id": host["id"]}
+    )
+    assert paused.status_code == 200
+    assert paused.json()["status"] == "paused"
+
+    blocked = client.post(
+        f"/api/v1/rooms/{room_id}/actions",
+        params={"profile_id": host["id"]},
+        json={"text": "我继续调查"},
+    )
+    assert blocked.status_code == 409
+
+    resumed = client.post(
+        f"/api/v1/rooms/{room_id}/resume", params={"profile_id": host["id"]}
+    )
+    assert resumed.json()["status"] == "playing"
+
+    ended = client.post(
+        f"/api/v1/rooms/{room_id}/end", params={"profile_id": host["id"]}
+    )
+    assert ended.json()["status"] == "ended"
+
+
+def test_player_events_exclude_dm_channel_and_reconnect(client: TestClient) -> None:
+    room_id, host, second = _create_custom_room(client)
+    client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        assert room is not None
+        GameRepository().append_event(
+            session,
+            room,
+            "narrative.completed",
+            "dm",
+            "dm",
+            "ai",
+            None,
+            {"text": "DM 秘密：地下室里有第三个人。"},
+        )
+
+    visible = client.get(
+        f"/api/v1/rooms/{room_id}/events",
+        params={"profile_id": host["id"]},
+    ).json()
+    assert all(event["channel"] != "dm" for event in visible)
+    assert all("DM 秘密" not in str(event.get("payload", {})) for event in visible)
+
+    debug = client.get(f"/api/v1/sessions/{room_id}/events").json()
+    assert any(event["channel"] == "dm" for event in debug)
+
+    reconnected = client.post(
+        f"/api/v1/rooms/{room_id}/reconnect",
+        json={"profile_id": host["id"]},
+    ).json()
+    assert reconnected["last_seq"] >= 1
+    assert reconnected["view"]["session_id"] == room_id
+
+
+def test_websocket_pushes_new_visible_events(client: TestClient) -> None:
+    room_id, host, second = _create_custom_room(client)
+    client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})
+    client.post(
+        f"/api/v1/rooms/{room_id}/ready",
+        json={"profile_id": second, "ready": True},
+    )
+    client.post(f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]})
+    last_seq = client.get(f"/api/v1/sessions/{room_id}/events").json()[-1]["seq"]
+
+    with client.websocket_connect(
+        f"/ws/rooms/{room_id}?profile_id={host['id']}&last_seq={last_seq}"
+    ) as websocket:
+        client.post(
+            f"/api/v1/rooms/{room_id}/actions",
+            params={"profile_id": host["id"]},
+            json={"text": "我四处看看"},
+        )
+        message = websocket.receive_json()
+
+    assert message["kind"] == "event"
+    assert message["seq"] > last_seq
+    assert message["channel"] != "dm"

@@ -86,6 +86,27 @@ button.ghost { background: transparent; }
   display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; padding: 10px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
 }
+.waiting-panel {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 16px; margin: 12px 0;
+}
+.waiting-panel h2 { margin: 0; font-size: 18px; }
+.waiting-members {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px; margin: 12px 0;
+}
+.waiting-member {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 8px; padding: 8px 10px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.waiting-member .ready { color: #7ee787; font-size: 12px; }
+.waiting-member .not-ready { color: var(--muted); font-size: 12px; }
+.waiting-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.pause-notice {
+  margin: 12px 0; padding: 10px 14px; border-radius: 10px;
+  background: #2a2413; border: 1px solid #5c4a1b; color: #f0d58c;
+}
 .lobby-bar {
   display: flex; justify-content: space-between; align-items: center;
   margin: 0 0 12px; padding: 8px 12px;

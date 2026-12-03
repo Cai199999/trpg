@@ -5,7 +5,7 @@ import string
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -230,12 +230,44 @@ class GameRepository:
             .order_by(RoomMember.id)
         )
 
+    def list_members(self, session: Session, room_id: int) -> list[RoomMember]:
+        return list(
+            session.scalars(
+                select(RoomMember)
+                .where(RoomMember.room_id == room_id)
+                .order_by(RoomMember.seat_no, RoomMember.id)
+            ).all()
+        )
+
+    def get_member_by_profile(
+        self, session: Session, room_id: int, profile_id: int
+    ) -> RoomMember | None:
+        return session.scalar(
+            select(RoomMember).where(
+                RoomMember.room_id == room_id,
+                RoomMember.profile_id == profile_id,
+            )
+        )
+
     def get_room_character(
         self, session: Session, room_id: int
     ) -> RoomCharacter | None:
         return session.scalar(
             select(RoomCharacter).where(RoomCharacter.room_id == room_id)
         )
+
+    def get_room_character_for_member(
+        self, session: Session, room_id: int, member_id: int
+    ) -> RoomCharacter | None:
+        return session.scalar(
+            select(RoomCharacter).where(
+                RoomCharacter.room_id == room_id,
+                RoomCharacter.member_id == member_id,
+            )
+        )
+
+    def get_profile(self, session: Session, profile_id: int) -> Profile | None:
+        return session.get(Profile, profile_id)
 
     def get_scene(self, session: Session, room_id: int) -> Scene | None:
         return session.scalar(
@@ -272,18 +304,27 @@ class GameRepository:
         session.add(event)
         return event
 
-    def list_messages(self, session: Session, room_id: int) -> list[MessageView]:
+    def list_messages(
+        self,
+        session: Session,
+        room_id: int,
+        *,
+        include_dm: bool = False,
+        profile_id: int | None = None,
+    ) -> list[MessageView]:
         types = (
             "narrative.completed",
             "action.declared",
             "check.resolved",
             "system.message",
         )
-        events = session.scalars(
-            select(Event)
-            .where(Event.room_id == room_id, Event.type.in_(types))
-            .order_by(Event.seq)
-        ).all()
+        statement = select(Event).where(Event.room_id == room_id, Event.type.in_(types))
+        if not include_dm:
+            visible = [Event.visibility.in_(("table", "public"))]
+            if profile_id is not None:
+                visible.append(Event.visibility == f"player:{profile_id}")
+            statement = statement.where(Event.channel != "dm", or_(*visible))
+        events = session.scalars(statement.order_by(Event.seq)).all()
         messages: list[MessageView] = []
         for event in events:
             payload = event.payload_json or {}
@@ -303,7 +344,7 @@ class GameRepository:
                 messages.append(
                     MessageView(
                         id=event.id,
-                        role="你",
+                        role=payload.get("author_name") or "玩家",
                         kind="player",
                         text=payload.get("text", ""),
                         created_at=(
@@ -341,20 +382,39 @@ class GameRepository:
         events = session.scalars(
             select(Event).where(Event.room_id == room_id).order_by(Event.seq)
         ).all()
-        return [
-            {
-                "seq": event.seq,
-                "type": event.type,
-                "channel": event.channel,
-                "visibility": event.visibility,
-                "author_type": event.author_type,
-                "canon": event.canon,
-                "ruleset_id": event.ruleset_id,
-                "ruleset_version": event.ruleset_version,
-                "payload": event.payload_json,
-            }
-            for event in events
-        ]
+        return [self._event_dict(event) for event in events]
+
+    def list_visible_events(
+        self,
+        session: Session,
+        room_id: int,
+        *,
+        after_seq: int = 0,
+        profile_id: int | None = None,
+        include_dm: bool = False,
+    ) -> list[dict]:
+        """玩家可见事件：排除 DM 频道，只保留 table/public/player:<id>。"""
+        statement = select(Event).where(Event.room_id == room_id, Event.seq > after_seq)
+        if not include_dm:
+            visible = [Event.visibility.in_(("table", "public"))]
+            if profile_id is not None:
+                visible.append(Event.visibility == f"player:{profile_id}")
+            statement = statement.where(Event.channel != "dm", or_(*visible))
+        events = session.scalars(statement.order_by(Event.seq)).all()
+        return [self._event_dict(event) for event in events]
+
+    def _event_dict(self, event: Event) -> dict:
+        return {
+            "seq": event.seq,
+            "type": event.type,
+            "channel": event.channel,
+            "visibility": event.visibility,
+            "author_type": event.author_type,
+            "canon": event.canon,
+            "ruleset_id": event.ruleset_id,
+            "ruleset_version": event.ruleset_version,
+            "payload": event.payload_json,
+        }
 
     def list_memory_summaries(
         self, session: Session, room_id: int, limit: int = 2
@@ -408,8 +468,12 @@ class GameRepository:
         ruleset_info: dict[str, Any] | None = None,
         module_info: dict[str, Any] | None = None,
         character_panel: dict[str, Any] | None = None,
+        actor_character: RoomCharacter | None = None,
+        members: list[dict[str, Any]] | None = None,
+        current_member_id: int | None = None,
+        viewer_profile_id: int | None = None,
     ) -> SessionView:
-        room_character = self.get_room_character(session, room.id)
+        room_character = actor_character or self.get_room_character(session, room.id)
         scene = self.get_scene(session, room.id)
         # 实时状态优先；旧数据没有 state_json 时回退冻结快照。
         sheet = (
@@ -475,11 +539,14 @@ class GameRepository:
             target_min=room.time_target_min,
             character=character,
             map=MapView(zones=zones, tokens=tokens),
-            messages=self.list_messages(session, room.id),
+            messages=self.list_messages(session, room.id, profile_id=viewer_profile_id),
             ended=room.status == "ended",
             ending=state.get("ending"),
             state=state,
             ruleset=ruleset_info,
             module=module_info,
             character_panel=character_panel,
+            members=members or [],
+            current_member_id=current_member_id,
+            last_seq=room.last_event_seq,
         )

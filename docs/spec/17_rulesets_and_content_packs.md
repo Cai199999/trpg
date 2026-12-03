@@ -207,9 +207,18 @@ GET  /api/v1/rulesets
 GET  /api/v1/content-packs?ruleset_id=&ruleset_version=
 GET  /api/v1/content-packs/{pack_id}/{pack_version}/modules/{module_id}
 POST /api/v1/rooms
-GET  /api/v1/rooms/{id}
+POST /api/v1/rooms/{id}/join
+POST /api/v1/rooms/{id}/ready
+POST /api/v1/rooms/{id}/reconnect
+GET  /api/v1/rooms/{id}?profile_id=
+GET  /api/v1/rooms/{id}/events?after_seq=&profile_id=
 POST /api/v1/rooms/{id}/start
+POST /api/v1/rooms/{id}/pause
+POST /api/v1/rooms/{id}/resume
+POST /api/v1/rooms/{id}/end
+POST /api/v1/rooms/{id}/cancel
 POST /api/v1/rooms/{id}/actions
+WS   /ws/rooms/{id}?last_seq=&profile_id=
 ```
 
 ### 6.1 三套独立大厅
@@ -269,6 +278,25 @@ POST /api/v1/rooms/{id}/actions
 - 大厅右上角用户图标打开“个人中心”抽屉；
 - 当前展示账号标识、三条档案与当前档案；
 - 偏好、隐私、通知、训练授权等后续接入。
+
+### 6.5 P0：多人房间与事件可见性（已实现）
+
+- 房间状态机：`lobby → playing → paused/ended/cancelled`；`voting/starting/wrapping/closed` 预留。
+- 多人加入：
+  - `POST /rooms/{id}/join`，写入 `room_member` + `room_character` + 场景 token；
+  - `POST /rooms/{id}/ready` 切换准备状态；
+  - 房主才能 `start/pause/resume/end/cancel`；
+  - 开局要求人数 ≥ `min_players` 且全员准备。
+- 行动归属：`profile_id` 决定当前成员；行动、检定、角色面板都使用该成员的 `room_character`。
+- 玩家可见事件：
+  - 排除 `channel=dm`；
+  - 只保留 `visibility=table/public/player:<id>`；
+  - `GET /rooms/{id}/events?after_seq=` 支持增量补发；
+  - `POST /rooms/{id}/reconnect` 返回视图与 `last_seq`。
+- WebSocket：`/ws/rooms/{id}?last_seq=&profile_id=`；
+  - P0 用 1 秒轮询数据库推送新增可见事件；
+  - 前端收到事件后刷新视图，并保留 HTTP 轮询兜底。
+- 尚未包含：投票、DM 双频道、赛后 10 分钟、封房、AI 补位。
 
 房间视图包含：
 

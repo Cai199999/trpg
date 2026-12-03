@@ -109,6 +109,9 @@
           </div>
           <div class="top-actions">
             <span id="clock" class="pill">--:--</span>
+            <button id="pause-room-btn" class="ghost" hidden>暂停</button>
+            <button id="resume-room-btn" class="ghost" hidden>继续</button>
+            <button id="end-room-btn" class="ghost" hidden>结束</button>
             <button id="back-lobby-btn" class="ghost">返回大厅</button>
           </div>
         </header>
@@ -124,6 +127,22 @@
           </div>
           <div class="player muted" id="ruleset-hint">房间内玩家</div>
         </section>
+
+        <section id="waiting-panel" class="waiting-panel" hidden>
+          <div class="card-head">
+            <h2>等待玩家</h2>
+            <span id="waiting-status" class="muted"></span>
+          </div>
+          <div id="waiting-members" class="waiting-members"></div>
+          <div class="waiting-actions">
+            <button id="ready-btn" class="primary">我已准备</button>
+            <button id="start-room-btn" class="primary" hidden>开始游戏</button>
+            <button id="cancel-room-btn" class="ghost" hidden>取消房间</button>
+          </div>
+          <p class="muted">分享房间号或在大厅加入；所有玩家准备后由房主开始。</p>
+        </section>
+
+        <div id="pause-notice" class="pause-notice" hidden>房间已暂停</div>
 
         <main id="game-main" class="main">
           <section class="chat-panel">

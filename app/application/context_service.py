@@ -42,13 +42,16 @@ class ContextService:
         ruleset: RuleSet | None = None,
         pack: ContentPack | None = None,
         phase: str = "",
+        actor_character: Any = None,
     ) -> dict[str, Any]:
         ruleset = ruleset or CustomD100V1()
         all_messages = self.repo.list_messages(session, room.id)
         recent = all_messages[-self.recent_limit :]
         messages, message_meta = self._fit_messages(recent)
 
-        room_character = self.repo.get_room_character(session, room.id)
+        room_character = actor_character or self.repo.get_room_character(
+            session, room.id
+        )
         scene = self.repo.get_scene(session, room.id)
         summaries = self.repo.list_memory_summaries(session, room.id, limit=2)
         highlights = self.repo.list_memory_highlights(

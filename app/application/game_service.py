@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from typing import Any
 
 from sqlalchemy.orm import Session
 
@@ -8,6 +9,7 @@ from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
+from app.domain.room_state import assert_transition
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.states import aggregate_states
 from app.domain.views import SessionView
@@ -55,17 +57,38 @@ class GameService:
             room = self.repo.create_demo_session(session)
             return self._build_view(session, room)
 
-    def get_session(self, session_id: int) -> SessionView:
+    def get_session(
+        self, session_id: int, profile_id: int | None = None
+    ) -> SessionView:
         with db_session() as session:
             room = self._require_room(session, session_id)
-            return self._build_view(session, room)
+            return self._build_view(session, room, profile_id=profile_id)
 
-    def start(self, session_id: int) -> SessionView:
+    def start(self, session_id: int, profile_id: int | None = None) -> SessionView:
         with db_session() as session:
             room = self._require_room(session, session_id)
             if room.status == "ended":
                 raise GameError("ROOM_ENDED", "这局已经结束", 409)
-            if room.status == "lobby":
+            if room.status == "playing":
+                return self._build_view(session, room, profile_id=profile_id)
+            if room.status in {"lobby", "voting", "starting"}:
+                self._require_host(room, profile_id)
+                members = self.repo.list_members(session, room.id)
+                if len(members) < room.min_players:
+                    raise GameError(
+                        "MIN_PLAYERS",
+                        f"至少需要 {room.min_players} 人才能开局",
+                        409,
+                    )
+                if any(not member.ready for member in members):
+                    raise GameError(
+                        "READY_REQUIRED",
+                        "还有玩家未准备",
+                        409,
+                    )
+                assert_transition(room.status, "playing")
+                actor = self._select_member(session, room, profile_id)
+                actor_character = self._member_character(session, room, actor)
                 room.status = "playing"
                 room.started_at = utcnow()
                 self.repo.append_event(
@@ -88,6 +111,7 @@ class GameService:
                         ruleset=ruleset,
                         pack=pack,
                         phase="start",
+                        actor_character=actor_character,
                     )
                 )
                 self.repo.append_event(
@@ -100,19 +124,29 @@ class GameService:
                     None,
                     {"text": result.narration},
                 )
-            return self._build_view(session, room)
+            return self._build_view(session, room, profile_id=profile_id)
 
-    def act(self, session_id: int, text: str) -> SessionView:
+    def act(
+        self, session_id: int, text: str, profile_id: int | None = None
+    ) -> SessionView:
         text = text.strip()
         if not text:
             raise GameError("EMPTY_ACTION", "行动不能为空", 422)
         with db_session() as session:
             room = self._require_room(session, session_id)
             if room.status != "playing":
-                raise GameError("ROOM_NOT_PLAYING", "房间不在游戏中", 409)
-            member = self.repo.get_member(session, room.id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "找不到房间成员", 404)
+                raise GameError(
+                    "ROOM_NOT_PLAYING",
+                    f"房间当前状态为 {room.status}，不能行动",
+                    409,
+                )
+            member = self._select_member(session, room, profile_id)
+            actor_character = self._member_character(session, room, member)
+            profile = (
+                self.repo.get_profile(session, member.profile_id)
+                if member.profile_id
+                else None
+            )
             self.repo.append_event(
                 session,
                 room,
@@ -121,7 +155,11 @@ class GameService:
                 "table",
                 "player",
                 member.id,
-                {"text": text, "member_id": member.id},
+                {
+                    "text": text,
+                    "member_id": member.id,
+                    "author_name": profile.display_name if profile else "玩家",
+                },
             )
             ruleset, pack = self._resolve_room_ruleset(session, room)
 
@@ -135,9 +173,17 @@ class GameService:
                     ruleset=ruleset,
                     pack=pack,
                     phase="plan",
+                    actor_character=actor_character,
                 )
             )
-            ctx = self._tool_context(session, room, member, ruleset, pack)
+            ctx = self._tool_context(
+                session,
+                room,
+                member,
+                ruleset,
+                pack,
+                actor_character,
+            )
             tool_results: list[dict] = []
             for call in plan.tool_calls:
                 tool = str(call.get("tool", ""))
@@ -175,6 +221,7 @@ class GameService:
                 ruleset=ruleset,
                 pack=pack,
                 phase="narrate",
+                actor_character=actor_character,
             )
             narrate_context["tool_results"] = tool_results
             narrate_context["check_state"] = check_state
@@ -200,7 +247,55 @@ class GameService:
                 },
             )
             self.memory_service.maybe_summarize(session, room)
-            return self._build_view(session, room)
+            return self._build_view(session, room, profile_id=profile_id)
+
+    def pause(self, session_id: int, profile_id: int | None = None) -> SessionView:
+        return self._set_status(
+            session_id, profile_id, target="paused", reason="host_pause"
+        )
+
+    def resume(self, session_id: int, profile_id: int | None = None) -> SessionView:
+        return self._set_status(
+            session_id, profile_id, target="playing", reason="host_resume"
+        )
+
+    def end(self, session_id: int, profile_id: int | None = None) -> SessionView:
+        return self._set_status(
+            session_id, profile_id, target="ended", reason="host_end"
+        )
+
+    def cancel(self, session_id: int, profile_id: int | None = None) -> SessionView:
+        return self._set_status(
+            session_id, profile_id, target="cancelled", reason="host_cancel"
+        )
+
+    def _set_status(
+        self,
+        session_id: int,
+        profile_id: int | None,
+        *,
+        target: str,
+        reason: str,
+    ) -> SessionView:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            assert_transition(room.status, target)
+            previous = room.status
+            room.status = target
+            if target == "ended":
+                room.ended_at = utcnow()
+            self.repo.append_event(
+                session,
+                room,
+                "room.state_changed",
+                "system",
+                "table",
+                "system",
+                None,
+                {"from": previous, "to": target, "reason": reason},
+            )
+            return self._build_view(session, room, profile_id=profile_id)
 
     def recall(self, session_id: int, query: str) -> dict:
         """玩家视角的过去对话检索；不返回 DM 频道与秘密事件。"""
@@ -215,6 +310,30 @@ class GameService:
         with db_session() as session:
             room = self._require_room(session, session_id)
             return self.repo.list_events(session, room.id)
+
+    def get_visible_events(
+        self,
+        session_id: int,
+        *,
+        after_seq: int = 0,
+        profile_id: int | None = None,
+    ) -> list[dict]:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.repo.list_visible_events(
+                session,
+                room.id,
+                after_seq=after_seq,
+                profile_id=profile_id,
+            )
+
+    def reconnect(self, session_id: int, profile_id: int) -> dict:
+        view = self.get_session(session_id, profile_id=profile_id)
+        events = self.get_visible_events(session_id, after_seq=0, profile_id=profile_id)
+        return {
+            "view": asdict(view),
+            "last_seq": events[-1]["seq"] if events else 0,
+        }
 
     def _require_room(self, session: Session, session_id: int) -> Room:
         room = self.repo.get_room(session, session_id)
@@ -244,8 +363,9 @@ class GameService:
         member,
         ruleset: RuleSet,
         pack: ContentPack | None,
+        room_character=None,
     ) -> GameContext:
-        room_character = self.repo.get_room_character(session, room.id)
+        room_character = room_character or self._member_character(session, room, member)
         scene = self.repo.get_scene(session, room.id)
         if room_character is None or scene is None:
             raise GameError("ROOM_STATE_INVALID", "房间状态不完整", 409)
@@ -259,6 +379,59 @@ class GameService:
             ruleset=ruleset,
             pack=pack,
         )
+
+    def _select_member(
+        self, session: Session, room: Room, profile_id: int | None
+    ) -> Any:
+        if profile_id is not None:
+            member = self.repo.get_member_by_profile(session, room.id, profile_id)
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            return member
+        member = self.repo.get_member(session, room.id)
+        if member is None:
+            raise GameError("MEMBER_NOT_FOUND", "找不到房间成员", 404)
+        return member
+
+    def _member_character(self, session: Session, room: Room, member) -> Any:
+        character = self.repo.get_room_character_for_member(session, room.id, member.id)
+        if character is None:
+            raise GameError("ROOM_STATE_INVALID", "房间角色不完整", 409)
+        return character
+
+    def _member_views(self, session: Session, room: Room) -> list[dict]:
+        views: list[dict] = []
+        for member in self.repo.list_members(session, room.id):
+            profile = (
+                self.repo.get_profile(session, member.profile_id)
+                if member.profile_id
+                else None
+            )
+            views.append(
+                {
+                    "member_id": member.id,
+                    "profile_id": member.profile_id,
+                    "display_name": (
+                        profile.display_name
+                        if profile
+                        else ("AI" if member.is_ai else "玩家")
+                    ),
+                    "role": member.role,
+                    "seat_no": member.seat_no,
+                    "ready": member.ready,
+                    "is_ai": member.is_ai,
+                    "status": member.status,
+                }
+            )
+        return views
+
+    def _require_host(self, room: Room, profile_id: int | None) -> None:
+        if (
+            profile_id is not None
+            and room.host_profile_id is not None
+            and profile_id != room.host_profile_id
+        ):
+            raise GameError("NOT_HOST", "只有房主可以执行该操作", 403)
 
     def _resolve_room_ruleset(
         self, session: Session, room: Room
@@ -277,9 +450,18 @@ class GameService:
                 pack = None
         return ruleset, pack
 
-    def _build_view(self, session: Session, room: Room) -> SessionView:
+    def _build_view(
+        self,
+        session: Session,
+        room: Room,
+        profile_id: int | None = None,
+    ) -> SessionView:
         ruleset, pack = self._resolve_room_ruleset(session, room)
-        room_character = self.repo.get_room_character(session, room.id)
+        members = self._member_views(session, room)
+        member = self._select_member(session, room, profile_id) if members else None
+        room_character = (
+            self._member_character(session, room, member) if member else None
+        )
         sheet = active_sheet(room_character)
         state = dict(room.state_json or {})
         panel = ruleset.build_panel(sheet, state=state, viewer="player")
@@ -307,6 +489,7 @@ class GameService:
             "content_pack_id": room.content_pack_id,
             "content_pack_version": room.content_pack_version,
             "title": module_data.title if module_data else room.title,
+            "players": module_data.players if module_data else {},
         }
         return self.repo.build_view(
             session,
@@ -314,4 +497,8 @@ class GameService:
             ruleset_info=ruleset_info,
             module_info=module_info,
             character_panel=asdict(panel),
+            actor_character=room_character,
+            members=members,
+            current_member_id=member.id if member else None,
+            viewer_profile_id=profile_id,
         )

@@ -117,6 +117,10 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="agent-messages"' in html
     assert 'id="lobby-graveyard-card"' in html
     assert 'id="back-lobby-btn"' in html
+    assert 'id="waiting-panel"' in html
+    assert 'id="ready-btn"' in html
+    assert 'id="start-room-btn"' in html
+    assert 'id="pause-room-btn"' in html
     assert "今天想玩什么" in html
     assert 'id="character"' in html
     # 角色预览只在对局视图，不在大厅。
@@ -134,6 +138,9 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "renderPanel" in script
     assert "openMatchModal" in script
     assert "openCharacterCreate" in script
+    assert "connectWebSocket" in script
+    assert "toggleReady" in script
+    assert "startRoom" in script
     assert "friendsDrawer" in script
     assert "charactersDrawer" in script
     assert "accountDrawer" in script

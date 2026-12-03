@@ -16,6 +16,9 @@ const state = {
   agentSheet: null,
   returnToCreateRoom: false,
   polling: null,
+  ws: null,
+  wsRetry: null,
+  refreshTimer: null,
 };
 
 // 登录后的模式选择卡片：图片 + 标题 + 一段描述。
@@ -120,6 +123,16 @@ const el = {
   title: document.getElementById("room-title"),
   meta: document.getElementById("room-meta"),
   clock: document.getElementById("clock"),
+  waitingPanel: document.getElementById("waiting-panel"),
+  waitingStatus: document.getElementById("waiting-status"),
+  waitingMembers: document.getElementById("waiting-members"),
+  readyBtn: document.getElementById("ready-btn"),
+  startRoomBtn: document.getElementById("start-room-btn"),
+  cancelRoomBtn: document.getElementById("cancel-room-btn"),
+  pauseRoomBtn: document.getElementById("pause-room-btn"),
+  resumeRoomBtn: document.getElementById("resume-room-btn"),
+  endRoomBtn: document.getElementById("end-room-btn"),
+  pauseNotice: document.getElementById("pause-notice"),
   messages: document.getElementById("messages"),
   composer: document.getElementById("composer"),
   input: document.getElementById("action-input"),
@@ -241,6 +254,7 @@ async function showLobby() {
     showModeOverlay();
     return;
   }
+  disconnectWebSocket();
   if (state.polling) {
     clearInterval(state.polling);
     state.polling = null;
@@ -339,10 +353,18 @@ function renderRooms(rooms) {
       action.className = "ghost";
       action.textContent = room.status === "playing" ? "继续" : "进入";
       action.addEventListener("click", () => enterRoom(room.id));
+    } else if (
+      room.status === "lobby" &&
+      room.member_count < room.max_players
+    ) {
+      action = document.createElement("button");
+      action.className = "ghost";
+      action.textContent = "加入";
+      action.addEventListener("click", () => joinRoom(room.id));
     } else {
       action = document.createElement("span");
       action.className = "muted";
-      action.textContent = "非房主";
+      action.textContent = room.status === "playing" ? "进行中" : "已满";
     }
 
     row.append(info, action);
@@ -352,22 +374,89 @@ function renderRooms(rooms) {
 
 async function enterRoom(roomId) {
   try {
-    let view = await request(`/api/v1/rooms/${roomId}`);
-    if (view.status === "lobby") {
-      view = await request(`/api/v1/rooms/${roomId}/start`, {
-        method: "POST",
-      });
-    }
+    const view = await request(
+      `/api/v1/rooms/${roomId}?profile_id=${state.activeProfile.id}`
+    );
     state.sessionId = roomId;
     state.session = view;
     showGame();
     render();
-    el.input.disabled = view.ended;
-    el.send.disabled = view.ended;
-    if (!view.ended) {
-      el.input.focus();
-      startPolling();
-    }
+    connectWebSocket();
+    startPolling();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function joinRoom(roomId) {
+  const lobby = state.lobbyData?.lobby;
+  try {
+    const view = await request(`/api/v1/rooms/${roomId}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        profile_id: state.activeProfile.id,
+        character: lobby?.pregen
+          ? { source: "pregen", id: lobby.pregen.id }
+          : undefined,
+      }),
+    });
+    state.sessionId = roomId;
+    state.session = view;
+    showGame();
+    render();
+    connectWebSocket();
+    startPolling();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function startRoom() {
+  if (!state.sessionId) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/start?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
+    render();
+    connectWebSocket();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function toggleReady() {
+  if (!state.sessionId) return;
+  const member = (state.session?.members || []).find(
+    (item) => item.member_id === state.session?.current_member_id
+  );
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/ready`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          ready: !(member?.ready || false),
+        }),
+      }
+    );
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function roomControl(action) {
+  if (!state.sessionId) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/${action}?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
+    render();
   } catch (error) {
     showError(error.message);
   }
@@ -578,14 +667,10 @@ async function startGame(options = null) {
       }),
     });
     state.sessionId = created.session_id;
-    state.session = await request(`/api/v1/rooms/${state.sessionId}/start`, {
-      method: "POST",
-    });
-    render();
+    state.session = created;
     showGame();
-    el.input.disabled = false;
-    el.send.disabled = false;
-    el.input.focus();
+    render();
+    connectWebSocket();
     startPolling();
   } catch (error) {
     showError(error.message);
@@ -600,11 +685,68 @@ function startPolling() {
 async function refresh() {
   if (!state.sessionId || state.session?.ended) return;
   try {
-    state.session = await request(`/api/v1/rooms/${state.sessionId}`);
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}`
+    );
     render();
   } catch (error) {
     showError(error.message);
   }
+}
+
+function connectWebSocket() {
+  disconnectWebSocket();
+  if (!state.sessionId || !state.activeProfile) return;
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  const lastSeq = state.session?.last_seq || 0;
+  const socket = new WebSocket(
+    `${protocol}://${location.host}/ws/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}&last_seq=${lastSeq}`
+  );
+  state.ws = socket;
+  socket.onmessage = (event) => {
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    if (message.kind === "event") {
+      state.session.last_seq = Math.max(
+        state.session.last_seq || 0,
+        message.seq || 0
+      );
+      scheduleRefresh();
+    }
+  };
+  socket.onclose = () => {
+    if (state.ws === socket && !state.gameView.hidden) {
+      state.wsRetry = setTimeout(connectWebSocket, 2000);
+    }
+  };
+}
+
+function disconnectWebSocket() {
+  if (state.wsRetry) {
+    clearTimeout(state.wsRetry);
+    state.wsRetry = null;
+  }
+  if (state.refreshTimer) {
+    clearTimeout(state.refreshTimer);
+    state.refreshTimer = null;
+  }
+  if (state.ws) {
+    state.ws.onclose = null;
+    state.ws.close();
+    state.ws = null;
+  }
+}
+
+function scheduleRefresh() {
+  if (state.refreshTimer) return;
+  state.refreshTimer = setTimeout(() => {
+    state.refreshTimer = null;
+    refresh();
+  }, 200);
 }
 
 async function sendAction(text) {
@@ -612,7 +754,7 @@ async function sendAction(text) {
   el.send.disabled = true;
   try {
     state.session = await request(
-      `/api/v1/rooms/${state.sessionId}/actions`,
+      `/api/v1/rooms/${state.sessionId}/actions?profile_id=${state.activeProfile.id}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -638,16 +780,41 @@ function render() {
   const session = state.session;
   if (!session) return;
   const ruleset = session.ruleset || {};
+  const status = session.status;
+  const isLobby = status === "lobby";
+  const members = session.members || [];
+  const currentMember = members.find(
+    (member) => member.member_id === session.current_member_id
+  );
+  const isHost = currentMember?.role === "host";
+
   el.title.textContent = session.title;
   el.meta.textContent = `${ruleset.name || ""} ${
     ruleset.version || ""
-  } · ${session.target_min} 分钟 · ${session.status}`;
+  } · ${session.target_min} 分钟 · ${status}`;
   el.clock.textContent = `${String(session.clock_min).padStart(2, "0")}:00 / ${
     session.target_min
   }m`;
   el.rulesetHint.textContent = `${ruleset.name || ""} ${
     ruleset.version || ""
   }`;
+
+  el.waitingPanel.hidden = !isLobby;
+  el.gameMain.hidden = isLobby;
+  el.pauseNotice.hidden = status !== "paused";
+  el.readyBtn.hidden = !isLobby;
+  el.readyBtn.textContent = currentMember?.ready ? "取消准备" : "我已准备";
+  el.startRoomBtn.hidden = !(isLobby && isHost);
+  el.cancelRoomBtn.hidden = !(isLobby && isHost);
+  el.pauseRoomBtn.hidden = !(isHost && status === "playing");
+  el.resumeRoomBtn.hidden = !(isHost && status === "paused");
+  el.endRoomBtn.hidden = !(isHost && ["playing", "paused"].includes(status));
+
+  if (isLobby) {
+    el.waitingStatus.textContent = `${members.length} 人已加入`;
+    renderWaitingMembers(members, session.current_member_id);
+  }
+
   renderMessages(session.messages);
   if (session.character_panel) {
     renderPanel(session.character_panel);
@@ -656,9 +823,36 @@ function render() {
   }
   renderMap(session.map);
   renderLicense(session.ruleset);
+
+  const canAct = status === "playing";
+  el.input.disabled = !canAct;
+  el.send.disabled = !canAct;
+  if (canAct) el.input.focus();
   if (session.ended && state.polling) {
     clearInterval(state.polling);
     state.polling = null;
+  }
+}
+
+function renderWaitingMembers(members, currentMemberId) {
+  el.waitingMembers.replaceChildren();
+  for (const member of members) {
+    const card = document.createElement("div");
+    card.className = "waiting-member";
+    const left = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = `${member.display_name}${
+      member.member_id === currentMemberId ? "（你）" : ""
+    }`;
+    const role = document.createElement("div");
+    role.className = "muted";
+    role.textContent = member.role === "host" ? "房主" : "玩家";
+    left.append(name, role);
+    const stateLabel = document.createElement("span");
+    stateLabel.className = member.ready ? "ready" : "not-ready";
+    stateLabel.textContent = member.ready ? "已准备" : "未准备";
+    card.append(left, stateLabel);
+    el.waitingMembers.appendChild(card);
   }
 }
 
@@ -1128,6 +1322,12 @@ el.createCharacterInRoom.addEventListener("click", () =>
 );
 el.cancelMatch.addEventListener("click", () => closeDrawer(el.matchModal));
 el.startMatch.addEventListener("click", startMatch);
+el.readyBtn.addEventListener("click", toggleReady);
+el.startRoomBtn.addEventListener("click", startRoom);
+el.cancelRoomBtn.addEventListener("click", () => roomControl("cancel"));
+el.pauseRoomBtn.addEventListener("click", () => roomControl("pause"));
+el.resumeRoomBtn.addEventListener("click", () => roomControl("resume"));
+el.endRoomBtn.addEventListener("click", () => roomControl("end"));
 el.lobbySwitchMode.addEventListener("click", showModeOverlay);
 el.backLobby.addEventListener("click", showLobby);
 el.roomSearch.addEventListener("input", () => {
