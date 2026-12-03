@@ -31,7 +31,8 @@ const MODE_META = {
     avatar: "/static/images/avatar-detective.svg",
     alt: "月下的钟楼与宇宙恐怖",
     description:
-      "宇宙恐怖调查员：d100 检定、理智损失与不可名状的低语。今晚，盐沼镇多出了第十三声钟。",
+      "宇宙恐怖调查：默认以秘密、线索、理智压力与不可名状之物为核心。",
+    defaultTags: ["宇宙恐怖", "黑暗", "调查"],
   },
   dnd: {
     title: "DnD",
@@ -39,7 +40,8 @@ const MODE_META = {
     avatar: "/static/images/avatar-detective.svg",
     alt: "石拱门、长剑与二十面骰",
     description:
-      "d20 奇幻冒险：属性检定、豁免、AC 与法术位。灰石祭坛下，有人念着你的名字。",
+      "英雄奇幻冒险：默认以探索、战斗、魔法与英雄选择为核心。",
+    defaultTags: ["奇幻", "史诗", "战斗"],
   },
   custom: {
     title: "自定义",
@@ -47,7 +49,8 @@ const MODE_META = {
     avatar: "/static/images/avatar-detective.svg",
     alt: "暴风雨中的灯塔",
     description:
-      "自研 d100：暴风雨、灯塔与旧谜团。旧版与新版规则并存，房间会锁定开局版本。",
+      "自研 d100：以标签、角色背景与已发生事实为锚点，支持旧版/新版并存。",
+    defaultTags: ["悬疑", "角色驱动", "调查"],
   },
 };
 
@@ -238,7 +241,15 @@ function renderModeCards() {
     title.textContent = meta.title;
     const description = document.createElement("p");
     description.textContent = meta.description;
-    body.append(title, description);
+    const tags = document.createElement("div");
+    tags.className = "chips mode-tags";
+    for (const tag of meta.defaultTags || []) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = tag;
+      tags.appendChild(chip);
+    }
+    body.append(title, description, tags);
 
     card.append(image, body);
     card.addEventListener("click", () => selectMode(profile));

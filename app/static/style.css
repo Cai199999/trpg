@@ -66,6 +66,8 @@ body {
 .mode-card .mode-body { padding: 16px 18px 20px; }
 .mode-card h3 { margin: 0 0 6px; font-size: 22px; }
 .mode-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.mode-tags { margin-top: 8px; }
+.mode-tags .chip { font-size: 10px; padding: 1px 7px; }
 .mode-card:hover, .mode-card:focus-visible, .mode-card.active {
   transform: translateY(-6px) scale(1.02);
   border-color: var(--accent);

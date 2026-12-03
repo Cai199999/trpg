@@ -36,7 +36,7 @@ def test_three_lobbies_have_distinct_style_tags_and_panel(
 
     assert "宇宙恐怖" in coc["tags"]
     assert "奇幻" in dnd["tags"]
-    assert "灯塔" in custom["tags"]
+    assert "悬疑" in custom["tags"]
 
     assert coc["character_panel"]["template"] == "coc7e.v1"
     assert dnd["character_panel"]["template"] == "dnd5e_srd.v1"
@@ -69,6 +69,8 @@ def test_three_lobbies_have_distinct_style_tags_and_panel(
     assert "fantasy" in dnd_tags
     assert "cosmic_horror" not in dnd_tags
     assert "cyberpunk" in custom_tags
+    assert "cult" in coc_tags
+    assert "cult" not in custom_tags
 
 
 def test_lobby_lists_only_same_ruleset_rooms(client: TestClient) -> None:

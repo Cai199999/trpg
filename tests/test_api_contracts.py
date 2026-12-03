@@ -150,6 +150,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "/api/v1/me/lobby" in script
     assert "/api/v1/me/characters/chat" in script
     assert "MODE_META" in script
+    assert "defaultTags" in script
     assert "mode-card" in script
     assert "character_panel" in script
     assert "renderPanel" in script

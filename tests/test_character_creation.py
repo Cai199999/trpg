@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.infrastructure.db.models import CharacterRevision
+from app.infrastructure.db.models import Character, CharacterRevision
+from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
 
@@ -102,6 +103,100 @@ def test_invalid_character_is_rejected(client: TestClient) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "CHARACTER_SCHEMA_INVALID"
+
+
+def test_character_create_is_idempotent(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _form(client, profiles["coc"])
+    sheet = coc["default_sheet"]
+    sheet["name"] = "幂等调查员"
+    payload = {
+        "profile_id": profiles["coc"]["id"],
+        "name": "幂等调查员",
+        "sheet": sheet,
+    }
+
+    first = client.post("/api/v1/me/characters", json=payload).json()
+    second = client.post("/api/v1/me/characters", json=payload).json()
+
+    assert first["id"] == second["id"]
+    listed = client.get(
+        "/api/v1/me/characters", params={"profile_id": profiles["coc"]["id"]}
+    ).json()["items"]
+    assert sum(1 for item in listed if item["name"] == "幂等调查员") == 1
+
+
+def test_characters_are_isolated_between_modes(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _form(client, profiles["coc"])
+    dnd = _form(client, profiles["dnd"])
+    coc_sheet = coc["default_sheet"]
+    coc_sheet["name"] = "跨模式调查员"
+    dnd_sheet = dnd["default_sheet"]
+    dnd_sheet["name"] = "跨模式冒险者"
+
+    coc_created = client.post(
+        "/api/v1/me/characters",
+        json={
+            "profile_id": profiles["coc"]["id"],
+            "name": "跨模式调查员",
+            "sheet": coc_sheet,
+        },
+    ).json()
+    dnd_created = client.post(
+        "/api/v1/me/characters",
+        json={
+            "profile_id": profiles["dnd"]["id"],
+            "name": "跨模式冒险者",
+            "sheet": dnd_sheet,
+        },
+    ).json()
+
+    coc_items = client.get(
+        "/api/v1/me/characters", params={"profile_id": profiles["coc"]["id"]}
+    ).json()["items"]
+    dnd_items = client.get(
+        "/api/v1/me/characters", params={"profile_id": profiles["dnd"]["id"]}
+    ).json()["items"]
+
+    assert any(item["id"] == coc_created["id"] for item in coc_items)
+    assert all(item["id"] != dnd_created["id"] for item in coc_items)
+    assert any(item["id"] == dnd_created["id"] for item in dnd_items)
+    assert all(item["id"] != coc_created["id"] for item in dnd_items)
+
+
+def test_dedupe_removes_identical_characters(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _form(client, profiles["coc"])
+    sheet = coc["default_sheet"]
+    sheet["name"] = "重复角色"
+    with db_session() as session:
+        user = GameRepository().get_or_create_demo_user(session)
+        for _ in range(2):
+            session.add(
+                Character(
+                    owner_id=user.id,
+                    profile_id=profiles["coc"]["id"],
+                    ruleset_id="coc7e",
+                    ruleset_version="1.0",
+                    schema_version="1.0",
+                    name="重复角色",
+                    sheet_json=sheet,
+                    status="active",
+                    version=1,
+                )
+            )
+
+    result = client.post(
+        "/api/v1/me/characters/dedupe",
+        params={"profile_id": profiles["coc"]["id"]},
+    ).json()
+
+    assert len(result["deleted_ids"]) >= 1
+    listed = client.get(
+        "/api/v1/me/characters", params={"profile_id": profiles["coc"]["id"]}
+    ).json()["items"]
+    assert sum(1 for item in listed if item["name"] == "重复角色") == 1
 
 
 def test_import_character_checks_ruleset(client: TestClient) -> None:

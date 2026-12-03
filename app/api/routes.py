@@ -121,6 +121,11 @@ def create_character(payload: CharacterCreateRequest) -> dict:
     )
 
 
+@router.post("/me/characters/dedupe")
+def dedupe_characters(profile_id: int = Query(..., gt=0)) -> dict:
+    return character_service.dedupe_characters(profile_id)
+
+
 @router.post("/me/characters/import")
 def import_character(payload: CharacterImportRequest) -> dict:
     return character_service.import_character(payload.profile_id, payload.character)

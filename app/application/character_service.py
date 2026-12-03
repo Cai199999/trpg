@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.mode_config import MODE_CONFIG
@@ -149,6 +151,16 @@ class CharacterService:
             character_name = (
                 name or str(normalized.get("name") or "").strip() or "未命名角色"
             )
+            # 幂等：同一档案、规则、名字与完整角色卡重复提交时直接返回已有角色。
+            existing = self._find_existing_character(
+                session,
+                profile.id,
+                config["ruleset_id"],
+                character_name,
+                normalized,
+            )
+            if existing is not None:
+                return self._character_dict(existing)
             character = Character(
                 owner_id=user.id,
                 profile_id=profile.id,
@@ -208,6 +220,66 @@ class CharacterService:
             )
         name = data.get("name") or sheet.get("name")
         return self.create_character(profile_id, name, sheet)
+
+    def dedupe_characters(self, profile_id: int) -> dict[str, Any]:
+        """软删除同档案下完全相同的重复角色，保留最早一条。"""
+        with db_session() as session:
+            (_user, profile, _config, _version, _ruleset, _pack, _pregen) = (
+                self._resolve(session, profile_id)
+            )
+            characters = list(
+                session.scalars(
+                    select(Character)
+                    .where(
+                        Character.profile_id == profile.id,
+                        Character.status == "active",
+                    )
+                    .order_by(Character.id)
+                ).all()
+            )
+            seen: set[tuple[str, str, str]] = set()
+            deleted: list[int] = []
+            for character in characters:
+                key = (
+                    character.ruleset_id,
+                    character.name,
+                    json.dumps(
+                        character.sheet_json,
+                        ensure_ascii=False,
+                        sort_keys=True,
+                    ),
+                )
+                if key in seen:
+                    character.status = "deleted"
+                    character.deleted_at = utcnow()
+                    deleted.append(character.id)
+                else:
+                    seen.add(key)
+            return {
+                "kept": len(seen),
+                "deleted_ids": deleted,
+            }
+
+    def _find_existing_character(
+        self,
+        session: Session,
+        profile_id: int,
+        ruleset_id: str,
+        name: str,
+        sheet: dict[str, Any],
+    ) -> Character | None:
+        rows = session.scalars(
+            select(Character).where(
+                Character.profile_id == profile_id,
+                Character.ruleset_id == ruleset_id,
+                Character.name == name,
+                Character.status != "deleted",
+            )
+        ).all()
+        for character in rows:
+            if character.sheet_json == sheet:
+                return character
+        return None
 
     def _resolve(
         self, session: Session, profile_id: int

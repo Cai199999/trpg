@@ -202,6 +202,8 @@ GET  /api/v1/me/lobby?profile_id=
 POST /api/v1/me/lobby/match
 GET  /api/v1/me/characters/form?profile_id=
 POST /api/v1/me/characters
+POST /api/v1/me/characters/import
+POST /api/v1/me/characters/dedupe?profile_id=
 POST /api/v1/me/characters/chat
 GET  /api/v1/rulesets
 GET  /api/v1/content-packs?ruleset_id=&ruleset_version=
@@ -266,6 +268,9 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
   - 当前规则、默认角色卡、按规则生成的分段表单；
   - CoC：属性/技能/背景；DnD：种族/职业/等级/属性/技能熟练；自定义：基础属性/技能/背景。
 - `POST /me/characters` 校验并保存角色卡，同时写入 `character_revision`。
+  - 幂等：同档案 + 同规则 + 同名字 + 完整角色卡一致时，返回已有角色，不重复创建。
+  - 隔离：角色库按 `profile_id` 查询，不同模式档案互不相通；跨规则集导入会被拒绝。
+  - `POST /me/characters/dedupe`：软删除同档案下完全相同的重复角色，保留最早一条。
 - `POST /me/characters/import` 校验导入角色的规则集版本后保存。
 - 角色卡支持 `avatar`（前端上传为图片 data URL；未上传时使用模式预设头像）。
 - `POST /me/characters/chat` 是角色 Agent 的多轮入口：

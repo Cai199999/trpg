@@ -122,7 +122,8 @@ _TAGS_BY_MODE: dict[str, dict[str, list[str]]] = {
         ],
     },
     "custom": {
-        "element": [tag["id"] for tag in TAG_CATALOG["element"]],
+        # 邪教标签只保留给 CoC，自定义不再出现。
+        "element": [tag["id"] for tag in TAG_CATALOG["element"] if tag["id"] != "cult"],
         "style": [tag["id"] for tag in TAG_CATALOG["style"]],
         "mechanic": [tag["id"] for tag in TAG_CATALOG["mechanic"]],
     },

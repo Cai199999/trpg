@@ -50,7 +50,7 @@ MODE_CONFIG: dict[str, dict[str, Any]] = {
         "content_pack_hint": "custom_lighthouse",
         "title": "自定义大厅",
         "background": "custom",
-        "tags": ["灯塔", "雨夜", "版本化", "d100"],
+        "tags": ["悬疑", "角色驱动", "调查", "d100"],
         "graveyard": True,
         "label": "自定义",
     },
