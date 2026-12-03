@@ -1,7 +1,7 @@
 # 项目简报：trpg-agent
 
 > 更新：2026-12-03  
-> 状态：最小 MVP 已跑通；上下文/记忆 v1.1 第 3 步（检索/指代）完成；三规则重构（CoC / DnD / 自定义）已落地；基线 v1.0 已冻结
+> 状态：三规则平台（CoC / DnD / 自定义）、多人房间、角色 Agent、真实 E2E 评测、骰子动画与房间笔记本已落地；全量 **130 passed**；基线 v1.0 已冻结
 
 ## 项目名称与目标
 
@@ -100,7 +100,7 @@
 - 赛后、墓地与社交：[docs/spec/13_postgame_graveyard_social.md](../spec/13_postgame_graveyard_social.md)
 - 账号档案、审核、语音与好友：[docs/spec/14_account_archive_social_voice.md](../spec/14_account_archive_social_voice.md)
 - Agent、工具与鉴权层：[docs/spec/15_agent_tool_auth.md](../spec/15_agent_tool_auth.md)
-- 工作记录：[2026-12-02_worklog.md](2026-12-02_worklog.md) / [2026-12-03_worklog.md](2026-12-03_worklog.md) / [2026-12-03_rulesets_refactor.md](2026-12-03_rulesets_refactor.md)
+- 工作记录：[2026-12-02_worklog.md](2026-12-02_worklog.md) / [2026-12-03_worklog.md](2026-12-03_worklog.md) / [2026-12-03_rulesets_refactor.md](2026-12-03_rulesets_refactor.md) / [2026-12-03_daily_summary.md](2026-12-03_daily_summary.md)
 - 规则系统与内容包：[docs/spec/17_rulesets_and_content_packs.md](../spec/17_rulesets_and_content_packs.md)
 - 冻结基线：[docs/spec/baseline/BASELINE_v1.md](../spec/baseline/BASELINE_v1.md)
 - 黄金集：[docs/spec/baseline/golden_set.md](../spec/baseline/golden_set.md)
@@ -110,10 +110,11 @@
 
 ## 下一步
 
-1. 角色库创建/导入/编辑与 `character_revision` 接入。
-2. 对局档案导出与赛后 10 分钟流程。
-3. 分阶段扩充 SRD 5.1 子集与 CoC 技能/法术表。
-4. 真实登录 + 三档案绑定；档案级配额与偏好。
-5. 房主 DM 双频道、好友、语音、墓地。
-6. 跑 10 局评测：完局率、泄露探针、规则用例、成本与延迟。
-7. 发布前把对外名称改为中性名（宇宙恐怖 d100 / d20 奇幻）。
+1. 配置 GitHub SSH key，推送当前分支。
+2. DeepSeek 余额恢复后跑 10 局评测：完局率、泄露探针、规则用例、成本与延迟。
+3. 实现真正的多结局/节点分支选择，而不是固定 `endings[0]`。
+4. 角色库编辑与 `character_revision` 接入；对局档案导出与赛后 10 分钟流程。
+5. 分阶段扩充 SRD 5.1 子集与 CoC 技能/法术表。
+6. 真实登录 + 三档案绑定；档案级配额与偏好。
+7. 房主 DM 双频道、好友、语音、墓地。
+8. 发布前把对外名称改为中性名（宇宙恐怖 d100 / d20 奇幻）。

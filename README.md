@@ -8,7 +8,8 @@
 - **自定义 d100**：v1（旧版灯塔）与 v2（可更新配置）并存，旧房间锁定原版本。
 
 基线文档：[`docs/spec/baseline/BASELINE_v1.md`](docs/spec/baseline/BASELINE_v1.md)  
-规则与内容包：[`docs/spec/17_rulesets_and_content_packs.md`](docs/spec/17_rulesets_and_content_packs.md)
+规则与内容包：[`docs/spec/17_rulesets_and_content_packs.md`](docs/spec/17_rulesets_and_content_packs.md)  
+今日工作固化：[`docs/memory/2026-12-03_daily_summary.md`](docs/memory/2026-12-03_daily_summary.md)
 
 ## 本地运行
 
