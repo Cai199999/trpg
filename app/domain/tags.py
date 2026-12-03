@@ -31,11 +31,6 @@ TAG_CATALOG: dict[str, list[dict[str, str]]] = {
         {"id": "campus", "label": "校园", "prompt": "青春、社团与隐藏规则"},
         {"id": "court", "label": "宫廷", "prompt": "权谋、礼仪与暗流"},
         {"id": "occult", "label": "神秘学", "prompt": "仪式、符号与禁忌知识"},
-        {
-            "id": "cult",
-            "label": "邪教",
-            "prompt": "虚构的秘密教团与禁忌仪式，不指向现实组织",
-        },
         {"id": "asylum", "label": "疗养院", "prompt": "封闭机构与失控记录"},
         {"id": "ancient_relic", "label": "远古遗物", "prompt": "不该被唤醒的旧物"},
         {"id": "dreamlands", "label": "梦境", "prompt": "梦与现实的边界"},
@@ -79,7 +74,6 @@ _TAGS_BY_MODE: dict[str, dict[str, list[str]]] = {
             "cosmic_horror",
             "mystery",
             "occult",
-            "cult",
             "asylum",
             "ancient_relic",
             "dreamlands",
@@ -122,8 +116,7 @@ _TAGS_BY_MODE: dict[str, dict[str, list[str]]] = {
         ],
     },
     "custom": {
-        # 邪教标签只保留给 CoC，自定义不再出现。
-        "element": [tag["id"] for tag in TAG_CATALOG["element"] if tag["id"] != "cult"],
+        "element": [tag["id"] for tag in TAG_CATALOG["element"]],
         "style": [tag["id"] for tag in TAG_CATALOG["style"]],
         "mechanic": [tag["id"] for tag in TAG_CATALOG["mechanic"]],
     },

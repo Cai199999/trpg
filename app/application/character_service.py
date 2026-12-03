@@ -494,6 +494,18 @@ class CharacterService:
         }
 
     def _character_dict(self, character: Character) -> dict[str, Any]:
+        sheet = character.sheet_json or {}
+        background = sheet.get("background")
+        if isinstance(background, dict):
+            background_text = str(
+                background.get("personal_description")
+                or background.get("ideology")
+                or ""
+            )
+        elif isinstance(background, str):
+            background_text = background
+        else:
+            background_text = str(sheet.get("story", "") or "")
         return {
             "id": character.id,
             "name": character.name,
@@ -504,5 +516,7 @@ class CharacterService:
             "content_pack_version": character.content_pack_version,
             "status": character.status,
             "version": character.version,
-            "avatar": (character.sheet_json or {}).get("avatar"),
+            "avatar": sheet.get("avatar"),
+            "occupation": sheet.get("occupation") or sheet.get("class") or "",
+            "background": background_text,
         }

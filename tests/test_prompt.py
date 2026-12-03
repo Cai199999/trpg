@@ -35,7 +35,7 @@ def test_system_prompt_injects_mode_background_and_safety() -> None:
     )
 
     assert "英雄奇幻冒险" in prompt
-    assert "虚构教团" in SYSTEM_PROMPT
+    assert "必须是虚构" in SYSTEM_PROMPT
     assert "不得提供现实伤害" in SYSTEM_PROMPT
 
 

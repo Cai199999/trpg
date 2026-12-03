@@ -273,6 +273,7 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
   - `POST /me/characters/dedupe`：软删除同档案下完全相同的重复角色，保留最早一条。
 - `POST /me/characters/import` 校验导入角色的规则集版本后保存。
 - 角色卡支持 `avatar`（前端上传为图片 data URL；未上传时使用模式预设头像）。
+- 角色展示不再只显示职业：角色库与等待区卡片显示头像、名称、下面小字显示背景/职业。
 - `POST /me/characters/chat` 是角色 Agent 的多轮入口：
   - 客户端提交完整 `messages` 与当前 `draft`；
   - 服务端不保存会话状态（A2A 风格）；

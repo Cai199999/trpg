@@ -69,7 +69,8 @@ def test_three_lobbies_have_distinct_style_tags_and_panel(
     assert "fantasy" in dnd_tags
     assert "cosmic_horror" not in dnd_tags
     assert "cyberpunk" in custom_tags
-    assert "cult" in coc_tags
+    assert "cult" not in coc_tags
+    assert "cult" not in dnd_tags
     assert "cult" not in custom_tags
 
 

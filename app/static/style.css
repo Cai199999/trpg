@@ -105,10 +105,29 @@ button.ghost { background: transparent; }
 .waiting-member .ready { color: #7ee787; font-size: 12px; }
 .waiting-member .not-ready { color: var(--muted); font-size: 12px; }
 .waiting-character {
-  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
   margin: 0 0 12px; padding: 8px 10px; border-radius: 10px;
   background: var(--panel-2); border: 1px solid var(--line);
 }
+.character-item {
+  display: flex; gap: 10px; align-items: center; min-width: 0;
+}
+.character-item-avatar {
+  width: 46px; height: 46px; border-radius: 50%; object-fit: cover;
+  border: 1px solid var(--line); background: var(--panel);
+  flex: 0 0 auto;
+}
+.character-item-body { min-width: 0; }
+.character-item-body strong { display: block; font-size: 13px; }
+.character-item-body p {
+  margin: 1px 0 0; font-size: 11px; line-height: 1.45;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: 260px;
+}
+.character-list-item {
+  padding: 8px 0; border-bottom: 1px dashed #243040;
+}
+.character-list-item:last-child { border-bottom: none; }
 .waiting-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pause-notice {
   margin: 12px 0; padding: 10px 14px; border-radius: 10px;

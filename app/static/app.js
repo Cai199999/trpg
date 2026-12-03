@@ -145,7 +145,9 @@ const el = {
   waitingPanel: document.getElementById("waiting-panel"),
   waitingStatus: document.getElementById("waiting-status"),
   waitingMembers: document.getElementById("waiting-members"),
-  waitingCharacterName: document.getElementById("waiting-character-name"),
+  waitingCharacterAvatar: document.getElementById("waiting-character-avatar"),
+  waitingCharacterTitle: document.getElementById("waiting-character-title"),
+  waitingCharacterBg: document.getElementById("waiting-character-bg"),
   waitingCharacterSelect: document.getElementById("waiting-character-select"),
   roomCreateCharacter: document.getElementById("room-create-character-btn"),
   readyBtn: document.getElementById("ready-btn"),
@@ -946,6 +948,7 @@ function render() {
     (member) => member.member_id === session.current_member_id
   );
   const isHost = currentMember?.role === "host";
+  const mode = modeFromRuleset(ruleset.id);
 
   el.title.textContent = session.title;
   el.meta.textContent = `${ruleset.name || ""} ${
@@ -971,13 +974,17 @@ function render() {
 
   if (isLobby) {
     el.waitingStatus.textContent = `${members.length} 人已加入`;
-    el.waitingCharacterName.textContent = `角色：${
-      session.character?.name || "未选择"
-    }`;
+    el.waitingCharacterTitle.textContent =
+      session.character?.name || "未选择角色";
+    el.waitingCharacterBg.textContent =
+      session.character?.story || "进入等待区后选择或创建角色。";
+    el.waitingCharacterAvatar.src =
+      session.character?.avatar ||
+      MODE_META[mode]?.avatar ||
+      MODE_META.custom.avatar;
     renderWaitingMembers(members, session.current_member_id);
   }
 
-  const mode = modeFromRuleset(ruleset.id);
   el.roomAvatarImg.src =
     session.character?.avatar ||
     MODE_META[mode]?.avatar ||
@@ -1292,17 +1299,58 @@ async function loadCharactersDrawer() {
     const data = await request(
       `/api/v1/me/characters?profile_id=${state.activeProfile.id}`
     );
-    renderRoster(
+    renderCharacterList(
       el.charactersList,
       data.items,
-      state.lobbyData?.lobby?.pregen,
-      "角色库"
+      state.lobbyData?.lobby?.pregen
     );
   } catch (error) {
     const message = document.createElement("p");
     message.className = "muted";
     message.textContent = error.message;
     el.charactersList.appendChild(message);
+  }
+}
+
+function renderCharacterList(target, items, pregen) {
+  target.replaceChildren();
+  if (!items || !items.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = pregen
+      ? `角色库为空；开局将使用预制卡：${pregen.name}。`
+      : "角色库为空。";
+    target.appendChild(empty);
+    return;
+  }
+  for (const item of items) {
+    const mode = modeFromRuleset(item.ruleset_id);
+    const card = document.createElement("div");
+    card.className = "character-item character-list-item";
+
+    const avatar = document.createElement("img");
+    avatar.className = "character-item-avatar";
+    avatar.alt = item.name;
+    avatar.src =
+      item.avatar || MODE_META[mode]?.avatar || MODE_META.custom.avatar;
+
+    const body = document.createElement("div");
+    body.className = "character-item-body";
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    const background = document.createElement("p");
+    background.className = "muted";
+    background.textContent =
+      item.background || item.occupation || "未填写背景";
+    const meta = document.createElement("p");
+    meta.className = "muted";
+    meta.textContent = `${item.ruleset_id} ${
+      item.ruleset_version || ""
+    } · ${item.status || ""}`.trim();
+    body.append(name, background, meta);
+
+    card.append(avatar, body);
+    target.appendChild(card);
   }
 }
 
