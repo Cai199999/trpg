@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-chat"
     # 0 表示每次检定使用系统随机源；正整数仅用于测试/回放。
     dice_seed: int = 0
+    # 卡关提示：真实时间与交互轮次同时满足后才给一次独立提示。
+    hint_idle_seconds: int = 180
+    hint_turns: int = 3
     context_recent_messages: int = 12
     context_message_budget: int = 3000
     memory_summary_every: int = 8

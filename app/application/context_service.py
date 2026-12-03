@@ -60,6 +60,9 @@ class ContextService:
             session, room.id, limit=settings.memory_highlight_limit
         )
         state = dict(room.state_json or {})
+        # 内部计时/去重数据不进入 LLM 上下文。
+        state.pop("pending_hint", None)
+        state.pop("node_attempts", None)
         run_sheet = room.run_sheet_json or {}
         current_node = self._current_node(run_sheet, state)
         resolved = list(state.get("resolved_nodes", []))

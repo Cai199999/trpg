@@ -1,10 +1,13 @@
 import re
+import time
 from dataclasses import asdict
+from difflib import SequenceMatcher
 from typing import Any
 
 from sqlalchemy.orm import Session
 
 from app.application.context_service import ContextService
+from app.config import settings
 from app.application.memory_service import MemoryService
 from app.application.narration_guard import NarrationGuard
 from app.application.retrieval_service import RetrievalService
@@ -23,6 +26,47 @@ from app.infrastructure.llm.base import LLMClient, LLMResult
 from app.rulesets.custom_d100.common import active_sheet
 from app.rulesets.factory import default_registry
 from app.tools.registry import GameContext, ToolRegistry
+
+# 相似行动判定时忽略的口语填充词；长词优先替换，避免“再次”被拆成“再”。
+# 叙事末尾的“明显引导答案”：拆出来作为待发送提示，不混进正文。
+_HINT_OPTION_MARKERS = (
+    "你可以",
+    "你还可以",
+    "你也可以",
+    "你是要",
+    "你要",
+    "你打算",
+    "你准备",
+    "你下一步",
+)
+_HINT_SOFT_MARKERS = ("建议你", "不妨", "最好先", "你可以考虑")
+
+_ACTION_FILLERS = (
+    "再一次",
+    "重新",
+    "再次",
+    "继续",
+    "尝试",
+    "试试",
+    "一下",
+    "一次",
+    "然后",
+    "接着",
+    "还是",
+    "想要",
+    "我想",
+    "我要",
+    "我",
+    "你",
+    "再",
+    "又",
+    "去",
+    "来",
+    "把",
+    "向",
+    "对",
+    "用",
+)
 
 
 class GameService:
@@ -65,6 +109,8 @@ class GameService:
     ) -> SessionView:
         with db_session() as session:
             room = self._require_room(session, session_id)
+            # 前端轮询会走这里；满足静默时间与轮次后由服务端补发独立提示。
+            self._maybe_offer_hint(session, room)
             return self._build_view(session, room, profile_id=profile_id)
 
     def start(self, session_id: int, profile_id: int | None = None) -> SessionView:
@@ -191,6 +237,11 @@ class GameService:
                 if member.profile_id
                 else None
             )
+            room_state = dict(room.state_json or {})
+            previous_node_id = room_state.get("current_node_id")
+            repeated_narration = self._previous_attempt(
+                room_state, previous_node_id, text
+            )
             self.repo.append_event(
                 session,
                 room,
@@ -205,6 +256,29 @@ class GameService:
                     "author_name": profile.display_name if profile else "玩家",
                 },
             )
+            if repeated_narration:
+                # 同一节点用相同/相似理由重复尝试：不再掷骰，复述上一次表达。
+                self.repo.append_event(
+                    session,
+                    room,
+                    "narrative.completed",
+                    "table",
+                    "table",
+                    "ai",
+                    None,
+                    {
+                        "text": "你重复了刚才的做法，得到的是同样的回应：\n\n"
+                        + repeated_narration,
+                        "repeated": True,
+                        "flagged": [],
+                    },
+                )
+                state = dict(room.state_json or {})
+                state["clock_min"] = int(state.get("clock_min", 0)) + 1
+                self.repo.update_state(session, room, state)
+                self._track_progress(session, room, previous_node_id)
+                self._maybe_offer_hint(session, room)
+                return self._build_view(session, room, profile_id=profile_id)
             ruleset, pack = self._resolve_room_ruleset(session, room)
             plan_context = self.context_service.build(
                 session,
@@ -335,11 +409,34 @@ class GameService:
                 tool_results,
                 check_state,
             )
+            # 节点是否有推进决定“卡关计时”是否归零。
+            self._track_progress(session, room, previous_node_id)
             guard = self.narration_guard.inspect(
                 narration.narration.strip() or "……", room.run_sheet_json
             )
+            narration_text, trailing_hint = self._split_trailing_hint(
+                guard.text.strip() or "……"
+            )
             state = dict(room.state_json or {})
             state["clock_min"] = int(state.get("clock_min", 0)) + 1
+            if (
+                trailing_hint
+                and previous_node_id
+                and state.get("current_node_id") == previous_node_id
+            ):
+                state["pending_hint"] = {
+                    "text": trailing_hint,
+                    "node_id": previous_node_id,
+                }
+            else:
+                state.pop("pending_hint", None)
+            self._remember_attempt(
+                state,
+                previous_node_id,
+                text,
+                narration_text,
+                check_state is not None,
+            )
             self.repo.update_state(session, room, state)
             self.repo.append_event(
                 session,
@@ -350,7 +447,7 @@ class GameService:
                 "ai",
                 None,
                 {
-                    "text": guard.text.strip() or "……",
+                    "text": narration_text,
                     "check_state": check_state,
                     "check_detail": check_detail,
                     "flagged": guard.issues,
@@ -383,6 +480,7 @@ class GameService:
                     },
                 )
             self.memory_service.maybe_summarize(session, room)
+            self._maybe_offer_hint(session, room)
             return self._build_view(session, room, profile_id=profile_id)
 
     def pause(self, session_id: int, profile_id: int | None = None) -> SessionView:
@@ -507,6 +605,215 @@ class GameService:
                 if result.get("detail"):
                     details.append(str(result["detail"]))
         return aggregate_states(states), "；".join(details)
+
+    def _previous_attempt(
+        self, state: dict[str, Any], node_id: str | None, action: str
+    ) -> str | None:
+        """同一节点内，只要之前真的掷过骰，就拦截相似理由的重复尝试。"""
+        if not node_id:
+            return None
+        attempts = state.get("node_attempts") or {}
+        if not isinstance(attempts, dict):
+            return None
+        entries = attempts.get(node_id)
+        if isinstance(entries, dict):
+            entries = [entries]
+        if not isinstance(entries, list):
+            return None
+        for entry in reversed(entries):
+            if not isinstance(entry, dict):
+                continue
+            if not entry.get("had_check") or not entry.get("narration"):
+                continue
+            if self._actions_similar(action, str(entry.get("action", ""))):
+                return str(entry["narration"])
+        return None
+
+    @staticmethod
+    def _remember_attempt(
+        state: dict[str, Any],
+        node_id: str | None,
+        action: str,
+        narration: str,
+        had_check: bool,
+    ) -> None:
+        if not node_id or not had_check:
+            return
+        attempts = state.get("node_attempts") or {}
+        if not isinstance(attempts, dict):
+            attempts = {}
+        entries = attempts.get(node_id) or []
+        if isinstance(entries, dict):
+            entries = [entries]
+        if not isinstance(entries, list):
+            entries = []
+        entries = list(entries)
+        entries.append(
+            {
+                "action": action,
+                "narration": narration,
+                "had_check": True,
+            }
+        )
+        # 只保留同一节点最近几次检定，避免状态无限增长。
+        attempts[node_id] = entries[-8:]
+        state["node_attempts"] = attempts
+
+    @staticmethod
+    def _is_hint_sentence(sentence: str) -> bool:
+        text = sentence.strip()
+        if not text or len(text) > 180:
+            return False
+        if any(marker in text for marker in _HINT_SOFT_MARKERS):
+            return True
+        if not any(marker in text for marker in _HINT_OPTION_MARKERS):
+            return False
+        # 只有带选择/下一步结构的句子才算引导，避免误删普通叙述。
+        return any(
+            marker in text for marker in ("也可以", "或者", "还是", "建议", "最好")
+        )
+
+    @classmethod
+    def _split_trailing_hint(cls, text: str) -> tuple[str, str | None]:
+        """把叙事末尾明显的下一步建议拆出来，正文不再包含它。"""
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return text, None
+        paragraphs = cleaned.split("\n\n")
+        last = paragraphs[-1].strip()
+        sentences = re.findall(r"[^。！？\n]+[。！？]?", last)
+        trailing: list[str] = []
+        while sentences:
+            sentence = sentences[-1].strip()
+            if not sentence:
+                sentences.pop()
+                continue
+            if not cls._is_hint_sentence(sentence):
+                break
+            trailing.insert(0, sentences.pop())
+        if not trailing:
+            return text, None
+        hint = "".join(trailing).strip()
+        remaining = "".join(sentences).strip()
+        if remaining:
+            paragraphs[-1] = remaining
+        else:
+            paragraphs = paragraphs[:-1]
+        narration = "\n\n".join(paragraphs).strip()
+        if not narration:
+            return text, None
+        return narration, hint
+
+    @staticmethod
+    def _normalize_action(text: str) -> str:
+        cleaned = re.sub(r"[^\w一-鿿]+", "", text.lower())
+        for filler in _ACTION_FILLERS:
+            cleaned = cleaned.replace(filler, "")
+        return cleaned
+
+    @classmethod
+    def _actions_similar(cls, first: str, second: str) -> bool:
+        left = cls._normalize_action(first)
+        right = cls._normalize_action(second)
+        if len(left) < 2 or len(right) < 2:
+            return False
+        if left == right:
+            return True
+        if left in right or right in left:
+            shorter = min(len(left), len(right))
+            longer = max(len(left), len(right))
+            if longer and shorter / longer >= 0.55:
+                return True
+        if SequenceMatcher(None, left, right).ratio() >= 0.72:
+            return True
+        left_grams = {left[index : index + 2] for index in range(len(left) - 1)}
+        right_grams = {right[index : index + 2] for index in range(len(right) - 1)}
+        if not left_grams or not right_grams:
+            return False
+        overlap = len(left_grams & right_grams) / len(left_grams | right_grams)
+        return overlap >= 0.66
+
+    def _track_progress(
+        self, session: Session, room: Room, previous_node_id: str | None
+    ) -> None:
+        """维护卡关计时：节点推进则归零，否则累计交互轮次。"""
+        state = dict(room.state_json or {})
+        now = time.time()
+        state.setdefault("last_progress_at", now)
+        state.setdefault("turns_since_progress", 0)
+        state.setdefault("last_hint_at", 0.0)
+        current_node_id = state.get("current_node_id")
+        if room.status == "ended" or current_node_id != previous_node_id:
+            state["last_progress_at"] = now
+            state["turns_since_progress"] = 0
+            state["last_hint_at"] = 0.0
+            state.pop("pending_hint", None)
+        else:
+            state["turns_since_progress"] = (
+                int(state.get("turns_since_progress", 0)) + 1
+            )
+        self.repo.update_state(session, room, state)
+
+    def _maybe_offer_hint(self, session: Session, room: Room) -> None:
+        """时间与轮次同时达标后，发一条独立提示，而不是塞进叙事。"""
+        if room.status != "playing":
+            return
+        state = dict(room.state_json or {})
+        now = time.time()
+        if "last_progress_at" not in state:
+            state["last_progress_at"] = now
+            state["turns_since_progress"] = 0
+            state["last_hint_at"] = 0.0
+            self.repo.update_state(session, room, state)
+            return
+        idle_seconds = now - float(state.get("last_progress_at", now))
+        turns = int(state.get("turns_since_progress", 0))
+        last_hint_at = float(state.get("last_hint_at", 0.0) or 0.0)
+        if idle_seconds < settings.hint_idle_seconds or turns < settings.hint_turns:
+            return
+        if last_hint_at and now - last_hint_at < settings.hint_idle_seconds:
+            return
+        node_id = state.get("current_node_id")
+        node = next(
+            (
+                item
+                for item in (room.run_sheet_json or {}).get("key_nodes", [])
+                if item.get("id") == node_id
+            ),
+            None,
+        )
+        if node is None:
+            return
+        pending = state.get("pending_hint") or {}
+        if not isinstance(pending, dict):
+            pending = {}
+        if pending.get("node_id") == node_id and pending.get("text"):
+            hint_text = str(pending["text"]).strip()
+        else:
+            guidance = node.get("guidance") or {}
+            hint_text = str(
+                guidance.get("standard") or guidance.get("story") or ""
+            ).strip()
+        if not hint_text:
+            return
+        self.repo.append_event(
+            session,
+            room,
+            "hint.offered",
+            "table",
+            "table",
+            "system",
+            None,
+            {
+                "text": f"（提示）{hint_text}",
+                "turns_since_progress": turns,
+                "idle_seconds": round(idle_seconds, 1),
+                "reason": "idle_and_turns",
+            },
+        )
+        state["last_hint_at"] = now
+        state.pop("pending_hint", None)
+        self.repo.update_state(session, room, state)
 
     def _can_resolve_node(
         self,
@@ -745,6 +1052,9 @@ class GameService:
         )
         sheet = active_sheet(room_character)
         state = dict(room.state_json or {})
+        # 待发送提示与去重记录只留在服务端，不提前暴露给前端。
+        state.pop("pending_hint", None)
+        state.pop("node_attempts", None)
         panel = ruleset.build_panel(sheet, state=state, viewer="player")
         run_sheet = room.run_sheet_json or {}
         module_id = room.module_id or run_sheet.get("id")

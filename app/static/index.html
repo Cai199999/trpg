@@ -115,6 +115,7 @@
           </div>
           <div class="top-actions">
             <span id="clock" class="pill">--:--</span>
+            <button id="toggle-notebook-btn" class="ghost" title="切换角色 / 笔记本">笔记本</button>
             <button id="pause-room-btn" class="ghost" hidden>暂停</button>
             <button id="resume-room-btn" class="ghost" hidden>继续</button>
             <button id="end-room-btn" class="ghost" hidden>结束</button>
@@ -179,15 +180,36 @@
           </section>
 
           <aside class="side-panel">
-            <div id="room-avatar" class="room-avatar">
-              <img id="room-avatar-img" alt="角色头像" />
+            <div id="side-character-view">
+              <div id="room-avatar" class="room-avatar">
+                <img id="room-avatar-img" alt="角色头像" />
+              </div>
+              <div id="character" class="character">
+                <p class="muted">角色面板由当前规则引擎生成。</p>
+              </div>
+              <h3>地图</h3>
+              <div id="map" class="map"></div>
+              <p id="license" class="license muted"></p>
             </div>
-            <div id="character" class="character">
-              <p class="muted">角色面板由当前规则引擎生成。</p>
-            </div>
-            <h3>地图</h3>
-            <div id="map" class="map"></div>
-            <p id="license" class="license muted"></p>
+            <section id="side-notebook-view" class="notebook" hidden>
+              <div class="notebook-head">
+                <h3>笔记本</h3>
+                <button id="notebook-clear" class="ghost">清空</button>
+              </div>
+              <p class="muted">
+                点击左侧任意对话气泡可直接记录；也可以自己写。
+              </p>
+              <textarea
+                id="notebook-input"
+                class="notebook-input"
+                placeholder="记录线索、NPC、计划…"
+              ></textarea>
+              <div class="notebook-actions">
+                <button id="notebook-add" class="primary">添加笔记</button>
+                <span id="notebook-status" class="muted"></span>
+              </div>
+              <div id="notebook-list" class="notebook-list"></div>
+            </section>
           </aside>
         </main>
       </section>
@@ -382,6 +404,8 @@
         </div>
       </div>
     </div>
+
+    <div id="toast" class="toast" hidden></div>
 
     <!-- 检定骰子：从屏幕外飞入、弹跳落地后展示结果 -->
     <div id="dice-overlay" class="dice-overlay" hidden aria-hidden="true">

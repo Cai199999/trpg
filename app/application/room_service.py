@@ -13,6 +13,7 @@ from __future__ import annotations
 import copy
 import secrets
 import string
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -625,6 +626,10 @@ class RoomService:
         state["story_instance_id"] = story_data["instance"]["id"]
         state["tags"] = list(spec.tags)
         state["story_source"] = story_source
+        # 卡关提示计时：节点推进后重置；时间与轮次同时满足才提示。
+        state["last_progress_at"] = time.time()
+        state["turns_since_progress"] = 0
+        state["last_hint_at"] = 0.0
         room = Room(
             code=code,
             title=title,

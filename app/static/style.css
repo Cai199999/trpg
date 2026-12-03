@@ -411,14 +411,33 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
 
 .chat-panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-  display: flex; flex-direction: column; min-height: 66vh;
+  display: flex; flex-direction: column;
+  height: min(72vh, 820px); min-height: 420px; overflow: hidden;
 }
-.messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.message { max-width: 88%; padding: 9px 12px; border-radius: 10px; white-space: pre-wrap; }
+.messages {
+  flex: 1; min-height: 0; padding: 16px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  scrollbar-width: thin; scrollbar-color: #3b4a5c transparent;
+}
+.messages::-webkit-scrollbar { width: 9px; }
+.messages::-webkit-scrollbar-track { background: transparent; }
+.messages::-webkit-scrollbar-thumb {
+  background: #3b4a5c; border-radius: 99px; border: 2px solid var(--panel);
+}
+.messages::-webkit-scrollbar-thumb:hover { background: #52657c; }
+.message {
+  max-width: 88%; padding: 9px 12px; border-radius: 10px; white-space: pre-wrap;
+  cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.message:hover { border-color: #52657c; box-shadow: 0 0 0 1px rgba(88, 166, 255, .16); }
 .message.narration { background: #1a2635; border: 1px solid #26384d; align-self: flex-start; }
 .message.player { background: #173a2a; border: 1px solid #245c3f; align-self: flex-end; }
 .message.dice { background: #2a2413; border: 1px solid #5c4a1b; color: #f0d58c; font-variant-numeric: tabular-nums; }
 .message.system { background: #2a1717; border: 1px solid #5c2424; color: #ffb3ad; }
+.message.hint {
+  background: #2a2413; border: 1px dashed #8a6d2f; color: #f0d58c;
+  align-self: center; max-width: 96%; font-size: 13px;
+}
 .message .who { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
 .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
 
@@ -437,7 +456,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .side-panel {
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
-  padding: 12px; min-height: 66vh;
+  padding: 12px; height: min(72vh, 820px); min-height: 420px;
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: #3b4a5c transparent;
+}
+.side-panel::-webkit-scrollbar { width: 8px; }
+.side-panel::-webkit-scrollbar-thumb {
+  background: #3b4a5c; border-radius: 99px; border: 2px solid var(--panel);
 }
 .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
 .tab { padding: 6px 9px; font-size: 12px; }
@@ -575,3 +599,37 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   .dice-caption { transition: none; }
 }
+
+/* ---- 房间笔记本 ---- */
+.notebook { display: flex; flex-direction: column; gap: 10px; }
+.notebook-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.notebook-head h3 { margin: 0; }
+.notebook-input {
+  width: 100%; min-height: 110px; resize: vertical;
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+  border-radius: 9px; padding: 10px 12px; outline: none; font: inherit;
+}
+.notebook-input:focus { border-color: var(--accent); }
+.notebook-actions { display: flex; align-items: center; gap: 10px; }
+.notebook-list { display: flex; flex-direction: column; gap: 8px; }
+.notebook-entry {
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px;
+  padding: 9px 10px; white-space: pre-wrap; word-break: break-word;
+}
+.notebook-entry header {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 8px; margin-bottom: 4px; color: var(--muted); font-size: 11px;
+}
+.notebook-entry p { margin: 0; font-size: 13px; line-height: 1.5; }
+.notebook-entry button {
+  padding: 1px 7px; font-size: 11px; line-height: 1.5;
+}
+.toast {
+  position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 10px);
+  z-index: 140; padding: 9px 16px; border-radius: 99px;
+  background: rgba(21, 27, 35, .96); border: 1px solid var(--line);
+  color: var(--text); font-size: 13px; box-shadow: 0 14px 34px rgba(0, 0, 0, .45);
+  opacity: 0; transition: opacity .18s ease, transform .18s ease;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }

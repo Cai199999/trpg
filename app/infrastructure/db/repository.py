@@ -317,6 +317,7 @@ class GameRepository:
             "action.declared",
             "check.resolved",
             "system.message",
+            "hint.offered",
         )
         statement = select(Event).where(Event.room_id == room_id, Event.type.in_(types))
         if not include_dm:
@@ -359,6 +360,19 @@ class GameRepository:
                         role="系统",
                         kind="dice",
                         text=payload.get("detail", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                        payload=payload,
+                    )
+                )
+            elif event.type == "hint.offered":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role="提示",
+                        kind="hint",
+                        text=payload.get("text", ""),
                         created_at=(
                             event.created_at.isoformat() if event.created_at else ""
                         ),

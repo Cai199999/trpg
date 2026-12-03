@@ -28,6 +28,13 @@ const state = {
   diceBusy: false,
   diceEpoch: 0,
   diceActiveAnimations: [],
+  // 聊天滚动与笔记本。
+  lastMessageId: 0,
+  messagesRendered: false,
+  sideMode: "character",
+  notebook: [],
+  notebookKey: "",
+  toastTimer: null,
 };
 
 // 登录后的模式选择卡片：图片 + 标题 + 一段描述。
@@ -181,6 +188,15 @@ const el = {
   diceFace: document.getElementById("dice-face"),
   diceShadow: document.getElementById("dice-shadow"),
   diceCaption: document.getElementById("dice-caption"),
+  toggleNotebookBtn: document.getElementById("toggle-notebook-btn"),
+  sideCharacterView: document.getElementById("side-character-view"),
+  sideNotebookView: document.getElementById("side-notebook-view"),
+  notebookInput: document.getElementById("notebook-input"),
+  notebookAdd: document.getElementById("notebook-add"),
+  notebookClear: document.getElementById("notebook-clear"),
+  notebookList: document.getElementById("notebook-list"),
+  notebookStatus: document.getElementById("notebook-status"),
+  toast: document.getElementById("toast"),
   // 抽屉
   friendsDrawer: document.getElementById("friends-drawer"),
   charactersDrawer: document.getElementById("characters-drawer"),
@@ -306,7 +322,7 @@ async function showLobby() {
     return;
   }
   disconnectWebSocket();
-  resetDiceTracker();
+  resetRoomUi(false);
   if (state.polling) {
     clearInterval(state.polling);
     state.polling = null;
@@ -470,7 +486,7 @@ async function enterRoom(roomId) {
     );
     state.sessionId = roomId;
     state.session = view;
-    resetDiceTracker();
+    resetRoomUi();
     showGame();
     render();
     loadWaitingCharacters();
@@ -496,7 +512,7 @@ async function joinRoom(roomId) {
     });
     state.sessionId = roomId;
     state.session = view;
-    resetDiceTracker();
+    resetRoomUi();
     showGame();
     render();
     loadWaitingCharacters();
@@ -843,7 +859,7 @@ async function startGame(options = null) {
     });
     state.sessionId = created.session_id;
     state.session = created;
-    resetDiceTracker();
+    resetRoomUi();
     showGame();
     render();
     loadWaitingCharacters();
@@ -1017,7 +1033,7 @@ function render() {
   const canAct = status === "playing";
   el.input.disabled = !canAct;
   el.send.disabled = !canAct;
-  if (canAct) el.input.focus();
+  // 不在轮询渲染时抢焦点，避免用户读笔记/旧消息时被拉回输入框。
   if (session.ended && state.polling) {
     clearInterval(state.polling);
     state.polling = null;
@@ -1054,6 +1070,17 @@ function renderWaitingMembers(members, currentMemberId) {
 
 function renderMessages(messages) {
   trackDiceMessages(messages);
+  const nearBottom =
+    el.messages.scrollHeight - el.messages.scrollTop - el.messages.clientHeight <
+    80;
+  const firstRender = !state.messagesRendered;
+  const lastMessageId = messages.length
+    ? messages[messages.length - 1].id
+    : 0;
+  const hasNewMessage = lastMessageId !== state.lastMessageId;
+  state.lastMessageId = lastMessageId;
+  state.messagesRendered = true;
+
   el.messages.replaceChildren();
   if (!messages.length) {
     const empty = document.createElement("div");
@@ -1065,17 +1092,159 @@ function renderMessages(messages) {
   for (const message of messages) {
     const bubble = document.createElement("div");
     bubble.className = `message ${message.kind}`;
+    bubble.title = "点击记入笔记本";
     const who = document.createElement("span");
     who.className = "who";
     who.textContent = message.role;
     bubble.appendChild(who);
     bubble.appendChild(document.createTextNode(message.text));
+    bubble.addEventListener("click", () => {
+      // 用户正在选中复制文本时不记录，避免误触。
+      if (window.getSelection()?.toString()) return;
+      addNotebookEntry(message.text, message.role);
+    });
     el.messages.appendChild(bubble);
   }
-  el.messages.scrollTop = el.messages.scrollHeight;
+  // 只有首次渲染或用户本来就在底部时才跟随新消息，避免把人从上面拽下来。
+  if (firstRender || (hasNewMessage && nearBottom)) {
+    el.messages.scrollTop = el.messages.scrollHeight;
+  }
+}
+
+// ==================== 房间笔记本 ====================
+
+function setSideMode(mode) {
+  state.sideMode = mode === "notebook" ? "notebook" : "character";
+  const notebook = state.sideMode === "notebook";
+  if (el.sideCharacterView) el.sideCharacterView.hidden = notebook;
+  if (el.sideNotebookView) el.sideNotebookView.hidden = !notebook;
+  if (el.toggleNotebookBtn) {
+    el.toggleNotebookBtn.textContent = notebook ? "角色" : "笔记本";
+    el.toggleNotebookBtn.title = notebook
+      ? "切回角色面板"
+      : "切换角色 / 笔记本";
+  }
+  if (notebook) renderNotebook();
+}
+
+function notebookStorageKey() {
+  if (!state.sessionId || !state.activeProfile) return "";
+  return `trpg:notebook:${state.sessionId}:${state.activeProfile.id}`;
+}
+
+function loadNotebook() {
+  state.notebookKey = notebookStorageKey();
+  state.notebook = [];
+  if (state.notebookKey) {
+    try {
+      const raw = localStorage.getItem(state.notebookKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        state.notebook = parsed.filter(
+          (entry) => entry && typeof entry.text === "string"
+        );
+      }
+    } catch {
+      state.notebook = [];
+    }
+  }
+  renderNotebook();
+}
+
+function saveNotebook() {
+  if (!state.notebookKey) return;
+  try {
+    localStorage.setItem(state.notebookKey, JSON.stringify(state.notebook));
+    if (el.notebookStatus) el.notebookStatus.textContent = "已保存到本机";
+  } catch {
+    if (el.notebookStatus) el.notebookStatus.textContent = "浏览器存储不可用";
+  }
+}
+
+function renderNotebook() {
+  if (!el.notebookList) return;
+  el.notebookList.replaceChildren();
+  if (!state.notebook.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "还没有笔记。点击对话气泡，或在上方输入。";
+    el.notebookList.appendChild(empty);
+    return;
+  }
+  for (const entry of state.notebook) {
+    const card = document.createElement("article");
+    card.className = "notebook-entry";
+    const header = document.createElement("header");
+    const meta = document.createElement("span");
+    const time = entry.createdAt
+      ? new Date(entry.createdAt).toLocaleTimeString("zh-CN", {
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "";
+    meta.textContent = [entry.source, time].filter(Boolean).join(" · ");
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost";
+    remove.textContent = "删除";
+    remove.addEventListener("click", () => deleteNotebookEntry(entry.id));
+    header.append(meta, remove);
+    const body = document.createElement("p");
+    body.textContent = entry.text;
+    card.append(header, body);
+    el.notebookList.appendChild(card);
+  }
+}
+
+function addNotebookEntry(text, source = "") {
+  const cleaned = String(text || "").trim();
+  if (!cleaned) return;
+  state.notebook.unshift({
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    text: cleaned,
+    source: String(source || ""),
+    createdAt: new Date().toISOString(),
+  });
+  saveNotebook();
+  renderNotebook();
+  showToast("已记入笔记本");
+}
+
+function deleteNotebookEntry(id) {
+  state.notebook = state.notebook.filter((entry) => entry.id !== id);
+  saveNotebook();
+  renderNotebook();
+}
+
+function showToast(text) {
+  if (!el.toast) return;
+  el.toast.textContent = text;
+  el.toast.hidden = false;
+  requestAnimationFrame(() => el.toast.classList.add("show"));
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => {
+    el.toast.classList.remove("show");
+    setTimeout(() => {
+      el.toast.hidden = true;
+    }, 220);
+  }, 1600);
 }
 
 // ==================== 检定骰子动画 ====================
+
+function resetRoomUi(loadNotes = true) {
+  resetDiceTracker();
+  state.lastMessageId = 0;
+  state.messagesRendered = false;
+  state.notebook = [];
+  state.notebookKey = "";
+  setSideMode("character");
+  if (loadNotes && state.sessionId && state.activeProfile) {
+    loadNotebook();
+  } else {
+    renderNotebook();
+  }
+}
 
 function resetDiceTracker() {
   state.diceEpoch += 1;
@@ -2051,6 +2220,28 @@ el.resumeRoomBtn.addEventListener("click", () => roomControl("resume"));
 el.endRoomBtn.addEventListener("click", () => roomControl("end"));
 el.lobbySwitchMode.addEventListener("click", showModeOverlay);
 el.backLobby.addEventListener("click", showLobby);
+el.toggleNotebookBtn.addEventListener("click", () =>
+  setSideMode(state.sideMode === "notebook" ? "character" : "notebook")
+);
+el.notebookAdd.addEventListener("click", () => {
+  addNotebookEntry(el.notebookInput.value, "手写");
+  el.notebookInput.value = "";
+});
+el.notebookInput.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    addNotebookEntry(el.notebookInput.value, "手写");
+    el.notebookInput.value = "";
+  }
+});
+el.notebookClear.addEventListener("click", () => {
+  if (!state.notebook.length) return;
+  if (!window.confirm("清空本房间的笔记本？")) return;
+  state.notebook = [];
+  saveNotebook();
+  renderNotebook();
+  showToast("笔记本已清空");
+});
 el.roomSearch.addEventListener("input", () => {
   state.roomFilter = el.roomSearch.value;
   renderRooms(state.lobbyData?.lobby?.rooms || []);
