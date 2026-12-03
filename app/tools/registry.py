@@ -89,25 +89,62 @@ class ToolRegistry:
         }
 
     def _handle_check(self, ctx: GameContext, args: dict) -> dict:
+        extra = dict(args.get("extra") or {})
+        for key in ("success_loss", "failure_loss", "opponent_target", "damage"):
+            if key in args:
+                extra.setdefault(key, args[key])
         request = CheckRequest(
             kind=str(args.get("kind", "skill")),
-            target_key=str(
-                args.get("skill") or args.get("target_key") or "investigation"
-            ),
+            target_key=str(args.get("skill") or args.get("target_key") or ""),
             difficulty=str(args.get("difficulty", "regular")),
             dc=int(args["dc"]) if args.get("dc") is not None else None,
             advantage=str(args.get("advantage", "normal")),
             bonus_dice=int(args.get("bonus_dice", 0)),
             penalty_dice=int(args.get("penalty_dice", 0)),
-            extra=dict(args.get("extra") or {}),
+            extra=extra,
         )
-        result = ctx.ruleset.resolve_check(
-            request, active_sheet(ctx.room_character), DiceRng(settings.dice_seed)
-        )
+        sheet = active_sheet(ctx.room_character)
+        result = ctx.ruleset.resolve_check(request, sheet, DiceRng(settings.dice_seed))
         payload = dict(result.payload)
         payload.setdefault("detail", result.detail)
         payload.setdefault("success", result.success)
         payload.setdefault("degree", result.degree)
+
+        # 检定自带的效果（如理智损失）在这里落地，并写 state.changed 事件。
+        if result.effects:
+            effect_result = ctx.ruleset.apply_effects(sheet, result.effects)
+            if effect_result.applied:
+                self.repo.update_character(
+                    ctx.session, ctx.room_character, effect_result.actor
+                )
+                applied_payload = []
+                for effect in effect_result.applied:
+                    before = effect.meta.get("before", 0)
+                    after = effect.meta.get("after", 0)
+                    applied_payload.append(
+                        {
+                            "field": effect.target,
+                            "before": before,
+                            "after": after,
+                        }
+                    )
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "state.changed",
+                        "table",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "field": effect.target,
+                            "before": before,
+                            "after": after,
+                            "reason": "check_effect",
+                        },
+                    )
+                payload["effects"] = applied_payload
+
         self.repo.append_event(
             ctx.session,
             ctx.room,
@@ -121,7 +158,7 @@ class ToolRegistry:
         return payload
 
     def _handle_effect(self, ctx: GameContext, args: dict) -> dict:
-        field = str(args.get("field") or args.get("target") or "")
+        field = str(args.get("field") or args.get("target") or "hp")
         value = int(args.get("delta", args.get("value", 0)))
         kind = str(args.get("effect_kind", "delta"))
         result = ctx.ruleset.apply_effects(

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from app.application.ruleset_registry import RuleSetRegistry
+from app.rulesets.coc7e.ruleset import CoC7eRuleSet
 from app.rulesets.custom_d100.v1 import CustomD100V1
 from app.rulesets.custom_d100.v2 import CustomD100V2
 
@@ -17,6 +18,7 @@ def default_registry() -> RuleSetRegistry:
     v2 = CustomD100V2()
     registry.register(v1, ruleset_id="custom_d100", version="1.0")
     registry.register(v2, ruleset_id="custom_d100", version="2.0")
+    registry.register(CoC7eRuleSet(), ruleset_id="coc7e", version="1.0")
 
     # 重构前的 d100_core@0.1.0 旧局回放。
     registry.register_alias("d100_core", "0.1.0", "custom_d100_v1")

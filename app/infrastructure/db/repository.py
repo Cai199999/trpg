@@ -407,16 +407,24 @@ class GameRepository:
             for token in scene_json.get("tokens", [])
             if token.get("visible", True)
         ]
+        # 旧扁平字段只做兼容展示；新前端应使用 character_panel。
+        # 不同规则系统的资源位置不同：v1 在顶层，CoC 在 derived。
+        derived = sheet.get("derived") or {}
         character = CharacterView(
             name=sheet.get("name", "调查员"),
-            hp=int(sheet.get("hp", 0)),
-            max_hp=int(sheet.get("max_hp", 0)),
-            sanity=int(sheet.get("sanity", 0)),
-            max_sanity=int(sheet.get("max_sanity", 0)),
-            attributes=dict(sheet.get("attributes", {})),
+            hp=int(sheet.get("hp", derived.get("hp", 0))),
+            max_hp=int(sheet.get("max_hp", derived.get("max_hp", 0))),
+            sanity=int(sheet.get("sanity", derived.get("san", 0))),
+            max_sanity=int(sheet.get("max_sanity", derived.get("max_san", 0))),
+            attributes=dict(
+                sheet.get("attributes") or sheet.get("characteristics") or {}
+            ),
             skills=dict(sheet.get("skills", {})),
             inventory=list(sheet.get("inventory", [])),
-            story=str(sheet.get("story", "")),
+            story=str(
+                sheet.get("story")
+                or (sheet.get("background") or {}).get("personal_description", "")
+            ),
         )
         state = dict(room.state_json or {})
         return SessionView(

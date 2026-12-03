@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0",
+  "id": "the_thirteenth_bell",
+  "title": "第十三声钟",
+  "genre": "cosmic_horror",
+  "tone": "阴冷、克制",
+  "content_rating": "mature",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "coc7e",
+    "version": "1.0",
+    "character_schema_version": "1.0"
+  },
+  "duration": {
+    "target_min": 30,
+    "hard_max_min": 45,
+    "acts": [
+      { "id": "act1", "budget_min": 8 },
+      { "id": "act2", "budget_min": 12 },
+      { "id": "act3", "budget_min": 10 }
+    ]
+  },
+  "players": { "min": 1, "recommended": 1, "max": 4 },
+  "premise": "海边小镇的钟楼每晚敲十二下。最近多出了第十三声，听到的人第二天都不记得自己做过什么。",
+  "opening": "盐沼镇的钟楼每晚敲十二下。今晚，你数到了第十三声。镇上的人都说，听到第十三声的人，第二天会忘记自己做过什么。雨停了，钟楼的门虚掩着。你下一步做什么？",
+  "npcs": [
+    {
+      "id": "sexton",
+      "name": "老守夜人",
+      "role": "钟楼守夜人",
+      "knowledge": [
+        "钟楼最后一次维修是三十年前",
+        "第十三声只在没有月亮的夜里出现",
+        "地下墓室的门被铁链锁着"
+      ],
+      "secret": "他早已听不见钟声，因为他把耳朵献给了钟",
+      "reply": "守夜人缩在炉火旁，像是没听见你进门。他低声说：别数到十三。钟楼最后一次修是三十年前，地下墓室的门一直锁着。"
+    },
+    {
+      "id": "innkeeper",
+      "name": "旅店老板",
+      "role": "消息灵通的当地人",
+      "knowledge": [
+        "失踪的人都在钟楼附近出现过",
+        "钟声响起时不要数到十三",
+        "老守夜人三十年前上过钟楼"
+      ],
+      "secret": "他收过守夜人的钱，替他隐瞒钟楼里的东西",
+      "reply": "老板擦着杯子，眼神躲闪：最近失踪的人？都在钟楼附近见过。听我一句，钟声响的时候别数到十三。"
+    }
+  ],
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "钟楼外的抓痕",
+      "scene_id": "square",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "spot_hidden", "gte": 50 },
+            { "skill": "library_use", "gte": 50 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_02",
+          "kind": "clue",
+          "bridge": "抓痕指向钟楼内部",
+          "condition": "kn_01_resolved"
+        }
+      ],
+      "guidance": {
+        "story": "门上有从里面抓出来的痕迹。",
+        "standard": "需要侦查或查阅旧档案。",
+        "hardcore": "停留太久会引来守夜人。"
+      }
+    },
+    {
+      "id": "kn_02",
+      "title": "钟室里的影子",
+      "scene_id": "bell_room",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "spot_hidden", "gte": 50 },
+            { "skill": "psychology", "gte": 45 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "影子在钟绳旁低语",
+          "condition": "kn_02_resolved"
+        }
+      ],
+      "guidance": {
+        "story": "钟室里有个背对你的影子。",
+        "standard": "看清它需要冷静与观察。",
+        "hardcore": "直视它会让理智受损。"
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "第十三声",
+      "scene_id": "bell_room",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "fighting_brawl", "gte": 45 },
+            { "skill": "occult", "gte": 40 }
+          ]
+        }
+      ],
+      "links": [],
+      "guidance": {
+        "story": "钟绳就在眼前，第十三声即将响起。",
+        "standard": "割断钟绳或直面影子。",
+        "hardcore": "失败会让钟声带走你的名字。"
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "钟楼木门上有一道从里面抓出来的痕迹。",
+      "node_id": "kn_01"
+    },
+    {
+      "id": "clue_02",
+      "text": "守夜人的记录本上反复写着：不要数到十三。",
+      "node_id": "kn_02"
+    },
+    {
+      "id": "clue_03",
+      "text": "钟绳末端缠着一缕灰白的头发。",
+      "node_id": "kn_03"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_silence",
+      "condition": "kn_03_resolved",
+      "summary": "你割断钟绳，第十三声没有响起。",
+      "epilogue": "天亮时，镇上的人都说昨晚只听见了十二声。"
+    },
+    {
+      "id": "ending_bell",
+      "condition": "kn_03_failed",
+      "summary": "钟声响起，你听见自己的名字。",
+      "epilogue": "第二天，没有人记得你来过盐沼镇。"
+    }
+  ],
+  "scene": {
+    "id": "saltmarsh",
+    "name": "盐沼镇",
+    "map_mode": "zone",
+    "zones": [
+      { "id": "square", "name": "钟楼广场", "kind": "town", "visible": true },
+      { "id": "tower_stairs", "name": "钟楼楼梯", "kind": "event", "visible": false },
+      { "id": "bell_room", "name": "钟室", "kind": "event", "visible": false },
+      { "id": "crypt", "name": "地下墓室", "kind": "event", "visible": false }
+    ],
+    "tokens": [
+      { "id": "player", "name": "你", "position": "square", "visible": true },
+      { "id": "sexton", "name": "老守夜人", "position": "bell_room", "visible": false }
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "stages": [
+    {
+      "id": "start",
+      "when": { "mode": "start" },
+      "narration": "盐沼镇的钟楼每晚敲十二下。今晚，你数到了第十三声。镇上的人都说，听到第十三声的人，第二天会忘记自己做过什么。雨停了，钟楼的门虚掩着。你下一步做什么？"
+    },
+    {
+      "id": "innkeeper",
+      "when": {
+        "keyword_groups": [
+          ["老板", "旅店", "问", "打听"],
+          ["钟", "十三", "失踪"]
+        ]
+      },
+      "narration": "老板擦着杯子，眼神躲闪：最近失踪的人？都在钟楼附近见过。听我一句，钟声响的时候别数到十三。"
+    },
+    {
+      "id": "kn_01",
+      "when": {
+        "current_node_id": "kn_01",
+        "keywords": ["抓痕", "钟楼", "门", "调查", "查看", "推"]
+      },
+      "narration": "你借着手电贴近钟楼木门。门缝里有一道从里面抓出来的痕迹，指甲印很深。门后是通往钟室的窄楼梯。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": { "kind": "skill", "skill": "spot_hidden", "difficulty": "regular" }
+        },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "tower_stairs" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "success" } }
+      ]
+    },
+    {
+      "id": "kn_02",
+      "when": {
+        "current_node_id": "kn_02",
+        "keywords": ["钟室", "影子", "上去", "推门", "看", "楼梯"]
+      },
+      "narration": "你推开钟室的门。钟绳旁站着一个背对你的影子，它没有脚。你听见它用守夜人的声音数：十一、十二……",
+      "tool_calls": [
+        {
+          "tool": "coc_sanity_check",
+          "args": {
+            "kind": "sanity",
+            "success_loss": 1,
+            "failure_loss": 3
+          }
+        },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "bell_room" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "success" } }
+      ]
+    },
+    {
+      "id": "kn_03",
+      "when": {
+        "current_node_id": "kn_03",
+        "keywords": ["钟绳", "割", "阻止", "第十三", "钟", "影子"]
+      },
+      "narration": "影子转过身。你冲向钟绳，它伸手抓向你。你割断绳子的瞬间，第十三声卡在钟腔里，像一声没出口的尖叫。",
+      "tool_calls": [
+        {
+          "tool": "coc_attack",
+          "args": {
+            "kind": "attack",
+            "skill": "fighting_brawl",
+            "damage": "1d4"
+          }
+        },
+        { "tool": "coc_damage", "args": { "field": "hp", "delta": -2 } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "success" } }
+      ]
+    }
+  ],
+  "fallback": "雨水从钟楼檐角滴下来。你可以向镇上的人打听、检查钟楼，或直接上楼。"
+}

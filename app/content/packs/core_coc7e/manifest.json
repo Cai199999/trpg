@@ -1,0 +1,62 @@
+{
+  "manifest_version": "1.0",
+  "id": "core_coc7e",
+  "version": "1.0.0",
+  "kind": "sample",
+  "title": "第十三声钟",
+  "description": "CoC 7e 兼容规则的 30 分钟原创入门模组，含一次理智检定与一次战斗。",
+  "ruleset": {
+    "id": "coc7e",
+    "supported_versions": ["1.0"],
+    "character_schemas": {
+      "1.0": "1.0"
+    }
+  },
+  "license": {
+    "spdx": "LicenseRef-Original",
+    "name": "原创内容（非官方兼容）",
+    "attribution": "本内容包只包含原创模组与机制适配，不含 Chaosium 官方规则书文本、表格或官方模组。",
+    "notice_file": "NOTICE.md",
+    "compatibility_notice": "非官方兼容作品，与 Chaosium 无关联。"
+  },
+  "requires_engine": ">=1.0,<2.0",
+  "modules": [
+    {
+      "id": "the_thirteenth_bell",
+      "path": "modules/the_thirteenth_bell.json",
+      "schema_version": "1.0",
+      "title": "第十三声钟",
+      "duration_min": 30,
+      "players": { "min": 1, "recommended": 1, "max": 4 },
+      "content_rating": "mature",
+      "mock_script": "mock/the_thirteenth_bell.json"
+    }
+  ],
+  "character_schema": { "path": "schemas/character.schema.json" },
+  "run_sheet_schema": { "path": "schemas/run_sheet.schema.json" },
+  "pregens": [
+    {
+      "id": "reporter",
+      "path": "pregens/reporter.json",
+      "module_ids": ["the_thirteenth_bell"]
+    },
+    {
+      "id": "doctor",
+      "path": "pregens/doctor.json",
+      "module_ids": ["the_thirteenth_bell"]
+    }
+  ],
+  "tools": {
+    "allow": [
+      "roll_dice",
+      "coc_check",
+      "coc_sanity_check",
+      "coc_opposed",
+      "coc_attack",
+      "coc_damage",
+      "coc_first_aid",
+      "move_token",
+      "resolve_node"
+    ]
+  }
+}

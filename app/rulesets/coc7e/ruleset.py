@@ -1,0 +1,775 @@
+"""CoC 7e 核心规则引擎（非官方兼容）。
+
+范围：属性/派生值、技能检定、奖励/惩罚骰、理智、对抗、最小战斗。
+不包含官方规则书原文、表格、角色卡排版或官方模组。
+"""
+
+from __future__ import annotations
+
+import copy
+from typing import Any, Sequence
+
+from app.domain.rulesets.dice import DiceRng
+from app.domain.rulesets.models import (
+    CheckRequest,
+    CheckResult,
+    Effect,
+    EffectResult,
+    RuleSetDescriptor,
+    ValidationIssue,
+    ValidationReport,
+)
+from app.domain.rulesets.panels import FieldSpec, PanelSpec, SectionSpec
+from app.domain.rulesets.tools import ToolSpec
+from app.rulesets.coc7e.checks import (
+    degree_label,
+    is_success,
+    opposed_result,
+    roll_d100,
+    success_level,
+)
+
+CHARACTERISTIC_KEYS = ("str", "con", "siz", "dex", "app", "int", "pow", "edu")
+
+DEFAULT_COC_CHARACTER: dict[str, Any] = {
+    "name": "艾琳·布莱克",
+    "occupation": "地方记者",
+    "age": 29,
+    "characteristics": {
+        "str": 50,
+        "con": 55,
+        "siz": 60,
+        "dex": 55,
+        "app": 50,
+        "int": 65,
+        "pow": 60,
+        "edu": 70,
+    },
+    "luck": 55,
+    "skills": {
+        "spot_hidden": 55,
+        "listen": 50,
+        "library_use": 60,
+        "psychology": 45,
+        "fighting_brawl": 40,
+        "dodge": 27,
+        "firearms_handgun": 35,
+        "occult": 15,
+    },
+    "combat": {
+        "weapons": [
+            {
+                "id": "revolver",
+                "name": "左轮手枪",
+                "skill": "firearms_handgun",
+                "damage": "1d10",
+            }
+        ],
+        "armor": 0,
+        "conditions": [],
+        "dying": False,
+        "unconscious": False,
+    },
+    "mythos": {"cthulhu_mythos": 0, "sanity_effects": []},
+    "inventory": ["笔记本", "手电", "左轮手枪"],
+    "background": {
+        "personal_description": "瘦削、警觉，习惯把听到的每句话都记下来。",
+        "ideology": "真相必须被记录下来。",
+    },
+}
+
+COC_DESCRIPTOR = RuleSetDescriptor(
+    id="coc7e",
+    name="CoC 7e 核心（非官方兼容）",
+    version="1.0",
+    engine_key="coc7e_v1",
+    family="coc",
+    character_schema_version="1.0",
+    license_name="LicenseRef-Original",
+    attribution="只实现机制与原创表述，不含 Chaosium 官方规则书文本。",
+    capabilities=("skills", "sanity", "combat", "opposed"),
+)
+
+
+def derive_values(
+    characteristics: dict[str, int],
+    *,
+    luck: int | None = None,
+    mythos: int = 0,
+) -> dict[str, Any]:
+    con = int(characteristics.get("con", 50))
+    siz = int(characteristics.get("siz", 50))
+    pow_ = int(characteristics.get("pow", 50))
+    dex = int(characteristics.get("dex", 50))
+    str_ = int(characteristics.get("str", 50))
+
+    hp_max = max(1, (con + siz) // 10)
+    mp_max = max(1, pow_ // 5)
+    san_max = max(0, min(99, 99 - int(mythos)))
+    san = min(pow_, san_max)
+    if dex < siz and str_ < siz:
+        mov = 7
+    elif dex > siz and str_ > siz:
+        mov = 9
+    else:
+        mov = 8
+
+    total = str_ + siz
+    if total <= 64:
+        damage_bonus, build = "0", 0
+    elif total <= 84:
+        damage_bonus, build = "1d4", 1
+    elif total <= 124:
+        damage_bonus, build = "1d6", 2
+    else:
+        # 高端体格简化处理；入门模组不使用。
+        damage_bonus, build = "2d6", 3
+
+    return {
+        "hp": hp_max,
+        "max_hp": hp_max,
+        "mp": mp_max,
+        "max_mp": mp_max,
+        "san": san,
+        "max_san": san_max,
+        "mov": mov,
+        "dodge": dex // 2,
+        "damage_bonus": damage_bonus,
+        "build": build,
+        "major_wound_threshold": max(1, hp_max // 2),
+    }
+
+
+def normalize_character(sheet: dict[str, Any]) -> dict[str, Any]:
+    character = copy.deepcopy(sheet)
+    characteristics = {
+        key: int(character.get("characteristics", {}).get(key, 50))
+        for key in CHARACTERISTIC_KEYS
+    }
+    character["characteristics"] = characteristics
+    mythos = int(character.get("mythos", {}).get("cthulhu_mythos", 0))
+    computed = derive_values(characteristics, luck=character.get("luck"), mythos=mythos)
+    derived = dict(character.get("derived") or {})
+    for key, value in computed.items():
+        if key in {"hp", "mp", "san"}:
+            derived.setdefault(key, value)
+        else:
+            derived[key] = value
+    # 当前值不能超过上限。
+    derived["hp"] = max(
+        0, min(int(derived.get("hp", computed["hp"])), computed["max_hp"])
+    )
+    derived["mp"] = max(
+        0, min(int(derived.get("mp", computed["mp"])), computed["max_mp"])
+    )
+    derived["san"] = max(
+        0, min(int(derived.get("san", computed["san"])), computed["max_san"])
+    )
+    character["derived"] = derived
+    character.setdefault("skills", {})
+    character.setdefault("combat", {"weapons": [], "armor": 0, "conditions": []})
+    character.setdefault("inventory", [])
+    character.setdefault("background", {})
+    character.setdefault("mythos", {"cthulhu_mythos": mythos})
+    return character
+
+
+class CoC7eRuleSet:
+    descriptor = COC_DESCRIPTOR
+
+    # ---- 角色卡 ----
+
+    def character_schema(self) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "required": ["name", "characteristics", "skills"],
+            "properties": {
+                "name": {"type": "string", "minLength": 1},
+                "occupation": {"type": "string"},
+                "age": {"type": "integer", "minimum": 1},
+                "characteristics": {
+                    "type": "object",
+                    "required": list(CHARACTERISTIC_KEYS),
+                    "additionalProperties": {"type": "integer", "minimum": 1},
+                },
+                "luck": {"type": "integer", "minimum": 0},
+                "skills": {"type": "object"},
+                "derived": {"type": "object"},
+                "combat": {"type": "object"},
+                "mythos": {"type": "object"},
+                "inventory": {"type": "array"},
+                "background": {"type": "object"},
+            },
+        }
+
+    def validate_character(
+        self,
+        sheet: dict[str, Any],
+        *,
+        pack: Any = None,
+        level_band: tuple[int, int] | None = None,
+    ) -> ValidationReport:
+        issues: list[ValidationIssue] = []
+        normalized = normalize_character(sheet)
+        if not str(normalized.get("name", "")).strip():
+            issues.append(ValidationIssue("NAME_REQUIRED", "name", "角色名不能为空"))
+        for key in CHARACTERISTIC_KEYS:
+            value = normalized["characteristics"].get(key)
+            if not isinstance(value, int) or not 1 <= value <= 99:
+                issues.append(
+                    ValidationIssue(
+                        "CHARACTERISTIC_INVALID", key, f"属性 {key} 必须在 1-99"
+                    )
+                )
+        for skill, value in (normalized.get("skills") or {}).items():
+            if not isinstance(value, int) or not 0 <= value <= 99:
+                issues.append(
+                    ValidationIssue(
+                        "SKILL_INVALID", f"skills.{skill}", "技能值必须在 0-99"
+                    )
+                )
+        derived = normalized.get("derived", {})
+        if derived.get("hp", 0) > derived.get("max_hp", 0):
+            issues.append(ValidationIssue("HP_OVERFLOW", "derived.hp", "HP 超上限"))
+        if derived.get("san", 0) > derived.get("max_san", 0):
+            issues.append(
+                ValidationIssue("SANITY_OVERFLOW", "derived.san", "理智超上限")
+            )
+        return ValidationReport(
+            ok=not issues, issues=tuple(issues), normalized=normalized
+        )
+
+    def initial_character(
+        self,
+        *,
+        pregen: dict[str, Any] | None = None,
+        options: dict[str, Any] | None = None,
+        pack: Any = None,
+    ) -> dict[str, Any]:
+        if pregen:
+            return normalize_character(pregen)
+        return normalize_character(DEFAULT_COC_CHARACTER)
+
+    def validate_run_sheet(
+        self, run_sheet: dict[str, Any], *, pack: Any = None
+    ) -> ValidationReport:
+        issues: list[ValidationIssue] = []
+        if not run_sheet.get("id"):
+            issues.append(ValidationIssue("MODULE_ID_REQUIRED", "id", "模组缺少 id"))
+        nodes = run_sheet.get("key_nodes", [])
+        if not nodes:
+            issues.append(
+                ValidationIssue(
+                    "NODES_REQUIRED", "key_nodes", "模组至少需要一个关键节点"
+                )
+            )
+        node_ids = {node.get("id") for node in nodes if node.get("id")}
+        for node in nodes:
+            for link in node.get("links", []):
+                if link.get("to") and link["to"] not in node_ids:
+                    issues.append(
+                        ValidationIssue(
+                            "LINK_TARGET_MISSING",
+                            "key_nodes",
+                            f"节点 {node.get('id')} 指向不存在的节点 {link['to']}",
+                            "warning",
+                        )
+                    )
+        if not run_sheet.get("scene"):
+            issues.append(ValidationIssue("SCENE_REQUIRED", "scene", "模组缺少场景"))
+        return ValidationReport(ok=not issues, issues=tuple(issues))
+
+    def initial_state(
+        self, run_sheet: dict[str, Any], *, party: Sequence[dict[str, Any]] = ()
+    ) -> dict[str, Any]:
+        nodes = run_sheet.get("key_nodes", [])
+        return {
+            "current_node_id": nodes[0]["id"] if nodes else None,
+            "resolved_nodes": [],
+            "clues": [],
+            "ending": None,
+            "clock_min": 0,
+            "turn_count": 0,
+        }
+
+    # ---- 判定 ----
+
+    def resolve_check(
+        self, request: CheckRequest, actor: dict[str, Any], rng: DiceRng
+    ) -> CheckResult:
+        character = normalize_character(actor)
+        if request.kind == "sanity":
+            return self._sanity_check(request, character, rng)
+        if request.kind == "opposed":
+            return self._opposed_check(request, character, rng)
+        if request.kind == "attack":
+            return self._attack_check(request, character, rng)
+        return self._skill_check(request, character, rng)
+
+    def _skill_check(
+        self, request: CheckRequest, character: dict[str, Any], rng: DiceRng
+    ) -> CheckResult:
+        label = request.target_key or "spot_hidden"
+        if request.kind == "characteristic":
+            base = int(character["characteristics"].get(label, 50))
+        else:
+            base = int(character.get("skills", {}).get(label, 30))
+        target = self._difficulty_target(base, request.difficulty)
+        roll, candidates = roll_d100(rng, request.bonus_dice, request.penalty_dice)
+        degree = success_level(roll, target)
+        success = is_success(degree)
+        detail = (
+            f"{label} 检定（{request.difficulty}）：掷出 {roll}，目标 {target}，"
+            f"{degree_label(degree)}"
+        )
+        return CheckResult(
+            success=success,
+            degree=degree,
+            rolls=(roll,),
+            total=roll,
+            target=target,
+            detail=detail,
+            payload={
+                "kind": request.kind,
+                "skill": label,
+                "roll": roll,
+                "candidates": list(candidates),
+                "target": target,
+                "difficulty": request.difficulty,
+                "degree": degree,
+                "success": success,
+                "detail": detail,
+            },
+        )
+
+    def _sanity_check(
+        self, request: CheckRequest, character: dict[str, Any], rng: DiceRng
+    ) -> CheckResult:
+        target = int(character["derived"].get("san", 0))
+        roll, candidates = roll_d100(rng, request.bonus_dice, request.penalty_dice)
+        degree = success_level(roll, target)
+        success = is_success(degree)
+        loss = int(request.extra.get("success_loss" if success else "failure_loss", 0))
+        effects = (Effect(kind="delta", target="san", value=-loss),) if loss else ()
+        detail = (
+            f"理智检定：掷出 {roll}，目标 {target}，{degree_label(degree)}，"
+            f"损失 {loss} 点理智"
+        )
+        return CheckResult(
+            success=success,
+            degree=degree,
+            rolls=(roll,),
+            total=roll,
+            target=target,
+            detail=detail,
+            effects=effects,
+            payload={
+                "kind": "sanity",
+                "roll": roll,
+                "candidates": list(candidates),
+                "target": target,
+                "degree": degree,
+                "success": success,
+                "loss": loss,
+                "temporary_insanity": loss >= 5,
+                "detail": detail,
+            },
+        )
+
+    def _opposed_check(
+        self, request: CheckRequest, character: dict[str, Any], rng: DiceRng
+    ) -> CheckResult:
+        label = request.target_key or "fighting_brawl"
+        target = self._difficulty_target(
+            int(character.get("skills", {}).get(label, 30)), request.difficulty
+        )
+        opponent_target = int(request.extra.get("opponent_target", 50))
+        actor_roll, _ = roll_d100(rng, request.bonus_dice, request.penalty_dice)
+        opponent_roll, _ = roll_d100(rng)
+        actor_degree = success_level(actor_roll, target)
+        opponent_degree = success_level(opponent_roll, opponent_target)
+        winner = opposed_result(
+            actor_degree, actor_roll, opponent_degree, opponent_roll
+        )
+        detail = (
+            f"对抗检定（{label}）：你 {actor_roll}/{degree_label(actor_degree)}，"
+            f"对手 {opponent_roll}/{degree_label(opponent_degree)}，"
+            f"{'你获胜' if winner == 'actor' else '对手获胜' if winner == 'opponent' else '平局'}"
+        )
+        return CheckResult(
+            success=winner == "actor",
+            degree=actor_degree,
+            rolls=(actor_roll, opponent_roll),
+            total=actor_roll,
+            target=target,
+            detail=detail,
+            payload={
+                "kind": "opposed",
+                "skill": label,
+                "roll": actor_roll,
+                "target": target,
+                "opponent_roll": opponent_roll,
+                "opponent_target": opponent_target,
+                "degree": actor_degree,
+                "opponent_degree": opponent_degree,
+                "winner": winner,
+                "detail": detail,
+            },
+        )
+
+    def _attack_check(
+        self, request: CheckRequest, character: dict[str, Any], rng: DiceRng
+    ) -> CheckResult:
+        label = request.target_key or "fighting_brawl"
+        target = int(character.get("skills", {}).get(label, 30))
+        roll, _ = roll_d100(rng, request.bonus_dice, request.penalty_dice)
+        degree = success_level(roll, target)
+        success = is_success(degree)
+        damage = 0
+        damage_expr = str(request.extra.get("damage", "1d6"))
+        if success:
+            damage_roll = rng.roll(damage_expr)
+            bonus = str(character["derived"].get("damage_bonus", "0"))
+            bonus_total = rng.roll(bonus).total if bonus not in {"", "0"} else 0
+            damage = damage_roll.total + bonus_total
+        detail = (
+            f"攻击检定（{label}）：掷出 {roll}，目标 {target}，"
+            f"{'命中' if success else '未命中'}"
+            + (f"，伤害 {damage}" if success else "")
+        )
+        return CheckResult(
+            success=success,
+            degree=degree,
+            rolls=(roll,),
+            total=roll,
+            target=target,
+            detail=detail,
+            payload={
+                "kind": "attack",
+                "skill": label,
+                "roll": roll,
+                "target": target,
+                "degree": degree,
+                "success": success,
+                "damage": damage,
+                "detail": detail,
+            },
+        )
+
+    def _difficulty_target(self, base: int, difficulty: str) -> int:
+        if difficulty == "hard":
+            return base // 2
+        if difficulty == "extreme":
+            return base // 5
+        return base
+
+    # ---- 效果 ----
+
+    def apply_effects(
+        self,
+        actor: dict[str, Any],
+        effects: Sequence[Effect],
+        ctx: Any = None,
+    ) -> EffectResult:
+        character = normalize_character(actor)
+        derived = character["derived"]
+        limits = {
+            "hp": "max_hp",
+            "mp": "max_mp",
+            "san": "max_san",
+        }
+        applied: list[Effect] = []
+        rejected: list[dict[str, Any]] = []
+        for effect in effects:
+            field = effect.target
+            if effect.kind not in {"delta", "set"}:
+                rejected.append({"effect": effect.kind, "reason": "不支持的效果类型"})
+                continue
+            if field in limits:
+                before = int(derived.get(field, 0))
+                maximum = int(derived.get(limits[field], before))
+                value = int(effect.value or 0)
+                after = before + value if effect.kind == "delta" else value
+                after = max(0, min(maximum, after))
+                derived[field] = after
+            elif field == "luck":
+                before = int(character.get("luck", 0))
+                value = int(effect.value or 0)
+                after = before + value if effect.kind == "delta" else value
+                after = max(0, min(99, after))
+                character["luck"] = after
+            else:
+                rejected.append({"effect": field, "reason": "不支持的字段"})
+                continue
+            applied.append(
+                Effect(
+                    kind=effect.kind,
+                    target=field,
+                    value=after - before if effect.kind == "delta" else after,
+                    meta={"before": before, "after": after},
+                )
+            )
+        return EffectResult(
+            actor=character, applied=tuple(applied), rejected=tuple(rejected)
+        )
+
+    # ---- 面板与工具 ----
+
+    def build_panel(
+        self,
+        sheet: dict[str, Any],
+        *,
+        state: dict[str, Any],
+        viewer: str = "player",
+    ) -> PanelSpec:
+        character = normalize_character(sheet)
+        derived = character["derived"]
+        vitals = (
+            FieldSpec(
+                id="hp",
+                label="HP",
+                kind="resource",
+                value=int(derived.get("hp", 0)),
+                max_value=int(derived.get("max_hp", 0)),
+            ),
+            FieldSpec(
+                id="mp",
+                label="MP",
+                kind="resource",
+                value=int(derived.get("mp", 0)),
+                max_value=int(derived.get("max_mp", 0)),
+            ),
+            FieldSpec(
+                id="san",
+                label="SAN",
+                kind="resource",
+                value=int(derived.get("san", 0)),
+                max_value=int(derived.get("max_san", 0)),
+            ),
+            FieldSpec(
+                id="luck",
+                label="幸运",
+                kind="number",
+                value=int(character.get("luck", 0)),
+            ),
+        )
+        characteristics = tuple(
+            FieldSpec(
+                id=key,
+                label=key.upper(),
+                kind="number",
+                value=int(value),
+            )
+            for key, value in character["characteristics"].items()
+        )
+        skills = tuple(
+            {
+                "id": key,
+                "label": key,
+                "value": int(value),
+                "proficient": int(value) >= 50,
+            }
+            for key, value in (character.get("skills") or {}).items()
+        )
+        weapons = [
+            weapon.get("name", weapon.get("id", ""))
+            for weapon in (character.get("combat") or {}).get("weapons", [])
+        ]
+        return PanelSpec(
+            template="coc7e.v1",
+            title=f"{character.get('name', '调查员')} · HP "
+            f"{derived.get('hp', 0)}/{derived.get('max_hp', 0)} · SAN "
+            f"{derived.get('san', 0)}/{derived.get('max_san', 0)}",
+            sections=(
+                SectionSpec(id="vitals", title="状态", fields=vitals),
+                SectionSpec(id="characteristics", title="属性", fields=characteristics),
+                SectionSpec(id="skills", title="技能", kind="table", rows=skills),
+                SectionSpec(
+                    id="combat",
+                    title="战斗",
+                    fields=(
+                        FieldSpec(
+                            id="weapons", label="武器", kind="tags", value=weapons
+                        ),
+                        FieldSpec(
+                            id="armor",
+                            label="护甲",
+                            kind="number",
+                            value=int((character.get("combat") or {}).get("armor", 0)),
+                        ),
+                    ),
+                ),
+                SectionSpec(
+                    id="background",
+                    title="背景",
+                    kind="text",
+                    fields=(
+                        FieldSpec(
+                            id="occupation",
+                            label="职业",
+                            kind="text",
+                            value=character.get("occupation", ""),
+                        ),
+                        FieldSpec(
+                            id="description",
+                            label="描述",
+                            kind="text",
+                            value=(character.get("background") or {}).get(
+                                "personal_description", ""
+                            ),
+                        ),
+                    ),
+                ),
+                SectionSpec(
+                    id="inventory",
+                    title="背包",
+                    fields=(
+                        FieldSpec(
+                            id="inventory",
+                            label="物品",
+                            kind="list",
+                            value=list(character.get("inventory") or []),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+    def tool_specs(self, *, pack: Any = None) -> Sequence[ToolSpec]:
+        difficulty = {"enum": ["regular", "hard", "extreme"]}
+        return (
+            ToolSpec(
+                name="roll_dice",
+                description="掷骰，表达式如 1d100、1d10+2。",
+                parameters={
+                    "type": "object",
+                    "properties": {"expr": {"type": "string"}},
+                    "additionalProperties": True,
+                },
+                handler_key="roll_dice",
+            ),
+            ToolSpec(
+                name="coc_check",
+                description="CoC 技能/属性检定：d100 掷出 ≤ 目标为成功。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "kind": {"enum": ["skill", "characteristic"]},
+                        "skill": {"type": "string"},
+                        "difficulty": difficulty,
+                        "bonus_dice": {"type": "integer"},
+                        "penalty_dice": {"type": "integer"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="check",
+            ),
+            ToolSpec(
+                name="coc_sanity_check",
+                description="理智检定；按成功/失败损失 SAN，单次 ≥5 触发临时疯狂。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "kind": {"const": "sanity"},
+                        "success_loss": {"type": "integer"},
+                        "failure_loss": {"type": "integer"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="check",
+            ),
+            ToolSpec(
+                name="coc_opposed",
+                description="对抗检定：比较成功等级，同级比较掷出值。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "kind": {"const": "opposed"},
+                        "skill": {"type": "string"},
+                        "opponent_target": {"type": "integer"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="check",
+            ),
+            ToolSpec(
+                name="coc_attack",
+                description="攻击检定；命中后掷伤害并加伤害加值。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "kind": {"const": "attack"},
+                        "skill": {"type": "string"},
+                        "damage": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="check",
+            ),
+            ToolSpec(
+                name="coc_damage",
+                description="对角色造成伤害，例如 delta=-3 扣除 3 HP。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "field": {"enum": ["hp", "mp", "san", "luck"]},
+                        "delta": {"type": "integer"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="effect",
+            ),
+            ToolSpec(
+                name="coc_first_aid",
+                description="急救：恢复少量 HP。",
+                parameters={
+                    "type": "object",
+                    "properties": {"delta": {"type": "integer"}},
+                    "additionalProperties": True,
+                },
+                handler_key="effect",
+            ),
+            ToolSpec(
+                name="move_token",
+                description="在地图区域之间移动 token，并揭示目标区域。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "token_id": {"type": "string"},
+                        "to": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="move_token",
+            ),
+            ToolSpec(
+                name="resolve_node",
+                description="标记关键节点已解决，并按链接推进或结束本局。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "node_id": {"type": "string"},
+                        "outcome": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="resolve_node",
+            ),
+        )
+
+    def prompt_fragment(
+        self,
+        *,
+        module: Any = None,
+        scene: dict[str, Any] | None = None,
+        state: dict[str, Any] | None = None,
+        mode: str = "",
+    ) -> str:
+        return (
+            "当前使用 CoC 7e 兼容规则（非官方）：技能/属性检定掷 1d100，"
+            "掷出 ≤ 目标为成功；困难取半值，极难取五分之一。\n"
+            "成功等级：01 大成功，100（或目标<50 时 96-99）大失败。\n"
+            "理智检定按模组给定的成功/失败损失扣除 SAN；单次损失 ≥5 触发临时疯狂。\n"
+            "HP/MP/SAN/幸运的变化必须通过工具执行；不要自行修改角色数值。\n"
+            "叙事只使用原创内容，不引用第三方规则书原文。"
+        )

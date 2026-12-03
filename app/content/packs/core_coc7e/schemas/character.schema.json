@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CoC 7e compatible Character",
+  "type": "object",
+  "required": ["name", "characteristics", "skills"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "occupation": { "type": "string" },
+    "characteristics": {
+      "type": "object",
+      "required": ["str", "con", "siz", "dex", "app", "int", "pow", "edu"],
+      "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 99 }
+    },
+    "luck": { "type": "integer", "minimum": 0, "maximum": 99 },
+    "skills": { "type": "object" },
+    "derived": { "type": "object" },
+    "combat": { "type": "object" },
+    "mythos": { "type": "object" },
+    "inventory": { "type": "array" },
+    "background": { "type": "object" }
+  }
+}

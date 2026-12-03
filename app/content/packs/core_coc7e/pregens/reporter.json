@@ -1,0 +1,49 @@
+{
+  "id": "reporter",
+  "name": "艾琳·布莱克",
+  "sheet": {
+    "name": "艾琳·布莱克",
+    "occupation": "地方记者",
+    "age": 29,
+    "luck": 55,
+    "characteristics": {
+      "str": 50,
+      "con": 55,
+      "siz": 60,
+      "dex": 55,
+      "app": 50,
+      "int": 65,
+      "pow": 60,
+      "edu": 70
+    },
+    "skills": {
+      "spot_hidden": 55,
+      "listen": 50,
+      "library_use": 60,
+      "psychology": 45,
+      "fighting_brawl": 50,
+      "dodge": 27,
+      "firearms_handgun": 35,
+      "occult": 15,
+      "first_aid": 30
+    },
+    "combat": {
+      "weapons": [
+        {
+          "id": "revolver",
+          "name": "左轮手枪",
+          "skill": "firearms_handgun",
+          "damage": "1d10"
+        }
+      ],
+      "armor": 0,
+      "conditions": []
+    },
+    "mythos": { "cthulhu_mythos": 0, "sanity_effects": [] },
+    "inventory": ["笔记本", "手电", "左轮手枪"],
+    "background": {
+      "personal_description": "瘦削、警觉，习惯把听到的每句话都记下来。",
+      "ideology": "真相必须被记录下来。"
+    }
+  }
+}

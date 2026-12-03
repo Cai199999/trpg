@@ -1,0 +1,18 @@
+{
+  "weapons": [
+    {
+      "id": "revolver",
+      "name": "左轮手枪",
+      "skill": "firearms_handgun",
+      "damage": "1d10",
+      "range": "15m"
+    },
+    {
+      "id": "scalpel",
+      "name": "手术刀",
+      "skill": "fighting_brawl",
+      "damage": "1d4",
+      "range": "melee"
+    }
+  ]
+}

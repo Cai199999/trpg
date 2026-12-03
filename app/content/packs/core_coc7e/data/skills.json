@@ -1,0 +1,13 @@
+{
+  "skills": [
+    { "id": "spot_hidden", "label": "侦查" },
+    { "id": "listen", "label": "聆听" },
+    { "id": "library_use", "label": "图书馆使用" },
+    { "id": "psychology", "label": "心理学" },
+    { "id": "fighting_brawl", "label": "格斗（斗殴）" },
+    { "id": "dodge", "label": "闪避" },
+    { "id": "firearms_handgun", "label": "射击（手枪）" },
+    { "id": "occult", "label": "神秘学" },
+    { "id": "first_aid", "label": "急救" }
+  ]
+}

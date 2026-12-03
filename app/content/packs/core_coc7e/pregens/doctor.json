@@ -1,0 +1,48 @@
+{
+  "id": "doctor",
+  "name": "托马斯·格雷",
+  "sheet": {
+    "name": "托马斯·格雷",
+    "occupation": "乡村医生",
+    "age": 41,
+    "luck": 45,
+    "characteristics": {
+      "str": 45,
+      "con": 50,
+      "siz": 65,
+      "dex": 50,
+      "app": 55,
+      "int": 70,
+      "pow": 55,
+      "edu": 75
+    },
+    "skills": {
+      "first_aid": 60,
+      "medicine": 55,
+      "spot_hidden": 45,
+      "listen": 45,
+      "psychology": 50,
+      "fighting_brawl": 50,
+      "dodge": 25,
+      "occult": 10
+    },
+    "combat": {
+      "weapons": [
+        {
+          "id": "scalpel",
+          "name": "手术刀",
+          "skill": "fighting_brawl",
+          "damage": "1d4"
+        }
+      ],
+      "armor": 0,
+      "conditions": []
+    },
+    "mythos": { "cthulhu_mythos": 0, "sanity_effects": [] },
+    "inventory": ["医疗包", "手电", "手术刀"],
+    "background": {
+      "personal_description": "话不多，习惯先观察再下结论。",
+      "ideology": "先救人，再问为什么。"
+    }
+  }
+}

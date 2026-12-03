@@ -1,0 +1,338 @@
+"""建房用例：按档案、规则版本、内容包、模组与角色创建房间。
+
+房间创建时一次性锁定：
+- ruleset_id + ruleset_version
+- character_schema_version
+- content_pack_id + content_pack_version
+- module_id
+之后这些字段不可改，保证旧局回放不受默认版本变化影响。
+"""
+
+from __future__ import annotations
+
+import copy
+import secrets
+import string
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.application.ruleset_registry import RuleSetRegistry
+from app.domain.content import ContentPack, ModuleData
+from app.domain.errors import GameError
+from app.domain.rulesets.base import RuleSet
+from app.infrastructure.content.loader import ContentPackLoader
+from app.infrastructure.db.models import (
+    Character,
+    Profile,
+    Room,
+    RoomCharacter,
+    RoomMember,
+    Scene,
+    utcnow,
+)
+from app.infrastructure.db.repositories.catalog import CatalogRepository
+from app.infrastructure.db.repositories.profile import ProfileRepository
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+from app.rulesets.factory import default_registry
+
+_CODE_ALPHABET = string.ascii_uppercase + string.digits
+
+
+@dataclass
+class RoomCreateSpec:
+    profile_id: int
+    ruleset_id: str
+    content_pack_id: str
+    module_id: str
+    ruleset_version: str | None = None
+    content_pack_version: str | None = None
+    difficulty: str = "standard"
+    dm_mode: bool = False
+    title: str | None = None
+    character: dict[str, Any] | None = None
+
+
+class RoomService:
+    def __init__(
+        self,
+        repo: GameRepository | None = None,
+        profile_repo: ProfileRepository | None = None,
+        catalog_repo: CatalogRepository | None = None,
+        ruleset_registry: RuleSetRegistry | None = None,
+        content_loader: ContentPackLoader | None = None,
+    ) -> None:
+        self.repo = repo or GameRepository()
+        self.profile_repo = profile_repo or ProfileRepository()
+        self.catalog_repo = catalog_repo or CatalogRepository()
+        self.ruleset_registry = ruleset_registry or default_registry()
+        self.content_loader = content_loader or ContentPackLoader()
+
+    def create_room(self, spec: RoomCreateSpec) -> int:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            profile = self.profile_repo.get_profile(session, spec.profile_id)
+            if profile is None or profile.user_id != user.id:
+                raise GameError(
+                    "PROFILE_NOT_FOUND",
+                    f"档案不存在或不属于当前账号：{spec.profile_id}",
+                    404,
+                )
+
+            version = spec.ruleset_version or self._default_version(
+                session, spec.ruleset_id
+            )
+            ruleset = self.ruleset_registry.resolve(spec.ruleset_id, version)
+            pack = self.content_loader.get(
+                spec.content_pack_id, spec.content_pack_version
+            )
+            self._check_pack_compatible(pack, spec.ruleset_id, version)
+            module = self._module(pack, spec.module_id)
+            sheet, character_id = self._resolve_character(
+                session, user, profile, spec.character, pack, ruleset, version
+            )
+
+            run_report = ruleset.validate_run_sheet(module.data, pack=pack)
+            if not run_report.ok:
+                raise GameError(
+                    "RUN_SHEET_INVALID",
+                    "; ".join(issue.message for issue in run_report.issues),
+                    422,
+                )
+            char_report = ruleset.validate_character(sheet, pack=pack)
+            if not char_report.ok:
+                raise GameError(
+                    "CHARACTER_SCHEMA_INVALID",
+                    "; ".join(issue.message for issue in char_report.issues),
+                    422,
+                )
+            sheet = char_report.normalized or sheet
+
+            room = self._create_rows(
+                session,
+                user_id=user.id,
+                profile=profile,
+                spec=spec,
+                version=version,
+                ruleset=ruleset,
+                pack=pack,
+                module=module,
+                sheet=sheet,
+                character_id=character_id,
+            )
+            return room.id
+
+    def _default_version(self, session: Session, ruleset_id: str) -> str:
+        record = self.catalog_repo.get_default_version(session, ruleset_id)
+        if record is None:
+            raise GameError(
+                "RULESET_VERSION_NOT_SUPPORTED",
+                f"规则系统没有默认版本：{ruleset_id}",
+                404,
+            )
+        return record.version
+
+    def _check_pack_compatible(
+        self, pack: ContentPack, ruleset_id: str, version: str
+    ) -> None:
+        if pack.ruleset_id != ruleset_id:
+            raise GameError(
+                "CONTENT_PACK_INVALID",
+                f"内容包 {pack.id} 属于 {pack.ruleset_id}，不能用于 {ruleset_id}",
+                422,
+            )
+        if version not in pack.supported_versions:
+            raise GameError(
+                "RULESET_VERSION_NOT_SUPPORTED",
+                f"内容包 {pack.id} 不支持规则版本 {ruleset_id}@{version}",
+                422,
+            )
+
+    def _module(self, pack: ContentPack, module_id: str) -> ModuleData:
+        if module_id not in pack.modules:
+            raise GameError(
+                "MODULE_NOT_FOUND",
+                f"内容包 {pack.id} 不存在模组：{module_id}",
+                404,
+            )
+        return pack.modules[module_id]
+
+    def _resolve_character(
+        self,
+        session: Session,
+        user,
+        profile: Profile,
+        character_spec: dict[str, Any] | None,
+        pack: ContentPack,
+        ruleset: RuleSet,
+        version: str,
+    ) -> tuple[dict[str, Any], int | None]:
+        spec = dict(character_spec or {})
+        source = str(spec.get("source") or "pregen")
+
+        if source == "pregen":
+            pregen_id = spec.get("id")
+            if not pregen_id:
+                pregen_id = next(iter(pack.pregens), None)
+            if not pregen_id or pregen_id not in pack.pregens:
+                raise GameError(
+                    "CHARACTER_NOT_FOUND", f"预制卡不存在：{pregen_id}", 404
+                )
+            return copy.deepcopy(pack.pregens[pregen_id].sheet), None
+
+        if source == "library":
+            character_id = spec.get("character_id")
+            character = (
+                session.get(Character, int(character_id))
+                if character_id is not None
+                else None
+            )
+            if character is None or character.profile_id != profile.id:
+                raise GameError(
+                    "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
+                )
+            if character.ruleset_id != ruleset.descriptor.id or (
+                character.ruleset_version and character.ruleset_version != version
+            ):
+                raise GameError(
+                    "CHARACTER_RULESET_MISMATCH",
+                    "角色卡与房间规则版本不一致",
+                    422,
+                )
+            return copy.deepcopy(character.sheet_json), character.id
+
+        if source == "inline":
+            sheet = copy.deepcopy(spec.get("sheet") or {})
+            character = Character(
+                owner_id=user.id,
+                profile_id=profile.id,
+                ruleset_id=ruleset.descriptor.id,
+                ruleset_version=version,
+                schema_version=ruleset.descriptor.character_schema_version,
+                content_pack_id=pack.id,
+                content_pack_version=pack.version,
+                name=str(sheet.get("name", "未命名角色")),
+                sheet_json=sheet,
+                status="active",
+                version=1,
+            )
+            session.add(character)
+            session.flush()
+            return sheet, character.id
+
+        raise GameError(
+            "CHARACTER_SOURCE_INVALID",
+            f"不支持的角色来源：{source}",
+            422,
+        )
+
+    def _create_rows(
+        self,
+        session: Session,
+        *,
+        user_id: int,
+        profile: Profile,
+        spec: RoomCreateSpec,
+        version: str,
+        ruleset: RuleSet,
+        pack: ContentPack,
+        module: ModuleData,
+        sheet: dict[str, Any],
+        character_id: int | None,
+    ) -> Room:
+        code = self._room_code(session)
+        scene_json = module.data.get("scene") or {}
+        players = module.players or {"min": 1, "recommended": 1, "max": 4}
+        title = spec.title or module.title
+        room = Room(
+            code=code,
+            title=title,
+            host_id=user_id,
+            status="lobby",
+            dm_mode=bool(spec.dm_mode),
+            difficulty=spec.difficulty,
+            ruleset_id=spec.ruleset_id,
+            ruleset_version=version,
+            character_schema_version=ruleset.descriptor.character_schema_version,
+            content_pack_id=pack.id,
+            content_pack_version=pack.version,
+            module_id=module.id,
+            host_profile_id=profile.id,
+            min_players=int(players.get("min", 1)),
+            recommended_players=int(players.get("recommended", 1)),
+            max_players=int(players.get("max", 4)),
+            time_target_min=int(module.duration_min or 30),
+            run_sheet_json=module.data,
+            state_json=ruleset.initial_state(module.data),
+            last_event_seq=0,
+            updated_at=utcnow(),
+        )
+        session.add(room)
+        session.flush()
+
+        member = RoomMember(
+            room_id=room.id,
+            user_id=user_id,
+            profile_id=profile.id,
+            role="host",
+            is_ai=False,
+            seat_no=1,
+            ready=True,
+            status="joined",
+        )
+        session.add(member)
+        session.flush()
+
+        session.add(
+            RoomCharacter(
+                room_id=room.id,
+                member_id=member.id,
+                character_id=character_id,
+                ruleset_id=spec.ruleset_id,
+                ruleset_version=version,
+                schema_version=ruleset.descriptor.character_schema_version,
+                content_pack_id=pack.id,
+                content_pack_version=pack.version,
+                snapshot_json=copy.deepcopy(sheet),
+                state_json=copy.deepcopy(sheet),
+                snapshot_locked_at=utcnow(),
+                approval_status="approved",
+            )
+        )
+        session.add(
+            Scene(
+                room_id=room.id,
+                name=scene_json.get("name", module.title),
+                map_mode=str(scene_json.get("map_mode", "zone")),
+                external_id=scene_json.get("id"),
+                scene_json=scene_json,
+                version=1,
+            )
+        )
+        self.repo.append_event(
+            session,
+            room,
+            "room.created",
+            "system",
+            "system",
+            "system",
+            None,
+            {
+                "title": room.title,
+                "code": room.code,
+                "ruleset_id": spec.ruleset_id,
+                "ruleset_version": version,
+                "content_pack_id": pack.id,
+                "module_id": module.id,
+            },
+        )
+        return room
+
+    def _room_code(self, session: Session) -> str:
+        code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
+        while session.scalar(select(Room).where(Room.code == code)):
+            code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
+        return code
