@@ -110,11 +110,16 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="create-room-modal"' in html
     assert 'id="preset-options"' in html
     assert 'id="room-character-select"' in html
+    assert 'id="room-dm-mode"' in html
     assert 'id="create-tags"' in html
     assert 'id="match-modal"' in html
     assert 'id="match-tags"' in html
     assert 'id="character-create-view"' in html
     assert 'id="agent-messages"' in html
+    assert 'id="create-character-btn"' in html
+    assert 'id="import-character-btn"' in html
+    assert 'id="room-create-character-btn"' in html
+    assert 'id="waiting-character-select"' in html
     assert 'id="lobby-graveyard-card"' in html
     assert 'id="back-lobby-btn"' in html
     assert 'id="waiting-panel"' in html
@@ -138,6 +143,8 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "renderPanel" in script
     assert "openMatchModal" in script
     assert "openCharacterCreate" in script
+    assert "importCharacterFile" in script
+    assert "useWaitingCharacter" in script
     assert "connectWebSocket" in script
     assert "toggleReady" in script
     assert "startRoom" in script

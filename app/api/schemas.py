@@ -55,6 +55,11 @@ class ReadyRequest(BaseModel):
     ready: bool = True
 
 
+class SetRoomCharacterRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    character: RoomCharacterSpec | None = None
+
+
 class ReconnectRequest(BaseModel):
     profile_id: int = Field(gt=0)
 
@@ -63,6 +68,11 @@ class CharacterCreateRequest(BaseModel):
     profile_id: int = Field(gt=0)
     name: str | None = Field(default=None, max_length=64)
     sheet: dict[str, Any]
+
+
+class CharacterImportRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    character: dict[str, Any]
 
 
 class CharacterChatMessage(BaseModel):

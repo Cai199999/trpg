@@ -94,8 +94,8 @@ const el = {
   presetOptions: document.getElementById("preset-options"),
   roomTitleInput: document.getElementById("room-title-input"),
   roomDifficulty: document.getElementById("room-difficulty"),
+  roomDmMode: document.getElementById("room-dm-mode"),
   roomCharacterSelect: document.getElementById("room-character-select"),
-  createCharacterInRoom: document.getElementById("create-character-in-room"),
   createTags: document.getElementById("create-tags"),
   cancelCreateRoom: document.getElementById("cancel-create-room"),
   confirmCreateRoom: document.getElementById("confirm-create-room"),
@@ -120,12 +120,17 @@ const el = {
   agentApply: document.getElementById("agent-apply"),
   // 对局
   gameView: document.getElementById("game-view"),
+  gameMain: document.getElementById("game-main"),
   title: document.getElementById("room-title"),
   meta: document.getElementById("room-meta"),
   clock: document.getElementById("clock"),
   waitingPanel: document.getElementById("waiting-panel"),
   waitingStatus: document.getElementById("waiting-status"),
   waitingMembers: document.getElementById("waiting-members"),
+  waitingCharacterName: document.getElementById("waiting-character-name"),
+  waitingCharacterSelect: document.getElementById("waiting-character-select"),
+  useCharacterBtn: document.getElementById("use-character-btn"),
+  roomCreateCharacter: document.getElementById("room-create-character-btn"),
   readyBtn: document.getElementById("ready-btn"),
   startRoomBtn: document.getElementById("start-room-btn"),
   cancelRoomBtn: document.getElementById("cancel-room-btn"),
@@ -148,6 +153,9 @@ const el = {
   friendsDrawer: document.getElementById("friends-drawer"),
   charactersDrawer: document.getElementById("characters-drawer"),
   charactersList: document.getElementById("characters-list"),
+  createCharacterBtn: document.getElementById("create-character-btn"),
+  importCharacterBtn: document.getElementById("import-character-btn"),
+  importCharacterFile: document.getElementById("import-character-file"),
 };
 
 function showError(message) {
@@ -381,6 +389,7 @@ async function enterRoom(roomId) {
     state.session = view;
     showGame();
     render();
+    loadWaitingCharacters();
     connectWebSocket();
     startPolling();
   } catch (error) {
@@ -405,6 +414,7 @@ async function joinRoom(roomId) {
     state.session = view;
     showGame();
     render();
+    loadWaitingCharacters();
     connectWebSocket();
     startPolling();
   } catch (error) {
@@ -424,6 +434,69 @@ async function startRoom() {
   } catch (error) {
     showError(error.message);
   }
+}
+
+async function loadWaitingCharacters() {
+  if (!state.activeProfile || state.session?.status !== "lobby") return;
+  try {
+    const data = await request(
+      `/api/v1/me/characters?profile_id=${state.activeProfile.id}`
+    );
+    state.roomCharacters = data.items || [];
+  } catch (error) {
+    state.roomCharacters = [];
+  }
+  const pregen = state.lobbyData?.lobby?.pregen;
+  el.waitingCharacterSelect.replaceChildren();
+  if (pregen) {
+    const option = document.createElement("option");
+    option.value = "pregen";
+    option.textContent = `预制卡：${pregen.name}`;
+    el.waitingCharacterSelect.appendChild(option);
+  }
+  for (const character of state.roomCharacters) {
+    const option = document.createElement("option");
+    option.value = `char-${character.id}`;
+    option.textContent = `${character.name} · ${character.ruleset_id}`;
+    el.waitingCharacterSelect.appendChild(option);
+  }
+}
+
+async function setRoomCharacter(character) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/character`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          character,
+        }),
+      }
+    );
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function useWaitingCharacter() {
+  const value = el.waitingCharacterSelect.value;
+  if (!value) return;
+  if (value === "pregen") {
+    const pregen = state.lobbyData?.lobby?.pregen;
+    setRoomCharacter({
+      source: "pregen",
+      id: pregen?.id,
+    });
+    return;
+  }
+  setRoomCharacter({
+    source: "library",
+    character_id: Number(value.replace("char-", "")),
+  });
 }
 
 async function toggleReady() {
@@ -610,6 +683,7 @@ async function createRoomFromModal() {
     content_pack_version: preset.content_pack_version || pack.version,
     module_id: preset.id,
     difficulty: el.roomDifficulty.value,
+    dm_mode: el.roomDmMode.value === "host_dm",
     title: el.roomTitleInput.value.trim() || preset.title,
     character,
     tags: Array.from(state.createTags),
@@ -670,6 +744,7 @@ async function startGame(options = null) {
     state.session = created;
     showGame();
     render();
+    loadWaitingCharacters();
     connectWebSocket();
     startPolling();
   } catch (error) {
@@ -812,6 +887,9 @@ function render() {
 
   if (isLobby) {
     el.waitingStatus.textContent = `${members.length} 人已加入`;
+    el.waitingCharacterName.textContent = `角色：${
+      session.character?.name || "未选择"
+    }`;
     renderWaitingMembers(members, session.current_member_id);
   }
 
@@ -1081,6 +1159,26 @@ async function loadCharactersDrawer() {
   }
 }
 
+async function importCharacterFile() {
+  const file = el.importCharacterFile.files?.[0];
+  if (!file || !state.activeProfile) return;
+  try {
+    const data = JSON.parse(await file.text());
+    await request("/api/v1/me/characters/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        profile_id: state.activeProfile.id,
+        character: data,
+      }),
+    });
+    el.importCharacterFile.value = "";
+    await loadCharactersDrawer();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
 // ==================== 角色创建页 ====================
 
 function getPath(obj, path) {
@@ -1205,7 +1303,7 @@ async function saveCharacter() {
   if (!state.activeProfile || !state.characterSheet) return;
   el.characterSave.disabled = true;
   try {
-    await request("/api/v1/me/characters", {
+    const created = await request("/api/v1/me/characters", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1216,8 +1314,12 @@ async function saveCharacter() {
     });
     closeDrawer(el.characterCreateView);
     if (state.returnToCreateRoom) {
-      await showLobby();
-      await openCreateRoom();
+      state.returnToCreateRoom = false;
+      await setRoomCharacter({
+        source: "library",
+        character_id: created.id,
+      });
+      await loadWaitingCharacters();
     } else {
       await showLobby();
       openDrawer(el.charactersDrawer);
@@ -1317,9 +1419,17 @@ el.cancelCreateRoom.addEventListener("click", () =>
   closeDrawer(el.createRoomModal)
 );
 el.confirmCreateRoom.addEventListener("click", createRoomFromModal);
-el.createCharacterInRoom.addEventListener("click", () =>
+el.roomCreateCharacter.addEventListener("click", () =>
   openCharacterCreate(true)
 );
+el.useCharacterBtn.addEventListener("click", useWaitingCharacter);
+el.createCharacterBtn.addEventListener("click", () =>
+  openCharacterCreate(false)
+);
+el.importCharacterBtn.addEventListener("click", () =>
+  el.importCharacterFile.click()
+);
+el.importCharacterFile.addEventListener("change", importCharacterFile);
 el.cancelMatch.addEventListener("click", () => closeDrawer(el.matchModal));
 el.startMatch.addEventListener("click", startMatch);
 el.readyBtn.addEventListener("click", toggleReady);

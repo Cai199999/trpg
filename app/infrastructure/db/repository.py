@@ -549,4 +549,5 @@ class GameRepository:
             members=members or [],
             current_member_id=current_member_id,
             last_seq=room.last_event_seq,
+            dm_mode=bool(room.dm_mode),
         )

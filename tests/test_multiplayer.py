@@ -106,6 +106,24 @@ def test_join_ready_start_and_per_member_actions(client: TestClient) -> None:
     assert action_events[-1]["payload"]["author_name"] == "玩家二"
 
 
+def test_member_can_change_room_character_while_waiting(
+    client: TestClient,
+) -> None:
+    room_id, host, second = _create_custom_room(client)
+    client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})
+
+    changed = client.put(
+        f"/api/v1/rooms/{room_id}/character",
+        json={
+            "profile_id": second,
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    )
+
+    assert changed.status_code == 200
+    assert changed.json()["character"]["name"] == "记者"
+
+
 def test_non_host_cannot_start_or_pause(client: TestClient) -> None:
     room_id, host, second = _create_custom_room(client)
     client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})

@@ -102,6 +102,11 @@ button.ghost { background: transparent; }
 }
 .waiting-member .ready { color: #7ee787; font-size: 12px; }
 .waiting-member .not-ready { color: var(--muted); font-size: 12px; }
+.waiting-character {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  margin: 0 0 12px; padding: 8px 10px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
 .waiting-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pause-notice {
   margin: 12px 0; padding: 10px 14px; border-radius: 10px;
@@ -241,6 +246,9 @@ button.ghost { background: transparent; }
 .drawer-empty {
   margin-top: 18px; padding: 18px; border: 1px dashed var(--line);
   border-radius: 10px; color: var(--muted); font-size: 13px;
+}
+.drawer-actions {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
 }
 
 /* 创建房间弹窗 */

@@ -317,6 +317,117 @@ class RoomService:
             )
             return {"member_id": member.id, "ready": member.ready}
 
+    def set_room_character(
+        self,
+        room_id: int,
+        profile_id: int,
+        character_spec: dict[str, Any] | None,
+    ) -> int:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            profile = self.profile_repo.get_profile(session, profile_id)
+            if profile is None or profile.user_id != user.id:
+                raise GameError(
+                    "PROFILE_NOT_FOUND",
+                    f"档案不存在或不属于当前账号：{profile_id}",
+                    404,
+                )
+            room = session.get(Room, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            if room.status != "lobby":
+                raise GameError(
+                    "ROOM_STATE_INVALID",
+                    f"房间当前状态为 {room.status}，不能换卡",
+                    409,
+                )
+            member = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile.id,
+                )
+            )
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            version = room.ruleset_version or "0.1.0"
+            ruleset = self.ruleset_registry.resolve(room.ruleset_id, version)
+            pack = self.content_loader.get(
+                room.content_pack_id, room.content_pack_version
+            )
+            sheet, character_id = self._resolve_character(
+                session,
+                user,
+                profile,
+                character_spec or {"source": "pregen"},
+                pack,
+                ruleset,
+                version,
+                requested_ruleset_id=room.ruleset_id,
+            )
+            report = ruleset.validate_character(sheet, pack=pack)
+            if not report.ok:
+                raise GameError(
+                    "CHARACTER_SCHEMA_INVALID",
+                    "; ".join(issue.message for issue in report.issues),
+                    422,
+                )
+            sheet = report.normalized or sheet
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room.id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if room_character is None:
+                room_character = RoomCharacter(
+                    room_id=room.id,
+                    member_id=member.id,
+                    character_id=character_id,
+                    ruleset_id=room.ruleset_id,
+                    ruleset_version=version,
+                    schema_version=room.character_schema_version,
+                    content_pack_id=room.content_pack_id,
+                    content_pack_version=room.content_pack_version,
+                    snapshot_json=copy.deepcopy(sheet),
+                    state_json=copy.deepcopy(sheet),
+                    snapshot_locked_at=utcnow(),
+                    approval_status="approved",
+                )
+                session.add(room_character)
+            else:
+                room_character.character_id = character_id
+                room_character.snapshot_json = copy.deepcopy(sheet)
+                room_character.state_json = copy.deepcopy(sheet)
+                room_character.snapshot_locked_at = utcnow()
+            scene = session.scalar(
+                select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
+            )
+            if scene is not None:
+                scene_json = dict(scene.scene_json)
+                token_ids = {
+                    f"player_{member.id}",
+                    "player" if member.role == "host" else "",
+                }
+                for token in scene_json.get("tokens", []):
+                    if token.get("id") in token_ids:
+                        token["name"] = str(sheet.get("name", "玩家"))
+                self.repo.update_scene(session, scene, scene_json)
+            self.repo.append_event(
+                session,
+                room,
+                "character.submitted",
+                "system",
+                "table",
+                "system",
+                None,
+                {
+                    "member_id": member.id,
+                    "character_id": character_id,
+                    "name": sheet.get("name", ""),
+                },
+            )
+            return room.id
+
     def _default_version(self, session: Session, ruleset_id: str) -> str:
         record = self.catalog_repo.get_default_version(session, ruleset_id)
         if record is None:

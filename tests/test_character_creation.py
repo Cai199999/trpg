@@ -104,6 +104,30 @@ def test_invalid_character_is_rejected(client: TestClient) -> None:
     assert response.json()["error"]["code"] == "CHARACTER_SCHEMA_INVALID"
 
 
+def test_import_character_checks_ruleset(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _form(client, profiles["coc"])
+    sheet = coc["default_sheet"]
+    sheet["name"] = "导入调查员"
+    payload = {
+        "profile_id": profiles["coc"]["id"],
+        "character": {
+            "name": "导入调查员",
+            "sheet": sheet,
+            "ruleset": {"id": "coc7e", "version": "1.0"},
+        },
+    }
+
+    imported = client.post("/api/v1/me/characters/import", json=payload)
+    assert imported.status_code == 200
+    assert imported.json()["name"] == "导入调查员"
+
+    payload["profile_id"] = profiles["dnd"]["id"]
+    mismatch = client.post("/api/v1/me/characters/import", json=payload)
+    assert mismatch.status_code == 422
+    assert mismatch.json()["error"]["code"] == "CHARACTER_RULESET_MISMATCH"
+
+
 def test_character_agent_multi_turn_returns_sheet(client: TestClient) -> None:
     profiles = _profiles(client)
     coc = _form(client, profiles["coc"])

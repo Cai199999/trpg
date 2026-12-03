@@ -134,6 +134,12 @@
             <span id="waiting-status" class="muted"></span>
           </div>
           <div id="waiting-members" class="waiting-members"></div>
+          <div class="waiting-character">
+            <span id="waiting-character-name" class="muted"></span>
+            <select id="waiting-character-select" class="room-search"></select>
+            <button id="use-character-btn" class="ghost">使用此角色</button>
+            <button id="room-create-character-btn" class="ghost">创建角色</button>
+          </div>
           <div class="waiting-actions">
             <button id="ready-btn" class="primary">我已准备</button>
             <button id="start-room-btn" class="primary" hidden>开始游戏</button>
@@ -193,6 +199,16 @@
           <h3>我的角色</h3>
           <button class="drawer-close" data-drawer="characters-drawer">×</button>
         </header>
+        <div class="drawer-actions">
+          <button id="create-character-btn" class="primary">创建角色</button>
+          <button id="import-character-btn" class="ghost">导入角色</button>
+          <input
+            id="import-character-file"
+            type="file"
+            accept="application/json,.json"
+            hidden
+          />
+        </div>
         <div id="characters-list" class="lobby-roster"></div>
       </div>
     </div>
@@ -218,11 +234,14 @@
           <option value="hardcore">硬核</option>
         </select>
 
+        <label class="field-label" for="room-dm-mode">主持模式</label>
+        <select id="room-dm-mode" class="modal-input">
+          <option value="ai" selected>AI GM</option>
+          <option value="host_dm">房主 DM + AI 副驾</option>
+        </select>
+
         <label class="field-label" for="room-character-select">角色</label>
         <select id="room-character-select" class="modal-input"></select>
-        <button id="create-character-in-room" class="ghost" type="button">
-          新建角色
-        </button>
 
         <label class="field-label">偏好标签</label>
         <div id="create-tags" class="chips"></div>

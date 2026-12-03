@@ -8,12 +8,14 @@ from app.api.schemas import (
     ActiveProfileRequest,
     CharacterChatRequest,
     CharacterCreateRequest,
+    CharacterImportRequest,
     JoinRoomRequest,
     LobbyMatchRequest,
     ProfileUpdate,
     ReadyRequest,
     ReconnectRequest,
     RoomCreateRequest,
+    SetRoomCharacterRequest,
 )
 from app.application.catalog_service import CatalogService
 from app.application.character_agent_service import CharacterAgentService
@@ -115,6 +117,11 @@ def create_character(payload: CharacterCreateRequest) -> dict:
     return character_service.create_character(
         payload.profile_id, payload.name, payload.sheet
     )
+
+
+@router.post("/me/characters/import")
+def import_character(payload: CharacterImportRequest) -> dict:
+    return character_service.import_character(payload.profile_id, payload.character)
 
 
 @router.post("/me/characters/chat")
@@ -231,6 +238,20 @@ def join_room(room_id: int, payload: JoinRoomRequest) -> dict:
 @router.post("/rooms/{room_id}/ready")
 def ready_room(room_id: int, payload: ReadyRequest) -> dict:
     room_service.set_ready(room_id, payload.profile_id, payload.ready)
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.put("/rooms/{room_id}/character")
+def set_room_character(room_id: int, payload: SetRoomCharacterRequest) -> dict:
+    room_service.set_room_character(
+        room_id,
+        payload.profile_id,
+        (
+            payload.character.model_dump(exclude_none=True)
+            if payload.character is not None
+            else None
+        ),
+    )
     return asdict(service.get_session(room_id, profile_id=payload.profile_id))
 
 

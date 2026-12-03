@@ -173,6 +173,37 @@ class CharacterService:
             )
             return self._character_dict(character)
 
+    def import_character(self, profile_id: int, data: dict[str, Any]) -> dict[str, Any]:
+        with db_session() as session:
+            (
+                _user,
+                _profile,
+                config,
+                version,
+                ruleset,
+                _pack,
+                _pregen,
+            ) = self._resolve(session, profile_id)
+        sheet = data.get("sheet") if isinstance(data.get("sheet"), dict) else data
+        declared = data.get("ruleset") or {}
+        declared_id = declared.get("id") or data.get("ruleset_id")
+        declared_version = declared.get("version") or data.get("ruleset_version")
+        allowed_ids = {config["ruleset_id"], ruleset.descriptor.id}
+        if declared_id and declared_id not in allowed_ids:
+            raise GameError(
+                "CHARACTER_RULESET_MISMATCH",
+                f"导入角色属于 {declared_id}，与当前档案 {config['ruleset_id']} 不一致",
+                422,
+            )
+        if declared_version and declared_version != version:
+            raise GameError(
+                "CHARACTER_RULESET_MISMATCH",
+                f"导入角色版本 {declared_version} 与当前规则版本 {version} 不一致",
+                422,
+            )
+        name = data.get("name") or sheet.get("name")
+        return self.create_character(profile_id, name, sheet)
+
     def _resolve(
         self, session: Session, profile_id: int
     ) -> tuple[Any, Any, dict[str, Any], str, RuleSet, ContentPack, Any]:

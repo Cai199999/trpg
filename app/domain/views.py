@@ -66,3 +66,4 @@ class SessionView:
     members: list[dict[str, Any]] = field(default_factory=list)
     current_member_id: int | None = None
     last_seq: int = 0
+    dm_mode: bool = False
