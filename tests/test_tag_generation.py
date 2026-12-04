@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.application.story_generator_service import StoryGeneratorService
-from app.infrastructure.db.models import Profile, Room
+from app.infrastructure.db.models import Character, Profile, Room
 from app.infrastructure.db.repositories.lobby import LobbyRepository
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
@@ -250,18 +250,52 @@ def test_late_join_and_custom_card_policy(client: TestClient) -> None:
     ).json()
     open_id = open_room["session_id"]
 
+    form = client.get(f"/api/v1/me/characters/form?profile_id={profile['id']}").json()
+    # test2 档案不是正式模式槽位，直接建一条属于它的角色库记录，
+    # 用来验证“不允许自带卡”策略。
+    with db_session() as session:
+        user = GameRepository().get_or_create_demo_user(session)
+        own_character = Character(
+            owner_id=user.id,
+            profile_id=second,
+            ruleset_id=form["ruleset"]["id"],
+            ruleset_version=form["ruleset"]["version"],
+            schema_version="2.0",
+            content_pack_id="custom_lighthouse",
+            content_pack_version="1.0.0",
+            name="自带卡",
+            sheet_json=form["default_sheet"],
+            origin="lobby",
+            tags_json=[],
+            status="active",
+            version=1,
+        )
+        session.add(own_character)
+        session.flush()
+        own_character_id = own_character.id
+
     custom_card = client.post(
         f"/api/v1/rooms/{open_id}/join",
         json={
             "profile_id": second,
-            "character": {"source": "library", "character_id": 1},
+            "character": {
+                "source": "library",
+                "character_id": own_character_id,
+            },
         },
     )
     assert custom_card.status_code == 409
     assert custom_card.json()["error"]["code"] == "CHARACTER_POLICY"
 
+    # 同一个“不允许自带卡”的房间，允许房间内新建（inline）。
     joined = client.post(
         f"/api/v1/rooms/{open_id}/join",
-        json={"profile_id": second, "character": {"source": "pregen"}},
+        json={
+            "profile_id": second,
+            "character": {
+                "source": "inline",
+                "sheet": form["default_sheet"],
+            },
+        },
     )
     assert joined.status_code == 200

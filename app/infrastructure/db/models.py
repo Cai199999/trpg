@@ -267,6 +267,14 @@ class Character(Base):
     content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     name: Mapped[str] = mapped_column(String(64), nullable=False)
     sheet_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # 角色来源：lobby（大厅创建）/ room（房间内创建）/ retained（赛后保留）。
+    origin: Mapped[str] = mapped_column(
+        String(16), default="lobby", nullable=False, server_default="lobby"
+    )
+    # 角色标签：目前用于标记 retained，后续可扩展。
+    tags_json: Mapped[list] = mapped_column(
+        JSON, default=list, nullable=False, server_default="[]"
+    )
     status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

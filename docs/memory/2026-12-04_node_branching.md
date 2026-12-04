@@ -72,7 +72,26 @@ python scripts/eval_e2e.py --mock
   - CoC 回应钟声 → `ending_bell`；
   - DnD 续下誓约 → `ending_oath_kept`。
 
-## 6. 已知限制
+## 6. 追加：标签、角色来源与 AI 座位
+
+- 大厅标签筛选：
+  - 修复展开后高度/宽度裁切问题，标签尺寸在收起/展开时保持一致；
+  - 按本机点击次数排序，常点标签自动提前，其余收进“展开标签（N）”；
+  - 点击计数存 localStorage（`trpg.tagClicks.v1.<profile_id>`），服务端持久化后置。
+- 角色来源：
+  - `character` 新增 `origin` 与 `tags_json`（迁移 `0007_character_origin`）；
+  - 来源：`lobby` / `room` / `retained`；
+  - “不允许自带卡”只禁止角色库外部角色，预制卡与房间内新建（`inline` / `origin=room`）仍允许。
+- 赛后保留：
+  - `POST /rooms/{id}/retain-character`；
+  - 有角色库来源时原地升级为 `retained`，预制卡则新建保留角色；
+  - 保留角色调用角色 Agent 返回 `CHARACTER_RETAINED_LOCKED`。
+- AI 座位：
+  - `POST /rooms/{id}/ai-members`、`DELETE /rooms/{id}/ai-members/{member_id}`；
+  - 仅房主、仅准备阶段；AI 自动准备，占用座位并生成角色快照与地图 token；
+  - 行动 Agent 暂未接入。
+
+## 7. 已知限制
 
 - 三套手工预设仍为固定 6 节点，不随时长缩放。
 - 分支关键词是规则启发式，复杂表述仍可能选到默认线。

@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0006_room_settings"
+HEAD = "0007_character_origin"
 
 
 def _config(url: str) -> Config:

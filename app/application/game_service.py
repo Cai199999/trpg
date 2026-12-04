@@ -1004,6 +1004,16 @@ class GameService:
                 if member.profile_id
                 else None
             )
+            ai_character = (
+                self.repo.get_room_character_for_member(session, room.id, member.id)
+                if member.is_ai
+                else None
+            )
+            ai_name = (
+                str((ai_character.state_json or {}).get("name") or "AI")
+                if ai_character
+                else "AI"
+            )
             views.append(
                 {
                     "member_id": member.id,
@@ -1011,7 +1021,7 @@ class GameService:
                     "display_name": (
                         profile.display_name
                         if profile
-                        else ("AI" if member.is_ai else "玩家")
+                        else (ai_name if member.is_ai else "玩家")
                     ),
                     "role": member.role,
                     "seat_no": member.seat_no,

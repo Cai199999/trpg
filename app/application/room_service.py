@@ -125,6 +125,7 @@ class RoomService:
                 ruleset,
                 version,
                 requested_ruleset_id=spec.ruleset_id,
+                allow_custom=spec.allow_custom_character,
             )
             if spec.module_id:
                 module = self._module(pack, spec.module_id)
@@ -233,15 +234,6 @@ class RoomService:
                     f"房间当前状态为 {room.status}，不能加入",
                     409,
                 )
-            if (
-                not room.allow_custom_character
-                and (character_spec or {}).get("source", "pregen") != "pregen"
-            ):
-                raise GameError(
-                    "CHARACTER_POLICY",
-                    "这个房间只允许使用预制卡",
-                    409,
-                )
             existing = session.scalar(
                 select(RoomMember).where(
                     RoomMember.room_id == room.id,
@@ -274,6 +266,7 @@ class RoomService:
                 ruleset,
                 version,
                 requested_ruleset_id=room.ruleset_id,
+                allow_custom=room.allow_custom_character,
             )
             report = ruleset.validate_character(sheet, pack=pack)
             if not report.ok:
@@ -383,6 +376,172 @@ class RoomService:
             )
             return {"member_id": member.id, "ready": member.ready}
 
+    def add_ai_member(
+        self,
+        room_id: int,
+        profile_id: int,
+        name: str | None = None,
+    ) -> int:
+        """房主在准备环节添加一个 AI 玩家座位。
+
+        P0 只创建成员、角色快照与地图 token，不接行动 Agent；
+        后续再把 AI 行动接到同一会员/角色链路上。
+        """
+        with db_session() as session:
+            room = session.get(Room, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            if room.host_profile_id != profile_id:
+                raise GameError("NOT_HOST", "只有房主可以添加 AI 玩家", 403)
+            if room.status != "lobby":
+                raise GameError(
+                    "ROOM_STATE_INVALID",
+                    f"房间当前状态为 {room.status}，不能添加 AI 玩家",
+                    409,
+                )
+            members = list(
+                session.scalars(
+                    select(RoomMember).where(RoomMember.room_id == room.id)
+                ).all()
+            )
+            if len(members) >= room.max_players:
+                raise GameError("ROOM_FULL", "房间人数已满", 409)
+
+            version = room.ruleset_version or "0.1.0"
+            ruleset = self.ruleset_registry.resolve(room.ruleset_id, version)
+            pack = self.content_loader.get(
+                room.content_pack_id, room.content_pack_version
+            )
+            pregen = next(iter(pack.pregens.values()), None)
+            sheet = (
+                copy.deepcopy(pregen.sheet)
+                if pregen is not None
+                else ruleset.initial_character(pack=pack)
+            )
+            default_names = {
+                "coc7e": "AI 调查员",
+                "dnd5e_srd": "AI 冒险者",
+            }
+            # 未指定名字时使用明确的 AI 称呼，而不是预制卡本名。
+            sheet["name"] = name or default_names.get(room.ruleset_id, "AI 同伴")
+
+            seat_no = max((member.seat_no for member in members), default=0) + 1
+            member = RoomMember(
+                room_id=room.id,
+                user_id=None,
+                profile_id=None,
+                role="player",
+                is_ai=True,
+                seat_no=seat_no,
+                ready=True,
+                status="joined",
+            )
+            session.add(member)
+            session.flush()
+            session.add(
+                RoomCharacter(
+                    room_id=room.id,
+                    member_id=member.id,
+                    character_id=None,
+                    ruleset_id=room.ruleset_id,
+                    ruleset_version=version,
+                    schema_version=room.character_schema_version,
+                    content_pack_id=room.content_pack_id,
+                    content_pack_version=room.content_pack_version,
+                    snapshot_json=copy.deepcopy(sheet),
+                    state_json=copy.deepcopy(sheet),
+                    snapshot_locked_at=utcnow(),
+                    approval_status="approved",
+                )
+            )
+            scene = session.scalar(
+                select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
+            )
+            if scene is not None:
+                scene_json = dict(scene.scene_json)
+                zones = scene_json.get("zones", [])
+                start_zone = next(
+                    (zone["id"] for zone in zones if zone.get("visible", True)),
+                    "entrance",
+                )
+                tokens = list(scene_json.get("tokens", []))
+                tokens.append(
+                    {
+                        "id": f"player_{member.id}",
+                        "name": sheet["name"],
+                        "position": start_zone,
+                        "visible": True,
+                    }
+                )
+                scene_json["tokens"] = tokens
+                self.repo.update_scene(session, scene, scene_json)
+
+            self.repo.append_event(
+                session,
+                room,
+                "member.joined",
+                "system",
+                "table",
+                "system",
+                None,
+                {
+                    "member_id": member.id,
+                    "profile_id": None,
+                    "seat_no": seat_no,
+                    "is_ai": True,
+                    "name": sheet["name"],
+                },
+            )
+            return member.id
+
+    def remove_ai_member(self, room_id: int, profile_id: int, member_id: int) -> None:
+        with db_session() as session:
+            room = session.get(Room, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            if room.host_profile_id != profile_id:
+                raise GameError("NOT_HOST", "只有房主可以移除 AI 玩家", 403)
+            if room.status != "lobby":
+                raise GameError(
+                    "ROOM_STATE_INVALID",
+                    f"房间当前状态为 {room.status}，不能移除 AI 玩家",
+                    409,
+                )
+            member = session.get(RoomMember, member_id)
+            if member is None or member.room_id != room.id or not member.is_ai:
+                raise GameError("MEMBER_NOT_FOUND", "AI 成员不存在", 404)
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room.id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if room_character is not None:
+                session.delete(room_character)
+            scene = session.scalar(
+                select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
+            )
+            if scene is not None:
+                scene_json = dict(scene.scene_json)
+                token_id = f"player_{member.id}"
+                scene_json["tokens"] = [
+                    token
+                    for token in scene_json.get("tokens", [])
+                    if token.get("id") != token_id
+                ]
+                self.repo.update_scene(session, scene, scene_json)
+            session.delete(member)
+            self.repo.append_event(
+                session,
+                room,
+                "member.left",
+                "system",
+                "table",
+                "system",
+                None,
+                {"member_id": member_id, "is_ai": True},
+            )
+
     def set_room_character(
         self,
         room_id: int,
@@ -429,6 +588,7 @@ class RoomService:
                 ruleset,
                 version,
                 requested_ruleset_id=room.ruleset_id,
+                allow_custom=room.allow_custom_character,
             )
             report = ruleset.validate_character(sheet, pack=pack)
             if not report.ok:
@@ -540,6 +700,7 @@ class RoomService:
         version: str,
         *,
         requested_ruleset_id: str,
+        allow_custom: bool = True,
     ) -> tuple[dict[str, Any], int | None]:
         spec = dict(character_spec or {})
         source = str(spec.get("source") or "pregen")
@@ -565,6 +726,14 @@ class RoomService:
                 raise GameError(
                     "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
                 )
+            # “不允许自带卡”只禁止从角色库带入外部角色；
+            # 房间内新建（origin=room）仍然允许。
+            if not allow_custom and character.origin != "room":
+                raise GameError(
+                    "CHARACTER_POLICY",
+                    "这个房间不允许自带角色；只能在房间内新建角色",
+                    409,
+                )
             allowed_rulesets = {ruleset.descriptor.id, requested_ruleset_id}
             if character.ruleset_id not in allowed_rulesets or (
                 character.ruleset_version and character.ruleset_version != version
@@ -588,6 +757,8 @@ class RoomService:
                 content_pack_version=pack.version,
                 name=str(sheet.get("name", "未命名角色")),
                 sheet_json=sheet,
+                origin="room",
+                tags_json=[],
                 status="active",
                 version=1,
             )

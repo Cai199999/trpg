@@ -11,7 +11,10 @@ const state = {
   createTags: new Set(),
   roomTagFilter: new Set(),
   roomTagExpanded: false,
+  roomTagCatalog: null,
+  tagClicks: {},
   roomCharacters: [],
+  retainedRoomIds: new Set(),
   characterData: null,
   characterSheet: null,
   agentMessages: [],
@@ -165,11 +168,13 @@ const el = {
   waitingCharacterSelect: document.getElementById("waiting-character-select"),
   roomCreateCharacter: document.getElementById("room-create-character-btn"),
   readyBtn: document.getElementById("ready-btn"),
+  addAiBtn: document.getElementById("add-ai-btn"),
   startRoomBtn: document.getElementById("start-room-btn"),
   cancelRoomBtn: document.getElementById("cancel-room-btn"),
   pauseRoomBtn: document.getElementById("pause-room-btn"),
   resumeRoomBtn: document.getElementById("resume-room-btn"),
   endRoomBtn: document.getElementById("end-room-btn"),
+  retainCharacterBtn: document.getElementById("retain-character-btn"),
   pauseNotice: document.getElementById("pause-notice"),
   messages: document.getElementById("messages"),
   composer: document.getElementById("composer"),
@@ -376,6 +381,7 @@ function renderLobby(data) {
   el.lobbySide.hidden = !lobby.features.graveyard;
   el.lobbyView.classList.toggle("no-side", !lobby.features.graveyard);
   state.roomTagFilter = new Set();
+  loadTagClicks();
   renderRoomTagFilter(lobby.tag_catalog);
 
   if (lobby.features.graveyard) {
@@ -388,31 +394,86 @@ function renderLobby(data) {
   renderRooms(lobby.rooms || []);
 }
 
+function tagClickStorageKey() {
+  return `trpg.tagClicks.v1.${state.activeProfile?.id ?? "guest"}`;
+}
+
+function loadTagClicks() {
+  try {
+    const raw = window.localStorage.getItem(tagClickStorageKey());
+    state.tagClicks = raw ? JSON.parse(raw) || {} : {};
+  } catch (error) {
+    state.tagClicks = {};
+  }
+}
+
+function recordTagClick(tagId) {
+  state.tagClicks[tagId] = Number(state.tagClicks[tagId] || 0) + 1;
+  try {
+    window.localStorage.setItem(
+      tagClickStorageKey(),
+      JSON.stringify(state.tagClicks)
+    );
+  } catch (error) {
+    // 隐私模式下 localStorage 可能不可用；排序仍然在本次会话内生效。
+  }
+}
+
 function renderRoomTagFilter(payload) {
-  el.roomTagFilter.replaceChildren();
-  const catalog = payload?.catalog || {};
+  state.roomTagCatalog = payload || state.roomTagCatalog;
+  const data = state.roomTagCatalog || {};
+  const catalog = data.catalog || {};
   const tags = [
     ...(catalog.element || []),
     ...(catalog.style || []),
     ...(catalog.mechanic || []),
   ];
-  for (const tag of tags) {
+  // 点击越多的标签越靠前；同点击量保持目录原顺序。
+  const ordered = tags
+    .map((tag, index) => ({ tag, index }))
+    .sort((a, b) => {
+      const diff =
+        Number(state.tagClicks[b.tag.id] || 0) -
+        Number(state.tagClicks[a.tag.id] || 0);
+      return diff || a.index - b.index;
+    })
+    .map((item) => item.tag);
+  const collapsedLimit = 12;
+  const visible = state.roomTagExpanded
+    ? ordered
+    : ordered.filter(
+        (tag, index) =>
+          index < collapsedLimit || state.roomTagFilter.has(tag.id)
+      );
+  const hiddenCount = ordered.length - visible.length;
+
+  el.roomTagFilter.replaceChildren();
+  for (const tag of visible) {
     const chip = document.createElement("button");
     chip.type = "button";
-    chip.className = "chip tag-chip";
+    chip.className = `chip tag-chip${
+      state.roomTagFilter.has(tag.id) ? " selected" : ""
+    }`;
     chip.textContent = tag.label;
+    chip.title = `已点击 ${Number(state.tagClicks[tag.id] || 0)} 次`;
     chip.addEventListener("click", () => {
       if (state.roomTagFilter.has(tag.id)) state.roomTagFilter.delete(tag.id);
       else state.roomTagFilter.add(tag.id);
-      chip.classList.toggle("selected", state.roomTagFilter.has(tag.id));
+      recordTagClick(tag.id);
+      renderRoomTagFilter();
       renderRooms(state.lobbyData?.lobby?.rooms || []);
     });
     el.roomTagFilter.appendChild(chip);
   }
   el.roomTagFilter.classList.toggle("expanded", state.roomTagExpanded);
-  el.roomTagToggle.textContent = state.roomTagExpanded
-    ? "收起标签 ▴"
-    : "展开标签 ▾";
+  el.roomTagToggle.hidden = ordered.length <= collapsedLimit;
+  if (state.roomTagExpanded) {
+    el.roomTagToggle.textContent = "收起标签 ▴";
+  } else {
+    el.roomTagToggle.textContent = hiddenCount
+      ? `展开标签（${hiddenCount}）▾`
+      : "展开标签 ▾";
+  }
 }
 
 function renderRooms(rooms) {
@@ -998,11 +1059,17 @@ function render() {
   el.pauseNotice.hidden = status !== "paused";
   el.readyBtn.hidden = !isLobby;
   el.readyBtn.textContent = currentMember?.ready ? "取消准备" : "我已准备";
+  el.addAiBtn.hidden = !(isLobby && isHost);
   el.startRoomBtn.hidden = !(isLobby && isHost);
   el.cancelRoomBtn.hidden = !(isLobby && isHost);
   el.pauseRoomBtn.hidden = !(isHost && status === "playing");
   el.resumeRoomBtn.hidden = !(isHost && status === "paused");
   el.endRoomBtn.hidden = !(isHost && ["playing", "paused"].includes(status));
+  el.retainCharacterBtn.hidden = !(
+    session.ended &&
+    currentMember &&
+    !state.retainedRoomIds.has(session.sessionId)
+  );
 
   if (isLobby) {
     el.waitingStatus.textContent = `${members.length} 人已加入`;
@@ -1014,7 +1081,7 @@ function render() {
       session.character?.avatar ||
       MODE_META[mode]?.avatar ||
       MODE_META.custom.avatar;
-    renderWaitingMembers(members, session.current_member_id);
+    renderWaitingMembers(members, session.current_member_id, isHost);
   }
 
   el.roomAvatarImg.src =
@@ -1046,7 +1113,7 @@ function modeFromRuleset(rulesetId) {
   return "custom";
 }
 
-function renderWaitingMembers(members, currentMemberId) {
+function renderWaitingMembers(members, currentMemberId, isHost = false) {
   el.waitingMembers.replaceChildren();
   for (const member of members) {
     const card = document.createElement("div");
@@ -1058,13 +1125,75 @@ function renderWaitingMembers(members, currentMemberId) {
     }`;
     const role = document.createElement("div");
     role.className = "muted";
-    role.textContent = member.role === "host" ? "房主" : "玩家";
+    if (member.is_ai) role.textContent = "AI 玩家";
+    else role.textContent = member.role === "host" ? "房主" : "玩家";
     left.append(name, role);
     const stateLabel = document.createElement("span");
     stateLabel.className = member.ready ? "ready" : "not-ready";
-    stateLabel.textContent = member.ready ? "已准备" : "未准备";
+    stateLabel.textContent = member.is_ai
+      ? "AI 已就位"
+      : member.ready
+        ? "已准备"
+        : "未准备";
     card.append(left, stateLabel);
+    if (member.is_ai && isHost) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "ghost tiny";
+      remove.textContent = "移除";
+      remove.addEventListener("click", () => removeAiMember(member.member_id));
+      card.appendChild(remove);
+    }
     el.waitingMembers.appendChild(card);
+  }
+}
+
+async function addAiMember() {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/ai-members`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_id: state.activeProfile.id }),
+      }
+    );
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function removeAiMember(memberId) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/ai-members/${memberId}?profile_id=${state.activeProfile.id}`,
+      { method: "DELETE" }
+    );
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function retainCharacter() {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    const character = await request(
+      `/api/v1/rooms/${state.sessionId}/retain-character`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_id: state.activeProfile.id }),
+      }
+    );
+    state.retainedRoomIds.add(state.sessionId);
+    showToast(`${character.name} 已保留到角色库`);
+    render();
+  } catch (error) {
+    showError(error.message);
   }
 }
 
@@ -1898,10 +2027,22 @@ function renderCharacterList(target, items, pregen) {
       item.background || item.occupation || "未填写背景";
     const meta = document.createElement("p");
     meta.className = "muted";
+    const originLabels = {
+      lobby: "大厅创建",
+      room: "房间内创建",
+      retained: "已保留",
+    };
+    const originLabel = originLabels[item.origin] || "";
     meta.textContent = `${item.ruleset_id} ${
       item.ruleset_version || ""
-    } · ${item.status || ""}`.trim();
+    } · ${item.status || ""}${originLabel ? ` · ${originLabel}` : ""}`.trim();
     body.append(name, background, meta);
+    if (item.retained || (item.tags || []).includes("retained")) {
+      const badge = document.createElement("span");
+      badge.className = "character-badge";
+      badge.textContent = "保留";
+      body.appendChild(badge);
+    }
 
     card.append(avatar, body);
     target.appendChild(card);
@@ -2087,6 +2228,8 @@ async function saveCharacter() {
         profile_id: state.activeProfile.id,
         name: state.characterSheet.name,
         sheet: state.characterSheet,
+        // 静默记录来源：房间内创建 / 大厅创建。
+        origin: state.returnToCreateRoom ? "room" : "lobby",
       }),
     });
     closeDrawer(el.characterCreateView);
@@ -2213,6 +2356,8 @@ el.importCharacterFile.addEventListener("change", importCharacterFile);
 el.cancelMatch.addEventListener("click", () => closeDrawer(el.matchModal));
 el.startMatch.addEventListener("click", startMatch);
 el.readyBtn.addEventListener("click", toggleReady);
+el.addAiBtn.addEventListener("click", addAiMember);
+el.retainCharacterBtn.addEventListener("click", retainCharacter);
 el.startRoomBtn.addEventListener("click", startRoom);
 el.cancelRoomBtn.addEventListener("click", () => roomControl("cancel"));
 el.pauseRoomBtn.addEventListener("click", () => roomControl("pause"));
@@ -2248,10 +2393,7 @@ el.roomSearch.addEventListener("input", () => {
 });
 el.roomTagToggle.addEventListener("click", () => {
   state.roomTagExpanded = !state.roomTagExpanded;
-  el.roomTagFilter.classList.toggle("expanded", state.roomTagExpanded);
-  el.roomTagToggle.textContent = state.roomTagExpanded
-    ? "收起标签 ▴"
-    : "展开标签 ▾";
+  renderRoomTagFilter();
 });
 el.friendsBtn.addEventListener("click", () => openDrawer(el.friendsDrawer));
 el.accountBtn.addEventListener("click", openAccountDrawer);

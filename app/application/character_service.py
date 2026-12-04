@@ -20,7 +20,14 @@ from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.rulesets.base import RuleSet
 from app.infrastructure.content.loader import ContentPackLoader
-from app.infrastructure.db.models import Character, CharacterRevision, utcnow
+from app.infrastructure.db.models import (
+    Character,
+    CharacterRevision,
+    Room,
+    RoomCharacter,
+    RoomMember,
+    utcnow,
+)
 from app.infrastructure.db.repositories.catalog import CatalogRepository
 from app.infrastructure.db.repositories.profile import ProfileRepository
 from app.infrastructure.db.repository import GameRepository
@@ -128,7 +135,11 @@ class CharacterService:
             }
 
     def create_character(
-        self, profile_id: int, name: str | None, sheet: dict[str, Any]
+        self,
+        profile_id: int,
+        name: str | None,
+        sheet: dict[str, Any],
+        origin: str = "lobby",
     ) -> dict[str, Any]:
         with db_session() as session:
             (
@@ -171,6 +182,8 @@ class CharacterService:
                 content_pack_version=pack.version,
                 name=character_name,
                 sheet_json=normalized,
+                origin=origin if origin in {"lobby", "room"} else "lobby",
+                tags_json=[],
                 status="active",
                 version=1,
                 updated_at=utcnow(),
@@ -220,6 +233,124 @@ class CharacterService:
             )
         name = data.get("name") or sheet.get("name")
         return self.create_character(profile_id, name, sheet)
+
+    def retain_from_room(self, room_id: int, profile_id: int) -> dict[str, Any]:
+        """赛后保留角色：把本局当前角色状态写回角色库，并打上 retained 标签。
+
+        - 房间必须已结束；
+        - 角色来自角色库时原地升级为 retained，不复制新卡；
+        - 角色来自预制卡（没有 character_id）时新建一张保留角色。
+        """
+        with db_session() as session:
+            room = session.get(Room, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            if room.status != "ended":
+                raise GameError("ROOM_NOT_ENDED", "这局还没有结束", 409)
+            member = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile_id,
+                )
+            )
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room.id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if room_character is None:
+                raise GameError("ROOM_CHARACTER_MISSING", "本局没有角色卡", 409)
+
+            sheet = copy.deepcopy(
+                room_character.state_json or room_character.snapshot_json or {}
+            )
+            name = str(sheet.get("name") or "保留角色")
+            character = (
+                session.get(Character, room_character.character_id)
+                if room_character.character_id
+                else None
+            )
+            if character is not None and character.profile_id != profile_id:
+                character = None
+
+            if character is None:
+                character = Character(
+                    owner_id=int(member.user_id or room.host_id),
+                    profile_id=profile_id,
+                    ruleset_id=room_character.ruleset_id or room.ruleset_id,
+                    ruleset_version=room_character.ruleset_version
+                    or room.ruleset_version,
+                    schema_version=room_character.schema_version
+                    or room.character_schema_version,
+                    content_pack_id=room_character.content_pack_id
+                    or room.content_pack_id,
+                    content_pack_version=room_character.content_pack_version
+                    or room.content_pack_version,
+                    name=name,
+                    sheet_json=sheet,
+                    origin="retained",
+                    tags_json=["retained"],
+                    status="active",
+                    version=1,
+                    updated_at=utcnow(),
+                )
+                session.add(character)
+                session.flush()
+                session.add(
+                    CharacterRevision(
+                        character_id=character.id,
+                        version=1,
+                        sheet_json=sheet,
+                        ruleset_id=character.ruleset_id,
+                        ruleset_version=character.ruleset_version or "",
+                        schema_version=character.schema_version,
+                        change_note="retained_from_room",
+                    )
+                )
+            else:
+                already_retained = (
+                    "retained" in set(character.tags_json or [])
+                    and character.sheet_json == sheet
+                )
+                if not already_retained:
+                    character.sheet_json = sheet
+                    character.name = name
+                    character.origin = "retained"
+                    character.tags_json = sorted(
+                        set(character.tags_json or []) | {"retained"}
+                    )
+                    character.version = int(character.version or 1) + 1
+                    character.updated_at = utcnow()
+                    session.add(
+                        CharacterRevision(
+                            character_id=character.id,
+                            version=character.version,
+                            sheet_json=sheet,
+                            ruleset_id=character.ruleset_id,
+                            ruleset_version=character.ruleset_version or "",
+                            schema_version=character.schema_version,
+                            change_note="retained_from_room",
+                        )
+                    )
+            room_character.character_id = character.id
+            self.repo.append_event(
+                session,
+                room,
+                "character.retained",
+                "system",
+                "table",
+                "system",
+                None,
+                {
+                    "member_id": member.id,
+                    "character_id": character.id,
+                    "name": character.name,
+                },
+            )
+            return self._character_dict(character)
 
     def dedupe_characters(self, profile_id: int) -> dict[str, Any]:
         """软删除同档案下完全相同的重复角色，保留最早一条。"""
@@ -516,6 +647,9 @@ class CharacterService:
             "content_pack_version": character.content_pack_version,
             "status": character.status,
             "version": character.version,
+            "origin": character.origin or "lobby",
+            "tags": list(character.tags_json or []),
+            "retained": "retained" in set(character.tags_json or []),
             "avatar": sheet.get("avatar"),
             "occupation": sheet.get("occupation") or sheet.get("class") or "",
             "background": background_text,

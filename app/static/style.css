@@ -127,6 +127,11 @@ button.ghost { background: transparent; }
 .character-list-item {
   padding: 8px 0; border-bottom: 1px dashed #243040;
 }
+.character-badge {
+  display: inline-block; margin-top: 3px; padding: 1px 6px;
+  border: 1px solid var(--accent); border-radius: 999px;
+  color: var(--accent); font-size: 10px;
+}
 .character-list-item:last-child { border-bottom: none; }
 .waiting-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pause-notice {
@@ -311,18 +316,16 @@ button.ghost { background: transparent; }
 }
 button.tiny { padding: 4px 8px; font-size: 11px; }
 .room-tag-filter {
-  display: flex; flex-wrap: wrap; gap: 3px;
-  max-height: 30px; overflow: hidden; margin-bottom: 10px;
-  padding-right: 4px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+  width: 100%; max-height: none; overflow: visible; margin-bottom: 10px;
 }
-.room-tag-filter.expanded {
-  max-height: 140px; overflow-y: auto;
-}
+.room-tag-filter.expanded { max-height: none; overflow: visible; }
 .room-tag-filter .tag-group { display: contents; }
 .room-tag-filter .tag-group h5 { display: none; }
 .room-tag-filter .chips { display: contents; }
 .room-tag-filter .chip {
-  font-size: 9px; padding: 0 5px; line-height: 1.4;
+  flex: 0 0 auto; white-space: nowrap;
+  font-size: 11px; padding: 2px 8px; line-height: 1.5;
 }
 .tag-group h5 {
   margin: 2px 0 6px; font-size: 12px; color: var(--muted);

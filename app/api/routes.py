@@ -6,6 +6,7 @@ from app.api.deps import profile_header
 from app.api.schemas import (
     ActionRequest,
     ActiveProfileRequest,
+    AddAIMemberRequest,
     CharacterChatRequest,
     CharacterCreateRequest,
     CharacterImportRequest,
@@ -14,6 +15,7 @@ from app.api.schemas import (
     ProfileUpdate,
     ReadyRequest,
     ReconnectRequest,
+    RetainCharacterRequest,
     RoomCreateRequest,
     SetRoomCharacterRequest,
 )
@@ -117,7 +119,7 @@ def get_character_form(profile_id: int = Query(..., gt=0)) -> dict:
 @router.post("/me/characters")
 def create_character(payload: CharacterCreateRequest) -> dict:
     return character_service.create_character(
-        payload.profile_id, payload.name, payload.sheet
+        payload.profile_id, payload.name, payload.sheet, origin=payload.origin
     )
 
 
@@ -137,6 +139,7 @@ def character_agent_chat(payload: CharacterChatRequest) -> dict:
         payload.profile_id,
         [message.model_dump() for message in payload.messages],
         payload.draft,
+        character_id=payload.character_id,
     )
 
 
@@ -320,6 +323,29 @@ def end_room(room_id: int, profile_id: int | None = Query(default=None)) -> dict
 @router.post("/rooms/{room_id}/cancel")
 def cancel_room(room_id: int, profile_id: int | None = Query(default=None)) -> dict:
     return asdict(service.cancel(room_id, profile_id=profile_id))
+
+
+@router.post("/rooms/{room_id}/retain-character")
+def retain_character(room_id: int, payload: RetainCharacterRequest) -> dict:
+    """赛后保留角色：写回角色库并标记 retained。"""
+    return character_service.retain_from_room(room_id, payload.profile_id)
+
+
+@router.post("/rooms/{room_id}/ai-members")
+def add_ai_member(room_id: int, payload: AddAIMemberRequest) -> dict:
+    """房主在准备环节添加 AI 玩家（先创建座位，后续再接 Agent）。"""
+    room_service.add_ai_member(room_id, payload.profile_id, payload.name)
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.delete("/rooms/{room_id}/ai-members/{member_id}")
+def remove_ai_member(
+    room_id: int,
+    member_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    room_service.remove_ai_member(room_id, profile_id, member_id)
+    return asdict(service.get_session(room_id, profile_id=profile_id))
 
 
 @router.post("/rooms/{room_id}/actions")

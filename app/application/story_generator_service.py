@@ -353,12 +353,22 @@ class StoryGeneratorService:
                 )
             else:
                 node_id = f"kn_{step_index + 1:02d}"
+                zone = (
+                    "clue"
+                    if step_index == 1
+                    else ("deep" if is_last else f"stage_{step_index + 1}")
+                )
+                zone_name = (
+                    "现场"
+                    if step_index == 1
+                    else ("深处" if is_last else f"第 {step_index + 1} 处")
+                )
                 specs.append(
                     {
                         "id": node_id,
                         "title": f"汇合：{element_label}的阴影",
-                        "zone": "deep" if is_last else f"stage_{step_index + 1}",
-                        "zone_name": "深处" if is_last else f"第 {step_index + 1} 处",
+                        "zone": zone,
+                        "zone_name": zone_name,
                         "skill_index": skill_index,
                         "guidance": f"两条线索在这里汇合，{element_label}的轮廓开始清晰。",
                     }

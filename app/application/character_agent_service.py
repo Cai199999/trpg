@@ -15,6 +15,9 @@ import httpx
 
 from app.application.character_service import CharacterService
 from app.config import settings
+from app.domain.errors import GameError
+from app.infrastructure.db.models import Character
+from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.openai_compat import _extract_json
 
 
@@ -27,7 +30,10 @@ class CharacterAgentService:
         profile_id: int,
         messages: list[dict[str, str]],
         draft: dict[str, Any] | None = None,
+        character_id: int | None = None,
     ) -> dict[str, Any]:
+        if character_id is not None:
+            self._assert_agent_editable(profile_id, character_id)
         form_data = self.character_service.get_form(profile_id)
         slot = form_data["mode"]
         default_sheet = form_data["default_sheet"]
@@ -38,6 +44,23 @@ class CharacterAgentService:
             return self._deepseek_reply(slot, messages, base, default_sheet, form_data)
         except Exception:
             return self._mock_reply(slot, messages, base, default_sheet, form_data)
+
+    def _assert_agent_editable(self, profile_id: int, character_id: int) -> None:
+        """保留角色是赛后归档结果，不允许再用角色 Agent 改写。"""
+        with db_session() as session:
+            character = session.get(Character, character_id)
+            if character is None or character.profile_id != profile_id:
+                raise GameError(
+                    "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
+                )
+            if character.origin == "retained" or "retained" in set(
+                character.tags_json or []
+            ):
+                raise GameError(
+                    "CHARACTER_RETAINED_LOCKED",
+                    "保留角色不能再通过角色 Agent 修改",
+                    409,
+                )
 
     def _mock_reply(
         self,

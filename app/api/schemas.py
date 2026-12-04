@@ -73,6 +73,8 @@ class CharacterCreateRequest(BaseModel):
     profile_id: int = Field(gt=0)
     name: str | None = Field(default=None, max_length=64)
     sheet: dict[str, Any]
+    # 静默来源：大厅创建 / 房间内创建。
+    origin: Literal["lobby", "room"] = "lobby"
 
 
 class CharacterImportRequest(BaseModel):
@@ -89,3 +91,14 @@ class CharacterChatRequest(BaseModel):
     profile_id: int = Field(gt=0)
     messages: list[CharacterChatMessage] = Field(default_factory=list, max_length=40)
     draft: dict[str, Any] | None = None
+    # 已保存角色进入 Agent 编辑时传入；retained 角色会被拒绝。
+    character_id: int | None = Field(default=None, gt=0)
+
+
+class RetainCharacterRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+
+
+class AddAIMemberRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    name: str | None = Field(default=None, max_length=32)
