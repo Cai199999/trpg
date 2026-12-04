@@ -199,6 +199,8 @@ class StoryGeneratorService:
                     "id": "informant",
                     "name": "知情者",
                     "role": f"了解{element_label}内情的人",
+                    "goal": f"保护{element_label}的秘密，同时试探调查者是否可信。",
+                    "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。",
                     "knowledge": [
                         f"这件事和{element_label}有关。",
                         f"想推进就必须面对{mechanic_label}。",
@@ -444,6 +446,9 @@ class StoryGeneratorService:
                     ],
                     "links": spec.get("links", []),
                     "flags_by_outcome": spec.get("flags_by_outcome", {}),
+                    "failure_effects": self._failure_effects(
+                        ruleset_id, spec["id"] == finale_id
+                    ),
                     "guidance": {
                         "story": spec["guidance"],
                         "standard": f"需要{mechanic_label}或调查能力推进。",
@@ -530,6 +535,13 @@ class StoryGeneratorService:
             "zones": zones,
             "playthrough_length": playthrough_length,
         }
+
+    def _failure_effects(self, ruleset_id: str, is_finale: bool) -> dict[str, int]:
+        """失败前进的代价：不卡剧情，但消耗资源。"""
+        amount = 2 if is_finale else 1
+        if ruleset_id == "dnd5e_srd":
+            return {"hp": -amount}
+        return {"sanity": -amount}
 
     def _character_requirements(
         self, ruleset_id: str, node_specs: list[dict[str, Any]]

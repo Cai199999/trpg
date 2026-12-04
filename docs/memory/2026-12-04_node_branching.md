@@ -105,7 +105,20 @@ python scripts/eval_e2e.py --mock
   - 大厅 `/me/characters/form` 同时返回 `base_sheet` 与 `requirements`：
     只使用规则集最低值，不读取故事要求；预设字段（年龄、幸运、默认物品等）全部清空。
 
-## 7. 已知限制
+## 7. 按顺序补齐基线差距（1–5）
+
+1. 基线 v1.1：`BASELINE_v1_1.md`、`golden_set_v1_1.md`，v1.0 标记为历史。
+2. 真实登录：`auth_service` + `/auth/register|login|me`；Bearer token；
+   请求级 `current_user_id` 让现有仓库/服务自动切到真实账号；前端个人中心可登录/注册/退出。
+3. 次要节点：`ask_player` 工具；`question.asked` 对当前玩家可见；
+   `POST /rooms/{id}/answers` 落隐藏 `question.answered`；AI 上下文新增 decisions。
+4. 失败代价：节点 `failure_effects` 扣 HP/SAN/时钟；生成式故事默认失败扣资源。
+   NPC 增加 `goal/attitude` 并进入 GM 上下文。
+5. 队伍条件：开局计算 `party` 要求，未满足只发 `party.warning`，不阻塞。
+
+剩余：MySQL/并发/LLM 队列、AI 玩家行动 Agent、真实生图、笔记本/标签服务端同步。
+
+## 8. 已知限制
 
 - 三套手工预设仍为固定 6 节点，不随时长缩放。
 - 分支关键词是规则启发式，复杂表述仍可能选到默认线。

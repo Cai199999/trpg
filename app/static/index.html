@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>trpg-agent · CoC / DnD / 自定义</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261204-7" />
+    <link rel="stylesheet" href="/static/style.css?v=20261204-8" />
   </head>
   <body>
     <div id="mode-overlay" class="mode-overlay">
@@ -168,6 +168,14 @@
           <section class="chat-panel">
             <div id="messages" class="messages">
               <div class="empty">点“开始一局”，AI 会给出背景和当前局面。</div>
+            </div>
+            <div id="question-banner" class="question-banner" hidden>
+              <p id="question-text"></p>
+              <div id="question-options" class="question-options"></div>
+              <div class="question-free">
+                <input id="question-input" class="modal-input" placeholder="或者直接输入你的决定…" />
+                <button id="question-submit" class="primary" type="button">提交</button>
+              </div>
             </div>
             <form id="composer" class="composer">
               <input
@@ -344,6 +352,19 @@
           <button class="drawer-close" data-drawer="account-drawer">×</button>
         </header>
         <p id="account-name" class="muted"></p>
+        <div id="auth-box" class="auth-box">
+          <p id="auth-status" class="muted"></p>
+          <div id="auth-form" class="auth-form">
+            <input id="auth-email" class="modal-input" type="email" placeholder="邮箱" autocomplete="email" />
+            <input id="auth-password" class="modal-input" type="password" placeholder="密码（至少 8 位）" autocomplete="current-password" />
+            <input id="auth-name" class="modal-input" placeholder="显示名（注册时可选）" autocomplete="nickname" />
+            <div class="auth-actions">
+              <button id="auth-login" class="primary" type="button">登录</button>
+              <button id="auth-register" class="ghost" type="button">注册</button>
+              <button id="auth-logout" class="ghost" type="button" hidden>退出登录</button>
+            </div>
+          </div>
+        </div>
         <div id="account-profiles" class="lobby-roster"></div>
         <div class="drawer-empty">
           个人中心（偏好、隐私、通知与训练授权）后续版本接入。
@@ -431,6 +452,6 @@
       </div>
     </div>
 
-    <script src="/static/app.js?v=20261204-7"></script>
+    <script src="/static/app.js?v=20261204-8"></script>
   </body>
 </html>

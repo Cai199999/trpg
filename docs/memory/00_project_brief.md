@@ -102,8 +102,8 @@
 - Agent、工具与鉴权层：[docs/spec/15_agent_tool_auth.md](../spec/15_agent_tool_auth.md)
 - 工作记录：[2026-12-02_worklog.md](2026-12-02_worklog.md) / [2026-12-03_worklog.md](2026-12-03_worklog.md) / [2026-12-03_rulesets_refactor.md](2026-12-03_rulesets_refactor.md) / [2026-12-03_daily_summary.md](2026-12-03_daily_summary.md)
 - 规则系统与内容包：[docs/spec/17_rulesets_and_content_packs.md](../spec/17_rulesets_and_content_packs.md)
-- 冻结基线：[docs/spec/baseline/BASELINE_v1.md](../spec/baseline/BASELINE_v1.md)
-- 黄金集：[docs/spec/baseline/golden_set.md](../spec/baseline/golden_set.md)
+- 冻结基线：[docs/spec/baseline/BASELINE_v1_1.md](../spec/baseline/BASELINE_v1_1.md)（v1.0 保留为历史）
+- 黄金集：[docs/spec/baseline/golden_set_v1_1.md](../spec/baseline/golden_set_v1_1.md)
 - 上下文、幻觉与检索：[docs/spec/16_context_memory_retrieval.md](../spec/16_context_memory_retrieval.md)
 - 可视化索引：主规格附录 A
 - 原始构想：`IDEA.md`

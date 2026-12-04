@@ -3,6 +3,17 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
+class AuthRegisterRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(default="", max_length=64)
+
+
+class AuthLoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=128)
+
+
 class ActionRequest(BaseModel):
     text: str = Field(
         min_length=1, max_length=2000, description="玩家行动、聊天或向 NPC 提问"
@@ -53,6 +64,12 @@ class LobbyMatchRequest(BaseModel):
 class JoinRoomRequest(BaseModel):
     profile_id: int = Field(gt=0)
     character: RoomCharacterSpec | None = None
+
+
+class AnswerQuestionRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    question_id: str = Field(min_length=1, max_length=32)
+    answer: str = Field(min_length=1, max_length=500)
 
 
 class ReadyRequest(BaseModel):

@@ -276,6 +276,13 @@ button.ghost { background: transparent; }
 .drawer-actions {
   display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;
 }
+.auth-box {
+  margin: 12px 0; padding: 12px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--panel-2);
+}
+.auth-form { display: flex; flex-direction: column; gap: 8px; }
+.auth-form[hidden] { display: none; }
+.auth-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* 创建房间弹窗 */
 .drawer.modal { align-items: center; justify-content: center; padding: 24px; }
@@ -466,6 +473,15 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
 .message .who { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
 .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
 
+.question-banner {
+  margin: 0 12px 8px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--accent); background: #10233f;
+}
+.question-banner[hidden] { display: none; }
+.question-banner p { margin: 0 0 8px; font-size: 13px; }
+.question-options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.question-free { display: flex; gap: 8px; }
+.question-free input { flex: 1; }
 .composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .composer input {
   flex: 1; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);

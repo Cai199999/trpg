@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     trpg_env: str = "dev"
     database_url: str = "sqlite:///./data/trpg.db"
     llm_provider: str = "mock"
+    # 真实登录 token 的签名密钥；生产环境必须通过环境变量覆盖。
+    auth_secret: str = "dev-insecure-secret-change-me"
+    auth_token_days: int = 7
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"

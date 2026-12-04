@@ -9,6 +9,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.domain.auth_context import current_user_id
 from app.domain.views import (
     CharacterView,
     MapTokenView,
@@ -64,6 +65,12 @@ class GameRepository:
     """MVP 仓库：把 SQLAlchemy 查询收在这里，应用层不写 SQL。"""
 
     def get_or_create_demo_user(self, session: Session) -> User:
+        # 有真实登录上下文时优先返回登录用户；否则退回 demo 用户。
+        user_id = current_user_id.get()
+        if user_id is not None:
+            user = session.get(User, user_id)
+            if user is not None:
+                return user
         user = session.scalar(select(User).where(User.public_id == DEMO_PUBLIC_ID))
         if user:
             return user
@@ -445,6 +452,21 @@ class GameRepository:
             for event in reversed(events)
         ]
 
+    def list_decisions(
+        self, session: Session, room_id: int, limit: int = 5
+    ) -> list[dict]:
+        """次要节点决定：只给 AI GM 读取，不进入玩家可见消息。"""
+        events = session.scalars(
+            select(Event)
+            .where(Event.room_id == room_id, Event.type == "question.answered")
+            .order_by(Event.seq.desc())
+            .limit(limit)
+        ).all()
+        return [
+            {"seq": event.seq, **(event.payload_json or {})}
+            for event in reversed(events)
+        ]
+
     def list_memory_highlights(
         self, session: Session, room_id: int, limit: int = 8
     ) -> list[dict]:
@@ -549,6 +571,15 @@ class GameRepository:
             avatar=sheet.get("avatar"),
         )
         state = dict(room.state_json or {})
+        pending_question = state.pop("pending_question", None)
+        if (
+            isinstance(pending_question, dict)
+            and current_member_id is not None
+            and int(pending_question.get("member_id") or 0) == int(current_member_id)
+        ):
+            question = pending_question
+        else:
+            question = None
         return SessionView(
             session_id=room.id,
             title=room.title,
@@ -573,4 +604,5 @@ class GameRepository:
             current_member_id=current_member_id,
             last_seq=room.last_event_seq,
             dm_mode=bool(room.dm_mode),
+            question=question,
         )

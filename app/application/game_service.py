@@ -4,6 +4,7 @@ from dataclasses import asdict
 from difflib import SequenceMatcher
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.context_service import ContextService
@@ -19,7 +20,7 @@ from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.states import aggregate_states
 from app.domain.views import SessionView
 from app.infrastructure.content.loader import ContentPackLoader
-from app.infrastructure.db.models import Room, utcnow
+from app.infrastructure.db.models import Room, RoomMember, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMClient, LLMResult
@@ -142,6 +143,7 @@ class GameService:
                     "还有玩家未准备",
                     409,
                 )
+            party_warnings = self._party_warnings(session, room, members)
             assert_transition(room.status, "playing")
             actor = self._select_member(session, room, profile_id)
             actor_character = self._member_character(session, room, actor)
@@ -157,6 +159,20 @@ class GameService:
                 None,
                 {"title": room.title},
             )
+            if party_warnings:
+                state = dict(room.state_json or {})
+                state["party_warnings"] = party_warnings
+                self.repo.update_state(session, room, state)
+                self.repo.append_event(
+                    session,
+                    room,
+                    "party.warning",
+                    "table",
+                    "table",
+                    "system",
+                    None,
+                    {"warnings": party_warnings},
+                )
             ruleset, pack = self._resolve_room_ruleset(session, room)
             fallback = (room.run_sheet_json or {}).get("opening") or fallback
             start_context = self.context_service.build(
@@ -549,6 +565,67 @@ class GameService:
         with db_session() as session:
             room = self._require_room(session, session_id)
             return self.retrieval_service.retrieve(session, room, query, scope="player")
+
+    def answer_question(
+        self,
+        session_id: int,
+        profile_id: int,
+        question_id: str,
+        answer: str,
+    ) -> SessionView:
+        """回答 AI 的次要节点问题；决定只落隐藏事件，不进入公开叙事。"""
+        answer = answer.strip()
+        if not answer:
+            raise GameError("EMPTY_ANSWER", "回答不能为空", 422)
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if room.status != "playing":
+                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
+            member = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile_id,
+                )
+            )
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            state = dict(room.state_json or {})
+            pending = state.get("pending_question")
+            if (
+                not isinstance(pending, dict)
+                or str(pending.get("id")) != question_id
+                or int(pending.get("member_id") or 0) != member.id
+            ):
+                raise GameError("QUESTION_NOT_PENDING", "这个问题已失效或不属于你", 409)
+            state.pop("pending_question", None)
+            self.repo.update_state(session, room, state)
+            self.repo.append_event(
+                session,
+                room,
+                "question.answered",
+                "dm",
+                "dm",
+                "player",
+                member.id,
+                {
+                    "question_id": question_id,
+                    "question": pending.get("question", ""),
+                    "answer": answer,
+                    "member_id": member.id,
+                },
+                canon=True,
+            )
+            self.repo.append_event(
+                session,
+                room,
+                "system.message",
+                "table",
+                f"player:{profile_id}",
+                "system",
+                None,
+                {"text": f"已记录你的选择：{answer}"},
+            )
+            return self._build_view(session, room, profile_id=profile_id)
 
     def get_events(self, session_id: int) -> list[dict]:
         with db_session() as session:
@@ -1003,6 +1080,47 @@ class GameService:
         if character is None:
             raise GameError("ROOM_STATE_INVALID", "房间角色不完整", 409)
         return character
+
+    def _party_warnings(
+        self, session: Session, room: Room, members: list[RoomMember]
+    ) -> list[str]:
+        """队伍条件只做开局警告，不阻塞开局。"""
+        requirements = (room.run_sheet_json or {}).get("character_requirements") or {}
+        party = requirements.get("party") or []
+        if not party:
+            return []
+        path = {
+            "coc7e": "characteristics",
+            "dnd5e_srd": "abilities",
+        }.get(room.ruleset_id, "attributes")
+        sheets = [
+            active_sheet(self._member_character(session, room, member))
+            for member in members
+        ]
+        warnings: list[str] = []
+        for requirement in party:
+            attribute = str(requirement.get("attribute") or "")
+            try:
+                minimum = int(requirement.get("min", 0))
+                needed = int(requirement.get("at_least", 1))
+            except (TypeError, ValueError):
+                continue
+            if not attribute:
+                continue
+            count = 0
+            for sheet in sheets:
+                values = sheet.get(path) or {}
+                try:
+                    if int(values.get(attribute, 0)) >= minimum:
+                        count += 1
+                except (TypeError, ValueError):
+                    continue
+            if count < needed:
+                warnings.append(
+                    f"队伍条件未满足：至少 {needed} 人 {attribute.upper()} "
+                    f"≥ {minimum}（当前 {count} 人）"
+                )
+        return warnings
 
     def _member_views(self, session: Session, room: Room) -> list[dict]:
         views: list[dict] = []

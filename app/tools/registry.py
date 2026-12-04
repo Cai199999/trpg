@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import copy
+import secrets
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -22,6 +23,7 @@ from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import Effect
 from app.domain.story_graph import (
+    is_failure,
     record_resolution,
     resolve_outcome,
     select_ending,
@@ -296,6 +298,103 @@ class ToolRegistry:
             )
         return {"token_id": token_id, "from": before, "to": to}
 
+    def _apply_failure_effects(
+        self, ctx: GameContext, state: dict, effects: dict
+    ) -> None:
+        """失败代价：按节点配置扣 HP/SAN 或推进时钟，不阻塞剧情。"""
+        if not effects:
+            return
+        sheet = active_sheet(ctx.room_character)
+        derived = sheet.get("derived") if isinstance(sheet.get("derived"), dict) else {}
+        for field, delta in effects.items():
+            if field == "clock_min":
+                try:
+                    state["clock_min"] = max(
+                        0, int(state.get("clock_min", 0)) + int(delta)
+                    )
+                except (TypeError, ValueError):
+                    continue
+                continue
+            if field not in {"hp", "sanity"}:
+                continue
+            try:
+                delta = int(delta)
+            except (TypeError, ValueError):
+                continue
+            derived_key = "san" if field == "sanity" else "hp"
+            before = sheet.get(field)
+            if before is None:
+                before = derived.get(derived_key, 0)
+            maximum = sheet.get(f"max_{field}")
+            if maximum is None:
+                maximum = derived.get(f"max_{derived_key}", before)
+            after = max(0, min(int(maximum), int(before) + delta))
+            sheet[field] = after
+            derived[derived_key] = after
+            if derived:
+                sheet["derived"] = derived
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "state.changed",
+                "table",
+                "table",
+                "system",
+                None,
+                {
+                    "field": field,
+                    "before": int(before),
+                    "after": after,
+                    "reason": "failure_cost",
+                },
+                canon=True,
+            )
+        self.repo.update_character(ctx.session, ctx.room_character, sheet)
+
+    def _handle_ask_player(self, ctx: GameContext, args: dict) -> dict:
+        """次要节点：AI 不确定时向当前玩家提问，等待玩家做决定。"""
+        question = str(args.get("question") or "").strip()
+        if not question:
+            raise ValueError("问题不能为空")
+        options = [
+            str(option).strip()
+            for option in (args.get("options") or [])
+            if str(option).strip()
+        ]
+        question_id = secrets.token_hex(4)
+        state = dict(ctx.room.state_json or {})
+        state["pending_question"] = {
+            "id": question_id,
+            "question": question,
+            "options": options,
+            "member_id": ctx.member.id,
+        }
+        self.repo.update_state(ctx.session, ctx.room, state)
+        visibility = (
+            f"player:{ctx.member.profile_id}" if ctx.member.profile_id else "dm"
+        )
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "question.asked",
+            "dm",
+            visibility,
+            "ai",
+            None,
+            {
+                "question_id": question_id,
+                "question": question,
+                "options": options,
+                "member_id": ctx.member.id,
+            },
+            canon=True,
+        )
+        return {
+            "question_id": question_id,
+            "question": question,
+            "options": options,
+        }
+
     def _handle_resolve_node(self, ctx: GameContext, args: dict) -> dict:
         node_id = str(args.get("node_id", ""))
         state = dict(ctx.room.state_json)
@@ -323,6 +422,9 @@ class ToolRegistry:
                 "clues", []
             ):
                 state.setdefault("clues", []).append(clue["id"])
+
+        if is_failure(outcome):
+            self._apply_failure_effects(ctx, state, node.get("failure_effects") or {})
 
         link = select_next_link(node, state, outcome, action)
         next_node = link.get("to") if link else None

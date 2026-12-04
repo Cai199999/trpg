@@ -7,6 +7,9 @@ from app.api.schemas import (
     ActionRequest,
     ActiveProfileRequest,
     AddAIMemberRequest,
+    AnswerQuestionRequest,
+    AuthLoginRequest,
+    AuthRegisterRequest,
     CharacterChatRequest,
     CharacterCreateRequest,
     CharacterImportRequest,
@@ -20,6 +23,7 @@ from app.api.schemas import (
     RoomCreateRequest,
     SetRoomCharacterRequest,
 )
+from app.application.auth_service import AuthService
 from app.application.catalog_service import CatalogService
 from app.application.character_agent_service import CharacterAgentService
 from app.application.character_service import CharacterService
@@ -28,6 +32,7 @@ from app.application.lobby_service import LobbyService
 from app.application.map_service import MapService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
+from app.domain.auth_context import current_user_id
 from app.domain.errors import GameError
 from app.infrastructure.content.loader import ContentPackLoader
 
@@ -41,6 +46,27 @@ map_service = MapService()
 character_service = CharacterService()
 character_agent_service = CharacterAgentService(character_service)
 content_loader = ContentPackLoader()
+auth_service = AuthService()
+
+
+def require_auth() -> None:
+    if current_user_id.get() is None:
+        raise GameError("AUTH_REQUIRED", "请先登录", 401)
+
+
+@router.post("/auth/register")
+def auth_register(payload: AuthRegisterRequest) -> dict:
+    return auth_service.register(payload.email, payload.password, payload.display_name)
+
+
+@router.post("/auth/login")
+def auth_login(payload: AuthLoginRequest) -> dict:
+    return auth_service.login(payload.email, payload.password)
+
+
+@router.get("/auth/me", dependencies=[Depends(require_auth)])
+def auth_me() -> dict:
+    return auth_service.me()
 
 
 @router.post("/demo/sessions")
@@ -256,6 +282,18 @@ def join_room(room_id: int, payload: JoinRoomRequest) -> dict:
 def ready_room(room_id: int, payload: ReadyRequest) -> dict:
     room_service.set_ready(room_id, payload.profile_id, payload.ready)
     return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.post("/rooms/{room_id}/answers")
+def answer_question(room_id: int, payload: AnswerQuestionRequest) -> dict:
+    return asdict(
+        service.answer_question(
+            room_id,
+            payload.profile_id,
+            payload.question_id,
+            payload.answer,
+        )
+    )
 
 
 @router.put("/rooms/{room_id}/character")

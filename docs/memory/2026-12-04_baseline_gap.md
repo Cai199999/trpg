@@ -4,6 +4,22 @@
 > 对照：`docs/spec/baseline/BASELINE_v1.md`、`docs/spec/baseline/golden_set.md`  
 > 当前验证：`pytest -q` **145 passed**；Mock E2E 三场景完局
 
+## 0. 执行进度（2026-12-04）
+
+已按顺序完成：
+
+1. 基线更新到 v1.1（`BASELINE_v1_1.md` / `golden_set_v1_1.md`）。
+2. 真实登录与会话：邮箱+密码、Bearer token、真实账号档案隔离、前端登录入口。
+3. 次要节点：`ask_player` 工具 + 玩家回答接口 + 隐藏事件 + UI 问题条。
+4. 失败代价与 NPC 目的/态度：`failure_effects`、NPC `goal/attitude`。
+5. 队伍条件：开局 `party.warning` 提醒，不阻塞。
+
+未完成（后续）：
+
+6. MySQL/并发/LLM 队列。
+7. AI 玩家行动 Agent。
+8. 真实生图、笔记本/标签服务端同步。
+
 ## 1. 结论
 
 当前实现**已远超基线 v1.0 的最小 MVP**：三套规则、三套内容包、账号/档案/大厅/匹配、

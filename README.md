@@ -7,7 +7,7 @@
 - **D&D 5e SRD 5.1**：d20 检定/豁免、优势劣势、AC/HP、攻击暴击、法术位、短休/长休。
 - **自定义 d100**：v1（旧版灯塔）与 v2（可更新配置）并存，旧房间锁定原版本。
 
-基线文档：[`docs/spec/baseline/BASELINE_v1.md`](docs/spec/baseline/BASELINE_v1.md)  
+基线文档：[`docs/spec/baseline/BASELINE_v1_1.md`](docs/spec/baseline/BASELINE_v1_1.md)（v1.0 保留为历史）  
 规则与内容包：[`docs/spec/17_rulesets_and_content_packs.md`](docs/spec/17_rulesets_and_content_packs.md)  
 今日工作固化：[`docs/memory/2026-12-03_daily_summary.md`](docs/memory/2026-12-03_daily_summary.md)
 
@@ -64,6 +64,15 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
 - 只有 DnD 与自定义大厅显示墓地，CoC 不显示；
 - AI GM 与玩家头像只在房间内显示。
 
+### 登录与会话
+
+- `POST /api/v1/auth/register`：邮箱 + 密码注册，自动创建三条档案。
+- `POST /api/v1/auth/login`：返回 Bearer token。
+- `GET /api/v1/auth/me`：当前账号与档案。
+- 前端“个人中心”提供登录/注册/退出；无 token 时仍使用 demo 账号兼容本地演示。
+- token 通过 `Authorization: Bearer` 传递，WebSocket 通过 `?token=` 传递。
+- 生产环境必须设置 `AUTH_SECRET`；当前未强制邮箱验证。
+
 ### 角色创建与角色 Agent
 
 - 大厅“我的角色”与创建房间弹窗均可进入“创建角色”页。
@@ -90,6 +99,13 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
 创建房间后先进入等待区：可加入其他等待房间、切换准备状态，全员准备后由房主开始。
 玩家可见事件会过滤 DM 频道；房间支持 `after_seq` 补发、重连接口与 WebSocket 推送。
 游戏中可点“返回大厅”，大厅右上角可“切换模式”。
+
+- 次要节点：AI 不确定时可调用 `ask_player` 向当前玩家提问；玩家的回答落为隐藏事件
+  `question.answered`，只进入 AI GM 上下文，不进入公开叙事。
+- 失败代价：节点可配置 `failure_effects`（HP/SAN/时钟）；生成式故事默认失败扣资源，
+  但仍继续推进，不把玩家卡死。
+- NPC 除 knowledge/secret 外还有 `goal` 与 `attitude`，叙事会体现其目的与立场。
+- 队伍条件（如“至少 1 人 INT ≥ 12”）在开局时只做 `party.warning` 提醒，不阻塞开局。
 
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。  

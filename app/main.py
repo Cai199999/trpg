@@ -6,7 +6,9 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.api.ws import router as ws_router
+from app.application.auth_service import verify_token
 from app.config import settings
+from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
 from app.infrastructure.db.session import init_db
 
@@ -18,6 +20,32 @@ def create_app() -> FastAPI:
     app.include_router(ws_router)
     static_dir = Path(settings.static_dir)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    @app.middleware("http")
+    async def auth_context(request: Request, call_next):
+        """Bearer token → 请求级当前用户；无 token 时保持 demo 兼容。"""
+        path = request.url.path
+        public_auth = {"/api/v1/auth/login", "/api/v1/auth/register"}
+        if path.startswith("/api/v1") and path not in public_auth:
+            header = request.headers.get("Authorization", "")
+            if header.startswith("Bearer "):
+                user_id = verify_token(header[7:].strip())
+                if user_id is None:
+                    return JSONResponse(
+                        status_code=401,
+                        content={
+                            "error": {
+                                "code": "AUTH_INVALID",
+                                "message": "登录已失效，请重新登录",
+                            }
+                        },
+                    )
+                token = current_user_ctx.set(user_id)
+                try:
+                    return await call_next(request)
+                finally:
+                    current_user_ctx.reset(token)
+        return await call_next(request)
 
     @app.middleware("http")
     async def no_cache_shell(request: Request, call_next):

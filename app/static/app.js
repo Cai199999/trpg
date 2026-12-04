@@ -142,6 +142,14 @@ const el = {
   accountDrawer: document.getElementById("account-drawer"),
   accountName: document.getElementById("account-name"),
   accountProfiles: document.getElementById("account-profiles"),
+  authStatus: document.getElementById("auth-status"),
+  authForm: document.getElementById("auth-form"),
+  authEmail: document.getElementById("auth-email"),
+  authPassword: document.getElementById("auth-password"),
+  authName: document.getElementById("auth-name"),
+  authLogin: document.getElementById("auth-login"),
+  authRegister: document.getElementById("auth-register"),
+  authLogout: document.getElementById("auth-logout"),
   characterCreateView: document.getElementById("character-create-view"),
   characterModeLabel: document.getElementById("character-mode-label"),
   characterAvatar: document.getElementById("character-avatar"),
@@ -188,6 +196,11 @@ const el = {
   composer: document.getElementById("composer"),
   input: document.getElementById("action-input"),
   send: document.getElementById("send-btn"),
+  questionBanner: document.getElementById("question-banner"),
+  questionText: document.getElementById("question-text"),
+  questionOptions: document.getElementById("question-options"),
+  questionInput: document.getElementById("question-input"),
+  questionSubmit: document.getElementById("question-submit"),
   character: document.getElementById("character"),
   roomAvatarImg: document.getElementById("room-avatar-img"),
   map: document.getElementById("map"),
@@ -228,7 +241,25 @@ function showError(message) {
   setTimeout(() => (el.error.hidden = true), 5000);
 }
 
+function authToken() {
+  try {
+    return window.localStorage.getItem("trpg.auth.token") || "";
+  } catch (error) {
+    return "";
+  }
+}
+
 async function request(url, options = {}) {
+  const token = authToken();
+  if (token) {
+    options = {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        Authorization: `Bearer ${token}`,
+      },
+    };
+  }
   const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -963,8 +994,11 @@ function connectWebSocket() {
   if (!state.sessionId || !state.activeProfile) return;
   const protocol = location.protocol === "https:" ? "wss" : "ws";
   const lastSeq = state.session?.last_seq || 0;
+  const token = authToken();
   const socket = new WebSocket(
-    `${protocol}://${location.host}/ws/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}&last_seq=${lastSeq}`
+    `${protocol}://${location.host}/ws/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}&last_seq=${lastSeq}${
+      token ? `&token=${encodeURIComponent(token)}` : ""
+    }`
   );
   state.ws = socket;
   socket.onmessage = (event) => {
@@ -1099,6 +1133,7 @@ function render() {
     MODE_META[mode]?.avatar ||
     MODE_META.custom.avatar;
   renderMessages(session.messages);
+  renderQuestion(session.question);
   if (session.character_panel) {
     renderPanel(session.character_panel);
   } else {
@@ -1201,6 +1236,48 @@ async function retainCharacter() {
     );
     state.retainedRoomIds.add(state.sessionId);
     showToast(`${character.name} 已保留到角色库`);
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function renderQuestion(question) {
+  if (!question) {
+    el.questionBanner.hidden = true;
+    return;
+  }
+  el.questionBanner.hidden = false;
+  el.questionText.textContent = question.question || "AI 需要你做一个决定";
+  el.questionOptions.replaceChildren();
+  for (const option of question.options || []) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ghost tiny";
+    button.textContent = option;
+    button.addEventListener("click", () => answerQuestion(option));
+    el.questionOptions.appendChild(button);
+  }
+  el.questionInput.value = "";
+}
+
+async function answerQuestion(answer) {
+  if (!state.sessionId || !state.activeProfile || !answer.trim()) return;
+  const question = state.session?.question;
+  if (!question) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/answers`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          question_id: question.id,
+          answer: answer.trim(),
+        }),
+      }
+    );
     render();
   } catch (error) {
     showError(error.message);
@@ -2443,10 +2520,50 @@ function applyAgentSheet() {
 
 // ==================== 个人中心 ====================
 
+function renderAuthBox() {
+  const token = authToken();
+  el.authForm.hidden = Boolean(token);
+  el.authLogout.hidden = !token;
+  el.authStatus.textContent = token
+    ? `已登录：${state.user?.display_name || ""}`
+    : "当前使用 demo 账号；注册或登录后切换到真实账号。";
+}
+
+async function submitAuth(mode) {
+  const email = el.authEmail.value.trim();
+  const password = el.authPassword.value;
+  if (!email || !password) {
+    showError("请填写邮箱和密码");
+    return;
+  }
+  try {
+    const path = mode === "register" ? "/api/v1/auth/register" : "/api/v1/auth/login";
+    const data = await request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        mode === "register"
+          ? { email, password, display_name: el.authName.value.trim() }
+          : { email, password }
+      ),
+    });
+    window.localStorage.setItem("trpg.auth.token", data.token);
+    window.location.reload();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function logoutAuth() {
+  window.localStorage.removeItem("trpg.auth.token");
+  window.location.reload();
+}
+
 function openAccountDrawer() {
   el.accountName.textContent = state.user
     ? `${state.user.display_name} · ${state.user.public_id}`
     : "未登录";
+  renderAuthBox();
   el.accountProfiles.replaceChildren();
   for (const profile of state.profiles) {
     const row = document.createElement("div");
@@ -2531,6 +2648,9 @@ el.roomTagToggle.addEventListener("click", () => {
 });
 el.friendsBtn.addEventListener("click", () => openDrawer(el.friendsDrawer));
 el.accountBtn.addEventListener("click", openAccountDrawer);
+el.authLogin.addEventListener("click", () => submitAuth("login"));
+el.authRegister.addEventListener("click", () => submitAuth("register"));
+el.authLogout.addEventListener("click", logoutAuth);
 el.charactersBtn.addEventListener("click", async () => {
   openDrawer(el.charactersDrawer);
   await loadCharactersDrawer();
@@ -2573,6 +2693,15 @@ for (const drawer of [
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendAction(el.input.value);
+});
+el.questionSubmit.addEventListener("click", () =>
+  answerQuestion(el.questionInput.value)
+);
+el.questionInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    answerQuestion(el.questionInput.value);
+  }
 });
 
 loadProfiles().catch((error) => {

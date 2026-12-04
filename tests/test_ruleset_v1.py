@@ -74,4 +74,5 @@ def test_panel_and_tools_are_present() -> None:
         "move_token",
         "update_character",
         "resolve_node",
+        "ask_player",
     }

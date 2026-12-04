@@ -59,6 +59,7 @@ class ContextService:
         highlights = self.repo.list_memory_highlights(
             session, room.id, limit=settings.memory_highlight_limit
         )
+        decisions = self.repo.list_decisions(session, room.id, limit=5)
         state = dict(room.state_json or {})
         # 内部计时/去重数据不进入 LLM 上下文。
         state.pop("pending_hint", None)
@@ -98,6 +99,8 @@ class ContextService:
                     "id": npc.get("id"),
                     "name": npc.get("name"),
                     "role": npc.get("role"),
+                    "goal": npc.get("goal", ""),
+                    "attitude": npc.get("attitude", ""),
                     "knowledge": npc.get("knowledge", []),
                     "secret": npc.get("secret", ""),
                 }
@@ -171,7 +174,11 @@ class ContextService:
             "module": module_info,
             # 检索层：给模型的过去事件证据，与最近对话、摘要互补。
             "retrieval": retrieval,
-            "memory": {"summaries": summaries, "highlights": highlights},
+            "memory": {
+                "summaries": summaries,
+                "highlights": highlights,
+                "decisions": decisions,
+            },
             "context_meta": {
                 **message_meta,
                 "summary_count": len(summaries),

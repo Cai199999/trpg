@@ -384,6 +384,27 @@ class CustomD100V1:
                 },
                 handler_key="resolve_node",
             ),
+            ToolSpec(
+                name="ask_player",
+                description=(
+                    "当不确定玩家意图、或需要玩家做一个明确决定时，"
+                    "向当前玩家提出一个简短问题与若干选项；"
+                    "回答会作为隐藏事件记录，供后续叙事使用。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "question": {"type": "string"},
+                        "options": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                    },
+                    "required": ["question"],
+                    "additionalProperties": True,
+                },
+                handler_key="ask_player",
+            ),
         )
 
     def prompt_fragment(

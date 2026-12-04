@@ -15,20 +15,53 @@
     "target_min": 45,
     "hard_max_min": 60,
     "acts": [
-      { "id": "act1", "budget_min": 8 },
-      { "id": "act2", "budget_min": 18 },
-      { "id": "act3", "budget_min": 14 }
+      {
+        "id": "act1",
+        "budget_min": 8
+      },
+      {
+        "id": "act2",
+        "budget_min": 18
+      },
+      {
+        "id": "act3",
+        "budget_min": 14
+      }
     ]
   },
-  "players": { "min": 1, "recommended": 1, "max": 4 },
+  "players": {
+    "min": 1,
+    "recommended": 1,
+    "max": 4
+  },
   "premise": "守塔人失踪后，你们被派去接管灯塔。暴风雨封岛，灯塔的光每 13 分钟熄灭一次。",
   "opening": "暴风雨把灯塔的铁门拍得作响。你们刚踏进一层，灯就灭了。远处传来一声闷响，像有什么东西在地下室里敲。守塔人不在。你们下一步做什么？",
   "character_requirements": {
-    "minimums": { "str": 9, "dex": 8, "int": 9, "con": 8, "cha": 8 },
-    "recommended": { "str": 12, "dex": 10, "int": 12, "con": 10, "cha": 9 },
+    "minimums": {
+      "str": 9,
+      "dex": 8,
+      "int": 9,
+      "con": 8,
+      "cha": 8
+    },
+    "recommended": {
+      "str": 12,
+      "dex": 10,
+      "int": 12,
+      "con": 10,
+      "cha": 9
+    },
     "party": [
-      { "attribute": "str", "min": 12, "at_least": 1 },
-      { "attribute": "int", "min": 12, "at_least": 1 }
+      {
+        "attribute": "str",
+        "min": 12,
+        "at_least": 1
+      },
+      {
+        "attribute": "int",
+        "min": 12,
+        "at_least": 1
+      }
     ],
     "notes": "所有人 STR/INT ≥ 9；队伍中至少 1 人 STR ≥ 12，至少 1 人 INT ≥ 12。"
   },
@@ -43,7 +76,9 @@
         "地下室的门很久没打开"
       ],
       "secret": "他已经被海底的东西改变，不再是人类",
-      "reply": "守塔人？三天前他还说要换灯芯。仓库里有把旧撬棍，地下室的门很久没开了。别下去。"
+      "reply": "守塔人？三天前他还说要换灯芯。仓库里有把旧撬棍，地下室的门很久没开了。别下去。",
+      "goal": "守住灯塔与地下室秘密，不想让外人下去。",
+      "attitude": "警惕、回避，话只说一半。"
     }
   ],
   "key_nodes": [
@@ -54,9 +89,17 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "attr": "str", "gte": 12 },
-            { "skill": "athletics", "gte": 50 },
-            { "item": "crowbar" }
+            {
+              "attr": "str",
+              "gte": 12
+            },
+            {
+              "skill": "athletics",
+              "gte": 50
+            },
+            {
+              "item": "crowbar"
+            }
           ]
         }
       ],
@@ -72,12 +115,24 @@
           "kind": "social",
           "bridge": "你绕到后门，循着湿脚印去找守塔人",
           "condition": "kn_01_resolved",
-          "keywords": ["后门", "脚印", "绕", "楼梯", "守塔人", "追踪"]
+          "keywords": [
+            "后门",
+            "脚印",
+            "绕",
+            "楼梯",
+            "守塔人",
+            "追踪"
+          ]
         }
       ],
       "flags_by_outcome": {
-        "success": ["opened_basement"],
-        "critical_success": ["opened_basement", "silent_entry"]
+        "success": [
+          "opened_basement"
+        ],
+        "critical_success": [
+          "opened_basement",
+          "silent_entry"
+        ]
       },
       "guidance": {
         "story": "仓库里有撬棍，或者用力量硬推。",
@@ -92,8 +147,14 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "investigation", "gte": 50 },
-            { "attr": "int", "gte": 12 }
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "attr": "int",
+              "gte": 12
+            }
           ]
         }
       ],
@@ -106,8 +167,13 @@
         }
       ],
       "flags_by_outcome": {
-        "success": ["read_log"],
-        "critical_success": ["read_log", "knows_order"]
+        "success": [
+          "read_log"
+        ],
+        "critical_success": [
+          "read_log",
+          "knows_order"
+        ]
       },
       "guidance": {
         "story": "日志被水泡过，但关键页还能读。",
@@ -122,8 +188,14 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "investigation", "gte": 50 },
-            { "skill": "spot_hidden", "gte": 45 }
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "spot_hidden",
+              "gte": 45
+            }
           ]
         }
       ],
@@ -136,8 +208,13 @@
         }
       ],
       "flags_by_outcome": {
-        "success": ["tracked_keeper"],
-        "critical_success": ["tracked_keeper", "knows_keeper"]
+        "success": [
+          "tracked_keeper"
+        ],
+        "critical_success": [
+          "tracked_keeper",
+          "knows_keeper"
+        ]
       },
       "guidance": {
         "story": "后门的湿脚印不是人的形状。",
@@ -152,8 +229,14 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "occult", "gte": 40 },
-            { "attr": "int", "gte": 12 }
+            {
+              "skill": "occult",
+              "gte": 40
+            },
+            {
+              "attr": "int",
+              "gte": 12
+            }
           ]
         }
       ],
@@ -166,8 +249,13 @@
         }
       ],
       "flags_by_outcome": {
-        "success": ["relit_lamp"],
-        "failure": ["relit_lamp", "lamp_unstable"]
+        "success": [
+          "relit_lamp"
+        ],
+        "failure": [
+          "relit_lamp",
+          "lamp_unstable"
+        ]
       },
       "guidance": {
         "story": "控制台上有三个开关，日志里写了顺序。",
@@ -182,8 +270,14 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "occult", "gte": 45 },
-            { "skill": "investigation", "gte": 50 }
+            {
+              "skill": "occult",
+              "gte": 45
+            },
+            {
+              "skill": "investigation",
+              "gte": 50
+            }
           ]
         }
       ],
@@ -196,8 +290,13 @@
         }
       ],
       "flags_by_outcome": {
-        "success": ["saw_source"],
-        "critical_success": ["saw_source", "understood_source"]
+        "success": [
+          "saw_source"
+        ],
+        "critical_success": [
+          "saw_source",
+          "understood_source"
+        ]
       },
       "guidance": {
         "story": "洞里的敲击声和灯塔熄灭的节奏完全一致。",
@@ -212,15 +311,26 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            { "skill": "occult", "gte": 40 },
-            { "skill": "athletics", "gte": 45 }
+            {
+              "skill": "occult",
+              "gte": 40
+            },
+            {
+              "skill": "athletics",
+              "gte": 45
+            }
           ]
         }
       ],
       "links": [],
       "flags_by_outcome": {
-        "success": ["made_choice"],
-        "failure": ["made_choice", "paid_price"]
+        "success": [
+          "made_choice"
+        ],
+        "failure": [
+          "made_choice",
+          "paid_price"
+        ]
       },
       "guidance": {
         "story": "灯芯、总闸和崖下的洞口只能选一个。",
@@ -264,19 +374,37 @@
   "endings": [
     {
       "id": "ending_break_lens",
-      "keywords": ["熄灭", "打碎", "放走", "毁", "关闭", "砸"],
+      "keywords": [
+        "熄灭",
+        "打碎",
+        "放走",
+        "毁",
+        "关闭",
+        "砸"
+      ],
       "summary": "你熄灭了灯塔，放走了被压在下面的东西。",
       "epilogue": "天亮时海面异常平静。守塔人回来了，但他的眼睛一直看着海底。"
     },
     {
       "id": "ending_escape",
-      "keywords": ["逃", "离开", "撤退", "上船", "放弃"],
+      "keywords": [
+        "逃",
+        "离开",
+        "撤退",
+        "上船",
+        "放弃"
+      ],
       "summary": "你选择离开灯塔，把灯留在了黑暗里。",
       "epilogue": "船开出很远后，你仍看见那束光每隔十三分钟亮一次。"
     },
     {
       "id": "ending_keep_light",
-      "condition": { "all": ["outcome:success", "clues>=4"] },
+      "condition": {
+        "all": [
+          "outcome:success",
+          "clues>=4"
+        ]
+      },
       "summary": "你按日志的顺序点亮了灯塔，海底的敲击声停了。",
       "epilogue": "天亮时，守塔人还是没有回来。"
     },
@@ -298,15 +426,50 @@
     "id": "lighthouse",
     "name": "灯塔",
     "zones": [
-      { "id": "entrance", "name": "一层入口", "kind": "town", "visible": true },
-      { "id": "stairs", "name": "楼梯", "kind": "town", "visible": true },
-      { "id": "basement", "name": "地下室", "kind": "event", "visible": false },
-      { "id": "top", "name": "灯塔顶层", "kind": "event", "visible": false },
-      { "id": "cave", "name": "海蚀洞", "kind": "event", "visible": false }
+      {
+        "id": "entrance",
+        "name": "一层入口",
+        "kind": "town",
+        "visible": true
+      },
+      {
+        "id": "stairs",
+        "name": "楼梯",
+        "kind": "town",
+        "visible": true
+      },
+      {
+        "id": "basement",
+        "name": "地下室",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "top",
+        "name": "灯塔顶层",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "cave",
+        "name": "海蚀洞",
+        "kind": "event",
+        "visible": false
+      }
     ],
     "tokens": [
-      { "id": "player", "name": "你", "position": "entrance", "visible": true },
-      { "id": "keeper", "name": "守塔人", "position": "basement", "visible": false }
+      {
+        "id": "player",
+        "name": "你",
+        "position": "entrance",
+        "visible": true
+      },
+      {
+        "id": "keeper",
+        "name": "守塔人",
+        "position": "basement",
+        "visible": false
+      }
     ]
   }
 }
