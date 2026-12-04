@@ -22,6 +22,7 @@ from app.api.schemas import (
     RetainCharacterRequest,
     RoomCharacterCreateRequest,
     RoomCreateRequest,
+    SecretReplyRequest,
     SetRoomCharacterRequest,
     ShareSecretRequest,
 )
@@ -294,6 +295,17 @@ def answer_question(room_id: int, payload: AnswerQuestionRequest) -> dict:
             payload.profile_id,
             payload.question_id,
             payload.answer,
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/secret-threads/{thread_id}/reply")
+def reply_secret_thread(
+    room_id: int, thread_id: str, payload: SecretReplyRequest
+) -> dict:
+    return asdict(
+        service.reply_secret_thread(
+            room_id, payload.profile_id, thread_id, payload.answer
         )
     )
 

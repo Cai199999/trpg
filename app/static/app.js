@@ -1133,7 +1133,7 @@ function render() {
     MODE_META[mode]?.avatar ||
     MODE_META.custom.avatar;
   renderMessages(session.messages);
-  renderQuestion(session.question);
+  renderQuestion(session.question, session.secret_thread);
   if (session.character_panel) {
     renderPanel(session.character_panel);
   } else {
@@ -1242,42 +1242,72 @@ async function retainCharacter() {
   }
 }
 
-function renderQuestion(question) {
-  if (!question) {
+function renderQuestion(question, secretThread) {
+  const active = secretThread || question;
+  if (!active) {
     el.questionBanner.hidden = true;
     return;
   }
   el.questionBanner.hidden = false;
-  el.questionText.textContent = question.question || "AI 需要你做一个决定";
+  el.questionText.textContent = secretThread
+    ? `（暗线）${secretThread.question || "暗线相关事件"}`
+    : question.question || "AI 需要你做一个决定";
   el.questionOptions.replaceChildren();
-  for (const option of question.options || []) {
+  const options = [];
+  for (const option of active.options || []) {
+    if (!options.includes(option)) options.push(option);
+  }
+  if (secretThread?.suggested && !options.includes(secretThread.suggested)) {
+    options.push(`建议：${secretThread.suggested}`);
+  }
+  for (const option of options) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "ghost tiny";
     button.textContent = option;
-    button.addEventListener("click", () => answerQuestion(option));
+    button.addEventListener("click", () =>
+      answerQuestion(option.replace(/^建议：/, ""))
+    );
     el.questionOptions.appendChild(button);
   }
+  el.questionInput.placeholder = secretThread
+    ? "或者直接输入你的决定（暗线私聊）…"
+    : "或者直接输入你的决定…";
   el.questionInput.value = "";
 }
 
 async function answerQuestion(answer) {
   if (!state.sessionId || !state.activeProfile || !answer.trim()) return;
+  const secretThread = state.session?.secret_thread;
   const question = state.session?.question;
-  if (!question) return;
+  if (!secretThread && !question) return;
   try {
-    state.session = await request(
-      `/api/v1/rooms/${state.sessionId}/answers`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profile_id: state.activeProfile.id,
-          question_id: question.id,
-          answer: answer.trim(),
-        }),
-      }
-    );
+    if (secretThread) {
+      state.session = await request(
+        `/api/v1/rooms/${state.sessionId}/secret-threads/${secretThread.id}/reply`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profile_id: state.activeProfile.id,
+            answer: answer.trim(),
+          }),
+        }
+      );
+    } else {
+      state.session = await request(
+        `/api/v1/rooms/${state.sessionId}/answers`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profile_id: state.activeProfile.id,
+            question_id: question.id,
+            answer: answer.trim(),
+          }),
+        }
+      );
+    }
     render();
   } catch (error) {
     showError(error.message);

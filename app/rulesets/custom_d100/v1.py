@@ -423,6 +423,29 @@ class CustomD100V1:
                 handler_key="send_gm_message",
             ),
             ToolSpec(
+                name="open_secret_thread",
+                description=(
+                    "遇到与当前玩家暗线相关的事件时，静默开启一个暗线线程；"
+                    "暗线 Agent 会在该玩家的 GM 频道与其多轮沟通。"
+                    "本工具立即返回，不阻塞公开回合。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "reason": {"type": "string"},
+                        "options": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "suggested": {"type": "string"},
+                        "deadline_node_id": {"type": "string"},
+                    },
+                    "required": ["reason"],
+                    "additionalProperties": True,
+                },
+                handler_key="open_secret_thread",
+            ),
+            ToolSpec(
                 name="send_gm_note",
                 description=(
                     "向真人房主 GM 发送一条仅 GM 可见的辅助提示；"

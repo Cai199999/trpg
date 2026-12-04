@@ -636,6 +636,22 @@ class GameService:
             )
             return self._build_view(session, room, profile_id=profile_id)
 
+    def reply_secret_thread(
+        self, session_id: int, profile_id: int, thread_id: str, answer: str
+    ) -> SessionView:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            member = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile_id,
+                )
+            )
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            self.tools.secret_threads.reply(session, room, member, thread_id, answer)
+            return self._build_view(session, room, profile_id=profile_id)
+
     def _trace_tool_call(
         self,
         session: Session,

@@ -76,3 +76,5 @@ class SessionView:
     dm_mode: bool = False
     # 当前玩家待回答的次要节点问题；只对该玩家返回。
     question: dict[str, Any] | None = None
+    # 当前玩家待处理的暗线线程；只对该玩家返回，且不含暗线原文。
+    secret_thread: dict[str, Any] | None = None

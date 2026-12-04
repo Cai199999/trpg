@@ -492,6 +492,8 @@ class GameRepository:
                         "question.answered",
                         "node.resolved",
                         "narration.flagged",
+                        "secret.thread.opened",
+                        "secret.thread.resolved",
                     )
                 ),
             )
@@ -630,6 +632,24 @@ class GameRepository:
             avatar=sheet.get("avatar"),
         )
         state = dict(room.state_json or {})
+        secret_threads = state.pop("secret_threads", {}) or {}
+        secret_thread = None
+        if current_member_id is not None:
+            for thread in secret_threads.values():
+                if (
+                    isinstance(thread, dict)
+                    and int(thread.get("member_id") or 0) == int(current_member_id)
+                    and thread.get("status") in {"open", "chatting"}
+                ):
+                    secret_thread = {
+                        "id": thread.get("id"),
+                        "question": thread.get("reason"),
+                        "options": thread.get("options", []),
+                        "suggested": thread.get("suggested"),
+                        "status": thread.get("status"),
+                        "deadline_node_id": thread.get("deadline_node_id"),
+                    }
+                    break
         pending_question = state.pop("pending_question", None)
         if (
             isinstance(pending_question, dict)
@@ -664,4 +684,5 @@ class GameRepository:
             last_seq=room.last_event_seq,
             dm_mode=bool(room.dm_mode),
             question=question,
+            secret_thread=secret_thread,
         )

@@ -112,7 +112,13 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
 - 每个玩家有独立 GM 密语频道：事件 `channel=gm:<profile_id>`、`visibility=player:<profile_id>`。
 - AI GM 工具：
   - `send_gm_message`：把暗线/私人线索发到当前玩家的 GM 频道；
+  - `open_secret_thread`：遇到暗线事件时静默开启线程，立即返回，不阻塞公开回合；
   - `send_gm_note`：向真人 GM 发辅助提示（`gm_assist`，仅房主可见）。
+- 暗线线程：
+  - 暗线 Agent 只在对应玩家的 GM 频道多轮沟通；
+  - 建议默认选择由暗线 Agent 给出，并作为玩家的建议选项；
+  - 主线推进到/越过 `deadline_node_id` 或终局仍未决定时，自动采用默认选择；
+  - 主 GM 只收到 `public_safe_summary + effects + constraints`，不收到完整私聊。
 - 真人 GM（`dm_mode=true`）：
   - `POST /rooms/{id}/gm-messages` 向指定玩家发密语；
   - `GET /rooms/{id}/gm-channels` 查看全部密语与 AI 辅助提示。

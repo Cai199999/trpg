@@ -17,6 +17,7 @@ from jsonschema import ValidationError, validate
 from sqlalchemy.orm import Session
 
 from app.application.check_service import CheckService
+from app.application.secret_thread_service import SecretThreadService
 from app.config import settings
 from app.domain.content import ContentPack
 from app.domain.rulesets.base import RuleSet
@@ -55,6 +56,7 @@ class ToolRegistry:
 
     def __init__(self, repo: GameRepository) -> None:
         self.repo = repo
+        self.secret_threads = SecretThreadService(repo)
 
     def execute(
         self, ctx: GameContext, tool: str, args: dict[str, Any]
@@ -351,6 +353,10 @@ class ToolRegistry:
             )
         self.repo.update_character(ctx.session, ctx.room_character, sheet)
 
+    def _handle_open_secret_thread(self, ctx: GameContext, args: dict) -> dict:
+        """主 GM 静默开启暗线线程；立即返回，不阻塞公开回合。"""
+        return self.secret_threads.open_thread(ctx.session, ctx.room, ctx.member, args)
+
     def _handle_send_gm_message(self, ctx: GameContext, args: dict) -> dict:
         """GM 密语：只发给当前玩家，确定性隔离在事件可见性层。"""
         text = str(args.get("text") or "").strip()
@@ -487,6 +493,10 @@ class ToolRegistry:
                 ctx.room.status = "ended"
                 ctx.room.ended_at = utcnow()
 
+        # 主线推进到暗线 deadline / 终局：未决定线程采用建议默认选择。
+        self.secret_threads.check_deadlines(
+            ctx.session, ctx.room, state, node_id, next_node, ctx.run_sheet
+        )
         self.repo.update_state(ctx.session, ctx.room, state)
         self.repo.append_event(
             ctx.session,

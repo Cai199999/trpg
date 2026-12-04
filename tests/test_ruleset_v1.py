@@ -77,4 +77,5 @@ def test_panel_and_tools_are_present() -> None:
         "ask_player",
         "send_gm_message",
         "send_gm_note",
+        "open_secret_thread",
     }

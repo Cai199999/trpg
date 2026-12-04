@@ -76,6 +76,11 @@ class ShareSecretRequest(BaseModel):
     profile_id: int = Field(gt=0)
 
 
+class SecretReplyRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    answer: str = Field(min_length=1, max_length=500)
+
+
 class AnswerQuestionRequest(BaseModel):
     profile_id: int = Field(gt=0)
     question_id: str = Field(min_length=1, max_length=32)

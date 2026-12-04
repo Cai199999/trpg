@@ -68,6 +68,22 @@ class ContextService:
         # 内部计时/去重数据不进入 LLM 上下文。
         state.pop("pending_hint", None)
         state.pop("node_attempts", None)
+        secret_threads = state.pop("secret_threads", {}) or {}
+        secret_context = [
+            {
+                "thread_id": thread.get("id"),
+                "status": thread.get("status"),
+                "public_safe_summary": (thread.get("resolution") or {}).get(
+                    "public_safe_summary", ""
+                ),
+                "effects": (thread.get("resolution") or {}).get("effects", []),
+                "constraints": (thread.get("resolution") or {}).get("constraints", []),
+            }
+            for thread in secret_threads.values()
+            if isinstance(thread, dict)
+            and thread.get("profile_id") == viewer_profile_id
+            and thread.get("status") in {"resolved", "defaulted"}
+        ]
         run_sheet = room.run_sheet_json or {}
         current_node = self._current_node(run_sheet, state)
         resolved = list(state.get("resolved_nodes", []))
@@ -170,6 +186,7 @@ class ContextService:
             "run_sheet": run_sheet,
             "world": world,
             "state": state,
+            "secret": secret_context,
             "character": active_sheet(room_character),
             "scene": scene_json,
             "messages": messages,

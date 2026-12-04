@@ -20,6 +20,10 @@
   真人 GM 发信与全频道查看 API；玩家同意公开暗线 `share-secret`；
   AI 上下文只注入当前行动玩家的 GM 频道。
 - `agent-trace` 调试接口：工具调用、降级、问题决策、节点结算。
+- 暗线线程 P0：主 GM 工具 `open_secret_thread` 立即返回；暗线 Agent 私聊多轮；
+  建议默认选择由暗线 Agent 给出；主线推进到/越过 deadline 或终局时自动采用默认；
+  主 GM 只收到 `public_safe_summary + effects + constraints`。
+  状态暂存 `room.state_json["secret_threads"]`，多 worker 前需迁表 + 队列。
 
 未完成（后续）：
 

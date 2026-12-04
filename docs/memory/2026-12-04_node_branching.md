@@ -123,3 +123,18 @@ python scripts/eval_e2e.py --mock
 - 三套手工预设仍为固定 6 节点，不随时长缩放。
 - 分支关键词是规则启发式，复杂表述仍可能选到默认线。
 - 真实 LLM 评测需等 DeepSeek 余额恢复后重跑。
+
+## 9. GM 频道层与暗线线程
+
+- 每玩家独立 `gm:<profile_id>` 频道，visibility 仅对该玩家。
+- AI 工具：`send_gm_message`、`open_secret_thread`、`send_gm_note`。
+- 真人 GM：`POST /rooms/{id}/gm-messages`、`GET /rooms/{id}/gm-channels`。
+- 玩家同意公开：`POST /rooms/{id}/share-secret`。
+- 主 GM 上下文只注入当前行动玩家的 GM 频道；其他玩家密语不进入。
+- 暗线线程 P0：
+  - 主 GM 调 `open_secret_thread` 立即返回，公开回合不等待；
+  - 暗线 Agent 在 GM 频道多轮沟通，建议默认选择由暗线 Agent 给出；
+  - 主线推进到/越过 `deadline_node_id` 或终局时，未决定则采用默认；
+  - 主 GM 只收到 `public_safe_summary + effects + constraints`；
+  - 状态存 `room.state_json["secret_threads"]`，后续多 worker 需迁表 + 队列。
+- Agent 调试：`GET /rooms/{id}/agent-trace`（工具调用、降级、决策、节点、暗线线程）。
