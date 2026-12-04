@@ -143,6 +143,30 @@ def test_room_character_agent_detects_minimums(client: TestClient) -> None:
     assert reply["points"]["remaining"] >= 0
 
 
+def test_character_agent_generates_avatar_as_tool(client: TestClient) -> None:
+    profile = _profile(client)
+    room_id = _create_room(client, profile["id"])
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form?profile_id={profile['id']}"
+    ).json()
+    draft = dict(form["base_sheet"])
+    draft["name"] = "林默"
+    draft["occupation"] = "记者"
+
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile["id"],
+            "messages": [{"role": "user", "content": "帮我生成一个头像"}],
+            "draft": draft,
+            "room_id": room_id,
+        },
+    ).json()
+
+    assert reply["sheet"]["avatar"].startswith("data:image/svg+xml;base64,")
+    assert any(call.get("tool") == "generate_avatar" for call in reply["tool_calls"])
+
+
 def test_host_can_add_and_remove_ai_member_in_lobby(client: TestClient) -> None:
     profile = _profile(client)
     room_id = _create_room(client, profile["id"])

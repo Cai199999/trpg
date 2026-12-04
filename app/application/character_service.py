@@ -189,6 +189,7 @@ class CharacterService:
                 "default_sheet": default_sheet,
                 "base_sheet": base_sheet,
                 "requirements": requirements,
+                "avatar_options": ROOM_AVATAR_OPTIONS,
                 "form": self._form_for(profile.slot, pack),
                 "pregen": ({"id": pregen.id, "name": pregen.name} if pregen else None),
                 "characters": [

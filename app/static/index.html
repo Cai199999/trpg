@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>trpg-agent · CoC / DnD / 自定义</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261204-5" />
+    <link rel="stylesheet" href="/static/style.css?v=20261204-6" />
   </head>
   <body>
     <div id="mode-overlay" class="mode-overlay">
@@ -383,7 +383,7 @@
               <div id="avatar-options" class="avatar-options"></div>
               <div class="avatar-picker-actions">
                 <button id="avatar-import-btn" class="ghost tiny" type="button">导入头像</button>
-                <button id="avatar-agent-btn" class="ghost tiny" type="button" title="后续接入">Agent 生成</button>
+                <button id="avatar-agent-btn" class="ghost tiny" type="button" title="使用角色 Agent 的头像工具">让 Agent 生成头像</button>
               </div>
             </div>
             <p id="character-requirements" class="character-requirements muted"></p>
@@ -398,6 +398,7 @@
             <h3>角色 Agent</h3>
             <p class="muted">
               和 Agent 讨论你想要的角色与背景；它会帮你填写左侧表单。
+              也可以直接说“帮我生成一个头像”，头像生成是角色 Agent 的一个工具。
             </p>
             <div id="agent-messages" class="agent-messages"></div>
             <form id="agent-form" class="agent-composer">
@@ -430,6 +431,6 @@
       </div>
     </div>
 
-    <script src="/static/app.js?v=20261204-5"></script>
+    <script src="/static/app.js?v=20261204-6"></script>
   </body>
 </html>

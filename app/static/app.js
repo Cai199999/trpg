@@ -2411,6 +2411,11 @@ async function sendAgentMessage() {
         room_id: state.returnToCreateRoom ? state.sessionId : undefined,
       }),
     });
+    // 头像工具的结果立即预览；其他字段仍由“应用 Agent 建议”确认。
+    if (data.sheet?.avatar && data.sheet.avatar !== state.characterSheet.avatar) {
+      state.characterSheet.avatar = data.sheet.avatar;
+      renderCharacterAvatar();
+    }
     const warningText = (data.warnings || []).length
       ? `\n\n提示：${data.warnings.join("；")}`
       : "";
@@ -2534,9 +2539,12 @@ el.characterAvatarFile.addEventListener("change", handleAvatarFile);
 el.avatarImportBtn.addEventListener("click", () =>
   el.characterAvatarFile.click()
 );
-el.avatarAgentBtn.addEventListener("click", () =>
-  showToast("Agent 生成头像后续接入，当前可先用预设或导入")
-);
+el.avatarAgentBtn.addEventListener("click", () => {
+  // 复用同一个角色 Agent，只是把“生成头像”作为一句工具请求发过去。
+  el.avatarPicker.hidden = true;
+  el.agentInput.value = "帮我生成一个适合这个角色的头像";
+  sendAgentMessage();
+});
 el.agentApply.addEventListener("click", applyAgentSheet);
 el.agentForm.addEventListener("submit", (event) => {
   event.preventDefault();

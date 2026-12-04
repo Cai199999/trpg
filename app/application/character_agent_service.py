@@ -6,7 +6,9 @@ Mock 下用确定性多轮脚本；配置 DeepSeek 后走真实模型。
 
 from __future__ import annotations
 
+import base64
 import copy
+import hashlib
 import json
 import re
 from typing import Any
@@ -48,7 +50,7 @@ class CharacterAgentService:
         slot = form_data["mode"]
         base = copy.deepcopy(draft or default_sheet)
         if settings.llm_provider == "mock" or not settings.deepseek_api_key:
-            return self._mock_reply(
+            result = self._mock_reply(
                 slot,
                 messages,
                 base,
@@ -56,24 +58,93 @@ class CharacterAgentService:
                 form_data,
                 requirements=requirements,
             )
-        try:
-            return self._deepseek_reply(
-                slot,
-                messages,
-                base,
-                default_sheet,
-                form_data,
-                requirements=requirements,
-            )
-        except Exception:
-            return self._mock_reply(
-                slot,
-                messages,
-                base,
-                default_sheet,
-                form_data,
-                requirements=requirements,
-            )
+        else:
+            try:
+                result = self._deepseek_reply(
+                    slot,
+                    messages,
+                    base,
+                    default_sheet,
+                    form_data,
+                    requirements=requirements,
+                )
+            except Exception:
+                result = self._mock_reply(
+                    slot,
+                    messages,
+                    base,
+                    default_sheet,
+                    form_data,
+                    requirements=requirements,
+                )
+        # 头像生成是角色 Agent 的一个工具，不是单独 Agent。
+        return self._maybe_generate_avatar(result, messages, slot)
+
+    def _maybe_generate_avatar(
+        self,
+        result: dict[str, Any],
+        messages: list[dict[str, str]],
+        slot: str,
+    ) -> dict[str, Any]:
+        """角色 Agent 的 generate_avatar 技能：识别头像请求并生成头像。
+
+        目前不依赖外部生图模型，按角色名/职业/背景确定性生成一张 SVG 头像；
+        后续可把这个工具内部替换为真实生图服务，对外接口不变。
+        """
+        latest = next(
+            (
+                str(message.get("content", "")).strip()
+                for message in reversed(messages)
+                if message.get("role") == "user"
+            ),
+            "",
+        )
+        keywords = ("头像", "生成头像", "画个头像", "换张头像", "头像生成")
+        if not any(keyword in latest for keyword in keywords):
+            return result
+        sheet = result.get("sheet")
+        if not isinstance(sheet, dict):
+            return result
+        sheet["avatar"] = self._generate_avatar(sheet, slot)
+        result["tool_calls"] = list(result.get("tool_calls") or []) + [
+            {"tool": "generate_avatar", "args": {"slot": slot}}
+        ]
+        result["reply"] = (
+            str(result.get("reply", "")).rstrip()
+            + "\n\n（已调用角色 Agent 的头像工具生成头像，可在左侧预览。）"
+        )
+        return result
+
+    def _generate_avatar(self, sheet: dict[str, Any], slot: str) -> str:
+        name = str(sheet.get("name") or "无名角色")
+        occupation = str(sheet.get("occupation") or sheet.get("class") or "")
+        seed = hashlib.sha256(f"{slot}:{name}:{occupation}".encode()).hexdigest()
+        hue = int(seed[:4], 16) % 360
+        accent = f"hsl({hue}, 55%, 62%)"
+        dark = f"hsl({(hue + 28) % 360}, 45%, 20%)"
+        motif = {
+            "coc": (
+                f'<circle cx="62" cy="30" r="12" fill="none" '
+                f'stroke="{accent}" stroke-width="2"/>'
+            ),
+            "dnd": (
+                f'<path d="M66 26l8 8-8 8-8-8z" fill="none" '
+                f'stroke="{accent}" stroke-width="2"/>'
+            ),
+        }.get(
+            slot,
+            f'<path d="M56 30l6-6 6 6-6 6z" fill="{accent}" opacity=".9"/>',
+        )
+        svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <rect width="96" height="96" fill="{dark}"/>
+  <circle cx="48" cy="42" r="18" fill="#e8c9a4"/>
+  <path d="M28 82c3-16 11-24 20-24s17 8 20 24" fill="{accent}" opacity=".75"/>
+  <path d="M30 40c2-13 9-20 18-20s16 7 18 20c-5-7-11-10-18-10s-13 3-18 10z"
+        fill="hsl({(hue + 200) % 360}, 35%, 18%)"/>
+  {motif}
+</svg>"""
+        encoded = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+        return f"data:image/svg+xml;base64,{encoded}"
 
     def _assert_agent_editable(self, profile_id: int, character_id: int) -> None:
         """保留角色是赛后归档结果，不允许再用角色 Agent 改写。"""
