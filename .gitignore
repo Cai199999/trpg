@@ -11,3 +11,6 @@ data/eval/
 # 真实跑团字幕与逐段全文仅本地研究使用，不随仓库分发
 data/golden/coc/raw/
 data/golden/coc/normalized/
+
+# 视觉验收临时截图与种子数据
+data/visual/

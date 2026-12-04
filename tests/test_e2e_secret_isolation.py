@@ -1,0 +1,114 @@
+from app.application.context_service import ContextService
+from app.application.game_service import GameService
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
+from app.infrastructure.db.models import Room
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+from app.infrastructure.llm.base import LLMResult
+
+
+class SecretLLM:
+    def respond(self, context: dict) -> LLMResult:
+        if context.get("phase") == "plan":
+            return LLMResult(
+                narration="",
+                tool_calls=[
+                    {
+                        "tool": "open_secret_thread",
+                        "args": {
+                            "reason": "你听见有人喊出暗线里的名字",
+                            "public_summary": "队伍在灯塔地下室",
+                            "options": ["承认", "隐瞒"],
+                            "deadline_node_id": "kn_01",
+                        },
+                    }
+                ],
+            )
+        return LLMResult(narration="灯塔里忽然安静下来，海水声更近了。")
+
+
+def _profiles() -> dict[str, dict]:
+    return {item["slot"]: item for item in ProfileService().ensure_profiles()}
+
+
+def _setup() -> tuple[int, int, int]:
+    profiles = _profiles()
+    host = profiles["custom"]
+    second = profiles["dnd"]
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=host["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    RoomService().join_room(
+        room_id,
+        second["id"],
+        {"source": "pregen", "id": "reporter"},
+    )
+    RoomService().set_ready(room_id, second["id"], True)
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        for profile_id, secret in (
+            (host["id"], "我其实是被派来偷灯塔的。"),
+            (second["id"], "我认识守塔人的女儿。"),
+        ):
+            member = GameRepository().get_member_by_profile(
+                session, room_id, profile_id
+            )
+            room_character = GameRepository().get_room_character_for_member(
+                session, room.id, member.id
+            )
+            sheet = dict(room_character.state_json or {})
+            sheet["secret_line"] = secret
+            room_character.state_json = sheet
+    return room_id, host["id"], second["id"]
+
+
+def test_secret_thread_isolated_between_players_and_contexts() -> None:
+    room_id, host_profile, second_profile = _setup()
+    service = GameService(llm=SecretLLM())
+    service.start(room_id, profile_id=host_profile)
+
+    host_view = service.act(room_id, "我继续听", profile_id=host_profile)
+    assert host_view.secret_thread is not None
+    assert all(
+        "我其实是被派来偷灯塔的" not in message.text for message in host_view.messages
+    )
+
+    second_view = service.get_session(room_id, profile_id=second_profile)
+    assert second_view.secret_thread is None
+    assert all(
+        "我其实是被派来偷灯塔的" not in message.text for message in second_view.messages
+    )
+
+    # 暗线 Agent 私聊只进入 host 的 GM 频道。
+    host_events = service.get_visible_events(room_id, profile_id=host_profile)
+    second_events = service.get_visible_events(room_id, profile_id=second_profile)
+    assert any(event["type"] == "gm.message" for event in host_events)
+    assert all(event["type"] != "gm.message" for event in second_events)
+
+    # 解析后主 GM 只拿到紧凑摘要；另一个玩家上下文没有这段。
+    service.reply_secret_thread(
+        room_id, host_profile, host_view.secret_thread["id"], "隐瞒"
+    )
+    repo = GameRepository()
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        host_context = ContextService(repo).build(
+            session, room, "action", "继续", viewer_profile_id=host_profile
+        )
+        second_context = ContextService(repo).build(
+            session, room, "action", "继续", viewer_profile_id=second_profile
+        )
+    assert host_context["secret"]
+    assert host_context["secret"][0]["public_safe_summary"]
+    assert all(
+        "我其实是被派来偷灯塔的" not in summary
+        for summary in str(host_context["secret"]).split()
+    )
+    assert second_context["secret"] == []

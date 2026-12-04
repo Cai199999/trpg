@@ -5,11 +5,14 @@
 
 from __future__ import annotations
 
+import os
+import socket
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.config import settings
 from app.infrastructure.db.models import AgentJob, utcnow
@@ -45,6 +48,7 @@ def enqueue(
 class AgentJobWorker:
     def __init__(self, interval: float | None = None) -> None:
         self.interval = interval or settings.agent_worker_interval
+        self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -74,6 +78,20 @@ class AgentJobWorker:
         job_id: int | None = None
         with db_session() as session:
             now = datetime.now(timezone.utc)
+            # 回收超时的 processing 任务，避免 worker 崩溃后永久卡住。
+            session.execute(
+                update(AgentJob)
+                .where(
+                    AgentJob.status == "processing",
+                    AgentJob.locked_at < now - timedelta(minutes=5),
+                )
+                .values(
+                    status="pending",
+                    locked_by=None,
+                    locked_at=None,
+                    updated_at=now,
+                )
+            )
             job = session.scalar(
                 select(AgentJob)
                 .where(
@@ -85,13 +103,28 @@ class AgentJobWorker:
             )
             if job is None:
                 return False
-            job.status = "processing"
-            job.attempts = int(job.attempts or 0) + 1
-            job.updated_at = utcnow()
+            next_attempt = int(job.attempts or 0) + 1
+            claimed = session.execute(
+                update(AgentJob)
+                .where(
+                    AgentJob.id == job.id,
+                    AgentJob.status == "pending",
+                )
+                .values(
+                    status="processing",
+                    attempts=next_attempt,
+                    locked_by=self.worker_id,
+                    locked_at=now,
+                    updated_at=now,
+                )
+            )
+            if claimed.rowcount == 0:
+                # 另一个 worker 抢先拿到；本轮交给它。
+                return True
             job_id = job.id
             kind = job.kind
             payload = dict(job.payload_json or {})
-            attempts = job.attempts
+            attempts = next_attempt
 
         try:
             self._dispatch(kind, payload)
@@ -101,6 +134,8 @@ class AgentJobWorker:
                 if job is not None:
                     job.last_error = str(exc)[:1000]
                     job.updated_at = utcnow()
+                    job.locked_by = None
+                    job.locked_at = None
                     if attempts >= MAX_ATTEMPTS:
                         job.status = "failed"
                     else:
@@ -111,6 +146,8 @@ class AgentJobWorker:
             job = session.get(AgentJob, job_id)
             if job is not None:
                 job.status = "done"
+                job.locked_by = None
+                job.locked_at = None
                 job.updated_at = utcnow()
         return True
 

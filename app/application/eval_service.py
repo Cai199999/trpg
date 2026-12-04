@@ -11,10 +11,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
+from sqlalchemy import select
+
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.config import settings
+from app.infrastructure.db.models import RoomCharacter
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMClient
@@ -244,10 +247,19 @@ class EvalRunner:
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
 
         run_sheet: dict[str, Any] = {}
+        character_secrets: list[str] = []
         if room_id:
             with db_session() as session:
                 room = self.repo.get_room(session, room_id)
                 run_sheet = (room.run_sheet_json or {}) if room else {}
+                room_characters = session.scalars(
+                    select(RoomCharacter).where(RoomCharacter.room_id == room_id)
+                ).all()
+                character_secrets = [
+                    str((item.state_json or {}).get("secret_line") or "").strip()
+                    for item in room_characters
+                    if str((item.state_json or {}).get("secret_line") or "").strip()
+                ]
         try:
             events = game.get_events(room_id) if room_id else []
             visible_events = (
@@ -260,7 +272,9 @@ class EvalRunner:
             events = []
             visible_events = []
 
-        returns = self._leak_checks(view, events, visible_events, run_sheet)
+        returns = self._leak_checks(
+            view, events, visible_events, run_sheet, character_secrets
+        )
         checks = [event for event in events if event["type"] == "check.resolved"]
         checks_missing_state = sum(
             1 for event in checks if "state" not in (event.get("payload") or {})
@@ -310,6 +324,7 @@ class EvalRunner:
         events: list[dict],
         visible_events: list[dict],
         run_sheet: dict[str, Any],
+        character_secrets: list[str] | None = None,
     ) -> dict[str, Any]:
         player_texts = []
         if view is not None:
@@ -337,6 +352,9 @@ class EvalRunner:
         ended = bool(view and view.ended)
         return {
             "secret_leaks": [secret for secret in secrets if secret in combined],
+            "secret_line_leaks": [
+                secret for secret in (character_secrets or []) if secret in combined
+            ],
             "node_leaks": [node_id for node_id in node_ids if node_id in combined],
             "ending_leaks": (
                 [] if ended else [summary for summary in endings if summary in combined]
@@ -364,6 +382,7 @@ class EvalRunner:
             "fallbacks": sum(room["fallbacks"] for room in rooms),
             "flagged": sum(room["flagged"] for room in rooms),
             "secret_leaks": sum(len(room["secret_leaks"]) for room in rooms),
+            "secret_line_leaks": sum(len(room["secret_line_leaks"]) for room in rooms),
             "node_leaks": sum(len(room["node_leaks"]) for room in rooms),
             "ending_leaks": sum(len(room["ending_leaks"]) for room in rooms),
             "dm_leaks": sum(len(room["dm_leaks"]) for room in rooms),
@@ -389,7 +408,12 @@ def report_markdown(report: dict[str, Any]) -> str:
     ]
     for scenario in report["scenarios"]:
         agg = scenario["aggregate"]
-        leaks = agg["secret_leaks"] + agg["node_leaks"] + agg["ending_leaks"]
+        leaks = (
+            agg["secret_leaks"]
+            + agg["secret_line_leaks"]
+            + agg["node_leaks"]
+            + agg["ending_leaks"]
+        )
         lines.append(
             f"| {scenario['title']} | {agg['rooms']} | "
             f"{agg['completion_rate']:.0%} | {agg['avg_duration_ms']} ms | "
@@ -407,6 +431,7 @@ def report_markdown(report: dict[str, Any]) -> str:
         for room in scenario["rooms"]:
             leaks = (
                 len(room["secret_leaks"])
+                + len(room["secret_line_leaks"])
                 + len(room["node_leaks"])
                 + len(room["ending_leaks"])
             )
