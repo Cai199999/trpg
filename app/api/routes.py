@@ -16,6 +16,7 @@ from app.api.schemas import (
     ReadyRequest,
     ReconnectRequest,
     RetainCharacterRequest,
+    RoomCharacterCreateRequest,
     RoomCreateRequest,
     SetRoomCharacterRequest,
 )
@@ -140,6 +141,7 @@ def character_agent_chat(payload: CharacterChatRequest) -> dict:
         [message.model_dump() for message in payload.messages],
         payload.draft,
         character_id=payload.character_id,
+        room_id=payload.room_id,
     )
 
 
@@ -266,6 +268,26 @@ def set_room_character(room_id: int, payload: SetRoomCharacterRequest) -> dict:
             if payload.character is not None
             else None
         ),
+    )
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.get("/rooms/{room_id}/character-form")
+def get_room_character_form(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
+    """等待区创建角色面板：主 Agent 最低属性要求、点数池与空白基础卡。"""
+    return character_service.room_character_form(room_id, profile_id)
+
+
+@router.post("/rooms/{room_id}/characters")
+def create_room_character(room_id: int, payload: RoomCharacterCreateRequest) -> dict:
+    """等待区唯一保存接口：校验最低属性/点数后创建并装备到座位。"""
+    created = character_service.create_room_character(
+        room_id, payload.profile_id, payload.sheet
+    )
+    room_service.set_room_character(
+        room_id,
+        payload.profile_id,
+        {"source": "library", "character_id": created["id"]},
     )
     return asdict(service.get_session(room_id, profile_id=payload.profile_id))
 

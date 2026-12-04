@@ -374,14 +374,24 @@
         </header>
         <div class="character-layout">
           <section class="character-form-pane">
-            <div id="character-avatar" class="avatar-upload" title="点击上传头像">
+            <div id="character-avatar" class="avatar-upload" title="点击选择头像">
               <img id="character-avatar-img" alt="角色头像" />
               <span class="avatar-plus">+</span>
               <input id="character-avatar-file" type="file" accept="image/*" hidden />
             </div>
+            <div id="avatar-picker" class="avatar-picker" hidden>
+              <div id="avatar-options" class="avatar-options"></div>
+              <div class="avatar-picker-actions">
+                <button id="avatar-import-btn" class="ghost tiny" type="button">导入头像</button>
+                <button id="avatar-agent-btn" class="ghost tiny" type="button" title="后续接入">Agent 生成</button>
+              </div>
+            </div>
+            <p id="character-requirements" class="character-requirements muted"></p>
+            <div id="character-points" class="character-points" hidden></div>
+            <div id="character-warnings" class="character-warnings" hidden></div>
             <div id="character-form"></div>
             <div class="modal-actions">
-              <button id="character-save" class="primary">保存角色</button>
+              <button id="character-save" class="primary">保存当前角色</button>
             </div>
           </section>
           <aside class="character-agent-pane">

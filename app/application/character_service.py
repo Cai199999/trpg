@@ -64,6 +64,39 @@ CUSTOM_SKILLS = (
     ("occult", "神秘学"),
     ("listen", "聆听"),
 )
+# 等待区创建角色：主 Agent 给出属性最低要求，玩家在点数池内自由分配。
+# points 不需要全部用完，服务端只校验“不低于最低值、不超上限、不超点数池”。
+ROOM_ATTRIBUTE_SCHEMES: dict[str, dict[str, Any]] = {
+    "custom": {
+        "path": "attributes",
+        "keys": CUSTOM_ATTRIBUTES,
+        "base": 8,
+        "total": 20,
+        "max": 18,
+    },
+    "coc": {
+        "path": "characteristics",
+        "keys": COC_CHARACTERISTICS,
+        "base": 40,
+        "total": 100,
+        "max": 90,
+    },
+    "dnd": {
+        "path": "abilities",
+        "keys": DND_ABILITIES,
+        "base": 8,
+        "total": 27,
+        "max": 15,
+    },
+}
+DND_POINT_COSTS = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
+ROOM_AVATAR_OPTIONS = [
+    "/static/images/avatar-detective.svg",
+    "/static/images/avatar-scholar.svg",
+    "/static/images/avatar-ranger.svg",
+    "/static/images/avatar-medic.svg",
+    "/static/images/avatar-occultist.svg",
+]
 
 
 def _field(
@@ -133,6 +166,329 @@ class CharacterService:
                     self._character_dict(character) for character in characters
                 ],
             }
+
+    def room_character_form(self, room_id: int, profile_id: int) -> dict[str, Any]:
+        """等待区创建角色面板的数据源。
+
+        与大厅表单不同：不读取预设角色，只给主 Agent 推导出的属性最低要求、
+        可用点数池与基础背景字段；点数不要求全部用完。
+        """
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            profile = self.profile_repo.get_profile(session, profile_id)
+            if profile is None or profile.user_id != user.id:
+                raise GameError(
+                    "PROFILE_NOT_FOUND",
+                    f"档案不存在或不属于当前账号：{profile_id}",
+                    404,
+                )
+            room = session.get(Room, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            member = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile.id,
+                )
+            )
+            if member is None and room.host_profile_id != profile.id:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            version = room.ruleset_version or "0.1.0"
+            ruleset = self.ruleset_registry.resolve(room.ruleset_id, version)
+            pack = self.content_loader.get(
+                room.content_pack_id, room.content_pack_version
+            )
+            slot = {
+                "coc7e": "coc",
+                "dnd5e_srd": "dnd",
+            }.get(room.ruleset_id, "custom")
+            scheme = ROOM_ATTRIBUTE_SCHEMES[slot]
+            minimums = self._room_attribute_minimums(room, scheme)
+            # 主 Agent 可以把本局角色要求写进 room.state_json；缺省时用推导值。
+            override = (room.state_json or {}).get("character_requirements") or {}
+            for key, value in (override.get("minimums") or {}).items():
+                if key in minimums:
+                    try:
+                        minimums[key] = max(minimums[key], int(value))
+                    except (TypeError, ValueError):
+                        continue
+            try:
+                points_total = int(override.get("points_total") or scheme["total"])
+            except (TypeError, ValueError):
+                points_total = int(scheme["total"])
+            base_sheet = self._room_base_sheet(
+                slot=slot,
+                ruleset=ruleset,
+                pack=pack,
+                minimums=minimums,
+                scheme=scheme,
+            )
+            points = {
+                "total": points_total,
+                "spent": 0,
+                "remaining": points_total,
+            }
+            requirements = {
+                "source": "ai_gm",
+                "attribute_path": scheme["path"],
+                "minimums": minimums,
+                "maximums": {key: scheme["max"] for key in scheme["keys"]},
+                "points_total": points["total"],
+                "points_spent": points["spent"],
+                "points_remaining": points["remaining"],
+                "cost_map": (
+                    {str(key): value for key, value in DND_POINT_COSTS.items()}
+                    if slot == "dnd"
+                    else None
+                ),
+                "notes": (
+                    f"根据本局「{room.title}」的关键节点要求推导；"
+                    "属性达到最低值即可，剩余点数不必全部用完。"
+                ),
+            }
+            return {
+                "mode": slot,
+                "room": {"id": room.id, "title": room.title},
+                "ruleset": {
+                    "id": ruleset.descriptor.id,
+                    "version": version,
+                    "name": ruleset.descriptor.name,
+                },
+                "requirements": requirements,
+                "base_sheet": base_sheet,
+                "form": {"sections": self._room_form_sections(slot, scheme, minimums)},
+                "avatar_options": ROOM_AVATAR_OPTIONS,
+            }
+
+    def create_room_character(
+        self,
+        room_id: int,
+        profile_id: int,
+        sheet: dict[str, Any],
+    ) -> dict[str, Any]:
+        """校验等待区创建的角色：最低属性、上限与点数池，不要求点数用完。"""
+        form = self.room_character_form(room_id, profile_id)
+        requirements = form["requirements"]
+        path = requirements["attribute_path"]
+        minimums = requirements["minimums"]
+        maximums = requirements["maximums"]
+        merged = self._merge_sheet(form["base_sheet"], sheet)
+        raw_attributes = merged.get(path) or {}
+        values: dict[str, int] = {}
+        errors: list[str] = []
+        for key, minimum in minimums.items():
+            try:
+                value = int(raw_attributes.get(key, minimum))
+            except (TypeError, ValueError):
+                errors.append(f"{key} 必须是整数")
+                continue
+            if value < int(minimum):
+                errors.append(f"{key} 不能低于最低要求 {minimum}")
+            if value > int(maximums[key]):
+                errors.append(f"{key} 不能超过上限 {maximums[key]}")
+            values[key] = value
+        merged[path] = values
+        spent = self._point_spent(
+            values,
+            minimums,
+            cost_map=DND_POINT_COSTS if form["mode"] == "dnd" else None,
+        )
+        if spent > int(requirements["points_total"]):
+            errors.append(f"属性点超出 {spent - int(requirements['points_total'])} 点")
+        name = str(merged.get("name") or "").strip()
+        if not name:
+            errors.append("角色名不能为空")
+        if errors:
+            raise GameError("CHARACTER_POINTS_INVALID", "；".join(errors), 422)
+
+        if form["mode"] == "custom":
+            # 自定义 d100 的资源由属性推导，保存时重新计算。
+            con = int(values.get("con", minimums.get("con", 8)))
+            intelligence = int(values.get("int", minimums.get("int", 8)))
+            merged["hp"] = merged["max_hp"] = max(1, 6 + con)
+            merged["sanity"] = merged["max_sanity"] = max(1, 40 + intelligence)
+        return self.create_character(
+            profile_id,
+            name,
+            merged,
+            origin="room",
+        )
+
+    def _room_attribute_minimums(
+        self, room: Room, scheme: dict[str, Any]
+    ) -> dict[str, int]:
+        """主 Agent 的最低属性要求：规则基线 + 关键节点显式 attr 要求。"""
+        minimums = {key: int(scheme["base"]) for key in scheme["keys"]}
+        for node in (room.run_sheet_json or {}).get("key_nodes", []):
+            for capability in node.get("recommended_capabilities", []) or []:
+                for requirement in capability.get("any_of", []) or []:
+                    attr = requirement.get("attr")
+                    gte = requirement.get("gte")
+                    if attr in minimums and isinstance(gte, int):
+                        minimums[attr] = max(minimums[attr], gte)
+        return minimums
+
+    def _room_base_sheet(
+        self,
+        *,
+        slot: str,
+        ruleset: RuleSet,
+        pack: ContentPack,
+        minimums: dict[str, int],
+        scheme: dict[str, Any],
+    ) -> dict[str, Any]:
+        """构造不继承预设的空白角色卡；资源按最低属性推导。"""
+        if slot == "custom":
+            con = int(minimums.get("con", scheme["base"]))
+            intelligence = int(minimums.get("int", scheme["base"]))
+            return {
+                "name": "",
+                "occupation": "",
+                "hp": max(1, 6 + con),
+                "max_hp": max(1, 6 + con),
+                "sanity": max(1, 40 + intelligence),
+                "max_sanity": max(1, 40 + intelligence),
+                "attributes": dict(minimums),
+                "skills": {},
+                "inventory": [],
+                "story": "",
+                "avatar": None,
+            }
+
+        base = ruleset.initial_character(pack=pack)
+        base[scheme["path"]] = dict(minimums)
+        base["skills"] = {}
+        base["name"] = "未命名角色"
+        base["avatar"] = None
+        # 清空派生值，让规则引擎按最低属性重新计算。
+        base["derived"] = {}
+        if slot == "coc":
+            base["occupation"] = ""
+            base["background"] = {"personal_description": "", "ideology": ""}
+            base["inventory"] = []
+            base["combat"] = {"weapons": [], "armor": 0, "conditions": []}
+        else:
+            base["race"] = ""
+            base["class"] = ""
+            base["level"] = 1
+            base["background"] = ""
+            base["attacks"] = []
+            base["spells"] = {}
+            base["slots"] = {}
+            base["equipment"] = []
+            base["currency"] = {}
+        report = ruleset.validate_character(base, pack=pack)
+        normalized = report.normalized or base
+        normalized["name"] = ""
+        return normalized
+
+    def _room_form_sections(
+        self, slot: str, scheme: dict[str, Any], minimums: dict[str, int]
+    ) -> list[dict[str, Any]]:
+        path = scheme["path"]
+        max_value = int(scheme["max"])
+        labels = {
+            "coc": COC_CHARACTERISTIC_LABELS,
+            "dnd": DND_ABILITY_LABELS,
+            "custom": CUSTOM_ATTRIBUTE_LABELS,
+        }[slot]
+        attribute_fields = [
+            _field(
+                key,
+                f"{key.upper()} {labels.get(key, '')}".strip(),
+                f"{path}.{key}",
+                "number",
+                min=int(minimums[key]),
+                max=max_value,
+            )
+            for key in scheme["keys"]
+        ]
+        if slot == "coc":
+            meta = [
+                _field("name", "姓名", "name"),
+                _field("occupation", "职业", "occupation"),
+                _field("age", "年龄", "age", "number", min=1, max=120),
+            ]
+            background = [
+                _field(
+                    "personal_description",
+                    "人物描述",
+                    "background.personal_description",
+                    "textarea",
+                ),
+                _field("ideology", "信念", "background.ideology", "textarea"),
+            ]
+        elif slot == "dnd":
+            meta = [
+                _field("name", "姓名", "name"),
+                _field("race", "种族", "race"),
+                _field("class", "职业", "class"),
+                _field("level", "等级", "level", "number", min=1, max=1),
+            ]
+            background = [_field("background", "背景故事", "background", "textarea")]
+        else:
+            meta = [
+                _field("name", "姓名", "name"),
+                _field("occupation", "身份", "occupation"),
+            ]
+            background = [_field("story", "人物与背景", "story", "textarea")]
+        return [
+            {"id": "meta", "title": "基本信息", "fields": meta},
+            {"id": "attributes", "title": "属性", "fields": attribute_fields},
+            {"id": "background", "title": "背景", "fields": background},
+        ]
+
+    def attribute_points(
+        self, sheet: dict[str, Any], requirements: dict[str, Any]
+    ) -> dict[str, int]:
+        """按当前角色卡计算属性点：总池、已用、剩余。"""
+        path = requirements["attribute_path"]
+        minimums = requirements["minimums"]
+        raw = sheet.get(path) or {}
+        values = {
+            key: int(raw.get(key, minimum))
+            for key, minimum in minimums.items()
+            if str(raw.get(key, minimum)).lstrip("-").isdigit()
+        }
+        cost_map = None
+        if requirements.get("cost_map"):
+            cost_map = {
+                int(key): int(value) for key, value in requirements["cost_map"].items()
+            }
+        spent = self._point_spent(values, minimums, cost_map=cost_map)
+        total = int(requirements["points_total"])
+        return {"total": total, "spent": spent, "remaining": total - spent}
+
+    def _point_spent(
+        self,
+        values: dict[str, int],
+        minimums: dict[str, int],
+        *,
+        cost_map: dict[int, int] | None = None,
+    ) -> int:
+        if cost_map:
+            return sum(
+                max(
+                    0,
+                    int(cost_map.get(value, 0))
+                    - int(cost_map.get(int(minimums[key]), 0)),
+                )
+                for key, value in values.items()
+            )
+        return sum(
+            max(0, int(value) - int(minimums[key])) for key, value in values.items()
+        )
+
+    def _merge_sheet(
+        self, base: dict[str, Any], incoming: dict[str, Any]
+    ) -> dict[str, Any]:
+        merged = copy.deepcopy(base)
+        for key, value in (incoming or {}).items():
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key].update(copy.deepcopy(value))
+            else:
+                merged[key] = copy.deepcopy(value)
+        return merged
 
     def create_character(
         self,

@@ -93,6 +93,13 @@ class CharacterChatRequest(BaseModel):
     draft: dict[str, Any] | None = None
     # 已保存角色进入 Agent 编辑时传入；retained 角色会被拒绝。
     character_id: int | None = Field(default=None, gt=0)
+    # 等待区创建角色时传入房间，Agent 会读取本局最低属性与点数池。
+    room_id: int | None = Field(default=None, gt=0)
+
+
+class RoomCharacterCreateRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    sheet: dict[str, Any]
 
 
 class RetainCharacterRequest(BaseModel):

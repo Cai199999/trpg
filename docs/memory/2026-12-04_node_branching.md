@@ -90,6 +90,13 @@ python scripts/eval_e2e.py --mock
   - `POST /rooms/{id}/ai-members`、`DELETE /rooms/{id}/ai-members/{member_id}`；
   - 仅房主、仅准备阶段；AI 自动准备，占用座位并生成角色快照与地图 token；
   - 行动 Agent 暂未接入。
+- 等待区角色创建：
+  - `GET /rooms/{id}/character-form`：主 Agent 最低属性、点数池、空白基础卡；
+  - `POST /rooms/{id}/characters`：唯一保存入口，校验最低值/上限/点数池，
+    不要求点数用完；
+  - 面板只保留基本信息、属性与背景；头像支持预设、导入，Agent 生图预留；
+  - 角色 Agent 传入 `room_id` 后读取本局要求，返回 `warnings` 与剩余点数；
+  - 主 Agent 可通过 `room.state_json.character_requirements` 覆盖最低值与点数池。
 
 ## 7. 已知限制
 

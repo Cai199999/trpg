@@ -17,6 +17,7 @@ const state = {
   retainedRoomIds: new Set(),
   characterData: null,
   characterSheet: null,
+  avatarOptions: [],
   agentMessages: [],
   agentSheet: null,
   returnToCreateRoom: false,
@@ -146,6 +147,13 @@ const el = {
   characterAvatar: document.getElementById("character-avatar"),
   characterAvatarImg: document.getElementById("character-avatar-img"),
   characterAvatarFile: document.getElementById("character-avatar-file"),
+  avatarPicker: document.getElementById("avatar-picker"),
+  avatarOptions: document.getElementById("avatar-options"),
+  avatarImportBtn: document.getElementById("avatar-import-btn"),
+  avatarAgentBtn: document.getElementById("avatar-agent-btn"),
+  characterRequirements: document.getElementById("character-requirements"),
+  characterPoints: document.getElementById("character-points"),
+  characterWarnings: document.getElementById("character-warnings"),
   characterForm: document.getElementById("character-form"),
   characterSave: document.getElementById("character-save"),
   agentMessages: document.getElementById("agent-messages"),
@@ -2115,16 +2123,27 @@ async function openCharacterCreate(returnToRoom = false) {
   if (!state.activeProfile) return;
   state.returnToCreateRoom = returnToRoom;
   try {
-    const data = await request(
-      `/api/v1/me/characters/form?profile_id=${state.activeProfile.id}`
-    );
+    const useRoomForm = returnToRoom && state.sessionId;
+    const endpoint = useRoomForm
+      ? `/api/v1/rooms/${state.sessionId}/character-form?profile_id=${state.activeProfile.id}`
+      : `/api/v1/me/characters/form?profile_id=${state.activeProfile.id}`;
+    const data = await request(endpoint);
     state.characterData = data;
-    state.characterSheet = JSON.parse(JSON.stringify(data.default_sheet));
+    state.avatarOptions = data.avatar_options || [];
+    state.characterSheet = JSON.parse(
+      JSON.stringify(data.base_sheet || data.default_sheet)
+    );
     state.agentMessages = [];
     state.agentSheet = null;
     el.characterModeLabel.textContent = `${data.ruleset.name} ${data.ruleset.version}`;
+    el.characterSave.textContent = useRoomForm ? "保存当前角色" : "保存角色";
+    el.characterRequirements.textContent =
+      data.requirements?.notes || "";
+    el.characterRequirements.hidden = !data.requirements?.notes;
+    el.avatarPicker.hidden = true;
     renderCharacterForm();
     renderCharacterAvatar();
+    renderAvatarOptions();
     renderAgentMessages();
     el.agentApply.hidden = true;
     if (returnToRoom) closeDrawer(el.createRoomModal);
@@ -2136,14 +2155,35 @@ async function openCharacterCreate(returnToRoom = false) {
 
 function renderCharacterAvatar() {
   const mode = state.characterData?.mode;
-  const fallback =
-    MODE_META[mode]?.avatar || MODE_META.custom.avatar;
-  el.characterAvatarImg.src =
-    state.characterSheet?.avatar || fallback;
+  const fallback = MODE_META[mode]?.avatar || MODE_META.custom.avatar;
+  const avatar = state.characterSheet?.avatar;
+  el.characterAvatarImg.src = avatar || fallback;
+  // 没有头像时只显示加号；选择后显示头像 + 可点击更换。
+  el.characterAvatar.classList.toggle("has-avatar", Boolean(avatar));
+}
+
+function renderAvatarOptions() {
+  el.avatarOptions.replaceChildren();
+  for (const url of state.avatarOptions || []) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "avatar-option";
+    option.title = "使用预设头像";
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "预设头像";
+    option.appendChild(img);
+    option.addEventListener("click", () => {
+      state.characterSheet.avatar = url;
+      renderCharacterAvatar();
+      el.avatarPicker.hidden = true;
+    });
+    el.avatarOptions.appendChild(option);
+  }
 }
 
 function pickAvatar() {
-  el.characterAvatarFile.click();
+  el.avatarPicker.hidden = !el.avatarPicker.hidden;
 }
 
 function handleAvatarFile() {
@@ -2156,6 +2196,7 @@ function handleAvatarFile() {
   const reader = new FileReader();
   reader.onload = () => {
     state.characterSheet.avatar = String(reader.result || "");
+    el.avatarPicker.hidden = true;
     renderCharacterAvatar();
   };
   reader.readAsDataURL(file);
@@ -2209,18 +2250,88 @@ function renderCharacterForm() {
           next = next === "" ? 0 : Number(next);
         }
         setPath(state.characterSheet, field.path, next);
+        updateCharacterPoints();
       });
       wrapper.append(label, input);
       grid.appendChild(wrapper);
     }
     el.characterForm.appendChild(grid);
   }
+  updateCharacterPoints();
+}
+
+function updateCharacterPoints() {
+  const requirements = state.characterData?.requirements;
+  if (!requirements || !state.characterSheet) {
+    el.characterPoints.hidden = true;
+    el.characterWarnings.hidden = true;
+    el.characterSave.disabled = false;
+    return;
+  }
+  const attributes =
+    getPath(state.characterSheet, requirements.attribute_path) || {};
+  const minimums = requirements.minimums || {};
+  const maximums = requirements.maximums || {};
+  const costMap = requirements.cost_map;
+  let spent = 0;
+  const warnings = [];
+  for (const [key, minimum] of Object.entries(minimums)) {
+    const value = Number(attributes[key] ?? minimum);
+    if (!Number.isFinite(value) || value < Number(minimum)) {
+      warnings.push(`${key.toUpperCase()} 低于最低要求 ${minimum}`);
+    }
+    if (maximums[key] !== undefined && value > Number(maximums[key])) {
+      warnings.push(`${key.toUpperCase()} 超过上限 ${maximums[key]}`);
+    }
+    if (costMap) {
+      spent +=
+        Number(costMap[String(value)] ?? 0) -
+        Number(costMap[String(minimum)] ?? 0);
+    } else {
+      spent += Math.max(0, value - Number(minimum));
+    }
+  }
+  const total = Number(requirements.points_total || 0);
+  const remaining = total - spent;
+  el.characterPoints.hidden = false;
+  el.characterPoints.textContent =
+    `属性点：已用 ${spent} / ${total}，剩余 ${remaining}；` +
+    "不要求全部用完。最低要求：" +
+    Object.entries(minimums)
+      .map(([key, value]) => `${key.toUpperCase()} ${value}`)
+      .join("、");
+  if (remaining < 0) warnings.push(`属性点超出 ${-remaining} 点`);
+  if (!String(state.characterSheet.name || "").trim()) {
+    warnings.push("还需要一个角色名");
+  }
+  el.characterWarnings.hidden = !warnings.length;
+  el.characterWarnings.textContent = warnings.join("；");
+  el.characterSave.disabled = warnings.length > 0;
 }
 
 async function saveCharacter() {
   if (!state.activeProfile || !state.characterSheet) return;
   el.characterSave.disabled = true;
   try {
+    if (state.returnToCreateRoom && state.sessionId) {
+      state.session = await request(
+        `/api/v1/rooms/${state.sessionId}/characters`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            profile_id: state.activeProfile.id,
+            sheet: state.characterSheet,
+          }),
+        }
+      );
+      state.returnToCreateRoom = false;
+      closeDrawer(el.characterCreateView);
+      render();
+      await loadWaitingCharacters();
+      connectWebSocket();
+      return;
+    }
     const created = await request("/api/v1/me/characters", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -2249,6 +2360,7 @@ async function saveCharacter() {
     showError(error.message);
   } finally {
     el.characterSave.disabled = false;
+    updateCharacterPoints();
   }
 }
 
@@ -2288,9 +2400,16 @@ async function sendAgentMessage() {
         profile_id: state.activeProfile.id,
         messages: state.agentMessages,
         draft: state.characterSheet,
+        room_id: state.returnToCreateRoom ? state.sessionId : undefined,
       }),
     });
-    state.agentMessages.push({ role: "assistant", content: data.reply });
+    const warningText = (data.warnings || []).length
+      ? `\n\n提示：${data.warnings.join("；")}`
+      : "";
+    state.agentMessages.push({
+      role: "assistant",
+      content: data.reply + warningText,
+    });
     state.agentSheet = data.sheet || null;
     el.agentApply.hidden = !state.agentSheet;
     renderAgentMessages();
@@ -2404,6 +2523,12 @@ el.charactersBtn.addEventListener("click", async () => {
 el.characterSave.addEventListener("click", saveCharacter);
 el.characterAvatar.addEventListener("click", pickAvatar);
 el.characterAvatarFile.addEventListener("change", handleAvatarFile);
+el.avatarImportBtn.addEventListener("click", () =>
+  el.characterAvatarFile.click()
+);
+el.avatarAgentBtn.addEventListener("click", () =>
+  showToast("Agent 生成头像后续接入，当前可先用预设或导入")
+);
 el.agentApply.addEventListener("click", applyAgentSheet);
 el.agentForm.addEventListener("submit", (event) => {
   event.preventDefault();

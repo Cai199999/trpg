@@ -75,6 +75,72 @@ def test_retain_character_after_game_and_lock_agent(client: TestClient) -> None:
     assert locked.json()["error"]["code"] == "CHARACTER_RETAINED_LOCKED"
 
 
+def test_room_character_form_uses_agent_minimums_and_allows_unspent_points(
+    client: TestClient,
+) -> None:
+    profile = _profile(client)
+    room_id = _create_room(client, profile["id"])
+
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form?profile_id={profile['id']}"
+    ).json()
+
+    requirements = form["requirements"]
+    assert requirements["source"] == "ai_gm"
+    assert requirements["minimums"]["str"] == 12
+    assert requirements["minimums"]["int"] == 12
+    assert requirements["points_total"] == 20
+    assert requirements["points_remaining"] == 20
+    # 不继承预设：技能为空，属性从最低值开始。
+    assert form["base_sheet"]["skills"] == {}
+    assert form["base_sheet"]["attributes"] == requirements["minimums"]
+    assert form["avatar_options"]
+
+    sheet = dict(form["base_sheet"])
+    sheet["name"] = "最低属性角色"
+    saved = client.post(
+        f"/api/v1/rooms/{room_id}/characters",
+        json={"profile_id": profile["id"], "sheet": sheet},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["character"]["name"] == "最低属性角色"
+    # 点数没有用完也可以保存。
+    assert requirements["points_remaining"] > 0
+
+    too_low = dict(form["base_sheet"])
+    too_low["name"] = "属性不足"
+    too_low["attributes"] = dict(requirements["minimums"], str=8)
+    rejected = client.post(
+        f"/api/v1/rooms/{room_id}/characters",
+        json={"profile_id": profile["id"], "sheet": too_low},
+    )
+    assert rejected.status_code == 422
+    assert rejected.json()["error"]["code"] == "CHARACTER_POINTS_INVALID"
+
+
+def test_room_character_agent_detects_minimums(client: TestClient) -> None:
+    profile = _profile(client)
+    room_id = _create_room(client, profile["id"])
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form?profile_id={profile['id']}"
+    ).json()
+
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile["id"],
+            "messages": [{"role": "user", "content": "我叫林默，想扮演一个记者"}],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    ).json()
+
+    assert reply["sheet"]["name"] == "林默"
+    for key, minimum in form["requirements"]["minimums"].items():
+        assert reply["sheet"]["attributes"][key] >= minimum
+    assert reply["points"]["remaining"] >= 0
+
+
 def test_host_can_add_and_remove_ai_member_in_lobby(client: TestClient) -> None:
     profile = _profile(client)
     room_id = _create_room(client, profile["id"])

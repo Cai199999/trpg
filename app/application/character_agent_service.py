@@ -31,19 +31,46 @@ class CharacterAgentService:
         messages: list[dict[str, str]],
         draft: dict[str, Any] | None = None,
         character_id: int | None = None,
+        room_id: int | None = None,
     ) -> dict[str, Any]:
         if character_id is not None:
             self._assert_agent_editable(profile_id, character_id)
-        form_data = self.character_service.get_form(profile_id)
+        if room_id is not None:
+            form_data = self.character_service.room_character_form(room_id, profile_id)
+            default_sheet = form_data["base_sheet"]
+        else:
+            form_data = self.character_service.get_form(profile_id)
+            default_sheet = form_data["default_sheet"]
+        requirements = form_data.get("requirements")
         slot = form_data["mode"]
-        default_sheet = form_data["default_sheet"]
         base = copy.deepcopy(draft or default_sheet)
         if settings.llm_provider == "mock" or not settings.deepseek_api_key:
-            return self._mock_reply(slot, messages, base, default_sheet, form_data)
+            return self._mock_reply(
+                slot,
+                messages,
+                base,
+                default_sheet,
+                form_data,
+                requirements=requirements,
+            )
         try:
-            return self._deepseek_reply(slot, messages, base, default_sheet, form_data)
+            return self._deepseek_reply(
+                slot,
+                messages,
+                base,
+                default_sheet,
+                form_data,
+                requirements=requirements,
+            )
         except Exception:
-            return self._mock_reply(slot, messages, base, default_sheet, form_data)
+            return self._mock_reply(
+                slot,
+                messages,
+                base,
+                default_sheet,
+                form_data,
+                requirements=requirements,
+            )
 
     def _assert_agent_editable(self, profile_id: int, character_id: int) -> None:
         """保留角色是赛后归档结果，不允许再用角色 Agent 改写。"""
@@ -69,18 +96,22 @@ class CharacterAgentService:
         sheet: dict[str, Any],
         default_sheet: dict[str, Any],
         form_data: dict[str, Any],
+        requirements: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         user_messages = [
             message["content"].strip()
             for message in messages
             if message.get("role") == "user" and message.get("content")
         ]
+        if requirements:
+            sheet = self._enforce_room_minimums(sheet, requirements)
         if not user_messages:
-            return self._result(
+            return self._room_result(
                 self._first_question(slot),
                 sheet,
                 False,
                 form_data,
+                requirements,
             )
 
         first = user_messages[0]
@@ -98,7 +129,88 @@ class CharacterAgentService:
             self._apply_background(slot, sheet, last)
             reply = self._summary(slot, sheet)
             ready = True
+        if requirements:
+            sheet = self._enforce_room_minimums(sheet, requirements)
+            points = self.character_service.attribute_points(sheet, requirements)
+            warnings = self._room_warnings(sheet, requirements, points)
+            reply = (
+                f"{reply}\n\n属性点：已用 {points['spent']}/{points['total']}，"
+                f"剩余 {points['remaining']}（不要求全部用完）。"
+            )
+            if warnings:
+                reply += "\n建议：" + "；".join(warnings)
+            ready = (
+                bool(str(sheet.get("name", "")).strip()) and points["remaining"] >= 0
+            )
+            return self._result(
+                reply,
+                sheet,
+                ready,
+                form_data,
+                warnings=warnings,
+                points=points,
+                requirements=requirements,
+            )
         return self._result(reply, sheet, ready, form_data)
+
+    def _room_result(
+        self,
+        reply: str,
+        sheet: dict[str, Any],
+        ready: bool,
+        form_data: dict[str, Any],
+        requirements: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        if not requirements:
+            return self._result(reply, sheet, ready, form_data)
+        points = self.character_service.attribute_points(sheet, requirements)
+        warnings = self._room_warnings(sheet, requirements, points)
+        return self._result(
+            reply,
+            sheet,
+            ready,
+            form_data,
+            warnings=warnings,
+            points=points,
+            requirements=requirements,
+        )
+
+    def _enforce_room_minimums(
+        self, sheet: dict[str, Any], requirements: dict[str, Any]
+    ) -> dict[str, Any]:
+        sheet = copy.deepcopy(sheet)
+        path = requirements["attribute_path"]
+        attributes = dict(sheet.get(path) or {})
+        for key, minimum in requirements["minimums"].items():
+            try:
+                value = int(attributes.get(key, minimum))
+            except (TypeError, ValueError):
+                value = int(minimum)
+            attributes[key] = max(value, int(minimum))
+        sheet[path] = attributes
+        return sheet
+
+    def _room_warnings(
+        self,
+        sheet: dict[str, Any],
+        requirements: dict[str, Any],
+        points: dict[str, int],
+    ) -> list[str]:
+        warnings: list[str] = []
+        if not str(sheet.get("name", "")).strip():
+            warnings.append("还需要一个角色名")
+        if points["remaining"] < 0:
+            warnings.append(f"属性点超出 {-points['remaining']} 点，需要调低")
+        path = requirements["attribute_path"]
+        attributes = sheet.get(path) or {}
+        for key, maximum in requirements["maximums"].items():
+            try:
+                value = int(attributes.get(key, 0))
+            except (TypeError, ValueError):
+                continue
+            if value > int(maximum):
+                warnings.append(f"{key} 超过上限 {maximum}")
+        return warnings
 
     def _first_question(self, slot: str) -> str:
         if slot == "coc":
@@ -152,6 +264,10 @@ class CharacterAgentService:
         sheet: dict[str, Any],
         ready: bool,
         form_data: dict[str, Any],
+        *,
+        warnings: list[str] | None = None,
+        points: dict[str, int] | None = None,
+        requirements: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         return {
             "agent": "character_agent",
@@ -159,6 +275,9 @@ class CharacterAgentService:
             "sheet": sheet,
             "ready": ready,
             "ruleset": form_data["ruleset"],
+            "warnings": warnings or [],
+            "points": points,
+            "requirements": requirements,
         }
 
     def _deepseek_reply(
@@ -168,13 +287,24 @@ class CharacterAgentService:
         sheet: dict[str, Any],
         default_sheet: dict[str, Any],
         form_data: dict[str, Any],
+        requirements: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        requirement_text = ""
+        if requirements:
+            requirement_text = (
+                "\n本局主 Agent 的硬性要求："
+                f"{json.dumps(requirements, ensure_ascii=False)}\n"
+                "属性不得低于 minimums；属性点不得超过 points_total，"
+                "但允许剩余点数不为 0；请主动检查玩家输入并返回 warnings。"
+            )
         system = (
             "你是跑团角色创建助手。只用中文，只输出 JSON："
-            '{"reply": "给玩家的回复", "sheet": {角色卡}, "ready": true/false}。\n'
+            '{"reply": "给玩家的回复", "sheet": {角色卡}, '
+            '"warnings": ["需要提醒玩家的问题"], "ready": true/false}。\n'
             f"当前模式：{slot}；规则：{form_data['ruleset']['name']} "
             f"{form_data['ruleset']['version']}。\n"
-            "按规则引导玩家补全角色，不编造规则外字段；信息足够时 ready=true。\n"
+            "按规则引导玩家补全角色，不编造规则外字段；信息足够时 ready=true。"
+            f"{requirement_text}\n"
             f"默认角色卡：{json.dumps(default_sheet, ensure_ascii=False)}\n"
             f"可编辑字段：{json.dumps(form_data['form'], ensure_ascii=False)}"
         )
@@ -201,9 +331,24 @@ class CharacterAgentService:
         candidate = parsed.get("sheet")
         if isinstance(candidate, dict):
             sheet = candidate
+        warnings = [
+            str(item).strip()
+            for item in parsed.get("warnings") or []
+            if str(item).strip()
+        ]
+        points = None
+        if requirements:
+            sheet = self._enforce_room_minimums(sheet, requirements)
+            points = self.character_service.attribute_points(sheet, requirements)
+            warnings.extend(self._room_warnings(sheet, requirements, points))
+            if points["remaining"] < 0:
+                warnings.append("属性点已超支，请调低后再保存")
         return self._result(
             reply,
             sheet,
             bool(parsed.get("ready", False)),
             form_data,
+            warnings=warnings,
+            points=points,
+            requirements=requirements,
         )
