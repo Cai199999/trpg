@@ -45,9 +45,13 @@ class ContextService:
         pack: ContentPack | None = None,
         phase: str = "",
         actor_character: Any = None,
+        viewer_profile_id: int | None = None,
     ) -> dict[str, Any]:
         ruleset = ruleset or CustomD100V1()
-        all_messages = self.repo.list_messages(session, room.id)
+        # 只注入当前行动玩家自己的 GM 密语频道；其他玩家的密语不进入本回合上下文。
+        all_messages = self.repo.list_messages(
+            session, room.id, profile_id=viewer_profile_id
+        )
         recent = all_messages[-self.recent_limit :]
         messages, message_meta = self._fit_messages(recent)
 

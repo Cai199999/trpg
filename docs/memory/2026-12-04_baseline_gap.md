@@ -14,6 +14,13 @@
 4. 失败代价与 NPC 目的/态度：`failure_effects`、NPC `goal/attitude`。
 5. 队伍条件：开局 `party.warning` 提醒，不阻塞。
 
+补充完成：
+
+- 每玩家 GM 密语频道 `gm:<profile_id>`，AI 工具 `send_gm_message` / `send_gm_note`；
+  真人 GM 发信与全频道查看 API；玩家同意公开暗线 `share-secret`；
+  AI 上下文只注入当前行动玩家的 GM 频道。
+- `agent-trace` 调试接口：工具调用、降级、问题决策、节点结算。
+
 未完成（后续）：
 
 6. MySQL/并发/LLM 队列。

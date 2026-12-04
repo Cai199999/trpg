@@ -351,6 +351,50 @@ class ToolRegistry:
             )
         self.repo.update_character(ctx.session, ctx.room_character, sheet)
 
+    def _handle_send_gm_message(self, ctx: GameContext, args: dict) -> dict:
+        """GM 密语：只发给当前玩家，确定性隔离在事件可见性层。"""
+        text = str(args.get("text") or "").strip()
+        if not text:
+            raise ValueError("密语不能为空")
+        profile_id = ctx.member.profile_id
+        if profile_id is None:
+            raise ValueError("AI 成员没有玩家 GM 频道")
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "gm.message",
+            f"gm:{profile_id}",
+            f"player:{profile_id}",
+            "ai",
+            None,
+            {
+                "text": text,
+                "secret": bool(args.get("secret", False)),
+                "from": "ai_gm",
+                "target_profile_id": profile_id,
+            },
+            canon=True,
+        )
+        return {"sent": True, "profile_id": profile_id}
+
+    def _handle_send_gm_note(self, ctx: GameContext, args: dict) -> dict:
+        """AI 辅助真人 GM：只写房主可见的 gm_assist 频道。"""
+        text = str(args.get("text") or "").strip()
+        if not text:
+            raise ValueError("提示不能为空")
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "gm.note",
+            "gm_assist",
+            "dm",
+            "ai",
+            None,
+            {"text": text, "from": "ai_assist_gm"},
+            canon=True,
+        )
+        return {"sent": True}
+
     def _handle_ask_player(self, ctx: GameContext, args: dict) -> dict:
         """次要节点：AI 不确定时向当前玩家提问，等待玩家做决定。"""
         question = str(args.get("question") or "").strip()

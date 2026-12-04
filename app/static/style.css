@@ -466,6 +466,10 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
 .message.player { background: #173a2a; border: 1px solid #245c3f; align-self: flex-end; }
 .message.dice { background: #2a2413; border: 1px solid #5c4a1b; color: #f0d58c; font-variant-numeric: tabular-nums; }
 .message.system { background: #2a1717; border: 1px solid #5c2424; color: #ffb3ad; }
+.message.gm {
+  background: #241a33; border: 1px solid #5c3f8a; color: #d9c7ff;
+  align-self: flex-start;
+}
 .message.hint {
   background: #2a2413; border: 1px dashed #8a6d2f; color: #f0d58c;
   align-self: center; max-width: 96%; font-size: 13px;

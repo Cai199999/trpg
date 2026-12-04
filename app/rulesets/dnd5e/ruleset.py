@@ -910,6 +910,37 @@ class DnD5eRuleSet:
                 },
                 handler_key="ask_player",
             ),
+            ToolSpec(
+                name="send_gm_message",
+                description=(
+                    "向当前玩家发送一条仅该玩家与 GM 可见的密语；"
+                    "涉及暗线、私人线索、秘密约定时必须使用，不得写进公开叙事。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "text": {"type": "string"},
+                        "secret": {"type": "boolean"},
+                    },
+                    "required": ["text"],
+                    "additionalProperties": True,
+                },
+                handler_key="send_gm_message",
+            ),
+            ToolSpec(
+                name="send_gm_note",
+                description=(
+                    "向真人房主 GM 发送一条仅 GM 可见的辅助提示；"
+                    "AI 作为真人 GM 助手时使用。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {"text": {"type": "string"}},
+                    "required": ["text"],
+                    "additionalProperties": True,
+                },
+                handler_key="send_gm_note",
+            ),
         )
 
     def prompt_fragment(

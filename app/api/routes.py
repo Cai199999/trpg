@@ -11,6 +11,7 @@ from app.api.schemas import (
     AuthLoginRequest,
     AuthRegisterRequest,
     CharacterChatRequest,
+    GMMessageRequest,
     CharacterCreateRequest,
     CharacterImportRequest,
     JoinRoomRequest,
@@ -22,6 +23,7 @@ from app.api.schemas import (
     RoomCharacterCreateRequest,
     RoomCreateRequest,
     SetRoomCharacterRequest,
+    ShareSecretRequest,
 )
 from app.application.auth_service import AuthService
 from app.application.catalog_service import CatalogService
@@ -294,6 +296,36 @@ def answer_question(room_id: int, payload: AnswerQuestionRequest) -> dict:
             payload.answer,
         )
     )
+
+
+@router.post("/rooms/{room_id}/gm-messages")
+def send_gm_message(room_id: int, payload: GMMessageRequest) -> dict:
+    """真人 GM 向指定玩家发送密语。"""
+    return asdict(
+        service.send_gm_message(
+            room_id,
+            payload.profile_id,
+            payload.target_profile_id,
+            payload.text,
+        )
+    )
+
+
+@router.get("/rooms/{room_id}/agent-trace")
+def get_agent_trace(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
+    return {"items": service.get_agent_trace(room_id, profile_id)}
+
+
+@router.get("/rooms/{room_id}/gm-channels")
+def get_gm_channels(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
+    """真人 GM 视图：所有玩家密语与 AI 辅助提示。"""
+    return {"items": service.list_gm_channels(room_id, profile_id)}
+
+
+@router.post("/rooms/{room_id}/share-secret")
+def share_secret(room_id: int, payload: ShareSecretRequest) -> dict:
+    """玩家主动同意把暗线公开到全桌频道。"""
+    return asdict(service.share_secret(room_id, payload.profile_id))
 
 
 @router.put("/rooms/{room_id}/character")

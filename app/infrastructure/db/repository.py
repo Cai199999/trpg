@@ -325,6 +325,8 @@ class GameRepository:
             "check.resolved",
             "system.message",
             "hint.offered",
+            "gm.message",
+            "secret.shared",
         )
         statement = select(Event).where(Event.room_id == room_id, Event.type.in_(types))
         if not include_dm:
@@ -367,6 +369,31 @@ class GameRepository:
                         role="系统",
                         kind="dice",
                         text=payload.get("detail", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                        payload=payload,
+                    )
+                )
+            elif event.type == "secret.shared":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role=payload.get("author_name") or "玩家",
+                        kind="player",
+                        text=payload.get("text", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                    )
+                )
+            elif event.type == "gm.message":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role="GM 密语",
+                        kind="gm",
+                        text=payload.get("text", ""),
                         created_at=(
                             event.created_at.isoformat() if event.created_at else ""
                         ),
@@ -451,6 +478,38 @@ class GameRepository:
             {"seq": event.seq, **(event.payload_json or {})}
             for event in reversed(events)
         ]
+
+    def list_agent_trace(self, session: Session, room_id: int) -> list[dict]:
+        """Agent 调试追踪：工具调用、降级、问题决策与节点结算。"""
+        events = session.scalars(
+            select(Event)
+            .where(
+                Event.room_id == room_id,
+                Event.type.in_(
+                    (
+                        "agent.tool_call",
+                        "llm.fallback",
+                        "question.answered",
+                        "node.resolved",
+                        "narration.flagged",
+                    )
+                ),
+            )
+            .order_by(Event.seq)
+        ).all()
+        return [self._event_dict(event) for event in events]
+
+    def list_gm_events(self, session: Session, room_id: int) -> list[dict]:
+        """真人 GM 视图：所有玩家密语与 AI 辅助提示。"""
+        events = session.scalars(
+            select(Event)
+            .where(
+                Event.room_id == room_id,
+                Event.type.in_(("gm.message", "gm.note")),
+            )
+            .order_by(Event.seq)
+        ).all()
+        return [self._event_dict(event) for event in events]
 
     def list_decisions(
         self, session: Session, room_id: int, limit: int = 5

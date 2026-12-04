@@ -107,6 +107,22 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
 - NPC 除 knowledge/secret 外还有 `goal` 与 `attitude`，叙事会体现其目的与立场。
 - 队伍条件（如“至少 1 人 INT ≥ 12”）在开局时只做 `party.warning` 提醒，不阻塞开局。
 
+### GM 频道层
+
+- 每个玩家有独立 GM 密语频道：事件 `channel=gm:<profile_id>`、`visibility=player:<profile_id>`。
+- AI GM 工具：
+  - `send_gm_message`：把暗线/私人线索发到当前玩家的 GM 频道；
+  - `send_gm_note`：向真人 GM 发辅助提示（`gm_assist`，仅房主可见）。
+- 真人 GM（`dm_mode=true`）：
+  - `POST /rooms/{id}/gm-messages` 向指定玩家发密语；
+  - `GET /rooms/{id}/gm-channels` 查看全部密语与 AI 辅助提示。
+- 玩家同意公开暗线：`POST /rooms/{id}/share-secret`，只有玩家自己能触发。
+- 确定性隔离：
+  - 每回合 AI 上下文只注入当前行动玩家的 GM 频道，其他玩家密语不进入；
+  - 公开叙事护栏拦截 `secret_line` 原文；
+  - AI 没有“公开暗线”工具，必须由玩家自己同意。
+- Agent 调试：`GET /rooms/{id}/agent-trace`（房主）返回工具调用、降级、问题决策与节点结算。
+
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。  
 `DICE_SEED=0` 表示每次检定使用系统随机源；测试环境固定为 `7`，保证黄金流程可复现。

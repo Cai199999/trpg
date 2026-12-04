@@ -66,6 +66,16 @@ class JoinRoomRequest(BaseModel):
     character: RoomCharacterSpec | None = None
 
 
+class GMMessageRequest(BaseModel):
+    profile_id: int = Field(gt=0, description="发送者，必须是有真人 GM 权限的房主")
+    target_profile_id: int = Field(gt=0)
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class ShareSecretRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+
+
 class AnswerQuestionRequest(BaseModel):
     profile_id: int = Field(gt=0)
     question_id: str = Field(min_length=1, max_length=32)

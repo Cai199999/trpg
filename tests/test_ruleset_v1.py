@@ -75,4 +75,6 @@ def test_panel_and_tools_are_present() -> None:
         "update_character",
         "resolve_node",
         "ask_player",
+        "send_gm_message",
+        "send_gm_note",
     }

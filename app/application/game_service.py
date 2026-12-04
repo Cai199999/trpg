@@ -184,6 +184,7 @@ class GameService:
                 pack=pack,
                 phase="start",
                 actor_character=actor_character,
+                viewer_profile_id=actor.profile_id,
             )
 
         result, llm_error = self._safe_respond(start_context, fallback)
@@ -309,6 +310,7 @@ class GameService:
                 pack=pack,
                 phase="plan",
                 actor_character=actor_character,
+                viewer_profile_id=member.profile_id,
             )
 
         # 2) LLM 规划工具，不占数据库事务。
@@ -347,6 +349,9 @@ class GameService:
                         "error": tool_result.get("error"),
                     }
                 )
+                self._trace_tool_call(
+                    session, room, tool, args, tool_result, phase="execute"
+                )
                 if not tool_result.get("ok"):
                     self.repo.append_event(
                         session,
@@ -372,6 +377,9 @@ class GameService:
                         "result": tool_result.get("result"),
                         "error": tool_result.get("error"),
                     }
+                )
+                self._trace_tool_call(
+                    session, room, "resolve_node", args, tool_result, phase="deferred"
                 )
                 if not tool_result.get("ok"):
                     self.repo.append_event(
@@ -405,6 +413,7 @@ class GameService:
                 pack=pack,
                 phase="narrate",
                 actor_character=actor_character,
+                viewer_profile_id=member.profile_id,
             )
             narrate_context["tool_results"] = tool_results
             narrate_context["check_state"] = check_state
@@ -624,6 +633,130 @@ class GameService:
                 "system",
                 None,
                 {"text": f"已记录你的选择：{answer}"},
+            )
+            return self._build_view(session, room, profile_id=profile_id)
+
+    def _trace_tool_call(
+        self,
+        session: Session,
+        room: Room,
+        tool: str,
+        args: dict[str, Any],
+        result: dict[str, Any],
+        *,
+        phase: str,
+    ) -> None:
+        """Agent 调试追踪：工具调用只进 DM 频道，不影响玩家可见事件。"""
+        self.repo.append_event(
+            session,
+            room,
+            "agent.tool_call",
+            "dm",
+            "dm",
+            "system",
+            None,
+            {
+                "phase": phase,
+                "tool": tool,
+                "args": args,
+                "ok": bool(result.get("ok")),
+                "error": result.get("error"),
+                "result": result.get("result"),
+            },
+            canon=False,
+        )
+
+    def get_agent_trace(self, session_id: int, profile_id: int) -> list[dict]:
+        """房主/调试者查看 Agent 工具调用与降级记录。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            return self.repo.list_agent_trace(session, room.id)
+
+    def send_gm_message(
+        self,
+        session_id: int,
+        sender_profile_id: int,
+        target_profile_id: int,
+        text: str,
+    ) -> SessionView:
+        """真人 GM 向指定玩家的 GM 密语频道发送消息。"""
+        text = text.strip()
+        if not text:
+            raise GameError("EMPTY_GM_MESSAGE", "密语不能为空", 422)
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if not room.dm_mode:
+                raise GameError(
+                    "GM_CHANNEL_DISABLED",
+                    "这个房间由 AI GM 主持，真人 GM 频道未启用",
+                    403,
+                )
+            self._require_host(room, sender_profile_id)
+            target = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == target_profile_id,
+                )
+            )
+            if target is None or target.profile_id is None:
+                raise GameError("MEMBER_NOT_FOUND", "目标玩家不在房间", 404)
+            self.repo.append_event(
+                session,
+                room,
+                "gm.message",
+                f"gm:{target.profile_id}",
+                f"player:{target.profile_id}",
+                "human",
+                None,
+                {
+                    "text": text,
+                    "from": "human_gm",
+                    "target_profile_id": target.profile_id,
+                },
+                canon=True,
+            )
+            return self._build_view(session, room, profile_id=sender_profile_id)
+
+    def list_gm_channels(self, session_id: int, profile_id: int) -> list[dict]:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if not room.dm_mode:
+                raise GameError("GM_CHANNEL_DISABLED", "真人 GM 频道未启用", 403)
+            self._require_host(room, profile_id)
+            return self.repo.list_gm_events(session, room.id)
+
+    def share_secret(self, session_id: int, profile_id: int) -> SessionView:
+        """玩家主动同意把暗线公开到全桌；AI 不能代替玩家做这个决定。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            member = self._select_member(session, room, profile_id)
+            room_character = self._member_character(session, room, member)
+            if room_character is None:
+                raise GameError("ROOM_CHARACTER_MISSING", "没有角色卡", 409)
+            sheet = active_sheet(room_character)
+            secret = str(sheet.get("secret_line") or "").strip()
+            if not secret:
+                raise GameError("SECRET_LINE_EMPTY", "当前角色没有暗线", 409)
+            profile = (
+                self.repo.get_profile(session, member.profile_id)
+                if member.profile_id
+                else None
+            )
+            self.repo.append_event(
+                session,
+                room,
+                "secret.shared",
+                "table",
+                "table",
+                "player",
+                member.id,
+                {
+                    "text": f"（公开暗线）{secret}",
+                    "author_name": profile.display_name if profile else "玩家",
+                    "profile_id": member.profile_id,
+                },
+                canon=True,
             )
             return self._build_view(session, room, profile_id=profile_id)
 
