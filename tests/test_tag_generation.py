@@ -87,6 +87,18 @@ def test_generator_scales_node_count_by_duration() -> None:
         assert generated["scene"]["zones"]
 
 
+def test_node_budget_is_seeded_within_duration_range() -> None:
+    service = StoryGeneratorService()
+    ranges = {30: (3, 5), 45: (10, 12), 60: (12, 15)}
+
+    for minutes, (low, high) in ranges.items():
+        # 同一种子可复现。
+        assert service._node_budget(minutes, 7) == service._node_budget(minutes, 7)
+        counts = {service._node_budget(minutes, seed) for seed in range(60)}
+        assert counts <= set(range(low, high + 1))
+        assert len(counts) >= 2
+
+
 def test_dnd_generation_defaults_to_fantasy_and_grid_map() -> None:
     generated = StoryGeneratorService().generate(
         ruleset_id="dnd5e_srd",
@@ -159,6 +171,8 @@ def test_create_generated_room_with_settings_and_play(
         view = client.post(
             f"/api/v1/rooms/{room_id}/actions", json={"text": action}
         ).json()
+        if view.get("ended"):
+            break
     assert view["ended"] is True
     assert view["ending"]
 

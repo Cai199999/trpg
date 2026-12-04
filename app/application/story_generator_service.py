@@ -128,7 +128,7 @@ class StoryGeneratorService:
         # 按时长构建剧情图：30 分钟 3-5、45 分钟 10-12、60 分钟 12-15 个节点。
         graph = self._build_graph(
             ruleset_id=ruleset_id,
-            node_budget=self._node_budget(duration_min),
+            node_budget=self._node_budget(duration_min, seed),
             element_label=element_label,
             mechanic_label=mechanic_label,
             style_label=style_label,
@@ -221,18 +221,24 @@ class StoryGeneratorService:
             "tag_labels": tag_labels(selected),
         }
 
-    def _node_budget(self, duration_min: int) -> int:
-        """按时长确定定义节点数。
+    def _node_budget(self, duration_min: int, seed: int) -> int:
+        """按时长区间 + 本局种子确定定义节点数。
 
-        - 30 分钟：3–5 个，取 4；
-        - 45 分钟：10–12 个，取 11；
-        - 60 分钟及以上：12–15 个，取 13。
+        - 30 分钟：3–5 个；
+        - 45 分钟：10–12 个；
+        - 60 分钟及以上：12–15 个。
+
+        同一种子 + 同一时长结果稳定，便于回放与测试；不同种子得到不同规模。
         """
         if duration_min <= 30:
-            return 4
-        if duration_min <= 45:
-            return 11
-        return 13
+            low, high = 3, 5
+        elif duration_min <= 45:
+            low, high = 10, 12
+        else:
+            low, high = 12, 15
+        # 独立随机源：不和标题、本局细节共用序列。
+        rng = random.Random(f"{seed}:{duration_min}")
+        return rng.randint(low, high)
 
     def _build_graph(
         self,
