@@ -136,5 +136,7 @@ python scripts/eval_e2e.py --mock
   - 暗线 Agent 在 GM 频道多轮沟通，建议默认选择由暗线 Agent 给出；
   - 主线推进到/越过 `deadline_node_id` 或终局时，未决定则采用默认；
   - 主 GM 只收到 `public_safe_summary + effects + constraints`；
-  - 状态存 `room.state_json["secret_threads"]`，后续多 worker 需迁表 + 队列。
+  - 线程迁独立表 `secret_thread`（迁移 `0008`）；
+  - 真实模型回复走进程内线程池，独立 LLM 上下文（暗线 + 摘要 + 私聊历史）；
+  - 持久队列/多 worker 前仍需幂等与重启恢复。
 - Agent 调试：`GET /rooms/{id}/agent-trace`（工具调用、降级、决策、节点、暗线线程）。

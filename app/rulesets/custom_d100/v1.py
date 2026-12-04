@@ -433,6 +433,7 @@ class CustomD100V1:
                     "type": "object",
                     "properties": {
                         "reason": {"type": "string"},
+                        "public_summary": {"type": "string"},
                         "options": {
                             "type": "array",
                             "items": {"type": "string"},

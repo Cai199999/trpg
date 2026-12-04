@@ -1,28 +1,80 @@
-"""暗线线程：主 GM 静默开启，暗线 Agent 与玩家私聊，结果以紧凑状态回注。
+"""暗线线程：独立表 + 私聊频道 + 紧凑结果回注。
 
-P0 状态存 room.state_json["secret_threads"]，不新增表：
-- open_thread 立即返回，不阻塞主对话；
-- 私聊只写 gm:<profile_id> 频道；
-- 主线推进到 deadline 节点时，未决定线程自动采用建议默认选择；
-- 主 GM 上下文只注入 status=resolved/defaulted 的 public_safe_summary 与 effects。
+- 主 GM 通过 open_secret_thread 创建线程，立即返回；
+- 暗线 Agent 只在 gm:<profile_id> 与玩家沟通；
+- 主线推进到/越过 deadline 或终局仍未决定时采用默认选择；
+- 主 GM 上下文只注入 public_safe_summary / effects / constraints。
 """
 
 from __future__ import annotations
 
-import copy
+import json
 import secrets
-import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+import httpx
+from sqlalchemy import select
+
+from app.config import settings
 from app.domain.errors import GameError
-from app.infrastructure.db.models import Room, RoomMember
+from app.infrastructure.db.models import Room, RoomMember, SecretThread, utcnow
 from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
 from app.rulesets.custom_d100.common import active_sheet
+
+_SECRET_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="secret-agent")
 
 
 class SecretThreadService:
     def __init__(self, repo: GameRepository | None = None) -> None:
         self.repo = repo or GameRepository()
+
+    def enqueue_reply(self, thread_id: str, answer: str, session=None) -> None:
+        """真实模型下的异步入口：玩家私聊不必阻塞公开频道。"""
+
+        def _mark(db) -> bool:
+            thread = db.scalar(
+                select(SecretThread).where(SecretThread.public_id == thread_id)
+            )
+            if thread is None or thread.status not in {"open", "chatting"}:
+                return False
+            thread.status = "processing"
+            thread.updated_at = utcnow()
+            thread.version = int(thread.version or 1) + 1
+            return True
+
+        if session is not None:
+            marked = _mark(session)
+        else:
+            with db_session() as db:
+                marked = _mark(db)
+        if marked:
+            _SECRET_EXECUTOR.submit(self._process_reply_by_id, thread_id, answer)
+
+    def _process_reply_by_id(self, thread_id: str, answer: str) -> None:
+        try:
+            with db_session() as session:
+                thread = session.scalar(
+                    select(SecretThread).where(SecretThread.public_id == thread_id)
+                )
+                if thread is None:
+                    return
+                room = session.get(Room, thread.room_id)
+                member = session.get(RoomMember, thread.member_id)
+                if room is None or member is None:
+                    return
+                self.reply(session, room, member, thread_id, answer)
+        except Exception:
+            # 失败回退为可重试状态，避免线程永久卡在 processing。
+            with db_session() as session:
+                thread = session.scalar(
+                    select(SecretThread).where(SecretThread.public_id == thread_id)
+                )
+                if thread is not None and thread.status == "processing":
+                    thread.status = "open"
+                    thread.updated_at = utcnow()
+                    thread.version = int(thread.version or 1) + 1
 
     def open_thread(
         self,
@@ -33,6 +85,16 @@ class SecretThreadService:
     ) -> dict[str, Any]:
         if member.profile_id is None:
             return {"opened": False, "reason": "ai_member"}
+        existing = session.scalar(
+            select(SecretThread).where(
+                SecretThread.room_id == room.id,
+                SecretThread.member_id == member.id,
+                SecretThread.status.in_(("open", "chatting")),
+            )
+        )
+        if existing is not None:
+            return self._thread_open_result(existing)
+
         room_character = self.repo.get_room_character_for_member(
             session, room.id, member.id
         )
@@ -42,38 +104,35 @@ class SecretThreadService:
         if not secret_line:
             return {"opened": False, "reason": "no_secret_line"}
 
-        state = dict(room.state_json or {})
-        threads = copy.deepcopy(state.get("secret_threads") or {})
-        thread_id = f"st_{secrets.token_hex(3)}"
         options = [
             str(option).strip()
             for option in (args.get("options") or [])
             if str(option).strip()
         ] or ["承认", "隐瞒", "撒谎", "转移话题"]
-        # 默认选择由暗线 Agent 给出，同时作为给玩家的建议选项。
         suggested = self._suggest(secret_line, options)
-        deadline_node_id = str(
-            args.get("deadline_node_id") or state.get("current_node_id") or ""
+        thread = SecretThread(
+            public_id=f"st_{secrets.token_hex(4)}",
+            room_id=room.id,
+            member_id=member.id,
+            profile_id=member.profile_id,
+            scene_id=str(room.state_json.get("current_node_id") or ""),
+            deadline_node_id=str(
+                args.get("deadline_node_id")
+                or room.state_json.get("current_node_id")
+                or ""
+            ),
+            reason=str(args.get("reason") or "暗线相关事件").strip(),
+            public_summary=str(args.get("public_summary") or "").strip(),
+            secret_line=secret_line,
+            options_json=options,
+            suggested=suggested,
+            default_choice=suggested,
+            status="open",
+            turn=0,
+            version=1,
         )
-        reason = str(args.get("reason") or "暗线相关事件").strip()
-        threads[thread_id] = {
-            "id": thread_id,
-            "profile_id": member.profile_id,
-            "member_id": member.id,
-            "scene_id": state.get("current_node_id"),
-            "deadline_node_id": deadline_node_id,
-            "reason": reason,
-            "secret_line": secret_line,
-            "options": options,
-            "suggested": suggested,
-            "default_choice": suggested,
-            "status": "open",
-            "turn": 0,
-            "resolution": None,
-            "created_at": time.time(),
-        }
-        state["secret_threads"] = threads
-        self.repo.update_state(session, room, state)
+        session.add(thread)
+        session.flush()
         self.repo.append_event(
             session,
             room,
@@ -83,10 +142,10 @@ class SecretThreadService:
             "ai",
             None,
             {
-                "thread_id": thread_id,
+                "thread_id": thread.public_id,
                 "profile_id": member.profile_id,
-                "reason": reason,
-                "deadline_node_id": deadline_node_id,
+                "reason": thread.reason,
+                "deadline_node_id": thread.deadline_node_id,
                 "suggested": suggested,
             },
             canon=True,
@@ -96,19 +155,14 @@ class SecretThreadService:
             room,
             member.profile_id,
             (
-                f"（暗线）{reason}。\n"
+                f"（暗线）{thread.reason}。\n"
                 f"选项：{' / '.join(options)}\n"
                 f"建议：{suggested}。若主线推进前你没有决定，将默认采用这个建议。"
             ),
             from_agent="secret_agent",
+            thread_id=thread.public_id,
         )
-        return {
-            "opened": True,
-            "thread_id": thread_id,
-            "options": options,
-            "suggested": suggested,
-            "deadline_node_id": deadline_node_id,
-        }
+        return self._thread_open_result(thread)
 
     def reply(
         self,
@@ -121,32 +175,26 @@ class SecretThreadService:
         answer = answer.strip()
         if not answer:
             raise GameError("EMPTY_ANSWER", "回答不能为空", 422)
-        state = dict(room.state_json or {})
-        threads = copy.deepcopy(state.get("secret_threads") or {})
-        thread = threads.get(thread_id)
-        if (
-            not isinstance(thread, dict)
-            or int(thread.get("member_id") or 0) != member.id
-        ):
-            raise GameError("SECRET_THREAD_NOT_FOUND", "暗线线程不存在", 404)
-        if thread.get("status") not in {"open", "chatting"}:
+        thread = self._get_thread(session, room.id, member.id, thread_id)
+        if thread.status not in {"open", "chatting", "processing"}:
             raise GameError("SECRET_THREAD_CLOSED", "暗线线程已结束", 409)
 
         self._append_private_reply(session, room, member.profile_id, thread_id, answer)
-        thread["turn"] = int(thread.get("turn", 0)) + 1
+        thread.turn = int(thread.turn or 0) + 1
+        if settings.llm_provider != "mock" and settings.deepseek_api_key:
+            return self._llm_reply(session, room, member, thread, answer)
         vague = any(word in answer for word in ("不确定", "再想想", "为什么", "等等"))
-        if vague and thread["turn"] < 2:
-            thread["status"] = "chatting"
-            threads[thread_id] = thread
-            state["secret_threads"] = threads
-            self.repo.update_state(session, room, state)
+        if vague and thread.turn < 2:
+            thread.status = "chatting"
+            thread.updated_at = utcnow()
+            thread.version = int(thread.version or 1) + 1
             self._send_private(
                 session,
                 room,
                 member.profile_id,
                 (
                     "不用急着定。你可以直接选一个方向；"
-                    f"如果最后仍未决定，主线推进时会默认「{thread['default_choice']}」。"
+                    f"如果最后仍未决定，主线推进时会默认「{thread.default_choice}」。"
                 ),
                 from_agent="secret_agent",
                 thread_id=thread_id,
@@ -160,9 +208,6 @@ class SecretThreadService:
             answer,
             status="resolved",
         )
-        threads[thread_id] = thread
-        state["secret_threads"] = threads
-        self.repo.update_state(session, room, state)
         self._send_private(
             session,
             room,
@@ -172,7 +217,7 @@ class SecretThreadService:
             thread_id=thread_id,
         )
         return {
-            "status": thread["status"],
+            "status": thread.status,
             "thread_id": thread_id,
             "resolution": resolution,
         }
@@ -181,25 +226,25 @@ class SecretThreadService:
         self,
         session,
         room: Room,
-        state: dict[str, Any],
         resolved_node_id: str,
         next_node_id: str | None,
         run_sheet: dict[str, Any] | None = None,
     ) -> None:
         """主线推进到/越过 deadline 或终局时，未决定线程采用默认选择。"""
-        threads = copy.deepcopy(state.get("secret_threads") or {})
         order = {
             node.get("id"): index
             for index, node in enumerate((run_sheet or {}).get("key_nodes", []))
         }
-        changed = False
-        for thread_id, thread in threads.items():
-            if not isinstance(thread, dict):
-                continue
-            if thread.get("status") not in {"open", "chatting"}:
-                continue
-            deadline = str(thread.get("deadline_node_id") or "")
-            deadline_index = order.get(deadline)
+        threads = list(
+            session.scalars(
+                select(SecretThread).where(
+                    SecretThread.room_id == room.id,
+                    SecretThread.status.in_(("open", "chatting")),
+                )
+            ).all()
+        )
+        for thread in threads:
+            deadline_index = order.get(thread.deadline_node_id)
             if deadline_index is not None:
                 resolved_index = order.get(resolved_node_id)
                 next_index = order.get(next_node_id) if next_node_id else len(order)
@@ -209,65 +254,214 @@ class SecretThreadService:
                 passed = next_node_id is None or next_index > deadline_index
                 if not reached and not passed:
                     continue
-            elif resolved_node_id != deadline and next_node_id is not None:
+            elif (
+                resolved_node_id != thread.deadline_node_id and next_node_id is not None
+            ):
                 continue
             self._resolve(
                 session,
                 room,
                 thread,
-                str(thread.get("default_choice") or "保持沉默"),
+                str(thread.default_choice or "保持沉默"),
                 status="defaulted",
             )
             self._send_private(
                 session,
                 room,
-                int(thread.get("profile_id") or 0),
+                int(thread.profile_id or 0),
                 (
                     "主线已经推进，未收到你的决定，"
-                    f"已按建议默认选择：{thread.get('default_choice')}。"
+                    f"已按建议默认选择：{thread.default_choice}。"
                 ),
                 from_agent="secret_agent",
-                thread_id=thread_id,
+                thread_id=thread.public_id,
             )
-            changed = True
-        if changed:
-            state["secret_threads"] = threads
 
-    def _suggest(self, secret_line: str, options: list[str]) -> str:
-        """暗线 Agent 的建议：优先保护秘密，其次按暗线性质选择。"""
-        if "隐瞒" in options:
-            return "隐瞒"
-        if "承认" in options and any(
-            word in secret_line for word in ("复仇", "揭发", "坦白", "赎罪")
-        ):
-            return "承认"
-        if "转移话题" in options:
-            return "转移话题"
-        return options[0] if options else "保持沉默"
+    def _get_thread(
+        self, session, room_id: int, member_id: int, thread_id: str
+    ) -> SecretThread:
+        thread = session.scalar(
+            select(SecretThread).where(
+                SecretThread.room_id == room_id,
+                SecretThread.public_id == thread_id,
+            )
+        )
+        if thread is None or thread.member_id != member_id:
+            raise GameError("SECRET_THREAD_NOT_FOUND", "暗线线程不存在", 404)
+        return thread
+
+    def _llm_reply(
+        self,
+        session,
+        room: Room,
+        member: RoomMember,
+        thread: SecretThread,
+        answer: str,
+    ) -> dict[str, Any]:
+        history = self._private_history(session, room, thread)
+        try:
+            data = self._call_llm(thread, history, answer)
+        except Exception:
+            data = {}
+        reply = str(data.get("reply") or "").strip()
+        if not reply:
+            resolution = self._resolve(session, room, thread, answer, status="resolved")
+            self._send_private(
+                session,
+                room,
+                member.profile_id,
+                "已记录你的决定。",
+                from_agent="secret_agent",
+                thread_id=thread.public_id,
+            )
+            return {
+                "status": thread.status,
+                "thread_id": thread.public_id,
+                "resolution": resolution,
+            }
+
+        self._send_private(
+            session,
+            room,
+            member.profile_id,
+            reply,
+            from_agent="secret_agent",
+            thread_id=thread.public_id,
+        )
+        if not data.get("resolved"):
+            thread.status = "chatting"
+            thread.updated_at = utcnow()
+            thread.version = int(thread.version or 1) + 1
+            return {"status": "chatting", "thread_id": thread.public_id}
+
+        choice = str(data.get("choice") or answer).strip()[:64]
+        summary = self._sanitize_summary(
+            str(data.get("public_safe_summary") or ""), thread
+        )
+        resolution = self._resolve(
+            session,
+            room,
+            thread,
+            choice,
+            status="resolved",
+            public_safe_summary=summary,
+            effects=list(data.get("effects") or []),
+            constraints=[str(item) for item in data.get("constraints") or []],
+        )
+        return {
+            "status": thread.status,
+            "thread_id": thread.public_id,
+            "resolution": resolution,
+        }
+
+    def _private_history(
+        self, session, room: Room, thread: SecretThread
+    ) -> list[dict[str, str]]:
+        events = self.repo.list_events(session, room.id)
+        history: list[dict[str, str]] = []
+        for event in events:
+            payload = event.get("payload") or {}
+            if payload.get("thread_id") != thread.public_id:
+                continue
+            if event["type"] == "gm.message":
+                history.append(
+                    {"role": "assistant", "content": payload.get("text", "")}
+                )
+            elif event["type"] == "gm.reply":
+                history.append({"role": "user", "content": payload.get("text", "")})
+        return history[-12:]
+
+    def _call_llm(
+        self,
+        thread: SecretThread,
+        history: list[dict[str, str]],
+        answer: str,
+    ) -> dict[str, Any]:
+        system = (
+            "你是暗线 Agent，只与该玩家私聊，主 GM 看不到完整对话。"
+            "只输出 JSON："
+            '{"reply":"给玩家的私聊","resolved":false,'
+            '"choice":"","public_safe_summary":"","effects":[],"constraints":[]}。'
+            "当玩家已经做出明确决定时 resolved=true，并给出 choice、"
+            "public_safe_summary（不得包含暗线原文，<=120字）、effects、constraints。"
+        )
+        user = json.dumps(
+            {
+                "secret_line": thread.secret_line,
+                "reason": thread.reason,
+                "public_summary": thread.public_summary,
+                "options": thread.options_json,
+                "suggested": thread.suggested,
+                "history": history,
+                "player_answer": answer,
+            },
+            ensure_ascii=False,
+        )
+        payload = {
+            "model": settings.deepseek_model,
+            "temperature": 0.6,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+        }
+        headers = {
+            "Authorization": f"Bearer {settings.deepseek_api_key}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=30) as client:
+            response = client.post(
+                f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+                json=payload,
+                headers=headers,
+            )
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        start = content.find("{")
+        end = content.rfind("}")
+        if start < 0 or end <= start:
+            return {}
+        return json.loads(content[start : end + 1])
+
+    def _sanitize_summary(self, summary: str, thread: SecretThread) -> str:
+        summary = summary.strip()
+        if not summary:
+            return ""
+        if thread.secret_line and thread.secret_line in summary:
+            return "该角色已就暗线相关事件做出决定。"
+        return summary[:120]
 
     def _resolve(
         self,
         session,
         room: Room,
-        thread: dict[str, Any],
+        thread: SecretThread,
         choice: str,
         *,
         status: str,
+        public_safe_summary: str | None = None,
+        effects: list[dict[str, Any]] | None = None,
+        constraints: list[str] | None = None,
     ) -> dict[str, Any]:
-        thread["status"] = status
+        thread.status = status
+        thread.updated_at = utcnow()
+        thread.resolved_at = utcnow()
+        thread.version = int(thread.version or 1) + 1
         resolution = {
-            "thread_id": thread["id"],
+            "thread_id": thread.public_id,
             "status": status,
             "choice": choice,
-            "public_safe_summary": (
+            "public_safe_summary": public_safe_summary
+            or (
                 "该角色已就暗线相关事件做出决定。"
                 if status == "resolved"
                 else f"主线已推进，该角色按默认「{choice}」处理暗线事件。"
             ),
-            "effects": [{"type": "flag", "value": f"secret_choice:{thread['id']}"}],
-            "constraints": ["不要在公开叙事中点破暗线原文"],
+            "effects": effects
+            or [{"type": "flag", "value": f"secret_choice:{thread.public_id}"}],
+            "constraints": constraints or ["不要在公开叙事中点破暗线原文"],
         }
-        thread["resolution"] = resolution
+        thread.resolution_json = resolution
         self.repo.append_event(
             session,
             room,
@@ -287,14 +481,34 @@ class SecretThreadService:
                 "table",
                 "table",
                 "player",
-                thread.get("member_id"),
+                thread.member_id,
                 {
-                    "text": f"（公开暗线）{thread.get('secret_line', '')}",
+                    "text": f"（公开暗线）{thread.secret_line}",
                     "author_name": "玩家",
                 },
                 canon=True,
             )
         return resolution
+
+    def _thread_open_result(self, thread: SecretThread) -> dict[str, Any]:
+        return {
+            "opened": True,
+            "thread_id": thread.public_id,
+            "options": list(thread.options_json or []),
+            "suggested": thread.suggested,
+            "deadline_node_id": thread.deadline_node_id,
+        }
+
+    def _suggest(self, secret_line: str, options: list[str]) -> str:
+        if "隐瞒" in options:
+            return "隐瞒"
+        if "承认" in options and any(
+            word in secret_line for word in ("复仇", "揭发", "坦白", "赎罪")
+        ):
+            return "承认"
+        if "转移话题" in options:
+            return "转移话题"
+        return options[0] if options else "保持沉默"
 
     def _send_private(
         self,

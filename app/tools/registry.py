@@ -495,7 +495,7 @@ class ToolRegistry:
 
         # 主线推进到暗线 deadline / 终局：未决定线程采用建议默认选择。
         self.secret_threads.check_deadlines(
-            ctx.session, ctx.room, state, node_id, next_node, ctx.run_sheet
+            ctx.session, ctx.room, node_id, next_node, ctx.run_sheet
         )
         self.repo.update_state(ctx.session, ctx.room, state)
         self.repo.append_event(

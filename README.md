@@ -114,11 +114,14 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   - `send_gm_message`：把暗线/私人线索发到当前玩家的 GM 频道；
   - `open_secret_thread`：遇到暗线事件时静默开启线程，立即返回，不阻塞公开回合；
   - `send_gm_note`：向真人 GM 发辅助提示（`gm_assist`，仅房主可见）。
-- 暗线线程：
+- 暗线线程（独立表 `secret_thread`，迁移 `0008`）：
   - 暗线 Agent 只在对应玩家的 GM 频道多轮沟通；
+  - 真实模型下回复走后台线程池，公开频道不等待；
+  - 独立 LLM 上下文：暗线原文 + 分段摘要 + 私聊历史，不注入主 GM 全量上下文；
   - 建议默认选择由暗线 Agent 给出，并作为玩家的建议选项；
   - 主线推进到/越过 `deadline_node_id` 或终局仍未决定时，自动采用默认选择；
-  - 主 GM 只收到 `public_safe_summary + effects + constraints`，不收到完整私聊。
+  - 主 GM 只收到 `public_safe_summary + effects + constraints`，不收到完整私聊；
+  - P0 线程池是进程内实现，多 worker/重启恢复前需要持久队列。
 - 真人 GM（`dm_mode=true`）：
   - `POST /rooms/{id}/gm-messages` 向指定玩家发密语；
   - `GET /rooms/{id}/gm-channels` 查看全部密语与 AI 辅助提示。

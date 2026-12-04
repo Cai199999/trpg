@@ -249,6 +249,51 @@ class RoomMember(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class SecretThread(Base):
+    """每名玩家的暗线线程：独立上下文、私聊频道与紧凑结果回注。"""
+
+    __tablename__ = "secret_thread"
+    __table_args__ = (
+        UniqueConstraint("public_id", name="uq_secret_thread_public_id"),
+        Index("ix_secret_thread_room_status", "room_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    public_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    room_id: Mapped[int] = mapped_column(
+        ForeignKey("room.id"), nullable=False, index=True
+    )
+    member_id: Mapped[int] = mapped_column(
+        ForeignKey("room_member.id"), nullable=False, index=True
+    )
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profile.id"), nullable=True, index=True
+    )
+    scene_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    deadline_node_id: Mapped[str] = mapped_column(
+        String(64), default="", nullable=False
+    )
+    reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    public_summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    secret_line: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    options_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    suggested: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    default_choice: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="open", nullable=False)
+    turn: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    resolution_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
+
 class Character(Base):
     __tablename__ = "character"
 

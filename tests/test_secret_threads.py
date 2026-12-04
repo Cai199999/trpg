@@ -1,7 +1,9 @@
+from sqlalchemy import select
+
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
-from app.infrastructure.db.models import Room
+from app.infrastructure.db.models import Room, SecretThread
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
@@ -88,21 +90,22 @@ def test_secret_thread_uses_default_when_deadline_is_reached() -> None:
 
     with db_session() as session:
         room = session.get(Room, room_id)
-        state = dict(room.state_json or {})
         service.tools.secret_threads.check_deadlines(
             session,
             room,
-            state,
             "kn_02",
             "kn_03",
             room.run_sheet_json,
         )
-        service.repo.update_state(session, room, state)
 
     view = service.get_session(room_id, profile_id=profile_id)
     assert view.secret_thread is None
     with db_session() as session:
-        room = session.get(Room, room_id)
-        thread = next(iter(room.state_json["secret_threads"].values()))
-        assert thread["status"] == "defaulted"
-        assert thread["resolution"]["choice"] == "隐瞒"
+        thread = session.scalar(select_secret_thread(room_id))
+        assert thread is not None
+        assert thread.status == "defaulted"
+        assert thread.resolution_json["choice"] == "隐瞒"
+
+
+def select_secret_thread(room_id: int):
+    return select(SecretThread).where(SecretThread.room_id == room_id)

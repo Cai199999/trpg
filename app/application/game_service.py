@@ -649,7 +649,13 @@ class GameService:
             )
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            self.tools.secret_threads.reply(session, room, member, thread_id, answer)
+            if settings.llm_provider != "mock" and settings.deepseek_api_key:
+                # 真实模型：后台线程处理，玩家私聊不必阻塞公开频道。
+                self.tools.secret_threads.enqueue_reply(thread_id, answer, session)
+            else:
+                self.tools.secret_threads.reply(
+                    session, room, member, thread_id, answer
+                )
             return self._build_view(session, room, profile_id=profile_id)
 
     def _trace_tool_call(

@@ -938,6 +938,7 @@ class DnD5eRuleSet:
                     "type": "object",
                     "properties": {
                         "reason": {"type": "string"},
+                        "public_summary": {"type": "string"},
                         "options": {
                             "type": "array",
                             "items": {"type": "string"},

@@ -26,6 +26,7 @@ from app.infrastructure.db.models import (
     RoomCharacter,
     RoomMember,
     Scene,
+    SecretThread,
     SessionArchive,
     User,
     utcnow,
@@ -219,6 +220,7 @@ class GameRepository:
         room_ids = [room.id for room in doomed]
         # 先删子表，再删房间，避免 SQLite 外键失败。
         session.execute(delete(Event).where(Event.room_id.in_(room_ids)))
+        session.execute(delete(SecretThread).where(SecretThread.room_id.in_(room_ids)))
         session.execute(
             delete(RoomCharacter).where(RoomCharacter.room_id.in_(room_ids))
         )
@@ -513,6 +515,33 @@ class GameRepository:
         ).all()
         return [self._event_dict(event) for event in events]
 
+    def list_resolved_secret_threads(
+        self, session: Session, room_id: int, profile_id: int | None
+    ) -> list[dict]:
+        if profile_id is None:
+            return []
+        threads = session.scalars(
+            select(SecretThread)
+            .where(
+                SecretThread.room_id == room_id,
+                SecretThread.profile_id == profile_id,
+                SecretThread.status.in_(("resolved", "defaulted")),
+            )
+            .order_by(SecretThread.id)
+        ).all()
+        return [
+            {
+                "thread_id": thread.public_id,
+                "status": thread.status,
+                "public_safe_summary": (thread.resolution_json or {}).get(
+                    "public_safe_summary", ""
+                ),
+                "effects": (thread.resolution_json or {}).get("effects", []),
+                "constraints": (thread.resolution_json or {}).get("constraints", []),
+            }
+            for thread in threads
+        ]
+
     def list_decisions(
         self, session: Session, room_id: int, limit: int = 5
     ) -> list[dict]:
@@ -632,24 +661,26 @@ class GameRepository:
             avatar=sheet.get("avatar"),
         )
         state = dict(room.state_json or {})
-        secret_threads = state.pop("secret_threads", {}) or {}
+        # 旧 state_json 里的线程仅做兼容清理，不再作为运行时来源。
+        state.pop("secret_threads", None)
         secret_thread = None
         if current_member_id is not None:
-            for thread in secret_threads.values():
-                if (
-                    isinstance(thread, dict)
-                    and int(thread.get("member_id") or 0) == int(current_member_id)
-                    and thread.get("status") in {"open", "chatting"}
-                ):
-                    secret_thread = {
-                        "id": thread.get("id"),
-                        "question": thread.get("reason"),
-                        "options": thread.get("options", []),
-                        "suggested": thread.get("suggested"),
-                        "status": thread.get("status"),
-                        "deadline_node_id": thread.get("deadline_node_id"),
-                    }
-                    break
+            thread = session.scalar(
+                select(SecretThread).where(
+                    SecretThread.room_id == room.id,
+                    SecretThread.member_id == current_member_id,
+                    SecretThread.status.in_(("open", "chatting")),
+                )
+            )
+            if thread is not None:
+                secret_thread = {
+                    "id": thread.public_id,
+                    "question": thread.reason,
+                    "options": list(thread.options_json or []),
+                    "suggested": thread.suggested,
+                    "status": thread.status,
+                    "deadline_node_id": thread.deadline_node_id,
+                }
         pending_question = state.pop("pending_question", None)
         if (
             isinstance(pending_question, dict)
