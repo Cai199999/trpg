@@ -35,8 +35,14 @@ def test_custom_v2_golden_flow() -> None:
     ]:
         view = service.act(room_id, action)
 
+    assert view.state["current_node_id"] == "kn_04"
+
+    view = service.act(room_id, "我下到海蚀洞查看")
+    assert view.state["current_node_id"] == "kn_05"
+
+    view = service.act(room_id, "我熄灭灯塔，放走下面的东西")
     assert view.ended is True
-    assert "点亮了灯塔" in (view.ending or "")
+    assert view.state["ending_id"] == "ending_break_lens"
 
     # 前端骰子动画依赖结构化 payload 中的点数与四态。
     dice_messages = [message for message in view.messages if message.kind == "dice"]

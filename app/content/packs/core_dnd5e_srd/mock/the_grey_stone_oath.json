@@ -2,25 +2,15 @@
   "stages": [
     {
       "id": "start",
-      "when": {
-        "mode": "start"
-      },
+      "when": { "mode": "start" },
       "narration": "石桥村的雨下了一整夜。村长玛拉在村口拦住你：矿坑停工三天了，矿工们说听见祭坛下面有人念他们的名字。她盯着你，等你回答。你下一步做什么？"
     },
     {
       "id": "elder",
       "when": {
         "keyword_groups": [
-          [
-            "村长",
-            "玛拉"
-          ],
-          [
-            "打听",
-            "询问",
-            "在哪",
-            "告诉我"
-          ]
+          ["村长", "玛拉"],
+          ["打听", "询问", "在哪", "告诉我"]
         ]
       },
       "narration": "玛拉压低声音：矿坑三天前就停了。灰石祭坛比村子还老，矿工哈罗德是最后一个下坑的人。你们最好赶在天黑前回来。"
@@ -29,134 +19,114 @@
       "id": "kn_01",
       "when": {
         "current_node_id": "kn_01",
-        "keywords": [
-          "盘问",
-          "说服",
-          "洞察",
-          "追问",
-          "村长"
-        ]
+        "keywords": ["盘问", "说服", "洞察", "追问", "村长"]
       },
       "narration": "你没有直接逼问，而是把话题引向矿工。玛拉沉默了一会儿，终于指向村后的旧矿坑：哈罗德最后下去的地方。",
       "tool_calls": [
-        {
-          "tool": "dnd_check",
-          "args": {
-            "kind": "skill",
-            "skill": "persuasion",
-            "dc": 12
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_01",
-            "outcome": "success"
-          }
-        }
+        { "tool": "dnd_check", "args": { "kind": "skill", "skill": "persuasion", "dc": 12 } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "pending" } }
       ],
       "narration_by_state": {
         "success": "你没有直接逼问，而是把话题引向矿工。玛拉沉默了一会儿，终于指向村后的旧矿坑：哈罗德最后下去的地方。",
-        "failure": "玛拉没有直接回答，但她的目光不自觉地飘向村后的矿坑。你顺着她的视线看过去，心里已经有了答案。",
-        "critical_success": "玛拉叹了口气，把矿坑的旧钥匙也交给了你：哈罗德最后下去的地方，就在祭坛下面。",
-        "critical_failure": "你话说得太急，玛拉反而闭紧了嘴。她转身要走，你只来得及看见她袖口沾着的灰石粉末。你决定自己去矿坑看看。"
+        "failure": "玛拉没有松口，但你注意到她一直在看村后的矿坑方向。",
+        "critical_success": "玛拉不仅说了矿坑的位置，还把胸前的灰石护符摘下来给你看。",
+        "critical_failure": "你的追问让玛拉起了戒心。她闭口不谈，只让村民盯着你。"
       }
     },
     {
       "id": "kn_02",
       "when": {
         "current_node_id": "kn_02",
-        "keywords": [
-          "矿坑",
-          "调查",
-          "痕迹",
-          "脚印",
-          "查看",
-          "入口"
-        ]
+        "keywords": ["矿坑", "调查", "痕迹", "脚印", "查看", "入口"]
       },
       "narration": "你在矿坑入口找到拖拽的痕迹，一直延伸进黑暗。坑道深处露出一扇刻着灰石纹路的门。",
       "tool_calls": [
-        {
-          "tool": "dnd_check",
-          "args": {
-            "kind": "skill",
-            "skill": "investigation",
-            "dc": 13
-          }
-        },
-        {
-          "tool": "move_token",
-          "args": {
-            "token_id": "player",
-            "to": "mine_entrance"
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_02",
-            "outcome": "success"
-          }
-        }
+        { "tool": "dnd_check", "args": { "kind": "skill", "skill": "investigation", "dc": 13 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "mine_entrance" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "pending" } }
       ],
       "narration_by_state": {
         "success": "你在矿坑入口找到拖拽的痕迹，一直延伸进黑暗。坑道深处露出一扇刻着灰石纹路的门。",
-        "failure": "你顺着拖拽的痕迹走进矿坑，但线索在岔路口断了。你只能凭直觉选了一条路，最后仍找到了那扇灰石门。",
-        "critical_success": "你不仅找到了拖拽痕迹，还发现墙上用血画着祭坛的方位。",
-        "critical_failure": "你在矿坑里绕了很久，脚印和拖痕混在一起。等你找到灰石门时，天已经黑了，门后传来低沉的念诵声。"
+        "failure": "矿坑里太黑，你花了很久才分辨出拖拽痕迹的方向。",
+        "critical_success": "你不仅找到了拖拽痕迹，还在碎石里发现了哈罗德的矿灯。",
+        "critical_failure": "你在塌方区绕了远路。等你找到那扇灰石门时，门缝里已经有光透出来。"
+      }
+    },
+    {
+      "id": "kn_02b",
+      "when": {
+        "current_node_id": "kn_02b",
+        "keywords": ["档案", "老屋", "祖辈", "传说", "酒馆", "记录", "查"]
+      },
+      "narration": "你在村中的旧档案里翻到一页：灰石誓约一旦完成，守誓者会带走最后一个名字。缺页处有被撕走的痕迹。",
+      "tool_calls": [
+        { "tool": "dnd_check", "args": { "kind": "skill", "skill": "history", "dc": 13 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "village" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02b", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你在村中的旧档案里翻到一页：灰石誓约一旦完成，守誓者会带走最后一个名字。缺页处有被撕走的痕迹。",
+        "failure": "档案受潮严重，你只读到半句：名字必须由活人亲口交出。",
+        "critical_success": "你找到了被撕走的那一页：誓约可以被打断，但打断的人必须承担代价。",
+        "critical_failure": "你翻到一半，玛拉推门进来。她看着你手里的档案，脸色很难看。"
       }
     },
     {
       "id": "kn_03",
       "when": {
         "current_node_id": "kn_03",
-        "keywords": [
-          "祭坛",
-          "灰石",
-          "战斗",
-          "攻击",
-          "守誓者",
-          "冲"
-        ]
+        "keywords": ["祭坛", "灰石", "战斗", "攻击", "守誓者", "冲"]
       },
       "narration": "灰石祭坛下站着一具披着矿工外衣的骨架。它抬起手，灰石纹路顺着石壁亮起。你必须在誓约完成前打断它。",
       "tool_calls": [
-        {
-          "tool": "dnd_attack",
-          "args": {
-            "kind": "attack",
-            "attack": "shortsword",
-            "ac": 13
-          }
-        },
-        {
-          "tool": "dnd_damage",
-          "args": {
-            "field": "hp",
-            "delta": -3
-          }
-        },
-        {
-          "tool": "move_token",
-          "args": {
-            "token_id": "player",
-            "to": "altar"
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_03",
-            "outcome": "success"
-          }
-        }
+        { "tool": "dnd_attack", "args": { "kind": "attack", "attack": "shortsword", "ac": 13 } },
+        { "tool": "dnd_damage", "args": { "field": "hp", "delta": -3 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "altar" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "pending" } }
       ],
       "narration_by_state": {
         "success": "灰石祭坛下站着一具披着矿工外衣的骨架。它抬起手，灰石纹路顺着石壁亮起。你必须在誓约完成前打断它。",
-        "failure": "你的短剑擦着骨架的肩甲滑开，没能造成致命伤。但骨架被撞离祭坛，灰石纹路暗了一瞬。你抓住机会冲上去，打断了誓约。",
-        "critical_success": "你一剑劈开骨架的胸甲，灰石纹路应声碎裂。誓约在它倒下前就断了。",
-        "critical_failure": "你的攻击落空，骨架反手把你掀翻在地。你咳着血爬起来，用肩膀撞向灰石祭坛。纹路碎了，但你的肋骨也断了一根。"
+        "failure": "你的攻击落了空，骨架的反击擦过你的肩。誓约的念诵声更快了。",
+        "critical_success": "你一击打断了骨架的抬手。灰石纹路暗下去，但祭坛深处仍有低语。",
+        "critical_failure": "你被骨架逼退半步。等它停手时，誓约已经念到最后一条。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "when": {
+        "current_node_id": "kn_04",
+        "keywords": ["低语", "誓词", "打断", "祭坛", "守誓者", "深处", "查看"]
+      },
+      "narration": "你靠近祭坛深处。低语在重复一份古老的誓约，最后一条是：名字必须由活人亲口交出。",
+      "tool_calls": [
+        { "tool": "dnd_check", "args": { "kind": "skill", "skill": "arcana", "dc": 13 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "shrine" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_04", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你靠近祭坛深处。低语在重复一份古老的誓约，最后一条是：名字必须由活人亲口交出。",
+        "failure": "低语混在回声里，你只听清了半句。守誓者的影子在石壁上动了一下。",
+        "critical_success": "你听懂了誓约的全部条款：它需要继承人，而不是祭品。",
+        "critical_failure": "你听完了整份誓约。低语停下来，像是在等你回答。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "when": {
+        "current_node_id": "kn_05",
+        "keywords": ["毁", "拒绝", "立下", "承诺", "离开", "逃", "最后", "誓约", "祭坛"]
+      },
+      "narration": "你站在灰石祭坛前。祭坛、守誓者和哈罗德的名字只能保住一个。你必须做出选择。",
+      "tool_calls": [
+        { "tool": "dnd_check", "args": { "kind": "skill", "skill": "athletics", "dc": 13 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "altar" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_05", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你的手很稳。祭坛的灰石纹路在你面前亮起，又慢慢暗下去。",
+        "failure": "你的手在抖，但已经没有时间再试一次。你只能把选择做完。",
+        "critical_success": "你比任何时候都清楚誓约的结构。灰石在你面前裂开一道细缝。",
+        "critical_failure": "你失手了。灰石纹路重新亮起，低语声变得完整。"
       }
     }
   ],

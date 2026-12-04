@@ -18,7 +18,13 @@ def test_context_has_world_state_and_recent_messages() -> None:
         context = ContextService(repo).build(db, room, "action", "继续")
 
     assert context["world"]["current_node"]["id"] == "kn_02"
-    assert context["world"]["unresolved_node_ids"] == ["kn_02", "kn_03"]
+    assert context["world"]["unresolved_node_ids"] == [
+        "kn_02",
+        "kn_02b",
+        "kn_03",
+        "kn_04",
+        "kn_05",
+    ]
     assert context["world"]["discovered_clues"][0]["id"] == "clue_01"
     assert context["state"]["resolved_nodes"] == ["kn_01"]
     assert context["context_meta"]["included_messages"] <= 12

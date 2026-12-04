@@ -47,8 +47,8 @@ def test_eval_harness_runs_all_mock_scenarios() -> None:
         assert room["completed"] is True
         assert room["checks"] >= 1
         assert room["llm_errors"] == 0
-        # 三个场景都应按 3 个关键节点推进，不因 LLM 提前结算而跳关。
-        assert room["turns"] == 4
+        # 三个场景都应按 5 个实际节点推进，不因 LLM 提前结算而跳关。
+        assert room["turns"] == 6
 
     markdown = report_markdown(report)
     assert "真实 E2E 评测报告" in markdown
@@ -65,7 +65,7 @@ def test_eval_ignores_premature_node_resolution() -> None:
     room = report["scenarios"][0]["rooms"][0]
 
     assert room["completed"] is True
-    assert room["turns"] == 4
+    assert room["turns"] == 6
     assert room["tool_failures"] == 0
 
 

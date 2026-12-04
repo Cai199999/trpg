@@ -42,13 +42,29 @@ def test_golden_flow(client: TestClient) -> None:
     assert session["state"]["current_node_id"] == "kn_03"
     assert "clue_02" in session["state"]["clues"]
 
-    # 关键节点 3：控制台，触发结局
+    # 关键节点 3：控制台，光柱照出崖壁下的洞口
     session = client.post(
         f"/api/v1/sessions/{session_id}/actions",
         json={"text": "我点亮灯塔控制台"},
     ).json()
+    assert session["state"]["current_node_id"] == "kn_04"
+
+    # 关键节点 4：海蚀洞
+    session = client.post(
+        f"/api/v1/sessions/{session_id}/actions",
+        json={"text": "我下到海蚀洞查看"},
+    ).json()
+    assert session["state"]["current_node_id"] == "kn_05"
+    assert "clue_04" in session["state"]["clues"]
+
+    # 关键节点 5：最后的抉择，按玩家选择进入熄灭结局
+    session = client.post(
+        f"/api/v1/sessions/{session_id}/actions",
+        json={"text": "我熄灭灯塔，放走下面的东西"},
+    ).json()
     assert session["ended"] is True
-    assert "点亮了灯塔" in (session["ending"] or "")
+    assert session["state"]["ending_id"] == "ending_break_lens"
+    assert "熄灭" in (session["ending"] or "")
 
     # 玩家可见消息不暴露节点 ID
     assert all("kn_" not in text for text in _texts(session))

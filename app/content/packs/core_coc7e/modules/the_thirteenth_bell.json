@@ -12,12 +12,12 @@
     "character_schema_version": "1.0"
   },
   "duration": {
-    "target_min": 30,
-    "hard_max_min": 45,
+    "target_min": 45,
+    "hard_max_min": 60,
     "acts": [
       { "id": "act1", "budget_min": 8 },
-      { "id": "act2", "budget_min": 12 },
-      { "id": "act3", "budget_min": 10 }
+      { "id": "act2", "budget_min": 18 },
+      { "id": "act3", "budget_min": 14 }
     ]
   },
   "players": { "min": 1, "recommended": 1, "max": 4 },
@@ -68,8 +68,19 @@
           "kind": "clue",
           "bridge": "抓痕指向钟楼内部",
           "condition": "kn_01_resolved"
+        },
+        {
+          "to": "kn_02b",
+          "kind": "clue",
+          "bridge": "铁链和墓室的门把你引向地下",
+          "condition": "kn_01_resolved",
+          "keywords": ["墓室", "地下", "守夜人", "铁链", "锁", "地窖"]
         }
       ],
+      "flags_by_outcome": {
+        "success": ["saw_scratches"],
+        "critical_success": ["saw_scratches", "knows_inside"]
+      },
       "guidance": {
         "story": "门上有从里面抓出来的痕迹。",
         "standard": "需要侦查或查阅旧档案。",
@@ -96,6 +107,10 @@
           "condition": "kn_02_resolved"
         }
       ],
+      "flags_by_outcome": {
+        "success": ["saw_shadow"],
+        "failure": ["saw_shadow", "shaken"]
+      },
       "guidance": {
         "story": "钟室里有个背对你的影子。",
         "standard": "看清它需要冷静与观察。",
@@ -103,9 +118,40 @@
       }
     },
     {
+      "id": "kn_02b",
+      "title": "地下墓室",
+      "scene_id": "crypt",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "library_use", "gte": 45 },
+            { "skill": "spot_hidden", "gte": 50 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "墓室墙上的名单指向钟室",
+          "condition": "kn_02b_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["read_names"],
+        "critical_success": ["read_names", "knows_victims"]
+      },
+      "guidance": {
+        "story": "铁链另一头连着墓室，墙上有密密麻麻的名字。",
+        "standard": "需要查阅或观察。",
+        "hardcore": "名单上最后的名字是你认识的人。"
+      }
+    },
+    {
       "id": "kn_03",
       "title": "第十三声",
       "scene_id": "bell_room",
+      "combat": true,
       "recommended_capabilities": [
         {
           "any_of": [
@@ -114,11 +160,75 @@
           ]
         }
       ],
-      "links": [],
+      "links": [
+        {
+          "to": "kn_04",
+          "kind": "clue",
+          "bridge": "钟腔卡住的声音指向钟腹深处",
+          "condition": "kn_03_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["cut_rope"],
+        "failure": ["cut_rope", "bell_echo"]
+      },
       "guidance": {
         "story": "钟绳就在眼前，第十三声即将响起。",
         "standard": "割断钟绳或直面影子。",
         "hardcore": "失败会让钟声带走你的名字。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "title": "钟腹里的名字",
+      "scene_id": "belfry",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "occult", "gte": 40 },
+            { "skill": "spot_hidden", "gte": 50 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_05",
+          "kind": "clue",
+          "bridge": "钟腹内壁刻着最后一场仪式的步骤",
+          "condition": "kn_04_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["saw_ritual"],
+        "critical_success": ["saw_ritual", "knows_ritual"]
+      },
+      "guidance": {
+        "story": "钟腹内壁刻满了名字，最新一个还没刻完。",
+        "standard": "需要神秘学或侦查。",
+        "hardcore": "念出完整的名字会唤醒钟声。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "title": "最后的钟声",
+      "scene_id": "bell_room",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "occult", "gte": 40 },
+            { "skill": "fighting_brawl", "gte": 45 }
+          ]
+        }
+      ],
+      "links": [],
+      "flags_by_outcome": {
+        "success": ["made_choice"],
+        "failure": ["made_choice", "paid_price"]
+      },
+      "guidance": {
+        "story": "钟绳、钟锤和钟腹里的名字只能处理一个。",
+        "standard": "让钟沉默、回应钟声，还是离开盐沼镇。",
+        "hardcore": "最后一次失败会让你成为名单上的下一个名字。"
       }
     }
   ],
@@ -134,23 +244,57 @@
       "node_id": "kn_02"
     },
     {
+      "id": "clue_02b",
+      "text": "地下墓室的墙上有一份名单，最后一个名字被人刮掉了。",
+      "node_id": "kn_02b"
+    },
+    {
       "id": "clue_03",
       "text": "钟绳末端缠着一缕灰白的头发。",
       "node_id": "kn_03"
+    },
+    {
+      "id": "clue_04",
+      "text": "钟腹内壁刻着仪式的最后一步：把名字还给钟。",
+      "node_id": "kn_04"
+    },
+    {
+      "id": "clue_05",
+      "text": "钟锤上刻着守夜人的名字，墨迹还很新。",
+      "node_id": "kn_05"
     }
   ],
   "endings": [
     {
       "id": "ending_silence",
-      "condition": "kn_03_resolved",
+      "keywords": ["割", "销毁", "烧", "毁", "沉默", "阻止", "砸"],
       "summary": "你割断钟绳，第十三声没有响起。",
       "epilogue": "天亮时，镇上的人都说昨晚只听见了十二声。"
     },
     {
       "id": "ending_bell",
-      "condition": "kn_03_failed",
+      "keywords": ["敲", "听", "回应", "献", "名字", "加入"],
+      "summary": "你回应了钟声，第十三声终于完整地响起。",
+      "epilogue": "第二天，名单上多了一个新的名字。"
+    },
+    {
+      "id": "ending_escape",
+      "keywords": ["逃", "离开", "撤", "放弃", "上船"],
+      "summary": "你离开了盐沼镇，把钟声留在身后。",
+      "epilogue": "很多年后，你仍会在没有月亮的夜里数到十三。"
+    },
+    {
+      "id": "ending_forgotten",
+      "condition": "outcome:failure",
       "summary": "钟声响起，你听见自己的名字。",
       "epilogue": "第二天，没有人记得你来过盐沼镇。"
+    },
+    {
+      "id": "ending_cost",
+      "condition": "outcome:success",
+      "default": true,
+      "summary": "你让钟暂时沉默了，但仪式并没有真正结束。",
+      "epilogue": "守夜人看着你，像是早就知道你会回来。"
     }
   ],
   "scene": {
@@ -161,7 +305,8 @@
       { "id": "square", "name": "钟楼广场", "kind": "town", "visible": true },
       { "id": "tower_stairs", "name": "钟楼楼梯", "kind": "event", "visible": false },
       { "id": "bell_room", "name": "钟室", "kind": "event", "visible": false },
-      { "id": "crypt", "name": "地下墓室", "kind": "event", "visible": false }
+      { "id": "crypt", "name": "地下墓室", "kind": "event", "visible": false },
+      { "id": "belfry", "name": "钟腹", "kind": "event", "visible": false }
     ],
     "tokens": [
       { "id": "player", "name": "你", "position": "square", "visible": true },

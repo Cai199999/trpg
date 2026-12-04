@@ -12,12 +12,12 @@
     "character_schema_version": "0.1"
   },
   "duration": {
-    "target_min": 30,
-    "hard_max_min": 45,
+    "target_min": 45,
+    "hard_max_min": 60,
     "acts": [
-      { "id": "act1", "budget_min": 5 },
-      { "id": "act2", "budget_min": 15 },
-      { "id": "act3", "budget_min": 10 }
+      { "id": "act1", "budget_min": 8 },
+      { "id": "act2", "budget_min": 18 },
+      { "id": "act3", "budget_min": 14 }
     ]
   },
   "players": { "min": 1, "recommended": 1, "max": 4 },
@@ -57,8 +57,19 @@
           "kind": "clue",
           "bridge": "铁门后找到守塔人的日志",
           "condition": "kn_01_resolved"
+        },
+        {
+          "to": "kn_02b",
+          "kind": "social",
+          "bridge": "你绕到后门，循着湿脚印去找守塔人",
+          "condition": "kn_01_resolved",
+          "keywords": ["后门", "脚印", "绕", "楼梯", "守塔人", "追踪"]
         }
       ],
+      "flags_by_outcome": {
+        "success": ["opened_basement"],
+        "critical_success": ["opened_basement", "silent_entry"]
+      },
       "guidance": {
         "story": "仓库里有撬棍，或者用力量硬推。",
         "standard": "铁门锈死了，需要力量或工具。",
@@ -85,10 +96,44 @@
           "condition": "kn_02_resolved"
         }
       ],
+      "flags_by_outcome": {
+        "success": ["read_log"],
+        "critical_success": ["read_log", "knows_order"]
+      },
       "guidance": {
         "story": "日志被水泡过，但关键页还能读。",
         "standard": "需要调查或智力才能读懂。",
         "hardcore": "读错一页就会错过真相。"
+      }
+    },
+    {
+      "id": "kn_02b",
+      "title": "守塔人的踪迹",
+      "scene_id": "stairs",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "investigation", "gte": 50 },
+            { "skill": "spot_hidden", "gte": 45 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "湿脚印一路通向灯塔顶层",
+          "condition": "kn_02b_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["tracked_keeper"],
+        "critical_success": ["tracked_keeper", "knows_keeper"]
+      },
+      "guidance": {
+        "story": "后门的湿脚印不是人的形状。",
+        "standard": "需要侦查或调查。",
+        "hardcore": "跟得太紧会被它发现。"
       }
     },
     {
@@ -103,11 +148,75 @@
           ]
         }
       ],
-      "links": [],
+      "links": [
+        {
+          "to": "kn_04",
+          "kind": "clue",
+          "bridge": "光柱照出了崖壁下的洞口",
+          "condition": "kn_03_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["relit_lamp"],
+        "failure": ["relit_lamp", "lamp_unstable"]
+      },
       "guidance": {
         "story": "控制台上有三个开关，日志里写了顺序。",
         "standard": "需要神秘学或智力。",
         "hardcore": "拨错顺序会让灯塔彻底熄灭。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "title": "海蚀洞的回声",
+      "scene_id": "cave",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "occult", "gte": 45 },
+            { "skill": "investigation", "gte": 50 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_05",
+          "kind": "clue",
+          "bridge": "洞底的石阶通向灯塔地基",
+          "condition": "kn_04_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["saw_source"],
+        "critical_success": ["saw_source", "understood_source"]
+      },
+      "guidance": {
+        "story": "洞里的敲击声和灯塔熄灭的节奏完全一致。",
+        "standard": "需要神秘学或调查，最好别一个人下去。",
+        "hardcore": "在洞里停留越久，越难分清回声与自己的念头。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "title": "最后的灯",
+      "scene_id": "top",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "occult", "gte": 40 },
+            { "skill": "athletics", "gte": 45 }
+          ]
+        }
+      ],
+      "links": [],
+      "flags_by_outcome": {
+        "success": ["made_choice"],
+        "failure": ["made_choice", "paid_price"]
+      },
+      "guidance": {
+        "story": "灯芯、总闸和崖下的洞口只能选一个。",
+        "standard": "点亮、熄灭或离开，都会决定结局。",
+        "hardcore": "最后一次检定失败会留下无法挽回的代价。"
       }
     }
   ],
@@ -123,17 +232,57 @@
       "node_id": "kn_02"
     },
     {
+      "id": "clue_02b",
+      "text": "湿脚印从后门一直延伸到控制台，脚趾比常人长。",
+      "node_id": "kn_02b"
+    },
+    {
       "id": "clue_03",
       "text": "控制台的三个开关顺序是：红、白、黑。",
       "node_id": "kn_03"
+    },
+    {
+      "id": "clue_04",
+      "text": "海蚀洞的石壁上有和铁门内侧一样的抓痕。",
+      "node_id": "kn_04"
+    },
+    {
+      "id": "clue_05",
+      "text": "灯塔地基下面压着一块刻满名字的石板，最新一个是守塔人的。",
+      "node_id": "kn_05"
     }
   ],
   "endings": [
     {
+      "id": "ending_break_lens",
+      "keywords": ["熄灭", "打碎", "放走", "毁", "关闭", "砸"],
+      "summary": "你熄灭了灯塔，放走了被压在下面的东西。",
+      "epilogue": "天亮时海面异常平静。守塔人回来了，但他的眼睛一直看着海底。"
+    },
+    {
+      "id": "ending_escape",
+      "keywords": ["逃", "离开", "撤退", "上船", "放弃"],
+      "summary": "你选择离开灯塔，把灯留在了黑暗里。",
+      "epilogue": "船开出很远后，你仍看见那束光每隔十三分钟亮一次。"
+    },
+    {
       "id": "ending_keep_light",
-      "condition": "kn_03_resolved",
+      "condition": { "all": ["outcome:success", "clues>=4"] },
       "summary": "你按日志的顺序点亮了灯塔，海底的敲击声停了。",
       "epilogue": "天亮时，守塔人还是没有回来。"
+    },
+    {
+      "id": "ending_drowned",
+      "condition": "outcome:failure",
+      "summary": "灯塔在你手里彻底熄灭，海水从地基下漫了上来。",
+      "epilogue": "第二天，岛上的灯塔没有再亮过。"
+    },
+    {
+      "id": "ending_cost",
+      "condition": "outcome:success",
+      "default": true,
+      "summary": "你勉强让灯塔重新亮起，但下面的东西只是暂时安静。",
+      "epilogue": "你知道下一个守塔人还会听见敲击声。"
     }
   ],
   "scene": {
@@ -143,7 +292,8 @@
       { "id": "entrance", "name": "一层入口", "kind": "town", "visible": true },
       { "id": "stairs", "name": "楼梯", "kind": "town", "visible": true },
       { "id": "basement", "name": "地下室", "kind": "event", "visible": false },
-      { "id": "top", "name": "灯塔顶层", "kind": "event", "visible": false }
+      { "id": "top", "name": "灯塔顶层", "kind": "event", "visible": false },
+      { "id": "cave", "name": "海蚀洞", "kind": "event", "visible": false }
     ],
     "tokens": [
       { "id": "player", "name": "你", "position": "entrance", "visible": true },

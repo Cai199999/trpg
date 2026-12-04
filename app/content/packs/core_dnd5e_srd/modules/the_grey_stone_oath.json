@@ -3,7 +3,7 @@
   "id": "the_grey_stone_oath",
   "title": "灰石誓约",
   "genre": "fantasy",
-  "tone": "低沉、克制",
+  "tone": "冷峻、史诗",
   "content_rating": "teen",
   "difficulty": "standard",
   "ruleset": {
@@ -12,54 +12,41 @@
     "character_schema_version": "1.0"
   },
   "duration": {
-    "target_min": 30,
-    "hard_max_min": 45,
+    "target_min": 45,
+    "hard_max_min": 60,
     "acts": [
-      {
-        "id": "act1",
-        "budget_min": 8
-      },
-      {
-        "id": "act2",
-        "budget_min": 10
-      },
-      {
-        "id": "act3",
-        "budget_min": 12
-      }
+      { "id": "act1", "budget_min": 8 },
+      { "id": "act2", "budget_min": 18 },
+      { "id": "act3", "budget_min": 14 }
     ]
   },
-  "players": {
-    "min": 1,
-    "recommended": 1,
-    "max": 4
-  },
-  "premise": "石桥村的矿坑停工三天了。村长说矿工们听见灰石祭坛下面有人在念他们的名字。",
+  "players": { "min": 1, "recommended": 1, "max": 4 },
+  "premise": "石桥村的矿坑停工三天，矿工们说听见祭坛下面有人念他们的名字。村长请你赶在天黑前查明真相。",
   "opening": "石桥村的雨下了一整夜。村长玛拉在村口拦住你：矿坑停工三天了，矿工们说听见祭坛下面有人念他们的名字。她盯着你，等你回答。你下一步做什么？",
   "npcs": [
     {
-      "id": "elder_mara",
+      "id": "marla",
       "name": "村长玛拉",
       "role": "石桥村村长",
       "knowledge": [
         "矿坑三天前停工",
-        "灰石祭坛是村子最早的石造建筑",
-        "矿工哈罗德最后一个下坑"
+        "矿工哈罗德是最后一个下坑的人",
+        "灰石祭坛比村子还老"
       ],
-      "secret": "她的家族负责看守祭坛下的封印",
+      "secret": "她的家族世代看守祭坛下的封印",
       "reply": "玛拉压低声音：矿坑三天前就停了。灰石祭坛比村子还老，矿工哈罗德是最后一个下坑的人。你们最好赶在天黑前回来。"
     },
     {
-      "id": "miner_harold",
+      "id": "harold",
       "name": "矿工哈罗德",
-      "role": "最后下坑的矿工",
+      "role": "失踪的矿工",
       "knowledge": [
         "坑道深处有一扇刻着灰石纹路的门",
-        "他听见有人在门后念名字",
-        "祭坛的台阶上有新鲜的血"
+        "他听见有人在门后念他的名字",
+        "祭坛的石头会在夜里发热"
       ],
-      "secret": "他拿走了一块灰石，正在被誓约追索",
-      "reply": "哈罗德的手一直在抖：坑道深处有扇刻着灰石纹路的门。我听见门后有人念我的名字。台阶上有血，不是我的。"
+      "secret": "他已经把一半名字交给了守誓者",
+      "reply": "哈罗德缩在矿灯下：那扇门后面有人在念名字。我听见了我的，念到一半停了。别让它念完。"
     }
   ],
   "key_nodes": [
@@ -70,14 +57,8 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            {
-              "skill": "persuasion",
-              "gte": 12
-            },
-            {
-              "skill": "insight",
-              "gte": 12
-            }
+            { "skill": "persuasion", "gte": 12 },
+            { "skill": "insight", "gte": 12 }
           ]
         }
       ],
@@ -85,14 +66,25 @@
         {
           "to": "kn_02",
           "kind": "clue",
-          "bridge": "村长指向旧矿坑",
+          "bridge": "玛拉指向村后的旧矿坑",
           "condition": "kn_01_resolved"
+        },
+        {
+          "to": "kn_02b",
+          "kind": "clue",
+          "bridge": "你决定先去查村里的旧档案",
+          "condition": "kn_01_resolved",
+          "keywords": ["档案", "老屋", "祖辈", "传说", "酒馆", "记录"]
         }
       ],
+      "flags_by_outcome": {
+        "success": ["marla_trusts"],
+        "critical_success": ["marla_trusts", "knows_family_seal"]
+      },
       "guidance": {
-        "story": "村长知道得比她说的多。",
-        "standard": "说服或洞察她，问出矿坑的位置。",
-        "hardcore": "逼得太紧会让村民闭口。"
+        "story": "玛拉知道矿坑的位置，但她在隐瞒什么。",
+        "standard": "需要说服或洞察。",
+        "hardcore": "逼得太紧会让她闭嘴。"
       }
     },
     {
@@ -102,14 +94,8 @@
       "recommended_capabilities": [
         {
           "any_of": [
-            {
-              "skill": "investigation",
-              "gte": 13
-            },
-            {
-              "skill": "perception",
-              "gte": 13
-            }
+            { "skill": "investigation", "gte": 13 },
+            { "skill": "perception", "gte": 13 }
           ]
         }
       ],
@@ -117,102 +103,210 @@
         {
           "to": "kn_03",
           "kind": "clue",
-          "bridge": "矿坑深处通向灰石祭坛",
+          "bridge": "拖拽痕迹通向灰石祭坛",
           "condition": "kn_02_resolved"
         }
       ],
+      "flags_by_outcome": {
+        "success": ["found_tracks"],
+        "critical_success": ["found_tracks", "found_harold_gear"]
+      },
       "guidance": {
-        "story": "矿坑入口有拖拽的痕迹。",
-        "standard": "调查痕迹或察觉异常。",
-        "hardcore": "停留太久会引来守誓者。"
+        "story": "矿坑入口有拖拽的痕迹，一直延伸进黑暗。",
+        "standard": "需要调查或察觉。",
+        "hardcore": "跟错痕迹会走进塌方区。"
+      }
+    },
+    {
+      "id": "kn_02b",
+      "title": "灰石档案",
+      "scene_id": "village",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "history", "gte": 13 },
+            { "skill": "investigation", "gte": 13 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "档案记载祭坛下封着一个守誓者",
+          "condition": "kn_02b_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["read_archive"],
+        "critical_success": ["read_archive", "knows_oath"]
+      },
+      "guidance": {
+        "story": "村里的旧档案记着灰石誓约的来历。",
+        "standard": "需要历史或调查。",
+        "hardcore": "档案缺页，关键部分被人撕走了。"
       }
     },
     {
       "id": "kn_03",
       "title": "灰石祭坛",
       "scene_id": "altar",
+      "combat": true,
       "recommended_capabilities": [
         {
           "any_of": [
-            {
-              "skill": "athletics",
-              "gte": 13
-            },
-            {
-              "skill": "arcana",
-              "gte": 13
-            }
+            { "skill": "athletics", "gte": 13 },
+            { "skill": "arcana", "gte": 13 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_04",
+          "kind": "clue",
+          "bridge": "被打断的誓词还在祭坛下回响",
+          "condition": "kn_03_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["broke_ritual"],
+        "failure": ["broke_ritual", "oath_echo"]
+      },
+      "guidance": {
+        "story": "灰石祭坛下站着一具披着矿工外衣的骨架。",
+        "standard": "必须在誓约完成前打断它。",
+        "hardcore": "拖得越久，守誓者越完整。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "title": "守誓者的低语",
+      "scene_id": "shrine",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "arcana", "gte": 13 },
+            { "skill": "insight", "gte": 12 }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_05",
+          "kind": "clue",
+          "bridge": "低语说出了誓约的最后一条",
+          "condition": "kn_04_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": ["understood_oath"],
+        "critical_success": ["understood_oath", "heard_true_name"]
+      },
+      "guidance": {
+        "story": "祭坛下的低语在重复一份古老的誓约。",
+        "standard": "需要奥术或洞察。",
+        "hardcore": "听完整份誓约会被它认作继承人。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "title": "誓约的抉择",
+      "scene_id": "altar",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            { "skill": "athletics", "gte": 13 },
+            { "skill": "persuasion", "gte": 13 }
           ]
         }
       ],
       "links": [],
+      "flags_by_outcome": {
+        "success": ["made_choice"],
+        "failure": ["made_choice", "paid_price"]
+      },
       "guidance": {
-        "story": "祭坛下有什么东西在呼吸。",
-        "standard": "击败守誓者，打断誓约。",
-        "hardcore": "失败会被誓约记住名字。"
+        "story": "灰石祭坛、守誓者和哈罗德的名字只能保住一个。",
+        "standard": "毁掉祭坛、续下誓约，还是离开石桥村。",
+        "hardcore": "最后一次失败会让守誓者完成契约。"
       }
     }
   ],
   "clues": [
     {
       "id": "clue_01",
-      "text": "村长提到矿工哈罗德是最后一个下坑的人。",
+      "text": "玛拉提到矿坑时，手指一直按着胸前的灰石护符。",
       "node_id": "kn_01"
     },
     {
       "id": "clue_02",
-      "text": "坑道深处有一扇刻着灰石纹路的门。",
+      "text": "矿坑入口的拖拽痕迹属于一个成年男人，方向朝着祭坛。",
       "node_id": "kn_02"
     },
     {
+      "id": "clue_02b",
+      "text": "旧档案写着：灰石誓约一旦完成，守誓者会带走最后一个名字。",
+      "node_id": "kn_02b"
+    },
+    {
       "id": "clue_03",
-      "text": "祭坛台阶上有新鲜的血，灰石纹路在缓慢发光。",
+      "text": "骨架的矿工外衣内侧绣着哈罗德的名字。",
       "node_id": "kn_03"
+    },
+    {
+      "id": "clue_04",
+      "text": "低语说出的最后一条誓约是：名字必须由活人亲口交出。",
+      "node_id": "kn_04"
+    },
+    {
+      "id": "clue_05",
+      "text": "祭坛裂缝里卡着半块灰石护符，和玛拉戴的那块正好拼上。",
+      "node_id": "kn_05"
     }
   ],
   "endings": [
     {
       "id": "ending_oath_broken",
-      "condition": "kn_03_resolved",
-      "summary": "你打断灰石誓约，矿坑里的低语停了。",
-      "epilogue": "天亮时，哈罗德把灰石放回了祭坛。"
+      "keywords": ["毁", "打断", "拒绝", "打碎", "烧", "摧毁", "砸"],
+      "summary": "你毁掉灰石祭坛，拒绝让誓约完成。",
+      "epilogue": "矿坑里的低语停了。玛拉看着碎裂的护符，很久没有说话。"
     },
     {
       "id": "ending_oath_kept",
-      "condition": "kn_03_failed",
-      "summary": "誓约记住了你的名字。",
-      "epilogue": "石桥村再也没有人见过你。"
+      "keywords": ["立下", "承诺", "接受", "续誓", "守护", "代替"],
+      "summary": "你接下灰石誓约，成为新的守誓者。",
+      "epilogue": "矿工们得救了，但从此以后，村里人开始用另一个名字称呼你。"
+    },
+    {
+      "id": "ending_flee",
+      "keywords": ["离开", "逃", "撤退", "放弃", "回城"],
+      "summary": "你离开石桥村，把未完成的誓约留在祭坛下。",
+      "epilogue": "你走出很远后，仍听见有人在念你的名字。"
+    },
+    {
+      "id": "ending_death",
+      "condition": "outcome:failure",
+      "summary": "守誓者完成了契约，灰石祭坛重新安静下来。",
+      "epilogue": "第二天，石桥村的名单上少了一个人。"
+    },
+    {
+      "id": "ending_cost",
+      "condition": "outcome:success",
+      "default": true,
+      "summary": "你暂时压住了守誓者，但灰石誓约并没有真正解除。",
+      "epilogue": "玛拉说，下一个满月之前，你最好别再回村。"
     }
   ],
   "scene": {
     "id": "stonebridge",
     "name": "石桥村",
     "map_mode": "grid",
+    "grid": { "width": 12, "height": 9, "cell_ft": 5 },
     "zones": [
-      {
-        "id": "village",
-        "name": "村口",
-        "kind": "town",
-        "visible": true
-      },
-      {
-        "id": "mine_entrance",
-        "name": "旧矿坑",
-        "kind": "event",
-        "visible": false
-      },
-      {
-        "id": "altar",
-        "name": "灰石祭坛",
-        "kind": "event",
-        "visible": false
-      },
-      {
-        "id": "shrine",
-        "name": "封印石室",
-        "kind": "event",
-        "visible": false
-      }
+      { "id": "village", "name": "村口", "kind": "town", "visible": true },
+      { "id": "mine_entrance", "name": "旧矿坑", "kind": "event", "visible": false },
+      { "id": "altar", "name": "灰石祭坛", "kind": "event", "visible": false },
+      { "id": "shrine", "name": "封印石室", "kind": "event", "visible": false }
     ],
     "tokens": [
       {
@@ -231,11 +325,6 @@
         "x": 4,
         "y": 6
       }
-    ],
-    "grid": {
-      "width": 12,
-      "height": 9,
-      "cell_ft": 5
-    }
+    ]
   }
 }

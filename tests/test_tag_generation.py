@@ -59,7 +59,9 @@ def test_generator_builds_valid_tagged_run_sheet() -> None:
     assert "追查钟楼失踪案" in generated["premise"]
     assert "·" not in generated["title"]
     assert generated["title"] not in {"都市怪谈·调查", "悬疑·调查"}
-    assert len(generated["key_nodes"]) == 3
+    assert len(generated["key_nodes"]) == 6
+    assert any(node.get("links") for node in generated["key_nodes"])
+    assert len(generated["endings"]) >= 4
     assert generated["mock_script"]["stages"]
     assert generated["tags"] == ["urban_legend", "investigation", "dark"]
     assert CustomD100V1().validate_run_sheet(generated).ok
@@ -125,11 +127,18 @@ def test_create_generated_room_with_settings_and_play(
         ]
 
     client.post(f"/api/v1/rooms/{room_id}/start")
-    for action in ["我调查现场", "我继续追查", "我面对真相"]:
+    for action in [
+        "我调查现场",
+        "我继续追查",
+        "我深入调查",
+        "我继续追查",
+        "我面对真相",
+    ]:
         view = client.post(
             f"/api/v1/rooms/{room_id}/actions", json={"text": action}
         ).json()
     assert view["ended"] is True
+    assert view["ending"]
 
 
 def test_private_room_is_hidden_from_other_profiles(

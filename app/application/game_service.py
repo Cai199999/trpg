@@ -308,6 +308,7 @@ class GameService:
                 ruleset,
                 pack,
                 actor_character,
+                action=text,
             )
             deferred_resolves: list[dict] = []
             for call in plan.tool_calls:
@@ -408,6 +409,7 @@ class GameService:
                 actor_character,
                 tool_results,
                 check_state,
+                action=text,
             )
             # 节点是否有推进决定“卡关计时”是否归零。
             self._track_progress(session, room, previous_node_id)
@@ -862,6 +864,7 @@ class GameService:
         room_character,
         tool_results: list[dict],
         check_state: str | None,
+        action: str = "",
     ) -> dict | None:
         """确定性节点兜底：避免真实 LLM 漏调 resolve_node 卡住剧情。
 
@@ -901,6 +904,7 @@ class GameService:
             run_sheet=run_sheet,
             ruleset=ruleset,
             pack=pack,
+            action=action,
         )
         return self.tools.execute(
             ctx,
@@ -929,9 +933,12 @@ class GameService:
             skill = result.get("skill")
             if kind == "sanity":
                 return True
-            # 战斗只在终局节点作为推进条件；社交/调查节点里的攻击不推进剧情。
-            if kind == "attack" and not node.get("links"):
-                return True
+            # 战斗只在终局节点或显式标记 combat 的节点推进剧情；
+            # 社交/调查节点里的攻击不推进剧情。
+            if kind == "attack":
+                if node.get("combat") or not node.get("links"):
+                    return True
+                continue
             if skill and str(skill) in skills:
                 return True
         return False
@@ -952,6 +959,7 @@ class GameService:
         ruleset: RuleSet,
         pack: ContentPack | None,
         room_character=None,
+        action: str = "",
     ) -> GameContext:
         room_character = room_character or self._member_character(session, room, member)
         scene = self.repo.get_scene(session, room.id)
@@ -966,6 +974,7 @@ class GameService:
             run_sheet=room.run_sheet_json,
             ruleset=ruleset,
             pack=pack,
+            action=action,
         )
 
     def _select_member(

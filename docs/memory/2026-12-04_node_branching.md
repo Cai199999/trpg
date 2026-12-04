@@ -1,0 +1,74 @@
+# 2026-12-04 节点扩容与多结局分支
+
+> 状态：已落地并验证；`pytest -q` **136 passed**，Mock E2E 三场景 6/6 完局。
+
+## 1. 本次目标
+
+先提升关键节点数量，再实现真正的多结局/节点分支，替换 `resolve_node` 固定取
+`endings[0]` 的实现。
+
+## 2. 节点扩容
+
+- 生成式故事：3 节点扩为 6 节点剧情图。
+  - `kn_01 引子 → kn_02a 调查线 / kn_02b 人物线 → kn_03 汇合 → kn_04 深处 → kn_05 终局`
+  - 单局经过 5 个节点；调查/人物二选一，作为重玩差异。
+- 三套预设同步扩为 6 个节点：
+  - 灯塔：铁门 → 日志/踪迹 → 控制台 → 海蚀洞 → 最后的灯；
+  - CoC：抓痕 → 钟室影子/地下墓室 → 第十三声 → 钟腹 → 最后的钟声；
+  - DnD：村口 → 矿坑/灰石档案 → 灰石祭坛 → 守誓者的低语 → 誓约的抉择。
+- 每个预设新增 4–5 个结局，按玩家最终行动进入不同结局。
+
+## 3. 分支与结局引擎
+
+新增 `app/domain/story_graph.py`：
+
+- 条件表达式：`<node>_resolved`、`resolved:<node>`、`failed:<node>`、
+  `outcome:success/failure`、`clue:<id>`、`clues>=N`、`flag:<name>`。
+- 复合条件：`{"all": [...]}` / `{"any": [...]}` / `{"not": ...}`。
+- `select_next_link`：关键词 > 特定条件 > 默认链接。
+- `select_ending`：行动关键词优先，其次线索数/剧情标记/节点成败，
+  最后回退 `default: true` 或最后一个结局。
+- `record_resolution`：写入 `node_outcomes`、`failed_nodes`、`flags`。
+
+`resolve_node` 现在：
+
+- 优先使用本回合真实检定四态（`GameContext.check_states`），而不是 LLM 的 `pending`；
+- 支持 `choice` 参数与行动原文一起做关键词匹配；
+- 结局写入 `state.ending_id / ending_epilogue / ending_outcome`，
+  并追加 `ending.reached` 事件用于赛后归档与统计。
+
+## 4. 关键文件
+
+```text
+app/domain/story_graph.py                    条件/分支/结局引擎
+app/tools/registry.py                        GameContext 增加 action/check_states；resolve_node 接入剧情图
+app/application/game_service.py              传递行动原文；combat 节点允许战斗推进
+app/application/story_generator_service.py   6 节点生成、双线分支、4–6 个结局、6 节点 Mock
+app/application/eval_service.py              E2E 场景扩到 6 回合
+app/content/packs/*/modules/*.json           三套预设 6 节点与多结局
+app/content/packs/*/mock/*.json              新节点与结局的确定性 Mock
+app/content/lighthouse_30.json               旧 demo run sheet 同步（保留 d100_core@0.1.0 绑定）
+tests/test_story_graph.py                    条件、分支、结局单元测试
+```
+
+## 5. 验证
+
+```bash
+pytest -q
+black --check app tests migrations scripts
+node --check app/static/app.js
+python scripts/eval_e2e.py --mock
+```
+
+- 全量：**136 passed**
+- Mock E2E：三场景 × 6 回合，100% 完局，0 泄露、0 fallback、0 工具失败。
+- 人工分支验证（Mock）：
+  - 灯塔后门支线 → `ending_escape`；
+  - CoC 回应钟声 → `ending_bell`；
+  - DnD 续下誓约 → `ending_oath_kept`。
+
+## 6. 已知限制
+
+- 节点数固定 6，尚未按时长（30/45/60）动态裁剪。
+- 分支关键词是规则启发式，复杂表述仍可能选到默认线。
+- 真实 LLM 评测需等 DeepSeek 余额恢复后重跑。

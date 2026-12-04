@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from jsonschema import ValidationError, validate
@@ -21,6 +21,12 @@ from app.domain.content import ContentPack
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import Effect
+from app.domain.story_graph import (
+    record_resolution,
+    resolve_outcome,
+    select_ending,
+    select_next_link,
+)
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.rulesets.custom_d100.common import active_sheet
@@ -36,6 +42,10 @@ class GameContext:
     run_sheet: dict
     ruleset: RuleSet
     pack: ContentPack | None = None
+    # 本回合玩家行动原文：链接/结局的关键词选择需要它。
+    action: str = ""
+    # 本回合真实检定四态，供 resolve_node 决定分支与结局。
+    check_states: list[str] = field(default_factory=list)
 
 
 class ToolRegistry:
@@ -96,6 +106,10 @@ class ToolRegistry:
             sheet, args
         )
         payload = outcome.to_payload()
+        # 记录本回合四态，resolve_node 用它决定分支与结局。
+        state_value = payload.get("state")
+        if state_value:
+            ctx.check_states.append(str(state_value))
 
         # 检定自带的效果（如理智损失）在这里落地，并写 state.changed 事件。
         if outcome.effect_result and outcome.effect_result.applied:
@@ -292,28 +306,41 @@ class ToolRegistry:
         node = next((item for item in nodes if item["id"] == node_id), None)
         if node is None:
             raise ValueError(f"节点不存在：{node_id}")
-        resolved = list(state.get("resolved_nodes", []))
-        if node_id not in resolved:
-            resolved.append(node_id)
-        state["resolved_nodes"] = resolved
+
+        # 真实检定结果优先；LLM 规划阶段传入的 pending 只作为兜底。
+        outcome = resolve_outcome(
+            requested=args.get("outcome"), check_states=ctx.check_states
+        )
+        # 玩家可能通过工具参数显式指定选择；和行动原文一起参与关键词匹配。
+        action = ctx.action
+        choice = args.get("choice")
+        if choice:
+            action = f"{action} {choice}".strip()
+
+        record_resolution(state, node, outcome)
         for clue in ctx.run_sheet.get("clues", []):
             if clue.get("node_id") == node_id and clue["id"] not in state.get(
                 "clues", []
             ):
                 state.setdefault("clues", []).append(clue["id"])
-        next_node = None
-        for link in node.get("links", []):
-            if link.get("condition") == f"{node_id}_resolved":
-                next_node = link.get("to")
-                break
+
+        link = select_next_link(node, state, outcome, action)
+        next_node = link.get("to") if link else None
+        ending = None
         if next_node:
             state["current_node_id"] = next_node
+            # 节点推进后旧的待发送提示失效。
+            state.pop("pending_hint", None)
         else:
-            endings = ctx.run_sheet.get("endings", [])
-            if endings:
-                state["ending"] = endings[0]["summary"]
+            ending = select_ending(ctx.run_sheet, state, outcome, action)
+            if ending:
+                state["ending"] = ending.get("summary", "")
+                state["ending_id"] = ending.get("id")
+                state["ending_epilogue"] = ending.get("epilogue", "")
+                state["ending_outcome"] = outcome
                 ctx.room.status = "ended"
                 ctx.room.ended_at = utcnow()
+
         self.repo.update_state(ctx.session, ctx.room, state)
         self.repo.append_event(
             ctx.session,
@@ -326,11 +353,31 @@ class ToolRegistry:
             {
                 "node_id": node_id,
                 "next": next_node,
-                "outcome": args.get("outcome", "success"),
+                "outcome": outcome,
                 "auto": bool(args.get("auto", False)),
+                "link_kind": link.get("kind") if link else None,
+                "ending_id": ending.get("id") if ending else None,
             },
             canon=True,
         )
+        if ending:
+            # 结局归档：独立事件，便于赛后复盘与统计各结局分布。
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "ending.reached",
+                "table",
+                "table",
+                "system",
+                None,
+                {
+                    "ending_id": ending.get("id"),
+                    "summary": ending.get("summary", ""),
+                    "epilogue": ending.get("epilogue", ""),
+                    "outcome": outcome,
+                },
+                canon=True,
+            )
         clue_ids = [
             clue["id"]
             for clue in ctx.run_sheet.get("clues", [])
@@ -355,6 +402,8 @@ class ToolRegistry:
         return {
             "node_id": node_id,
             "next": next_node,
+            "outcome": outcome,
             "ending": state.get("ending"),
-            "resolved": resolved,
+            "ending_id": ending.get("id") if ending else None,
+            "resolved": state.get("resolved_nodes", []),
         }

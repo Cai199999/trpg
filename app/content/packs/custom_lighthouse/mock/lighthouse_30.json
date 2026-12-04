@@ -2,25 +2,15 @@
   "stages": [
     {
       "id": "start",
-      "when": {
-        "mode": "start"
-      },
+      "when": { "mode": "start" },
       "narration": "暴风雨把灯塔的铁门拍得作响。你们刚踏进一层，灯就灭了。远处传来一声闷响，像有什么东西在地下室里敲。守塔人不在。你们下一步做什么？"
     },
     {
       "id": "keeper",
       "when": {
         "keyword_groups": [
-          [
-            "守塔人"
-          ],
-          [
-            "问",
-            "询问",
-            "打听",
-            "在哪",
-            "哪里"
-          ]
+          ["守塔人"],
+          ["问", "询问", "打听", "在哪", "哪里"]
         ]
       },
       "narration": "守塔人？三天前他还说要换灯芯。仓库里有把旧撬棍，地下室的门很久没开了。别下去。"
@@ -29,37 +19,13 @@
       "id": "kn_01",
       "when": {
         "current_node_id": "kn_01",
-        "keywords": [
-          "门",
-          "撬",
-          "推",
-          "力量",
-          "地下"
-        ]
+        "keywords": ["门", "撬", "推", "力量", "地下"]
       },
       "narration": "你借着手电的光检查铁门。门轴锈死了，但门后有新鲜的抓痕。你用力把门推开，地下室的冷气涌了上来。",
       "tool_calls": [
-        {
-          "tool": "check_skill",
-          "args": {
-            "skill": "athletics",
-            "dc": 50
-          }
-        },
-        {
-          "tool": "move_token",
-          "args": {
-            "token_id": "player",
-            "to": "basement"
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_01",
-            "outcome": "success"
-          }
-        }
+        { "tool": "check_skill", "args": { "skill": "athletics", "dc": 50 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "basement" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "pending" } }
       ],
       "narration_by_state": {
         "success": "你借着手电的光检查铁门。门轴锈死了，但门后有新鲜的抓痕。你用力把门推开，地下室的冷气涌了上来。",
@@ -72,30 +38,12 @@
       "id": "kn_02",
       "when": {
         "current_node_id": "kn_02",
-        "keywords": [
-          "日志",
-          "调查",
-          "线索",
-          "找",
-          "读"
-        ]
+        "keywords": ["日志", "调查", "线索", "找", "读"]
       },
       "narration": "你翻开泡过水的日志。最后一页写着：灯不是用来照路的，是用来压住下面的东西。控制台的顺序是红、白、黑。",
       "tool_calls": [
-        {
-          "tool": "check_skill",
-          "args": {
-            "skill": "investigation",
-            "dc": 50
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_02",
-            "outcome": "success"
-          }
-        }
+        { "tool": "check_skill", "args": { "skill": "investigation", "dc": 50 } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "pending" } }
       ],
       "narration_by_state": {
         "success": "你翻开泡过水的日志。最后一页写着：灯不是用来照路的，是用来压住下面的东西。控制台的顺序是红、白、黑。",
@@ -105,45 +53,79 @@
       }
     },
     {
+      "id": "kn_02b",
+      "when": {
+        "current_node_id": "kn_02b",
+        "keywords": ["后门", "脚印", "守塔人", "追踪", "楼梯", "上去"]
+      },
+      "narration": "你绕到后门。湿脚印从门槛一直延伸到楼梯，脚趾比常人长。脚印在控制台前停住了。",
+      "tool_calls": [
+        { "tool": "check_skill", "args": { "skill": "investigation", "dc": 50 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "stairs" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02b", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你绕到后门。湿脚印从门槛一直延伸到楼梯，脚趾比常人长。脚印在控制台前停住了。",
+        "failure": "你在后门只找到一滩积水。抬头时，楼梯上有一道湿痕正往上延伸。",
+        "critical_success": "你顺着湿脚印一路追到控制台，还在扶手内侧发现了几道新鲜的抓痕。",
+        "critical_failure": "你跟丢在楼梯拐角。身后的积水里，多出了一双脚印。"
+      }
+    },
+    {
       "id": "kn_03",
       "when": {
         "current_node_id": "kn_03",
-        "keywords": [
-          "灯",
-          "控制台",
-          "点亮",
-          "开关"
-        ]
+        "keywords": ["灯", "控制台", "点亮", "开关"]
       },
-      "narration": "你按日志的顺序拨动开关：红、白、黑。灯塔重新亮起，海底的敲击声停了。天亮时，守塔人还是没有回来。",
+      "narration": "你按日志的顺序拨动开关。灯塔重新亮起，光柱扫过海面时，你看见崖壁下有一个不该存在的洞口。海底的敲击声没有停。",
       "tool_calls": [
-        {
-          "tool": "check_skill",
-          "args": {
-            "skill": "occult",
-            "dc": 40
-          }
-        },
-        {
-          "tool": "move_token",
-          "args": {
-            "token_id": "player",
-            "to": "top"
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_03",
-            "outcome": "success"
-          }
-        }
+        { "tool": "check_skill", "args": { "skill": "occult", "dc": 40 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "top" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "pending" } }
       ],
       "narration_by_state": {
-        "success": "你按日志的顺序拨动开关：红、白、黑。灯塔重新亮起，海底的敲击声停了。天亮时，守塔人还是没有回来。",
-        "failure": "你按记忆里的顺序拨动开关，灯塔闪了一下又灭了。海底的敲击声停了，像在等你再试一次。你咬咬牙，凭直觉补上了最后一个开关。",
-        "critical_success": "你几乎没有犹豫就拨对了顺序。灯塔的光柱刺穿雨幕，海底的敲击声彻底消失。",
-        "critical_failure": "你拨错了一个开关，灯塔剧烈闪烁。你扑过去强行合上总闸，灯终于亮起，但你的手一直在抖。"
+        "success": "你按日志的顺序拨动开关。灯塔重新亮起，光柱扫过海面时，你看见崖壁下有一个不该存在的洞口。海底的敲击声没有停。",
+        "failure": "你按记忆里的顺序拨动开关，灯塔闪了一下又灭了。你咬牙补上最后一个开关，光柱歪向崖壁，照出一个洞口。",
+        "critical_success": "你几乎没有犹豫就拨对了顺序。光柱刺穿雨幕，崖壁下的洞口被照得清清楚楚。",
+        "critical_failure": "你拨错了一个开关，灯塔剧烈闪烁。你扑过去强行合上总闸，灯终于亮起，但光柱指向的方向让你后背发凉。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "when": {
+        "current_node_id": "kn_04",
+        "keywords": ["洞", "海蚀", "回声", "下去", "崖", "石壁", "查看"]
+      },
+      "narration": "你下到海蚀洞。洞里的敲击声和灯塔熄灭的节奏完全一致。洞底的石阶通向灯塔地基，石壁上有和铁门内侧一样的抓痕。",
+      "tool_calls": [
+        { "tool": "check_skill", "args": { "skill": "investigation", "dc": 50 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "cave" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_04", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你下到海蚀洞。洞里的敲击声和灯塔熄灭的节奏完全一致。洞底的石阶通向灯塔地基，石壁上有和铁门内侧一样的抓痕。",
+        "failure": "你在洞口停了很久才下去。回声把你的脚步声放大了好几倍，石阶尽头有什么东西在等你。",
+        "critical_success": "你几乎立刻就听出了回声的规律：敲击不是在求救，而是在数灯塔熄灭的次数。",
+        "critical_failure": "你下到一半，手电灭了。黑暗里，敲击声突然停了，像是有什么东西在听你。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "when": {
+        "current_node_id": "kn_05",
+        "keywords": ["灯", "控制台", "点亮", "开关", "熄灭", "打碎", "放走", "毁", "逃", "离开", "最后"]
+      },
+      "narration": "你回到灯塔顶层。灯芯、总闸和崖下的洞口只能选一个。你必须决定如何结束这一切。",
+      "tool_calls": [
+        { "tool": "check_skill", "args": { "skill": "occult", "dc": 40 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "top" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_05", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你的手很稳。灯塔的光、崖下的洞口和手里的选择，在这一刻都安静下来。",
+        "failure": "你的手在抖，但已经没有时间再试一次。你只能把选择做完。",
+        "critical_success": "你比任何时候都清楚自己在做什么。灯塔的光在你身后亮起，像一只闭上的眼睛。",
+        "critical_failure": "你失手了。灯塔剧烈闪烁，崖下的敲击声变成了齐声的回应。"
       }
     }
   ],

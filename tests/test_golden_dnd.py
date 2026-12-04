@@ -54,10 +54,21 @@ def test_dnd_golden_flow() -> None:
     assert view.state["current_node_id"] == "kn_03"
     assert "clue_02" in view.state["clues"]
 
-    # 节点 3：祭坛战斗，触发结局。
+    # 节点 3：祭坛战斗，打断誓约念诵。
     view = service.act(room_id, "我冲向灰石祭坛攻击守誓者")
+    assert view.state["current_node_id"] == "kn_04"
+    assert view.character.hp == 21
+
+    # 节点 4：祭坛深处的低语。
+    view = service.act(room_id, "我靠近祭坛深处听守誓者的低语")
+    assert view.state["current_node_id"] == "kn_05"
+    assert "clue_04" in view.state["clues"]
+
+    # 节点 5：毁掉祭坛，拒绝誓约，触发结局。
+    view = service.act(room_id, "我毁掉灰石祭坛，拒绝这份誓约")
     assert view.ended is True
-    assert "灰石誓约" in (view.ending or "")
+    assert view.state["ending_id"] == "ending_oath_broken"
+    assert "毁掉灰石祭坛" in (view.ending or "")
     assert view.character.hp == 21
 
     events = service.get_events(room_id)

@@ -2,26 +2,15 @@
   "stages": [
     {
       "id": "start",
-      "when": {
-        "mode": "start"
-      },
+      "when": { "mode": "start" },
       "narration": "盐沼镇的钟楼每晚敲十二下。今晚，你数到了第十三声。镇上的人都说，听到第十三声的人，第二天会忘记自己做过什么。雨停了，钟楼的门虚掩着。你下一步做什么？"
     },
     {
       "id": "innkeeper",
       "when": {
         "keyword_groups": [
-          [
-            "老板",
-            "旅店",
-            "问",
-            "打听"
-          ],
-          [
-            "钟",
-            "十三",
-            "失踪"
-          ]
+          ["老板", "旅店", "问", "打听"],
+          ["钟", "十三", "失踪"]
         ]
       },
       "narration": "老板擦着杯子，眼神躲闪：最近失踪的人？都在钟楼附近见过。听我一句，钟声响的时候别数到十三。"
@@ -30,135 +19,114 @@
       "id": "kn_01",
       "when": {
         "current_node_id": "kn_01",
-        "keywords": [
-          "抓痕",
-          "钟楼",
-          "门",
-          "调查",
-          "查看",
-          "推"
-        ]
+        "keywords": ["抓痕", "钟楼", "门", "调查", "查看", "推"]
       },
       "narration": "你借着手电贴近钟楼木门。门缝里有一道从里面抓出来的痕迹，指甲印很深。门后是通往钟室的窄楼梯。",
       "tool_calls": [
-        {
-          "tool": "coc_check",
-          "args": {
-            "kind": "skill",
-            "skill": "spot_hidden",
-            "difficulty": "regular"
-          }
-        },
-        {
-          "tool": "move_token",
-          "args": {
-            "token_id": "player",
-            "to": "tower_stairs"
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_01",
-            "outcome": "success"
-          }
-        }
+        { "tool": "coc_check", "args": { "kind": "skill", "skill": "spot_hidden", "difficulty": "regular" } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "tower_stairs" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_01", "outcome": "pending" } }
       ],
       "narration_by_state": {
         "success": "你借着手电贴近钟楼木门。门缝里有一道从里面抓出来的痕迹，指甲印很深。门后是通往钟室的窄楼梯。",
-        "failure": "你贴着门缝看了很久，只看见一片黑。直到手电扫过门框，你才发现那道抓痕——它比你想的更深。",
-        "critical_success": "你一眼就看见抓痕的走向，还发现门框上有一小片干涸的灰白皮肤。",
-        "critical_failure": "你靠得太近，门后突然传来一声闷响。你后退时撞在墙上，手电滚进了水洼。抓痕还在，但你花了不少时间才找回光。"
+        "failure": "雨太大，你几乎看不清门上的痕迹。直到手电扫过门缝，你才发现那几道抓痕。",
+        "critical_success": "你不仅看清了抓痕，还发现指甲缝里嵌着钟楼特有的黑漆。",
+        "critical_failure": "你靠得太近，门后突然传来一声轻响。抓痕在灯下像刚被划开。"
       }
     },
     {
       "id": "kn_02",
       "when": {
         "current_node_id": "kn_02",
-        "keywords": [
-          "钟室",
-          "影子",
-          "上去",
-          "推门",
-          "看",
-          "楼梯"
-        ]
+        "keywords": ["钟室", "影子", "上去", "推门", "看", "楼梯"]
       },
       "narration": "你推开钟室的门。钟绳旁站着一个背对你的影子，它没有脚。你听见它用守夜人的声音数：十一、十二……",
       "tool_calls": [
-        {
-          "tool": "coc_sanity_check",
-          "args": {
-            "kind": "sanity",
-            "success_loss": 1,
-            "failure_loss": 3
-          }
-        },
-        {
-          "tool": "move_token",
-          "args": {
-            "token_id": "player",
-            "to": "bell_room"
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_02",
-            "outcome": "success"
-          }
-        }
+        { "tool": "coc_sanity_check", "args": { "kind": "sanity", "success_loss": 1, "failure_loss": 3 } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "bell_room" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02", "outcome": "pending" } }
       ],
       "narration_by_state": {
         "success": "你推开钟室的门。钟绳旁站着一个背对你的影子，它没有脚。你听见它用守夜人的声音数：十一、十二……",
-        "failure": "你推开钟室的门。影子转过身，你没有看清它的脸，但你的手开始发抖。钟绳就在几步之外。",
-        "critical_success": "你稳住呼吸，看清了影子的轮廓——它只是一个被钟声困住的回声。钟绳就在手边。",
-        "critical_failure": "影子转过身的瞬间，你的视野被一片刺眼的白光吞没。你听见自己数到十三，然后什么都不记得了。你回过神时，已经跪在钟室里。"
+        "failure": "你推开门，钟室里空无一人，只有钟绳在轻轻晃。你刚要松口气，影子从你身后数到了十二。",
+        "critical_success": "你一眼看出影子的脚没有落地。它数到十二时，你听见了第十三声的前半拍。",
+        "critical_failure": "你与影子对视了一瞬。它的脸像被水泡过，你听见自己的名字被数了出来。"
+      }
+    },
+    {
+      "id": "kn_02b",
+      "when": {
+        "current_node_id": "kn_02b",
+        "keywords": ["墓室", "地下", "铁链", "名单", "锁", "地窖"]
+      },
+      "narration": "你顺着铁链下到墓室。墙上钉着一份名单，最后一个名字被人刮掉了。刮痕下面，还是能认出你的姓。",
+      "tool_calls": [
+        { "tool": "coc_check", "args": { "kind": "skill", "skill": "spot_hidden", "difficulty": "regular" } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "crypt" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_02b", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你顺着铁链下到墓室。墙上钉着一份名单，最后一个名字被人刮掉了。刮痕下面，还是能认出你的姓。",
+        "failure": "墓室太暗，你只看见墙上密密麻麻的刻痕。退出来时，你的手背多了一道细小的划伤。",
+        "critical_success": "你很快找到了名单的规律：每失踪一个人，钟腹里就多一个名字。",
+        "critical_failure": "你在名单前停留太久。身后的铁链自己响了一声，像是有人跟着你下来。"
       }
     },
     {
       "id": "kn_03",
       "when": {
         "current_node_id": "kn_03",
-        "keywords": [
-          "钟绳",
-          "割",
-          "阻止",
-          "第十三",
-          "钟",
-          "影子"
-        ]
+        "keywords": ["钟绳", "割", "阻止", "第十三", "钟", "影子"]
       },
-      "narration": "影子转过身。你冲向钟绳，它伸手抓向你。你割断绳子的瞬间，第十三声卡在钟腔里，像一声没出口的尖叫。",
+      "narration": "影子转过身。你冲向钟绳，它伸手抓向你。你割断绳子的瞬间，第十三声卡在钟腔里，像一声没出口的尖叫。但钟腹深处，又传来第二声。",
       "tool_calls": [
-        {
-          "tool": "coc_attack",
-          "args": {
-            "kind": "attack",
-            "skill": "fighting_brawl",
-            "damage": "1d4"
-          }
-        },
-        {
-          "tool": "coc_damage",
-          "args": {
-            "field": "hp",
-            "delta": -2
-          }
-        },
-        {
-          "tool": "resolve_node",
-          "args": {
-            "node_id": "kn_03",
-            "outcome": "success"
-          }
-        }
+        { "tool": "coc_attack", "args": { "kind": "attack", "skill": "fighting_brawl", "damage": "1d4" } },
+        { "tool": "coc_damage", "args": { "field": "hp", "delta": -2 } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_03", "outcome": "pending" } }
       ],
       "narration_by_state": {
-        "success": "影子转过身。你冲向钟绳，它伸手抓向你。你割断绳子的瞬间，第十三声卡在钟腔里，像一声没出口的尖叫。",
-        "failure": "你扑向钟绳，影子抢先一步抓住你的手腕。你没能击中它，但绳子还是被你的刀锋割断了一半。第十三声卡在钟腔里，像一声没出口的尖叫。",
-        "critical_success": "你抓住影子的空档，一刀割断钟绳。第十三声还没来得及响起就断了。",
-        "critical_failure": "你的攻击落空，影子把你按在钟壁上。你几乎握不住刀，最后是用牙咬断钟绳的。第十三声没有响，但你听见自己的心跳乱了拍。"
+        "success": "影子转过身。你冲向钟绳，它伸手抓向你。你割断绳子的瞬间，第十三声卡在钟腔里，像一声没出口的尖叫。但钟腹深处，又传来第二声。",
+        "failure": "你扑向钟绳，影子抢先一步抓住你的手腕。你没能击中它，但绳子还是被你的刀锋割断了一半。第十三声卡在钟腔里，像一声没出口的尖叫。钟腹深处，又传来第二声。",
+        "critical_success": "你抓住影子的空档，一刀割断钟绳。第十三声还没来得及响起就断了。但钟腹内壁亮起一行新刻的字，指向更深处。",
+        "critical_failure": "你的攻击落空，影子把你按在钟壁上。你几乎握不住刀，最后是用牙咬断钟绳的。第十三声没有响，但你听见钟腹里有人在念你的名字。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "when": {
+        "current_node_id": "kn_04",
+        "keywords": ["钟腹", "名字", "内壁", "深处", "刻", "仪式", "查看"]
+      },
+      "narration": "你攀进钟腹。内壁刻满了名字，最新一个还没刻完。旁边是仪式的最后一步：把名字还给钟。",
+      "tool_calls": [
+        { "tool": "coc_check", "args": { "kind": "skill", "skill": "occult", "difficulty": "regular" } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "belfry" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_04", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你攀进钟腹。内壁刻满了名字，最新一个还没刻完。旁边是仪式的最后一步：把名字还给钟。",
+        "failure": "钟腹里太窄，你只能看清最近的一行字。退出来时，你的袖口沾上了黑色的钟灰。",
+        "critical_success": "你读懂了仪式的结构：钟不是凶器，是容器。只要有人愿意把名字拿回去，钟就会沉默。",
+        "critical_failure": "你念出了半个名字，钟腹里的回声立刻接上了下半句。你赶紧闭嘴，但已经晚了。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "when": {
+        "current_node_id": "kn_05",
+        "keywords": ["钟", "名字", "最后", "献", "离开", "逃", "烧", "毁", "割", "回应", "敲"]
+      },
+      "narration": "你回到钟室。钟绳、钟锤和钟腹里的名字只能处理一个。你必须决定如何结束这一切。",
+      "tool_calls": [
+        { "tool": "coc_check", "args": { "kind": "skill", "skill": "occult", "difficulty": "regular" } },
+        { "tool": "move_token", "args": { "token_id": "player", "to": "bell_room" } },
+        { "tool": "resolve_node", "args": { "node_id": "kn_05", "outcome": "pending" } }
+      ],
+      "narration_by_state": {
+        "success": "你的手很稳。钟声、名单和你的选择，在这一刻都安静下来。",
+        "failure": "你的手在抖，但已经没有时间再试一次。你只能把选择做完。",
+        "critical_success": "你比任何时候都清楚钟声的规律。你听见它在你身后慢慢停下来。",
+        "critical_failure": "你失手了。钟声没有停，反而变得完整。"
       }
     }
   ],

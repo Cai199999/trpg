@@ -125,13 +125,149 @@ class StoryGeneratorService:
             "你下一步做什么？"
         )
 
-        node_ids = ["kn_01", "kn_02", "kn_03"]
-        node_titles = [
-            f"引子：{element_label}",
-            f"线索：{mechanic_label}",
-            f"终局：{element_label}",
+        # 6 个节点：入口 → 调查/人物双线 → 汇合 → 深处 → 终局抉择。
+        # 单局实际经过 5 个节点，另一条支线作为重玩差异。
+        node_specs = [
+            {
+                "id": "kn_01",
+                "title": f"引子：{element_label}",
+                "zone": "start",
+                # 引子解决后移动到现场，地图揭示第一个隐藏区域。
+                "move_zone": "clue",
+                "skill_index": 0,
+                "guidance": f"先确认{element_label}留下的第一处痕迹。",
+            },
+            {
+                "id": "kn_02a",
+                "title": f"调查线：{mechanic_label}",
+                "zone": "clue",
+                "skill_index": 1,
+                "guidance": f"沿着{mechanic_label}追查现场证据。",
+            },
+            {
+                "id": "kn_02b",
+                "title": "人物线：知情者",
+                "zone": "social",
+                "skill_index": 2,
+                "guidance": "从活人嘴里撬出他们不愿说的部分。",
+            },
+            {
+                "id": "kn_03",
+                "title": f"汇合：{element_label}的阴影",
+                "zone": "clue2",
+                "skill_index": 2,
+                "guidance": f"两条线索在这里汇合，{element_label}的轮廓开始清晰。",
+            },
+            {
+                "id": "kn_04",
+                "title": f"深处：{element_label}的源头",
+                "zone": "deep",
+                "skill_index": 3,
+                "guidance": "再往前就没有退路了，源头就在下面。",
+            },
+            {
+                "id": "kn_05",
+                "title": f"终局：{element_label}的抉择",
+                "zone": "final",
+                "skill_index": 4,
+                "guidance": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+            },
         ]
-        zones = ["start", "clue", "final"]
+
+        def link(
+            to: str,
+            *,
+            kind: str,
+            bridge: str,
+            condition: str,
+            keywords: list[str] | None = None,
+        ) -> dict[str, Any]:
+            data: dict[str, Any] = {
+                "to": to,
+                "kind": kind,
+                "bridge": bridge,
+                "condition": condition,
+            }
+            if keywords:
+                data["keywords"] = keywords
+            return data
+
+        node_specs[0]["links"] = [
+            link(
+                "kn_02a",
+                kind="clue",
+                bridge="你决定先检查现场",
+                condition="kn_01_resolved",
+                keywords=["调查", "现场", "痕迹", "搜索", "观察", "检查", "线索"],
+            ),
+            link(
+                "kn_02b",
+                kind="social",
+                bridge="你决定先从人入手",
+                condition="kn_01_resolved",
+                keywords=["问", "打听", "交谈", "询问", "知情", "对话"],
+            ),
+            link(
+                "kn_02a",
+                kind="clue",
+                bridge="线索把你推向现场",
+                condition="kn_01_resolved",
+            ),
+        ]
+        node_specs[1]["links"] = [
+            link(
+                "kn_03",
+                kind="clue",
+                bridge="现场证据指向阴影汇合处",
+                condition="kn_02a_resolved",
+            )
+        ]
+        node_specs[1]["flags_by_outcome"] = {
+            "success": ["route_clue"],
+            "critical_success": ["route_clue", "sharp_eye"],
+            "failure": ["route_clue_cost"],
+            "critical_failure": ["route_clue_cost"],
+        }
+        node_specs[2]["links"] = [
+            link(
+                "kn_03",
+                kind="social",
+                bridge="知情者把你带到阴影汇合处",
+                condition="kn_02b_resolved",
+            )
+        ]
+        node_specs[2]["flags_by_outcome"] = {
+            "success": ["route_ally"],
+            "critical_success": ["route_ally", "trusted_ally"],
+            "failure": ["route_ally_cost"],
+            "critical_failure": ["route_ally_cost"],
+        }
+        node_specs[3]["links"] = [
+            link(
+                "kn_04",
+                kind="clue",
+                bridge="汇合的线索指向更深处",
+                condition="kn_03_resolved",
+            )
+        ]
+        node_specs[4]["links"] = [
+            link(
+                "kn_05",
+                kind="clue",
+                bridge="源头就在最后的门前",
+                condition="kn_04_resolved",
+            )
+        ]
+        node_specs[5]["links"] = []
+        node_specs[4]["flags_by_outcome"] = {
+            "success": ["knows_truth"],
+            "critical_success": ["knows_truth", "full_truth"],
+        }
+        node_specs[5]["flags_by_outcome"] = {
+            "success": ["made_choice"],
+            "failure": ["made_choice", "paid_price"],
+        }
+
         clues = [
             {
                 "id": "clue_01",
@@ -139,24 +275,40 @@ class StoryGeneratorService:
                 "node_id": "kn_01",
             },
             {
-                "id": "clue_02",
+                "id": "clue_02a",
                 "text": f"通过{mechanic_label}，你拿到了一条关键证据。",
-                "node_id": "kn_02",
+                "node_id": "kn_02a",
+            },
+            {
+                "id": "clue_02b",
+                "text": "知情者说漏了嘴，提到一个不该存在的地点。",
+                "node_id": "kn_02b",
             },
             {
                 "id": "clue_03",
-                "text": f"真相与{element_label}的起源有关，必须在终局做出选择。",
+                "text": f"两条线索汇合，{element_label}的阴影有了具体的形状。",
                 "node_id": "kn_03",
             },
+            {
+                "id": "clue_04",
+                "text": f"你在深处找到了{element_label}的源头。",
+                "node_id": "kn_04",
+            },
+            {
+                "id": "clue_05",
+                "text": "最后的门前摆着几种选择，每一种都要付出代价。",
+                "node_id": "kn_05",
+            },
         ]
+
         key_nodes = []
-        for index, node_id in enumerate(node_ids):
-            node_skill, threshold = self._node_skill(ruleset_id, index)
+        for spec in node_specs:
+            node_skill, threshold = self._node_skill(ruleset_id, spec["skill_index"])
             key_nodes.append(
                 {
-                    "id": node_id,
-                    "title": node_titles[index],
-                    "scene_id": zones[index],
+                    "id": spec["id"],
+                    "title": spec["title"],
+                    "scene_id": spec["zone"],
                     "recommended_capabilities": [
                         {
                             "any_of": [
@@ -164,25 +316,56 @@ class StoryGeneratorService:
                             ]
                         }
                     ],
-                    "links": (
-                        [
-                            {
-                                "to": node_ids[index + 1],
-                                "kind": "clue",
-                                "bridge": f"线索把你推向{node_titles[index + 1]}",
-                                "condition": f"{node_id}_resolved",
-                            }
-                        ]
-                        if index + 1 < len(node_ids)
-                        else []
-                    ),
+                    "links": spec.get("links", []),
+                    "flags_by_outcome": spec.get("flags_by_outcome", {}),
                     "guidance": {
-                        "story": f"围绕{element_label}展开，重点是{mechanic_label}。",
+                        "story": spec["guidance"],
                         "standard": f"需要{mechanic_label}或调查能力推进。",
                         "hardcore": "失败会带来资源或剧情代价。",
                     },
                 }
             )
+
+        endings = [
+            {
+                "id": "ending_escape",
+                "condition": "outcome:success",
+                "keywords": ["逃", "离开", "撤退", "放弃", "退出"],
+                "summary": f"你选择离开，把{element_label}留在身后。",
+                "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+            },
+            {
+                "id": "ending_doom",
+                "condition": "outcome:critical_failure",
+                "summary": f"你的尝试彻底失败，{element_label}吞没了这里。",
+                "epilogue": "没有人知道最后一刻发生了什么。",
+            },
+            {
+                "id": "ending_ally",
+                "condition": {"all": ["outcome:success", "flag:route_ally"]},
+                "summary": f"在知情者的帮助下，你控制住了{element_label}。",
+                "epilogue": "你们一起走出阴影，但都清楚代价还在。",
+            },
+            {
+                "id": "ending_true",
+                "condition": {"all": ["outcome:success", "clues>=5"]},
+                "summary": f"你揭开并封印了{element_label}的源头。",
+                "epilogue": f"{style_label}的余韵还在，但故事真正结束了。",
+            },
+            {
+                "id": "ending_cost",
+                "condition": "outcome:success",
+                "default": True,
+                "summary": f"你做出了自己的选择，{element_label}暂时退去。",
+                "epilogue": "你知道这件事还没有真正结束。",
+            },
+            {
+                "id": "ending_failure",
+                "condition": "outcome:failure",
+                "summary": f"你没能解决{element_label}，代价留了下来。",
+                "epilogue": "你带着未完成的线索离开了这里。",
+            },
+        ]
 
         scene = {
             "id": f"generated_{seed:06d}",
@@ -198,10 +381,31 @@ class StoryGeneratorService:
                 },
                 {
                     "id": "clue",
-                    "name": "线索点",
+                    "name": "现场",
                     "kind": "event",
                     "visible": False,
-                    "detail": f"与{mechanic_label}有关的关键地点。",
+                    "detail": f"与{mechanic_label}有关的现场。",
+                },
+                {
+                    "id": "social",
+                    "name": "知情者所在",
+                    "kind": "event",
+                    "visible": False,
+                    "detail": "知情者在这里等你开口。",
+                },
+                {
+                    "id": "clue2",
+                    "name": "汇合处",
+                    "kind": "event",
+                    "visible": False,
+                    "detail": f"{element_label}的阴影在这里变得清晰。",
+                },
+                {
+                    "id": "deep",
+                    "name": "深处",
+                    "kind": "event",
+                    "visible": False,
+                    "detail": f"{element_label}源头的入口。",
                 },
                 {
                     "id": "final",
@@ -231,8 +435,7 @@ class StoryGeneratorService:
 
         mock_script = self._mock_script(
             ruleset_id,
-            node_ids,
-            zones,
+            node_specs,
             opening,
             element_label,
             mechanic_label,
@@ -284,20 +487,7 @@ class StoryGeneratorService:
             ],
             "key_nodes": key_nodes,
             "clues": clues,
-            "endings": [
-                {
-                    "id": "ending_true",
-                    "condition": "kn_03_resolved",
-                    "summary": f"你穿过{element_label}的迷雾，做出了自己的选择。",
-                    "epilogue": f"{style_label}的余韵还在，但故事暂时结束了。",
-                },
-                {
-                    "id": "ending_cost",
-                    "condition": "kn_03_failed",
-                    "summary": f"你没能完全解决{element_label}，代价留了下来。",
-                    "epilogue": "你知道这件事还没有真正结束。",
-                },
-            ],
+            "endings": endings,
             "scene": scene,
             "mock_script": mock_script,
             "tags": selected,
@@ -331,19 +521,25 @@ class StoryGeneratorService:
             "coc7e": [
                 ("spot_hidden", 50),
                 ("psychology", 45),
+                ("library_use", 50),
                 ("occult", 40),
+                ("fighting_brawl", 45),
             ],
             "dnd5e_srd": [
                 ("investigation", 12),
                 ("insight", 12),
                 ("perception", 13),
+                ("arcana", 13),
+                ("athletics", 13),
             ],
         }.get(
             ruleset_id,
             [
                 ("investigation", 50),
                 ("athletics", 50),
+                ("psychology", 50),
                 ("occult", 40),
+                ("spot_hidden", 50),
             ],
         )
         return table[min(index, len(table) - 1)]
@@ -351,8 +547,7 @@ class StoryGeneratorService:
     def _mock_script(
         self,
         ruleset_id: str,
-        node_ids: list[str],
-        zones: list[str],
+        node_specs: list[dict[str, Any]],
         opening: str,
         element: str,
         mechanic: str,
@@ -365,8 +560,9 @@ class StoryGeneratorService:
                 "narration": opening,
             }
         ]
-        for index, node_id in enumerate(node_ids):
-            node_skill, threshold = self._node_skill(ruleset_id, index)
+        for spec in node_specs:
+            node_id = spec["id"]
+            node_skill, threshold = self._node_skill(ruleset_id, spec["skill_index"])
             if ruleset_id == "coc7e":
                 check = {
                     "tool": "coc_check",
@@ -422,12 +618,12 @@ class StoryGeneratorService:
                             "tool": "move_token",
                             "args": {
                                 "token_id": "player",
-                                "to": zones[min(index + 1, len(zones) - 1)],
+                                "to": spec.get("move_zone", spec["zone"]),
                             },
                         },
                         {
                             "tool": "resolve_node",
-                            "args": {"node_id": node_id, "outcome": "success"},
+                            "args": {"node_id": node_id, "outcome": "pending"},
                         },
                     ],
                 }

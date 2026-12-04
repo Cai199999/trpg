@@ -53,9 +53,20 @@ def test_coc_golden_flow() -> None:
     assert view.state["current_node_id"] == "kn_03"
     assert view.character.sanity == 59
 
-    # 关键节点 3：割断钟绳，触发结局。
+    # 关键节点 3：割断钟绳，钟腹深处传来第二声。
     view = service.act(room_id, "我割断钟绳阻止第十三声")
+    assert view.state["current_node_id"] == "kn_04"
+    assert view.character.hp == 9
+
+    # 关键节点 4：钟腹内壁的刻字。
+    view = service.act(room_id, "我攀进钟腹查看内壁的刻字")
+    assert view.state["current_node_id"] == "kn_05"
+    assert "clue_04" in view.state["clues"]
+
+    # 关键节点 5：让钟彻底沉默，触发结局。
+    view = service.act(room_id, "我割断最后一根钟绳，让钟彻底沉默")
     assert view.ended is True
+    assert view.state["ending_id"] == "ending_silence"
     assert "割断钟绳" in (view.ending or "")
     assert view.character.hp == 9
 
