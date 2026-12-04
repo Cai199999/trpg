@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from app.application.game_service import GameService
 from app.application.retrieval_service import RetrievalService
 from app.infrastructure.db.repository import GameRepository
@@ -95,3 +97,16 @@ def test_recall_endpoint_is_player_scope(client) -> None:
     assert body["is_reference"] is True
     assert body["count"] >= 1
     assert all(item["type"] != "node.resolved" for item in body["items"])
+
+
+def test_bm25_prefers_repeated_term_and_long_document() -> None:
+    service = RetrievalService(GameRepository())
+    events = [
+        SimpleNamespace(seq=1, payload_json={"text": "门后 门后 门后 有抓痕"}),
+        SimpleNamespace(seq=2, payload_json={"text": "门后有抓痕"}),
+        SimpleNamespace(seq=3, payload_json={"text": "钟楼外面在下雨"}),
+    ]
+    scores = service._bm25_scores(events, {"门后", "抓痕"})
+
+    assert scores[1] > scores[2]
+    assert 3 not in scores

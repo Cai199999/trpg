@@ -112,3 +112,6 @@ def test_secret_thread_isolated_between_players_and_contexts() -> None:
         for summary in str(host_context["secret"]).split()
     )
     assert second_context["secret"] == []
+    # 主 GM 上下文不再包含暗线私聊，只保留紧凑结果。
+    assert all("暗线" not in message["text"] for message in host_context["messages"])
+    assert all("暗线" not in message["text"] for message in second_context["messages"])

@@ -5,10 +5,14 @@
 
 from __future__ import annotations
 
+import json
 import random
 import secrets
 from typing import Any
 
+import httpx
+
+from app.config import settings
 from app.domain.tags import TAG_LOOKUP, tag_labels, tags_by_category
 
 _TITLE_PLACES = {
@@ -74,6 +78,7 @@ class StoryGeneratorService:
         duration_min: int,
         title: str | None = None,
         character: dict[str, Any] | None = None,
+        story_brief: dict[str, Any] | None = None,
         seed: int | None = None,
     ) -> dict[str, Any]:
         seed = seed if seed is not None else secrets.randbelow(1_000_000)
@@ -120,6 +125,17 @@ class StoryGeneratorService:
             premise += f" 本局故事与角色「{character_name}」的过去有关。"
         if character_background:
             premise += f" 角色背景：{character_background[:120]}"
+        if isinstance(story_brief, dict):
+            synopsis = str(story_brief.get("synopsis") or "").strip()
+            notes = [
+                str(note).strip()
+                for note in story_brief.get("notes") or []
+                if str(note).strip()
+            ]
+            if synopsis:
+                premise += f" GM 确认方向：{synopsis[:160]}"
+            if notes:
+                premise += f" GM 修改意见：{'；'.join(notes[-3:])[:160]}"
         opening = (
             f"{premise} 你站在故事的入口，周围的一切都在暗示这里发生过什么。"
             "你下一步做什么？"
@@ -223,6 +239,166 @@ class StoryGeneratorService:
             "mock_script": mock_script,
             "tags": selected,
             "tag_labels": tag_labels(selected),
+        }
+
+    def generate_draft(
+        self,
+        *,
+        ruleset_id: str,
+        ruleset_version: str,
+        character_schema_version: str,
+        tags: list[str],
+        difficulty: str,
+        duration_min: int,
+        title: str | None = None,
+        seed: int | None = None,
+    ) -> dict[str, Any]:
+        """生成故事 draft：只给方向、梗概与候选节拍，不含完整判定图。
+
+        真实模型下用 `STORY_DRAFT_MODEL` 生成梗概；无模型/失败时回退到
+        标签驱动的确定性 draft。
+        """
+        seed = seed if seed is not None else secrets.randbelow(1_000_000)
+        full = self.generate(
+            ruleset_id=ruleset_id,
+            ruleset_version=ruleset_version,
+            character_schema_version=character_schema_version,
+            tags=tags,
+            difficulty=difficulty,
+            duration_min=duration_min,
+            title=title,
+            character=None,
+            seed=seed,
+        )
+        draft = {
+            "schema_version": full.get("schema_version", "1.0"),
+            "id": full["id"],
+            "title": full["title"],
+            "genre": full.get("genre", ""),
+            "tone": full.get("tone", ""),
+            "content_rating": full.get("content_rating", "teen"),
+            "difficulty": difficulty,
+            "ruleset": full["ruleset"],
+            "duration": full["duration"],
+            "players": full["players"],
+            "premise": full["premise"],
+            "opening": full["opening"],
+            "npcs": full.get("npcs", []),
+            "tags": full.get("tags", []),
+            "tag_labels": full.get("tag_labels", {}),
+            "story_stage": "draft",
+            "beats": [node["title"] for node in full.get("key_nodes", [])][:6],
+        }
+        if settings.llm_provider != "mock" and settings.deepseek_api_key:
+            try:
+                polished = self._draft_with_llm(
+                    ruleset_id=ruleset_id,
+                    tags=draft["tags"],
+                    duration_min=duration_min,
+                    base=draft,
+                )
+                draft.update(
+                    {
+                        key: polished[key]
+                        for key in ("title", "premise", "opening", "beats")
+                        if polished.get(key)
+                    }
+                )
+            except Exception:
+                pass
+        scene = full.get("scene") or {}
+        zones = scene.get("zones") or [{"id": "start", "name": "入口"}]
+        scene = {
+            **scene,
+            "zones": zones,
+        }
+        draft["scene"] = scene
+        first_zone = zones[0].get("id", "start")
+        draft["key_nodes"] = [
+            {
+                "id": "kn_draft",
+                "title": "故事筹备",
+                "scene_id": first_zone,
+                "recommended_capabilities": [],
+                "links": [],
+                "guidance": {
+                    "story": "故事仍在筹备中，角色与 GM 确认后生成正式节点。",
+                    "standard": "等待 GM 确认与玩家角色。",
+                    "hardcore": "尚未锁定。",
+                },
+            }
+        ]
+        draft["clues"] = []
+        draft["endings"] = []
+        draft["mock_script"] = {
+            "stages": [
+                {
+                    "id": "start",
+                    "when": {"mode": "start"},
+                    "narration": draft["opening"],
+                }
+            ],
+            "fallback": "故事仍在筹备中。",
+        }
+        return draft
+
+    def _draft_with_llm(
+        self,
+        *,
+        ruleset_id: str,
+        tags: list[str],
+        duration_min: int,
+        base: dict[str, Any],
+    ) -> dict[str, Any]:
+        system = (
+            "你是跑团故事策划。只输出 JSON："
+            '{"title":"标题","premise":"一句话梗概","opening":"开场白",'
+            '"beats":["候选节拍1","候选节拍2","候选节拍3"]}。'
+            "不要输出完整规则节点、骰子或结局。"
+        )
+        payload = {
+            "model": settings.story_draft_model,
+            "temperature": 0.8,
+            "messages": [
+                {"role": "system", "content": system},
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        {
+                            "ruleset_id": ruleset_id,
+                            "tags": tags,
+                            "duration_min": duration_min,
+                            "fallback_title": base.get("title", ""),
+                            "fallback_premise": base.get("premise", ""),
+                        },
+                        ensure_ascii=False,
+                    ),
+                },
+            ],
+        }
+        headers = {
+            "Authorization": f"Bearer {settings.deepseek_api_key}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=30) as client:
+            response = client.post(
+                f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+                json=payload,
+                headers=headers,
+            )
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        start = content.find("{")
+        end = content.rfind("}")
+        if start < 0 or end <= start:
+            return {}
+        parsed = json.loads(content[start : end + 1])
+        beats = [str(item) for item in parsed.get("beats") or [] if str(item).strip()]
+        return {
+            "title": str(parsed.get("title") or "").strip(),
+            "premise": str(parsed.get("premise") or "").strip(),
+            "opening": str(parsed.get("opening") or "").strip(),
+            "beats": beats[:6],
         }
 
     def _node_budget(self, duration_min: int, seed: int) -> int:

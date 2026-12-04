@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0010_agent_job_locks"
+HEAD = "0011_character_favorite"
 
 
 def _config(url: str) -> Config:

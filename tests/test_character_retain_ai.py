@@ -133,6 +133,7 @@ def test_room_character_form_uses_agent_minimums_and_allows_unspent_points(
     )
     assert saved.status_code == 200
     assert saved.json()["character"]["name"] == "最低属性角色"
+    assert saved.json()["created_character_id"]
     # 点数没有用完也可以保存。
     assert requirements["points_remaining"] > 0
 
@@ -158,15 +159,18 @@ def test_room_character_agent_detects_minimums(client: TestClient) -> None:
         "/api/v1/me/characters/chat",
         json={
             "profile_id": profile["id"],
-            "messages": [{"role": "user", "content": "我叫林默，想扮演一个记者"}],
+            "messages": [{"role": "user", "content": "我叫铁头，想扮演一个地下打手"}],
             "draft": form["base_sheet"],
             "room_id": room_id,
         },
     ).json()
 
-    assert reply["sheet"]["name"] == "林默"
-    for key, minimum in form["requirements"]["minimums"].items():
+    assert reply["sheet"]["name"] == "铁头"
+    minimums = form["requirements"]["minimums"]
+    for key, minimum in minimums.items():
         assert reply["sheet"]["attributes"][key] >= minimum
+    assert reply["sheet"]["attributes"]["str"] > minimums["str"]
+    assert reply["sheet"]["secret_line"]
     assert reply["points"]["remaining"] >= 0
 
 
@@ -246,3 +250,74 @@ def test_character_idempotency_includes_origin_and_tags(client: TestClient) -> N
 
     third = client.post("/api/v1/me/characters", json=payload).json()
     assert third["id"] != first["id"]
+
+
+def test_character_detail_favorite_and_delete_lock(client: TestClient) -> None:
+    profile = _profile(client)
+    form = client.get(f"/api/v1/me/characters/form?profile_id={profile['id']}").json()
+    sheet = dict(form["base_sheet"])
+    sheet["name"] = "收藏测试"
+    created = client.post(
+        "/api/v1/me/characters",
+        json={
+            "profile_id": profile["id"],
+            "name": "收藏测试",
+            "sheet": sheet,
+            "origin": "lobby",
+        },
+    ).json()
+
+    detail = client.get(
+        f"/api/v1/me/characters/{created['id']}?profile_id={profile['id']}"
+    ).json()
+    assert detail["sheet"]["name"] == "收藏测试"
+
+    favorite = client.put(
+        f"/api/v1/me/characters/{created['id']}/favorite",
+        json={"profile_id": profile["id"], "favorite": True},
+    ).json()
+    assert favorite["favorite"] is True
+
+    blocked = client.delete(
+        f"/api/v1/me/characters/{created['id']}?profile_id={profile['id']}"
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["code"] == "CHARACTER_FAVORITE_LOCKED"
+
+    client.put(
+        f"/api/v1/me/characters/{created['id']}/favorite",
+        json={"profile_id": profile["id"], "favorite": False},
+    )
+    deleted = client.delete(
+        f"/api/v1/me/characters/{created['id']}?profile_id={profile['id']}"
+    )
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+
+
+def test_agent_auto_fits_points_and_fills_basic_fields(client: TestClient) -> None:
+    from app.application.character_agent_service import CharacterAgentService
+
+    profile = _profile(client)
+    room_id = _create_room(client, profile["id"])
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form?profile_id={profile['id']}"
+    ).json()
+    requirements = form["requirements"]
+    service = CharacterAgentService()
+    sheet = dict(form["base_sheet"])
+    sheet["attributes"] = {key: 90 for key in requirements["minimums"]}
+    fitted, changed = service._fit_room_points(sheet, requirements)
+    assert changed is True
+    points = service.character_service.attribute_points(fitted, requirements)
+    assert points["remaining"] >= 0
+
+    filled = service._fill_basic_fields(
+        fitted,
+        "custom",
+        [{"role": "user", "content": "我叫铁头，想扮演一个贪财的地下打手"}],
+    )
+    assert filled["name"] == "铁头"
+    assert filled["occupation"] == "地下打手"
+    assert filled["story"]
+    assert filled["secret_line"]

@@ -350,6 +350,9 @@ class Character(Base):
     tags_json: Mapped[list] = mapped_column(
         JSON, default=list, nullable=False, server_default="[]"
     )
+    is_favorite: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False, server_default="0"
+    )
     status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

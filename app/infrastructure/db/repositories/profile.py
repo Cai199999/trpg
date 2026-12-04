@@ -110,6 +110,6 @@ class ProfileRepository:
                     Character.profile_id == profile_id,
                     Character.status != "deleted",
                 )
-                .order_by(Character.id)
+                .order_by(Character.is_favorite.desc(), Character.id.desc())
             ).all()
         )

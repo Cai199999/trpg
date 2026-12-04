@@ -27,6 +27,9 @@ def test_context_has_world_state_and_recent_messages() -> None:
     ]
     assert context["world"]["discovered_clues"][0]["id"] == "clue_01"
     assert context["state"]["resolved_nodes"] == ["kn_01"]
+    assert context["story_bible"]["resolved_beats"] == ["地下室铁门"]
+    assert context["story_bible"]["remaining_beats"]
+    assert context["story_bible"]["current_objective"]
     assert context["context_meta"]["included_messages"] <= 12
     assert context["context_meta"]["message_budget_chars"] == 3000
 

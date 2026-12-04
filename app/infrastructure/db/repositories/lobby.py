@@ -52,6 +52,18 @@ class LobbyRepository:
             ).all():
                 hosts[profile.id] = profile.display_name
 
+        # 当前档案已加入的房间：刷新大厅后仍应显示“进入”，而不是重复“加入”。
+        joined_room_ids: set[int] = set()
+        if profile_id is not None:
+            joined_room_ids = set(
+                session.scalars(
+                    select(RoomMember.room_id).where(
+                        RoomMember.room_id.in_(room_ids),
+                        RoomMember.profile_id == profile_id,
+                    )
+                ).all()
+            )
+
         return [
             {
                 "id": room.id,
@@ -72,6 +84,7 @@ class LobbyRepository:
                 "story_source": room.story_source,
                 "host_profile_id": room.host_profile_id,
                 "host_name": hosts.get(room.host_profile_id, "未知房主"),
+                "joined": room.id in joined_room_ids,
                 "created_at": (room.created_at.isoformat() if room.created_at else ""),
             }
             for room in rooms

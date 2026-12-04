@@ -16,6 +16,14 @@ from app.domain.character_labels import (
     CUSTOM_ATTRIBUTE_LABELS,
     DND_ABILITY_LABELS,
 )
+from app.domain.coc_skills import (
+    COC_SKILL_CATALOG,
+    COC_SKILL_IDS,
+    catalog_payload as coc_skill_catalog_payload,
+    skill_base_values,
+    skill_budget,
+    skill_spending,
+)
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.rulesets.base import RuleSet
@@ -35,17 +43,6 @@ from app.infrastructure.db.session import db_session
 from app.rulesets.factory import default_registry
 
 COC_CHARACTERISTICS = ("str", "con", "siz", "dex", "app", "int", "pow", "edu")
-COC_SKILLS = (
-    ("spot_hidden", "侦查"),
-    ("listen", "聆听"),
-    ("library_use", "图书馆使用"),
-    ("psychology", "心理学"),
-    ("fighting_brawl", "格斗（斗殴）"),
-    ("dodge", "闪避"),
-    ("firearms_handgun", "射击（手枪）"),
-    ("occult", "神秘学"),
-    ("first_aid", "急救"),
-)
 DND_ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
 DND_SKILLS = (
     ("athletics", "运动"),
@@ -166,6 +163,11 @@ class CharacterService:
                 "points_total": scheme["total"],
                 "points_spent": 0,
                 "points_remaining": scheme["total"],
+                "points_semantics": "bonus_above_minimum",
+                "points_note": (
+                    "points_total 是高于规则最低值的可追加点数，"
+                    "不是所有属性数值的总和。"
+                ),
                 "cost_map": (
                     {str(key): value for key, value in DND_POINT_COSTS.items()}
                     if profile.slot == "dnd"
@@ -173,6 +175,11 @@ class CharacterService:
                 ),
                 "notes": "大厅创建只需满足规则集最低属性；点数不必全部用完。",
             }
+            if profile.slot == "coc":
+                requirements["skill_points"] = self._coc_skill_requirements(
+                    base_sheet.get("characteristics") or minimums,
+                    str(base_sheet.get("occupation") or ""),
+                )
             characters = self.profile_repo.list_characters(session, profile.id)
             return {
                 "profile": {
@@ -190,7 +197,7 @@ class CharacterService:
                 "base_sheet": base_sheet,
                 "requirements": requirements,
                 "avatar_options": ROOM_AVATAR_OPTIONS,
-                "form": self._form_for(profile.slot, pack),
+                "form": self._form_for(profile.slot, pack, sheet=base_sheet),
                 "pregen": ({"id": pregen.id, "name": pregen.name} if pregen else None),
                 "characters": [
                     self._character_dict(character) for character in characters
@@ -271,6 +278,12 @@ class CharacterService:
             if override.get("party"):
                 party = list(override["party"])
             notes = str(override.get("notes") or notes).strip()
+            # GM 模式：故事最低值不再硬性约束，完全交给 GM 与玩家。
+            if room.dm_mode:
+                minimums = {key: int(scheme["base"]) for key in scheme["keys"]}
+                recommended = dict(minimums)
+                party = []
+                notes = "GM 模式：属性要求由 GM 与玩家商定；仅保留规则集最低值。"
             try:
                 points_total = int(override.get("points_total") or scheme["total"])
             except (TypeError, ValueError):
@@ -297,6 +310,11 @@ class CharacterService:
                 "points_total": points["total"],
                 "points_spent": points["spent"],
                 "points_remaining": points["remaining"],
+                "points_semantics": "bonus_above_minimum",
+                "points_note": (
+                    "points_total 是高于 minimums 的可追加点数，"
+                    "不是所有属性数值的总和。"
+                ),
                 "cost_map": (
                     {str(key): value for key, value in DND_POINT_COSTS.items()}
                     if slot == "dnd"
@@ -308,6 +326,11 @@ class CharacterService:
                     "属性达到最低值即可，剩余点数不必全部用完。"
                 ),
             }
+            if slot == "coc":
+                requirements["skill_points"] = self._coc_skill_requirements(
+                    base_sheet.get("characteristics") or minimums,
+                    str(base_sheet.get("occupation") or ""),
+                )
             return {
                 "mode": slot,
                 "room": {"id": room.id, "title": room.title},
@@ -360,6 +383,8 @@ class CharacterService:
         name = str(merged.get("name") or "").strip()
         if not name:
             errors.append("角色名不能为空")
+        if form["mode"] == "coc":
+            errors.extend(self._validate_coc_skills(merged, requirements))
         if errors:
             raise GameError("CHARACTER_POINTS_INVALID", "；".join(errors), 422)
 
@@ -445,6 +470,10 @@ class CharacterService:
         # 清空派生值，让规则引擎按最低属性重新计算。
         base["derived"] = {}
         if slot == "coc":
+            # 技能从 7e 基础值开始；玩家再用职业点/兴趣点加值。
+            base["skills"] = skill_base_values(minimums)
+            # 自定义技能的中文名；id -> label。
+            base["skill_labels"] = {}
             base["occupation"] = ""
             base["age"] = None
             base["luck"] = 0
@@ -528,11 +557,106 @@ class CharacterService:
                 "textarea",
             )
         )
-        return [
+        sections = [
             {"id": "meta", "title": "基本信息", "fields": meta},
             {"id": "attributes", "title": "属性", "fields": attribute_fields},
-            {"id": "background", "title": "背景", "fields": background},
         ]
+        if slot == "coc":
+            sections.append(
+                {
+                    "id": "skills",
+                    "title": "技能（职业点 / 兴趣点）",
+                    "fields": self._coc_skill_fields(minimums),
+                }
+            )
+        sections.append(
+            {"id": "background", "title": "背景", "fields": background}
+        )
+        return sections
+
+    def _coc_skill_fields(
+        self, characteristics: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        """CoC 技能输入项；基础值随 DEX/EDU 动态变化。"""
+        bases = skill_base_values(characteristics)
+        fields: list[dict[str, Any]] = []
+        for item in COC_SKILL_CATALOG:
+            skill_id = item["id"]
+            if skill_id == "cthulhu_mythos":
+                # 创建阶段不可用点数提升，避免玩家直接购买神话技能。
+                continue
+            base = int(bases.get(skill_id, 0))
+            fields.append(
+                _field(
+                    skill_id,
+                    f"{item['label']}（基础 {base}）",
+                    f"skills.{skill_id}",
+                    "number",
+                    min=base,
+                    max=99,
+                )
+            )
+        return fields
+
+    def _coc_skill_requirements(
+        self, characteristics: dict[str, Any], occupation_text: str
+    ) -> dict[str, Any]:
+        budget = skill_budget(characteristics, occupation_text)
+        return {
+            **budget,
+            "max_skill": 99,
+            "points_note": (
+                "职业技能点由职业公式决定（记者/医生/教授/作家为 EDU×4；"
+                "私家侦探/警探为 EDU×2+DEX×2；士兵为 EDU×2+STR×2）；"
+                "兴趣点 = INT×2。职业点用于职业技能，兴趣点可加在任意技能；"
+                "创建阶段不能提升克苏鲁神话。"
+            ),
+            "credit_note": "信用评级建议范围仅供参考，GM 可按背景放宽。",
+            "catalog": coc_skill_catalog_payload(),
+        }
+
+    def _validate_coc_skills(
+        self,
+        sheet: dict[str, Any],
+        requirements: dict[str, Any] | None = None,
+    ) -> list[str]:
+        """校验 CoC 技能：基础值、0-99 与职业点+兴趣点总预算。
+
+        为了兼容官方示例卡（如 Harvey Walters 的信用评级 41），
+        职业点是否只花在职业列表上只做提示，不做硬性拒绝；
+        总预算必须严格遵守。
+        """
+        characteristics = sheet.get("characteristics") or {}
+        occupation_text = str(sheet.get("occupation") or "")
+        budget = skill_budget(characteristics, occupation_text)
+        spending = skill_spending(
+            sheet.get("skills") or {},
+            bases=budget["bases"],
+            occupation_skills=budget["occupation_skills"],
+        )
+        errors = list(spending["invalid"])
+        labels = sheet.get("skill_labels") or {}
+        builtin = set(COC_SKILL_IDS)
+        for skill_id, value in (sheet.get("skills") or {}).items():
+            if skill_id in builtin:
+                continue
+            if not str(labels.get(skill_id) or "").strip():
+                errors.append(f"自定义技能 {skill_id} 缺少名称")
+            try:
+                if int(value) > 99:
+                    errors.append(f"自定义技能 {skill_id} 不能超过 99")
+            except (TypeError, ValueError):
+                pass
+        total_budget = int(budget["occupation_points"]) + int(
+            budget["personal_points"]
+        )
+        if spending["total_spent"] > total_budget:
+            errors.append(
+                f"技能点超出 {spending['total_spent'] - total_budget} 点"
+                f"（职业点 {budget['occupation_points']} + "
+                f"兴趣点 {budget['personal_points']} = {total_budget}）"
+            )
+        return errors
 
     def attribute_points(
         self, sheet: dict[str, Any], requirements: dict[str, Any]
@@ -613,6 +737,14 @@ class CharacterService:
             normalized = report.normalized or copy.deepcopy(sheet)
             if origin != "room":
                 self._assert_ruleset_minimums(profile.slot, normalized)
+            if profile.slot == "coc" and origin != "room":
+                skill_errors = self._validate_coc_skills(normalized)
+                if skill_errors:
+                    raise GameError(
+                        "CHARACTER_POINTS_INVALID",
+                        "；".join(skill_errors),
+                        422,
+                    )
             character_name = (
                 name or str(normalized.get("name") or "").strip() or "未命名角色"
             )
@@ -628,6 +760,20 @@ class CharacterService:
             )
             if existing is not None:
                 return self._character_dict(existing)
+            active_count = len(
+                session.scalars(
+                    select(Character.id).where(
+                        Character.profile_id == profile.id,
+                        Character.status != "deleted",
+                    )
+                ).all()
+            )
+            if active_count >= 50:
+                raise GameError(
+                    "CHARACTER_LIMIT_REACHED",
+                    "角色库已满（50 个）。请先删除最早创建的非收藏角色。",
+                    409,
+                )
             character = Character(
                 owner_id=user.id,
                 profile_id=profile.id,
@@ -808,6 +954,68 @@ class CharacterService:
             )
             return self._character_dict(character)
 
+    def get_character_detail(
+        self, profile_id: int, character_id: int
+    ) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            character = session.get(Character, character_id)
+            if (
+                character is None
+                or character.profile_id != profile_id
+                or character.status == "deleted"
+                or character.owner_id != user.id
+            ):
+                raise GameError(
+                    "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
+                )
+            data = self._character_dict(character)
+            data["sheet"] = character.sheet_json or {}
+            return data
+
+    def set_favorite(
+        self, profile_id: int, character_id: int, favorite: bool
+    ) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            character = session.get(Character, character_id)
+            if (
+                character is None
+                or character.profile_id != profile_id
+                or character.status == "deleted"
+                or character.owner_id != user.id
+            ):
+                raise GameError(
+                    "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
+                )
+            character.is_favorite = bool(favorite)
+            character.updated_at = utcnow()
+            return self._character_dict(character)
+
+    def delete_character(self, profile_id: int, character_id: int) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            character = session.get(Character, character_id)
+            if (
+                character is None
+                or character.profile_id != profile_id
+                or character.status == "deleted"
+                or character.owner_id != user.id
+            ):
+                raise GameError(
+                    "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
+                )
+            if character.is_favorite:
+                raise GameError(
+                    "CHARACTER_FAVORITE_LOCKED",
+                    "收藏角色不能删除，请先取消收藏",
+                    409,
+                )
+            character.status = "deleted"
+            character.deleted_at = utcnow()
+            character.updated_at = utcnow()
+            return {"id": character.id, "deleted": True}
+
     def dedupe_characters(self, profile_id: int) -> dict[str, Any]:
         """软删除同档案下完全相同的重复角色，保留最早一条。"""
         with db_session() as session:
@@ -930,7 +1138,13 @@ class CharacterService:
             404,
         )
 
-    def _form_for(self, slot: str, pack: ContentPack) -> dict[str, Any]:
+    def _form_for(
+        self,
+        slot: str,
+        pack: ContentPack,
+        *,
+        sheet: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         if slot == "coc":
             return {
                 "sections": [
@@ -961,18 +1175,10 @@ class CharacterService:
                     },
                     {
                         "id": "skills",
-                        "title": "技能",
-                        "fields": [
-                            _field(
-                                key,
-                                label,
-                                f"skills.{key}",
-                                "number",
-                                min=0,
-                                max=99,
-                            )
-                            for key, label in COC_SKILLS
-                        ],
+                        "title": "技能（职业点 / 兴趣点）",
+                        "fields": self._coc_skill_fields(
+                            (sheet or {}).get("characteristics") or {}
+                        ),
                     },
                     {
                         "id": "background",
@@ -1136,6 +1342,7 @@ class CharacterService:
             "origin": character.origin or "lobby",
             "tags": list(character.tags_json or []),
             "retained": "retained" in set(character.tags_json or []),
+            "favorite": bool(character.is_favorite),
             "avatar": sheet.get("avatar"),
             "occupation": sheet.get("occupation") or sheet.get("class") or "",
             "background": background_text,

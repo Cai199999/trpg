@@ -10,6 +10,7 @@ import copy
 from typing import Any, Sequence
 
 from app.domain.character_labels import COC_CHARACTERISTIC_LABELS
+from app.domain.coc_skills import COC_SKILL_LABELS
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
     CheckRequest,
@@ -563,10 +564,18 @@ class CoC7eRuleSet:
             )
             for key, value in character["characteristics"].items()
         )
+        skill_labels = dict(COC_SKILL_LABELS)
+        skill_labels.update(
+            {
+                str(key): str(value)
+                for key, value in (character.get("skill_labels") or {}).items()
+                if str(value).strip()
+            }
+        )
         skills = tuple(
             {
                 "id": key,
-                "label": key,
+                "label": skill_labels.get(key, key),
                 "value": int(value),
                 "proficient": int(value) >= 50,
             }

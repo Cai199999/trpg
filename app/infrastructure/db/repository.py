@@ -322,6 +322,7 @@ class GameRepository:
         *,
         include_dm: bool = False,
         profile_id: int | None = None,
+        include_player_gm: bool = True,
     ) -> list[MessageView]:
         types = (
             "narrative.completed",
@@ -329,9 +330,11 @@ class GameRepository:
             "check.resolved",
             "system.message",
             "hint.offered",
-            "gm.message",
             "secret.shared",
+            "room.chat",
         )
+        if include_player_gm:
+            types = (*types, "gm.message", "gm.reply")
         statement = select(Event).where(Event.room_id == room_id, Event.type.in_(types))
         if not include_dm:
             visible = [Event.visibility.in_(("table", "public"))]
@@ -379,11 +382,35 @@ class GameRepository:
                         payload=payload,
                     )
                 )
+            elif event.type == "room.chat":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role=payload.get("author_name") or "玩家",
+                        kind="player",
+                        text=payload.get("text", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                    )
+                )
             elif event.type == "secret.shared":
                 messages.append(
                     MessageView(
                         id=event.id,
                         role=payload.get("author_name") or "玩家",
+                        kind="player",
+                        text=payload.get("text", ""),
+                        created_at=(
+                            event.created_at.isoformat() if event.created_at else ""
+                        ),
+                    )
+                )
+            elif event.type == "gm.reply":
+                messages.append(
+                    MessageView(
+                        id=event.id,
+                        role="你",
                         kind="player",
                         text=payload.get("text", ""),
                         created_at=(
@@ -608,8 +635,8 @@ class GameRepository:
         sheet = (
             (room_character.state_json or room_character.snapshot_json)
             if room_character
-            else None
-        ) or DEMO_CHARACTER
+            else {}
+        ) or {}
         scene_json = (scene.scene_json if scene else None) or {}
         zones = [
             MapZoneView(
@@ -651,7 +678,7 @@ class GameRepository:
             or {}
         )
         character = CharacterView(
-            name=sheet.get("name", "调查员"),
+            name=sheet.get("name") or "未选择角色",
             hp=int(sheet.get("hp", derived.get("hp", 0))),
             max_hp=int(sheet.get("max_hp", derived.get("max_hp", 0))),
             sanity=int(sheet.get("sanity", derived.get("san", 0))),

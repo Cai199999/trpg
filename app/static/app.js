@@ -14,6 +14,11 @@ const state = {
   roomTagCatalog: null,
   tagClicks: {},
   roomCharacters: [],
+  characterDetail: null,
+  storyPrepMessages: [],
+  storyPrepBrief: null,
+  gmAssistMessages: [],
+  gmAssistSessionId: null,
   retainedRoomIds: new Set(),
   characterData: null,
   characterSheet: null,
@@ -35,7 +40,6 @@ const state = {
   // 聊天滚动与笔记本。
   lastMessageId: 0,
   messagesRendered: false,
-  sideMode: "character",
   notebook: [],
   notebookKey: "",
   toastTimer: null,
@@ -150,6 +154,20 @@ const el = {
   authLogin: document.getElementById("auth-login"),
   authRegister: document.getElementById("auth-register"),
   authLogout: document.getElementById("auth-logout"),
+  authGate: document.getElementById("auth-gate"),
+  authGateEmail: document.getElementById("auth-gate-email"),
+  authGatePassword: document.getElementById("auth-gate-password"),
+  authGateName: document.getElementById("auth-gate-name"),
+  authGateLogin: document.getElementById("auth-gate-login"),
+  authGateRegister: document.getElementById("auth-gate-register"),
+  authGateDemo: document.getElementById("auth-gate-demo"),
+  settingsBtn: document.getElementById("settings-btn"),
+  settingsDrawer: document.getElementById("settings-drawer"),
+  settingsSwitchAccount: document.getElementById("settings-switch-account"),
+  settingOnline: document.getElementById("setting-online"),
+  settingInvite: document.getElementById("setting-invite"),
+  settingTraining: document.getElementById("setting-training"),
+  settingReduceMotion: document.getElementById("setting-reduce-motion"),
   characterCreateView: document.getElementById("character-create-view"),
   characterModeLabel: document.getElementById("character-mode-label"),
   characterAvatar: document.getElementById("character-avatar"),
@@ -177,11 +195,29 @@ const el = {
   clock: document.getElementById("clock"),
   waitingPanel: document.getElementById("waiting-panel"),
   waitingStatus: document.getElementById("waiting-status"),
+  waitingCharacterBox: document.getElementById("waiting-character-box"),
   waitingMembers: document.getElementById("waiting-members"),
   waitingCharacterAvatar: document.getElementById("waiting-character-avatar"),
   waitingCharacterTitle: document.getElementById("waiting-character-title"),
   waitingCharacterBg: document.getElementById("waiting-character-bg"),
   waitingCharacterSelect: document.getElementById("waiting-character-select"),
+  waitingChatMessages: document.getElementById("waiting-chat-messages"),
+  waitingChatForm: document.getElementById("waiting-chat-form"),
+  waitingChatInput: document.getElementById("waiting-chat-input"),
+  storyPrepDrawer: document.getElementById("story-prep-drawer"),
+  storyPrepMessages: document.getElementById("story-prep-messages"),
+  storyPrepForm: document.getElementById("story-prep-form"),
+  storyPrepInput: document.getElementById("story-prep-input"),
+  storyPrepConfirm: document.getElementById("story-prep-confirm"),
+  sideGmAssistView: document.getElementById("side-gm-assist-view"),
+  gmAssistMessages: document.getElementById("gm-assist-messages"),
+  gmAssistForm: document.getElementById("gm-assist-form"),
+  gmAssistInput: document.getElementById("gm-assist-input"),
+  gmAvatar: document.getElementById("gm-avatar"),
+  gmPlayerName: document.getElementById("gm-player-name"),
+  selfPlayerRow: document.getElementById("self-player-row"),
+  selfPlayerAvatar: document.getElementById("self-player-avatar"),
+  extraPlayers: document.getElementById("extra-players"),
   roomCreateCharacter: document.getElementById("room-create-character-btn"),
   readyBtn: document.getElementById("ready-btn"),
   addAiBtn: document.getElementById("add-ai-btn"),
@@ -214,7 +250,6 @@ const el = {
   diceFace: document.getElementById("dice-face"),
   diceShadow: document.getElementById("dice-shadow"),
   diceCaption: document.getElementById("dice-caption"),
-  toggleNotebookBtn: document.getElementById("toggle-notebook-btn"),
   sideCharacterView: document.getElementById("side-character-view"),
   sideNotebookView: document.getElementById("side-notebook-view"),
   notebookInput: document.getElementById("notebook-input"),
@@ -230,6 +265,13 @@ const el = {
   zoneDetailTitle: document.getElementById("zone-detail-title"),
   zoneDetailBody: document.getElementById("zone-detail-body"),
   charactersList: document.getElementById("characters-list"),
+  characterDetailDrawer: document.getElementById("character-detail-drawer"),
+  characterDetailName: document.getElementById("character-detail-name"),
+  characterDetailBody: document.getElementById("character-detail-body"),
+  characterFavoriteBtn: document.getElementById("character-favorite-btn"),
+  characterDeleteBtn: document.getElementById("character-delete-btn"),
+  memberCardDrawer: document.getElementById("member-card-drawer"),
+  memberCardBody: document.getElementById("member-card-body"),
   createCharacterBtn: document.getElementById("create-character-btn"),
   importCharacterBtn: document.getElementById("import-character-btn"),
   importCharacterFile: document.getElementById("import-character-file"),
@@ -263,7 +305,12 @@ async function request(url, options = {}) {
   const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data?.error?.message || `请求失败：${response.status}`);
+    const error = new Error(
+      data?.error?.message || `请求失败：${response.status}`
+    );
+    error.code = data?.error?.code || "";
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -557,7 +604,8 @@ function renderRooms(rooms) {
     info.append(title, meta);
 
     let action;
-    if (room.mine) {
+    // 房主与已加入的玩家都显示“进入”，刷新后不会误显示“加入”导致重复加入。
+    if (room.mine || room.joined) {
       action = document.createElement("button");
       action.className = "ghost";
       action.textContent = room.status === "playing" ? "继续" : "进入";
@@ -582,6 +630,10 @@ function renderRooms(rooms) {
 }
 
 async function enterRoom(roomId) {
+  if (!state.activeProfile) {
+    showToast("请先登录并选择档案");
+    return;
+  }
   try {
     const view = await request(
       `/api/v1/rooms/${roomId}?profile_id=${state.activeProfile.id}`
@@ -595,11 +647,15 @@ async function enterRoom(roomId) {
     connectWebSocket();
     startPolling();
   } catch (error) {
-    showError(error.message);
+    showToast(error.message);
   }
 }
 
 async function joinRoom(roomId) {
+  if (!state.activeProfile) {
+    showToast("请先登录并选择档案");
+    return;
+  }
   const lobby = state.lobbyData?.lobby;
   try {
     const view = await request(`/api/v1/rooms/${roomId}/join`, {
@@ -621,7 +677,7 @@ async function joinRoom(roomId) {
     connectWebSocket();
     startPolling();
   } catch (error) {
-    showError(error.message);
+    showToast(error.message);
   }
 }
 
@@ -734,6 +790,12 @@ async function roomControl(action) {
       `/api/v1/rooms/${state.sessionId}/${action}?profile_id=${state.activeProfile.id}`,
       { method: "POST" }
     );
+    if (action === "cancel") {
+      state.sessionId = null;
+      state.session = null;
+      await showLobby();
+      return;
+    }
     render();
   } catch (error) {
     showError(error.message);
@@ -786,6 +848,20 @@ async function openCreateRoom() {
   el.roomDifficulty.value = "standard";
   el.roomDmMode.value = "ai";
   state.createTags = new Set();
+  const tagCatalog = lobby.tag_catalog?.catalog || {};
+  const allTags = [
+    ...(tagCatalog.element || []),
+    ...(tagCatalog.style || []),
+    ...(tagCatalog.mechanic || []),
+  ];
+  const defaultLabels =
+    MODE_META[state.activeProfile?.slot]?.defaultTags || [];
+  for (const tag of allTags) {
+    if (defaultLabels.includes(tag.label)) state.createTags.add(tag.id);
+  }
+  if (!state.createTags.size && allTags.length) {
+    state.createTags.add(allTags[0].id);
+  }
   renderTagCatalog(el.createTags, lobby.tag_catalog, state.createTags);
   openDrawer(el.createRoomModal);
 }
@@ -808,7 +884,9 @@ function renderTagCatalog(container, payload, selectedSet) {
     for (const tag of catalog[category.id] || []) {
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.className = "chip tag-chip";
+      chip.className = `chip tag-chip${
+        selectedSet.has(tag.id) ? " selected" : ""
+      }`;
       chip.textContent = tag.label;
       chip.addEventListener("click", () => {
         if (selectedSet.has(tag.id)) selectedSet.delete(tag.id);
@@ -878,18 +956,22 @@ async function createRoomFromModal() {
   const preset =
     presets.find((item) => item.id === state.selectedPresetId) || presets[0];
   if (source === "preset" && !preset) {
-    showError("没有可用的官方预设");
+    showToast("没有可用的官方预设");
     return;
   }
   const tags = Array.from(state.createTags);
   if (source === "generated" && tags.length === 0) {
-    showError("按标签生成时，请至少选择一个故事标签");
+    showToast("按标签生成时，请至少选择一个故事标签");
     return;
   }
   const pack = lobby.content_pack || {};
-  const character = lobby.pregen
-    ? { source: "pregen", id: lobby.pregen.id }
-    : undefined;
+  const dmMode = el.roomDmMode.value === "host_dm";
+  // GM 不需要自己的角色：GM 模式不注入任何预制卡/角色信息。
+  const character = dmMode
+    ? undefined
+    : lobby.pregen
+      ? { source: "pregen", id: lobby.pregen.id }
+      : undefined;
   const options = {
     ruleset_id: lobby.ruleset.id,
     ruleset_version: lobby.ruleset.version,
@@ -898,7 +980,7 @@ async function createRoomFromModal() {
     module_id: source === "preset" ? preset.id : undefined,
     story_source: source,
     difficulty: el.roomDifficulty.value,
-    dm_mode: el.roomDmMode.value === "host_dm",
+    dm_mode: dmMode,
     title: el.roomTitleInput.value.trim() || undefined,
     character,
     tags,
@@ -967,6 +1049,160 @@ async function startGame(options = null) {
     loadWaitingCharacters();
     connectWebSocket();
     startPolling();
+    if (config.dm_mode) openStoryPrep();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function openStoryPrep() {
+  state.storyPrepMessages = [];
+  state.storyPrepBrief = null;
+  renderStoryPrepMessages();
+  openDrawer(el.storyPrepDrawer);
+  await sendStoryPrep("");
+}
+
+function renderStoryPrepMessages() {
+  el.storyPrepMessages.replaceChildren();
+  for (const message of state.storyPrepMessages) {
+    const bubble = document.createElement("div");
+    bubble.className = `agent-msg ${message.role}`;
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = message.role === "user" ? "GM" : "故事 Agent";
+    bubble.append(who, document.createTextNode(message.content));
+    el.storyPrepMessages.appendChild(bubble);
+  }
+  el.storyPrepMessages.scrollTop = el.storyPrepMessages.scrollHeight;
+}
+
+async function sendStoryPrep(text) {
+  if (!state.sessionId || !state.activeProfile) return;
+  if (text.trim()) {
+    state.storyPrepMessages.push({ role: "user", content: text.trim() });
+    renderStoryPrepMessages();
+  }
+  try {
+    const data = await request(
+      `/api/v1/rooms/${state.sessionId}/story-chat`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          messages: state.storyPrepMessages,
+        }),
+      }
+    );
+    state.storyPrepBrief = data.brief;
+    state.storyPrepMessages.push({
+      role: "assistant",
+      content: data.reply,
+    });
+    renderStoryPrepMessages();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function confirmStoryPrep() {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/publish`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          brief: state.storyPrepBrief,
+        }),
+      }
+    );
+    closeDrawer(el.storyPrepDrawer);
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function renderGmAssist() {
+  el.gmAssistMessages.replaceChildren();
+  for (const message of state.gmAssistMessages) {
+    const bubble = document.createElement("div");
+    bubble.className = `agent-msg ${message.role}`;
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = message.role === "user" ? "GM" : "故事 Agent";
+    bubble.append(who, document.createTextNode(message.content));
+    if (message.role === "assistant") {
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "ghost tiny";
+      send.textContent = "发送此条消息";
+      send.addEventListener("click", () => sendGmAssistToTable(message.content));
+      bubble.appendChild(send);
+    }
+    el.gmAssistMessages.appendChild(bubble);
+  }
+  el.gmAssistMessages.scrollTop = el.gmAssistMessages.scrollHeight;
+}
+
+function ensureGmAssistReady() {
+  // GM 辅助常驻右侧面板；首次进入对局时给一条说明，不重复渲染轮询结果。
+  if (!state.gmAssistMessages.length) {
+    state.gmAssistMessages.push({
+      role: "assistant",
+      content: "我可以帮你梳理当前节点、后续节点、NPC 动机和暗线。",
+    });
+  }
+  if (state.gmAssistSessionId !== state.sessionId) {
+    state.gmAssistSessionId = state.sessionId;
+    renderGmAssist();
+  }
+}
+
+async function sendGmAssist(text) {
+  if (!state.sessionId || !state.activeProfile) return;
+  if (text.trim()) {
+    state.gmAssistMessages.push({ role: "user", content: text.trim() });
+    renderGmAssist();
+  }
+  try {
+    const data = await request(
+      `/api/v1/rooms/${state.sessionId}/gm-assist`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          messages: state.gmAssistMessages,
+        }),
+      }
+    );
+    state.gmAssistMessages.push({ role: "assistant", content: data.reply });
+    renderGmAssist();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function sendGmAssistToTable(text) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/gm-assist/send`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          text,
+        }),
+      }
+    );
+    render();
   } catch (error) {
     showError(error.message);
   }
@@ -1084,7 +1320,14 @@ function render() {
   const currentMember = members.find(
     (member) => member.member_id === session.current_member_id
   );
-  const isHost = currentMember?.role === "host";
+  const isHost =
+    currentMember?.role === "host" || currentMember?.role === "gm";
+  const isGm = Boolean(session.dm_mode) && isHost;
+  const gmMember =
+    members.find((member) => member.role === "gm") ||
+    (session.dm_mode
+      ? members.find((member) => member.role === "host")
+      : null);
   const mode = modeFromRuleset(ruleset.id);
 
   el.title.textContent = session.title;
@@ -1101,17 +1344,83 @@ function render() {
   el.waitingPanel.hidden = !isLobby;
   el.gameMain.hidden = isLobby;
   el.pauseNotice.hidden = status !== "paused";
-  el.readyBtn.hidden = !isLobby;
+  el.readyBtn.hidden = !isLobby || isGm;
   el.readyBtn.textContent = currentMember?.ready ? "取消准备" : "我已准备";
   el.addAiBtn.hidden = !(isLobby && isHost);
   el.startRoomBtn.hidden = !(isLobby && isHost);
+  if (isLobby && isGm) {
+    const players = members.filter((member) => member.role !== "gm");
+    const canStart =
+      players.length > 0 &&
+      players.every(
+        (member) => member.ready && member.approval_status === "approved"
+      );
+    el.startRoomBtn.disabled = !canStart;
+    el.startRoomBtn.title = canStart
+      ? ""
+      : "等待全部玩家准备且角色卡被批准";
+  } else {
+    el.startRoomBtn.disabled = false;
+    el.startRoomBtn.title = "";
+  }
+  if (isLobby && !isGm) {
+    const approved = currentMember?.approval_status === "approved";
+    el.readyBtn.disabled = !approved;
+    if (!approved) {
+      el.readyBtn.textContent =
+        currentMember?.approval_status === "pending"
+          ? "等待 GM 批准"
+          : "请先选择角色";
+    }
+  } else {
+    el.readyBtn.disabled = false;
+  }
   el.cancelRoomBtn.hidden = !(isLobby && isHost);
   el.pauseRoomBtn.hidden = !(isHost && status === "playing");
   el.resumeRoomBtn.hidden = !(isHost && status === "paused");
   el.endRoomBtn.hidden = !(isHost && ["playing", "paused"].includes(status));
+  el.waitingCharacterBox.hidden = isGm;
+  el.character.hidden = isGm;
+  // 右侧从上到下：角色（GM 为 AI 辅助）→ 地图 → 笔记本。
+  el.sideCharacterView.hidden = isGm;
+  el.sideGmAssistView.hidden = !isGm;
+  el.sideNotebookView.hidden = false;
+  if (isGm) {
+    ensureGmAssistReady();
+  }
+  if (gmMember) {
+    el.gmPlayerName.textContent = gmMember.display_name || "GM";
+    const gmAvatarUrl =
+      gmMember.avatar_url || MODE_META[mode]?.avatar || "";
+    if (gmAvatarUrl) {
+      el.gmAvatar.textContent = "";
+      el.gmAvatar.style.backgroundImage = `url("${gmAvatarUrl}")`;
+      el.gmAvatar.style.backgroundSize = "cover";
+    } else {
+      el.gmAvatar.textContent = (gmMember.display_name || "GM").slice(0, 1);
+    }
+  }
+  el.selfPlayerRow.hidden = isGm;
+  if (!isGm && currentMember) {
+    el.playerName.textContent = currentMember.display_name || "玩家";
+    if (currentMember.avatar_url) {
+      el.selfPlayerAvatar.textContent = "";
+      el.selfPlayerAvatar.style.backgroundImage =
+        `url("${currentMember.avatar_url}")`;
+      el.selfPlayerAvatar.style.backgroundSize = "cover";
+    }
+  }
+  renderExtraPlayers(
+    members,
+    session.current_member_id,
+    isGm,
+    mode,
+    currentMember
+  );
   el.retainCharacterBtn.hidden = !(
     session.ended &&
     currentMember &&
+    !isGm &&
     !state.retainedRoomIds.has(session.sessionId)
   );
 
@@ -1125,7 +1434,8 @@ function render() {
       session.character?.avatar ||
       MODE_META[mode]?.avatar ||
       MODE_META.custom.avatar;
-    renderWaitingMembers(members, session.current_member_id, isHost);
+    renderWaitingMembers(members, session.current_member_id, isHost, isGm);
+    renderWaitingChat(session.messages);
   }
 
   el.roomAvatarImg.src =
@@ -1142,7 +1452,7 @@ function render() {
   renderMap(session.map);
   renderLicense(session.ruleset);
 
-  const canAct = status === "playing";
+  const canAct = status === "playing" && !isGm;
   el.input.disabled = !canAct;
   el.send.disabled = !canAct;
   // 不在轮询渲染时抢焦点，避免用户读笔记/旧消息时被拉回输入框。
@@ -1158,7 +1468,61 @@ function modeFromRuleset(rulesetId) {
   return "custom";
 }
 
-function renderWaitingMembers(members, currentMemberId, isHost = false) {
+function renderExtraPlayers(
+  members,
+  currentMemberId,
+  isGm,
+  mode,
+  currentMember = null
+) {
+  el.extraPlayers.replaceChildren();
+  const seen = new Set();
+  for (const member of members) {
+    if (member.member_id === currentMemberId) continue;
+    if (
+      currentMember?.profile_id &&
+      member.profile_id === currentMember.profile_id
+    ) {
+      continue;
+    }
+    if (member.role === "gm") continue;
+    if (seen.has(member.member_id)) continue;
+    seen.add(member.member_id);
+    const row = document.createElement("div");
+    row.className = "player";
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    if (member.is_ai) {
+      avatar.classList.add("ai");
+      avatar.textContent = "AI";
+    } else if (member.avatar_url) {
+      avatar.style.backgroundImage = `url("${member.avatar_url}")`;
+      avatar.style.backgroundSize = "cover";
+    } else {
+      avatar.textContent = (member.display_name || "玩").slice(0, 1);
+    }
+    const body = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = member.display_name || "玩家";
+    const meta = document.createElement("div");
+    meta.className = "muted";
+    meta.textContent = member.is_ai
+      ? "AI 玩家"
+      : member.character_name
+        ? `玩家 · ${member.character_name}`
+        : "玩家 · 未选角色";
+    body.append(name, meta);
+    row.append(avatar, body);
+    el.extraPlayers.appendChild(row);
+  }
+}
+
+function renderWaitingMembers(
+  members,
+  currentMemberId,
+  isHost = false,
+  isGm = false
+) {
   el.waitingMembers.replaceChildren();
   for (const member of members) {
     const card = document.createElement("div");
@@ -1171,7 +1535,11 @@ function renderWaitingMembers(members, currentMemberId, isHost = false) {
     const role = document.createElement("div");
     role.className = "muted";
     if (member.is_ai) role.textContent = "AI 玩家";
+    else if (member.role === "gm") role.textContent = "GM";
     else role.textContent = member.role === "host" ? "房主" : "玩家";
+    if (member.character_name) {
+      role.textContent += ` · ${member.character_name}`;
+    }
     left.append(name, role);
     const stateLabel = document.createElement("span");
     stateLabel.className = member.ready ? "ready" : "not-ready";
@@ -1181,6 +1549,53 @@ function renderWaitingMembers(members, currentMemberId, isHost = false) {
         ? "已准备"
         : "未准备";
     card.append(left, stateLabel);
+    if (isGm && member.role !== "gm" && !member.is_ai) {
+      const approval = member.approval_status;
+      const badge = document.createElement("span");
+      badge.className =
+        approval === "approved"
+          ? "ready"
+          : approval === "rejected"
+            ? "not-ready"
+            : "pending-dot";
+      badge.textContent =
+        approval === "approved"
+          ? "已批准"
+          : approval === "rejected"
+            ? "已退回"
+            : "待批准 ●";
+      card.appendChild(badge);
+      if (approval !== "approved") {
+        const approve = document.createElement("button");
+        approve.type = "button";
+        approve.className = "ghost tiny";
+        approve.textContent = "批准";
+        approve.addEventListener("click", () =>
+          decideMember(member.member_id, true)
+        );
+        card.appendChild(approve);
+      }
+      if (approval !== "rejected") {
+        const reject = document.createElement("button");
+        reject.type = "button";
+        reject.className = "ghost tiny";
+        reject.textContent = "退回";
+        reject.addEventListener("click", () =>
+          decideMember(member.member_id, false)
+        );
+        card.appendChild(reject);
+      }
+      if (member.character_name || approval) {
+        const viewCard = document.createElement("button");
+        viewCard.type = "button";
+        viewCard.className = "ghost tiny";
+        viewCard.textContent = "查看卡";
+        viewCard.addEventListener("click", () =>
+          openMemberCard(member.member_id)
+        );
+        card.appendChild(viewCard);
+      }
+    }
     if (member.is_ai && isHost) {
       const remove = document.createElement("button");
       remove.type = "button";
@@ -1190,6 +1605,104 @@ function renderWaitingMembers(members, currentMemberId, isHost = false) {
       card.appendChild(remove);
     }
     el.waitingMembers.appendChild(card);
+  }
+}
+
+function renderWaitingChat(messages) {
+  const chats = (messages || []).filter(
+    (message) => message.kind === "player" && message.text
+  );
+  el.waitingChatMessages.replaceChildren();
+  for (const message of chats.slice(-12)) {
+    const row = document.createElement("div");
+    row.className = "waiting-chat-row";
+    const who = document.createElement("span");
+    who.className = "muted";
+    who.textContent = message.role;
+    row.append(who, document.createTextNode(message.text));
+    el.waitingChatMessages.appendChild(row);
+  }
+  el.waitingChatMessages.scrollTop = el.waitingChatMessages.scrollHeight;
+}
+
+async function sendWaitingChat(text) {
+  if (!state.sessionId || !state.activeProfile || !text.trim()) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/chat`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          text: text.trim(),
+        }),
+      }
+    );
+    el.waitingChatInput.value = "";
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function openMemberCard(memberId) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    const data = await request(
+      `/api/v1/rooms/${state.sessionId}/members/${memberId}/character?profile_id=${state.activeProfile.id}`
+    );
+    const sheet = data.sheet || {};
+    el.memberCardBody.replaceChildren();
+    const rows = [
+      ["姓名", sheet.name || "未命名"],
+      ["审批", data.approval_status || ""],
+      ["职业/身份", sheet.occupation || sheet.class || "未填写"],
+      ["背景", sheet.story || sheet.background || "未填写"],
+    ];
+    const attributes =
+      sheet.attributes || sheet.characteristics || sheet.abilities;
+    if (attributes && typeof attributes === "object") {
+      rows.push([
+        "属性",
+        Object.entries(attributes)
+          .map(([key, value]) => `${key.toUpperCase()} ${value}`)
+          .join(" · "),
+      ]);
+    }
+    for (const [label, value] of rows) {
+      const row = document.createElement("div");
+      row.className = "detail-row";
+      const key = document.createElement("span");
+      key.className = "muted";
+      key.textContent = label;
+      const val = document.createElement("strong");
+      val.textContent = value;
+      row.append(key, val);
+      el.memberCardBody.appendChild(row);
+    }
+    openDrawer(el.memberCardDrawer);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function decideMember(memberId, approve) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/members/${memberId}/${
+        approve ? "approve" : "reject"
+      }`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_id: state.activeProfile.id }),
+      }
+    );
+    render();
+  } catch (error) {
+    showError(error.message);
   }
 }
 
@@ -1359,20 +1872,6 @@ function renderMessages(messages) {
 
 // ==================== 房间笔记本 ====================
 
-function setSideMode(mode) {
-  state.sideMode = mode === "notebook" ? "notebook" : "character";
-  const notebook = state.sideMode === "notebook";
-  if (el.sideCharacterView) el.sideCharacterView.hidden = notebook;
-  if (el.sideNotebookView) el.sideNotebookView.hidden = !notebook;
-  if (el.toggleNotebookBtn) {
-    el.toggleNotebookBtn.textContent = notebook ? "角色" : "笔记本";
-    el.toggleNotebookBtn.title = notebook
-      ? "切回角色面板"
-      : "切换角色 / 笔记本";
-  }
-  if (notebook) renderNotebook();
-}
-
 function notebookStorageKey() {
   if (!state.sessionId || !state.activeProfile) return "";
   return `trpg:notebook:${state.sessionId}:${state.activeProfile.id}`;
@@ -1484,7 +1983,8 @@ function resetRoomUi(loadNotes = true) {
   state.messagesRendered = false;
   state.notebook = [];
   state.notebookKey = "";
-  setSideMode("character");
+  state.gmAssistMessages = [];
+  state.gmAssistSessionId = null;
   if (loadNotes && state.sessionId && state.activeProfile) {
     loadNotebook();
   } else {
@@ -2137,7 +2637,7 @@ function renderCharacterList(target, items, pregen) {
     const body = document.createElement("div");
     body.className = "character-item-body";
     const name = document.createElement("strong");
-    name.textContent = item.name;
+    name.textContent = `${item.favorite ? "★ " : ""}${item.name}`;
     const background = document.createElement("p");
     background.className = "muted";
     background.textContent =
@@ -2182,8 +2682,106 @@ function renderCharacterList(target, items, pregen) {
       adventure.append(adventureTitle, adventureValue);
     }
 
+    card.classList.add("character-clickable");
+    card.addEventListener("click", () => openCharacterDetail(item));
     card.append(avatar, body, adventure);
     target.appendChild(card);
+  }
+}
+
+async function openCharacterDetail(item) {
+  if (!state.activeProfile) return;
+  try {
+    const detail = await request(
+      `/api/v1/me/characters/${item.id}?profile_id=${state.activeProfile.id}`
+    );
+    state.characterDetail = detail;
+    el.characterDetailName.textContent = detail.name;
+    el.characterDetailBody.replaceChildren();
+    const sheet = detail.sheet || {};
+    const rows = [
+      ["来源", detail.origin || "lobby"],
+      ["规则", `${detail.ruleset_id || ""} ${detail.ruleset_version || ""}`],
+      ["收藏", detail.favorite ? "是" : "否"],
+      ["标签", (detail.tags || []).join(" / ") || "无"],
+      ["上次冒险", detail.last_adventure?.title || "暂无记录"],
+      ["职业/身份", detail.occupation || "未填写"],
+      ["背景", detail.background || "未填写"],
+    ];
+    const attributes = sheet.attributes || sheet.characteristics || sheet.abilities;
+    if (attributes && typeof attributes === "object") {
+      rows.push([
+        "属性",
+        Object.entries(attributes)
+          .map(([key, value]) => `${key.toUpperCase()} ${value}`)
+          .join(" · "),
+      ]);
+    }
+    if (sheet.hp !== undefined || sheet.derived?.hp !== undefined) {
+      rows.push(["HP", String(sheet.hp ?? sheet.derived?.hp)]);
+    }
+    if (sheet.sanity !== undefined || sheet.derived?.san !== undefined) {
+      rows.push(["理智", String(sheet.sanity ?? sheet.derived?.san)]);
+    }
+    for (const [label, value] of rows) {
+      const row = document.createElement("div");
+      row.className = "detail-row";
+      const key = document.createElement("span");
+      key.className = "muted";
+      key.textContent = label;
+      const val = document.createElement("strong");
+      val.textContent = value;
+      row.append(key, val);
+      el.characterDetailBody.appendChild(row);
+    }
+    el.characterFavoriteBtn.textContent = detail.favorite
+      ? "★ 已收藏"
+      : "☆ 收藏";
+    el.characterDeleteBtn.disabled = Boolean(detail.favorite);
+    el.characterDeleteBtn.classList.toggle("disabled", Boolean(detail.favorite));
+    openDrawer(el.characterDetailDrawer);
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function toggleCharacterFavorite() {
+  const detail = state.characterDetail;
+  if (!detail || !state.activeProfile) return;
+  try {
+    const updated = await request(
+      `/api/v1/me/characters/${detail.id}/favorite`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          favorite: !detail.favorite,
+        }),
+      }
+    );
+    state.characterDetail = { ...detail, favorite: updated.favorite };
+    await openCharacterDetail(state.characterDetail);
+    await loadCharactersDrawer();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function deleteCharacter() {
+  const detail = state.characterDetail;
+  if (!detail || !state.activeProfile) return;
+  if (detail.favorite) return;
+  if (!window.confirm(`删除角色「${detail.name}」？`)) return;
+  try {
+    await request(
+      `/api/v1/me/characters/${detail.id}?profile_id=${state.activeProfile.id}`,
+      { method: "DELETE" }
+    );
+    closeDrawer(el.characterDetailDrawer);
+    await loadCharactersDrawer();
+  } catch (error) {
+    showError(error.message);
   }
 }
 
@@ -2266,6 +2864,9 @@ async function openCharacterCreate(returnToRoom = false) {
         data.base_sheet || (useRoomForm ? {} : data.default_sheet || {})
       )
     );
+    if (!state.characterSheet.skill_labels) {
+      state.characterSheet.skill_labels = {};
+    }
     state.agentMessages = [];
     state.agentSheet = null;
     el.characterModeLabel.textContent = `${data.ruleset.name} ${data.ruleset.version}`;
@@ -2350,6 +2951,7 @@ function renderCharacterForm() {
 
     const grid = document.createElement("div");
     grid.className = "form-grid";
+    if (section.id === "skills") grid.classList.add("skills-grid");
     for (const field of section.fields || []) {
       const wrapper = document.createElement("label");
       wrapper.className = "form-field";
@@ -2395,7 +2997,234 @@ function renderCharacterForm() {
     }
     el.characterForm.appendChild(grid);
   }
+  renderCustomSkillEditor();
   updateCharacterPoints();
+}
+
+function builtinSkillIds() {
+  const catalog = state.characterData?.requirements?.skill_points?.catalog;
+  return new Set((catalog?.skills || []).map((skill) => skill.id));
+}
+
+function customSkillIds() {
+  const skills = state.characterSheet?.skills || {};
+  const builtin = builtinSkillIds();
+  return Object.keys(skills).filter((skillId) => !builtin.has(skillId));
+}
+
+function customSkillId(label) {
+  const base =
+    String(label)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "") || `skill_${Date.now().toString(36)}`;
+  let skillId = `custom_${base}`.slice(0, 64);
+  const skills = state.characterSheet?.skills || {};
+  while (skills[skillId]) {
+    skillId = `${skillId}_${Math.floor(Math.random() * 90 + 10)}`.slice(0, 64);
+  }
+  return skillId;
+}
+
+function renderCustomSkillEditor() {
+  if (state.characterData?.mode !== "coc" || !state.characterSheet) return;
+  const section = document.createElement("section");
+  section.className = "custom-skill-section";
+  const heading = document.createElement("h4");
+  heading.textContent = "自定义技能";
+  const hint = document.createElement("p");
+  hint.className = "muted";
+  hint.textContent =
+    "目录外技能可以在这里补充；自定义技能基础值为 0，花费占用兴趣点，计入总预算。";
+  section.append(heading, hint);
+
+  const list = document.createElement("div");
+  list.className = "custom-skill-list";
+  state.characterSheet.skill_labels =
+    state.characterSheet.skill_labels || {};
+  const labels = state.characterSheet.skill_labels;
+  const skills = state.characterSheet.skills || {};
+
+  for (const skillId of customSkillIds()) {
+    const row = document.createElement("div");
+    row.className = "custom-skill-row";
+
+    const nameInput = document.createElement("input");
+    nameInput.className = "modal-input";
+    nameInput.type = "text";
+    nameInput.placeholder = "技能名称";
+    nameInput.value = labels[skillId] || skillId;
+    nameInput.addEventListener("input", () => {
+      labels[skillId] = nameInput.value;
+      updateCharacterPoints();
+    });
+
+    const valueInput = document.createElement("input");
+    valueInput.className = "modal-input custom-skill-value";
+    valueInput.type = "number";
+    valueInput.min = "0";
+    valueInput.max = "99";
+    valueInput.value = Number(skills[skillId] || 0);
+    valueInput.addEventListener("input", () => {
+      skills[skillId] =
+        valueInput.value === "" ? 0 : Number(valueInput.value);
+      updateCharacterPoints();
+    });
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost";
+    remove.textContent = "删除";
+    remove.addEventListener("click", () => {
+      delete skills[skillId];
+      delete labels[skillId];
+      renderCustomSkillEditor();
+      updateCharacterPoints();
+    });
+
+    row.append(nameInput, valueInput, remove);
+    list.appendChild(row);
+  }
+
+  const addRow = document.createElement("div");
+  addRow.className = "custom-skill-row custom-skill-add";
+  const newName = document.createElement("input");
+  newName.className = "modal-input";
+  newName.type = "text";
+  newName.placeholder = "新技能名称，例如：潜水摄影";
+  const newValue = document.createElement("input");
+  newValue.className = "modal-input custom-skill-value";
+  newValue.type = "number";
+  newValue.min = "0";
+  newValue.max = "99";
+  newValue.value = "20";
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "primary";
+  add.textContent = "添加技能";
+  add.addEventListener("click", () => {
+    const label = newName.value.trim();
+    if (!label) {
+      showToast("请填写技能名称");
+      return;
+    }
+    if (
+      Object.values(labels).some(
+        (item) => String(item).trim() === label
+      )
+    ) {
+      showToast("这个技能已经存在");
+      return;
+    }
+    const skillId = customSkillId(label);
+    skills[skillId] = Math.max(0, Math.min(99, Number(newValue.value) || 0));
+    labels[skillId] = label;
+    renderCustomSkillEditor();
+    updateCharacterPoints();
+  });
+  addRow.append(newName, newValue, add);
+  list.appendChild(addRow);
+  section.appendChild(list);
+
+  // 替换上一次渲染的自定义区，避免重复。
+  const old = el.characterForm.querySelector(".custom-skill-section");
+  if (old) old.replaceWith(section);
+  else el.characterForm.appendChild(section);
+}
+
+function cocSkillState(requirements, attributes) {
+  const info = requirements?.skill_points;
+  if (!info || !state.characterSheet) return null;
+  const catalog = info.catalog || {};
+  const occupations = catalog.occupations || [];
+  const text = String(state.characterSheet.occupation || "").trim().toLowerCase();
+  const occupation =
+    occupations.find(
+      (item) =>
+        item.key.toLowerCase() === text ||
+        item.label.toLowerCase() === text ||
+        (item.aliases || []).some(
+          (alias) => String(alias).toLowerCase() === text
+        )
+    ) ||
+    occupations.find((item) => item.key === "investigator") ||
+    occupations[0];
+  if (!occupation) return null;
+
+  const dynamic = catalog.dynamic_bases || {};
+  const bases = {};
+  for (const skill of catalog.skills || []) {
+    let base = Number(skill.base);
+    if (dynamic[skill.id] === "dex//2") {
+      base = Math.floor(Number(attributes.dex || 0) / 2);
+    } else if (dynamic[skill.id] === "edu") {
+      base = Number(attributes.edu || 0);
+    }
+    bases[skill.id] = Number.isFinite(base) ? base : 0;
+  }
+
+  const edu = Number(attributes.edu || 0);
+  const dex = Number(attributes.dex || 0);
+  const str = Number(attributes.str || 0);
+  const int = Number(attributes.int || 0);
+  let occupationBudget = edu * 4;
+  if (occupation.formula === "edu2_dex2") occupationBudget = edu * 2 + dex * 2;
+  if (occupation.formula === "edu2_str2") occupationBudget = edu * 2 + str * 2;
+  const personalBudget = int * 2;
+  const occupationSkills = new Set(occupation.skills || []);
+  // 信用评级是每个职业都要处理的特殊技能，按职业点统计。
+  occupationSkills.add("credit_rating");
+  const skills = state.characterSheet.skills || {};
+  const locked = new Set(catalog.locked || []);
+  let occupationSpent = 0;
+  let interestSpent = 0;
+  const warnings = [];
+  for (const [skillId, base] of Object.entries(bases)) {
+    if (locked.has(skillId)) continue;
+    const raw = skills[skillId];
+    const value = Number(raw ?? base);
+    if (!Number.isFinite(value)) {
+      warnings.push(`${skillId} 必须是整数`);
+      continue;
+    }
+    if (value < base) warnings.push(`${skillId} 不能低于基础值 ${base}`);
+    if (value > 99) warnings.push(`${skillId} 不能超过 99`);
+    const gain = Math.max(0, value - base);
+    if (occupationSkills.has(skillId)) occupationSpent += gain;
+    else interestSpent += gain;
+  }
+  // 目录外自定义技能：基础值 0，全部计入兴趣点。
+  for (const [skillId, raw] of Object.entries(skills)) {
+    if (skillId in bases) continue;
+    const value = Number(raw ?? 0);
+    if (!Number.isFinite(value)) {
+      warnings.push(`${skillId} 必须是整数`);
+      continue;
+    }
+    if (value < 0) warnings.push(`${skillId} 不能小于 0`);
+    if (value > 99) warnings.push(`${skillId} 不能超过 99`);
+    interestSpent += Math.max(0, value);
+  }
+  const totalBudget = occupationBudget + personalBudget;
+  const totalSpent = occupationSpent + interestSpent;
+  if (totalSpent > totalBudget) {
+    warnings.push(`技能点超出 ${totalSpent - totalBudget} 点`);
+  }
+  const credit = Number(skills.credit_rating ?? bases.credit_rating ?? 0);
+  const [creditMin, creditMax] = occupation.credit || [0, 99];
+  return {
+    occupation,
+    occupationBudget,
+    personalBudget,
+    occupationSpent,
+    interestSpent,
+    totalBudget,
+    totalSpent,
+    warnings,
+    credit,
+    creditMin,
+    creditMax,
+  };
 }
 
 function updateCharacterPoints() {
@@ -2431,14 +3260,40 @@ function updateCharacterPoints() {
   }
   const total = Number(requirements.points_total || 0);
   const remaining = total - spent;
-  el.characterPoints.hidden = false;
-  el.characterPoints.textContent =
-    `属性点：已用 ${spent} / ${total}，剩余 ${remaining}；` +
+  let pointsText =
+    `可追加属性点（在最低值之上）：已用 ${spent} / ${total}，剩余 ${remaining}；` +
     "不要求全部用完。最低要求：" +
     Object.entries(minimums)
       .map(([key, value]) => `${key.toUpperCase()} ${value}`)
       .join("、");
   if (remaining < 0) warnings.push(`属性点超出 ${-remaining} 点`);
+
+  const skillState = cocSkillState(requirements, attributes);
+  if (skillState) {
+    pointsText +=
+      `\n技能：${skillState.occupation.label}；` +
+      `职业点 ${skillState.occupationSpent}/${skillState.occupationBudget}，` +
+      `兴趣点 ${skillState.interestSpent}/${skillState.personalBudget}，` +
+      `总预算 ${skillState.totalSpent}/${skillState.totalBudget}。`;
+    if (
+      skillState.credit < skillState.creditMin ||
+      skillState.credit > skillState.creditMax
+    ) {
+      pointsText +=
+        ` 信用评级建议 ${skillState.creditMin}-${skillState.creditMax}` +
+        `（当前 ${skillState.credit}，GM 可放宽）。`;
+    }
+    if (skillState.occupationSpent > skillState.occupationBudget) {
+      pointsText += " 注意：职业技能投入超过职业点，可用兴趣点补足。";
+    }
+    if (skillState.interestSpent > skillState.personalBudget) {
+      pointsText +=
+        " 注意：兴趣技能投入超过兴趣点，建议降低非职业技能或把相关技能纳入职业列表。";
+    }
+    warnings.push(...skillState.warnings);
+  }
+  el.characterPoints.hidden = false;
+  el.characterPoints.textContent = pointsText;
   if (!String(state.characterSheet.name || "").trim()) {
     warnings.push("还需要一个角色名");
   }
@@ -2463,10 +3318,14 @@ async function saveCharacter() {
           }),
         }
       );
+      const createdId = state.session.created_character_id;
       state.returnToCreateRoom = false;
       closeDrawer(el.characterCreateView);
       render();
       await loadWaitingCharacters();
+      if (createdId) {
+        el.waitingCharacterSelect.value = `char-${createdId}`;
+      }
       connectWebSocket();
       return;
     }
@@ -2495,10 +3354,50 @@ async function saveCharacter() {
       await loadCharactersDrawer();
     }
   } catch (error) {
+    if (error.code === "CHARACTER_LIMIT_REACHED") {
+      const freed = await freeCharacterSlot();
+      if (freed) {
+        el.characterSave.disabled = false;
+        await saveCharacter();
+        return;
+      }
+    }
     showError(error.message);
   } finally {
     el.characterSave.disabled = false;
     updateCharacterPoints();
+  }
+}
+
+async function freeCharacterSlot() {
+  if (!state.activeProfile) return false;
+  try {
+    const data = await request(
+      `/api/v1/me/characters?profile_id=${state.activeProfile.id}`
+    );
+    const candidates = (data.items || [])
+      .filter((item) => !item.favorite)
+      .sort((a, b) => a.id - b.id);
+    if (!candidates.length) {
+      showError("角色库已满，且全部角色都是收藏；请先取消一个收藏。");
+      return false;
+    }
+    const oldest = candidates[0];
+    if (
+      !window.confirm(
+        `角色库已满（50 个）。删除最早创建的非收藏角色「${oldest.name}」并继续？`
+      )
+    ) {
+      return false;
+    }
+    await request(
+      `/api/v1/me/characters/${oldest.id}?profile_id=${state.activeProfile.id}`,
+      { method: "DELETE" }
+    );
+    return true;
+  } catch (error) {
+    showError(error.message);
+    return false;
   }
 }
 
@@ -2607,7 +3506,86 @@ async function submitAuth(mode) {
 
 function logoutAuth() {
   window.localStorage.removeItem("trpg.auth.token");
+  window.localStorage.removeItem("trpg.demo");
   window.location.reload();
+}
+
+function demoMode() {
+  try {
+    return window.localStorage.getItem("trpg.demo") === "1";
+  } catch (error) {
+    return false;
+  }
+}
+
+function showAuthGate() {
+  el.modeOverlay.hidden = true;
+  el.authGate.hidden = false;
+}
+
+async function submitGateAuth(mode) {
+  const email = el.authGateEmail.value.trim();
+  const password = el.authGatePassword.value;
+  if (!email || !password) {
+    showError("请填写邮箱和密码");
+    return;
+  }
+  try {
+    const path =
+      mode === "register" ? "/api/v1/auth/register" : "/api/v1/auth/login";
+    const data = await request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        mode === "register"
+          ? {
+              email,
+              password,
+              display_name: el.authGateName.value.trim(),
+            }
+          : { email, password }
+      ),
+    });
+    window.localStorage.setItem("trpg.auth.token", data.token);
+    window.localStorage.removeItem("trpg.demo");
+    window.location.reload();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+function enterDemoMode() {
+  window.localStorage.setItem("trpg.demo", "1");
+  window.location.reload();
+}
+
+function loadSettings() {
+  let settings = {};
+  try {
+    settings = JSON.parse(
+      window.localStorage.getItem("trpg.settings") || "{}"
+    );
+  } catch (error) {
+    settings = {};
+  }
+  el.settingOnline.checked = Boolean(settings.online);
+  el.settingInvite.checked = settings.invite !== false;
+  el.settingTraining.checked = Boolean(settings.training);
+  el.settingReduceMotion.checked = Boolean(settings.reduceMotion);
+}
+
+function saveSettings() {
+  const settings = {
+    online: el.settingOnline.checked,
+    invite: el.settingInvite.checked,
+    training: el.settingTraining.checked,
+    reduceMotion: el.settingReduceMotion.checked,
+  };
+  window.localStorage.setItem("trpg.settings", JSON.stringify(settings));
+  document.body.classList.toggle(
+    "reduce-motion",
+    settings.reduceMotion
+  );
 }
 
 function openAccountDrawer() {
@@ -2644,10 +3622,25 @@ el.cancelCreateRoom.addEventListener("click", () =>
   closeDrawer(el.createRoomModal)
 );
 el.confirmCreateRoom.addEventListener("click", createRoomFromModal);
+el.storyPrepForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = el.storyPrepInput.value;
+  el.storyPrepInput.value = "";
+  sendStoryPrep(text);
+});
+el.storyPrepConfirm.addEventListener("click", confirmStoryPrep);
+el.gmAssistForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = el.gmAssistInput.value;
+  el.gmAssistInput.value = "";
+  sendGmAssist(text);
+});
 el.roomCreateCharacter.addEventListener("click", () =>
   openCharacterCreate(true)
 );
 el.waitingCharacterSelect.addEventListener("change", useWaitingCharacter);
+el.characterFavoriteBtn.addEventListener("click", toggleCharacterFavorite);
+el.characterDeleteBtn.addEventListener("click", deleteCharacter);
 el.createCharacterBtn.addEventListener("click", () =>
   openCharacterCreate(false)
 );
@@ -2658,6 +3651,12 @@ el.importCharacterFile.addEventListener("change", importCharacterFile);
 el.cancelMatch.addEventListener("click", () => closeDrawer(el.matchModal));
 el.startMatch.addEventListener("click", startMatch);
 el.readyBtn.addEventListener("click", toggleReady);
+el.waitingChatForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = el.waitingChatInput.value;
+  el.waitingChatInput.value = "";
+  sendWaitingChat(text);
+});
 el.addAiBtn.addEventListener("click", addAiMember);
 el.retainCharacterBtn.addEventListener("click", retainCharacter);
 el.startRoomBtn.addEventListener("click", startRoom);
@@ -2667,9 +3666,6 @@ el.resumeRoomBtn.addEventListener("click", () => roomControl("resume"));
 el.endRoomBtn.addEventListener("click", () => roomControl("end"));
 el.lobbySwitchMode.addEventListener("click", showModeOverlay);
 el.backLobby.addEventListener("click", showLobby);
-el.toggleNotebookBtn.addEventListener("click", () =>
-  setSideMode(state.sideMode === "notebook" ? "character" : "notebook")
-);
 el.notebookAdd.addEventListener("click", () => {
   addNotebookEntry(el.notebookInput.value, "手写");
   el.notebookInput.value = "";
@@ -2702,6 +3698,23 @@ el.accountBtn.addEventListener("click", openAccountDrawer);
 el.authLogin.addEventListener("click", () => submitAuth("login"));
 el.authRegister.addEventListener("click", () => submitAuth("register"));
 el.authLogout.addEventListener("click", logoutAuth);
+el.authGateLogin.addEventListener("click", () => submitGateAuth("login"));
+el.authGateRegister.addEventListener("click", () => submitGateAuth("register"));
+el.authGateDemo.addEventListener("click", enterDemoMode);
+el.settingsBtn.addEventListener("click", () => {
+  loadSettings();
+  openDrawer(el.settingsDrawer);
+});
+el.settingsSwitchAccount.addEventListener("click", logoutAuth);
+for (const input of [
+  el.settingOnline,
+  el.settingInvite,
+  el.settingTraining,
+  el.settingReduceMotion,
+]) {
+  input.addEventListener("change", saveSettings);
+}
+loadSettings();
 el.charactersBtn.addEventListener("click", async () => {
   openDrawer(el.charactersDrawer);
   await loadCharactersDrawer();
@@ -2755,11 +3768,15 @@ el.questionInput.addEventListener("keydown", (event) => {
   }
 });
 
-loadProfiles().catch((error) => {
-  showError(error.message);
-  el.modeGrid.replaceChildren();
-  const message = document.createElement("div");
-  message.className = "mode-loading";
-  message.textContent = error.message;
-  el.modeGrid.appendChild(message);
-});
+if (!authToken() && !demoMode()) {
+  showAuthGate();
+} else {
+  loadProfiles().catch((error) => {
+    showError(error.message);
+    el.modeGrid.replaceChildren();
+    const message = document.createElement("div");
+    message.className = "mode-loading";
+    message.textContent = error.message;
+    el.modeGrid.appendChild(message);
+  });
+}

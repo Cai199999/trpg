@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # 暗线 Agent 持久任务 worker；测试环境关闭。
     agent_worker_enabled: bool = True
     agent_worker_interval: float = 1.0
+    # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
+    story_draft_model: str = "deepseek-chat"
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"

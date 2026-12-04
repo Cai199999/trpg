@@ -239,6 +239,7 @@ class ProfileService:
             "origin": character.origin or "lobby",
             "tags": list(character.tags_json or []),
             "retained": "retained" in set(character.tags_json or []),
+            "favorite": bool(character.is_favorite),
             "avatar": sheet.get("avatar"),
             "last_adventure": last_adventure,
             "occupation": sheet.get("occupation") or sheet.get("class") or "",

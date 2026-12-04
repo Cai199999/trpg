@@ -4,9 +4,27 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>trpg-agent · CoC / DnD / 自定义</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261204-11" />
+    <link rel="stylesheet" href="/static/style.css?v=20261204-25" />
   </head>
   <body>
+    <div id="auth-gate" class="mode-overlay" hidden>
+      <div class="mode-panel auth-panel">
+        <p class="eyebrow">欢迎来到 trpg-agent</p>
+        <h1>登录 / 注册</h1>
+        <p class="muted">登录后进入三条独立档案；也可以先用 demo 账号体验。</p>
+        <div class="auth-form">
+          <input id="auth-gate-email" class="modal-input" type="email" placeholder="邮箱" autocomplete="email" />
+          <input id="auth-gate-password" class="modal-input" type="password" placeholder="密码（至少 8 位）" autocomplete="current-password" />
+          <input id="auth-gate-name" class="modal-input" placeholder="显示名（注册时可选）" autocomplete="nickname" />
+          <div class="auth-actions">
+            <button id="auth-gate-login" class="primary" type="button">登录</button>
+            <button id="auth-gate-register" class="ghost" type="button">注册</button>
+            <button id="auth-gate-demo" class="ghost" type="button">先用 demo 账号进入</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="mode-overlay" class="mode-overlay">
       <div class="mode-panel">
         <p class="eyebrow">登录成功 · 选择今天的档案</p>
@@ -115,7 +133,6 @@
           </div>
           <div class="top-actions">
             <span id="clock" class="pill">--:--</span>
-            <button id="toggle-notebook-btn" class="ghost" title="切换角色 / 笔记本">笔记本</button>
             <button id="pause-room-btn" class="ghost" hidden>暂停</button>
             <button id="resume-room-btn" class="ghost" hidden>继续</button>
             <button id="end-room-btn" class="ghost" hidden>结束</button>
@@ -126,13 +143,14 @@
 
         <section id="players" class="players">
           <div class="player">
-            <div class="avatar ai">AI</div>
-            <div><strong>AI GM</strong><div class="muted">主持人</div></div>
+            <div id="gm-avatar" class="avatar ai">AI</div>
+            <div><strong id="gm-player-name">AI GM</strong><div class="muted">主持人</div></div>
           </div>
-          <div class="player">
-            <div class="avatar">你</div>
+          <div id="self-player-row" class="player">
+            <div id="self-player-avatar" class="avatar">你</div>
             <div><strong id="player-name">测试玩家</strong><div class="muted">在线 · 文字</div></div>
           </div>
+          <div id="extra-players" class="players-extra"></div>
           <div class="player muted" id="ruleset-hint">房间内玩家</div>
         </section>
 
@@ -142,7 +160,7 @@
             <span id="waiting-status" class="muted"></span>
           </div>
           <div id="waiting-members" class="waiting-members"></div>
-          <div class="waiting-character">
+          <div id="waiting-character-box" class="waiting-character">
             <div class="character-item waiting-character-card">
               <img id="waiting-character-avatar" class="character-item-avatar" alt="" />
               <div class="character-item-body">
@@ -152,6 +170,13 @@
             </div>
             <select id="waiting-character-select" class="room-search"></select>
             <button id="room-create-character-btn" class="ghost">创建角色</button>
+          </div>
+          <div class="waiting-chat">
+            <div id="waiting-chat-messages" class="waiting-chat-messages"></div>
+            <form id="waiting-chat-form" class="agent-composer">
+              <input id="waiting-chat-input" class="modal-input" placeholder="准备阶段聊天…" autocomplete="off" />
+              <button class="primary" type="submit">发送</button>
+            </form>
           </div>
           <div class="waiting-actions">
             <button id="ready-btn" class="primary">我已准备</button>
@@ -190,18 +215,35 @@
           </section>
 
           <aside class="side-panel">
-            <div id="side-character-view">
+            <section id="side-character-view" class="side-section">
               <div id="room-avatar" class="room-avatar">
                 <img id="room-avatar-img" alt="角色头像" />
               </div>
               <div id="character" class="character">
                 <p class="muted">角色面板由当前规则引擎生成。</p>
               </div>
+            </section>
+
+            <!-- GM 模式：AI 辅助直接占据角色头像区域，而不是额外弹抽屉。 -->
+            <section id="side-gm-assist-view" class="side-section gm-assist-panel" hidden>
+              <div class="side-section-head">
+                <h3>AI 辅助</h3>
+                <span class="muted">故事 Agent</span>
+              </div>
+              <div id="gm-assist-messages" class="agent-messages gm-assist-messages"></div>
+              <form id="gm-assist-form" class="agent-composer">
+                <input id="gm-assist-input" class="modal-input" placeholder="问下一个节点、NPC 动机、暗线…" autocomplete="off" />
+                <button id="gm-assist-send" class="primary" type="submit">发送</button>
+              </form>
+            </section>
+
+            <section class="side-section side-map-section">
               <h3>地图</h3>
               <div id="map" class="map"></div>
               <p id="license" class="license muted"></p>
-            </div>
-            <section id="side-notebook-view" class="notebook" hidden>
+            </section>
+
+            <section id="side-notebook-view" class="side-section notebook">
               <div class="notebook-head">
                 <h3>笔记本</h3>
                 <button id="notebook-clear" class="ghost">清空</button>
@@ -256,6 +298,20 @@
           />
         </div>
         <div id="characters-list" class="lobby-roster"></div>
+      </div>
+    </div>
+
+    <div id="character-detail-drawer" class="drawer" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3 id="character-detail-name">角色详情</h3>
+          <div class="drawer-head-actions">
+            <button id="character-favorite-btn" class="ghost" type="button">☆ 收藏</button>
+            <button id="character-delete-btn" class="ghost" type="button">删除</button>
+            <button class="drawer-close" data-drawer="character-detail-drawer">×</button>
+          </div>
+        </header>
+        <div id="character-detail-body" class="character-detail-body"></div>
       </div>
     </div>
 
@@ -315,7 +371,7 @@
         <label class="field-label" for="room-dm-mode">主持模式</label>
         <select id="room-dm-mode" class="modal-input">
           <option value="ai" selected>AI GM</option>
-          <option value="host_dm">房主 DM + AI 副驾</option>
+          <option value="host_dm">房主 GM + AI 辅助</option>
         </select>
 
         <label class="field-label">故事标签（元素 / 风格 / 机制）</label>
@@ -349,7 +405,10 @@
       <div class="drawer-panel">
         <header class="drawer-head">
           <h3>个人中心</h3>
-          <button class="drawer-close" data-drawer="account-drawer">×</button>
+          <div class="drawer-head-actions">
+            <button id="settings-btn" class="icon-btn" title="设置" aria-label="设置">⚙</button>
+            <button class="drawer-close" data-drawer="account-drawer">×</button>
+          </div>
         </header>
         <p id="account-name" class="muted"></p>
         <div id="auth-box" class="auth-box">
@@ -368,6 +427,64 @@
         <div id="account-profiles" class="lobby-roster"></div>
         <div class="drawer-empty">
           个人中心（偏好、隐私、通知与训练授权）后续版本接入。
+        </div>
+      </div>
+    </div>
+
+    <div id="story-prep-drawer" class="drawer modal" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3>故事筹备 · GM 与故事 Agent</h3>
+          <button class="drawer-close" data-drawer="story-prep-drawer">×</button>
+        </header>
+        <div id="story-prep-messages" class="agent-messages"></div>
+        <form id="story-prep-form" class="agent-composer">
+          <input id="story-prep-input" class="modal-input" placeholder="修改梗概、节点或 NPC…" autocomplete="off" />
+          <button id="story-prep-send" class="primary" type="submit">发送</button>
+        </form>
+        <div class="modal-actions">
+          <button id="story-prep-confirm" class="primary">确定并发布房间</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="member-card-drawer" class="drawer" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3>玩家角色卡</h3>
+          <button class="drawer-close" data-drawer="member-card-drawer">×</button>
+        </header>
+        <div id="member-card-body" class="character-detail-body"></div>
+      </div>
+    </div>
+
+    <div id="settings-drawer" class="drawer" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3>设置</h3>
+          <button class="drawer-close" data-drawer="settings-drawer">×</button>
+        </header>
+        <div class="settings-list">
+          <label class="settings-row">
+            <span>公开在线状态</span>
+            <input id="setting-online" type="checkbox" />
+          </label>
+          <label class="settings-row">
+            <span>允许好友邀请</span>
+            <input id="setting-invite" type="checkbox" checked />
+          </label>
+          <label class="settings-row">
+            <span>允许将对话用于模型训练</span>
+            <input id="setting-training" type="checkbox" />
+          </label>
+          <label class="settings-row">
+            <span>减少动态效果</span>
+            <input id="setting-reduce-motion" type="checkbox" />
+          </label>
+        </div>
+        <p class="muted">当前仅保存偏好，不改变核心功能。</p>
+        <div class="modal-actions">
+          <button id="settings-switch-account" class="ghost">退出 / 切换账号</button>
         </div>
       </div>
     </div>
@@ -452,6 +569,6 @@
       </div>
     </div>
 
-    <script src="/static/app.js?v=20261204-11"></script>
+    <script src="/static/app.js?v=20261204-25"></script>
   </body>
 </html>

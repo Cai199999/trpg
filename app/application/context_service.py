@@ -50,7 +50,10 @@ class ContextService:
         ruleset = ruleset or CustomD100V1()
         # 只注入当前行动玩家自己的 GM 密语频道；其他玩家的密语不进入本回合上下文。
         all_messages = self.repo.list_messages(
-            session, room.id, profile_id=viewer_profile_id
+            session,
+            room.id,
+            profile_id=viewer_profile_id,
+            include_player_gm=False,
         )
         recent = all_messages[-self.recent_limit :]
         messages, message_meta = self._fit_messages(recent)
@@ -59,16 +62,23 @@ class ContextService:
             session, room.id
         )
         scene = self.repo.get_scene(session, room.id)
-        summaries = self.repo.list_memory_summaries(session, room.id, limit=2)
+        summaries = self.repo.list_memory_summaries(session, room.id, limit=4)
         highlights = self.repo.list_memory_highlights(
             session, room.id, limit=settings.memory_highlight_limit
         )
         decisions = self.repo.list_decisions(session, room.id, limit=5)
         state = dict(room.state_json or {})
         # 内部计时/去重数据不进入 LLM 上下文。
-        state.pop("pending_hint", None)
-        state.pop("node_attempts", None)
-        state.pop("secret_threads", None)
+        for internal_key in (
+            "pending_hint",
+            "node_attempts",
+            "secret_threads",
+            "last_progress_at",
+            "turns_since_progress",
+            "last_hint_at",
+            "party_warnings",
+        ):
+            state.pop(internal_key, None)
         secret_context = self.repo.list_resolved_secret_threads(
             session, room.id, viewer_profile_id
         )
@@ -81,6 +91,37 @@ class ContextService:
             for clue in run_sheet.get("clues", [])
             if clue.get("id") in state.get("clues", [])
         ]
+        node_titles = {
+            node.get("id"): node.get("title", "")
+            for node in run_sheet.get("key_nodes", [])
+        }
+        objective = ""
+        if current_node:
+            guidance = current_node.get("guidance") or {}
+            objective = (
+                f"{current_node.get('title', '')}："
+                f"{guidance.get('standard') or guidance.get('story') or ''}"
+            ).strip("：")
+        # 故事圣经：只放长局容易丢的主线骨架，不重复完整节点图。
+        story_bible = {
+            "premise": run_sheet.get("premise", ""),
+            "current_objective": objective,
+            "resolved_beats": [
+                node_titles[node_id]
+                for node_id in all_node_ids
+                if node_id in resolved and node_titles.get(node_id)
+            ],
+            "remaining_beats": [
+                node_titles[node_id]
+                for node_id in all_node_ids
+                if node_id not in resolved and node_titles.get(node_id)
+            ],
+            "key_flags": list(state.get("flags") or []),
+        }
+        story_brief = state.get("story_brief") or {}
+        if isinstance(story_brief, dict) and story_brief.get("synopsis"):
+            story_bible["gm_agreed_synopsis"] = story_brief.get("synopsis", "")
+            story_bible["gm_notes"] = list(story_brief.get("notes") or [])[-3:]
 
         # 检索层：正常行动检索相关过去事件；指代查询额外回看最近对话。
         # AI GM 可读全房间情节事件，但 DM 秘密不在这里展开（只给事件文本）。
@@ -132,10 +173,15 @@ class ContextService:
                 if module_data
                 else (run_sheet.get("title") or room.title)
             ),
-            # Mock 引擎按脚本工作；真实 LLM 不会使用该字段。
-            # 生成式故事没有内容包 module，脚本放在 run_sheet 里。
+            # Mock 引擎按脚本工作；真实 LLM 不注入该字段，避免浪费 token。
             "mock_script": (
-                module_data.mock_script if module_data else run_sheet.get("mock_script")
+                (
+                    module_data.mock_script
+                    if module_data
+                    else run_sheet.get("mock_script")
+                )
+                if settings.llm_provider == "mock"
+                else None
             ),
             "story_tags": tag_labels(state.get("tags", [])),
             "story_source": state.get("story_source", "preset"),
@@ -161,18 +207,34 @@ class ContextService:
                 state=state,
                 mode=mode,
             ),
-            "tool_catalog": [asdict(spec) for spec in ruleset.tool_specs(pack=pack)],
+            # 叙事阶段禁止调用工具，不需要完整工具目录。
+            "tool_catalog": (
+                [asdict(spec) for spec in ruleset.tool_specs(pack=pack)]
+                if phase != "narrate"
+                else []
+            ),
         }
 
+        slim_run_sheet = {
+            "id": run_sheet.get("id"),
+            "title": run_sheet.get("title"),
+            "premise": run_sheet.get("premise"),
+            "opening": run_sheet.get("opening"),
+            "instance": run_sheet.get("instance"),
+        }
+        if settings.llm_provider == "mock":
+            # Mock 引擎需要内置脚本；真实模型不注入。
+            slim_run_sheet["mock_script"] = run_sheet.get("mock_script")
         return {
             "mode": mode,
             "phase": phase,
             "action": action,
             "title": room.title,
             "difficulty": room.difficulty,
-            # 保留 run_sheet 兼容 Mock 与现有适配器；后续可只传 world 层。
-            "run_sheet": run_sheet,
+            # 只保留 Mock/适配器所需字段，避免把完整 run_sheet 注入每次调用。
+            "run_sheet": slim_run_sheet,
             "world": world,
+            "story_bible": story_bible,
             "state": state,
             "secret": secret_context,
             "character": active_sheet(room_character),

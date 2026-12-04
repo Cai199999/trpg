@@ -11,18 +11,25 @@ from app.api.schemas import (
     AuthLoginRequest,
     AuthRegisterRequest,
     CharacterChatRequest,
+    CharacterFavoriteRequest,
     GMMessageRequest,
     CharacterCreateRequest,
     CharacterImportRequest,
+    GMAssistRequest,
+    GMAssistSendRequest,
     JoinRoomRequest,
     LobbyMatchRequest,
+    MemberDecisionRequest,
     ProfileUpdate,
+    PublishRoomRequest,
     ReadyRequest,
     ReconnectRequest,
     RetainCharacterRequest,
     RoomCharacterCreateRequest,
+    RoomChatRequest,
     RoomCreateRequest,
     SecretReplyRequest,
+    StoryChatRequest,
     SetRoomCharacterRequest,
     ShareSecretRequest,
 )
@@ -151,6 +158,23 @@ def create_character(payload: CharacterCreateRequest) -> dict:
     return character_service.create_character(
         payload.profile_id, payload.name, payload.sheet, origin=payload.origin
     )
+
+
+@router.get("/me/characters/{character_id}")
+def get_character_detail(character_id: int, profile_id: int = Query(..., gt=0)) -> dict:
+    return character_service.get_character_detail(profile_id, character_id)
+
+
+@router.put("/me/characters/{character_id}/favorite")
+def favorite_character(character_id: int, payload: CharacterFavoriteRequest) -> dict:
+    return character_service.set_favorite(
+        payload.profile_id, character_id, payload.favorite
+    )
+
+
+@router.delete("/me/characters/{character_id}")
+def delete_character(character_id: int, profile_id: int = Query(..., gt=0)) -> dict:
+    return character_service.delete_character(profile_id, character_id)
 
 
 @router.post("/me/characters/dedupe")
@@ -371,7 +395,9 @@ def create_room_character(room_id: int, payload: RoomCharacterCreateRequest) -> 
         payload.profile_id,
         {"source": "library", "character_id": created["id"]},
     )
-    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+    view = asdict(service.get_session(room_id, profile_id=payload.profile_id))
+    view["created_character_id"] = created["id"]
+    return view
 
 
 @router.get("/rooms/{room_id}")
@@ -402,6 +428,60 @@ def room_events(
 @router.post("/rooms/{room_id}/reconnect")
 def reconnect_room(room_id: int, payload: ReconnectRequest) -> dict:
     return service.reconnect(room_id, payload.profile_id)
+
+
+@router.post("/rooms/{room_id}/story-chat")
+def story_chat(room_id: int, payload: StoryChatRequest) -> dict:
+    return service.story_chat(room_id, payload.profile_id, payload.messages)
+
+
+@router.post("/rooms/{room_id}/publish")
+def publish_room(room_id: int, payload: PublishRoomRequest) -> dict:
+    return asdict(service.publish_gm_room(room_id, payload.profile_id, payload.brief))
+
+
+@router.post("/rooms/{room_id}/chat")
+def room_chat(room_id: int, payload: RoomChatRequest) -> dict:
+    return asdict(service.room_chat(room_id, payload.profile_id, payload.text))
+
+
+@router.post("/rooms/{room_id}/members/{member_id}/approve")
+def approve_member(
+    room_id: int, member_id: int, payload: MemberDecisionRequest
+) -> dict:
+    return asdict(
+        service.decide_member_character(
+            room_id, payload.profile_id, member_id, approve=True
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/members/{member_id}/reject")
+def reject_member(room_id: int, member_id: int, payload: MemberDecisionRequest) -> dict:
+    return asdict(
+        service.decide_member_character(
+            room_id, payload.profile_id, member_id, approve=False
+        )
+    )
+
+
+@router.get("/rooms/{room_id}/members/{member_id}/character")
+def get_member_character(
+    room_id: int,
+    member_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    return service.get_member_character(room_id, profile_id, member_id)
+
+
+@router.post("/rooms/{room_id}/gm-assist")
+def gm_assist(room_id: int, payload: GMAssistRequest) -> dict:
+    return service.gm_assist(room_id, payload.profile_id, payload.messages)
+
+
+@router.post("/rooms/{room_id}/gm-assist/send")
+def gm_assist_send(room_id: int, payload: GMAssistSendRequest) -> dict:
+    return asdict(service.gm_assist_send(room_id, payload.profile_id, payload.text))
 
 
 @router.post("/rooms/{room_id}/start")

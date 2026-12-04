@@ -16,6 +16,15 @@ from typing import Any
 import httpx
 
 from app.application.character_service import CharacterService
+from app.domain.coc_skills import (
+    COC_SKILL_IDS,
+    COC_SKILL_LABELS,
+    LOCKED_SKILLS,
+    resolve_occupation,
+    skill_base_values,
+    skill_budget,
+    skill_spending,
+)
 from app.config import settings
 from app.domain.errors import GameError
 from app.infrastructure.db.models import Character
@@ -194,6 +203,14 @@ class CharacterAgentService:
         if name_match:
             sheet["name"] = name_match.group(1)
         self._apply_background(slot, sheet, first)
+        if requirements:
+            sheet = self._apply_attribute_plan(sheet, requirements, first)
+        sheet = self._fill_basic_fields(sheet, slot, messages)
+        fitted = False
+        if requirements:
+            sheet, fitted = self._fit_room_points(sheet, requirements)
+        if slot == "coc":
+            sheet = self._suggest_skills(sheet, requirements, first)
 
         turn = len(user_messages)
         if turn == 1:
@@ -207,10 +224,26 @@ class CharacterAgentService:
             sheet = self._enforce_room_minimums(sheet, requirements)
             points = self.character_service.attribute_points(sheet, requirements)
             warnings = self._room_warnings(sheet, requirements, points)
-            reply = (
-                f"{reply}\n\n属性点：已用 {points['spent']}/{points['total']}，"
-                f"剩余 {points['remaining']}（不要求全部用完）。"
+            if fitted:
+                warnings.insert(0, "属性点原方案超支，已自动压到预算内。")
+            basic = self._describe_basic(sheet, slot)
+            if basic:
+                reply += f"\n{basic}"
+            attributes = sheet.get(requirements["attribute_path"]) or {}
+            attr_text = "、".join(
+                f"{key.upper()} {value}" for key, value in attributes.items()
             )
+            reply = (
+                f"{reply}\n\n属性建议：{attr_text}"
+                f"\n可追加属性点：已用 {points['spent']}/{points['total']}，"
+                f"剩余 {points['remaining']}（在最低值之上，不要求全部用完）。"
+            )
+            if slot == "coc" and sheet.get("skills"):
+                reply += "\n" + self._skill_points_text(sheet, requirements)
+            if sheet.get("secret_line"):
+                reply += f"\n暗线建议：{sheet['secret_line']}"
+            if sheet.get("story") or sheet.get("background"):
+                reply += "\n背景已填入左侧表单，可以直接修改。"
             if warnings:
                 reply += "\n建议：" + "；".join(warnings)
             ready = (
@@ -225,6 +258,8 @@ class CharacterAgentService:
                 points=points,
                 requirements=requirements,
             )
+        if slot == "coc" and sheet.get("skills"):
+            reply += "\n" + self._skill_points_text(sheet, requirements)
         return self._result(reply, sheet, ready, form_data)
 
     def _room_result(
@@ -248,6 +283,507 @@ class CharacterAgentService:
             points=points,
             requirements=requirements,
         )
+
+    def _attribute_cost(self, value: int, requirements: dict[str, Any]) -> int:
+        cost_map = requirements.get("cost_map")
+        if cost_map:
+            return int(cost_map.get(str(value), value))
+        return int(value)
+
+    def _apply_attribute_plan(
+        self,
+        sheet: dict[str, Any],
+        requirements: dict[str, Any],
+        text: str,
+    ) -> dict[str, Any]:
+        """按职业倾向在最低值之上分配追加点数。"""
+        path = requirements["attribute_path"]
+        minimums = {key: int(value) for key, value in requirements["minimums"].items()}
+        maximums = {key: int(value) for key, value in requirements["maximums"].items()}
+        keys = list(minimums)
+        lowered = text or ""
+        if any(word in lowered for word in ("打手", "战士", "力量", "格斗", "保镖")):
+            primary, secondary = "str", "con"
+        elif any(word in lowered for word in ("记者", "调查", "侦探", "学者", "档案")):
+            primary, secondary = "int", "dex"
+        elif any(word in lowered for word in ("医生", "护士", "急救")):
+            primary, secondary = ("int", "edu" if "edu" in minimums else "wis")
+        elif any(word in lowered for word in ("盗", "潜行", "敏捷", "游侠", "弓")):
+            primary, secondary = "dex", "int"
+        elif any(word in lowered for word in ("领袖", "社交", "谈判", "魅力")):
+            primary, secondary = "cha", "int"
+        else:
+            primary, secondary = keys[0], keys[min(1, len(keys) - 1)]
+        if primary not in minimums:
+            primary = keys[0]
+        if secondary not in minimums:
+            secondary = keys[min(1, len(keys) - 1)]
+        order = [primary, secondary] + [
+            key for key in keys if key not in {primary, secondary}
+        ]
+        values = dict(minimums)
+        total = int(requirements.get("points_total") or 0)
+        remaining = total
+        weights = {primary: 0.45, secondary: 0.25}
+        for key in order:
+            budget = int(total * weights.get(key, 0.3 / max(len(order) - 2, 1)))
+            spent = 0
+            while values[key] < maximums.get(key, values[key]):
+                delta = self._attribute_cost(
+                    values[key] + 1, requirements
+                ) - self._attribute_cost(values[key], requirements)
+                if delta <= 0 or spent + delta > budget or delta > remaining:
+                    break
+                values[key] += 1
+                spent += delta
+                remaining -= delta
+        # 剩余点数按顺序继续加，保证不超预算。
+        changed = True
+        while remaining > 0 and changed:
+            changed = False
+            for key in order:
+                if values[key] >= maximums.get(key, values[key]):
+                    continue
+                delta = self._attribute_cost(
+                    values[key] + 1, requirements
+                ) - self._attribute_cost(values[key], requirements)
+                if delta <= 0 or delta > remaining:
+                    continue
+                values[key] += 1
+                remaining -= delta
+                changed = True
+        sheet[path] = values
+        return sheet
+
+    def _fill_basic_fields(
+        self,
+        sheet: dict[str, Any],
+        slot: str,
+        messages: list[dict[str, str]],
+    ) -> dict[str, Any]:
+        """补全姓名、年龄、职业、背景、信念与暗线，保证应用建议后有完整卡片。"""
+        sheet = copy.deepcopy(sheet)
+        text = " ".join(
+            str(message.get("content") or "")
+            for message in messages
+            if message.get("role") == "user"
+        ).strip()
+        name = str(sheet.get("name") or "").strip()
+        if not name:
+            match = re.search(r"叫([^\s，。,.!?]{1,12})", text)
+            name = match.group(1) if match else ""
+        if not name:
+            name = {"coc": "无名调查员", "dnd": "无名冒险者"}.get(slot, "无名旅人")
+        sheet["name"] = name
+        occupation = str(sheet.get("occupation") or "").strip()
+        if not occupation:
+            if "打手" in text:
+                occupation = "地下打手"
+            elif "记者" in text:
+                occupation = "记者"
+            elif "医生" in text or "护士" in text:
+                occupation = "医生"
+            elif "侦探" in text:
+                occupation = "侦探"
+            else:
+                occupation = {"coc": "调查员", "dnd": "冒险者"}.get(slot, "旅人")
+        if slot == "coc":
+            sheet["occupation"] = occupation
+            if not sheet.get("age"):
+                sheet["age"] = 30
+            background = sheet.get("background")
+            if not isinstance(background, dict):
+                background = {
+                    "personal_description": str(background or ""),
+                    "ideology": "",
+                }
+            if not str(background.get("personal_description") or "").strip():
+                background["personal_description"] = (
+                    text[:160] or "一个带着秘密来到此地的人。"
+                )
+            if not str(background.get("ideology") or "").strip():
+                background["ideology"] = (
+                    "钱要赚，命也要保住。" if "打手" in text else "真相必须被记录下来。"
+                )
+            sheet["background"] = background
+            sheet = self._apply_custom_skill_request(sheet, text)
+        elif slot == "dnd":
+            sheet.setdefault("race", "人类")
+            sheet.setdefault("class", occupation)
+            if not sheet.get("level"):
+                sheet["level"] = 1
+            if not str(sheet.get("background") or "").strip():
+                sheet["background"] = text[:160] or "边境来的冒险者。"
+        else:
+            sheet["occupation"] = occupation
+            if not str(sheet.get("story") or "").strip():
+                sheet["story"] = text[:160] or "一个带着秘密的旅人。"
+        self._suggest_secret(sheet, text)
+        return sheet
+
+    def _describe_basic(self, sheet: dict[str, Any], slot: str) -> str:
+        parts = []
+        if sheet.get("name"):
+            parts.append(f"姓名：{sheet['name']}")
+        if sheet.get("age"):
+            parts.append(f"年龄：{sheet['age']}")
+        if sheet.get("occupation"):
+            parts.append(f"职业：{sheet['occupation']}")
+        if slot == "coc":
+            background = sheet.get("background") or {}
+            if isinstance(background, dict):
+                if background.get("personal_description"):
+                    parts.append(f"人物描述：{background['personal_description']}")
+                if background.get("ideology"):
+                    parts.append(f"信念：{background['ideology']}")
+        elif sheet.get("background"):
+            parts.append(f"背景：{sheet['background']}")
+        elif sheet.get("story"):
+            parts.append(f"背景：{sheet['story']}")
+        if sheet.get("secret_line"):
+            parts.append(f"暗线：{sheet['secret_line']}")
+        return "\n".join(parts)
+
+    def _fit_room_points(
+        self, sheet: dict[str, Any], requirements: dict[str, Any]
+    ) -> tuple[dict[str, Any], bool]:
+        """把 LLM 给出的超支属性自动压回 points_total 以内。"""
+        path = requirements["attribute_path"]
+        minimums = {key: int(value) for key, value in requirements["minimums"].items()}
+        maximums = {key: int(value) for key, value in requirements["maximums"].items()}
+        values = dict(sheet.get(path) or {})
+        changed = False
+        for key, minimum in minimums.items():
+            value = int(values.get(key, minimum))
+            clipped = max(minimum, min(maximums.get(key, value), value))
+            if clipped != value:
+                values[key] = clipped
+                changed = True
+            else:
+                values[key] = value
+        guard = 0
+        while guard < 1000:
+            points = self.character_service.attribute_points(
+                {path: values}, requirements
+            )
+            if points["remaining"] >= 0:
+                break
+            candidates = [key for key in values if values[key] > minimums.get(key, 0)]
+            if not candidates:
+                break
+            key = max(
+                candidates,
+                key=lambda item: values[item] - minimums.get(item, 0),
+            )
+            values[key] -= 1
+            changed = True
+            guard += 1
+        sheet[path] = values
+        return sheet, changed
+
+    def _skill_focus(self, text: str) -> str:
+        lowered = text or ""
+        if any(
+            word in lowered
+            for word in ("战斗", "打手", "保镖", "枪", "格斗", "剑", "兵")
+        ):
+            return "combat"
+        if any(word in lowered for word in ("潜行", "盗", "小偷", "犯罪")):
+            return "stealth"
+        if any(
+            word in lowered
+            for word in ("社交", "说服", "谈判", "魅惑", "话术", "医生", "护士")
+        ):
+            return "social"
+        return "investigation"
+
+    def _skill_priority(self, focus: str) -> list[str]:
+        priorities = {
+            "combat": [
+                "fighting_brawl",
+                "dodge",
+                "firearms_handgun",
+                "firearms_rifle_shotgun",
+                "first_aid",
+                "stealth",
+                "spot_hidden",
+                "listen",
+            ],
+            "stealth": [
+                "stealth",
+                "locksmith",
+                "sleight_of_hand",
+                "disguise",
+                "spot_hidden",
+                "listen",
+                "dodge",
+                "drive_auto",
+            ],
+            "social": [
+                "persuade",
+                "charm",
+                "fast_talk",
+                "psychology",
+                "intimidate",
+                "listen",
+                "spot_hidden",
+                "library_use",
+            ],
+            "investigation": [
+                "spot_hidden",
+                "library_use",
+                "psychology",
+                "listen",
+                "occult",
+                "photography",
+                "history",
+                "persuade",
+            ],
+        }
+        ordered = list(priorities.get(focus, priorities["investigation"]))
+        for skill_id in COC_SKILL_IDS:
+            if skill_id not in ordered and skill_id not in LOCKED_SKILLS:
+                ordered.append(skill_id)
+        return ordered
+
+    def _add_skill_points(
+        self,
+        skills: dict[str, int],
+        bases: dict[str, int],
+        ordered: list[str],
+        budget: int,
+        *,
+        cap: int = 80,
+    ) -> int:
+        """在给定技能上平均加点，返回实际花费点数。"""
+        if budget <= 0:
+            return 0
+        candidates = [
+            skill_id
+            for skill_id in ordered
+            if skill_id not in LOCKED_SKILLS
+            and int(bases.get(skill_id, 0)) < cap
+        ]
+        # 聚焦前 4~6 项，避免把职业点摊成“样样 1 点”。
+        candidates = candidates[: max(4, min(6, len(candidates)))]
+        spent = 0
+        while budget > 0 and candidates:
+            progressed = False
+            for skill_id in candidates:
+                if budget <= 0:
+                    break
+                current = int(skills.get(skill_id, bases.get(skill_id, 0)))
+                if current >= cap:
+                    continue
+                skills[skill_id] = current + 1
+                budget -= 1
+                spent += 1
+                progressed = True
+            if not progressed:
+                break
+        return spent
+
+    def _suggest_skills(
+        self,
+        sheet: dict[str, Any],
+        requirements: dict[str, Any],
+        text: str,
+    ) -> dict[str, Any]:
+        """按职业、职业点/兴趣点预算和玩家描述，给出可保存的技能分配。"""
+        characteristics = dict(sheet.get("characteristics") or {})
+        occupation_text = str(sheet.get("occupation") or "")
+        budget = skill_budget(characteristics, occupation_text)
+        bases = budget["bases"]
+        incoming = dict(sheet.get("skills") or {})
+        skills = {skill_id: int(bases.get(skill_id, 0)) for skill_id in COC_SKILL_IDS}
+        # 保留玩家/模型新增的自定义技能；基础值按 0 计，占用兴趣点。
+        custom_ids = [
+            str(skill_id)
+            for skill_id in incoming
+            if str(skill_id) not in COC_SKILL_IDS
+        ]
+        for skill_id in custom_ids:
+            try:
+                value = max(0, min(99, int(incoming[skill_id])))
+            except (TypeError, ValueError):
+                value = 0
+            # 新加的自定义技能给一个可用的起点，避免显示 0 点。
+            skills[skill_id] = value or 20
+        labels = dict(sheet.get("skill_labels") or {})
+        for skill_id in custom_ids:
+            labels.setdefault(skill_id, skill_id)
+        custom_spent = sum(skills[skill_id] for skill_id in custom_ids)
+        occupation = resolve_occupation(occupation_text)
+        occupation_skills = [
+            skill_id
+            for skill_id in occupation["skills"]
+            if skill_id in skills and skill_id not in LOCKED_SKILLS
+        ]
+        focus = self._skill_focus(text)
+        ordered = self._skill_priority(focus)
+        occupation_ordered = [
+            skill_id for skill_id in ordered if skill_id in occupation_skills
+        ]
+        occupation_ordered += [
+            skill_id
+            for skill_id in occupation_skills
+            if skill_id not in occupation_ordered
+        ]
+
+        occupation_budget = int(budget["occupation_points"])
+        credit_min, credit_max = occupation["credit"]
+        credit_target = min(99, max(int(credit_min), min(int(credit_max), 30)))
+        if credit_target > int(bases.get("credit_rating", 0)):
+            skills["credit_rating"] = credit_target
+            occupation_budget -= credit_target - int(
+                bases.get("credit_rating", 0)
+            )
+            occupation_budget = max(0, occupation_budget)
+        self._add_skill_points(
+            skills,
+            bases,
+            occupation_ordered,
+            int(occupation_budget * 0.85),
+            cap=80,
+        )
+
+        personal_budget = max(0, int(budget["personal_points"]) - custom_spent)
+        # 兴趣点优先投到非职业技能，避免出现“职业点 204/190”的展示歧义；
+        # 若兴趣点还有剩余，再允许补到职业技能（CoC 规则允许）。
+        personal_ordered = [
+            skill_id
+            for skill_id in ordered
+            if skill_id not in occupation_skills and skill_id not in LOCKED_SKILLS
+        ] + [
+            skill_id
+            for skill_id in ordered
+            if skill_id in occupation_skills and skill_id not in LOCKED_SKILLS
+        ]
+        self._add_skill_points(
+            skills,
+            bases,
+            personal_ordered,
+            int(personal_budget * 0.9),
+            cap=80,
+        )
+        # 兜底：确保总花费不超过职业点 + 兴趣点。
+        spending = skill_spending(
+            skills,
+            bases=bases,
+            occupation_skills=budget["occupation_skills"],
+        )
+        total_budget = int(budget["occupation_points"]) + int(
+            budget["personal_points"]
+        )
+        overflow = spending["total_spent"] - total_budget
+        while overflow > 0:
+            candidates = [
+                skill_id
+                for skill_id, value in skills.items()
+                if value > int(bases.get(skill_id, 0))
+            ]
+            if not candidates:
+                break
+            skill_id = max(
+                candidates,
+                key=lambda item: skills[item] - int(bases.get(item, 0)),
+            )
+            skills[skill_id] -= 1
+            overflow -= 1
+        sheet["skills"] = skills
+        sheet["skill_labels"] = labels
+        return sheet
+
+    def _coc_skill_prompt(self) -> str:
+        return (
+            "CoC 7e 技能规则（必须遵守）："
+            "职业技能点=职业公式（记者/医生/教授/作家 EDU×4；"
+            "私家侦探/警探 EDU×2+DEX×2；士兵/打手 EDU×2+STR×2）；"
+            "兴趣点=INT×2。技能从基础值开始（闪避=DEX÷2，母语=EDU，"
+            "信用评级=0）；职业点用于职业技能与信用评级，兴趣点可加任意技能；"
+            "创建阶段不能提升克苏鲁神话；技能上限 99；信用评级区间只是建议，"
+            "GM 可按背景放宽。必须输出完整 skills 对象；服务端会在返回前按预算重算。"
+            "官方示例 Harvey Walters：记者，EDU 84 / INT 85，"
+            "职业点 336 + 兴趣点 170 = 506，技能总花费正好 506，"
+            "信用评级 41（Keeper 放宽）。"
+            "如果玩家要求目录外技能，可新增自定义技能："
+            "skills 用 id `custom_<短英文/拼音>`，并写入 skill_labels[id]=中文名；"
+            "自定义技能基础值 0、占用兴趣点；除非玩家明确要求，不要删除已有技能。"
+        )
+
+    def _skill_points_text(
+        self, sheet: dict[str, Any], requirements: dict[str, Any]
+    ) -> str:
+        characteristics = dict(sheet.get("characteristics") or {})
+        budget = skill_budget(
+            characteristics, str(sheet.get("occupation") or "")
+        )
+        spending = skill_spending(
+            sheet.get("skills") or {},
+            bases=budget["bases"],
+            occupation_skills=budget["occupation_skills"],
+        )
+        total = int(budget["occupation_points"]) + int(budget["personal_points"])
+        labels = dict(sheet.get("skill_labels") or {})
+        custom = [
+            f"{labels.get(skill_id, skill_id)} {value}"
+            for skill_id, value in (sheet.get("skills") or {}).items()
+            if skill_id not in COC_SKILL_IDS and int(value or 0) > 0
+        ]
+        text = (
+            f"技能点：职业点 {spending['occupation_spent']}/"
+            f"{budget['occupation_points']}，兴趣点 "
+            f"{spending['interest_spent']}/{budget['personal_points']}，"
+            f"总计 {spending['total_spent']}/{total}。"
+        )
+        if custom:
+            text += " 自定义技能：" + "、".join(custom) + "。"
+        return text
+
+    def _apply_custom_skill_request(
+        self, sheet: dict[str, Any], text: str
+    ) -> dict[str, Any]:
+        """从“添加自定义技能：X”这类指令中解析并写入自定义技能。"""
+        patterns = (
+            r"自定义技能[：: ]*[「“\"]?(?:叫|名为)?"
+            r"([\u4e00-\u9fa5A-Za-z0-9·]{2,12})",
+            r"(?:添加|新增|加)(?:一个|个)?技能[：: ]*[「“\"]?"
+            r"(?:叫|名为)?([\u4e00-\u9fa5A-Za-z0-9·]{2,12})",
+        )
+        label = ""
+        for pattern in patterns:
+            match = re.search(pattern, text or "")
+            if match:
+                label = match.group(1).strip()
+                break
+        if not label:
+            return sheet
+        if label in set(COC_SKILL_LABELS.values()):
+            return sheet
+        labels = dict(sheet.get("skill_labels") or {})
+        if label in labels.values():
+            return sheet
+        slug = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
+        if not slug:
+            slug = hashlib.sha1(label.encode("utf-8")).hexdigest()[:8]
+        skill_id = f"custom_{slug}"[:64]
+        skills = dict(sheet.get("skills") or {})
+        skills.setdefault(skill_id, 20)
+        labels[skill_id] = label
+        sheet["skills"] = skills
+        sheet["skill_labels"] = labels
+        return sheet
+
+    def _suggest_secret(self, sheet: dict[str, Any], text: str) -> None:
+        if str(sheet.get("secret_line") or "").strip():
+            return
+        lowered = text or ""
+        if any(word in lowered for word in ("打手", "格斗", "保镖")):
+            sheet["secret_line"] = "我以前替人做过一件不能见光的事，这次可能被认出来。"
+        elif any(word in lowered for word in ("记者", "调查", "侦探")):
+            sheet["secret_line"] = "我隐瞒了自己与失踪者的私人关系。"
+        else:
+            sheet["secret_line"] = "我隐瞒了一段与这件事有关的过去。"
 
     def _enforce_room_minimums(
         self, sheet: dict[str, Any], requirements: dict[str, Any]
@@ -284,6 +820,23 @@ class CharacterAgentService:
                 continue
             if value > int(maximum):
                 warnings.append(f"{key} 超过上限 {maximum}")
+        if requirements.get("skill_points") and sheet.get("skills"):
+            budget = skill_budget(
+                sheet.get("characteristics") or {},
+                str(sheet.get("occupation") or ""),
+            )
+            spending = skill_spending(
+                sheet.get("skills") or {},
+                bases=budget["bases"],
+                occupation_skills=budget["occupation_skills"],
+            )
+            total = int(budget["occupation_points"]) + int(
+                budget["personal_points"]
+            )
+            if spending["total_spent"] > total:
+                warnings.append(
+                    f"技能点超出 {spending['total_spent'] - total} 点"
+                )
         return warnings
 
     def _first_question(self, slot: str) -> str:
@@ -368,8 +921,10 @@ class CharacterAgentService:
             requirement_text = (
                 "\n本局主 Agent 的硬性要求："
                 f"{json.dumps(requirements, ensure_ascii=False)}\n"
-                "属性不得低于 minimums；属性点不得超过 points_total，"
-                "但允许剩余点数不为 0；请主动检查玩家输入并返回 warnings。"
+                "属性不得低于 minimums；points_total 是高于 minimums 的可追加点数，"
+                "不是所有属性数值的总和；追加点数不得超过 points_total，"
+                "但允许剩余点数不为 0。请主动给出属性分配建议，"
+                "并补全背景与可选的 secret_line；返回 warnings。"
             )
         system = (
             "你是跑团角色创建助手。只用中文，只输出 JSON："
@@ -378,8 +933,12 @@ class CharacterAgentService:
             f"当前模式：{slot}；规则：{form_data['ruleset']['name']} "
             f"{form_data['ruleset']['version']}。\n"
             "按规则引导玩家补全角色，不编造规则外字段；信息足够时 ready=true。"
+            "必须主动补全 name、age/occupation、background、secret_line；"
+            "如果属性分配超出 points_total，先在 sheet 中自动调低到预算内再返回，"
+            "不要让玩家手动调低。"
             "secret_line（暗线）是可选的私密信息，只用于你和该玩家及 GM 之间，"
             "不要在其他场合公开。"
+            f"{self._coc_skill_prompt() if slot == 'coc' else ''}\n"
             f"{requirement_text}\n"
             f"默认角色卡：{json.dumps(default_sheet, ensure_ascii=False)}\n"
             f"可编辑字段：{json.dumps(form_data['form'], ensure_ascii=False)}"
@@ -412,13 +971,29 @@ class CharacterAgentService:
             for item in parsed.get("warnings") or []
             if str(item).strip()
         ]
+        sheet = self._fill_basic_fields(sheet, slot, messages)
         points = None
+        fitted = False
         if requirements:
             sheet = self._enforce_room_minimums(sheet, requirements)
+            sheet, fitted = self._fit_room_points(sheet, requirements)
+            if fitted:
+                warnings.insert(0, "属性点原方案超支，已自动压到预算内。")
+        if slot == "coc":
+            sheet = self._suggest_skills(
+                sheet,
+                requirements,
+                " ".join(
+                    str(message.get("content") or "")
+                    for message in messages
+                    if message.get("role") == "user"
+                ),
+            )
+            if sheet.get("skills"):
+                reply += "\n" + self._skill_points_text(sheet, requirements)
+        if requirements:
             points = self.character_service.attribute_points(sheet, requirements)
             warnings.extend(self._room_warnings(sheet, requirements, points))
-            if points["remaining"] < 0:
-                warnings.append("属性点已超支，请调低后再保存")
         return self._result(
             reply,
             sheet,

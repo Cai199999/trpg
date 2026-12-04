@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.infrastructure.db.models import Profile, Room
+from app.infrastructure.db.repositories.lobby import LobbyRepository
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
@@ -66,11 +67,21 @@ def test_join_ready_start_and_per_member_actions(client: TestClient) -> None:
         if member["profile_id"] == second
     )
 
+    # 刷新后重复点击“进入”应按幂等处理：回到同一个房间，不新增成员。
     duplicate = client.post(
         f"/api/v1/rooms/{room_id}/join", json={"profile_id": second}
     )
-    assert duplicate.status_code == 409
-    assert duplicate.json()["error"]["code"] == "ALREADY_MEMBER"
+    assert duplicate.status_code == 200
+    assert len(duplicate.json()["members"]) == 2
+    assert duplicate.json()["current_member_id"] == joined_view["current_member_id"]
+
+    # 大厅列表必须标记已加入，前端刷新后显示“进入”而不是“加入”。
+    with db_session() as session:
+        rooms = LobbyRepository().list_open_rooms(
+            session, "custom_d100", profile_id=second
+        )
+    listed = next(room for room in rooms if room["id"] == room_id)
+    assert listed["joined"] is True
 
     not_ready = client.post(
         f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]}

@@ -29,7 +29,7 @@ def _profiles() -> dict[str, dict]:
     return {item["slot"]: item for item in ProfileService().ensure_profiles()}
 
 
-def _setup_room() -> tuple[int, int, int]:
+def _setup_room(dm_mode: bool = False) -> tuple[int, int, int]:
     profiles = _profiles()
     host = profiles["custom"]
     second = profiles["dnd"]
@@ -40,7 +40,7 @@ def _setup_room() -> tuple[int, int, int]:
             content_pack_id="custom_lighthouse",
             module_id="lighthouse_30",
             character={"source": "pregen", "id": "reporter"},
-            dm_mode=True,
+            dm_mode=dm_mode,
         )
     )
     RoomService().join_room(
@@ -48,12 +48,13 @@ def _setup_room() -> tuple[int, int, int]:
         second["id"],
         {"source": "pregen", "id": "reporter"},
     )
-    RoomService().set_ready(room_id, second["id"], True)
+    if not dm_mode:
+        RoomService().set_ready(room_id, second["id"], True)
     return room_id, host["id"], second["id"]
 
 
 def test_ai_gm_message_is_isolated_per_player() -> None:
-    room_id, host_profile, second_profile = _setup_room()
+    room_id, host_profile, second_profile = _setup_room(dm_mode=False)
     service = GameService(llm=GmMessageLLM())
     service.start(room_id, profile_id=host_profile)
 
@@ -79,8 +80,15 @@ def test_ai_gm_message_is_isolated_per_player() -> None:
 
 
 def test_human_gm_channel_and_player_consent_reveal() -> None:
-    room_id, host_profile, second_profile = _setup_room()
+    room_id, host_profile, second_profile = _setup_room(dm_mode=True)
     service = GameService()
+    RoomService().set_room_character(
+        room_id, second_profile, {"source": "pregen", "id": "reporter"}
+    )
+    with db_session() as session:
+        member = session.scalar(select_member(room_id, second_profile))
+        service.decide_member_character(room_id, host_profile, member.id, approve=True)
+        RoomService().set_ready(room_id, second_profile, True)
     service.start(room_id, profile_id=host_profile)
 
     service.send_gm_message(

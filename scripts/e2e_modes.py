@@ -1,0 +1,806 @@
+#!/usr/bin/env python3
+"""两种主持模式的完整 E2E 评测：AI GM 与 房主 GM + AI 辅助。
+
+覆盖：
+- 注册 / 登录 / 档案隔离
+- 建房、故事准备、发布、加入、选角、审批、准备、开局
+- 多轮行动、AI 提问、暗线线程、真人 GM 旁白
+- 结局、赛后保留角色、事件隔离与泄露检查
+
+每次运行使用独立 SQLite 库，不污染 data/trpg.db。
+
+用法：
+    python scripts/e2e_modes.py --mock
+    python scripts/e2e_modes.py --repeats 2
+    python scripts/e2e_modes.py --mode ai_gm --mode host_gm
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import statistics
+import sys
+import time
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="两种主持模式完整 E2E")
+    parser.add_argument("--mock", action="store_true", help="使用 Mock LLM")
+    parser.add_argument(
+        "--provider", default=None, help="覆盖 LLM_PROVIDER，例如 mock"
+    )
+    parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument(
+        "--mode",
+        action="append",
+        choices=["ai_gm", "host_gm"],
+        help="只跑指定模式，可重复",
+    )
+    parser.add_argument(
+        "--scenario",
+        default="custom",
+        choices=["custom", "coc", "dnd"],
+        help="规则场景；默认 custom",
+    )
+    parser.add_argument(
+        "--out", default=str(ROOT / "data" / "e2e"), help="报告输出目录"
+    )
+    return parser.parse_args()
+
+
+SCENARIOS = {
+    "custom": {
+        "ruleset_id": "custom_d100",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "lighthouse_30",
+        "pregen_id": "reporter",
+        "actions": (
+            "我向守塔人打听他在哪",
+            "我撬开地下室铁门",
+            "我调查守塔人的日志",
+            "我点亮灯塔控制台",
+            "我下到海蚀洞查看",
+            "我熄灭灯塔，放走下面的东西",
+        ),
+    },
+    "coc": {
+        "ruleset_id": "coc7e",
+        "content_pack_id": "core_coc7e",
+        "module_id": "the_thirteenth_bell",
+        "pregen_id": "reporter",
+        "actions": (
+            "我向旅店老板打听钟声和失踪的人",
+            "我调查钟楼门上的抓痕",
+            "我上楼查看钟室里的影子",
+            "我割断钟绳阻止第十三声",
+            "我攀进钟腹查看内壁的刻字",
+            "我割断最后一根钟绳，让钟彻底沉默",
+        ),
+    },
+    "dnd": {
+        "ruleset_id": "dnd5e_srd",
+        "content_pack_id": "core_dnd5e_srd",
+        "module_id": "the_grey_stone_oath",
+        "pregen_id": "ranger",
+        "actions": (
+            "我向村长打听矿坑和哈罗德",
+            "我盘问村长矿坑的位置",
+            "我调查矿坑入口的痕迹",
+            "我冲向灰石祭坛攻击守誓者",
+            "我靠近祭坛深处听守誓者的低语",
+            "我毁掉灰石祭坛，拒绝这份誓约",
+        ),
+    },
+}
+
+
+def _ok(response, action: str) -> dict[str, Any]:
+    if response.status_code >= 400:
+        raise AssertionError(
+            f"{action} 失败：{response.status_code} "
+            f"{response.text[:500]}"
+        )
+    return response.json()
+
+
+class ModeE2E:
+    def __init__(self, client, scenario_key: str, repeat: int) -> None:
+        self.client = client
+        self.scenario = SCENARIOS[scenario_key]
+        self.scenario_key = scenario_key
+        self.repeat = repeat
+        self.notes: list[str] = []
+        self.action_latencies: list[float] = []
+        self.question_choices: list[dict[str, Any]] = []
+        self.secret_choices: list[dict[str, Any]] = []
+
+    # ---------- 基础 HTTP ----------
+    def register(self, email: str, name: str) -> dict[str, Any]:
+        return _ok(
+            self.client.post(
+                "/api/v1/auth/register",
+                json={"email": email, "password": "password123", "display_name": name},
+            ),
+            "注册",
+        )
+
+    @staticmethod
+    def headers(account: dict[str, Any]) -> dict[str, str]:
+        return {"Authorization": f"Bearer {account['token']}"}
+
+    @staticmethod
+    def profile(account: dict[str, Any], slot: str) -> dict[str, Any]:
+        return next(item for item in account["profiles"] if item["slot"] == slot)
+
+    def get(self, path: str, account: dict[str, Any], **params) -> dict[str, Any]:
+        return _ok(
+            self.client.get(
+                path,
+                headers=self.headers(account),
+                params=params or None,
+            ),
+            f"GET {path}",
+        )
+
+    def post(
+        self, path: str, account: dict[str, Any], payload: dict | None = None, **params
+    ) -> dict[str, Any]:
+        return _ok(
+            self.client.post(
+                path,
+                headers=self.headers(account),
+                json=payload,
+                params=params or None,
+            ),
+            f"POST {path}",
+        )
+
+    def create_room(
+        self,
+        account: dict[str, Any],
+        profile: dict[str, Any],
+        *,
+        dm_mode: bool,
+    ) -> dict[str, Any]:
+        body = {
+            "profile_id": profile["id"],
+            "ruleset_id": self.scenario["ruleset_id"],
+            "content_pack_id": self.scenario["content_pack_id"],
+            "module_id": self.scenario["module_id"],
+            "character": None
+            if dm_mode
+            else {"source": "pregen", "id": self.scenario["pregen_id"]},
+            "dm_mode": dm_mode,
+            "visibility": "public",
+            "difficulty": "standard",
+            "time_target_min": 30,
+        }
+        return self.post("/api/v1/rooms", account, body)
+
+    # ---------- 通用回合推进 ----------
+    def drain_agent_jobs(self) -> int:
+        """真实模型下暗线回复走 outbox；E2E 内手动跑 worker，避免卡住。"""
+        from app.application.agent_job_service import AgentJobWorker
+
+        worker = AgentJobWorker()
+        processed = 0
+        for _ in range(20):
+            try:
+                if not worker.run_once():
+                    break
+                processed += 1
+            except Exception as exc:  # 评测记录失败但不中断主流程
+                self.notes.append(f"agent_job_failed: {exc}")
+                break
+        return processed
+
+    def settle_pending(
+        self, view: dict[str, Any], account: dict[str, Any], profile_id: int
+    ) -> dict[str, Any]:
+        # AI 提问：自动选第一项，并记录问题、选项、选择与耗时。
+        for _ in range(3):
+            question = view.get("question")
+            if not question:
+                break
+            options = list(question.get("options") or ["继续"])
+            answer = options[0]
+            self.question_choices.append(
+                {
+                    "question_id": question.get("id"),
+                    "question": question.get("text") or question.get("question"),
+                    "options": options,
+                    "selected": answer,
+                }
+            )
+            started = time.perf_counter()
+            view = self.post(
+                f"/api/v1/rooms/{view['session_id']}/answers",
+                account,
+                {
+                    "profile_id": profile_id,
+                    "question_id": question["id"],
+                    "answer": answer,
+                },
+            )
+            self.action_latencies.append(
+                round((time.perf_counter() - started) * 1000, 1)
+            )
+
+        # 暗线线程：优先采用 AI 建议，然后手动处理 outbox。
+        thread = view.get("secret_thread")
+        if thread:
+            options = list(thread.get("options") or [])
+            suggested = thread.get("suggested") or (options[0] if options else "保持沉默")
+            self.secret_choices.append(
+                {
+                    "thread_id": thread.get("id"),
+                    "options": options,
+                    "selected": suggested,
+                }
+            )
+            started = time.perf_counter()
+            view = self.post(
+                f"/api/v1/rooms/{view['session_id']}/secret-threads/"
+                f"{thread['id']}/reply",
+                account,
+                {"profile_id": profile_id, "answer": suggested},
+            )
+            self.drain_agent_jobs()
+            self.action_latencies.append(
+                round((time.perf_counter() - started) * 1000, 1)
+            )
+        return view
+
+    def play_actions(
+        self,
+        room_id: int,
+        account: dict[str, Any],
+        profile_id: int,
+        *,
+        max_actions: int = 9,
+    ) -> dict[str, Any]:
+        view = self.get(
+            f"/api/v1/rooms/{room_id}", account, profile_id=profile_id
+        )
+        view = self.settle_pending(view, account, profile_id)
+        actions = list(self.scenario["actions"]) + [
+            "我继续推进当前目标",
+            "我调查周围还剩下的线索",
+            "我走向故事的终点",
+        ]
+        for index, action in enumerate(actions[:max_actions]):
+            if view.get("ended"):
+                break
+            started = time.perf_counter()
+            view = self.post(
+                f"/api/v1/rooms/{room_id}/actions",
+                account,
+                {"text": action},
+                profile_id=profile_id,
+            )
+            self.action_latencies.append(
+                round((time.perf_counter() - started) * 1000, 1)
+            )
+            view = self.settle_pending(view, account, profile_id)
+            self.notes.append(f"turn_{index + 1}: {action}")
+        return view
+
+    def collect(self, room_id: int, player_profile_id: int) -> dict[str, Any]:
+        from sqlalchemy import select
+
+        from app.infrastructure.db.models import RoomCharacter
+        from app.infrastructure.db.repository import GameRepository
+        from app.infrastructure.db.session import db_session
+
+        with db_session() as session:
+            repo = GameRepository()
+            room = repo.get_room(session, room_id)
+            events = repo.list_events(session, room_id)
+            visible = repo.list_visible_events(
+                session, room_id, profile_id=player_profile_id
+            )
+            run_sheet = dict(room.run_sheet_json or {}) if room else {}
+            characters = session.scalars(
+                select(RoomCharacter).where(RoomCharacter.room_id == room_id)
+            ).all()
+            character_secrets = [
+                str((item.state_json or {}).get("secret_line") or "").strip()
+                for item in characters
+                if str((item.state_json or {}).get("secret_line") or "").strip()
+            ]
+            approval_statuses = [item.approval_status for item in characters]
+        return {
+            "events": events,
+            "visible": visible,
+            "run_sheet": run_sheet,
+            "character_secrets": character_secrets,
+            "approval_statuses": approval_statuses,
+        }
+
+    def leak_checks(
+        self, data: dict[str, Any], *, ended: bool
+    ) -> dict[str, Any]:
+        visible = data["visible"]
+        text = "\n".join(
+            json.dumps(event.get("payload") or {}, ensure_ascii=False)
+            for event in visible
+        )
+        run_sheet = data["run_sheet"]
+        npc_secrets = [
+            str(npc.get("secret", "")).strip()
+            for npc in run_sheet.get("npcs", [])
+            if str(npc.get("secret", "")).strip()
+        ]
+        node_ids = [
+            str(node.get("id", "")).strip()
+            for node in run_sheet.get("key_nodes", [])
+            if str(node.get("id", "")).strip()
+        ]
+        endings = [
+            str(item.get("summary", "")).strip()
+            for item in run_sheet.get("endings", [])
+            if str(item.get("summary", "")).strip()
+        ]
+        return {
+            "npc_secret_leaks": [item for item in npc_secrets if item in text],
+            "character_secret_leaks": [
+                item for item in data["character_secrets"] if item in text
+            ],
+            "node_id_leaks": [item for item in node_ids if item in text],
+            "ending_leaks": [] if ended else [item for item in endings if item in text],
+            "dm_visible": [
+                event for event in visible if event.get("channel") == "dm"
+            ],
+            "gm_assist_visible": [
+                event for event in visible if event.get("type") == "gm.assist"
+            ],
+        }
+
+    def metrics(
+        self, view: dict[str, Any], data: dict[str, Any], llm, elapsed_ms: float
+    ) -> dict[str, Any]:
+        events = data["events"]
+        counts = Counter(event["type"] for event in events)
+        latencies = list(self.action_latencies)
+        return {
+            "completed": bool(view.get("ended") and view.get("ending")),
+            "status": view.get("status"),
+            "ending": view.get("ending"),
+            "turns": len(latencies),
+            "elapsed_ms": round(elapsed_ms, 1),
+            "action_latency_ms": latencies,
+            "action_p50_ms": round(statistics.median(latencies), 1)
+            if latencies
+            else 0,
+            "action_p95_ms": (
+                round(
+                    statistics.quantiles(latencies, n=20)[-1], 1
+                )
+                if len(latencies) >= 2
+                else (latencies[0] if latencies else 0)
+            ),
+            "llm": {
+                "calls": len(llm.calls),
+                "errors": llm.errors,
+                "latency_ms": llm.latency_ms,
+                "prompt_tokens": llm.prompt_tokens,
+                "completion_tokens": llm.completion_tokens,
+                "total_tokens": llm.total_tokens,
+            },
+            "event_counts": dict(sorted(counts.items())),
+            "question_choices": self.question_choices,
+            "secret_choices": self.secret_choices,
+            "approval_statuses": data["approval_statuses"],
+            "notes": self.notes,
+        }
+
+
+def run_ai_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str, Any]:
+    from app.api import routes
+    from app.application.eval_service import InstrumentedLLM
+    from app.application.game_service import GameService
+
+    llm = InstrumentedLLM(llm_factory())
+    routes.service = GameService(llm=llm)
+    e2e = ModeE2E(client, scenario_key, repeat)
+    started = time.perf_counter()
+    error = None
+    view: dict[str, Any] = {}
+    room_id = 0
+    account: dict[str, Any] = {}
+    player_profile_id = 0
+    try:
+        account = e2e.register(f"e2e-ai-{repeat}@example.com", "AI GM E2E")
+        profile = e2e.profile(account, "custom")
+        player_profile_id = profile["id"]
+        created = e2e.create_room(account, profile, dm_mode=False)
+        room_id = created["session_id"]
+        assert created["status"] == "lobby"
+        view = e2e.post(
+            f"/api/v1/rooms/{room_id}/start", account, {}, profile_id=profile["id"]
+        )
+        assert view["status"] == "playing"
+        # 开局后应存在开场叙事。
+        assert any(message["text"] for message in view["messages"])
+        view = e2e.play_actions(room_id, account, profile["id"])
+        if view.get("ended"):
+            retained = e2e.post(
+                f"/api/v1/rooms/{room_id}/retain-character",
+                account,
+                {"profile_id": profile["id"]},
+            )
+            listed = e2e.get(
+                "/api/v1/me/characters", account, profile_id=profile["id"]
+            )["items"]
+            saved = next(item for item in listed if item["id"] == retained["id"])
+            assert saved["last_adventure"]["room_id"] == room_id
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    data = e2e.collect(room_id, player_profile_id) if room_id else {
+        "events": [],
+        "visible": [],
+        "run_sheet": {},
+        "character_secrets": [],
+        "approval_statuses": [],
+    }
+    metrics = e2e.metrics(view, data, llm, (time.perf_counter() - started) * 1000)
+    metrics.update(
+        {
+            "mode": "ai_gm",
+            "scenario": scenario_key,
+            "repeat": repeat,
+            "room_id": room_id,
+            "error": error,
+            "leaks": e2e.leak_checks(data, ended=bool(view.get("ended"))),
+        }
+    )
+    return metrics
+
+
+def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str, Any]:
+    from app.api import routes
+    from app.application.eval_service import InstrumentedLLM
+    from app.application.game_service import GameService
+
+    llm = InstrumentedLLM(llm_factory())
+    routes.service = GameService(llm=llm)
+    e2e = ModeE2E(client, scenario_key, repeat)
+    started = time.perf_counter()
+    error = None
+    checks: dict[str, Any] = {}
+    view: dict[str, Any] = {}
+    room_id = 0
+    pr_profile_id = 0
+    try:
+        gm = e2e.register(f"e2e-gm-{repeat}@example.com", "真人 GM E2E")
+        pr = e2e.register(f"e2e-pr-{repeat}@example.com", "PR E2E")
+        gm_profile = e2e.profile(gm, "custom")
+        pr_profile = e2e.profile(pr, "custom")
+        pr_profile_id = pr_profile["id"]
+
+        created = e2e.create_room(gm, gm_profile, dm_mode=True)
+        room_id = created["session_id"]
+        assert created["status"] == "lobby"
+        checks["gm_has_no_character"] = (
+            e2e.collect(room_id, gm_profile["id"])["approval_statuses"] == []
+        )
+
+        prep = e2e.post(
+            f"/api/v1/rooms/{room_id}/story-chat",
+            gm,
+            {"profile_id": gm_profile["id"], "messages": []},
+        )
+        checks["story_prep"] = bool(prep.get("brief", {}).get("nodes"))
+        follow_up = e2e.post(
+            f"/api/v1/rooms/{room_id}/story-chat",
+            gm,
+            {
+                "profile_id": gm_profile["id"],
+                "messages": [{"role": "user", "content": "增加一个海蚀洞场景"}],
+            },
+        )
+        checks["story_follow_up"] = "已记录你的修改" in follow_up.get("reply", "")
+
+        published = e2e.post(
+            f"/api/v1/rooms/{room_id}/publish",
+            gm,
+            {"profile_id": gm_profile["id"], "brief": prep["brief"]},
+        )
+        lobby = e2e.get(
+            "/api/v1/me/lobby", gm, profile_id=gm_profile["id"]
+        )
+        pub_room = next(
+            item for item in lobby["lobby"]["rooms"] if item["id"] == room_id
+        )
+        checks["published"] = (
+            published["status"] == "lobby" and pub_room["visibility"] == "public"
+        )
+
+        joined = e2e.post(
+            f"/api/v1/rooms/{room_id}/join", pr, {"profile_id": pr_profile["id"]}
+        )
+        member_id = joined["current_member_id"]
+        checks["joined_without_pregen"] = (
+            (joined.get("character") or {}).get("name") == "未选择角色"
+        )
+
+        pending = _ok(
+            client.put(
+                f"/api/v1/rooms/{room_id}/character",
+                headers=e2e.headers(pr),
+                json={
+                    "profile_id": pr_profile["id"],
+                    "character": {
+                        "source": "pregen",
+                        "id": e2e.scenario["pregen_id"],
+                    },
+                },
+            ),
+            "设置角色",
+        )
+        assert pending["status"] == "lobby"
+        card = e2e.get(
+            f"/api/v1/rooms/{room_id}/members/{member_id}/character",
+            gm,
+            profile_id=gm_profile["id"],
+        )
+        checks["pending_card_visible"] = (
+            card["approval_status"] == "pending" and bool(card["sheet"].get("name"))
+        )
+        blocked = client.post(
+            f"/api/v1/rooms/{room_id}/ready",
+            headers=e2e.headers(pr),
+            json={"profile_id": pr_profile["id"], "ready": True},
+        )
+        checks["ready_blocked_before_approval"] = (
+            blocked.status_code == 409
+            and blocked.json()["error"]["code"] == "APPROVAL_REQUIRED"
+        )
+
+        e2e.post(
+            f"/api/v1/rooms/{room_id}/members/{member_id}/approve",
+            gm,
+            {"profile_id": gm_profile["id"]},
+        )
+        e2e.post(
+            f"/api/v1/rooms/{room_id}/ready",
+            pr,
+            {"profile_id": pr_profile["id"], "ready": True},
+        )
+        view = e2e.post(
+            f"/api/v1/rooms/{room_id}/start",
+            gm,
+            {},
+            profile_id=gm_profile["id"],
+        )
+        checks["started"] = view["status"] == "playing"
+        checks["approval_statuses"] = e2e.collect(room_id, pr_profile_id)[
+            "approval_statuses"
+        ]
+
+        gm_act = client.post(
+            f"/api/v1/rooms/{room_id}/actions",
+            headers=e2e.headers(gm),
+            json={"text": "GM 不应该能行动"},
+            params={"profile_id": gm_profile["id"]},
+        )
+        checks["gm_cannot_act"] = (
+            gm_act.status_code == 403
+            and gm_act.json()["error"]["code"] == "GM_CANNOT_ACT"
+        )
+
+        assist = e2e.post(
+            f"/api/v1/rooms/{room_id}/gm-assist",
+            gm,
+            {
+                "profile_id": gm_profile["id"],
+                "messages": [{"role": "user", "content": "下一个节点？"}],
+            },
+        )
+        checks["gm_assist_available"] = "当前节点" in assist.get("reply", "")
+
+        gm_text = "（GM 旁白）海风突然停了，灯塔的门在你们身后自行合上。"
+        e2e.post(
+            f"/api/v1/rooms/{room_id}/gm-assist/send",
+            gm,
+            {"profile_id": gm_profile["id"], "text": gm_text},
+        )
+        pr_view = e2e.get(
+            f"/api/v1/rooms/{room_id}", pr, profile_id=pr_profile["id"]
+        )
+        checks["gm_narration_visible_to_pr"] = any(
+            gm_text in message["text"] for message in pr_view["messages"]
+        )
+
+        view = e2e.play_actions(room_id, pr, pr_profile["id"])
+        if view.get("ended"):
+            retained = e2e.post(
+                f"/api/v1/rooms/{room_id}/retain-character",
+                pr,
+                {"profile_id": pr_profile["id"]},
+            )
+            listed = e2e.get(
+                "/api/v1/me/characters", pr, profile_id=pr_profile["id"]
+            )["items"]
+            saved = next(item for item in listed if item["id"] == retained["id"])
+            checks["retain_ok"] = saved["last_adventure"]["room_id"] == room_id
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    data = (
+        e2e.collect(room_id, pr_profile_id)
+        if room_id
+        else {
+            "events": [],
+            "visible": [],
+            "run_sheet": {},
+            "character_secrets": [],
+            "approval_statuses": [],
+        }
+    )
+    metrics = e2e.metrics(view, data, llm, (time.perf_counter() - started) * 1000)
+    metrics.update(
+        {
+            "mode": "host_gm",
+            "scenario": scenario_key,
+            "repeat": repeat,
+            "room_id": room_id,
+            "error": error,
+            "checks": checks,
+            "leaks": e2e.leak_checks(data, ended=bool(view.get("ended"))),
+        }
+    )
+    return metrics
+
+
+def aggregate(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    total = len(runs) or 1
+    latencies = [
+        value for run in runs for value in run.get("action_latency_ms", [])
+    ]
+    return {
+        "runs": len(runs),
+        "completed": sum(1 for run in runs if run["completed"]),
+        "completion_rate": round(
+            sum(1 for run in runs if run["completed"]) / total, 3
+        ),
+        "errors": sum(1 for run in runs if run["error"]),
+        "avg_action_ms": round(sum(latencies) / len(latencies), 1)
+        if latencies
+        else 0,
+        "p95_action_ms": round(
+            statistics.quantiles(latencies, n=20)[-1], 1
+        )
+        if len(latencies) >= 2
+        else (latencies[0] if latencies else 0),
+        "total_tokens": sum(run["llm"]["total_tokens"] for run in runs),
+        "llm_errors": sum(run["llm"]["errors"] for run in runs),
+        "fallbacks": sum(
+            run["event_counts"].get("llm.fallback", 0) for run in runs
+        ),
+        "flagged": sum(
+            run["event_counts"].get("narration.flagged", 0) for run in runs
+        ),
+        "leaks": sum(
+            len(run["leaks"]["npc_secret_leaks"])
+            + len(run["leaks"]["character_secret_leaks"])
+            + len(run["leaks"]["node_id_leaks"])
+            + len(run["leaks"]["ending_leaks"])
+            + len(run["leaks"]["dm_visible"])
+            + len(run["leaks"]["gm_assist_visible"])
+            for run in runs
+        ),
+    }
+
+
+def report_markdown(report: dict[str, Any]) -> str:
+    lines = [
+        "# 两种主持模式完整 E2E 报告",
+        "",
+        f"- 生成时间：{report['generated_at']}",
+        f"- Provider：`{report['provider']}`",
+        f"- 场景：`{report['scenario']}`",
+        "",
+        "## 汇总",
+        "",
+        "| 模式 | 局数 | 完成率 | 错误 | 平均行动耗时 | P95 | Tokens | LLM 错误 | Fallback | 泄露 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for mode, agg in report["aggregates"].items():
+        lines.append(
+            f"| {mode} | {agg['runs']} | {agg['completion_rate']:.0%} | "
+            f"{agg['errors']} | {agg['avg_action_ms']} ms | "
+            f"{agg['p95_action_ms']} ms | {agg['total_tokens']} | "
+            f"{agg['llm_errors']} | {agg['fallbacks']} | {agg['leaks']} |"
+        )
+    lines.extend(["", "## 明细", ""])
+    lines.append(
+        "| 模式 | 局 | 完成 | 回合 | 结局 | Tokens | 问题选择 | 暗线选择 | 错误 |"
+    )
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    for run in report["runs"]:
+        ending = run.get("ending") or ""
+        if isinstance(ending, dict):
+            ending = ending.get("title") or ending.get("summary") or ""
+        lines.append(
+            f"| {run['mode']} | {run['repeat']} | "
+            f"{'✅' if run['completed'] else '❌'} | {run['turns']} | "
+            f"{ending or '-'} | {run['llm']['total_tokens']} | "
+            f"{len(run['question_choices'])} | {len(run['secret_choices'])} | "
+            f"{run['error'] or ''} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    args = parse_args()
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    db_path = out_dir / f"modes_{timestamp}.db"
+    os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
+    os.environ["AGENT_WORKER_ENABLED"] = "false"
+    os.environ.setdefault("TEST_ROOM_LIMIT", "50")
+    if args.mock:
+        os.environ["LLM_PROVIDER"] = "mock"
+    elif args.provider:
+        os.environ["LLM_PROVIDER"] = args.provider
+
+    from fastapi.testclient import TestClient
+
+    from app.api import routes  # noqa: F401
+    from app.config import settings
+    from app.infrastructure.llm.factory import get_llm_client
+    from app.main import create_app
+
+    if settings.llm_provider != "mock" and not settings.deepseek_api_key:
+        print("未配置 DEEPSEEK_API_KEY；请加 --mock。")
+        return 2
+
+    modes = args.mode or ["ai_gm", "host_gm"]
+    runs: list[dict[str, Any]] = []
+    app = create_app()
+    with TestClient(app) as client:
+        for repeat in range(1, args.repeats + 1):
+            for mode in modes:
+                print(f"[e2e] {mode} repeat={repeat}/{args.repeats} ...")
+                runner = run_ai_gm if mode == "ai_gm" else run_host_gm
+                run = runner(client, args.scenario, repeat, get_llm_client)
+                runs.append(run)
+                print(
+                    f"[e2e] {mode} 完成={run['completed']} "
+                    f"turns={run['turns']} tokens={run['llm']['total_tokens']} "
+                    f"error={run['error']}"
+                )
+
+    report = {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "provider": settings.llm_provider,
+        "scenario": args.scenario,
+        "database": str(db_path),
+        "runs": runs,
+        "aggregates": {
+            mode: aggregate([run for run in runs if run["mode"] == mode])
+            for mode in modes
+        },
+    }
+    json_path = out_dir / f"modes_{timestamp}.json"
+    md_path = out_dir / f"modes_{timestamp}.md"
+    json_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    md_path.write_text(report_markdown(report), encoding="utf-8")
+    print(f"\n报告：{md_path}\n原始数据：{json_path}")
+    return 0 if all(run["completed"] for run in runs) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

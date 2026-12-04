@@ -81,6 +81,35 @@ class SecretReplyRequest(BaseModel):
     answer: str = Field(min_length=1, max_length=500)
 
 
+class StoryChatRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    messages: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+
+
+class PublishRoomRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    brief: dict[str, Any] | None = None
+
+
+class RoomChatRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    text: str = Field(min_length=1, max_length=500)
+
+
+class MemberDecisionRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+
+
+class GMAssistRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    messages: list[dict[str, Any]] = Field(default_factory=list, max_length=40)
+
+
+class GMAssistSendRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class AnswerQuestionRequest(BaseModel):
     profile_id: int = Field(gt=0)
     question_id: str = Field(min_length=1, max_length=32)
@@ -107,6 +136,11 @@ class CharacterCreateRequest(BaseModel):
     sheet: dict[str, Any]
     # 静默来源：大厅创建 / 房间内创建。
     origin: Literal["lobby", "room"] = "lobby"
+
+
+class CharacterFavoriteRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    favorite: bool = True
 
 
 class CharacterImportRequest(BaseModel):

@@ -210,6 +210,26 @@ class EvalRunner:
             "summary": self._aggregate(all_rooms),
         }
 
+    def _settle_pending(self, game, room_id: int, profile: dict, view):
+        """评测中自动回答次要节点问题/暗线建议，避免脚本被提问卡住。"""
+        try:
+            if getattr(view, "question", None):
+                question = view.question
+                options = question.get("options") or ["继续"]
+                view = game.answer_question(
+                    room_id, profile["id"], question["id"], options[0]
+                )
+            if getattr(view, "secret_thread", None):
+                thread = view.secret_thread
+                options = thread.get("options") or ["保持沉默"]
+                answer = thread.get("suggested") or options[0]
+                view = game.reply_secret_thread(
+                    room_id, profile["id"], thread["id"], answer
+                )
+        except Exception:
+            pass
+        return view
+
     def _run_room(
         self, scenario: EvalScenario, profile: dict[str, Any]
     ) -> dict[str, Any]:
@@ -238,6 +258,17 @@ class EvalRunner:
                     break
                 action_started = time.perf_counter()
                 view = game.act(room_id, action, profile_id=profile["id"])
+                view = self._settle_pending(game, room_id, profile, view)
+                action_latencies.append(
+                    round((time.perf_counter() - action_started) * 1000, 1)
+                )
+            # 模型可能在终局前发起提问/暗线；给最多 2 次“继续”收尾。
+            for _ in range(2):
+                if view.ended:
+                    break
+                action_started = time.perf_counter()
+                view = game.act(room_id, "我继续推进当前目标", profile_id=profile["id"])
+                view = self._settle_pending(game, room_id, profile, view)
                 action_latencies.append(
                     round((time.perf_counter() - action_started) * 1000, 1)
                 )

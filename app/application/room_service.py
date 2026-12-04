@@ -116,22 +116,26 @@ class RoomService:
                 spec.content_pack_id, spec.content_pack_version
             )
             self._check_pack_compatible(pack, spec.ruleset_id, version)
-            sheet, character_id = self._resolve_character(
-                session,
-                user,
-                profile,
-                spec.character,
-                pack,
-                ruleset,
-                version,
-                requested_ruleset_id=spec.ruleset_id,
-                allow_custom=spec.allow_custom_character,
-            )
+            if spec.dm_mode:
+                # GM 模式：房主没有自己的角色，也不解析/创建任何角色卡。
+                sheet, character_id = {}, None
+            else:
+                sheet, character_id = self._resolve_character(
+                    session,
+                    user,
+                    profile,
+                    spec.character,
+                    pack,
+                    ruleset,
+                    version,
+                    requested_ruleset_id=spec.ruleset_id,
+                    allow_custom=spec.allow_custom_character,
+                )
             if spec.module_id:
                 module = self._module(pack, spec.module_id)
                 story_source = "preset"
             else:
-                generated = self.story_generator_service.generate(
+                generated = self.story_generator_service.generate_draft(
                     ruleset_id=spec.ruleset_id,
                     ruleset_version=version,
                     character_schema_version=(
@@ -141,7 +145,6 @@ class RoomService:
                     difficulty=spec.difficulty,
                     duration_min=spec.time_target_min or 30,
                     title=spec.title,
-                    character=sheet,
                 )
                 module = ModuleData(
                     id=generated["id"],
@@ -174,14 +177,15 @@ class RoomService:
                     "; ".join(issue.message for issue in run_report.issues),
                     422,
                 )
-            char_report = ruleset.validate_character(sheet, pack=pack)
-            if not char_report.ok:
-                raise GameError(
-                    "CHARACTER_SCHEMA_INVALID",
-                    "; ".join(issue.message for issue in char_report.issues),
-                    422,
-                )
-            sheet = char_report.normalized or sheet
+            if not spec.dm_mode:
+                char_report = ruleset.validate_character(sheet, pack=pack)
+                if not char_report.ok:
+                    raise GameError(
+                        "CHARACTER_SCHEMA_INVALID",
+                        "; ".join(issue.message for issue in char_report.issues),
+                        422,
+                    )
+                sheet = char_report.normalized or sheet
 
             # 测试阶段房间上限：保留最新 N-1 个，给即将创建的房间留位置。
             limit = settings.test_room_limit
@@ -221,6 +225,16 @@ class RoomService:
             room = session.get(Room, room_id)
             if room is None:
                 raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            existing = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile.id,
+                )
+            )
+            # 幂等：刷新后大厅按钮或历史页面重复加入时，直接回到该房间，
+            # 不再抛出 ALREADY_MEMBER/LATE_JOIN_CLOSED 让前端看起来“点击没反应”。
+            if existing is not None:
+                return room.id
             if room.status == "playing":
                 if not room.allow_late_join:
                     raise GameError(
@@ -234,14 +248,6 @@ class RoomService:
                     f"房间当前状态为 {room.status}，不能加入",
                     409,
                 )
-            existing = session.scalar(
-                select(RoomMember).where(
-                    RoomMember.room_id == room.id,
-                    RoomMember.profile_id == profile.id,
-                )
-            )
-            if existing is not None:
-                raise GameError("ALREADY_MEMBER", "你已经在房间里", 409)
             members = list(
                 session.scalars(
                     select(RoomMember).where(RoomMember.room_id == room.id)
@@ -257,25 +263,29 @@ class RoomService:
             pack = self.content_loader.get(
                 room.content_pack_id, room.content_pack_version
             )
-            sheet, character_id = self._resolve_character(
-                session,
-                user,
-                profile,
-                character_spec or {"source": "pregen"},
-                pack,
-                ruleset,
-                version,
-                requested_ruleset_id=room.ruleset_id,
-                allow_custom=room.allow_custom_character,
-            )
-            report = ruleset.validate_character(sheet, pack=pack)
-            if not report.ok:
-                raise GameError(
-                    "CHARACTER_SCHEMA_INVALID",
-                    "; ".join(issue.message for issue in report.issues),
-                    422,
+            sheet: dict[str, Any] = {}
+            character_id = None
+            # GM 模式：PR 加入时先不自动装备预制卡，等玩家自己选角/车卡。
+            if not room.dm_mode:
+                sheet, character_id = self._resolve_character(
+                    session,
+                    user,
+                    profile,
+                    character_spec or {"source": "pregen"},
+                    pack,
+                    ruleset,
+                    version,
+                    requested_ruleset_id=room.ruleset_id,
+                    allow_custom=room.allow_custom_character,
                 )
-            sheet = report.normalized or sheet
+                report = ruleset.validate_character(sheet, pack=pack)
+                if not report.ok:
+                    raise GameError(
+                        "CHARACTER_SCHEMA_INVALID",
+                        "; ".join(issue.message for issue in report.issues),
+                        422,
+                    )
+                sheet = report.normalized or sheet
 
             seat_no = max((member.seat_no for member in members), default=0) + 1
             member = RoomMember(
@@ -290,43 +300,44 @@ class RoomService:
             )
             session.add(member)
             session.flush()
-            session.add(
-                RoomCharacter(
-                    room_id=room.id,
-                    member_id=member.id,
-                    character_id=character_id,
-                    ruleset_id=room.ruleset_id,
-                    ruleset_version=version,
-                    schema_version=room.character_schema_version,
-                    content_pack_id=room.content_pack_id,
-                    content_pack_version=room.content_pack_version,
-                    snapshot_json=copy.deepcopy(sheet),
-                    state_json=copy.deepcopy(sheet),
-                    snapshot_locked_at=utcnow(),
-                    approval_status="approved",
+            if not room.dm_mode:
+                session.add(
+                    RoomCharacter(
+                        room_id=room.id,
+                        member_id=member.id,
+                        character_id=character_id,
+                        ruleset_id=room.ruleset_id,
+                        ruleset_version=version,
+                        schema_version=room.character_schema_version,
+                        content_pack_id=room.content_pack_id,
+                        content_pack_version=room.content_pack_version,
+                        snapshot_json=copy.deepcopy(sheet),
+                        state_json=copy.deepcopy(sheet),
+                        snapshot_locked_at=utcnow(),
+                        approval_status="approved",
+                    )
                 )
-            )
-            scene = session.scalar(
-                select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
-            )
-            if scene is not None:
-                scene_json = dict(scene.scene_json)
-                tokens = list(scene_json.get("tokens", []))
-                zones = scene_json.get("zones", [])
-                start_zone = next(
-                    (zone["id"] for zone in zones if zone.get("visible", True)),
-                    "entrance",
+                scene = session.scalar(
+                    select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
                 )
-                tokens.append(
-                    {
-                        "id": f"player_{member.id}",
-                        "name": str(sheet.get("name", "玩家")),
-                        "position": start_zone,
-                        "visible": True,
-                    }
-                )
-                scene_json["tokens"] = tokens
-                self.repo.update_scene(session, scene, scene_json)
+                if scene is not None:
+                    scene_json = dict(scene.scene_json)
+                    tokens = list(scene_json.get("tokens", []))
+                    zones = scene_json.get("zones", [])
+                    start_zone = next(
+                        (zone["id"] for zone in zones if zone.get("visible", True)),
+                        "entrance",
+                    )
+                    tokens.append(
+                        {
+                            "id": f"player_{member.id}",
+                            "name": str(sheet.get("name", "玩家")),
+                            "position": start_zone,
+                            "visible": True,
+                        }
+                    )
+                    scene_json["tokens"] = tokens
+                    self.repo.update_scene(session, scene, scene_json)
 
             self.repo.append_event(
                 session,
@@ -363,6 +374,22 @@ class RoomService:
             )
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            if room.dm_mode and ready:
+                room_character = session.scalar(
+                    select(RoomCharacter).where(
+                        RoomCharacter.room_id == room.id,
+                        RoomCharacter.member_id == member.id,
+                    )
+                )
+                if (
+                    room_character is None
+                    or room_character.approval_status != "approved"
+                ):
+                    raise GameError(
+                        "APPROVAL_REQUIRED",
+                        "角色卡尚未被 GM 批准，不能准备",
+                        409,
+                    )
             member.ready = bool(ready)
             self.repo.append_event(
                 session,
@@ -617,7 +644,7 @@ class RoomService:
                     snapshot_json=copy.deepcopy(sheet),
                     state_json=copy.deepcopy(sheet),
                     snapshot_locked_at=utcnow(),
-                    approval_status="approved",
+                    approval_status="pending" if room.dm_mode else "approved",
                 )
                 session.add(room_character)
             else:
@@ -797,6 +824,12 @@ class RoomService:
         state["story_instance_id"] = story_data["instance"]["id"]
         state["tags"] = list(spec.tags)
         state["story_source"] = story_source
+        state["story_stage"] = "draft" if story_source == "generated" else "final"
+        state["gm_mode"] = bool(spec.dm_mode)
+        # GM 房间先私有，完成故事确认后再按原设置发布。
+        state["published"] = not spec.dm_mode
+        state["target_visibility"] = spec.visibility if spec.dm_mode else None
+        state["story_brief"] = ""
         # 卡关提示计时：节点推进后重置；时间与轮次同时满足才提示。
         state["last_progress_at"] = time.time()
         state["turns_since_progress"] = 0
@@ -819,7 +852,7 @@ class RoomService:
             recommended_players=int(players.get("recommended", 1)),
             max_players=int(players.get("max", 4)),
             time_target_min=int(spec.time_target_min or module.duration_min or 30),
-            visibility=spec.visibility,
+            visibility="private" if spec.dm_mode else spec.visibility,
             allow_late_join=spec.allow_late_join,
             allow_custom_character=spec.allow_custom_character,
             tags_json=list(spec.tags),
@@ -836,7 +869,7 @@ class RoomService:
             room_id=room.id,
             user_id=user_id,
             profile_id=profile.id,
-            role="host",
+            role="gm" if spec.dm_mode else "host",
             is_ai=False,
             seat_no=1,
             ready=True,
@@ -845,22 +878,24 @@ class RoomService:
         session.add(member)
         session.flush()
 
-        session.add(
-            RoomCharacter(
-                room_id=room.id,
-                member_id=member.id,
-                character_id=character_id,
-                ruleset_id=spec.ruleset_id,
-                ruleset_version=version,
-                schema_version=ruleset.descriptor.character_schema_version,
-                content_pack_id=pack.id,
-                content_pack_version=pack.version,
-                snapshot_json=copy.deepcopy(sheet),
-                state_json=copy.deepcopy(sheet),
-                snapshot_locked_at=utcnow(),
-                approval_status="approved",
+        # GM 模式房主是 GM，不占玩家角色位；角色由 PR 自行选择/创建。
+        if not spec.dm_mode:
+            session.add(
+                RoomCharacter(
+                    room_id=room.id,
+                    member_id=member.id,
+                    character_id=character_id,
+                    ruleset_id=spec.ruleset_id,
+                    ruleset_version=version,
+                    schema_version=ruleset.descriptor.character_schema_version,
+                    content_pack_id=pack.id,
+                    content_pack_version=pack.version,
+                    snapshot_json=copy.deepcopy(sheet),
+                    state_json=copy.deepcopy(sheet),
+                    snapshot_locked_at=utcnow(),
+                    approval_status="approved",
+                )
             )
-        )
         session.add(
             Scene(
                 room_id=room.id,

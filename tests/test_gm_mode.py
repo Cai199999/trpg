@@ -1,0 +1,111 @@
+from app.application.game_service import GameService
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
+from app.infrastructure.db.models import Room
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+
+
+def _profiles() -> dict[str, dict]:
+    return {item["slot"]: item for item in ProfileService().ensure_profiles()}
+
+
+def _gm_room() -> tuple[int, int, int]:
+    profiles = _profiles()
+    gm = profiles["custom"]
+    pr = profiles["dnd"]
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=gm["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+            dm_mode=True,
+            visibility="public",
+        )
+    )
+    RoomService().join_room(
+        room_id,
+        pr["id"],
+        {"source": "pregen", "id": "reporter"},
+    )
+    return room_id, gm["id"], pr["id"]
+
+
+def test_gm_room_story_prep_publish_and_approval() -> None:
+    room_id, gm_id, pr_id = _gm_room()
+    repo = GameRepository()
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        assert room is not None
+        assert room.dm_mode is True
+        assert room.visibility == "private"
+        gm_member = repo.get_member_by_profile(session, room_id, gm_id)
+        pr_member = repo.get_member_by_profile(session, room_id, pr_id)
+        assert gm_member.role == "gm"
+        assert (
+            repo.get_room_character_for_member(session, room.id, gm_member.id) is None
+        )
+        pr_character = repo.get_room_character_for_member(
+            session, room.id, pr_member.id
+        )
+        assert pr_character is None
+
+    service = GameService()
+    chat = service.story_chat(room_id, gm_id, [])
+    assert "梗概" in chat["reply"]
+    assert chat["brief"]["nodes"]
+    assert "艾琳" not in chat["reply"]
+
+    follow_up = service.story_chat(
+        room_id,
+        gm_id,
+        [{"role": "user", "content": "增加一个海蚀洞场景"}],
+    )
+    assert "已记录你的修改" in follow_up["reply"]
+    assert "开场：" not in follow_up["reply"]
+
+    published = service.publish_gm_room(room_id, gm_id, chat["brief"])
+    assert published.status == "lobby"
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        assert room.visibility == "public"
+        assert room.state_json["published"] is True
+
+    service.room_chat(room_id, pr_id, "大家好，我准备好了。")
+    RoomService().set_room_character(
+        room_id, pr_id, {"source": "pregen", "id": "reporter"}
+    )
+    pending_card = service.get_member_character(room_id, gm_id, pr_member.id)
+    assert pending_card["approval_status"] == "pending"
+    assert pending_card["sheet"]["name"]
+    try:
+        RoomService().set_ready(room_id, pr_id, True)
+        raised = False
+    except Exception as exc:
+        raised = getattr(exc, "code", "") == "APPROVAL_REQUIRED"
+    assert raised is True
+
+    approved = service.decide_member_character(
+        room_id, gm_id, pr_member.id, approve=True
+    )
+    assert approved.status == "lobby"
+    RoomService().set_ready(room_id, pr_id, True)
+
+    started = service.start(room_id, profile_id=gm_id)
+    assert started.status == "playing"
+    assist = service.gm_assist(
+        room_id, gm_id, [{"role": "user", "content": "下一个节点？"}]
+    )
+    assert "当前节点" in assist["reply"]
+
+
+def test_gm_mode_room_form_ignores_story_minimums() -> None:
+    room_id, gm_id, pr_id = _gm_room()
+    from app.application.character_service import CharacterService
+
+    data = CharacterService().room_character_form(room_id, pr_id)
+    assert data["requirements"]["source"] == "ai_gm"
+    assert data["requirements"]["party"] == []
+    assert data["requirements"]["notes"].startswith("GM 模式")

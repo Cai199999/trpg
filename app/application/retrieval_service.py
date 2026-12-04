@@ -248,19 +248,22 @@ class RetrievalService:
             )
         events = list(session.scalars(statement.order_by(Event.seq)).all())
 
+        bm25 = self._bm25_scores(events, terms)
         scored: list[tuple[float, Event]] = []
         for event in events:
             text = _event_text(event)
             if not text:
                 continue
             lowered = text.lower()
-            score = 0.0
+            keyword_score = 0.0
             for term in terms:
                 if term in lowered:
                     # 词越长信息量越大：bigram 记 2 分，英文词按长度加分。
-                    score += len(term)
+                    keyword_score += len(term)
             if len(phrase) >= 2 and phrase.lower() in lowered:
-                score += 5.0
+                keyword_score += 5.0
+            # 关键词保底 + BM25 词频/文档频率加权，兼顾精确命中与长文档。
+            score = keyword_score + bm25.get(event.seq, 0.0)
             if score > 0:
                 scored.append((score, event))
 
@@ -280,6 +283,44 @@ class RetrievalService:
             "count": len(items),
             "items": items,
         }
+
+    def _bm25_scores(self, events: list[Event], terms: set[str]) -> dict[int, float]:
+        """轻量 BM25：中文 bigram 作为词项，不引入额外检索依赖。"""
+        if not terms or not events:
+            return {}
+        documents: list[tuple[int, dict[str, int], int]] = []
+        document_frequency: dict[str, int] = {}
+        for event in events:
+            text = _event_text(event)
+            if not text:
+                continue
+            tokens = _tokenize(text)
+            counts: dict[str, int] = {}
+            for token in tokens:
+                counts[token] = counts.get(token, 0) + 1
+            documents.append((event.seq, counts, len(tokens)))
+            for token in tokens:
+                document_frequency[token] = document_frequency.get(token, 0) + 1
+        if not documents:
+            return {}
+
+        total = len(documents)
+        average_length = sum(length for _, _, length in documents) / total or 1.0
+        k1, b = 1.5, 0.75
+        scores: dict[int, float] = {}
+        for seq, counts, length in documents:
+            score = 0.0
+            for term in terms:
+                frequency = counts.get(term, 0)
+                if not frequency:
+                    continue
+                df = document_frequency.get(term, 0)
+                idf = max(0.0, ((total - df + 0.5) / (df + 0.5)) + 1.0)
+                denominator = frequency + k1 * (1 - b + b * (length / average_length))
+                score += idf * (frequency * (k1 + 1)) / denominator
+            if score:
+                scores[seq] = round(score, 4)
+        return scores
 
     def _merge_recent(
         self, selected: list[tuple[float, Event]], events: list[Event]
