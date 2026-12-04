@@ -8,10 +8,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.domain.errors import GameError
-from app.infrastructure.db.models import Profile, User, utcnow
+from app.infrastructure.db.models import (
+    Profile,
+    Room,
+    RoomCharacter,
+    User,
+    utcnow,
+)
 from app.infrastructure.db.repositories.profile import ProfileRepository
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
@@ -93,7 +100,10 @@ class ProfileService:
             user = self.game_repo.get_or_create_demo_user(session)
             profile = self._require_owned_profile(session, user, profile_id)
             characters = self.repo.list_characters(session, profile.id)
-            return [self._character_dict(character) for character in characters]
+            return [
+                self._character_dict(character, session=session)
+                for character in characters
+            ]
 
     def _ensure_for_user(self, session: Session, user: User) -> list[Profile]:
         profiles: list[Profile] = []
@@ -181,8 +191,30 @@ class ProfileService:
             "status": profile.status,
         }
 
-    def _character_dict(self, character) -> dict[str, Any]:
+    def _character_dict(
+        self, character, session: Session | None = None
+    ) -> dict[str, Any]:
         sheet = character.sheet_json or {}
+        last_adventure = None
+        if session is not None:
+            last = session.execute(
+                select(RoomCharacter, Room)
+                .join(Room, Room.id == RoomCharacter.room_id)
+                .where(RoomCharacter.character_id == character.id)
+                .order_by(Room.id.desc())
+                .limit(1)
+            ).first()
+            if last is not None:
+                room = last[1]
+                last_adventure = {
+                    "room_id": room.id,
+                    "title": room.title,
+                    "status": room.status,
+                    "started_at": (
+                        room.started_at.isoformat() if room.started_at else None
+                    ),
+                    "ended_at": room.ended_at.isoformat() if room.ended_at else None,
+                }
         background = sheet.get("background")
         if isinstance(background, dict):
             background_text = str(
@@ -204,7 +236,11 @@ class ProfileService:
             "content_pack_version": character.content_pack_version,
             "status": character.status,
             "version": character.version,
+            "origin": character.origin or "lobby",
+            "tags": list(character.tags_json or []),
+            "retained": "retained" in set(character.tags_json or []),
             "avatar": sheet.get("avatar"),
+            "last_adventure": last_adventure,
             "occupation": sheet.get("occupation") or sheet.get("class") or "",
             "background": background_text,
         }

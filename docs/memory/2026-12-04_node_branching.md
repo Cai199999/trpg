@@ -84,8 +84,10 @@ python scripts/eval_e2e.py --mock
   - “不允许自带卡”只禁止角色库外部角色，预制卡与房间内新建（`inline` / `origin=room`）仍允许。
 - 赛后保留：
   - `POST /rooms/{id}/retain-character`；
-  - 有角色库来源时原地升级为 `retained`，预制卡则新建保留角色；
+  - 有角色库来源时原地升级为 `retained`，预制卡则静默新建一张完全相同的保留角色；
   - 保留角色调用角色 Agent 返回 `CHARACTER_RETAINED_LOCKED`。
+- 角色幂等：比较规则、名字、完整角色卡、`origin` 与 `tags_json`；标签不同不合并。
+- 角色列表：每项返回 `last_adventure`（最近房间、标题、状态、时间），前端右侧展示。
 - AI 座位：
   - `POST /rooms/{id}/ai-members`、`DELETE /rooms/{id}/ai-members/{member_id}`；
   - 仅房主、仅准备阶段；AI 自动准备，占用座位并生成角色快照与地图 token；

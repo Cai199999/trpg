@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
 
 from app.application.narration_guard import NarrationGuard
-from app.infrastructure.db.models import Room
+from app.infrastructure.db.models import Character, Room
+from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
 
@@ -53,6 +54,11 @@ def test_retain_character_after_game_and_lock_agent(client: TestClient) -> None:
         assert room is not None
         room.status = "ended"
         room.ended_at = room.updated_at
+        member = GameRepository().get_member_by_profile(session, room_id, profile["id"])
+        room_character = GameRepository().get_room_character_for_member(
+            session, room.id, member.id
+        )
+        expected_sheet = dict(room_character.state_json or room_character.snapshot_json)
 
     retained = client.post(
         f"/api/v1/rooms/{room_id}/retain-character",
@@ -62,6 +68,19 @@ def test_retain_character_after_game_and_lock_agent(client: TestClient) -> None:
     assert retained["origin"] == "retained"
     assert retained["retained"] is True
     assert "retained" in retained["tags"]
+    with db_session() as session:
+        character = session.get(Character, retained["id"])
+        assert character is not None
+        assert character.sheet_json == expected_sheet
+        assert character.origin == "retained"
+        assert character.tags_json == ["retained"]
+
+    listed = client.get(f"/api/v1/me/characters?profile_id={profile['id']}").json()[
+        "items"
+    ]
+    saved = next(item for item in listed if item["id"] == retained["id"])
+    assert saved["last_adventure"]["room_id"] == room_id
+    assert saved["last_adventure"]["title"]
 
     locked = client.post(
         "/api/v1/me/characters/chat",
@@ -204,3 +223,26 @@ def test_narration_guard_redacts_character_secret_line() -> None:
 
     assert "来偷灯塔" not in result.text
     assert "character_secret_line" in result.issues
+
+
+def test_character_idempotency_includes_origin_and_tags(client: TestClient) -> None:
+    profile = _profile(client)
+    form = client.get(f"/api/v1/me/characters/form?profile_id={profile['id']}").json()
+    sheet = dict(form["base_sheet"])
+    sheet["name"] = "幂等测试"
+    payload = {
+        "profile_id": profile["id"],
+        "name": "幂等测试",
+        "sheet": sheet,
+        "origin": "lobby",
+    }
+    first = client.post("/api/v1/me/characters", json=payload).json()
+    second = client.post("/api/v1/me/characters", json=payload).json()
+    assert first["id"] == second["id"]
+
+    with db_session() as session:
+        character = session.get(Character, first["id"])
+        character.tags_json = ["retained"]
+
+    third = client.post("/api/v1/me/characters", json=payload).json()
+    assert third["id"] != first["id"]

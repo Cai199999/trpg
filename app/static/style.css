@@ -132,6 +132,19 @@ button.ghost { background: transparent; }
   border: 1px solid var(--accent); border-radius: 999px;
   color: var(--accent); font-size: 10px;
 }
+.character-adventure {
+  margin-left: auto; min-width: 110px; max-width: 160px;
+  display: flex; flex-direction: column; gap: 2px;
+  text-align: right; font-size: 11px;
+}
+.character-adventure .adventure-label {
+  color: var(--muted); font-size: 10px; text-transform: uppercase;
+}
+.character-adventure strong {
+  font-size: 12px; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.character-adventure .muted { font-size: 10px; }
 .character-list-item:last-child { border-bottom: none; }
 .waiting-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pause-notice {

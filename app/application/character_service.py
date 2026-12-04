@@ -623,6 +623,8 @@ class CharacterService:
                 config["ruleset_id"],
                 character_name,
                 normalized,
+                origin=origin if origin in {"lobby", "room"} else "lobby",
+                tags=[],
             )
             if existing is not None:
                 return self._character_dict(existing)
@@ -822,12 +824,14 @@ class CharacterService:
                     .order_by(Character.id)
                 ).all()
             )
-            seen: set[tuple[str, str, str]] = set()
+            seen: set[tuple[Any, ...]] = set()
             deleted: list[int] = []
             for character in characters:
                 key = (
                     character.ruleset_id,
                     character.name,
+                    character.origin or "lobby",
+                    tuple(sorted(character.tags_json or [])),
                     json.dumps(
                         character.sheet_json,
                         ensure_ascii=False,
@@ -852,6 +856,9 @@ class CharacterService:
         ruleset_id: str,
         name: str,
         sheet: dict[str, Any],
+        *,
+        origin: str = "lobby",
+        tags: list[str] | None = None,
     ) -> Character | None:
         rows = session.scalars(
             select(Character).where(
@@ -861,8 +868,13 @@ class CharacterService:
                 Character.status != "deleted",
             )
         ).all()
+        expected_tags = sorted(tags or [])
         for character in rows:
-            if character.sheet_json == sheet:
+            if (
+                character.sheet_json == sheet
+                and (character.origin or "lobby") == origin
+                and sorted(character.tags_json or []) == expected_tags
+            ):
                 return character
         return None
 

@@ -2161,7 +2161,28 @@ function renderCharacterList(target, items, pregen) {
       body.appendChild(badge);
     }
 
-    card.append(avatar, body);
+    const adventure = document.createElement("div");
+    adventure.className = "character-adventure";
+    const adventureTitle = document.createElement("span");
+    adventureTitle.className = "adventure-label";
+    adventureTitle.textContent = "上次冒险";
+    const adventureValue = document.createElement("strong");
+    if (item.last_adventure) {
+      adventureValue.textContent = item.last_adventure.title;
+      const adventureMeta = document.createElement("span");
+      adventureMeta.className = "muted";
+      adventureMeta.textContent = item.last_adventure.ended_at
+        ? "已结束"
+        : item.last_adventure.status === "playing"
+          ? "进行中"
+          : "等待中";
+      adventure.append(adventureTitle, adventureValue, adventureMeta);
+    } else {
+      adventureValue.textContent = "暂无记录";
+      adventure.append(adventureTitle, adventureValue);
+    }
+
+    card.append(avatar, body, adventure);
     target.appendChild(card);
   }
 }
