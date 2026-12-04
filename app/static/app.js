@@ -2130,16 +2130,24 @@ async function openCharacterCreate(returnToRoom = false) {
     const data = await request(endpoint);
     state.characterData = data;
     state.avatarOptions = data.avatar_options || [];
+    // 房间面板绝不回退到预设卡；大厅兼容旧响应时才用 default_sheet。
     state.characterSheet = JSON.parse(
-      JSON.stringify(data.base_sheet || data.default_sheet)
+      JSON.stringify(
+        data.base_sheet || (useRoomForm ? {} : data.default_sheet || {})
+      )
     );
     state.agentMessages = [];
     state.agentSheet = null;
     el.characterModeLabel.textContent = `${data.ruleset.name} ${data.ruleset.version}`;
     el.characterSave.textContent = useRoomForm ? "保存当前角色" : "保存角色";
-    el.characterRequirements.textContent =
-      data.requirements?.notes || "";
-    el.characterRequirements.hidden = !data.requirements?.notes;
+    const requirementSource =
+      data.requirements?.source === "ai_gm"
+        ? "本局故事要求"
+        : "规则集最低要求";
+    el.characterRequirements.textContent = data.requirements?.notes
+      ? `${requirementSource}：${data.requirements.notes}`
+      : `${requirementSource}：属性从最低值开始，点数不必全部用完。`;
+    el.characterRequirements.hidden = false;
     el.avatarPicker.hidden = true;
     renderCharacterForm();
     renderCharacterAvatar();

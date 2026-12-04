@@ -19,6 +19,14 @@ def create_app() -> FastAPI:
     static_dir = Path(settings.static_dir)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
+    @app.middleware("http")
+    async def no_cache_shell(request: Request, call_next):
+        """入口 HTML 与静态资源强制回源，避免浏览器继续用旧版创建角色面板。"""
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return response
+
     @app.get("/health")
     def health() -> dict:
         return {"status": "ok"}
