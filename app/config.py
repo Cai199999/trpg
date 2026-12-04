@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     # 真实登录 token 的签名密钥；生产环境必须通过环境变量覆盖。
     auth_secret: str = "dev-insecure-secret-change-me"
     auth_token_days: int = 7
+    # 暗线 Agent 持久任务 worker；测试环境关闭。
+    agent_worker_enabled: bool = True
+    agent_worker_interval: float = 1.0
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"

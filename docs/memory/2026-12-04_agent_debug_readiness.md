@@ -35,9 +35,10 @@ Mock/真实模型切换已经够用；主要风险在 LLM 同步调用、成本/
    - 同一时刻多房间/多玩家真实模型长跑会争用写锁。
    - 调试建议：一次只跑一个房间，最多 2 名真人。
 
-2. **暗线线程队列仍是进程内**
-   - 线程已迁独立表 `secret_thread`，但后台执行器是进程内 `ThreadPoolExecutor`；
-   - 重启会丢失未完成任务；多 worker 前需要持久队列 + 重试/幂等。
+2. **暗线任务已持久化，但 worker 仍是单进程**
+   - 线程在 `secret_thread`，任务在 `agent_job` outbox；重启后 pending 可继续；
+   - worker 是应用内线程或独立 `scripts/agent_worker.py`，多 worker 前需要
+     任务级幂等/抢占锁与死信处理。
 
 3. **LLM 同步调用**
    - 30 秒 HTTP 超时、无队列/重试/并发上限；真实模型慢时会阻塞行动。

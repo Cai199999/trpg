@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.api.ws import router as ws_router
+from app.application.agent_job_service import AgentJobWorker
 from app.application.auth_service import verify_token
 from app.config import settings
 from app.domain.auth_context import current_user_id as current_user_ctx
@@ -16,6 +17,17 @@ from app.infrastructure.db.session import init_db
 def create_app() -> FastAPI:
     app = FastAPI(title="trpg-agent MVP", version="0.1.0")
     init_db()
+    worker = AgentJobWorker()
+
+    @app.on_event("startup")
+    def start_agent_worker() -> None:
+        if settings.agent_worker_enabled:
+            worker.start()
+
+    @app.on_event("shutdown")
+    def stop_agent_worker() -> None:
+        worker.stop()
+
     app.include_router(router)
     app.include_router(ws_router)
     static_dir = Path(settings.static_dir)

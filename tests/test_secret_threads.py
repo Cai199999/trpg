@@ -109,3 +109,75 @@ def test_secret_thread_uses_default_when_deadline_is_reached() -> None:
 
 def select_secret_thread(room_id: int):
     return select(SecretThread).where(SecretThread.room_id == room_id)
+
+
+def test_secret_reply_job_is_processed_by_worker() -> None:
+    from app.application.agent_job_service import AgentJobWorker
+
+    room_id, profile_id = _room_with_secret()
+    service = GameService(llm=SecretThreadLLM())
+    service.start(room_id, profile_id=profile_id)
+    view = service.act(room_id, "我继续听", profile_id=profile_id)
+    thread_id = view.secret_thread["id"]
+
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        service.tools.secret_threads.enqueue_reply(thread_id, "隐瞒", session)
+
+    assert AgentJobWorker().run_once() is True
+
+    with db_session() as session:
+        thread = session.scalar(select_secret_thread(room_id))
+        assert thread is not None
+        assert thread.status == "resolved"
+
+
+def test_secret_open_can_be_generated_by_llm(monkeypatch) -> None:
+    from app.application.secret_thread_service import SecretThreadService
+    from app.config import settings
+
+    room_id, profile_id = _room_with_secret()
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        member = GameRepository().get_member_by_profile(session, room_id, profile_id)
+        thread = SecretThread(
+            public_id="st_llm_open",
+            room_id=room.id,
+            member_id=member.id,
+            profile_id=profile_id,
+            scene_id="kn_01",
+            deadline_node_id="kn_01",
+            reason="测试暗线",
+            public_summary="公开进度",
+            secret_line="我其实是被派来偷灯塔的。",
+            options_json=["承认", "隐瞒", "撒谎"],
+            suggested="隐瞒",
+            default_choice="隐瞒",
+            status="opening",
+            turn=0,
+            version=1,
+        )
+        session.add(thread)
+
+    monkeypatch.setattr(settings, "llm_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr(
+        SecretThreadService,
+        "_call_llm_json",
+        lambda self, system, payload: {
+            "reply": "（暗线）LLM 生成的首条私聊。",
+            "suggested": "撒谎",
+            "default_choice": "撒谎",
+        },
+    )
+
+    SecretThreadService().process_open("st_llm_open")
+
+    with db_session() as session:
+        thread = session.scalar(
+            select(SecretThread).where(SecretThread.public_id == "st_llm_open")
+        )
+        assert thread is not None
+        assert thread.status == "open"
+        assert thread.suggested == "撒谎"
+        assert thread.default_choice == "撒谎"

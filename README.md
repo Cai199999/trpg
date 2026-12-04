@@ -116,12 +116,15 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   - `send_gm_note`：向真人 GM 发辅助提示（`gm_assist`，仅房主可见）。
 - 暗线线程（独立表 `secret_thread`，迁移 `0008`）：
   - 暗线 Agent 只在对应玩家的 GM 频道多轮沟通；
-  - 真实模型下回复走后台线程池，公开频道不等待；
   - 独立 LLM 上下文：暗线原文 + 分段摘要 + 私聊历史，不注入主 GM 全量上下文；
+  - 首条私聊与后续回复都可由 LLM 生成；
   - 建议默认选择由暗线 Agent 给出，并作为玩家的建议选项；
   - 主线推进到/越过 `deadline_node_id` 或终局仍未决定时，自动采用默认选择；
-  - 主 GM 只收到 `public_safe_summary + effects + constraints`，不收到完整私聊；
-  - P0 线程池是进程内实现，多 worker/重启恢复前需要持久队列。
+  - 主 GM 只收到 `public_safe_summary + effects + constraints`，不收到完整私聊。
+- 持久任务 outbox（`agent_job`，迁移 `0009`）：
+  - `secret_open` / `secret_reply` 先落库，再由 worker 处理；
+  - 应用启动时自动启动进程内 worker；也可独立运行 `python scripts/agent_worker.py`；
+  - 失败重试 3 次，超过后标记 `failed`，重启后 pending 任务仍可继续。
 - 真人 GM（`dm_mode=true`）：
   - `POST /rooms/{id}/gm-messages` 向指定玩家发密语；
   - `GET /rooms/{id}/gm-channels` 查看全部密语与 AI 辅助提示。

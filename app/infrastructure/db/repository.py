@@ -19,6 +19,7 @@ from app.domain.views import (
     SessionView,
 )
 from app.infrastructure.db.models import (
+    AgentJob,
     Character,
     Event,
     Profile,
@@ -220,6 +221,7 @@ class GameRepository:
         room_ids = [room.id for room in doomed]
         # 先删子表，再删房间，避免 SQLite 外键失败。
         session.execute(delete(Event).where(Event.room_id.in_(room_ids)))
+        session.execute(delete(AgentJob).where(AgentJob.room_id.in_(room_ids)))
         session.execute(delete(SecretThread).where(SecretThread.room_id.in_(room_ids)))
         session.execute(
             delete(RoomCharacter).where(RoomCharacter.room_id.in_(room_ids))

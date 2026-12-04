@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import json
 import secrets
-from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
 from sqlalchemy import select
 
+from app.application.agent_job_service import enqueue
 from app.config import settings
 from app.domain.errors import GameError
 from app.infrastructure.db.models import Room, RoomMember, SecretThread, utcnow
@@ -23,17 +23,15 @@ from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.rulesets.custom_d100.common import active_sheet
 
-_SECRET_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="secret-agent")
-
 
 class SecretThreadService:
     def __init__(self, repo: GameRepository | None = None) -> None:
         self.repo = repo or GameRepository()
 
     def enqueue_reply(self, thread_id: str, answer: str, session=None) -> None:
-        """真实模型下的异步入口：玩家私聊不必阻塞公开频道。"""
+        """真实模型下的异步入口：玩家私聊落 outbox，由 worker 处理。"""
 
-        def _mark(db) -> bool:
+        def _mark_and_enqueue(db) -> bool:
             thread = db.scalar(
                 select(SecretThread).where(SecretThread.public_id == thread_id)
             )
@@ -42,17 +40,21 @@ class SecretThreadService:
             thread.status = "processing"
             thread.updated_at = utcnow()
             thread.version = int(thread.version or 1) + 1
+            enqueue(
+                db,
+                thread.room_id,
+                "secret_reply",
+                {"thread_id": thread_id, "answer": answer},
+            )
             return True
 
         if session is not None:
-            marked = _mark(session)
+            _mark_and_enqueue(session)
         else:
             with db_session() as db:
-                marked = _mark(db)
-        if marked:
-            _SECRET_EXECUTOR.submit(self._process_reply_by_id, thread_id, answer)
+                _mark_and_enqueue(db)
 
-    def _process_reply_by_id(self, thread_id: str, answer: str) -> None:
+    def process_reply_by_id(self, thread_id: str, answer: str) -> None:
         try:
             with db_session() as session:
                 thread = session.scalar(
@@ -127,7 +129,7 @@ class SecretThreadService:
             options_json=options,
             suggested=suggested,
             default_choice=suggested,
-            status="open",
+            status="opening",
             turn=0,
             version=1,
         )
@@ -150,19 +152,106 @@ class SecretThreadService:
             },
             canon=True,
         )
-        self._send_private(
-            session,
-            room,
-            member.profile_id,
-            (
+        if settings.llm_provider == "mock" or not settings.deepseek_api_key:
+            # 无模型时保持确定性，立即给出首条私聊。
+            self._apply_open(
+                session,
+                room,
+                thread,
+                self._rule_open(thread),
+                profile_id=member.profile_id,
+            )
+        else:
+            enqueue(
+                session,
+                room.id,
+                "secret_open",
+                {"thread_id": thread.public_id},
+            )
+        return self._thread_open_result(thread)
+
+    def process_open(self, thread_id: str) -> None:
+        with db_session() as session:
+            thread = session.scalar(
+                select(SecretThread).where(SecretThread.public_id == thread_id)
+            )
+            if thread is None or thread.status != "opening":
+                return
+            room = session.get(Room, thread.room_id)
+            if room is None:
+                return
+            data = self._rule_open(thread)
+            if settings.llm_provider != "mock" and settings.deepseek_api_key:
+                try:
+                    data = self._llm_open(thread)
+                except Exception:
+                    data = self._rule_open(thread)
+            self._apply_open(
+                session,
+                room,
+                thread,
+                data,
+                profile_id=int(thread.profile_id or 0),
+            )
+
+    def _rule_open(self, thread: SecretThread) -> dict[str, Any]:
+        options = list(thread.options_json or [])
+        suggested = self._suggest(thread.secret_line, options)
+        return {
+            "reply": (
                 f"（暗线）{thread.reason}。\n"
                 f"选项：{' / '.join(options)}\n"
                 f"建议：{suggested}。若主线推进前你没有决定，将默认采用这个建议。"
             ),
+            "suggested": suggested,
+            "default_choice": suggested,
+        }
+
+    def _llm_open(self, thread: SecretThread) -> dict[str, Any]:
+        system = (
+            "你是暗线 Agent，只与该玩家私聊，主 GM 看不到完整对话。"
+            "只输出 JSON："
+            '{"reply":"首条私聊","suggested":"建议选项","default_choice":"默认选项"}。'
+            "建议必须来自 options；reply 不得包含暗线原文。"
+        )
+        return self._call_llm_json(
+            system,
+            {
+                "secret_line": thread.secret_line,
+                "reason": thread.reason,
+                "public_summary": thread.public_summary,
+                "options": thread.options_json,
+            },
+        )
+
+    def _apply_open(
+        self,
+        session,
+        room: Room,
+        thread: SecretThread,
+        data: dict[str, Any],
+        *,
+        profile_id: int,
+    ) -> None:
+        suggested = str(
+            data.get("suggested")
+            or thread.suggested
+            or thread.default_choice
+            or (thread.options_json or ["保持沉默"])[0]
+        )
+        thread.suggested = suggested
+        thread.default_choice = str(data.get("default_choice") or suggested)
+        thread.status = "open"
+        thread.updated_at = utcnow()
+        thread.version = int(thread.version or 1) + 1
+        self._send_private(
+            session,
+            room,
+            profile_id,
+            str(data.get("reply") or "").strip() or self._rule_open(thread)["reply"],
             from_agent="secret_agent",
             thread_id=thread.public_id,
         )
-        return self._thread_open_result(thread)
 
     def reply(
         self,
@@ -385,7 +474,8 @@ class SecretThreadService:
             "当玩家已经做出明确决定时 resolved=true，并给出 choice、"
             "public_safe_summary（不得包含暗线原文，<=120字）、effects、constraints。"
         )
-        user = json.dumps(
+        return self._call_llm_json(
+            system,
             {
                 "secret_line": thread.secret_line,
                 "reason": thread.reason,
@@ -395,14 +485,20 @@ class SecretThreadService:
                 "history": history,
                 "player_answer": answer,
             },
-            ensure_ascii=False,
         )
+
+    def _call_llm_json(
+        self, system: str, payload_data: dict[str, Any]
+    ) -> dict[str, Any]:
         payload = {
             "model": settings.deepseek_model,
             "temperature": 0.6,
             "messages": [
                 {"role": "system", "content": system},
-                {"role": "user", "content": user},
+                {
+                    "role": "user",
+                    "content": json.dumps(payload_data, ensure_ascii=False),
+                },
             ],
         }
         headers = {

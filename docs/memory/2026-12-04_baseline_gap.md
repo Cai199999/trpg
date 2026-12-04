@@ -23,8 +23,9 @@
 - 暗线线程 P0：主 GM 工具 `open_secret_thread` 立即返回；暗线 Agent 私聊多轮；
   建议默认选择由暗线 Agent 给出；主线推进到/越过 deadline 或终局时自动采用默认；
   主 GM 只收到 `public_safe_summary + effects + constraints`。
-  已迁独立表 `secret_thread`；真实模型回复走进程内线程池，独立 LLM 上下文。
-  多 worker/重启恢复前仍需持久队列。
+  已迁独立表 `secret_thread`；任务进 `agent_job` 持久 outbox；首聊与回复均可由
+  独立 LLM 上下文生成；worker 可应用内启动或独立进程运行。
+  多 worker 前仍需任务级幂等/抢占锁与死信处理。
 
 未完成（后续）：
 

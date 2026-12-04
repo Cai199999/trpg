@@ -1,0 +1,131 @@
+"""持久化 Agent 任务 outbox 与进程内 worker。
+
+暗线首聊/回复先落 agent_job，再由 worker 处理；重启后 pending 任务仍可继续。
+"""
+
+from __future__ import annotations
+
+import threading
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from sqlalchemy import select
+
+from app.config import settings
+from app.infrastructure.db.models import AgentJob, utcnow
+from app.infrastructure.db.session import db_session
+
+MAX_ATTEMPTS = 3
+
+
+def enqueue(
+    session,
+    room_id: int,
+    kind: str,
+    payload: dict[str, Any],
+    *,
+    delay_seconds: int = 0,
+) -> AgentJob:
+    now = utcnow()
+    job = AgentJob(
+        room_id=room_id,
+        kind=kind,
+        payload_json=payload,
+        status="pending",
+        attempts=0,
+        available_at=now + timedelta(seconds=delay_seconds),
+        created_at=now,
+        updated_at=now,
+    )
+    session.add(job)
+    session.flush()
+    return job
+
+
+class AgentJobWorker:
+    def __init__(self, interval: float | None = None) -> None:
+        self.interval = interval or settings.agent_worker_interval
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(
+            target=self._loop, name="agent-job-worker", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=3)
+
+    def run_forever(self) -> None:
+        while not self._stop.wait(self.interval):
+            self.run_once()
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.interval):
+            self.run_once()
+
+    def run_once(self) -> bool:
+        job_id: int | None = None
+        with db_session() as session:
+            now = datetime.now(timezone.utc)
+            job = session.scalar(
+                select(AgentJob)
+                .where(
+                    AgentJob.status == "pending",
+                    AgentJob.available_at <= now,
+                )
+                .order_by(AgentJob.id)
+                .limit(1)
+            )
+            if job is None:
+                return False
+            job.status = "processing"
+            job.attempts = int(job.attempts or 0) + 1
+            job.updated_at = utcnow()
+            job_id = job.id
+            kind = job.kind
+            payload = dict(job.payload_json or {})
+            attempts = job.attempts
+
+        try:
+            self._dispatch(kind, payload)
+        except Exception as exc:  # 任务失败进入重试/失败，不影响主流程
+            with db_session() as session:
+                job = session.get(AgentJob, job_id)
+                if job is not None:
+                    job.last_error = str(exc)[:1000]
+                    job.updated_at = utcnow()
+                    if attempts >= MAX_ATTEMPTS:
+                        job.status = "failed"
+                    else:
+                        job.status = "pending"
+                        job.available_at = utcnow() + timedelta(seconds=30 * attempts)
+            return True
+        with db_session() as session:
+            job = session.get(AgentJob, job_id)
+            if job is not None:
+                job.status = "done"
+                job.updated_at = utcnow()
+        return True
+
+    def _dispatch(self, kind: str, payload: dict[str, Any]) -> None:
+        # 延迟导入，避免 service 与 worker 互相 import。
+        from app.application.secret_thread_service import SecretThreadService
+
+        service = SecretThreadService()
+        if kind == "secret_open":
+            service.process_open(str(payload.get("thread_id") or ""))
+            return
+        if kind == "secret_reply":
+            service.process_reply_by_id(
+                str(payload.get("thread_id") or ""),
+                str(payload.get("answer") or ""),
+            )
+            return
+        raise ValueError(f"未知 Agent 任务：{kind}")
