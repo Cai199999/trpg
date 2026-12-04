@@ -96,7 +96,9 @@ python scripts/eval_e2e.py --mock
   - `GET /rooms/{id}/character-form`：读取故事/状态要求，返回空白基础卡与点数池；
   - `POST /rooms/{id}/characters`：唯一保存入口，校验最低值/上限/点数池，
     不要求点数用完；
-  - 面板只保留基本信息、属性与背景；头像支持预设、导入，Agent 生图预留；
+  - 面板只保留基本信息、属性与背景；头像支持预设、导入；
+  - 新增可选 `secret_line`（暗线）：仅玩家、角色 Agent 与 GM 知道，公开叙事护栏拦截原文；
+  - 头像生成是角色 Agent 的 `generate_avatar` 工具，当前用确定性 SVG，真实生图后置；
   - 角色 Agent 传入 `room_id` 后读取本局要求，返回 `warnings` 与剩余点数；
   - 主 Agent 可通过 `room.state_json.character_requirements` 覆盖最低值、
     推荐值、队伍条件与点数池；

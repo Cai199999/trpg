@@ -432,6 +432,7 @@ class CharacterService:
                 "skills": {},
                 "inventory": [],
                 "story": "",
+                "secret_line": "",
                 "avatar": None,
             }
 
@@ -439,6 +440,7 @@ class CharacterService:
         base[scheme["path"]] = dict(minimums)
         base["skills"] = {}
         base["name"] = "未命名角色"
+        base["secret_line"] = ""
         base["avatar"] = None
         # 清空派生值，让规则引擎按最低属性重新计算。
         base["derived"] = {}
@@ -517,6 +519,15 @@ class CharacterService:
                 _field("occupation", "身份", "occupation"),
             ]
             background = [_field("story", "人物与背景", "story", "textarea")]
+        # 暗线可选：只有玩家本人、AI GM/房主 DM 与该玩家角色 Agent 知道。
+        background.append(
+            _field(
+                "secret_line",
+                "暗线（选填，仅自己 / Agent / GM 可见）",
+                "secret_line",
+                "textarea",
+            )
+        )
         return [
             {"id": "meta", "title": "基本信息", "fields": meta},
             {"id": "attributes", "title": "属性", "fields": attribute_fields},
@@ -967,6 +978,12 @@ class CharacterService:
                                 "background.ideology",
                                 "textarea",
                             ),
+                            _field(
+                                "secret_line",
+                                "暗线（选填，仅自己 / Agent / GM 可见）",
+                                "secret_line",
+                                "textarea",
+                            ),
                         ],
                     },
                 ]
@@ -1017,7 +1034,13 @@ class CharacterService:
                         "id": "background",
                         "title": "背景",
                         "fields": [
-                            _field("background", "背景故事", "background", "textarea")
+                            _field("background", "背景故事", "background", "textarea"),
+                            _field(
+                                "secret_line",
+                                "暗线（选填，仅自己 / Agent / GM 可见）",
+                                "secret_line",
+                                "textarea",
+                            ),
                         ],
                     },
                 ]
@@ -1062,7 +1085,15 @@ class CharacterService:
                 {
                     "id": "background",
                     "title": "背景",
-                    "fields": [_field("story", "人物与背景", "story", "textarea")],
+                    "fields": [
+                        _field("story", "人物与背景", "story", "textarea"),
+                        _field(
+                            "secret_line",
+                            "暗线（选填，仅自己 / Agent / GM 可见）",
+                            "secret_line",
+                            "textarea",
+                        ),
+                    ],
                 },
             ]
         }

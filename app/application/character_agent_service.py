@@ -378,6 +378,8 @@ class CharacterAgentService:
             f"当前模式：{slot}；规则：{form_data['ruleset']['name']} "
             f"{form_data['ruleset']['version']}。\n"
             "按规则引导玩家补全角色，不编造规则外字段；信息足够时 ready=true。"
+            "secret_line（暗线）是可选的私密信息，只用于你和该玩家及 GM 之间，"
+            "不要在其他场合公开。"
             f"{requirement_text}\n"
             f"默认角色卡：{json.dumps(default_sheet, ensure_ascii=False)}\n"
             f"可编辑字段：{json.dumps(form_data['form'], ensure_ascii=False)}"

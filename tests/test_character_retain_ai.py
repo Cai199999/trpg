@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.application.narration_guard import NarrationGuard
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.session import db_session
 
@@ -96,7 +97,14 @@ def test_room_character_form_uses_agent_minimums_and_allows_unspent_points(
     # 不继承预设：技能为空，属性从最低值开始。
     assert form["base_sheet"]["skills"] == {}
     assert form["base_sheet"]["attributes"] == requirements["minimums"]
+    assert form["base_sheet"]["secret_line"] == ""
     assert form["avatar_options"]
+    field_paths = [
+        field["path"]
+        for section in form["form"]["sections"]
+        for field in section["fields"]
+    ]
+    assert "secret_line" in field_paths
 
     sheet = dict(form["base_sheet"])
     sheet["name"] = "最低属性角色"
@@ -185,3 +193,14 @@ def test_host_can_add_and_remove_ai_member_in_lobby(client: TestClient) -> None:
         f"?profile_id={profile['id']}"
     ).json()
     assert all(not member["is_ai"] for member in removed["members"])
+
+
+def test_narration_guard_redacts_character_secret_line() -> None:
+    result = NarrationGuard().inspect(
+        "你其实是来偷灯塔的，对吗？",
+        {},
+        private_terms=["来偷灯塔"],
+    )
+
+    assert "来偷灯塔" not in result.text
+    assert "character_secret_line" in result.issues

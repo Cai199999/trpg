@@ -465,9 +465,11 @@ function renderRoomTagFilter(payload) {
     chip.textContent = tag.label;
     chip.title = `已点击 ${Number(state.tagClicks[tag.id] || 0)} 次`;
     chip.addEventListener("click", () => {
-      if (state.roomTagFilter.has(tag.id)) state.roomTagFilter.delete(tag.id);
-      else state.roomTagFilter.add(tag.id);
-      recordTagClick(tag.id);
+      const selecting = !state.roomTagFilter.has(tag.id);
+      if (selecting) state.roomTagFilter.add(tag.id);
+      else state.roomTagFilter.delete(tag.id);
+      // 只有“选中”算一次兴趣点击；关闭筛选不计入排序。
+      if (selecting) recordTagClick(tag.id);
       renderRoomTagFilter();
       renderRooms(state.lobbyData?.lobby?.rooms || []);
     });

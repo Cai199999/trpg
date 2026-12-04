@@ -16,10 +16,22 @@ class GuardResult:
 
 
 class NarrationGuard:
-    def inspect(self, text: str, run_sheet: dict[str, Any] | None) -> GuardResult:
+    def inspect(
+        self,
+        text: str,
+        run_sheet: dict[str, Any] | None,
+        private_terms: list[str] | None = None,
+    ) -> GuardResult:
         run_sheet = run_sheet or {}
         sanitized = text or ""
         issues: list[str] = []
+
+        # 角色暗线只属于该玩家、Agent 与 GM，不得进入公开叙事。
+        for term in private_terms or []:
+            term = str(term or "").strip()
+            if term and term in sanitized:
+                sanitized = sanitized.replace(term, "……")
+                issues.append("character_secret_line")
 
         for npc in run_sheet.get("npcs", []):
             secret = str(npc.get("secret", "") or "").strip()

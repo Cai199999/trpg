@@ -175,7 +175,11 @@ class GameService:
         with db_session() as session:
             room = self._require_room(session, session_id)
             guard = self.narration_guard.inspect(
-                result.narration or fallback, room.run_sheet_json
+                result.narration or fallback,
+                room.run_sheet_json,
+                private_terms=[
+                    str(active_sheet(actor_character).get("secret_line") or "")
+                ],
             )
             self.repo.append_event(
                 session,
@@ -414,7 +418,11 @@ class GameService:
             # 节点是否有推进决定“卡关计时”是否归零。
             self._track_progress(session, room, previous_node_id)
             guard = self.narration_guard.inspect(
-                narration.narration.strip() or "……", room.run_sheet_json
+                narration.narration.strip() or "……",
+                room.run_sheet_json,
+                private_terms=[
+                    str(active_sheet(actor_character).get("secret_line") or "")
+                ],
             )
             narration_text, trailing_hint = self._split_trailing_hint(
                 guard.text.strip() or "……"
