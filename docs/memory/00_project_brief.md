@@ -55,7 +55,7 @@
 - 核心表 12 张 + 实现/功能表 11 张 = 23 张。用户层 7 张：user、user_identity、user_preference、character、character_revision、user_session、email_token；房间层 8 张：room、room_tag、room_member、vote、vote_ballot、room_character、event、scene；系统 1 张：idempotency_key；社交/档案/举报/反馈 7 张：friendship、user_block、room_invite、direct_message、moderation_report、session_feedback、session_archive。
 - `character` 是账号级角色库，`room_character` 是房间快照；赛后保留写回库并生成新版本。
 - Steam 只作为身份提供方，后置接入；MVP 不阻塞。
-- 关键节点开局前确定、对玩家隐藏；当前生成式与三套预设统一使用 6 个关键节点，单局经过 5 个（1 个双线分支），后续再按时长动态裁剪。
+- 关键节点开局前确定、对玩家隐藏；生成式剧情图按时长缩放：30 分钟 3–5 个、45 分钟 10–12 个、60 分钟 12–15 个。三套手工预设仍为固定 6 个节点。
 - 难度分故事/标准/硬核，创建房间时确定；影响引导、DC、替代路径和撕卡。
 - AI 主持时，角色卡审核 = 单卡规则 + 本局场景推荐 + 相关属性建议；缺口由 AI 引导，硬核可能撕卡。
 - 房主 DM 模式下，规则集硬校验不适用，角色卡直接由 DM 审核批准；AI 报告仅供参考。
@@ -112,7 +112,7 @@
 
 1. 配置 GitHub SSH key，推送当前分支。
 2. DeepSeek 余额恢复后跑 10 局评测：完局率、泄露探针、规则用例、成本与延迟。
-3. ~~实现真正的多结局/节点分支选择~~（2026-12-04 已完成：6 节点剧情图、条件/关键词分支、4–5 个结局）。
+3. ~~实现真正的多结局/节点分支选择~~（2026-12-04 已完成：按时长 3–15 节点剧情图、条件/关键词分支、4–6 个结局；预设固定 6 节点）。
 4. 角色库编辑与 `character_revision` 接入；对局档案导出与赛后 10 分钟流程。
 5. 分阶段扩充 SRD 5.1 子集与 CoC 技能/法术表。
 6. 真实登录 + 三档案绑定；档案级配额与偏好。

@@ -1,6 +1,6 @@
 # 2026-12-04 节点扩容与多结局分支
 
-> 状态：已落地并验证；`pytest -q` **136 passed**，Mock E2E 三场景 6/6 完局。
+> 状态：已落地并验证；`pytest -q` **137 passed**，Mock E2E 三场景 6/6 完局。
 
 ## 1. 本次目标
 
@@ -9,9 +9,13 @@
 
 ## 2. 节点扩容
 
-- 生成式故事：3 节点扩为 6 节点剧情图。
-  - `kn_01 引子 → kn_02a 调查线 / kn_02b 人物线 → kn_03 汇合 → kn_04 深处 → kn_05 终局`
-  - 单局经过 5 个节点；调查/人物二选一，作为重玩差异。
+- 生成式故事改为按时长缩放剧情图：
+  - 30 分钟：3–5 个节点（当前取 4）；
+  - 45 分钟：10–12 个节点（当前取 11）；
+  - 60 分钟：12–15 个节点（当前取 13）。
+- 图结构：入口 → 若干“双线/单点”步骤 → 终局；双线在第 2 步起出现，
+  行动关键词决定走调查线还是人物线，下一步汇合。单局只经过每条双线的一条。
+- 三套手工预设仍为固定 6 个节点（铁门/抓痕/村口等主线 + 1 条支线）。
 - 三套预设同步扩为 6 个节点：
   - 灯塔：铁门 → 日志/踪迹 → 控制台 → 海蚀洞 → 最后的灯；
   - CoC：抓痕 → 钟室影子/地下墓室 → 第十三声 → 钟腹 → 最后的钟声；
@@ -43,7 +47,7 @@
 app/domain/story_graph.py                    条件/分支/结局引擎
 app/tools/registry.py                        GameContext 增加 action/check_states；resolve_node 接入剧情图
 app/application/game_service.py              传递行动原文；combat 节点允许战斗推进
-app/application/story_generator_service.py   6 节点生成、双线分支、4–6 个结局、6 节点 Mock
+app/application/story_generator_service.py   按时长生成 3–15 节点、双线分支、4–6 个结局、全节点 Mock
 app/application/eval_service.py              E2E 场景扩到 6 回合
 app/content/packs/*/modules/*.json           三套预设 6 节点与多结局
 app/content/packs/*/mock/*.json              新节点与结局的确定性 Mock
@@ -60,7 +64,7 @@ node --check app/static/app.js
 python scripts/eval_e2e.py --mock
 ```
 
-- 全量：**136 passed**
+- 全量：**137 passed**
 - Mock E2E：三场景 × 6 回合，100% 完局，0 泄露、0 fallback、0 工具失败。
 - 人工分支验证（Mock）：
   - 灯塔后门支线 → `ending_escape`；
@@ -69,6 +73,7 @@ python scripts/eval_e2e.py --mock
 
 ## 6. 已知限制
 
-- 节点数固定 6，尚未按时长（30/45/60）动态裁剪。
+- 节点数每档固定取区间中值（4/11/13），尚未在区间内按种子随机。
+- 三套手工预设仍为固定 6 节点，不随时长缩放。
 - 分支关键词是规则启发式，复杂表述仍可能选到默认线。
 - 真实 LLM 评测需等 DeepSeek 余额恢复后重跑。

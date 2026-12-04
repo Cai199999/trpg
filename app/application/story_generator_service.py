@@ -125,296 +125,23 @@ class StoryGeneratorService:
             "你下一步做什么？"
         )
 
-        # 6 个节点：入口 → 调查/人物双线 → 汇合 → 深处 → 终局抉择。
-        # 单局实际经过 5 个节点，另一条支线作为重玩差异。
-        node_specs = [
-            {
-                "id": "kn_01",
-                "title": f"引子：{element_label}",
-                "zone": "start",
-                # 引子解决后移动到现场，地图揭示第一个隐藏区域。
-                "move_zone": "clue",
-                "skill_index": 0,
-                "guidance": f"先确认{element_label}留下的第一处痕迹。",
-            },
-            {
-                "id": "kn_02a",
-                "title": f"调查线：{mechanic_label}",
-                "zone": "clue",
-                "skill_index": 1,
-                "guidance": f"沿着{mechanic_label}追查现场证据。",
-            },
-            {
-                "id": "kn_02b",
-                "title": "人物线：知情者",
-                "zone": "social",
-                "skill_index": 2,
-                "guidance": "从活人嘴里撬出他们不愿说的部分。",
-            },
-            {
-                "id": "kn_03",
-                "title": f"汇合：{element_label}的阴影",
-                "zone": "clue2",
-                "skill_index": 2,
-                "guidance": f"两条线索在这里汇合，{element_label}的轮廓开始清晰。",
-            },
-            {
-                "id": "kn_04",
-                "title": f"深处：{element_label}的源头",
-                "zone": "deep",
-                "skill_index": 3,
-                "guidance": "再往前就没有退路了，源头就在下面。",
-            },
-            {
-                "id": "kn_05",
-                "title": f"终局：{element_label}的抉择",
-                "zone": "final",
-                "skill_index": 4,
-                "guidance": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
-            },
-        ]
-
-        def link(
-            to: str,
-            *,
-            kind: str,
-            bridge: str,
-            condition: str,
-            keywords: list[str] | None = None,
-        ) -> dict[str, Any]:
-            data: dict[str, Any] = {
-                "to": to,
-                "kind": kind,
-                "bridge": bridge,
-                "condition": condition,
-            }
-            if keywords:
-                data["keywords"] = keywords
-            return data
-
-        node_specs[0]["links"] = [
-            link(
-                "kn_02a",
-                kind="clue",
-                bridge="你决定先检查现场",
-                condition="kn_01_resolved",
-                keywords=["调查", "现场", "痕迹", "搜索", "观察", "检查", "线索"],
-            ),
-            link(
-                "kn_02b",
-                kind="social",
-                bridge="你决定先从人入手",
-                condition="kn_01_resolved",
-                keywords=["问", "打听", "交谈", "询问", "知情", "对话"],
-            ),
-            link(
-                "kn_02a",
-                kind="clue",
-                bridge="线索把你推向现场",
-                condition="kn_01_resolved",
-            ),
-        ]
-        node_specs[1]["links"] = [
-            link(
-                "kn_03",
-                kind="clue",
-                bridge="现场证据指向阴影汇合处",
-                condition="kn_02a_resolved",
-            )
-        ]
-        node_specs[1]["flags_by_outcome"] = {
-            "success": ["route_clue"],
-            "critical_success": ["route_clue", "sharp_eye"],
-            "failure": ["route_clue_cost"],
-            "critical_failure": ["route_clue_cost"],
-        }
-        node_specs[2]["links"] = [
-            link(
-                "kn_03",
-                kind="social",
-                bridge="知情者把你带到阴影汇合处",
-                condition="kn_02b_resolved",
-            )
-        ]
-        node_specs[2]["flags_by_outcome"] = {
-            "success": ["route_ally"],
-            "critical_success": ["route_ally", "trusted_ally"],
-            "failure": ["route_ally_cost"],
-            "critical_failure": ["route_ally_cost"],
-        }
-        node_specs[3]["links"] = [
-            link(
-                "kn_04",
-                kind="clue",
-                bridge="汇合的线索指向更深处",
-                condition="kn_03_resolved",
-            )
-        ]
-        node_specs[4]["links"] = [
-            link(
-                "kn_05",
-                kind="clue",
-                bridge="源头就在最后的门前",
-                condition="kn_04_resolved",
-            )
-        ]
-        node_specs[5]["links"] = []
-        node_specs[4]["flags_by_outcome"] = {
-            "success": ["knows_truth"],
-            "critical_success": ["knows_truth", "full_truth"],
-        }
-        node_specs[5]["flags_by_outcome"] = {
-            "success": ["made_choice"],
-            "failure": ["made_choice", "paid_price"],
-        }
-
-        clues = [
-            {
-                "id": "clue_01",
-                "text": f"现场的痕迹指向{element_label}的核心秘密。",
-                "node_id": "kn_01",
-            },
-            {
-                "id": "clue_02a",
-                "text": f"通过{mechanic_label}，你拿到了一条关键证据。",
-                "node_id": "kn_02a",
-            },
-            {
-                "id": "clue_02b",
-                "text": "知情者说漏了嘴，提到一个不该存在的地点。",
-                "node_id": "kn_02b",
-            },
-            {
-                "id": "clue_03",
-                "text": f"两条线索汇合，{element_label}的阴影有了具体的形状。",
-                "node_id": "kn_03",
-            },
-            {
-                "id": "clue_04",
-                "text": f"你在深处找到了{element_label}的源头。",
-                "node_id": "kn_04",
-            },
-            {
-                "id": "clue_05",
-                "text": "最后的门前摆着几种选择，每一种都要付出代价。",
-                "node_id": "kn_05",
-            },
-        ]
-
-        key_nodes = []
-        for spec in node_specs:
-            node_skill, threshold = self._node_skill(ruleset_id, spec["skill_index"])
-            key_nodes.append(
-                {
-                    "id": spec["id"],
-                    "title": spec["title"],
-                    "scene_id": spec["zone"],
-                    "recommended_capabilities": [
-                        {
-                            "any_of": [
-                                {"skill": node_skill, "gte": threshold},
-                            ]
-                        }
-                    ],
-                    "links": spec.get("links", []),
-                    "flags_by_outcome": spec.get("flags_by_outcome", {}),
-                    "guidance": {
-                        "story": spec["guidance"],
-                        "standard": f"需要{mechanic_label}或调查能力推进。",
-                        "hardcore": "失败会带来资源或剧情代价。",
-                    },
-                }
-            )
-
-        endings = [
-            {
-                "id": "ending_escape",
-                "condition": "outcome:success",
-                "keywords": ["逃", "离开", "撤退", "放弃", "退出"],
-                "summary": f"你选择离开，把{element_label}留在身后。",
-                "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
-            },
-            {
-                "id": "ending_doom",
-                "condition": "outcome:critical_failure",
-                "summary": f"你的尝试彻底失败，{element_label}吞没了这里。",
-                "epilogue": "没有人知道最后一刻发生了什么。",
-            },
-            {
-                "id": "ending_ally",
-                "condition": {"all": ["outcome:success", "flag:route_ally"]},
-                "summary": f"在知情者的帮助下，你控制住了{element_label}。",
-                "epilogue": "你们一起走出阴影，但都清楚代价还在。",
-            },
-            {
-                "id": "ending_true",
-                "condition": {"all": ["outcome:success", "clues>=5"]},
-                "summary": f"你揭开并封印了{element_label}的源头。",
-                "epilogue": f"{style_label}的余韵还在，但故事真正结束了。",
-            },
-            {
-                "id": "ending_cost",
-                "condition": "outcome:success",
-                "default": True,
-                "summary": f"你做出了自己的选择，{element_label}暂时退去。",
-                "epilogue": "你知道这件事还没有真正结束。",
-            },
-            {
-                "id": "ending_failure",
-                "condition": "outcome:failure",
-                "summary": f"你没能解决{element_label}，代价留了下来。",
-                "epilogue": "你带着未完成的线索离开了这里。",
-            },
-        ]
-
+        # 按时长构建剧情图：30 分钟 3-5、45 分钟 10-12、60 分钟 12-15 个节点。
+        graph = self._build_graph(
+            ruleset_id=ruleset_id,
+            node_budget=self._node_budget(duration_min),
+            element_label=element_label,
+            mechanic_label=mechanic_label,
+            style_label=style_label,
+        )
+        node_specs = graph["nodes"]
+        key_nodes = graph["key_nodes"]
+        clues = graph["clues"]
+        endings = graph["endings"]
         scene = {
             "id": f"generated_{seed:06d}",
             "name": f"{element_label}的故事",
             "map_mode": "zone",
-            "zones": [
-                {
-                    "id": "start",
-                    "name": "入口",
-                    "kind": "town",
-                    "visible": True,
-                    "detail": f"{element_label}故事的入口，线索从这里开始。",
-                },
-                {
-                    "id": "clue",
-                    "name": "现场",
-                    "kind": "event",
-                    "visible": False,
-                    "detail": f"与{mechanic_label}有关的现场。",
-                },
-                {
-                    "id": "social",
-                    "name": "知情者所在",
-                    "kind": "event",
-                    "visible": False,
-                    "detail": "知情者在这里等你开口。",
-                },
-                {
-                    "id": "clue2",
-                    "name": "汇合处",
-                    "kind": "event",
-                    "visible": False,
-                    "detail": f"{element_label}的阴影在这里变得清晰。",
-                },
-                {
-                    "id": "deep",
-                    "name": "深处",
-                    "kind": "event",
-                    "visible": False,
-                    "detail": f"{element_label}源头的入口。",
-                },
-                {
-                    "id": "final",
-                    "name": "终局",
-                    "kind": "event",
-                    "visible": False,
-                    "detail": f"{element_label}的终局所在。",
-                },
-            ],
+            "zones": graph["zones"],
             "tokens": [
                 {
                     "id": "player",
@@ -492,6 +219,298 @@ class StoryGeneratorService:
             "mock_script": mock_script,
             "tags": selected,
             "tag_labels": tag_labels(selected),
+        }
+
+    def _node_budget(self, duration_min: int) -> int:
+        """按时长确定定义节点数。
+
+        - 30 分钟：3–5 个，取 4；
+        - 45 分钟：10–12 个，取 11；
+        - 60 分钟及以上：12–15 个，取 13。
+        """
+        if duration_min <= 30:
+            return 4
+        if duration_min <= 45:
+            return 11
+        return 13
+
+    def _build_graph(
+        self,
+        *,
+        ruleset_id: str,
+        node_budget: int,
+        element_label: str,
+        mechanic_label: str,
+        style_label: str,
+    ) -> dict[str, Any]:
+        """按时长预算构建“入口 + 若干单点/双线步骤 + 终局”的剧情图。
+
+        双线步骤提供两条入口关键词不同的支线，并在下一步汇合；
+        单点步骤作为中段汇合。单局只会经过每条双线中的一条。
+        """
+        # 1) 规划中间步骤：优先双线，剩余 1 个名额放单点汇合。
+        middle = max(1, node_budget - 2)
+        step_shapes: list[int] = []
+        remaining = middle
+        while remaining >= 2:
+            step_shapes.append(2)
+            remaining -= 2
+        if remaining == 1:
+            step_shapes.append(1)
+
+        entry_id = "kn_01"
+        specs: list[dict[str, Any]] = [
+            {
+                "id": entry_id,
+                "title": f"引子：{element_label}",
+                "zone": "start",
+                "zone_name": "入口",
+                # 引子解决后移动到第一个现场，揭示第一个隐藏区域。
+                "move_zone": "clue",
+                "skill_index": 0,
+                "guidance": f"先确认{element_label}留下的第一处痕迹。",
+            }
+        ]
+        skill_index = 1
+        step_nodes: list[list[str]] = []
+        last_step_index = len(step_shapes)
+        for step_index, width in enumerate(step_shapes, start=1):
+            is_last = step_index == last_step_index
+            if width == 2:
+                for branch in range(2):
+                    suffix = "a" if branch == 0 else "b"
+                    node_id = f"kn_{step_index + 1:02d}{suffix}"
+                    if branch == 0:
+                        title = f"追查线：{mechanic_label}"
+                        keywords = [
+                            "调查",
+                            "现场",
+                            "线索",
+                            "追踪",
+                            "检查",
+                            "查看",
+                            "搜索",
+                        ]
+                        zone = "clue" if step_index == 1 else f"stage_{step_index + 1}"
+                        zone_name = (
+                            "现场" if step_index == 1 else f"第 {step_index + 1} 处"
+                        )
+                    else:
+                        title = "人物线：知情者"
+                        keywords = [
+                            "问",
+                            "打听",
+                            "交谈",
+                            "询问",
+                            "知情",
+                            "人物",
+                            "对话",
+                        ]
+                        zone = (
+                            "social" if step_index == 1 else f"stage_{step_index + 1}"
+                        )
+                        zone_name = (
+                            "知情者所在"
+                            if step_index == 1
+                            else f"第 {step_index + 1} 处"
+                        )
+                    # 30 分钟只有一组双线，它本身就是终局前的最后一步，
+                    # 仍保留“现场/知情者”区域，供地图揭示与行动关键词分流。
+                    if is_last and step_index > 1:
+                        title = f"深处：{element_label}的源头"
+                        zone = "deep"
+                        zone_name = "深处"
+                    spec: dict[str, Any] = {
+                        "id": node_id,
+                        "title": title,
+                        "zone": zone,
+                        "zone_name": zone_name,
+                        "skill_index": skill_index,
+                        "keywords": keywords,
+                        "guidance": (
+                            "再往前就没有退路了，源头就在下面。"
+                            if is_last
+                            else f"沿着{element_label}的线索继续追查。"
+                        ),
+                    }
+                    if step_index == 1 and branch == 1:
+                        spec["flags_by_outcome"] = {
+                            "success": ["route_ally"],
+                            "critical_success": ["route_ally", "trusted_ally"],
+                            "failure": ["route_ally_cost"],
+                            "critical_failure": ["route_ally_cost"],
+                        }
+                    specs.append(spec)
+                    skill_index += 1
+                step_nodes.append(
+                    [f"kn_{step_index + 1:02d}a", f"kn_{step_index + 1:02d}b"]
+                )
+            else:
+                node_id = f"kn_{step_index + 1:02d}"
+                specs.append(
+                    {
+                        "id": node_id,
+                        "title": f"汇合：{element_label}的阴影",
+                        "zone": "deep" if is_last else f"stage_{step_index + 1}",
+                        "zone_name": "深处" if is_last else f"第 {step_index + 1} 处",
+                        "skill_index": skill_index,
+                        "guidance": f"两条线索在这里汇合，{element_label}的轮廓开始清晰。",
+                    }
+                )
+                skill_index += 1
+                step_nodes.append([node_id])
+
+        finale_id = f"kn_{len(step_shapes) + 2:02d}"
+        specs.append(
+            {
+                "id": finale_id,
+                "title": f"终局：{element_label}的抉择",
+                "zone": "final",
+                "zone_name": "终局",
+                "skill_index": skill_index,
+                "guidance": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+            }
+        )
+
+        # 2) 连线：每组节点指向下一组所有节点；下组为双线时附带关键词与默认回退。
+        spec_by_id = {spec["id"]: spec for spec in specs}
+        groups: list[list[str]] = [[entry_id], *step_nodes, [finale_id]]
+        for group_index, group in enumerate(groups[:-1]):
+            next_group = groups[group_index + 1]
+            for node_id in group:
+                node = spec_by_id[node_id]
+                links: list[dict[str, Any]] = []
+                for target_id in next_group:
+                    target = spec_by_id[target_id]
+                    link: dict[str, Any] = {
+                        "to": target_id,
+                        "kind": "clue",
+                        "bridge": f"线索把你推向{target['title']}",
+                        "condition": f"{node_id}_resolved",
+                    }
+                    if target.get("keywords"):
+                        link["keywords"] = target["keywords"]
+                    links.append(link)
+                if len(next_group) > 1:
+                    links.append(
+                        {
+                            "to": next_group[0],
+                            "kind": "clue",
+                            "bridge": "线索把你推向下一处",
+                            "condition": f"{node_id}_resolved",
+                        }
+                    )
+                node["links"] = links
+
+        # 3) 线索与关键节点。
+        clues = [
+            {
+                "id": f"clue_{spec['id'][3:]}",
+                "text": f"在「{spec['title']}」，你找到了与{element_label}有关的线索。",
+                "node_id": spec["id"],
+            }
+            for spec in specs
+        ]
+        key_nodes = []
+        for spec in specs:
+            node_skill, threshold = self._node_skill(
+                ruleset_id, min(spec["skill_index"], 4)
+            )
+            key_nodes.append(
+                {
+                    "id": spec["id"],
+                    "title": spec["title"],
+                    "scene_id": spec["zone"],
+                    "recommended_capabilities": [
+                        {"any_of": [{"skill": node_skill, "gte": threshold}]}
+                    ],
+                    "links": spec.get("links", []),
+                    "flags_by_outcome": spec.get("flags_by_outcome", {}),
+                    "guidance": {
+                        "story": spec["guidance"],
+                        "standard": f"需要{mechanic_label}或调查能力推进。",
+                        "hardcore": "失败会带来资源或剧情代价。",
+                    },
+                }
+            )
+
+        # 4) 结局：单局路径越长，真相结局需要的线索越多。
+        playthrough_length = 2 + len(step_shapes)
+        truth_clues = max(2, playthrough_length - 1)
+        endings = [
+            {
+                "id": "ending_escape",
+                "condition": "outcome:success",
+                "keywords": ["逃", "离开", "撤退", "放弃", "退出"],
+                "summary": f"你选择离开，把{element_label}留在身后。",
+                "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+            },
+            {
+                "id": "ending_doom",
+                "condition": "outcome:critical_failure",
+                "summary": f"你的尝试彻底失败，{element_label}吞没了这里。",
+                "epilogue": "没有人知道最后一刻发生了什么。",
+            },
+            {
+                "id": "ending_ally",
+                "condition": {"all": ["outcome:success", "flag:route_ally"]},
+                "summary": f"在知情者的帮助下，你控制住了{element_label}。",
+                "epilogue": "你们一起走出阴影，但都清楚代价还在。",
+            },
+            {
+                "id": "ending_true",
+                "condition": {"all": ["outcome:success", f"clues>={truth_clues}"]},
+                "summary": f"你揭开并封印了{element_label}的源头。",
+                "epilogue": f"{style_label}的余韵还在，但故事真正结束了。",
+            },
+            {
+                "id": "ending_cost",
+                "condition": "outcome:success",
+                "default": True,
+                "summary": f"你做出了自己的选择，{element_label}暂时退去。",
+                "epilogue": "你知道这件事还没有真正结束。",
+            },
+            {
+                "id": "ending_failure",
+                "condition": "outcome:failure",
+                "summary": f"你没能解决{element_label}，代价留了下来。",
+                "epilogue": "你带着未完成的线索离开了这里。",
+            },
+        ]
+
+        # 5) 地图区域：入口、现场/人物、各中间站点、深处与终局。
+        zones: list[dict[str, Any]] = [
+            {
+                "id": "start",
+                "name": "入口",
+                "kind": "town",
+                "visible": True,
+                "detail": f"{element_label}故事的入口，线索从这里开始。",
+            }
+        ]
+        seen_zones = {"start"}
+        for spec in specs[1:]:
+            zone = spec["zone"]
+            if zone in seen_zones:
+                continue
+            seen_zones.add(zone)
+            zones.append(
+                {
+                    "id": zone,
+                    "name": spec["zone_name"],
+                    "kind": "event",
+                    "visible": False,
+                    "detail": f"与{element_label}或{mechanic_label}有关的地点。",
+                }
+            )
+
+        return {
+            "nodes": specs,
+            "key_nodes": key_nodes,
+            "clues": clues,
+            "endings": endings,
+            "zones": zones,
+            "playthrough_length": playthrough_length,
         }
 
     def _generate_title(
