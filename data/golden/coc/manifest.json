@@ -1,0 +1,73 @@
+{
+  "dataset": "coc-real-play-golden",
+  "version": 1,
+  "license_note": "字幕来自公开 B 站视频，版权归原作者；raw/normalized 仅本地研究使用，不随仓库分发。",
+  "sources": [
+    {
+      "bvid": "BV11AUdYFECD",
+      "title": "【冷杉下的低语】COC 真人跑团 01",
+      "up": "二蛋和二妞",
+      "duration_s": 1752,
+      "url": "https://www.bilibili.com/video/BV11AUdYFECD",
+      "stats_file": "stats/BV11AUdYFECD.json",
+      "normalized_file": "normalized/BV11AUdYFECD.jsonl",
+      "stats": {
+        "duration_s": 1752,
+        "duration_min": 29.2,
+        "segments": 106,
+        "chars": 7625,
+        "kind_counts": {
+          "other": 73,
+          "player": 15,
+          "npc": 1,
+          "check": 9,
+          "gm": 8
+        },
+        "kind_ratio": {
+          "check": 0.085,
+          "gm": 0.075,
+          "npc": 0.009,
+          "other": 0.689,
+          "player": 0.142
+        },
+        "checks": 9,
+        "checks_per_10min": 3.08,
+        "question_rate": 0.0,
+        "hook_rate": 0.094,
+        "avg_segment_chars": 71.9
+      }
+    },
+    {
+      "bvid": "BV1V24y177sX",
+      "title": "【COC跑团】低电【路易斯安那系列·上篇·完结合集】",
+      "up": "歌味觉死",
+      "duration_s": 10077,
+      "url": "https://www.bilibili.com/video/BV1V24y177sX",
+      "stats_file": "stats/BV1V24y177sX.json",
+      "normalized_file": "normalized/BV1V24y177sX.jsonl",
+      "stats": {
+        "duration_s": 10077,
+        "duration_min": 167.9,
+        "segments": 109,
+        "chars": 7046,
+        "kind_counts": {
+          "other": 100,
+          "gm": 1,
+          "player": 7,
+          "check": 1
+        },
+        "kind_ratio": {
+          "check": 0.009,
+          "gm": 0.009,
+          "other": 0.917,
+          "player": 0.064
+        },
+        "checks": 1,
+        "checks_per_10min": 0.06,
+        "question_rate": 0.0,
+        "hook_rate": 0.018,
+        "avg_segment_chars": 64.6
+      }
+    }
+  ]
+}

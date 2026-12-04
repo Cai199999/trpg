@@ -8,3 +8,6 @@ __pycache__/
 data/*.db
 data/*.log
 data/eval/
+# 真实跑团字幕与逐段全文仅本地研究使用，不随仓库分发
+data/golden/coc/raw/
+data/golden/coc/normalized/

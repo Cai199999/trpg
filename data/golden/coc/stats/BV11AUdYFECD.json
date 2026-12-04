@@ -1,0 +1,25 @@
+{
+  "duration_s": 1752,
+  "duration_min": 29.2,
+  "segments": 106,
+  "chars": 7625,
+  "kind_counts": {
+    "other": 73,
+    "player": 15,
+    "npc": 1,
+    "check": 9,
+    "gm": 8
+  },
+  "kind_ratio": {
+    "check": 0.085,
+    "gm": 0.075,
+    "npc": 0.009,
+    "other": 0.689,
+    "player": 0.142
+  },
+  "checks": 9,
+  "checks_per_10min": 3.08,
+  "question_rate": 0.0,
+  "hook_rate": 0.094,
+  "avg_segment_chars": 71.9
+}

@@ -190,6 +190,16 @@ app/content/packs/<pack_id>/
 
 完整声明见根目录 [`NOTICE.md`](NOTICE.md)。
 
+## 真实 CoC 黄金数据集
+
+- 来源：B 站公开跑团字幕（冷杉下的低语、低电），完整片目见
+  `docs/memory/2026-12-04_coc_actual_play.md`。
+- 本地构建：`python scripts/build_coc_golden.py --raw-dir data/golden/coc/raw`。
+- 输出：逐段 JSONL + 结构统计 + manifest；原始字幕与全文仅本地使用，已在 `.gitignore` 排除。
+- 风格对比：`python scripts/compare_coc_style.py --room-id <id>`，把 AI 一局的
+  检定频率、玩家/GM 比、钩子率、叙事长度与真实数据并列展示。
+- 说明：`docs/memory/2026-12-04_coc_golden_dataset.md`。
+
 ## E2E 评测
 
 ```bash
