@@ -23,6 +23,21 @@
   "players": { "min": 1, "recommended": 1, "max": 4 },
   "premise": "海边小镇的钟楼每晚敲十二下。最近多出了第十三声，听到的人第二天都不记得自己做过什么。",
   "opening": "盐沼镇的钟楼每晚敲十二下。今晚，你数到了第十三声。镇上的人都说，听到第十三声的人，第二天会忘记自己做过什么。雨停了，钟楼的门虚掩着。你下一步做什么？",
+  "character_requirements": {
+    "minimums": {
+      "str": 40, "con": 40, "siz": 40, "dex": 40,
+      "app": 40, "int": 45, "pow": 45, "edu": 40
+    },
+    "recommended": {
+      "str": 45, "con": 45, "siz": 45, "dex": 45,
+      "app": 40, "int": 50, "pow": 50, "edu": 45
+    },
+    "party": [
+      { "attribute": "int", "min": 50, "at_least": 1 },
+      { "attribute": "pow", "min": 50, "at_least": 1 }
+    ],
+    "notes": "所有人 INT/POW ≥ 45；队伍中至少 1 人 INT ≥ 50，至少 1 人 POW ≥ 50。"
+  },
   "npcs": [
     {
       "id": "sexton",

@@ -137,6 +137,7 @@ class StoryGeneratorService:
         key_nodes = graph["key_nodes"]
         clues = graph["clues"]
         endings = graph["endings"]
+        character_requirements = self._character_requirements(ruleset_id, node_specs)
         scene = {
             "id": f"generated_{seed:06d}",
             "name": f"{element_label}的故事",
@@ -215,6 +216,7 @@ class StoryGeneratorService:
             "key_nodes": key_nodes,
             "clues": clues,
             "endings": endings,
+            "character_requirements": character_requirements,
             "scene": scene,
             "mock_script": mock_script,
             "tags": selected,
@@ -527,6 +529,101 @@ class StoryGeneratorService:
             "endings": endings,
             "zones": zones,
             "playthrough_length": playthrough_length,
+        }
+
+    def _character_requirements(
+        self, ruleset_id: str, node_specs: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """故事完成后，由故事 Agent 给出角色属性最低值与推荐值。
+
+        - minimums：所有角色都必须满足的硬下限；
+        - recommended：建议达到的数值，用于提示；
+        - party：队伍条件，例如“至少 1 人某属性 ≥ N”。
+        """
+        skill_attributes = {
+            "coc7e": {
+                "spot_hidden": "int",
+                "psychology": "pow",
+                "library_use": "edu",
+                "occult": "int",
+                "fighting_brawl": "str",
+                "athletics": "str",
+                "dodge": "dex",
+                "listen": "int",
+            },
+            "dnd5e_srd": {
+                "investigation": "int",
+                "insight": "wis",
+                "perception": "wis",
+                "arcana": "int",
+                "athletics": "str",
+                "persuasion": "cha",
+                "stealth": "dex",
+                "survival": "wis",
+                "history": "int",
+            },
+        }.get(
+            ruleset_id,
+            {
+                "investigation": "int",
+                "athletics": "str",
+                "psychology": "int",
+                "occult": "int",
+                "spot_hidden": "int",
+                "listen": "int",
+            },
+        )
+        key_attributes: list[str] = []
+        for spec in node_specs:
+            skill, _ = self._node_skill(ruleset_id, spec["skill_index"])
+            attribute = skill_attributes.get(skill)
+            if attribute and attribute not in key_attributes:
+                key_attributes.append(attribute)
+        key_attributes = key_attributes[:2] or ["int"]
+
+        if ruleset_id == "coc7e":
+            keys = ("str", "con", "siz", "dex", "app", "int", "pow", "edu")
+            base, key_min, recommended_value = 40, 45, 50
+        elif ruleset_id == "dnd5e_srd":
+            keys = ("str", "dex", "con", "int", "wis", "cha")
+            base, key_min, recommended_value = 8, 10, 12
+        else:
+            keys = ("str", "dex", "int", "con", "cha")
+            base, key_min, recommended_value = 8, 10, 12
+
+        minimums = {key: base for key in keys}
+        recommended = {key: base for key in keys}
+        for attribute in key_attributes:
+            minimums[attribute] = key_min
+            recommended[attribute] = recommended_value
+        party = [
+            {
+                "attribute": attribute,
+                "min": recommended_value,
+                "at_least": 1,
+            }
+            for attribute in key_attributes
+        ]
+        notes = "；".join(
+            [
+                "所有人 "
+                + "、".join(
+                    f"{attribute.upper()} ≥ {minimums[attribute]}"
+                    for attribute in key_attributes
+                ),
+                "队伍中至少 "
+                + "、".join(
+                    f"{item['at_least']} 人 {item['attribute'].upper()} "
+                    f"≥ {item['min']}"
+                    for item in party
+                ),
+            ]
+        )
+        return {
+            "minimums": minimums,
+            "recommended": recommended,
+            "party": party,
+            "notes": notes,
         }
 
     def _generate_title(

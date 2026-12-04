@@ -91,12 +91,17 @@ python scripts/eval_e2e.py --mock
   - 仅房主、仅准备阶段；AI 自动准备，占用座位并生成角色快照与地图 token；
   - 行动 Agent 暂未接入。
 - 等待区角色创建：
-  - `GET /rooms/{id}/character-form`：主 Agent 最低属性、点数池、空白基础卡；
+  - 故事 Agent 生成故事时输出 `character_requirements`：`minimums`（全员硬下限）、
+    `recommended`（推荐值）、`party`（如至少 N 人某属性 ≥ N）与 `notes`；
+  - `GET /rooms/{id}/character-form`：读取故事/状态要求，返回空白基础卡与点数池；
   - `POST /rooms/{id}/characters`：唯一保存入口，校验最低值/上限/点数池，
     不要求点数用完；
   - 面板只保留基本信息、属性与背景；头像支持预设、导入，Agent 生图预留；
   - 角色 Agent 传入 `room_id` 后读取本局要求，返回 `warnings` 与剩余点数；
-  - 主 Agent 可通过 `room.state_json.character_requirements` 覆盖最低值与点数池。
+  - 主 Agent 可通过 `room.state_json.character_requirements` 覆盖最低值、
+    推荐值、队伍条件与点数池；
+  - 大厅 `/me/characters/form` 同时返回 `base_sheet` 与 `requirements`：
+    只使用规则集最低值，不读取故事要求；预设字段（年龄、幸运、默认物品等）全部清空。
 
 ## 7. 已知限制
 

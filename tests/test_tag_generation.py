@@ -64,6 +64,13 @@ def test_generator_builds_valid_tagged_run_sheet() -> None:
     assert any(node.get("links") for node in generated["key_nodes"])
     assert len(generated["endings"]) >= 4
     assert generated["mock_script"]["stages"]
+    requirements = generated["character_requirements"]
+    assert requirements["minimums"]
+    assert requirements["recommended"]
+    assert requirements["party"]
+    assert all(
+        item["at_least"] >= 1 and item["attribute"] for item in requirements["party"]
+    )
     assert generated["tags"] == ["urban_legend", "investigation", "dark"]
     assert CustomD100V1().validate_run_sheet(generated).ok
 

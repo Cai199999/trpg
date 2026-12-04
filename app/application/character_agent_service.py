@@ -40,8 +40,11 @@ class CharacterAgentService:
             default_sheet = form_data["base_sheet"]
         else:
             form_data = self.character_service.get_form(profile_id)
-            default_sheet = form_data["default_sheet"]
+            default_sheet = form_data.get("base_sheet") or form_data["default_sheet"]
         requirements = form_data.get("requirements")
+        # 大厅只校验规则集最低值，不把故事点数池套进 Agent 建议。
+        if requirements and requirements.get("source") != "ai_gm":
+            requirements = None
         slot = form_data["mode"]
         base = copy.deepcopy(draft or default_sheet)
         if settings.llm_provider == "mock" or not settings.deepseek_api_key:

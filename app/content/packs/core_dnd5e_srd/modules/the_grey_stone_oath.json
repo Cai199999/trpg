@@ -23,6 +23,15 @@
   "players": { "min": 1, "recommended": 1, "max": 4 },
   "premise": "石桥村的矿坑停工三天，矿工们说听见祭坛下面有人念他们的名字。村长请你赶在天黑前查明真相。",
   "opening": "石桥村的雨下了一整夜。村长玛拉在村口拦住你：矿坑停工三天了，矿工们说听见祭坛下面有人念他们的名字。她盯着你，等你回答。你下一步做什么？",
+  "character_requirements": {
+    "minimums": { "str": 8, "dex": 8, "con": 8, "int": 10, "wis": 10, "cha": 8 },
+    "recommended": { "str": 10, "dex": 10, "con": 10, "int": 12, "wis": 12, "cha": 10 },
+    "party": [
+      { "attribute": "int", "min": 12, "at_least": 1 },
+      { "attribute": "wis", "min": 12, "at_least": 1 }
+    ],
+    "notes": "所有人 INT/WIS ≥ 10；队伍中至少 1 人 INT ≥ 12，至少 1 人 WIS ≥ 12。"
+  },
   "npcs": [
     {
       "id": "marla",

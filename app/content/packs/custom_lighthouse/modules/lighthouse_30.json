@@ -23,6 +23,15 @@
   "players": { "min": 1, "recommended": 1, "max": 4 },
   "premise": "守塔人失踪后，你们被派去接管灯塔。暴风雨封岛，灯塔的光每 13 分钟熄灭一次。",
   "opening": "暴风雨把灯塔的铁门拍得作响。你们刚踏进一层，灯就灭了。远处传来一声闷响，像有什么东西在地下室里敲。守塔人不在。你们下一步做什么？",
+  "character_requirements": {
+    "minimums": { "str": 9, "dex": 8, "int": 9, "con": 8, "cha": 8 },
+    "recommended": { "str": 12, "dex": 10, "int": 12, "con": 10, "cha": 9 },
+    "party": [
+      { "attribute": "str", "min": 12, "at_least": 1 },
+      { "attribute": "int", "min": 12, "at_least": 1 }
+    ],
+    "notes": "所有人 STR/INT ≥ 9；队伍中至少 1 人 STR ≥ 12，至少 1 人 INT ≥ 12。"
+  },
   "npcs": [
     {
       "id": "keeper",

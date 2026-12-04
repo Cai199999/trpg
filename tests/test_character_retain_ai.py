@@ -87,8 +87,10 @@ def test_room_character_form_uses_agent_minimums_and_allows_unspent_points(
 
     requirements = form["requirements"]
     assert requirements["source"] == "ai_gm"
-    assert requirements["minimums"]["str"] == 12
-    assert requirements["minimums"]["int"] == 12
+    assert requirements["minimums"]["str"] == 9
+    assert requirements["minimums"]["int"] == 9
+    assert requirements["recommended"]["str"] == 12
+    assert requirements["party"]
     assert requirements["points_total"] == 20
     assert requirements["points_remaining"] == 20
     # 不继承预设：技能为空，属性从最低值开始。

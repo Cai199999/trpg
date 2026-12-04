@@ -146,6 +146,33 @@ class CharacterService:
             default_sheet = ruleset.initial_character(
                 pregen=pregen.sheet if pregen else None, pack=pack
             )
+            # 大厅创建角色只要求满足规则集最低值，不读取故事要求。
+            scheme = ROOM_ATTRIBUTE_SCHEMES[profile.slot]
+            minimums = {key: int(scheme["base"]) for key in scheme["keys"]}
+            base_sheet = self._room_base_sheet(
+                slot=profile.slot,
+                ruleset=ruleset,
+                pack=pack,
+                minimums=minimums,
+                scheme=scheme,
+            )
+            requirements = {
+                "source": "ruleset",
+                "attribute_path": scheme["path"],
+                "minimums": minimums,
+                "recommended": dict(minimums),
+                "party": [],
+                "maximums": {key: scheme["max"] for key in scheme["keys"]},
+                "points_total": scheme["total"],
+                "points_spent": 0,
+                "points_remaining": scheme["total"],
+                "cost_map": (
+                    {str(key): value for key, value in DND_POINT_COSTS.items()}
+                    if profile.slot == "dnd"
+                    else None
+                ),
+                "notes": "大厅创建只需满足规则集最低属性；点数不必全部用完。",
+            }
             characters = self.profile_repo.list_characters(session, profile.id)
             return {
                 "profile": {
@@ -160,6 +187,8 @@ class CharacterService:
                     "name": ruleset.descriptor.name,
                 },
                 "default_sheet": default_sheet,
+                "base_sheet": base_sheet,
+                "requirements": requirements,
                 "form": self._form_for(profile.slot, pack),
                 "pregen": ({"id": pregen.id, "name": pregen.name} if pregen else None),
                 "characters": [
@@ -203,8 +232,28 @@ class CharacterService:
                 "dnd5e_srd": "dnd",
             }.get(room.ruleset_id, "custom")
             scheme = ROOM_ATTRIBUTE_SCHEMES[slot]
-            minimums = self._room_attribute_minimums(room, scheme)
-            # 主 Agent 可以把本局角色要求写进 room.state_json；缺省时用推导值。
+            story_requirements = (room.run_sheet_json or {}).get(
+                "character_requirements"
+            ) or {}
+            if story_requirements.get("minimums"):
+                minimums = {
+                    key: int(story_requirements["minimums"].get(key, scheme["base"]))
+                    for key in scheme["keys"]
+                }
+            else:
+                minimums = self._room_attribute_minimums(room, scheme)
+            recommended = {
+                key: int(
+                    (story_requirements.get("recommended") or {}).get(
+                        key, minimums[key]
+                    )
+                )
+                for key in scheme["keys"]
+            }
+            party = list(story_requirements.get("party") or [])
+            notes = str(story_requirements.get("notes") or "").strip()
+
+            # 主 Agent 可以把本局角色要求写进 room.state_json；缺省时用故事值。
             override = (room.state_json or {}).get("character_requirements") or {}
             for key, value in (override.get("minimums") or {}).items():
                 if key in minimums:
@@ -212,6 +261,15 @@ class CharacterService:
                         minimums[key] = max(minimums[key], int(value))
                     except (TypeError, ValueError):
                         continue
+            for key, value in (override.get("recommended") or {}).items():
+                if key in recommended:
+                    try:
+                        recommended[key] = max(recommended[key], int(value))
+                    except (TypeError, ValueError):
+                        continue
+            if override.get("party"):
+                party = list(override["party"])
+            notes = str(override.get("notes") or notes).strip()
             try:
                 points_total = int(override.get("points_total") or scheme["total"])
             except (TypeError, ValueError):
@@ -232,6 +290,8 @@ class CharacterService:
                 "source": "ai_gm",
                 "attribute_path": scheme["path"],
                 "minimums": minimums,
+                "recommended": recommended,
+                "party": party,
                 "maximums": {key: scheme["max"] for key in scheme["keys"]},
                 "points_total": points["total"],
                 "points_spent": points["spent"],
@@ -241,8 +301,9 @@ class CharacterService:
                     if slot == "dnd"
                     else None
                 ),
-                "notes": (
-                    f"根据本局「{room.title}」的关键节点要求推导；"
+                "notes": notes
+                or (
+                    f"根据本局「{room.title}」的故事要求："
                     "属性达到最低值即可，剩余点数不必全部用完。"
                 ),
             }
@@ -314,6 +375,24 @@ class CharacterService:
             origin="room",
         )
 
+    def _assert_ruleset_minimums(self, slot: str, sheet: dict[str, Any]) -> None:
+        """大厅创建/导入只校验规则集最低属性，不强制点数用完。"""
+        scheme = ROOM_ATTRIBUTE_SCHEMES.get(slot)
+        if not scheme:
+            return
+        values = sheet.get(scheme["path"]) or {}
+        errors: list[str] = []
+        for key in scheme["keys"]:
+            try:
+                value = int(values.get(key, scheme["base"]))
+            except (TypeError, ValueError):
+                errors.append(f"{key} 必须是整数")
+                continue
+            if value < int(scheme["base"]):
+                errors.append(f"{key} 不能低于规则最低值 {scheme['base']}")
+        if errors:
+            raise GameError("CHARACTER_MINIMUM_INVALID", "；".join(errors), 422)
+
     def _room_attribute_minimums(
         self, room: Room, scheme: dict[str, Any]
     ) -> dict[str, int]:
@@ -364,19 +443,24 @@ class CharacterService:
         base["derived"] = {}
         if slot == "coc":
             base["occupation"] = ""
+            base["age"] = None
+            base["luck"] = 0
             base["background"] = {"personal_description": "", "ideology": ""}
             base["inventory"] = []
             base["combat"] = {"weapons": [], "armor": 0, "conditions": []}
+            base["mythos"] = {"cthulhu_mythos": 0, "sanity_effects": []}
         else:
             base["race"] = ""
             base["class"] = ""
             base["level"] = 1
+            base["alignment"] = ""
             base["background"] = ""
             base["attacks"] = []
             base["spells"] = {}
             base["slots"] = {}
             base["equipment"] = []
             base["currency"] = {}
+            base["saves"] = {key: False for key in scheme["keys"]}
         report = ruleset.validate_character(base, pack=pack)
         normalized = report.normalized or base
         normalized["name"] = ""
@@ -515,6 +599,8 @@ class CharacterService:
                     422,
                 )
             normalized = report.normalized or copy.deepcopy(sheet)
+            if origin != "room":
+                self._assert_ruleset_minimums(profile.slot, normalized)
             character_name = (
                 name or str(normalized.get("name") or "").strip() or "未命名角色"
             )
