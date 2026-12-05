@@ -307,6 +307,7 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_keeper_policy.py",
             "tests/test_npc_trust.py",
             "tests/test_prompt_metrics.py",
+            "tests/test_action_lock.py",
         ],
         "gaps": [
             "GameService 仍同时承担编排、引导触发、结算与快照写入，"

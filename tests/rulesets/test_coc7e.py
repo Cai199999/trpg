@@ -53,6 +53,25 @@ def test_validate_character_rejects_bad_characteristics() -> None:
     assert any(issue.code == "CHARACTERISTIC_INVALID" for issue in report.issues)
 
 
+def test_attack_supports_multi_dice_damage_expression() -> None:
+    engine = CoC7eRuleSet()
+    character = normalize_character(_reporter())
+    character["skills"]["fighting_brawl"] = 99
+
+    result = engine.resolve_check(
+        CheckRequest(
+            kind="attack",
+            target_key="fighting_brawl",
+            extra={"damage": "1d3+1d6"},
+        ),
+        character,
+        DiceRng(7),
+    )
+
+    assert result.success is True
+    assert result.payload["damage"] >= 2
+
+
 def test_sanity_check_produces_loss_effect() -> None:
     engine = CoC7eRuleSet()
     character = normalize_character(_reporter())

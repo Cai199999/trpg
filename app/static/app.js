@@ -50,6 +50,8 @@ const state = {
   // 聊天滚动与笔记本。
   lastMessageId: 0,
   messagesRendered: false,
+  actionSending: false,
+  pendingSelection: "",
   notebook: [],
   notebookKey: "",
   toastTimer: null,
@@ -275,6 +277,7 @@ const el = {
   sideNotebookView: document.getElementById("side-notebook-view"),
   notebookInput: document.getElementById("notebook-input"),
   notebookAdd: document.getElementById("notebook-add"),
+  notebookAddSelection: document.getElementById("notebook-add-selection"),
   notebookClear: document.getElementById("notebook-clear"),
   notebookList: document.getElementById("notebook-list"),
   notebookStatus: document.getElementById("notebook-status"),
@@ -1398,7 +1401,8 @@ function scheduleRefresh() {
 }
 
 async function sendAction(text) {
-  if (!state.sessionId || !text.trim()) return;
+  if (state.actionSending || !state.sessionId || !text.trim()) return;
+  state.actionSending = true;
   el.send.disabled = true;
   const elapsedMs = state.actionStartedAt
     ? Math.max(0, Date.now() - state.actionStartedAt)
@@ -1431,6 +1435,8 @@ async function sendAction(text) {
   } catch (error) {
     el.send.disabled = false;
     showError(error.message);
+  } finally {
+    state.actionSending = false;
   }
 }
 
@@ -2100,6 +2106,16 @@ function renderMessages(messages) {
 
 // ==================== 房间笔记本 ====================
 
+// 在对话区松开鼠标时记住选中片段，供“加入选中”按钮使用。
+document.addEventListener("mouseup", () => {
+  const selection = window.getSelection();
+  const text = selection?.toString().trim();
+  if (!text || !el.messages) return;
+  if (el.messages.contains(selection.anchorNode)) {
+    state.pendingSelection = text;
+  }
+});
+
 function notebookStorageKey() {
   if (!state.sessionId || !state.activeProfile) return "";
   return `trpg:notebook:${state.activeProfile.slot}:${state.sessionId}:${state.activeProfile.id}`;
@@ -2108,6 +2124,7 @@ function notebookStorageKey() {
 function loadNotebook() {
   state.notebookKey = notebookStorageKey();
   state.notebook = [];
+  state.pendingSelection = "";
   if (state.notebookKey) {
     try {
       const raw = localStorage.getItem(state.notebookKey);
@@ -3914,6 +3931,16 @@ el.backLobby.addEventListener("click", showLobby);
 el.notebookAdd.addEventListener("click", () => {
   addNotebookEntry(el.notebookInput.value, "手写");
   el.notebookInput.value = "";
+});
+el.notebookAddSelection?.addEventListener("click", () => {
+  const selected =
+    window.getSelection()?.toString().trim() || state.pendingSelection;
+  if (!selected) {
+    showToast("先在对话中选中文字");
+    return;
+  }
+  addNotebookEntry(selected, "选中");
+  state.pendingSelection = "";
 });
 el.notebookInput.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {

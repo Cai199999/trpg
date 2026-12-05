@@ -122,6 +122,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="match-tags"' in html
     assert 'id="character-create-view"' in html
     assert 'id="agent-messages"' in html
+    assert 'id="notebook-add-selection"' in html
     assert 'id="create-character-btn"' in html
     assert 'id="import-character-btn"' in html
     assert 'id="room-create-character-btn"' in html

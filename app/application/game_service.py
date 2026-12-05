@@ -1,8 +1,10 @@
 import re
 import secrets
+import threading
 import time
 from dataclasses import asdict
 from difflib import SequenceMatcher
+from functools import wraps
 from typing import Any
 
 from sqlalchemy import select
@@ -88,6 +90,39 @@ _ACTION_FILLERS = (
     "对",
     "用",
 )
+
+
+_ROOM_ACTION_LOCKS: dict[int, threading.Lock] = {}
+_ROOM_ACTION_LOCKS_GUARD = threading.Lock()
+
+
+def _room_action_lock(room_id: int) -> threading.Lock:
+    """同房间行动串行化；单进程内防止双击/重复提交造成状态竞态。"""
+    with _ROOM_ACTION_LOCKS_GUARD:
+        return _ROOM_ACTION_LOCKS.setdefault(int(room_id), threading.Lock())
+
+
+def _serialized_room_action(func):
+    """同一房间同一时间只处理一个行动/作答。
+
+    多进程/MySQL 迁移后仍需数据库级乐观锁；这里先覆盖当前单进程部署。
+    """
+
+    @wraps(func)
+    def wrapper(self, session_id: int, *args, **kwargs):
+        lock = _room_action_lock(session_id)
+        if not lock.acquire(blocking=False):
+            raise GameError(
+                "ACTION_IN_PROGRESS",
+                "上一条行动还在处理中，请稍候再试",
+                409,
+            )
+        try:
+            return func(self, session_id, *args, **kwargs)
+        finally:
+            lock.release()
+
+    return wrapper
 
 
 class GameService:
@@ -348,6 +383,7 @@ class GameService:
                 )
             return self._build_view(session, room, profile_id=profile_id)
 
+    @_serialized_room_action
     def act(
         self,
         session_id: int,
@@ -970,6 +1006,7 @@ class GameService:
             room = self._require_room(session, session_id)
             return self.retrieval_service.retrieve(session, room, query, scope="player")
 
+    @_serialized_room_action
     def answer_question(
         self,
         session_id: int,

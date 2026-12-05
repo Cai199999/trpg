@@ -1,6 +1,7 @@
 import random
-import re
 from dataclasses import dataclass
+
+from app.domain.rulesets.dice import DiceRng
 
 
 @dataclass
@@ -11,24 +12,15 @@ class RollResult:
     total: int
 
 
-_DICE_RE = re.compile(r"^\s*(?:(\d+)\s*[dD]\s*(\d+))(?:\s*([+-]\s*\d+))?\s*$")
-
-
 def roll_dice(expr: str, seed: int | None = None) -> RollResult:
-    """解析并执行 NdM±K，返回明细。"""
-    match = _DICE_RE.match(expr)
-    if not match:
-        raise ValueError(f"非法骰子表达式：{expr}")
-    count = int(match.group(1) or 1)
-    sides = int(match.group(2))
-    modifier_text = match.group(3) or "0"
-    modifier = int(modifier_text.replace(" ", ""))
-    if count <= 0 or sides <= 0 or count > 100 or sides > 1000:
-        raise ValueError(f"骰子范围非法：{expr}")
-    rng = random.Random(seed)
-    rolls = [rng.randint(1, sides) for _ in range(count)]
-    total = sum(rolls) + modifier
-    return RollResult(expr=expr, rolls=rolls, modifier=modifier, total=total)
+    """与规则引擎共用解析器，支持 1d3+1d6、2d6+3 等多段表达式。"""
+    result = DiceRng(seed).roll(expr)
+    return RollResult(
+        expr=result.expr,
+        rolls=list(result.rolls),
+        modifier=result.modifier,
+        total=result.total,
+    )
 
 
 def check_d100(target: int, dc: int, seed: int | None = None) -> tuple[int, bool]:

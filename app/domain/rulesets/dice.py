@@ -12,7 +12,7 @@ import random
 import re
 from dataclasses import dataclass
 
-_DICE_RE = re.compile(r"^\s*(?:(\d+)\s*)?[dD]\s*(\d+)\s*(?:([+-])\s*(\d+))?\s*$")
+_TERM_RE = re.compile(r"\s*([+-]?)\s*(?:(\d+)\s*[dD]\s*(\d+)|(\d+))")
 
 
 @dataclass(frozen=True)
@@ -45,20 +45,44 @@ class DiceRng:
         return self.die(20)
 
     def roll(self, expr: str) -> DiceRoll:
-        """解析并执行 NdM±K，返回明细。"""
-        match = _DICE_RE.match(expr)
-        if not match:
+        """解析并执行多段骰子表达式，如 1d3+1d6、2d6+3、1d8-1。"""
+        text = str(expr or "").strip()
+        if not text:
             raise ValueError(f"非法骰子表达式：{expr}")
-        count = int(match.group(1) or 1)
-        sides = int(match.group(2))
-        sign = match.group(3) or "+"
-        modifier = int(match.group(4) or 0) * (-1 if sign == "-" else 1)
-        if count <= 0 or sides <= 0 or count > 100 or sides > 1000:
-            raise ValueError(f"骰子范围非法：{expr}")
-        rolls = tuple(self.die(sides) for _ in range(count))
+        terms: list[tuple[str, int, int, int]] = []
+        position = 0
+        while position < len(text):
+            match = _TERM_RE.match(text, position)
+            if not match:
+                raise ValueError(f"非法骰子表达式：{expr}")
+            sign = -1 if match.group(1) == "-" else 1
+            if match.group(3) is not None:
+                terms.append(
+                    ("dice", sign, int(match.group(2) or 1), int(match.group(3)))
+                )
+            else:
+                terms.append(("flat", sign, int(match.group(4)), 0))
+            position = match.end()
+        if not any(term[0] == "dice" for term in terms):
+            raise ValueError(f"非法骰子表达式：{expr}")
+
+        rolls: list[int] = []
+        modifier = 0
+        total_dice = 0
+        for kind, sign, first, second in terms:
+            if kind == "flat":
+                modifier += sign * first
+                continue
+            count, sides = first, second
+            if count <= 0 or sides <= 0 or count > 100 or sides > 1000:
+                raise ValueError(f"骰子范围非法：{expr}")
+            total_dice += count
+            if total_dice > 100:
+                raise ValueError(f"骰子范围非法：{expr}")
+            rolls.extend(sign * self.die(sides) for _ in range(count))
         return DiceRoll(
             expr=expr,
-            rolls=rolls,
+            rolls=tuple(rolls),
             modifier=modifier,
             total=sum(rolls) + modifier,
         )
