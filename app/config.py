@@ -41,8 +41,14 @@ class Settings(BaseSettings):
     # 卡关提示：真实时间与交互轮次同时满足后才给一次独立提示。
     hint_idle_seconds: int = 180
     hint_turns: int = 3
-    # 同一节点连续提示达到该次数后发出 guide.exhausted 诊断信号（不自动重规划）。
+    # 同一节点连续提示达到该次数后发出 guide.exhausted 诊断信号。
     guide_replan_threshold: int = 3
+    # 恢复路径节点化：开启后把恢复边物化成 recovery 节点；关闭则回退放宽既有边。
+    recovery_enabled: bool = True
+    # 单个房间最多物化的 recovery 节点数；达到上限后回退放宽既有边。
+    recovery_max_nodes: int = 4
+    # 进入 recovery 节点时推进的剧情时钟（分钟），作为明确代价。
+    recovery_clock_min: int = 5
     context_recent_messages: int = 12
     context_message_budget: int = 3000
     memory_summary_every: int = 8

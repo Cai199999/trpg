@@ -344,9 +344,16 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   节点能提供的线索/标记，再判断每个结局条件是否可能满足；
   不再只看图上有没有边。
 - 卡关重规划：正常路径全部被条件/关键词挡住，且同一节点提示耗尽
-  （或重复失败达到阈值）时，`resolve_node` 会放宽该节点一条**既有**
-  link 继续推进，写 `replan.applied` 事件与快照字段；
-  不创建新节点、不改剧情图。
+  （或重复失败达到阈值）时，`resolve_node` 会在房间剧情图里**物化**
+  一个 `recovery` 节点：
+  - id 确定（`recovery__<source>__<序号>`），可重放；
+  - 唯一出口仍指向原本被挡住的既有节点，不凭空生成剧情事实；
+  - 进入时推进剧情时钟、累加 `recovery_scars`、写入 `recovery_used`；
+  - source 只获得一条临时边，recovery 结算后自动关闭；
+  - 每房间最多 `RECOVERY_MAX_NODES`（默认 4）个；达到上限或
+    `RECOVERY_ENABLED=false` 时回退为放宽一条既有边。
+  事件 `recovery.node.created` / `replan.applied`；快照新增
+  `replan_mode / recovery_node_id / recovery_cost`。
 - TurnSnapshot 现在带规则意图分类（combat/investigate/social/move/skill/
   item/rest/other + 置信度/信号词），不增加每回合 LLM 调用；
   `entry_kind` 保留开局/行动/重复/提问作答的入口类型。

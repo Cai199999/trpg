@@ -56,7 +56,7 @@ flowchart TD
 | L4 | 故事准备与内容包 | 故事 draft/final、标签目录、内容包与模块加载、关键节点实例化 | `app/application/story_generator_service.py`<br/>`app/application/story_prep_service.py`<br/>`app/application/story_service.py`<br/>`app/application/catalog_service.py`<br/>`app/domain/content.py`<br/>`app/domain/tags.py` | POST /api/v1/story/draft<br/>POST /api/v1/rooms/{id}/story/finalize<br/>GET /api/v1/catalog | L2, L9 |
 | L5 | 对局编排、Agent 与工具 | start/act 主循环、上下文与记忆、LLM 规划/叙事、工具网关、暗线任务 | `app/application/game_service.py`<br/>`app/application/context_service.py`<br/>`app/application/memory_service.py`<br/>`app/application/narration_guard.py`<br/>`app/application/mode_agent.py`<br/>`app/application/mode_config.py` | POST /api/v1/rooms/{id}/start<br/>POST /api/v1/rooms/{id}/actions<br/>工具网关 / agent_job worker | L3, L4, L9 |
 | L6 | 节点路由与结局 | 关键节点、条件/关键词/四态分支、线索与 flags、结局选择与语义可达性 | `app/domain/story_graph.py`<br/>`app/application/reachability_service.py` | 工具 resolve_node<br/>GET /rooms/{id}/snapshots 中的图检查 | L5 |
-| L7 | 意图、引导与重规划 | 规则意图分类、五级引导、卡关耗尽信号、条件阻塞后的恢复边 | `app/application/intent_classifier.py`<br/>`app/application/guide_policy.py`<br/>`app/application/replan_service.py` | TurnSnapshot.intent_label / guide_*<br/>事件 hint.offered / guide.exhausted / replan.applied | L5, L6 |
+| L7 | 意图、引导与重规划 | 规则意图分类、五级引导、卡关耗尽信号、条件阻塞后的恢复路径节点化（recovery node，带确定代价） | `app/application/intent_classifier.py`<br/>`app/application/guide_policy.py`<br/>`app/application/replan_service.py` | TurnSnapshot.intent_label / guide_* / replan_mode<br/>事件 hint.offered / guide.exhausted / replan.applied / recovery.node.created | L5, L6 |
 | L8 | 观测、诊断与评测 | 事件回放、交互埋点、反馈、回合快照、只读诊断、E2E 与风格量化 | `app/application/analytics_service.py`<br/>`app/application/debug_snapshot.py`<br/>`app/application/diagnosis_service.py`<br/>`app/application/eval_service.py`<br/>`app/application/style_metrics.py` | GET /api/v1/rooms/{id}/analytics<br/>GET /api/v1/rooms/{id}/snapshots<br/>GET /api/v1/rooms/{id}/diagnosis<br/>GET /api/v1/rooms/{id}/agent-trace | L5, L6, L7, L9 |
 | L9 | 持久化、迁移与运行时 | SQLAlchemy 模型/仓储/事务、Alembic 迁移、配置与本地一键启动 | `app/config.py`<br/>`app/infrastructure/db/*.py`<br/>`app/infrastructure/db/repositories/*.py`<br/>`app/infrastructure/__init__.py` | db_session()<br/>alembic upgrade head<br/>scripts/dev_up.py | - |
 | L10 | 客户端呈现与交互 | 大厅/房间/角色/地图/骰子/笔记本的前端界面与客户侧计时 | `app/static`<br/>`app/static/images` | 浏览器 http://127.0.0.1:8900<br/>WS 房间事件流 | L1 |
@@ -117,6 +117,7 @@ flowchart TD
 | `hints_offered` | 提示发放 | `event:hint.offered` | >= 0 |
 | `guide_exhausted` | 引导耗尽 | `event:guide.exhausted` | >= 0 |
 | `replans_applied` | 重规划执行 | `event:replan.applied` | >= 0 |
+| `recovery_nodes_created` | 恢复节点物化 | `event:recovery.node.created` | >= 0 |
 | `intent_other_ratio` | 未分类意图比例 | `snapshot:intent_other_ratio` | <= 0.4 |
 
 ### L8 观测、诊断与评测
@@ -159,6 +160,7 @@ flowchart TD
 | L5 | GameService 仍同时承担编排、引导触发、结算与快照写入，后续可按 L5/L6/L7 边界继续拆分。 |
 | L6 | 结局阻塞比例只统计带 semantic_* 字段的新快照；旧房间会显示 n/a。 |
 | L7 | 意图仍是规则分类，复合行动只取最显著一类；重规划只在提示耗尽后触发。 |
+| L7 | recovery 代价固定为时间与 scar；超过单房间节点上限后回退放宽既有边。 |
 | L8 | 诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。 |
 | L9 | 当前本地默认 SQLite 单写者；多人真实模型长跑前需切 MySQL 或限制单房间。 |
 | L10 | 前端只有资源存在性与客户端耗时上报，缺自动化 UI 回归。 |

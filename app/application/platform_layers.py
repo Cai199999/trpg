@@ -329,7 +329,10 @@ LAYERS: list[dict[str, Any]] = [
     {
         "id": "L7",
         "name": "意图、引导与重规划",
-        "purpose": "规则意图分类、五级引导、卡关耗尽信号、条件阻塞后的恢复边",
+        "purpose": (
+            "规则意图分类、五级引导、卡关耗尽信号、"
+            "条件阻塞后的恢复路径节点化（recovery node，带确定代价）"
+        ),
         "module_patterns": [
             "app/application/intent_classifier.py",
             "app/application/guide_policy.py",
@@ -337,8 +340,9 @@ LAYERS: list[dict[str, Any]] = [
         ],
         "resources": [],
         "entrypoints": [
-            "TurnSnapshot.intent_label / guide_*",
-            "事件 hint.offered / guide.exhausted / replan.applied",
+            "TurnSnapshot.intent_label / guide_* / replan_mode",
+            "事件 hint.offered / guide.exhausted / replan.applied / "
+            "recovery.node.created",
         ],
         "depends_on": ["L5", "L6"],
         "signals": [
@@ -364,6 +368,13 @@ LAYERS: list[dict[str, Any]] = [
                 "expect": {"op": ">=", "value": 0},
             },
             {
+                "id": "recovery_nodes_created",
+                "name": "恢复节点物化",
+                "source": "event:recovery.node.created",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
                 "id": "intent_other_ratio",
                 "name": "未分类意图比例",
                 "source": "snapshot:intent_other_ratio",
@@ -378,6 +389,7 @@ LAYERS: list[dict[str, Any]] = [
         ],
         "gaps": [
             "意图仍是规则分类，复合行动只取最显著一类；重规划只在提示耗尽后触发。",
+            "recovery 代价固定为时间与 scar；超过单房间节点上限后回退放宽既有边。",
         ],
     },
     {

@@ -31,7 +31,14 @@ from app.domain.story_graph import (
     select_next_link,
 )
 from app.application.analytics_service import AnalyticsService
-from app.application.replan_service import choose_recovery_link, replan_eligible
+from app.application.replan_service import (
+    apply_recovery_cost,
+    choose_recovery_link,
+    consume_recovery_availability,
+    is_recovery_node,
+    materialize_recovery_node,
+    replan_eligible,
+)
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.rulesets.custom_d100.common import active_sheet
@@ -496,6 +503,9 @@ class ToolRegistry:
             action = f"{action} {choice}".strip()
 
         record_resolution(state, node, outcome)
+        # recovery 节点结算后关闭 source 的临时绕行边，避免同一处反复无条件绕行。
+        if is_recovery_node(node):
+            consume_recovery_availability(state, node)
         for clue in ctx.run_sheet.get("clues", []):
             if clue.get("node_id") == node_id and clue["id"] not in state.get(
                 "clues", []
@@ -508,7 +518,7 @@ class ToolRegistry:
         link = select_next_link(node, state, outcome, action)
         replan: dict[str, Any] = {}
         if link is None:
-            # 正常路径全部不可用：只有“提示耗尽/重复失败”后才放宽一条恢复边。
+            # 正常路径全部不可用：只有“提示耗尽/重复失败”后才恢复。
             eligible, replan_reason = replan_eligible(
                 state, node_id, settings.guide_replan_threshold
             )
@@ -517,12 +527,90 @@ class ToolRegistry:
                     ctx.run_sheet, node, state, outcome, action
                 )
                 if recovery is not None:
-                    link = {
-                        "to": recovery["to"],
-                        "kind": recovery.get("kind"),
-                        "condition": recovery.get("condition"),
-                    }
-                    replan = {**recovery, "reason": replan_reason}
+                    recovery_node = None
+                    recovery_sheet: dict[str, Any] | None = None
+                    if settings.recovery_enabled:
+                        # 在深拷贝上物化：SQLAlchemy 不会感知 JSON 列的原地修改，
+                        # 必须让旧对象保持未变，整体赋值才能落库。
+                        recovery_sheet = copy.deepcopy(ctx.run_sheet)
+                        recovery_node = materialize_recovery_node(
+                            recovery_sheet,
+                            node,
+                            recovery,
+                            reason=replan_reason,
+                            clock_min=settings.recovery_clock_min,
+                            max_nodes=settings.recovery_max_nodes,
+                            turn_id=ctx.turn_id,
+                        )
+                    if recovery_node is not None and recovery_sheet is not None:
+                        ctx.run_sheet = recovery_sheet
+                        self.repo.update_run_sheet(
+                            ctx.session, ctx.room, recovery_sheet
+                        )
+                        cost_result = apply_recovery_cost(state, recovery_node)
+                        link = {
+                            "to": recovery_node["id"],
+                            "kind": "recovery",
+                        }
+                        replan = {
+                            "triggered": True,
+                            "mode": "recovery_node",
+                            "recovery_node_id": recovery_node["id"],
+                            "source_node_id": node_id,
+                            "target_node_id": recovery["to"],
+                            "reason": replan_reason,
+                            "condition_met": recovery.get("condition_met"),
+                            "link_kind": recovery.get("kind"),
+                            "cost": cost_result,
+                        }
+                        self.repo.append_event(
+                            ctx.session,
+                            ctx.room,
+                            "recovery.node.created",
+                            "dm",
+                            "dm",
+                            "system",
+                            None,
+                            {
+                                "node_id": recovery_node["id"],
+                                "source_node_id": node_id,
+                                "target_node_id": recovery["to"],
+                                "reason": replan_reason,
+                                "scene_id": recovery_node.get("scene_id"),
+                                "cost": recovery_node["recovery"]["cost"],
+                                "turn_id": ctx.turn_id,
+                            },
+                            canon=True,
+                        )
+                        if cost_result["clock_min_delta"]:
+                            self.repo.append_event(
+                                ctx.session,
+                                ctx.room,
+                                "state.changed",
+                                "table",
+                                "table",
+                                "system",
+                                None,
+                                {
+                                    "field": "clock_min",
+                                    "before": cost_result["clock_min_before"],
+                                    "after": cost_result["clock_min_after"],
+                                    "reason": "recovery_cost",
+                                },
+                                canon=True,
+                            )
+                    else:
+                        # 关闭或达到上限：保持旧行为，避免硬卡关。
+                        link = {
+                            "to": recovery["to"],
+                            "kind": recovery.get("kind"),
+                            "condition": recovery.get("condition"),
+                        }
+                        replan = {
+                            **recovery,
+                            "mode": "relaxed_edge",
+                            "reason": replan_reason,
+                        }
                     state["replan_count"] = int(state.get("replan_count", 0) or 0) + 1
                     state["replan_log"] = (
                         list(state.get("replan_log") or [])
@@ -545,8 +633,15 @@ class ToolRegistry:
                 ctx.room.ended_at = utcnow()
 
         # 主线推进到暗线 deadline / 终局：未决定线程采用建议默认选择。
+        # 进入 recovery 节点视为“已到达目的地节点所在位置”，避免因节点追加
+        # 到列表末尾而把暗线 deadline 误判为提前越过。
+        deadline_next = (
+            replan.get("target_node_id")
+            if replan.get("mode") == "recovery_node"
+            else next_node
+        )
         self.secret_threads.check_deadlines(
-            ctx.session, ctx.room, node_id, next_node, ctx.run_sheet
+            ctx.session, ctx.room, node_id, deadline_next, ctx.run_sheet
         )
         self.repo.update_state(ctx.session, ctx.room, state)
         if replan:
@@ -562,8 +657,12 @@ class ToolRegistry:
                     "node_id": node_id,
                     "next": next_node,
                     "reason": replan.get("reason"),
+                    "mode": replan.get("mode"),
+                    "recovery_node_id": replan.get("recovery_node_id"),
+                    "target_node_id": replan.get("target_node_id"),
                     "condition_met": replan.get("condition_met"),
-                    "link_kind": replan.get("kind"),
+                    "link_kind": replan.get("link_kind") or replan.get("kind"),
+                    "cost": replan.get("cost"),
                     "turn_id": ctx.turn_id,
                 },
             )
@@ -609,22 +708,24 @@ class ToolRegistry:
             for clue in ctx.run_sheet.get("clues", [])
             if clue.get("node_id") == node_id
         ]
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "memory.highlight",
-            "system",
-            "dm",
-            "system",
-            None,
-            {
-                "kind": "key_node",
-                "node_id": node_id,
-                "title": node.get("title", node_id),
-                "clue_ids": clue_ids,
-                "text": f"关键节点解决：{node.get('title', node_id)}",
-            },
-        )
+        # recovery 是系统过渡节点，不进入“关键节点记忆”，避免污染剧情回顾。
+        if not is_recovery_node(node):
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "memory.highlight",
+                "system",
+                "dm",
+                "system",
+                None,
+                {
+                    "kind": "key_node",
+                    "node_id": node_id,
+                    "title": node.get("title", node_id),
+                    "clue_ids": clue_ids,
+                    "text": f"关键节点解决：{node.get('title', node_id)}",
+                },
+            )
         if next_node:
             # 节点进入单独成行，便于按节点统计行动数、卡关和 Agent 表现。
             self.analytics.record_interaction(

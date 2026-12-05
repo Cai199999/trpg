@@ -4,6 +4,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.application.mode_agent import agent_config_for_ruleset
+from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.content import ContentPack
@@ -85,16 +86,19 @@ class ContextService:
         run_sheet = room.run_sheet_json or {}
         current_node = self._current_node(run_sheet, state)
         resolved = list(state.get("resolved_nodes", []))
-        all_node_ids = [node["id"] for node in run_sheet.get("key_nodes", [])]
+        # recovery 是系统过渡节点，不进入“剩余剧情节拍”，避免模型把它当主线目标。
+        plot_nodes = [
+            node
+            for node in run_sheet.get("key_nodes", [])
+            if not is_recovery_node(node)
+        ]
+        all_node_ids = [node["id"] for node in plot_nodes]
         discovered_clues = [
             clue
             for clue in run_sheet.get("clues", [])
             if clue.get("id") in state.get("clues", [])
         ]
-        node_titles = {
-            node.get("id"): node.get("title", "")
-            for node in run_sheet.get("key_nodes", [])
-        }
+        node_titles = {node.get("id"): node.get("title", "") for node in plot_nodes}
         objective = ""
         if current_node:
             guidance = current_node.get("guidance") or {}
@@ -268,6 +272,9 @@ class ContextService:
                 return {
                     "id": node.get("id"),
                     "title": node.get("title"),
+                    # recovery 节点带 kind/summary，便于模型把它讲成过渡而不是新目标。
+                    "kind": node.get("kind"),
+                    "summary": node.get("summary", ""),
                     "scene_id": node.get("scene_id"),
                     "recommended_capabilities": node.get(
                         "recommended_capabilities", []

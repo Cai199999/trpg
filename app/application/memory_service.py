@@ -54,6 +54,7 @@ class MemoryService:
             node.get("title", node.get("id", ""))
             for node in run_sheet.get("key_nodes", [])
             if node.get("id") in state.get("resolved_nodes", [])
+            and str(node.get("kind") or "") != "recovery"
         ]
         clue_texts = [
             clue.get("text", "")

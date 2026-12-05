@@ -81,6 +81,7 @@ def diagnose_snapshots(
     auto_resolution = 0
     llm_resolution = 0
     replan_reasons: Counter[str] = Counter()
+    replan_modes: Counter[str] = Counter()
     max_guide_attempt = 0
     latest_turn_id = ""
 
@@ -109,6 +110,13 @@ def diagnose_snapshots(
                 repeated.append(turn_id)
             if payload.get("replan_triggered"):
                 replan_reasons[str(payload.get("replan_reason") or "unknown")] += 1
+                replan_mode = str(
+                    payload.get("replan_mode")
+                    or routing.get("replan_mode")
+                    or ((payload.get("extra") or {}).get("replan") or {}).get("mode")
+                    or "legacy"
+                )
+                replan_modes[replan_mode] += 1
 
         extra = payload.get("extra") or {}
         if extra.get("fallback"):
@@ -216,6 +224,17 @@ def diagnose_snapshots(
             )
         )
 
+    if replan_modes.get("relaxed_edge"):
+        findings.append(
+            _finding(
+                "guide.replan_cap_fallback",
+                "info",
+                f"{replan_modes['relaxed_edge']} 次重规划回退为放宽既有边"
+                "（未物化 recovery 节点），通常表示达到节点上限或功能关闭。",
+                evidence={"replan_modes": dict(replan_modes)},
+            )
+        )
+
     if (
         len(rag_empty) >= 3
         and len(rag_empty) / max(1, entry_counts.get("action", 0)) >= 0.5
@@ -313,6 +332,9 @@ def diagnose_snapshots(
             "max_guide_attempt": max_guide_attempt,
             "replan_count": sum(replan_reasons.values()),
             "replan_reasons": dict(replan_reasons),
+            "replan_modes": dict(replan_modes),
+            "recovery_nodes_created": replan_modes.get("recovery_node", 0),
+            "relaxed_edge_replans": replan_modes.get("relaxed_edge", 0),
             "rag_empty_turns": len(rag_empty),
             "ending_reachability": {
                 "current_node": graph.get("current_node"),
@@ -326,5 +348,5 @@ def diagnose_snapshots(
             },
         },
         "findings": findings,
-        "note": "只读诊断，不改变对局；重规划与语义结局可达性尚未自动执行。",
+        "note": "只读诊断，不改变对局；重规划已在 resolve_node 内自动执行，语义可达性仅用于观察。",
     }

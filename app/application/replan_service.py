@@ -1,17 +1,39 @@
-"""卡关重规划：在“提示已耗尽且条件仍不满足”时，给当前节点开一条恢复边。
+"""卡关重规划：把恢复路径物化成可重放的 recovery 节点。
 
 边界：
 - 只在 LLM 已经调用 resolve_node 时生效，不额外调用 LLM；
-- 不修改剧情图数据，只在本次结算时放宽一条既有 link 的条件/关键词；
+- 不凭空生成剧情事实：recovery 节点唯一出口仍指向原本被挡住的既有节点；
 - 只在同一节点提示次数耗尽或重复失败达到阈值后触发；
-- 每次推进后引导计数清零，避免连续放宽。
+- 每个 recovery 节点都有确定性 id、明确代价与状态变化，可被快照/事件回放；
+- 节点总数有上限；达到上限或关闭时回退旧的“放宽一条既有边”策略。
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.domain.story_graph import condition_matches
+
+RECOVERY_KIND = "recovery"
+RECOVERY_FLAG = "recovery_used"
+
+
+def _slug(value: str) -> str:
+    """把节点 id 收敛成可放进 id/flag 的安全片段。"""
+    cleaned = re.sub(r"[^0-9A-Za-z_]+", "_", str(value or "")).strip("_")
+    return cleaned[:40] or "node"
+
+
+def recovery_node_id(source_node_id: str, index: int) -> str:
+    return f"recovery__{_slug(source_node_id)}__{max(1, int(index))}"
+
+
+def is_recovery_node(node: dict[str, Any] | None) -> bool:
+    """判断节点是否为系统物化的过渡节点。"""
+    if not isinstance(node, dict):
+        return False
+    return str(node.get("kind") or "") == RECOVERY_KIND
 
 
 def replan_eligible(
@@ -43,10 +65,10 @@ def choose_recovery_link(
     outcome: str,
     action: str,
 ) -> dict[str, Any] | None:
-    """挑一条最接近可用的既有 link，放宽它的条件/关键词。
+    """挑一条最接近可用的既有 link，作为 recovery 节点的目的地。
 
     优先级：
-    1. 条件已满足、只是关键词没命中（放宽成本最低）；
+    1. 条件已满足、只是关键词没命中（代价最低）；
     2. 目标节点尚未结算；
     3. 原文顺序靠前。
     """
@@ -60,6 +82,9 @@ def choose_recovery_link(
     for index, link in enumerate(node.get("links") or []):
         target = str(link.get("to") or "")
         if target not in nodes:
+            continue
+        # 不把恢复节点当作恢复目的地，避免 recovery 套 recovery。
+        if is_recovery_node(nodes[target]):
             continue
         condition_met = condition_matches(link.get("condition"), state, outcome)
         already_resolved = target in resolved
@@ -87,3 +112,162 @@ def choose_recovery_link(
         "exclude_keywords": list(link.get("exclude_keywords") or []),
         "action": action[:200],
     }
+
+
+def materialize_recovery_node(
+    run_sheet: dict[str, Any],
+    source_node: dict[str, Any],
+    recovery: dict[str, Any],
+    *,
+    reason: str,
+    clock_min: int,
+    max_nodes: int,
+    turn_id: str = "",
+) -> dict[str, Any] | None:
+    """把恢复边物化成一个可重放的 recovery 节点。
+
+    副作用是刻意的：会就地修改 ``run_sheet``：
+    1. 追加 recovery 节点；
+    2. 给 source 节点追加一条“仅在本 recovery 未消费前可用”的边。
+
+    返回创建出的节点；目的地不存在、达到上限或参数非法时返回 ``None``，
+    调用方应回退旧的“放宽既有边”策略。
+    """
+    if not isinstance(run_sheet, dict) or not isinstance(source_node, dict):
+        return None
+    if not isinstance(recovery, dict):
+        return None
+    target_id = str(recovery.get("to") or "")
+    if not target_id:
+        return None
+
+    nodes = list(run_sheet.get("key_nodes") or [])
+    by_id = {str(item.get("id")): item for item in nodes if item.get("id")}
+    target = by_id.get(target_id)
+    if target is None or is_recovery_node(target):
+        return None
+
+    existing = [item for item in nodes if is_recovery_node(item)]
+    if max_nodes >= 0 and len(existing) >= max_nodes:
+        return None
+
+    source_id = str(source_node.get("id") or "")
+    # 始终修改 run_sheet 内的 source 对象；调用方可以传入另一份拷贝里的节点。
+    source_current = by_id.get(source_id)
+    if not source_id or source_current is None:
+        return None
+    same_source = [
+        item
+        for item in existing
+        if str((item.get("recovery") or {}).get("source_node_id") or "") == source_id
+    ]
+    index = len(same_source) + 1
+    node_id = recovery_node_id(source_id, index)
+    # 防御：slug 可能把不同 source id 收敛到同一个 id，递增到未占用为止。
+    while node_id in by_id:
+        index += 1
+        node_id = recovery_node_id(source_id, index)
+
+    availability_flag = f"recovery_open__{_slug(source_id)}__{index}"
+    source_title = str(source_current.get("title") or source_id)
+    target_title = str(target.get("title") or target_id)
+    cost = {
+        "clock_min": max(0, int(clock_min)),
+        "scars": 1,
+        "flags": [RECOVERY_FLAG],
+    }
+    recovery_node = {
+        "id": node_id,
+        "title": f"绕行：{source_title}",
+        "kind": RECOVERY_KIND,
+        "scene_id": source_current.get("scene_id"),
+        "summary": (
+            f"「{source_title}」的正常去路被条件挡住。"
+            f"你们付出时间代价绕行，前往「{target_title}」。"
+        ),
+        "recommended_capabilities": [],
+        "links": [
+            {
+                "to": target_id,
+                "kind": RECOVERY_KIND,
+                "bridge": f"绕行后抵达「{target_title}」",
+            }
+        ],
+        "flags": [RECOVERY_FLAG],
+        "guidance": {
+            "standard": f"正路走不通。接受绕行代价，继续前往「{target_title}」。",
+            "story": (
+                "无论尝试哪一种正门，都被同一个障碍挡回；"
+                "你们只能退开，沿更远的路绕过去。"
+            ),
+            "hardcore": "绕行会消耗时间，但不会凭空跳过门禁。",
+        },
+        "recovery": {
+            "source_node_id": source_id,
+            "target_node_id": target_id,
+            "reason": reason,
+            "availability_flag": availability_flag,
+            "cost": cost,
+            "turn_id": turn_id,
+        },
+    }
+
+    # 图上补一条真实边，让快照、可达性与回放都能看到“source → recovery”。
+    source_current["links"] = list(source_current.get("links") or []) + [
+        {
+            "to": node_id,
+            "kind": RECOVERY_KIND,
+            "bridge": f"绕行前往「{target_title}」",
+            "condition": f"flag:{availability_flag}",
+        }
+    ]
+    nodes.append(recovery_node)
+    run_sheet["key_nodes"] = nodes
+    return recovery_node
+
+
+def apply_recovery_cost(
+    state: dict[str, Any], recovery_node: dict[str, Any]
+) -> dict[str, Any]:
+    """进入 recovery 节点时结算代价，并打开 source→recovery 的临时边。"""
+    meta = recovery_node.get("recovery") or {}
+    cost = meta.get("cost") or {}
+    clock_before = int(state.get("clock_min", 0) or 0)
+    clock_delta = max(0, int(cost.get("clock_min", 0) or 0))
+    if clock_delta:
+        state["clock_min"] = clock_before + clock_delta
+
+    flags = {str(flag) for flag in (state.get("flags") or [])}
+    flags.update(str(flag) for flag in cost.get("flags") or [])
+    availability = str(meta.get("availability_flag") or "")
+    if availability:
+        flags.add(availability)
+    state["flags"] = sorted(flags)
+
+    scars = int(cost.get("scars", 0) or 0)
+    if scars:
+        state["recovery_scars"] = int(state.get("recovery_scars", 0) or 0) + scars
+
+    return {
+        "clock_min_before": clock_before,
+        "clock_min_delta": clock_delta,
+        "clock_min_after": int(state.get("clock_min", 0) or 0),
+        "flags_added": [availability] if availability else [],
+        "scars": scars,
+    }
+
+
+def consume_recovery_availability(
+    state: dict[str, Any], recovery_node: dict[str, Any]
+) -> str | None:
+    """recovery 节点结算后关闭临时边，避免同一 source 反复无条件绕行。"""
+    availability = str(
+        (recovery_node.get("recovery") or {}).get("availability_flag") or ""
+    )
+    if not availability:
+        return None
+    flags = [str(flag) for flag in (state.get("flags") or [])]
+    if availability not in flags:
+        return None
+    state["flags"] = [flag for flag in flags if flag != availability]
+    return availability

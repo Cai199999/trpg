@@ -704,6 +704,13 @@ class GameRepository:
     def update_state(self, session: Session, room: Room, state: dict) -> None:
         room.state_json = copy.deepcopy(state)
 
+    def update_run_sheet(self, session: Session, room: Room, run_sheet: dict) -> None:
+        """剧情图结构变更（如物化 recovery 节点）时整体深拷贝回写。
+
+        SQLAlchemy 的 JSON 列不会感知原地修改，必须重新赋值才能落库。
+        """
+        room.run_sheet_json = copy.deepcopy(run_sheet)
+
     def update_scene(self, session: Session, scene: Scene, scene_json: dict) -> None:
         scene.scene_json = copy.deepcopy(scene_json)
         scene.version += 1

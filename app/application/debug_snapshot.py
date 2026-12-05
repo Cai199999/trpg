@@ -146,12 +146,15 @@ class DebugSnapshotService:
         secondary_node_logged: bool = False,
         replan_triggered: bool = False,
         replan_reason: str = "",
+        replan_mode: str = "",
+        recovery_node_id: str = "",
+        recovery_cost: dict[str, Any] | None = None,
         ending_reachability: dict[str, Any] | None = None,
         extra: dict[str, Any] | None = None,
     ) -> TurnSnapshot:
         config = agent_config_for_room(room)
         payload = {
-            "schema_version": 2,
+            "schema_version": 3,
             "turn_id": turn_id,
             "entry_kind": entry_kind,
             "player_input": _clip(player_input, 2000),
@@ -176,6 +179,10 @@ class DebugSnapshotService:
             "secondary_node_logged": bool(secondary_node_logged),
             "replan_triggered": bool(replan_triggered),
             "replan_reason": replan_reason,
+            # recovery_node：恢复路径已物化为图节点；relaxed_edge：达到上限后的旧策略。
+            "replan_mode": replan_mode,
+            "recovery_node_id": recovery_node_id,
+            "recovery_cost": recovery_cost or {},
             "ending_reachability_check": ending_reachability
             or graph_snapshot(room.run_sheet_json, current_node),
             "extra": extra or {},

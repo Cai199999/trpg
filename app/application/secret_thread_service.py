@@ -351,10 +351,19 @@ class SecretThreadService:
         run_sheet: dict[str, Any] | None = None,
     ) -> None:
         """主线推进到/越过 deadline 或终局时，未决定线程采用默认选择。"""
+        key_nodes = (run_sheet or {}).get("key_nodes", [])
         order = {
             node.get("id"): index
-            for index, node in enumerate((run_sheet or {}).get("key_nodes", []))
+            for index, node in enumerate(key_nodes)
+            if str(node.get("kind") or "") != "recovery"
         }
+        # recovery 节点按目的地节点定位，避免它追加到列表末尾后误判暗线 deadline。
+        for node in key_nodes:
+            if str(node.get("kind") or "") != "recovery":
+                continue
+            target = str((node.get("recovery") or {}).get("target_node_id") or "")
+            if target in order:
+                order[node.get("id")] = order[target]
         threads = list(
             session.scalars(
                 select(SecretThread).where(

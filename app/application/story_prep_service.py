@@ -26,6 +26,7 @@ class StoryPrepService:
                 "guidance": (node.get("guidance") or {}).get("standard", ""),
             }
             for node in run_sheet.get("key_nodes", [])
+            if str(node.get("kind") or "") != "recovery"
         ]
         npcs = [
             {

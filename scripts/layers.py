@@ -52,6 +52,7 @@ EVENT_SIGNALS = {
     "event:hint.offered": "hint.offered",
     "event:guide.exhausted": "guide.exhausted",
     "event:replan.applied": "replan.applied",
+    "event:recovery.node.created": "recovery.node.created",
     "event:llm.fallback": "llm.fallback",
     "event:story.finalized": "story.finalized",
 }

@@ -18,6 +18,7 @@ from app.config import settings
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
+from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import StoryGeneratorService
@@ -784,6 +785,13 @@ class GameService:
                 if isinstance(resolved_payload, dict)
                 else {}
             )
+            replan_mode = str(replan_info.get("mode") or "")
+            recovery_node_id = str(replan_info.get("recovery_node_id") or "")
+            recovery_cost = (
+                replan_info.get("cost")
+                if isinstance(replan_info.get("cost"), dict)
+                else {}
+            )
             self.debug_snapshots.record(
                 session,
                 room,
@@ -805,6 +813,8 @@ class GameService:
                         "ending_id": resolved_payload.get("ending_id"),
                         "source": resolution_source or "no_resolution",
                         "replan": bool(replan_info.get("triggered")),
+                        "replan_mode": replan_mode or None,
+                        "recovery_node_id": recovery_node_id or None,
                     }
                     if resolve_result is not None
                     else {"next": None, "source": "no_resolution"}
@@ -814,6 +824,9 @@ class GameService:
                 guide_attempt_count=guide_fields["attempt_count"],
                 replan_triggered=bool(replan_info.get("triggered")),
                 replan_reason=str(replan_info.get("reason") or ""),
+                replan_mode=replan_mode,
+                recovery_node_id=recovery_node_id,
+                recovery_cost=recovery_cost,
                 rag_retrieval=plan_context.get("retrieval"),
                 raw_llm_output={
                     "plan_narration": plan.narration,
@@ -1373,6 +1386,7 @@ class GameService:
                 item.get("title", item.get("id"))
                 for item in run_sheet.get("key_nodes", [])
                 if item.get("id") not in set(state.get("resolved_nodes") or [])
+                and not is_recovery_node(item)
             ]
             lines = [
                 f"当前节点：{(node or {}).get('title', '未知')}",
@@ -1941,7 +1955,8 @@ class GameService:
             ),
             None,
         )
-        if node is None:
+        if node is None or is_recovery_node(node):
+            # recovery 节点的下一回合会自动前进，不需要再发卡关提示。
             return None
 
         pending = state.get("pending_hint") or {}
@@ -2158,6 +2173,10 @@ class GameService:
 
     def _node_check_relevant(self, node: dict, tool_results: list[dict]) -> bool:
         """判断本轮检定是否在正面处理当前关键节点。"""
+        # recovery 是系统插入的过渡节拍：任意行动都应继续到原目的地，
+        # 否则玩家会在“绕行”节点上二次卡关。
+        if is_recovery_node(node):
+            return True
         skills: set[str] = set()
         for capability in node.get("recommended_capabilities", []) or []:
             for requirement in capability.get("any_of", []) or []:
