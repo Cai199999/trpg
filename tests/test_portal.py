@@ -44,6 +44,23 @@ def _transport() -> httpx.MockTransport:
                     "id": int(body.get("profile_id") or profile["id"]),
                 },
             )
+        if path == "/api/v1/me/characters":
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "id": 1,
+                            "name": f"{mode}-角色",
+                            "last_adventure": {
+                                "room_id": 7,
+                                "title": f"{mode}-最近冒险",
+                                "status": "ended",
+                            },
+                        }
+                    ]
+                },
+            )
         if path.startswith("/api/v1/"):
             return httpx.Response(
                 200,
@@ -140,6 +157,40 @@ def test_portal_proxies_by_x_mode() -> None:
         )
         assert invalid.status_code == 400
         assert invalid.json()["error"]["code"] == "MODE_INVALID"
+
+
+def test_portal_mode_summaries_include_characters_and_last_adventure() -> None:
+    with _client() as client:
+        account, _ = _register(client)
+        headers = {"Authorization": f"Bearer {account['token']}"}
+        response = client.get("/api/v1/portal/modes", headers=headers)
+        assert response.status_code == 200
+        items = response.json()["items"]
+        assert {item["mode"] for item in items} == {"coc", "dnd", "custom"}
+        for item in items:
+            assert item["available"] is True
+            assert item["profile"]["slot"] == item["mode"]
+            assert item["character_count"] == 1
+            assert item["last_adventure"]["title"].startswith(item["mode"])
+
+
+def test_portal_mode_summaries_mark_unavailable_service() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        mode = request.url.host.split(".")[0]
+        if request.url.path == "/api/v1/me" and mode == "dnd":
+            return httpx.Response(503, json={"error": {"code": "DOWN"}})
+        return _transport().handle_request(request)
+
+    app = create_portal_app(
+        service_urls=SERVICE_URLS, transport=httpx.MockTransport(handler)
+    )
+    with TestClient(app) as client:
+        account, _ = _register(client)
+        headers = {"Authorization": f"Bearer {account['token']}"}
+        items = client.get("/api/v1/portal/modes", headers=headers).json()["items"]
+        by_mode = {item["mode"]: item for item in items}
+        assert by_mode["dnd"]["available"] is False
+        assert by_mode["coc"]["available"] is True
 
 
 def test_mode_service_creates_local_mirror_for_shared_uid() -> None:

@@ -19,13 +19,15 @@ from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 from app.api.schemas import AuthLoginRequest, AuthRegisterRequest
 from app.application.auth_service import AuthService, verify_token
 from app.config import settings
 from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
-from app.infrastructure.db.session import init_db
+from app.infrastructure.db.models import User, UserIdentity
+from app.infrastructure.db.session import db_session, init_db
 
 MODES = ("coc", "dnd", "custom")
 
@@ -102,6 +104,101 @@ class PortalService:
         account["profiles"] = profiles
         account["active_profile"] = profiles[0] if profiles else None
         return account
+
+    def user_with_email(self) -> dict[str, Any]:
+        user_id = current_user_ctx.get()
+        if user_id is None:
+            return {}
+        with db_session() as session:
+            user = session.get(User, user_id)
+            if user is None:
+                return {}
+            identity = session.scalar(
+                select(UserIdentity).where(UserIdentity.user_id == user.id)
+            )
+            return {
+                "id": user.id,
+                "public_id": user.public_id,
+                "display_name": user.display_name,
+                "avatar_url": user.avatar_url,
+                "email": identity.email if identity else "",
+            }
+
+    async def mode_summaries(self, token: str) -> list[dict[str, Any]]:
+        """进入模式前的一屏摘要：档案、角色数、最近冒险、服务可用性。"""
+        async with self.client() as client:
+
+            async def one(mode: str, url: str) -> dict[str, Any]:
+                base = url.rstrip("/")
+                try:
+                    me_response = await client.get(
+                        f"{base}/api/v1/me",
+                        headers=_auth_headers(token),
+                        timeout=5,
+                    )
+                except Exception as exc:
+                    return {
+                        "mode": mode,
+                        "available": False,
+                        "error": str(exc),
+                    }
+                if me_response.status_code != 200:
+                    return {
+                        "mode": mode,
+                        "available": False,
+                        "error": f"模式服务返回 {me_response.status_code}",
+                    }
+                body = me_response.json() or {}
+                profile = body.get("active_profile")
+                if not profile and body.get("profiles"):
+                    profile = body["profiles"][0]
+                if not profile:
+                    return {
+                        "mode": mode,
+                        "available": False,
+                        "error": "没有可用档案",
+                    }
+                profile = {
+                    **profile,
+                    "mode": mode,
+                    "slot": mode,
+                    "family": mode,
+                }
+                character_count = 0
+                last_adventure = None
+                try:
+                    characters = await client.get(
+                        f"{base}/api/v1/me/characters",
+                        params={"profile_id": profile["id"]},
+                        headers=_auth_headers(token),
+                        timeout=5,
+                    )
+                    if characters.status_code == 200:
+                        items = characters.json().get("items") or []
+                        character_count = len(items)
+                        last_adventure = next(
+                            (
+                                item["last_adventure"]
+                                for item in items
+                                if item.get("last_adventure")
+                            ),
+                            None,
+                        )
+                except Exception:
+                    pass
+                return {
+                    "mode": mode,
+                    "available": True,
+                    "profile": profile,
+                    "character_count": character_count,
+                    "last_adventure": last_adventure,
+                    "error": None,
+                }
+
+            results = await asyncio.gather(
+                *[one(mode, url) for mode, url in self.service_urls.items()]
+            )
+            return list(results)
 
     async def proxy(self, request: Request, path: str) -> Response:
         mode = request.headers.get("X-Mode") or request.query_params.get("mode")
@@ -225,30 +322,35 @@ def create_portal_app(
         account = portal.auth.register(
             payload.email, payload.password, payload.display_name
         )
+        account["user"]["email"] = payload.email
         return await portal.enrich(account)
 
     @app.post("/api/v1/auth/login")
     async def login(payload: AuthLoginRequest) -> dict[str, Any]:
         account = portal.auth.login(payload.email, payload.password)
+        account["user"]["email"] = payload.email
         return await portal.enrich(account)
 
     @app.get("/api/v1/auth/me")
     async def auth_me(request: Request) -> dict[str, Any]:
         token = _bearer_token(request)
-        me = portal.auth.me()
         profiles = await portal.mode_profiles(token)
-        return {"user": me["user"], "profiles": profiles}
+        return {"user": portal.user_with_email(), "profiles": profiles}
 
     @app.get("/api/v1/me")
     async def me(request: Request) -> dict[str, Any]:
         token = _bearer_token(request)
-        me = portal.auth.me()
         profiles = await portal.mode_profiles(token)
         return {
-            "user": me["user"],
+            "user": portal.user_with_email(),
             "active_profile": profiles[0] if profiles else None,
             "profiles": profiles,
         }
+
+    @app.get("/api/v1/portal/modes")
+    async def portal_modes(request: Request) -> dict[str, Any]:
+        token = _bearer_token(request)
+        return {"items": await portal.mode_summaries(token)}
 
     @app.get("/api/v1/me/profiles")
     async def me_profiles(request: Request) -> dict[str, Any]:

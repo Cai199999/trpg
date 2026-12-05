@@ -27,10 +27,21 @@
 
     <div id="mode-overlay" class="mode-overlay">
       <div class="mode-panel">
+        <div id="mode-account" class="mode-account" hidden>
+          <div id="mode-account-avatar" class="mode-account-avatar">你</div>
+          <div class="mode-account-body">
+            <strong id="mode-account-name">未登录</strong>
+            <span id="mode-account-email" class="muted"></span>
+          </div>
+          <div class="mode-account-actions">
+            <button id="mode-account-center" class="ghost" type="button">个人中心</button>
+            <button id="mode-account-logout" class="ghost" type="button">退出 / 切换账号</button>
+          </div>
+        </div>
         <p class="eyebrow">登录成功 · 选择今天的档案</p>
         <h1>今天想玩什么？</h1>
         <p class="muted mode-sub">
-          三条档案各自独立：角色库、对局档案与偏好互不影响。
+          一个账号，三条独立游戏线：角色库、对局与偏好互不影响。
         </p>
         <div id="mode-grid" class="mode-grid">
           <div class="mode-loading">正在加载档案…</div>

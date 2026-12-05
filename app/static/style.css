@@ -55,6 +55,28 @@ body {
   letter-spacing: .18em; text-transform: uppercase;
 }
 .mode-sub { margin: 0 0 22px; }
+.mode-account {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; margin-bottom: 18px;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.mode-account[hidden] { display: none; }
+.mode-account-avatar {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; flex: none;
+  background: var(--panel-2); border: 1px solid var(--line);
+  background-size: cover; background-position: center;
+  font-weight: 700;
+}
+.mode-account-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mode-account-body strong { font-size: 15px; }
+.mode-account-body .muted { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.mode-account-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.mode-account-actions button { padding: 6px 12px; font-size: 12px; }
+.mode-stats { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.mode-card.unavailable { opacity: .5; cursor: not-allowed; }
+.mode-card.unavailable:hover { transform: none; box-shadow: none; border-color: var(--line); }
 .mode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .mode-card {
   padding: 0; overflow: hidden; text-align: left; background: var(--panel);
@@ -287,7 +309,7 @@ button.disabled { opacity: .35; cursor: not-allowed; }
 
 /* ---- 右上角抽屉 ---- */
 .drawer {
-  position: fixed; inset: 0; z-index: 90; display: flex;
+  position: fixed; inset: 0; z-index: 120; display: flex;
   justify-content: flex-end; background: rgba(3, 6, 10, .62);
   backdrop-filter: blur(3px);
 }

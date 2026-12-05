@@ -12,6 +12,7 @@ const state = {
   roomTagFilter: new Set(),
   roomTagExpanded: false,
   roomTagCatalog: null,
+  modeSummaries: [],
   tagClicks: {},
   roomCharacters: [],
   characterDetail: null,
@@ -111,6 +112,12 @@ const el = {
   // 模式选择
   modeOverlay: document.getElementById("mode-overlay"),
   modeGrid: document.getElementById("mode-grid"),
+  modeAccount: document.getElementById("mode-account"),
+  modeAccountAvatar: document.getElementById("mode-account-avatar"),
+  modeAccountName: document.getElementById("mode-account-name"),
+  modeAccountEmail: document.getElementById("mode-account-email"),
+  modeAccountCenter: document.getElementById("mode-account-center"),
+  modeAccountLogout: document.getElementById("mode-account-logout"),
   // 大厅
   lobbyView: document.getElementById("lobby-view"),
   lobbyModeLabel: document.getElementById("lobby-mode-label"),
@@ -338,29 +345,89 @@ async function loadProfiles() {
   showModeOverlay();
 }
 
+function maskEmail(email) {
+  const [name, domain] = String(email || "").split("@");
+  if (!domain) return email || "";
+  return `${name.slice(0, 1)}${"*".repeat(Math.max(1, name.length - 1))}@${domain}`;
+}
+
+function renderModeAccount() {
+  if (!el.modeAccount) return;
+  if (!state.user) {
+    el.modeAccount.hidden = true;
+    return;
+  }
+  el.modeAccount.hidden = false;
+  el.modeAccountName.textContent = state.user.display_name || "玩家";
+  el.modeAccountEmail.textContent = state.user.email
+    ? maskEmail(state.user.email)
+    : state.user.public_id || "";
+  if (state.user.avatar_url) {
+    el.modeAccountAvatar.textContent = "";
+    el.modeAccountAvatar.style.backgroundImage = `url("${state.user.avatar_url}")`;
+  } else {
+    el.modeAccountAvatar.style.backgroundImage = "";
+    el.modeAccountAvatar.textContent = (state.user.display_name || "你").slice(0, 1);
+  }
+}
+
+function modeEntries() {
+  if (state.modeSummaries.length) {
+    return state.modeSummaries.map((summary) => ({
+      mode: summary.mode,
+      profile:
+        summary.profile ||
+        state.profiles.find((item) => item.slot === summary.mode) ||
+        null,
+      available: summary.available !== false,
+      characterCount: summary.character_count,
+      lastAdventure: summary.last_adventure,
+      error: summary.error,
+    }));
+  }
+  return state.profiles.map((profile) => ({
+    mode: profile.slot,
+    profile,
+    available: true,
+    characterCount: null,
+    lastAdventure: null,
+    error: null,
+  }));
+}
+
 function renderModeCards() {
   el.modeGrid.replaceChildren();
-  if (!state.profiles.length) {
+  const entries = modeEntries();
+  if (!entries.length) {
     const empty = document.createElement("div");
     empty.className = "mode-loading";
     empty.textContent = "没有可用档案";
     el.modeGrid.appendChild(empty);
     return;
   }
-  for (const profile of state.profiles) {
+  for (const entry of entries) {
+    const mode = entry.mode;
     const meta =
-      MODE_META[profile.slot] || {
-        title: profile.display_name,
+      MODE_META[mode] || {
+        title: mode,
         image: MODE_META.custom.image,
-        alt: profile.display_name,
+        alt: mode,
         description: "进入这条档案。",
+        defaultTags: [],
       };
+    const available = entry.available && Boolean(entry.profile);
     const card = document.createElement("button");
     card.type = "button";
     card.className = `mode-card${
-      profile.slot === state.activeProfile?.slot ? " active" : ""
-    }`;
-    card.setAttribute("aria-label", `${meta.title}：${meta.description}`);
+      mode === state.activeProfile?.slot ? " active" : ""
+    }${available ? "" : " unavailable"}`;
+    card.disabled = !available;
+    card.setAttribute(
+      "aria-label",
+      available
+        ? `${meta.title}：${meta.description}`
+        : `${meta.title}：服务维护中`
+    );
 
     const image = document.createElement("img");
     image.src = meta.image;
@@ -372,7 +439,9 @@ function renderModeCards() {
     const title = document.createElement("h3");
     title.textContent = meta.title;
     const description = document.createElement("p");
-    description.textContent = meta.description;
+    description.textContent = available
+      ? entry.profile.display_name || meta.description
+      : "服务维护中，暂时无法进入";
     const tags = document.createElement("div");
     tags.className = "chips mode-tags";
     for (const tag of meta.defaultTags || []) {
@@ -381,16 +450,43 @@ function renderModeCards() {
       chip.textContent = tag;
       tags.appendChild(chip);
     }
-    body.append(title, description, tags);
+    const stats = document.createElement("div");
+    stats.className = "mode-stats";
+    if (available) {
+      const count = document.createElement("span");
+      count.textContent = `角色 ${entry.characterCount ?? 0} 个`;
+      const last = document.createElement("span");
+      last.textContent = entry.lastAdventure?.title
+        ? `最近：${entry.lastAdventure.title}`
+        : "最近：暂无冒险";
+      stats.append(count, last);
+    } else {
+      const reason = document.createElement("span");
+      reason.textContent = "维护中";
+      stats.appendChild(reason);
+    }
+    body.append(title, description, tags, stats);
 
     card.append(image, body);
-    card.addEventListener("click", () => selectMode(profile));
+    if (available) {
+      card.addEventListener("click", () => selectMode(entry.profile));
+    }
     el.modeGrid.appendChild(card);
   }
 }
 
-function showModeOverlay() {
+async function showModeOverlay() {
   el.modeOverlay.hidden = false;
+  renderModeAccount();
+  renderModeCards();
+  try {
+    const data = await request("/api/v1/portal/modes");
+    state.modeSummaries = data.items || [];
+  } catch (error) {
+    // 直连单个模式服务时没有 portal 聚合接口，退回本模式档案。
+    state.modeSummaries = [];
+  }
+  renderModeAccount();
   renderModeCards();
 }
 
@@ -3729,7 +3825,9 @@ function saveSettings() {
 
 function openAccountDrawer() {
   el.accountName.textContent = state.user
-    ? `${state.user.display_name} · ${state.user.public_id}`
+    ? `${state.user.display_name} · ${
+        state.user.email || state.user.public_id
+      }`
     : "未登录";
   renderAuthBox();
   el.accountProfiles.replaceChildren();
@@ -3740,10 +3838,9 @@ function openAccountDrawer() {
     const meta = MODE_META[profile.slot] || { title: profile.slot };
     name.textContent = `${meta.title} · ${profile.display_name}`;
     const badge = document.createElement("span");
-    badge.className =
-      profile.id === state.activeProfile?.id ? "badge" : "muted";
-    badge.textContent =
-      profile.id === state.activeProfile?.id ? "当前" : "档案";
+    const active = profile.slot === state.activeProfile?.slot;
+    badge.className = active ? "badge" : "muted";
+    badge.textContent = active ? "当前" : "档案";
     row.append(name, badge);
     el.accountProfiles.appendChild(row);
   }
@@ -3834,6 +3931,8 @@ el.roomTagToggle.addEventListener("click", () => {
 });
 el.friendsBtn.addEventListener("click", () => openDrawer(el.friendsDrawer));
 el.accountBtn.addEventListener("click", openAccountDrawer);
+el.modeAccountCenter.addEventListener("click", openAccountDrawer);
+el.modeAccountLogout.addEventListener("click", logoutAuth);
 el.authLogin.addEventListener("click", () => submitAuth("login"));
 el.authRegister.addEventListener("click", () => submitAuth("register"));
 el.authLogout.addEventListener("click", logoutAuth);

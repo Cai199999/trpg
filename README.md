@@ -356,8 +356,13 @@ python scripts/run_portal.py --port 8900
 - Portal 的新接口：
   - `GET /api/v1/me`、`GET /api/v1/me/profiles`
   - `POST /api/v1/me/active-profile`（body 带 `profile_id + mode`）
+  - `GET /api/v1/portal/modes`：进入模式前的聚合摘要
+    （档案、角色数、最近冒险、服务可用性）
+- 进入模式前是一屏“账号首页 + 模式选择”：顶部显示账号/邮箱/个人中心/
+  退出切换账号；三张模式卡显示档案、角色数、最近冒险与服务状态，
+  某个模式服务不可用时该卡置灰，不影响其他模式。
 - 四进程联调已验证：1 个 Portal 账号、3 个模式库各 1 个房间，同一 token
-  可分别进入 CoC / DnD / custom。
+  可分别进入 CoC / DnD / custom；`/api/v1/portal/modes` 三模式均可用。
 - 设计说明：`docs/memory/2026-12-05_portal.md`。
 
 ## 测试
