@@ -23,6 +23,7 @@ class ActionRequest(BaseModel):
     selected_option: str | None = Field(default=None, max_length=255)
     selected_index: int | None = Field(default=None, ge=0, le=50)
     client_elapsed_ms: int | None = Field(default=None, ge=0, le=3_600_000)
+    edit_count: int = Field(default=0, ge=0, le=10_000)
 
 
 class ProfileUpdate(BaseModel):
@@ -113,6 +114,8 @@ class GMAssistRequest(BaseModel):
 class GMAssistSendRequest(BaseModel):
     profile_id: int = Field(gt=0)
     text: str = Field(min_length=1, max_length=2000)
+    # 采纳的 AI 辅助建议事件 seq；不传表示 GM 自己写的旁白。
+    assist_seq: int | None = Field(default=None, ge=0)
 
 
 class AnswerQuestionRequest(BaseModel):
@@ -122,6 +125,8 @@ class AnswerQuestionRequest(BaseModel):
     # 点选选项时传 option + 序号；手输时保持 free_text。
     input_type: Literal["free_text", "option"] = "free_text"
     selected_index: int | None = Field(default=None, ge=0, le=50)
+    client_elapsed_ms: int | None = Field(default=None, ge=0, le=3_600_000)
+    edit_count: int = Field(default=0, ge=0, le=10_000)
 
 
 class FeedbackRequest(BaseModel):

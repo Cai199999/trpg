@@ -19,6 +19,15 @@ const state = {
   storyPrepBrief: null,
   gmAssistMessages: [],
   gmAssistSessionId: null,
+  // 埋点：自由行动的起笔时间与编辑次数。
+  actionStartedAt: null,
+  actionEditCount: 0,
+  // 埋点：当前题目/暗线的展示时间与编辑次数。
+  questionPromptId: null,
+  questionStartedAt: null,
+  questionEditCount: 0,
+  feedbackScores: {},
+  feedbackSubmittedRoomId: null,
   retainedRoomIds: new Set(),
   characterData: null,
   characterSheet: null,
@@ -227,6 +236,11 @@ const el = {
   resumeRoomBtn: document.getElementById("resume-room-btn"),
   endRoomBtn: document.getElementById("end-room-btn"),
   retainCharacterBtn: document.getElementById("retain-character-btn"),
+  feedbackPanel: document.getElementById("feedback-panel"),
+  feedbackRows: document.getElementById("feedback-rows"),
+  feedbackStatus: document.getElementById("feedback-status"),
+  feedbackComment: document.getElementById("feedback-comment"),
+  feedbackSubmit: document.getElementById("feedback-submit"),
   pauseNotice: document.getElementById("pause-notice"),
   messages: document.getElementById("messages"),
   composer: document.getElementById("composer"),
@@ -1141,7 +1155,9 @@ function renderGmAssist() {
       send.type = "button";
       send.className = "ghost tiny";
       send.textContent = "发送此条消息";
-      send.addEventListener("click", () => sendGmAssistToTable(message.content));
+      send.addEventListener("click", () =>
+        sendGmAssistToTable(message.content, message.eventSeq)
+      );
       bubble.appendChild(send);
     }
     el.gmAssistMessages.appendChild(bubble);
@@ -1181,14 +1197,18 @@ async function sendGmAssist(text) {
         }),
       }
     );
-    state.gmAssistMessages.push({ role: "assistant", content: data.reply });
+    state.gmAssistMessages.push({
+      role: "assistant",
+      content: data.reply,
+      eventSeq: data.event_seq,
+    });
     renderGmAssist();
   } catch (error) {
     showError(error.message);
   }
 }
 
-async function sendGmAssistToTable(text) {
+async function sendGmAssistToTable(text, assistSeq = null) {
   if (!state.sessionId || !state.activeProfile) return;
   try {
     state.session = await request(
@@ -1199,6 +1219,7 @@ async function sendGmAssistToTable(text) {
         body: JSON.stringify({
           profile_id: state.activeProfile.id,
           text,
+          assist_seq: assistSeq === undefined ? null : assistSeq,
         }),
       }
     );
@@ -1286,15 +1307,25 @@ function scheduleRefresh() {
 async function sendAction(text) {
   if (!state.sessionId || !text.trim()) return;
   el.send.disabled = true;
+  const elapsedMs = state.actionStartedAt
+    ? Math.max(0, Date.now() - state.actionStartedAt)
+    : null;
   try {
     state.session = await request(
       `/api/v1/rooms/${state.sessionId}/actions?profile_id=${state.activeProfile.id}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: text.trim() }),
+        body: JSON.stringify({
+          text: text.trim(),
+          input_type: "free_text",
+          client_elapsed_ms: elapsedMs,
+          edit_count: state.actionEditCount,
+        }),
       }
     );
+    state.actionStartedAt = null;
+    state.actionEditCount = 0;
     el.input.value = "";
     render();
     if (state.session.ended) {
@@ -1444,6 +1475,7 @@ function render() {
     MODE_META.custom.avatar;
   renderMessages(session.messages);
   renderQuestion(session.question, session.secret_thread);
+  renderFeedback(session);
   if (session.character_panel) {
     renderPanel(session.character_panel);
   } else {
@@ -1759,7 +1791,16 @@ function renderQuestion(question, secretThread) {
   const active = secretThread || question;
   if (!active) {
     el.questionBanner.hidden = true;
+    state.questionPromptId = null;
+    state.questionStartedAt = null;
+    state.questionEditCount = 0;
     return;
+  }
+  // 新题目/暗线出现时重置“展示 → 作答”计时；轮询重复渲染不重置。
+  if (state.questionPromptId !== active.id) {
+    state.questionPromptId = active.id;
+    state.questionStartedAt = Date.now();
+    state.questionEditCount = 0;
   }
   el.questionBanner.hidden = false;
   el.questionText.textContent = secretThread
@@ -1792,11 +1833,94 @@ function renderQuestion(question, secretThread) {
   el.questionInput.value = "";
 }
 
+const FEEDBACK_DIMENSIONS = [
+  ["overall", "整体体验"],
+  ["coherence", "故事连贯"],
+  ["pacing", "节奏"],
+  ["agency", "玩家能动性"],
+  ["fairness", "规则公平"],
+];
+
+function renderFeedback(session) {
+  if (!el.feedbackPanel) return;
+  const submitted = state.feedbackSubmittedRoomId === session.session_id;
+  el.feedbackPanel.hidden = !session.ended || submitted;
+  if (el.feedbackPanel.hidden) return;
+  el.feedbackRows.replaceChildren();
+  for (const [dimension, label] of FEEDBACK_DIMENSIONS) {
+    const row = document.createElement("div");
+    row.className = "feedback-row";
+    const name = document.createElement("span");
+    name.className = "feedback-label";
+    name.textContent = label;
+    const scores = document.createElement("div");
+    scores.className = "feedback-scores";
+    for (let score = 1; score <= 5; score += 1) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className =
+        state.feedbackScores[dimension] === score
+          ? "primary tiny"
+          : "ghost tiny";
+      button.textContent = String(score);
+      button.addEventListener("click", () => {
+        state.feedbackScores[dimension] = score;
+        renderFeedback(state.session);
+      });
+      scores.appendChild(button);
+    }
+    row.append(name, scores);
+    el.feedbackRows.appendChild(row);
+  }
+}
+
+async function submitFeedback() {
+  const session = state.session;
+  if (!session || !state.activeProfile) return;
+  if (!state.feedbackScores.overall) {
+    el.feedbackStatus.textContent = "请至少给整体体验打分";
+    return;
+  }
+  el.feedbackSubmit.disabled = true;
+  el.feedbackStatus.textContent = "提交中…";
+  const comment = el.feedbackComment.value.trim();
+  try {
+    for (const [dimension] of FEEDBACK_DIMENSIONS) {
+      const score = state.feedbackScores[dimension];
+      if (!score) continue;
+      await request(`/api/v1/rooms/${session.session_id}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          target_type: "room",
+          target_id: String(session.session_id),
+          dimension,
+          score,
+          comment: dimension === "overall" ? comment : "",
+        }),
+      });
+    }
+    state.feedbackSubmittedRoomId = session.session_id;
+    state.feedbackScores = {};
+    el.feedbackComment.value = "";
+    el.feedbackStatus.textContent = "已记录，谢谢！";
+    renderFeedback(session);
+  } catch (error) {
+    el.feedbackStatus.textContent = error.message;
+  } finally {
+    el.feedbackSubmit.disabled = false;
+  }
+}
+
 async function answerQuestion(answer, meta = {}) {
   if (!state.sessionId || !state.activeProfile || !answer.trim()) return;
   const secretThread = state.session?.secret_thread;
   const question = state.session?.question;
   if (!secretThread && !question) return;
+  const elapsedMs = state.questionStartedAt
+    ? Math.max(0, Date.now() - state.questionStartedAt)
+    : null;
   try {
     if (secretThread) {
       state.session = await request(
@@ -1823,10 +1947,15 @@ async function answerQuestion(answer, meta = {}) {
             input_type: meta.inputType || "free_text",
             selected_index:
               meta.selectedIndex === undefined ? null : meta.selectedIndex,
+            client_elapsed_ms: elapsedMs,
+            edit_count: state.questionEditCount,
           }),
         }
       );
     }
+    state.questionPromptId = null;
+    state.questionStartedAt = null;
+    state.questionEditCount = 0;
     render();
   } catch (error) {
     showError(error.message);
@@ -1991,6 +2120,13 @@ function resetRoomUi(loadNotes = true) {
   state.notebookKey = "";
   state.gmAssistMessages = [];
   state.gmAssistSessionId = null;
+  state.feedbackScores = {};
+  state.feedbackSubmittedRoomId = null;
+  state.actionStartedAt = null;
+  state.actionEditCount = 0;
+  state.questionPromptId = null;
+  state.questionStartedAt = null;
+  state.questionEditCount = 0;
   if (loadNotes && state.sessionId && state.activeProfile) {
     loadNotebook();
   } else {
@@ -3760,6 +3896,19 @@ for (const drawer of [
     if (event.target === drawer) closeDrawer(drawer);
   });
 }
+el.input.addEventListener("input", () => {
+  if (!el.input.value.trim()) {
+    state.actionStartedAt = null;
+    state.actionEditCount = 0;
+    return;
+  }
+  if (!state.actionStartedAt) state.actionStartedAt = Date.now();
+  state.actionEditCount += 1;
+});
+el.questionInput.addEventListener("input", () => {
+  if (!state.questionStartedAt) state.questionStartedAt = Date.now();
+  state.questionEditCount += 1;
+});
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendAction(el.input.value);
@@ -3767,6 +3916,7 @@ el.composer.addEventListener("submit", (event) => {
 el.questionSubmit.addEventListener("click", () =>
   answerQuestion(el.questionInput.value)
 );
+el.feedbackSubmit.addEventListener("click", submitFeedback);
 el.questionInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     event.preventDefault();

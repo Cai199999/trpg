@@ -322,6 +322,8 @@ def answer_question(room_id: int, payload: AnswerQuestionRequest) -> dict:
             payload.answer,
             input_type=payload.input_type,
             selected_index=payload.selected_index,
+            client_elapsed_ms=payload.client_elapsed_ms,
+            edit_count=payload.edit_count,
         )
     )
 
@@ -484,7 +486,14 @@ def gm_assist(room_id: int, payload: GMAssistRequest) -> dict:
 
 @router.post("/rooms/{room_id}/gm-assist/send")
 def gm_assist_send(room_id: int, payload: GMAssistSendRequest) -> dict:
-    return asdict(service.gm_assist_send(room_id, payload.profile_id, payload.text))
+    return asdict(
+        service.gm_assist_send(
+            room_id,
+            payload.profile_id,
+            payload.text,
+            payload.assist_seq,
+        )
+    )
 
 
 @router.post("/rooms/{room_id}/start")
@@ -550,6 +559,7 @@ def room_action(
             selected_option=payload.selected_option,
             selected_index=payload.selected_index,
             client_elapsed_ms=payload.client_elapsed_ms,
+            edit_count=payload.edit_count,
         )
     )
 

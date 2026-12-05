@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.mode_config import MODE_BY_RULESET
 from app.config import settings
 from app.domain.errors import GameError
 from app.infrastructure.db.models import Feedback, InteractionEvent, Room
@@ -28,7 +29,11 @@ INPUT_TYPES = {
     "secret_reply",
     "gm_assist",
     "gm_narration",
+    "question_prompt",
+    "node_enter",
 }
+# 玩家实际输入：用于选项率/自由输入率等体验指标。
+PLAYER_INPUT_TYPES = {"free_text", "option", "quick_action"}
 # 这些输入默认只保留元数据，不落原文。
 PRIVATE_INPUT_TYPES = {"secret_reply", "gm_assist", "gm_narration"}
 FEEDBACK_TARGETS = {"room", "node", "check"}
@@ -109,12 +114,20 @@ class AnalyticsService:
         source_id: str | None = None,
         node_id: str | None = None,
         decision_ms: int | None = None,
+        client_decision_ms: int | None = None,
+        edit_count: int = 0,
         response_ms: float | int | None = None,
         narration_seq: int | None = None,
         check_outcome: str | None = None,
         node_resolved: bool = False,
+        resolution_source: str = "",
         fallback: bool = False,
         repeated: bool = False,
+        llm_calls: int = 0,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        total_tokens: int = 0,
+        assist_seq: int | None = None,
         turn_id: str | None = None,
     ) -> InteractionEvent | None:
         if not self.enabled:
@@ -125,6 +138,10 @@ class AnalyticsService:
             room_id=room.id,
             turn_id=(turn_id or secrets.token_hex(6))[:32],
             mode="host_gm" if room.dm_mode else "ai_gm",
+            ruleset_mode=MODE_BY_RULESET.get(room.ruleset_id or "", ""),
+            ruleset_id=room.ruleset_id or "",
+            content_pack_id=room.content_pack_id or "",
+            module_id=room.module_id or "",
             node_id=str(node_id or "")[:64],
             profile_id_hash=self.profile_hash(profile_id),
             input_type=normalized,
@@ -134,12 +151,23 @@ class AnalyticsService:
             selected_index=selected_index,
             source_id=str(source_id or "")[:64],
             decision_ms=int(decision_ms) if decision_ms is not None else None,
+            client_decision_ms=(
+                int(client_decision_ms) if client_decision_ms is not None else None
+            ),
+            edit_count=max(0, int(edit_count or 0)),
             response_ms=(int(round(response_ms)) if response_ms is not None else None),
             narration_seq=narration_seq,
             check_outcome=str(check_outcome or "")[:24],
             node_resolved=bool(node_resolved),
+            resolution_source=str(resolution_source or "")[:16],
+            auto_resolved=resolution_source == "auto",
             fallback=bool(fallback),
             repeated=bool(repeated),
+            llm_calls=max(0, int(llm_calls or 0)),
+            prompt_tokens=max(0, int(prompt_tokens or 0)),
+            completion_tokens=max(0, int(completion_tokens or 0)),
+            total_tokens=max(0, int(total_tokens or 0)),
+            assist_seq=assist_seq,
         )
         session.add(row)
         return row
@@ -210,11 +238,7 @@ class AnalyticsService:
         for row in rows:
             input_types[row.input_type] = input_types.get(row.input_type, 0) + 1
 
-        player_inputs = [
-            row
-            for row in rows
-            if row.input_type in {"free_text", "option", "quick_action"}
-        ]
+        player_inputs = [row for row in rows if row.input_type in PLAYER_INPUT_TYPES]
         option_count = sum(1 for row in player_inputs if row.input_type == "option")
         free_count = sum(1 for row in player_inputs if row.input_type == "free_text")
         # 题目的手输答案也走 free_text，但带 source_id；不能算成自由行动。
@@ -232,8 +256,27 @@ class AnalyticsService:
         decisions = [
             row.decision_ms for row in question_rows if row.decision_ms is not None
         ]
+        client_decisions = [
+            row.client_decision_ms
+            for row in question_rows
+            if row.client_decision_ms is not None
+        ]
         responses = [row.response_ms for row in rows if row.response_ms is not None]
         checks = [row.check_outcome for row in rows if row.check_outcome]
+        edits = [row.edit_count for row in player_inputs]
+        llm_rows = [row for row in action_rows if row.llm_calls]
+        resolved_actions = [row for row in action_rows if row.node_resolved]
+        auto_resolved = [
+            row for row in resolved_actions if row.resolution_source == "auto"
+        ]
+        llm_resolved = [
+            row for row in resolved_actions if row.resolution_source == "llm"
+        ]
+        assist_queries = input_types.get("gm_assist", 0)
+        gm_narrations = input_types.get("gm_narration", 0)
+        adopted_assists = sum(
+            1 for row in rows if row.input_type == "gm_narration" and row.assist_seq
+        )
 
         feedback_by_dimension: dict[str, list[int]] = {}
         for row in feedback_rows:
@@ -245,14 +288,21 @@ class AnalyticsService:
         return {
             "room_id": room.id,
             "mode": "host_gm" if room.dm_mode else "ai_gm",
+            "ruleset_mode": MODE_BY_RULESET.get(room.ruleset_id or "", ""),
+            "ruleset_id": room.ruleset_id or "",
+            "content_pack_id": room.content_pack_id or "",
+            "module_id": room.module_id or "",
             "interaction_count": len(rows),
             "input_types": dict(sorted(input_types.items())),
+            "node_entries": input_types.get("node_enter", 0),
+            "question_prompts": input_types.get("question_prompt", 0),
             "player_inputs": len(player_inputs),
             "option_count": option_count,
             "free_input_count": free_count,
             "option_rate": _rate(option_count, len(player_inputs)),
             "free_input_rate": _rate(free_count, len(player_inputs)),
             "decision_latency": _latency_summary(decisions),
+            "client_decision_latency": _latency_summary(client_decisions),
             "response_latency": _latency_summary(responses),
             "check_outcomes": {
                 state: checks.count(state) for state in sorted(set(checks))
@@ -260,14 +310,31 @@ class AnalyticsService:
             "node_resolution_rate": _rate(
                 sum(1 for row in action_rows if row.node_resolved), len(action_rows)
             ),
+            "auto_resolve_rate": _rate(len(auto_resolved), len(resolved_actions)),
+            "llm_resolve_rate": _rate(len(llm_resolved), len(resolved_actions)),
+            "auto_resolved_actions": len(auto_resolved),
+            "llm_resolved_actions": len(llm_resolved),
             "fallback_rate": _rate(
                 sum(1 for row in action_rows if row.fallback), len(action_rows)
             ),
             "repeated_rate": _rate(
                 sum(1 for row in action_rows if row.repeated), len(action_rows)
             ),
-            "gm_assist_queries": input_types.get("gm_assist", 0),
-            "gm_narrations": input_types.get("gm_narration", 0),
+            "avg_edit_count": round(sum(edits) / len(edits), 2) if edits else 0,
+            "llm": {
+                "calls": sum(row.llm_calls for row in rows),
+                "prompt_tokens": sum(row.prompt_tokens for row in rows),
+                "completion_tokens": sum(row.completion_tokens for row in rows),
+                "total_tokens": sum(row.total_tokens for row in rows),
+                "avg_tokens_per_action": (
+                    round(sum(row.total_tokens for row in llm_rows) / len(llm_rows), 1)
+                    if llm_rows
+                    else 0
+                ),
+            },
+            "gm_assist_queries": assist_queries,
+            "gm_narrations": gm_narrations,
+            "assist_adoption_rate": _rate(adopted_assists, assist_queries),
             "secret_replies": input_types.get("secret_reply", 0),
             "feedback": {
                 "count": len(feedback_rows),

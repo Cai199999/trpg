@@ -46,8 +46,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--scenario",
         default="custom",
-        choices=["custom", "coc", "dnd"],
-        help="规则场景；默认 custom",
+        choices=["custom", "coc", "dnd", "all"],
+        help="规则场景；all 表示三个游戏各跑一轮",
     )
     parser.add_argument(
         "--out", default=str(ROOT / "data" / "e2e"), help="报告输出目录"
@@ -234,6 +234,8 @@ class ModeE2E:
                     "answer": answer,
                     "input_type": "option",
                     "selected_index": 0,
+                    "client_elapsed_ms": 0,
+                    "edit_count": 0,
                 },
             )
             self.action_latencies.append(
@@ -289,7 +291,12 @@ class ModeE2E:
             view = self.post(
                 f"/api/v1/rooms/{room_id}/actions",
                 account,
-                {"text": action, "input_type": "free_text"},
+                {
+                    "text": action,
+                    "input_type": "free_text",
+                    "client_elapsed_ms": 0,
+                    "edit_count": 0,
+                },
                 profile_id=profile_id,
             )
             self.action_latencies.append(
@@ -383,6 +390,10 @@ class ModeE2E:
                 {
                     "turn_id": item.turn_id,
                     "mode": item.mode,
+                    "ruleset_mode": item.ruleset_mode,
+                    "ruleset_id": item.ruleset_id,
+                    "content_pack_id": item.content_pack_id,
+                    "module_id": item.module_id,
                     "node_id": item.node_id,
                     "input_type": item.input_type,
                     "action_text": item.action_text,
@@ -391,12 +402,21 @@ class ModeE2E:
                     "selected_index": item.selected_index,
                     "source_id": item.source_id,
                     "decision_ms": item.decision_ms,
+                    "client_decision_ms": item.client_decision_ms,
+                    "edit_count": item.edit_count,
                     "response_ms": item.response_ms,
                     "narration_seq": item.narration_seq,
                     "check_outcome": item.check_outcome,
                     "node_resolved": bool(item.node_resolved),
+                    "resolution_source": item.resolution_source,
+                    "auto_resolved": bool(item.auto_resolved),
                     "fallback": bool(item.fallback),
                     "repeated": bool(item.repeated),
+                    "llm_calls": item.llm_calls,
+                    "prompt_tokens": item.prompt_tokens,
+                    "completion_tokens": item.completion_tokens,
+                    "total_tokens": item.total_tokens,
+                    "assist_seq": item.assist_seq,
                 }
                 for item in session.scalars(
                     select(InteractionEvent)
@@ -527,7 +547,9 @@ def run_ai_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str, 
     analytics: dict[str, Any] = {}
     checks: dict[str, Any] = {}
     try:
-        account = e2e.register(f"e2e-ai-{repeat}@example.com", "AI GM E2E")
+        account = e2e.register(
+            f"e2e-ai-{scenario_key}-{repeat}@example.com", "AI GM E2E"
+        )
         profile = e2e.profile(account, e2e.scenario["profile_slot"])
         player_profile_id = profile["id"]
         created = e2e.create_room(account, profile, dm_mode=False)
@@ -607,8 +629,8 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
     pr_profile_id = 0
     analytics: dict[str, Any] = {}
     try:
-        gm = e2e.register(f"e2e-gm-{repeat}@example.com", "真人 GM E2E")
-        pr = e2e.register(f"e2e-pr-{repeat}@example.com", "PR E2E")
+        gm = e2e.register(f"e2e-gm-{scenario_key}-{repeat}@example.com", "真人 GM E2E")
+        pr = e2e.register(f"e2e-pr-{scenario_key}-{repeat}@example.com", "PR E2E")
         gm_profile = e2e.profile(gm, e2e.scenario["profile_slot"])
         pr_profile = e2e.profile(pr, e2e.scenario["profile_slot"])
         pr_profile_id = pr_profile["id"]
@@ -736,7 +758,12 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
         e2e.post(
             f"/api/v1/rooms/{room_id}/gm-assist/send",
             gm,
-            {"profile_id": gm_profile["id"], "text": gm_text},
+            {
+                "profile_id": gm_profile["id"],
+                "text": gm_text,
+                # 模拟 GM 采纳这条 AI 建议，用于统计采纳率。
+                "assist_seq": assist.get("event_seq"),
+            },
         )
         pr_view = e2e.get(f"/api/v1/rooms/{room_id}", pr, profile_id=pr_profile["id"])
         checks["gm_narration_visible_to_pr"] = any(
@@ -834,8 +861,37 @@ def behavior_metrics(runs: list[dict[str, Any]]) -> dict[str, Any]:
     decisions = [
         item["decision_ms"] for item in questions if item.get("decision_ms") is not None
     ]
+    client_decisions = [
+        item["client_decision_ms"]
+        for item in questions
+        if item.get("client_decision_ms") is not None
+    ]
     checks = Counter(
         item["check_outcome"] for item in interactions if item.get("check_outcome")
+    )
+    resolved_actions = [item for item in actions if item["node_resolved"]]
+    auto_resolved = [
+        item for item in resolved_actions if item.get("resolution_source") == "auto"
+    ]
+    llm_resolved = [
+        item for item in resolved_actions if item.get("resolution_source") == "llm"
+    ]
+    llm_actions = [item for item in actions if item.get("llm_calls")]
+    total_tokens = sum(item.get("total_tokens", 0) for item in interactions)
+    llm_calls = sum(item.get("llm_calls", 0) for item in interactions)
+    edits = [item.get("edit_count", 0) for item in player_inputs]
+    assist_queries = sum(
+        1 for item in interactions if item["input_type"] == "gm_assist"
+    )
+    adopted_assists = sum(
+        1
+        for item in interactions
+        if item["input_type"] == "gm_narration" and item.get("assist_seq")
+    )
+    ruleset_modes = Counter(
+        item.get("ruleset_mode") or "unknown"
+        for item in interactions
+        if item.get("ruleset_mode")
     )
     feedback = [item for run in runs for item in (run.get("feedback") or [])]
     dimensions: dict[str, list[int]] = {}
@@ -857,15 +913,37 @@ def behavior_metrics(runs: list[dict[str, Any]]) -> dict[str, Any]:
             round(sum(decisions) / len(decisions), 1) if decisions else 0
         ),
         "p50_decision_ms": _percentile(decisions, 0.5),
-        "node_resolution_rate": _rate(
-            sum(1 for item in actions if item["node_resolved"]), len(actions)
+        "p50_client_decision_ms": _percentile(client_decisions, 0.5),
+        "avg_edit_count": round(sum(edits) / len(edits), 2) if edits else 0,
+        "node_entries": sum(
+            1 for item in interactions if item["input_type"] == "node_enter"
         ),
+        "question_prompts": sum(
+            1 for item in interactions if item["input_type"] == "question_prompt"
+        ),
+        "node_resolution_rate": _rate(len(resolved_actions), len(actions)),
+        "auto_resolve_rate": _rate(len(auto_resolved), len(resolved_actions)),
+        "llm_resolve_rate": _rate(len(llm_resolved), len(resolved_actions)),
+        "auto_resolved_actions": len(auto_resolved),
+        "llm_resolved_actions": len(llm_resolved),
         "repeated_rate": _rate(
             sum(1 for item in actions if item["repeated"]), len(actions)
         ),
         "fallback_interaction_rate": _rate(
             sum(1 for item in actions if item["fallback"]), len(actions)
         ),
+        "llm_calls": llm_calls,
+        "total_tokens": total_tokens,
+        "avg_tokens_per_action": (
+            round(
+                sum(item.get("total_tokens", 0) for item in llm_actions)
+                / len(llm_actions),
+                1,
+            )
+            if llm_actions
+            else 0
+        ),
+        "ruleset_modes": dict(sorted(ruleset_modes.items())),
         "check_outcomes": dict(sorted(checks.items())),
         "feedback_count": len(feedback),
         "feedback_avg": (
@@ -878,12 +956,11 @@ def behavior_metrics(runs: list[dict[str, Any]]) -> dict[str, Any]:
             }
             for dimension, scores in sorted(dimensions.items())
         },
-        "gm_assist_queries": sum(
-            1 for item in interactions if item["input_type"] == "gm_assist"
-        ),
+        "gm_assist_queries": assist_queries,
         "gm_narrations": sum(
             1 for item in interactions if item["input_type"] == "gm_narration"
         ),
+        "assist_adoption_rate": _rate(adopted_assists, assist_queries),
         "secret_replies": sum(
             1 for item in interactions if item["input_type"] == "secret_reply"
         ),
@@ -947,8 +1024,8 @@ def report_markdown(report: dict[str, Any]) -> str:
             "",
             "## 行为与体验指标",
             "",
-            "| 模式 | 玩家输入 | 选项占比 | 自由输入占比 | 选项决策 P50 | 节点推进率 | 重复率 | 检定分布 | 反馈均分 | AI辅助/GM旁白/暗线 |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| 模式 | 玩家输入 | 选项占比 | 自由输入占比 | 平均编辑 | 选项决策 P50 | 节点进入 | 节点推进率 | 自动兜底 | 重复率 | 检定分布 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
     for mode, agg in report["aggregates"].items():
@@ -957,22 +1034,40 @@ def report_markdown(report: dict[str, Any]) -> str:
         )
         lines.append(
             f"| {mode} | {agg['player_inputs']} | {agg['option_rate']:.0%} | "
-            f"{agg['free_input_rate']:.0%} | {agg['p50_decision_ms']} ms | "
-            f"{agg['node_resolution_rate']:.0%} | {agg['repeated_rate']:.0%} | "
-            f"{checks or '-'} | {agg['feedback_avg'] or '-'} | "
-            f"{agg['gm_assist_queries']}/{agg['gm_narrations']}/{agg['secret_replies']} |"
+            f"{agg['free_input_rate']:.0%} | {agg['avg_edit_count']} | "
+            f"{agg['p50_decision_ms']} ms | "
+            f"{agg['node_entries']} | {agg['node_resolution_rate']:.0%} | "
+            f"{agg['auto_resolve_rate']:.0%} | {agg['repeated_rate']:.0%} | "
+            f"{checks or '-'} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## 成本、兜底与采纳",
+            "",
+            "| 模式 | Tokens | Tokens/行动 | LLM 调用 | Fallback 交互 | AI辅助/GM旁白/采纳率 | 暗线回复 | 反馈均分 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    for mode, agg in report["aggregates"].items():
+        lines.append(
+            f"| {mode} | {agg['total_tokens']} | {agg['avg_tokens_per_action']} | "
+            f"{agg['llm_calls']} | {agg['fallback_interaction_rate']:.0%} | "
+            f"{agg['gm_assist_queries']}/{agg['gm_narrations']}/"
+            f"{agg['assist_adoption_rate']:.0%} | {agg['secret_replies']} | "
+            f"{agg['feedback_avg'] or '-'} |"
         )
     lines.extend(["", "## 明细", ""])
     lines.append(
-        "| 模式 | 局 | 完成 | 回合 | 结局 | Tokens | 问题选择 | 暗线选择 | 错误 |"
+        "| 场景 | 模式 | 局 | 完成 | 回合 | 结局 | Tokens | 问题选择 | 暗线选择 | 错误 |"
     )
-    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for run in report["runs"]:
         ending = run.get("ending") or ""
         if isinstance(ending, dict):
             ending = ending.get("title") or ending.get("summary") or ""
         lines.append(
-            f"| {run['mode']} | {run['repeat']} | "
+            f"| {run['scenario']} | {run['mode']} | {run['repeat']} | "
             f"{'✅' if run['completed'] else '❌'} | {run['turns']} | "
             f"{ending or '-'} | {run['llm']['total_tokens']} | "
             f"{len(run['question_choices'])} | {len(run['secret_choices'])} | "
@@ -980,8 +1075,8 @@ def report_markdown(report: dict[str, Any]) -> str:
         )
 
     lines.extend(["", "## 选项与决策耗时", ""])
-    lines.append("| 模式 | 局 | 问题 | 选项数 | 选中 | 序号 | 决策耗时 |")
-    lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+    lines.append("| 场景 | 模式 | 局 | 问题 | 选项数 | 选中 | 序号 | 决策耗时 |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for run in report["runs"]:
         decisions = {
             item["source_id"]: item.get("decision_ms")
@@ -993,8 +1088,8 @@ def report_markdown(report: dict[str, Any]) -> str:
             options = choice.get("options") or []
             decision = decisions.get(str(choice.get("question_id")))
             lines.append(
-                f"| {run['mode']} | {run['repeat']} | {question} | "
-                f"{len(options)} | {choice.get('selected') or '-'} | "
+                f"| {run['scenario']} | {run['mode']} | {run['repeat']} | "
+                f"{question} | {len(options)} | {choice.get('selected') or '-'} | "
                 f"0 | {decision if decision is not None else '-'} ms |"
             )
 
@@ -1035,21 +1130,32 @@ def main() -> int:
         return 2
 
     modes = args.mode or ["ai_gm", "host_gm"]
+    scenarios = ["custom", "coc", "dnd"] if args.scenario == "all" else [args.scenario]
     runs: list[dict[str, Any]] = []
     app = create_app()
     with TestClient(app) as client:
-        for repeat in range(1, args.repeats + 1):
-            for mode in modes:
-                print(f"[e2e] {mode} repeat={repeat}/{args.repeats} ...")
-                runner = run_ai_gm if mode == "ai_gm" else run_host_gm
-                run = runner(client, args.scenario, repeat, get_llm_client)
-                runs.append(run)
-                print(
-                    f"[e2e] {mode} 完成={run['completed']} "
-                    f"turns={run['turns']} tokens={run['llm']['total_tokens']} "
-                    f"error={run['error']}"
-                )
+        for scenario in scenarios:
+            for repeat in range(1, args.repeats + 1):
+                for mode in modes:
+                    print(
+                        f"[e2e] scenario={scenario} {mode} "
+                        f"repeat={repeat}/{args.repeats} ..."
+                    )
+                    runner = run_ai_gm if mode == "ai_gm" else run_host_gm
+                    run = runner(client, scenario, repeat, get_llm_client)
+                    runs.append(run)
+                    print(
+                        f"[e2e] scenario={scenario} {mode} "
+                        f"完成={run['completed']} turns={run['turns']} "
+                        f"tokens={run['llm']['total_tokens']} "
+                        f"error={run['error']}"
+                    )
 
+    def aggregate_key(run: dict[str, Any]) -> str:
+        # 单场景沿用 "ai_gm/host_gm"；三场景合并时带上前缀，避免混在一起。
+        return f"{run['scenario']}:{run['mode']}" if len(scenarios) > 1 else run["mode"]
+
+    aggregate_keys = sorted({aggregate_key(run) for run in runs})
     report = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "provider": settings.llm_provider,
@@ -1057,8 +1163,8 @@ def main() -> int:
         "database": str(db_path),
         "runs": runs,
         "aggregates": {
-            mode: aggregate([run for run in runs if run["mode"] == mode])
-            for mode in modes
+            key: aggregate([run for run in runs if aggregate_key(run) == key])
+            for key in aggregate_keys
         },
     }
     json_path = out_dir / f"modes_{timestamp}.json"

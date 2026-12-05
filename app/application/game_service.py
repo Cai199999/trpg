@@ -104,7 +104,7 @@ class GameService:
 
             llm = get_llm_client()
         self.llm = llm
-        self.tools = tools or ToolRegistry(self.repo)
+        self.tools = tools or ToolRegistry(self.repo, analytics=self.analytics)
         self.retrieval_service = retrieval_service or RetrievalService(self.repo)
         self.context_service = context_service or ContextService(
             self.repo, retrieval_service=self.retrieval_service
@@ -223,6 +223,16 @@ class GameService:
                     None,
                     {"warnings": party_warnings},
                 )
+            # 开局进入首个节点：单独记录，便于按节点对齐 Agent 行为。
+            initial_node = str((room.state_json or {}).get("current_node_id") or "")
+            if initial_node:
+                self.analytics.record_interaction(
+                    session,
+                    room,
+                    profile_id=None,
+                    input_type="node_enter",
+                    node_id=initial_node,
+                )
             ruleset, pack = self._resolve_room_ruleset(session, room)
             fallback = (room.run_sheet_json or {}).get("opening") or fallback
             start_context = self.context_service.build(
@@ -300,6 +310,7 @@ class GameService:
         selected_option: str | None = None,
         selected_index: int | None = None,
         client_elapsed_ms: int | None = None,
+        edit_count: int = 0,
     ) -> SessionView:
         text = text.strip()
         if not text:
@@ -389,6 +400,8 @@ class GameService:
                     selected_index=selected_index,
                     node_id=previous_node_id,
                     decision_ms=client_elapsed_ms,
+                    client_decision_ms=client_elapsed_ms,
+                    edit_count=edit_count,
                     response_ms=(time.perf_counter() - started_perf) * 1000,
                     node_resolved=False,
                     repeated=True,
@@ -427,6 +440,7 @@ class GameService:
                 pack,
                 actor_character,
                 action=text,
+                turn_id=turn_id,
             )
             deferred_resolves: list[dict] = []
             for call in plan.tool_calls:
@@ -518,6 +532,22 @@ class GameService:
 
         # 5) LLM 叙事，不占数据库事务。
         narration, narrate_error = self._safe_respond(narrate_context, "……")
+        usage = self._usage_summary(plan, narration)
+        resolve_result = next(
+            (
+                item
+                for item in tool_results
+                if item.get("tool") == "resolve_node" and item.get("ok")
+            ),
+            None,
+        )
+        resolution_source = ""
+        if resolve_result is not None:
+            resolution_source = (
+                "auto"
+                if bool((resolve_result.get("result") or {}).get("auto"))
+                else "llm"
+            )
 
         # 6) 短事务：写叙事、时钟与记忆摘要。
         with db_session() as session:
@@ -595,6 +625,8 @@ class GameService:
                 selected_index=selected_index,
                 node_id=previous_node_id,
                 decision_ms=client_elapsed_ms,
+                client_decision_ms=client_elapsed_ms,
+                edit_count=edit_count,
                 response_ms=(time.perf_counter() - started_perf) * 1000,
                 narration_seq=narrative_event.seq,
                 check_outcome=check_state,
@@ -602,7 +634,12 @@ class GameService:
                     previous_node_id
                     and state.get("current_node_id") != previous_node_id
                 ),
+                resolution_source=resolution_source,
                 fallback=bool(plan_error or narrate_error),
+                llm_calls=usage["calls"],
+                prompt_tokens=usage["prompt_tokens"],
+                completion_tokens=usage["completion_tokens"],
+                total_tokens=usage["total_tokens"],
                 turn_id=turn_id,
             )
             if guard.issues:
@@ -701,6 +738,8 @@ class GameService:
         *,
         input_type: str = "free_text",
         selected_index: int | None = None,
+        client_elapsed_ms: int | None = None,
+        edit_count: int = 0,
     ) -> SessionView:
         """回答 AI 的次要节点问题；决定只落隐藏事件，不进入公开叙事。"""
         answer = answer.strip()
@@ -788,7 +827,10 @@ class GameService:
                 source_id=question_id,
                 node_id=pending.get("node_id"),
                 decision_ms=_elapsed_ms(pending.get("asked_at")),
+                client_decision_ms=client_elapsed_ms,
+                edit_count=edit_count,
                 response_ms=(time.perf_counter() - started_perf) * 1000,
+                turn_id=pending.get("turn_id") or None,
             )
             return self._build_view(session, room, profile_id=profile_id)
 
@@ -1069,7 +1111,7 @@ class GameService:
                 lines.append(f"你问：{user_messages[-1]}")
             lines.append("我可以继续帮你梳理节点、NPC 动机和暗线。")
             reply = "\n".join(line for line in lines if line.strip())
-            self.repo.append_event(
+            assist_event = self.repo.append_event(
                 session,
                 room,
                 "gm.assist",
@@ -1087,11 +1129,17 @@ class GameService:
                 input_type="gm_assist",
                 node_id=str(state.get("current_node_id") or ""),
                 response_ms=(time.perf_counter() - started_perf) * 1000,
+                narration_seq=assist_event.seq,
             )
-            return {"reply": reply}
+            # 前端把 event_seq 与这条建议绑定，发送到桌上时回传，用于统计采纳率。
+            return {"reply": reply, "event_seq": assist_event.seq}
 
     def gm_assist_send(
-        self, session_id: int, profile_id: int, text: str
+        self,
+        session_id: int,
+        profile_id: int,
+        text: str,
+        assist_seq: int | None = None,
     ) -> SessionView:
         text = text.strip()
         if not text:
@@ -1114,6 +1162,7 @@ class GameService:
                 {
                     "text": text,
                     "author_name": profile.display_name if profile else "GM",
+                    "assist_seq": assist_seq,
                 },
             )
             # GM 旁白正文不重复写入埋点；它已经在公开事件里。
@@ -1124,6 +1173,7 @@ class GameService:
                 input_type="gm_narration",
                 node_id=str((room.state_json or {}).get("current_node_id") or ""),
                 response_ms=(time.perf_counter() - started_perf) * 1000,
+                assist_seq=assist_seq,
             )
             return self._build_view(session, room, profile_id=profile_id)
 
@@ -1301,6 +1351,28 @@ class GameService:
                 ),
                 str(exc),
             )
+
+    @staticmethod
+    def _usage_summary(*results: LLMResult | None) -> dict[str, int]:
+        """汇总一次行动内多次 LLM 调用的 token；Mock 下全部为 0。"""
+        summary = {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+        }
+        for result in results:
+            if result is None:
+                continue
+            summary["calls"] += 1
+            usage = result.usage or {}
+            prompt = int(usage.get("prompt_tokens") or 0)
+            completion = int(usage.get("completion_tokens") or 0)
+            total = int(usage.get("total_tokens") or 0) or (prompt + completion)
+            summary["prompt_tokens"] += prompt
+            summary["completion_tokens"] += completion
+            summary["total_tokens"] += total
+        return summary
 
     def _extract_check_state(self, tool_results: list[dict]) -> tuple[str | None, str]:
         """从工具结果中提取检定四态；多检定取最坏状态作为叙事基调。"""
@@ -1672,6 +1744,7 @@ class GameService:
         pack: ContentPack | None,
         room_character=None,
         action: str = "",
+        turn_id: str = "",
     ) -> GameContext:
         room_character = room_character or self._member_character(session, room, member)
         scene = self.repo.get_scene(session, room.id)
@@ -1687,6 +1760,7 @@ class GameService:
             ruleset=ruleset,
             pack=pack,
             action=action,
+            turn_id=turn_id,
         )
 
     def _select_member(

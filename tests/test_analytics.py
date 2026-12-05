@@ -97,26 +97,46 @@ def test_action_writes_interaction_event_without_raw_profile_id() -> None:
         "我调查守塔人的日志",
         profile_id=profile["id"],
         input_type="free_text",
+        client_elapsed_ms=1200,
+        edit_count=3,
     )
 
     rows = _interactions(room_id)
-    assert len(rows) == 1
-    row = rows[0]
+    action_rows = [
+        row for row in rows if row.input_type in {"free_text", "quick_action"}
+    ]
+    assert len(action_rows) == 1
+    row = action_rows[0]
     assert row.input_type == "free_text"
     assert row.action_text == "我调查守塔人的日志"
     assert row.mode == "ai_gm"
+    # 三个游戏的调试维度随行落库。
+    assert row.ruleset_mode == "custom"
+    assert row.ruleset_id == "custom_d100"
+    assert row.content_pack_id == "custom_lighthouse"
+    assert row.module_id == "lighthouse_30"
     # 只存哈希，不存内部档案 ID/邮箱。
     assert row.profile_id_hash
     assert row.profile_id_hash != str(profile["id"])
     assert len(row.profile_id_hash) == 16
     assert row.response_ms is not None and row.response_ms >= 0
     assert row.narration_seq is not None
+    assert row.llm_calls == 2
+    assert row.total_tokens == 0  # Mock 不返回 usage
+    assert row.client_decision_ms == 1200
+    assert row.edit_count == 3
+    assert row.resolution_source in {"", "llm", "auto"}
+    assert row.auto_resolved is (row.resolution_source == "auto")
+    # 开局会写一条初始 node_enter。
+    assert any(item.input_type == "node_enter" for item in rows)
 
     summary = service.analytics_summary(room_id, profile["id"])
-    assert summary["interaction_count"] == 1
     assert summary["free_input_count"] == 1
     assert summary["option_rate"] == 0
     assert summary["mode"] == "ai_gm"
+    assert summary["ruleset_mode"] == "custom"
+    assert summary["node_entries"] >= 1
+    assert summary["llm"]["calls"] == 2
 
 
 def test_question_answer_records_option_and_decision_latency() -> None:
@@ -147,8 +167,23 @@ def test_question_answer_records_option_and_decision_latency() -> None:
     # 题目展示到作答的耗时由 asked_at 计算，应存在且非负。
     assert row.decision_ms is not None and row.decision_ms >= 0
 
+    # 一次行动 + 它触发的提问 + 作答共享 turn_id。
+    action_row = next(
+        item
+        for item in _interactions(room_id)
+        if item.input_type == "free_text" and not item.source_id
+    )
+    prompt_rows = [
+        item for item in _interactions(room_id) if item.input_type == "question_prompt"
+    ]
+    assert len(prompt_rows) == 1
+    assert prompt_rows[0].source_id == question_id
+    assert prompt_rows[0].turn_id == action_row.turn_id
+    assert row.turn_id == action_row.turn_id
+
     summary = service.analytics_summary(room_id, profile["id"])
     assert summary["option_count"] == 1
+    assert summary["question_prompts"] == 1
     # 本局玩家输入 = 1 次自由行动 + 1 次选项作答。
     assert summary["option_rate"] == 0.5
     assert summary["decision_latency"]["count"] == 1
@@ -254,6 +289,36 @@ def test_secret_reply_stores_metadata_but_redacts_content() -> None:
             select(SecretThread).where(SecretThread.public_id == thread_id)
         )
         assert thread is not None
+
+
+def test_gm_assist_adoption_is_recorded() -> None:
+    profile = _profile("custom")
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character=None,
+            dm_mode=True,
+        )
+    )
+    service = GameService()
+    assist = service.gm_assist(room_id, profile["id"], [])
+    assert assist["event_seq"]
+    service.gm_assist_send(
+        room_id,
+        profile["id"],
+        "（GM 旁白）门在你们身后合上。",
+        assist_seq=assist["event_seq"],
+    )
+
+    summary = service.analytics_summary(room_id, profile["id"])
+    assert summary["mode"] == "host_gm"
+    assert summary["ruleset_mode"] == "custom"
+    assert summary["gm_assist_queries"] == 1
+    assert summary["gm_narrations"] == 1
+    assert summary["assist_adoption_rate"] == 1.0
 
 
 def test_analytics_can_be_disabled(monkeypatch) -> None:

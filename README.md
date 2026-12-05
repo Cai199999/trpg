@@ -271,6 +271,9 @@ python scripts/e2e_modes.py --repeats 2
 # 指定规则场景；档案 slot 会随场景切换（custom/coc/dnd）
 python scripts/e2e_modes.py --mock --scenario coc
 python scripts/e2e_modes.py --mock --scenario dnd
+
+# 三个相似游戏放在同一份报告里对照
+python scripts/e2e_modes.py --mock --scenario all
 ```
 
 - 覆盖 `AI GM` 与 `房主 GM + AI 辅助` 两条完整链路：建房、故事准备/发布、加入、
@@ -280,23 +283,32 @@ python scripts/e2e_modes.py --mock --scenario dnd
   房主 GM 平均 3.63s/行动，0 泄露、0 fallback、0 LLM 错误。
 - 设计说明与后续量化方案：`docs/memory/2026-12-04_modes_e2e.md`。
 
-### 交互埋点与量化报表（迁移 0012）
+### 交互埋点与量化报表（迁移 0012–0014）
 
-- `interaction_event`：与业务 `event` 解耦的结构化行为日志，记录行动输入类型
-  （自由文本/选项/快捷动作）、选项列表与序号、题目展示到作答耗时、服务端耗时、
-  检定四态、节点是否推进、fallback、重复行动、叙事事件 seq。
+- `interaction_event`：与业务 `event` 解耦的结构化行为日志，记录：
+  - 三个游戏维度：`ruleset_mode`（coc/dnd/custom）、`ruleset_id`、
+    `content_pack_id`、`module_id`；
+  - 输入：自由文本/选项/快捷动作、选项列表与序号、选中项、编辑次数；
+  - 耗时：服务端展示→作答、客户端自报、服务端处理耗时；
+  - 反馈：检定四态、节点进入/推进、`resolution_source`（llm/auto）、
+    fallback、重复行动、叙事事件 seq；
+  - 成本：单回合 `llm_calls` 与 prompt/completion/total token；
+  - 回合：`turn_id` 把“一次行动 + 它触发的提问 + 作答”串起来；
+  - GM 采纳：`assist_seq` 指向被发送到桌上的 AI 辅助建议。
 - `feedback`：赛后/节点/检定的 1–5 分反馈，支持
-  `overall / coherence / pacing / npc_consistency / agency / fairness / atmosphere / replay`。
+  `overall / coherence / pacing / npc_consistency / agency / fairness / atmosphere / replay`；
+  结局后前端显示 5 维评分表单。
 - 隐私边界：档案标识只存哈希；暗线回复和 GM 辅助只记元数据与选项序号，
   不落原文；分析表不写邮箱、DM 频道或秘密内容。
 - 接口：
   - `POST /api/v1/rooms/{room_id}/feedback`
   - `GET /api/v1/rooms/{room_id}/analytics`（房主）
-- E2E 结束后自动提交 8 维反馈并读取分析接口，报告新增“行为与体验指标”：
-  选项占比、自由输入占比、选项决策 P50、节点推进率、重复率、检定分布、
-  反馈均分、AI 辅助/GM 旁白/暗线次数。
+- E2E 结束后自动提交 8 维反馈并读取分析接口，报告新增行为/成本/采纳指标：
+  选项占比、编辑次数、选项决策 P50、节点进入与推进率、自动兜底率、
+  单回合 token、AI 辅助采纳率、反馈均分。
+- `--scenario all` 在同一份报告里对比 `custom / coc / dnd` × 两种主持模式。
 - 2026-12-05 真实 DeepSeek 验证（1 局/模式）：2/2 完局，0 泄露，0 fallback；
-  AI GM 局记录到 1 次提问（3 选项，决策 1366ms），分析接口与库内明细一致。
+  两种模式都触发提问并正确配对 `turn_id`；GM 采纳率 100%；分析接口与库内明细一致。
 - 开关：`ANALYTICS_ENABLED=false` 关闭埋点写入，反馈接口返回
   `ANALYTICS_DISABLED`；`ANALYTICS_SALT` 用于档案哈希。
 

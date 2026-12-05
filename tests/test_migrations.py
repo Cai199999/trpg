@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0013_feedback_unique"
+HEAD = "0014_agent_debug_trace"
 
 
 def _config(url: str) -> Config:

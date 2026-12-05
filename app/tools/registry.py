@@ -30,6 +30,7 @@ from app.domain.story_graph import (
     select_ending,
     select_next_link,
 )
+from app.application.analytics_service import AnalyticsService
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.rulesets.custom_d100.common import active_sheet
@@ -49,13 +50,20 @@ class GameContext:
     action: str = ""
     # 本回合真实检定四态，供 resolve_node 决定分支与结局。
     check_states: list[str] = field(default_factory=list)
+    # 同一次玩家行动触发的提问/推进共享 turn_id，便于按 Agent 串回放。
+    turn_id: str = ""
 
 
 class ToolRegistry:
     """所有地图、角色、节点变更的唯一入口；agent 只能调用这里的工具。"""
 
-    def __init__(self, repo: GameRepository) -> None:
+    def __init__(
+        self,
+        repo: GameRepository,
+        analytics: AnalyticsService | None = None,
+    ) -> None:
         self.repo = repo
+        self.analytics = analytics or AnalyticsService()
         self.secret_threads = SecretThreadService(repo)
 
     def execute(
@@ -422,6 +430,8 @@ class ToolRegistry:
             # 用于计算“展示 → 作答”耗时；只在本局状态里，不进入公开事件。
             "asked_at": asked_at,
             "node_id": str(state.get("current_node_id") or ""),
+            # 与触发它的玩家行动共享 turn_id。
+            "turn_id": ctx.turn_id,
         }
         self.repo.update_state(ctx.session, ctx.room, state)
         payload = {
@@ -430,7 +440,19 @@ class ToolRegistry:
             "options": options,
             "member_id": ctx.member.id,
             "asked_at": asked_at,
+            "turn_id": ctx.turn_id,
         }
+        # 选项展示也是调试 Agent 的关键节点：记录题目、选项和所属回合。
+        self.analytics.record_interaction(
+            ctx.session,
+            ctx.room,
+            profile_id=ctx.member.profile_id,
+            input_type="question_prompt",
+            options=options,
+            source_id=question_id,
+            node_id=str(state.get("current_node_id") or ""),
+            turn_id=ctx.turn_id,
+        )
         visibility = (
             f"player:{ctx.member.profile_id}" if ctx.member.profile_id else "dm"
         )
@@ -561,10 +583,22 @@ class ToolRegistry:
                 "text": f"关键节点解决：{node.get('title', node_id)}",
             },
         )
+        if next_node:
+            # 节点进入单独成行，便于按节点统计行动数、卡关和 Agent 表现。
+            self.analytics.record_interaction(
+                ctx.session,
+                ctx.room,
+                profile_id=None,
+                input_type="node_enter",
+                source_id=node_id,
+                node_id=next_node,
+                turn_id=ctx.turn_id,
+            )
         return {
             "node_id": node_id,
             "next": next_node,
             "outcome": outcome,
+            "auto": bool(args.get("auto", False)),
             "ending": state.get("ending"),
             "ending_id": ending.get("id") if ending else None,
             "resolved": state.get("resolved_nodes", []),

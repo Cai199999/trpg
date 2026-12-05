@@ -202,6 +202,21 @@
                 <button id="question-submit" class="primary" type="button">提交</button>
               </div>
             </div>
+            <section id="feedback-panel" class="feedback-panel" hidden>
+              <div class="feedback-head">
+                <h3>这一局怎么样？</h3>
+                <span id="feedback-status" class="muted"></span>
+              </div>
+              <div id="feedback-rows" class="feedback-rows"></div>
+              <textarea
+                id="feedback-comment"
+                class="modal-input"
+                rows="2"
+                maxlength="2000"
+                placeholder="可选：哪一幕最好、哪里卡住了…"
+              ></textarea>
+              <button id="feedback-submit" class="primary" type="button">提交反馈</button>
+            </section>
             <form id="composer" class="composer">
               <input
                 id="action-input"

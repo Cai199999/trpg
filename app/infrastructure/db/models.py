@@ -434,19 +434,26 @@ class InteractionEvent(Base):
     __table_args__ = (
         Index("ix_interaction_room_created", "room_id", "created_at"),
         Index("ix_interaction_room_type", "room_id", "input_type"),
+        Index("ix_interaction_room_ruleset_mode", "room_id", "ruleset_mode"),
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     room_id: Mapped[int] = mapped_column(
         ForeignKey("room.id"), nullable=False, index=True
     )
-    # 同一回合的输入与系统反馈可共享 turn_id；当前每次输入独立生成。
+    # 同一回合的输入、提问与系统反馈共享 turn_id。
     turn_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    # mode 是主持模式（ai_gm / host_gm）；ruleset_mode 是三个游戏（coc/dnd/custom）。
     mode: Mapped[str] = mapped_column(String(16), default="ai_gm", nullable=False)
+    ruleset_mode: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    ruleset_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    content_pack_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    module_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     node_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     # 只存哈希后的内部档案标识，不写邮箱或公开 ID。
     profile_id_hash: Mapped[str] = mapped_column(String(32), default="", nullable=False)
-    # free_text / option / quick_action / secret_reply / gm_assist / gm_narration
+    # free_text / option / quick_action / secret_reply / gm_assist /
+    # gm_narration / question_prompt / node_enter
     input_type: Mapped[str] = mapped_column(String(24), nullable=False)
     action_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
     options_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
@@ -456,14 +463,28 @@ class InteractionEvent(Base):
     selected_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 题目/暗线线程等来源 ID；暗线只留 ID，不留内容。
     source_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
-    # decision_ms：展示到作答；response_ms：服务端处理耗时。
+    # decision_ms：服务端口径展示到作答；client_decision_ms：客户端自报耗时。
     decision_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    client_decision_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    edit_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     response_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     narration_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
     check_outcome: Mapped[str] = mapped_column(String(24), default="", nullable=False)
     node_resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 节点由 LLM resolve_node 推进，还是服务端确定性兜底推进。
+    resolution_source: Mapped[str] = mapped_column(
+        String(16), default="", nullable=False
+    )
+    auto_resolved: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     fallback: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     repeated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 本回合 LLM 调用与 token 用量；Mock 下 token 为 0。
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # GM 旁白是否来自某条 AI 辅助建议（存 gm.assist 事件 seq）。
+    assist_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
