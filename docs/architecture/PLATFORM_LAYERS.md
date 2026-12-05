@@ -130,6 +130,7 @@ flowchart TD
 | `snapshots` | 回合快照 | `db:turn_snapshot.count` | >= 0 |
 | `interactions` | 交互埋点 | `db:interaction_event.count` | >= 0 |
 | `feedback` | 反馈评分 | `db:feedback.count` | >= 0 |
+| `golden_sources` | 真实 CoC 黄金来源 | `static:golden_sources` | >= 3 |
 
 ### L9 持久化、迁移与运行时
 

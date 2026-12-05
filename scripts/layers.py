@@ -209,6 +209,7 @@ def _static_metrics(root: Path) -> dict[str, Any]:
     ]
     migrations = list((root / "migrations" / "versions").glob("*.py"))
     pack_manifests = list((root / "app" / "content" / "packs").glob("*/manifest.json"))
+    golden_sources = list((root / "data" / "golden" / "coc" / "stats").glob("*.json"))
     db_size = sum(
         (root / "data" / name).stat().st_size
         for name in DB_NAMES
@@ -224,6 +225,7 @@ def _static_metrics(root: Path) -> dict[str, Any]:
         "static:static_files": len(static_files),
         "static:migrations": len(migrations),
         "static:content_packs": len(pack_manifests),
+        "static:golden_sources": len(golden_sources),
         "static:db_size_mb": round(db_size / (1024 * 1024), 3),
     }
 

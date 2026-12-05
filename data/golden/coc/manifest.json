@@ -38,6 +38,40 @@
       }
     },
     {
+      "bvid": "BV14yxk6YEd2",
+      "title": "【coc跑团replay】大幕山 民俗微恐 已完结",
+      "up": "凉拌西红柿上面撒糖",
+      "duration_s": 8128,
+      "url": "https://www.bilibili.com/video/BV14yxk6YEd2",
+      "stats_file": "stats/BV14yxk6YEd2.json",
+      "normalized_file": "normalized/BV14yxk6YEd2.jsonl",
+      "stats": {
+        "duration_s": 8128,
+        "duration_min": 135.5,
+        "segments": 535,
+        "chars": 35572,
+        "kind_counts": {
+          "other": 424,
+          "gm": 53,
+          "npc": 12,
+          "player": 40,
+          "check": 6
+        },
+        "kind_ratio": {
+          "check": 0.011,
+          "gm": 0.099,
+          "npc": 0.022,
+          "other": 0.793,
+          "player": 0.075
+        },
+        "checks": 6,
+        "checks_per_10min": 0.44,
+        "question_rate": 0.0,
+        "hook_rate": 0.064,
+        "avg_segment_chars": 66.5
+      }
+    },
+    {
       "bvid": "BV1V24y177sX",
       "title": "【COC跑团】低电【路易斯安那系列·上篇·完结合集】",
       "up": "歌味觉死",

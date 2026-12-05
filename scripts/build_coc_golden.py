@@ -34,6 +34,12 @@ SOURCE_META = {
         "duration_s": 10077,
         "url": "https://www.bilibili.com/video/BV1V24y177sX",
     },
+    "BV14yxk6YEd2": {
+        "title": "【coc跑团replay】大幕山 民俗微恐 已完结",
+        "up": "凉拌西红柿上面撒糖",
+        "duration_s": 8128,
+        "url": "https://www.bilibili.com/video/BV14yxk6YEd2",
+    },
 }
 
 TIME_RE = re.compile(r"(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)")

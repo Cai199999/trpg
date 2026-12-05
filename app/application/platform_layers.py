@@ -461,6 +461,13 @@ LAYERS: list[dict[str, Any]] = [
                 "unit": "条",
                 "expect": {"op": ">=", "value": 0},
             },
+            {
+                "id": "golden_sources",
+                "name": "真实 CoC 黄金来源",
+                "source": "static:golden_sources",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 3},
+            },
         ],
         "tests": [
             "tests/test_analytics.py",
@@ -468,6 +475,7 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_diagnosis.py",
             "tests/test_eval_harness.py",
             "tests/test_gm_mode.py",
+            "tests/test_coc_golden.py",
         ],
         "gaps": [
             "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。",

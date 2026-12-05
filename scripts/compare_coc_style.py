@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from app.application.game_service import GameService
 from app.application.style_metrics import metrics_from_events
@@ -21,6 +26,20 @@ def load_reference(stats_dir: Path) -> list[tuple[str, dict]]:
         stats = json.loads(path.read_text(encoding="utf-8"))
         items.append((path.stem, stats))
     return items
+
+
+def reference_value(key: str, stats: dict) -> object:
+    """把黄金统计的字段名映射到与 AI 指标相同的口径。"""
+    if key in stats:
+        return stats[key]
+    ratio = stats.get("kind_ratio") or {}
+    if key == "player_ratio":
+        return ratio.get("player", "-")
+    if key == "gm_ratio":
+        return ratio.get("gm", "-")
+    if key == "avg_narration_chars":
+        return stats.get("avg_segment_chars", "-")
+    return "-"
 
 
 def main() -> None:
@@ -49,7 +68,7 @@ def main() -> None:
     for key, label in rows:
         cells = []
         for _, stats in references:
-            cells.append(str(stats.get(key, "-")))
+            cells.append(str(reference_value(key, stats)))
         print(f"| {label} | {metrics.get(key, '-')} | " + " | ".join(cells) + " |")
 
 

@@ -257,12 +257,14 @@ app/content/packs/<pack_id>/
 
 ## 真实 CoC 黄金数据集
 
-- 来源：B 站公开跑团字幕（冷杉下的低语、低电），完整片目见
-  `docs/memory/2026-12-04_coc_actual_play.md`。
+- 来源：B 站公开跑团字幕（冷杉下的低语、低电、大幕山），完整片目见
+  `docs/memory/2026-12-04_coc_actual_play.md`；
+  2026-12-05 新增 2 小时 15 分完结合集《大幕山》。
 - 本地构建：`python scripts/build_coc_golden.py --raw-dir data/golden/coc/raw`。
 - 输出：逐段 JSONL + 结构统计 + manifest；原始字幕与全文仅本地使用，已在 `.gitignore` 排除。
 - 风格对比：`python scripts/compare_coc_style.py --room-id <id>`，把 AI 一局的
-  检定频率、玩家/GM 比、钩子率、叙事长度与真实数据并列展示。
+  检定频率、玩家/GM 比、钩子率、叙事长度与三个真实来源并列展示。
+- 层信号：L8 `真实 CoC 黄金来源`（当前 3 个，目标 ≥ 3）。
 - 说明：`docs/memory/2026-12-04_coc_golden_dataset.md`。
 
 ## E2E 评测
