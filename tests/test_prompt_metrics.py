@@ -119,6 +119,7 @@ def test_user_context_strips_prompt_duplicates() -> None:
                 "system_prompt": "规则片段",
                 "agent_background": "CoC 背景",
                 "tool_catalog": [{"name": "npc_talk"}],
+                "license": {"name": "CC BY"},
             },
             "world": {"title": "钟楼"},
         }
@@ -127,8 +128,44 @@ def test_user_context_strips_prompt_duplicates() -> None:
     assert "system_prompt" not in user_context["ruleset"]
     assert "agent_background" not in user_context["ruleset"]
     assert "tool_catalog" not in user_context["ruleset"]
+    assert "license" not in user_context["ruleset"]
     assert user_context["ruleset"]["id"] == "coc7e"
     assert user_context["world"]["title"] == "钟楼"
+
+
+def test_user_context_drops_diagnostics_and_repeated_story_fields() -> None:
+    """诊断字段、Mock 专用字段与后置回合重复内容不进入真实模型输入。"""
+    user_context = _user_context(
+        {
+            "phase": "plan",
+            "context_meta": {"included_messages": 8, "ruleset_id": "coc7e"},
+            "run_sheet": {"id": "mod", "opening": "开场白"},
+            "world": {"title": "钟楼", "opening": "开场白", "premise": "梗概"},
+            "story_bible": {"premise": "梗概", "remaining_beats": ["敲钟"]},
+        }
+    )
+    assert "context_meta" not in user_context
+    assert "run_sheet" not in user_context
+    assert "opening" not in user_context["world"]
+    assert "premise" not in user_context["world"]
+    assert user_context["story_bible"]["premise"] == "梗概"
+
+
+def test_user_context_keeps_opening_on_start() -> None:
+    """开局还没有 messages，opening 必须保留；同时去重 run_sheet。"""
+    user_context = _user_context(
+        {
+            "phase": "start",
+            "context_meta": {"included_messages": 0},
+            "run_sheet": {"id": "mod", "opening": "开场白"},
+            "world": {"title": "钟楼", "opening": "开场白", "premise": "梗概"},
+            "story_bible": {"premise": "梗概"},
+        }
+    )
+    assert user_context["world"]["opening"] == "开场白"
+    assert "premise" not in user_context["world"]
+    assert "run_sheet" not in user_context
+    assert "context_meta" not in user_context
 
 
 def test_phase_token_budgets_follow_config() -> None:

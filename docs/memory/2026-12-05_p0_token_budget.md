@@ -183,6 +183,38 @@ Prompt 分段：
 `world.opening` 只在开局注入、按意图裁剪工具描述；不建议再动
 `system.base` 与守秘人契约，它们承担行为约束。
 
+## P3 用户消息去重（同日续做）
+
+只改真实模型链路 `_user_context`，Mock 不受影响：
+
+| 字段 | 处理 | 理由 |
+| --- | --- | --- |
+| `context_meta` | 移除 | 纯诊断数据（消息条数/预算/检索计数），模型不需要 |
+| `run_sheet` | 移除 | Mock/适配器专用；真实模型所需 id/title/premise/opening 已由 module/world/state 提供 |
+| `world.opening` | 仅 start 保留 | 开局后开场白已是 messages 的第一条叙事 |
+| `world.premise` | 移除 | 与 `story_bible.premise` 重复 |
+| `ruleset.license` | 移除 | 许可证元数据不参与叙事 |
+
+同场景真实模型复测（CoC 1 局 / 6 回合）：
+
+| 指标 | P2 后 | P3 后 | 变化 |
+| --- | --- | --- | --- |
+| 总 token | 58,175 | **51,212** | -12.0% |
+| Prompt | 55,442 | 48,895 | -11.8% |
+| 单次行动 prompt 均值 | 8,774 | **6,985** | -20.4% |
+| plan 估算 | 4,363 | **3,822** | -12.4% |
+| narrate 估算 | 4,079 | **3,565** | -12.6% |
+| start 估算 | 2,649 | **2,289** | -13.6% |
+
+分段变化：plan 的 `context.other`（299）不再出现、`world` 541→405；
+narrate `world` 556→419；start `world` 527→483（仍保留 opening）。
+单局叙事长度不同会带来波动，趋势与去重字段量级一致。
+
+质量：100% 完局（结局「割断钟绳」），0 LLM 错误、0 fallback、
+0 泄露、0 重复行动、0 自动推进；13 次工具调用，耗时 21.0 s。
+
+验证：`tests/test_prompt_metrics.py` 新增 2 条去重测试；全量 **271 passed**。
+
 ## 可检测性
 
 - L8 新增信号 `Prompt 分段预算样本`：`snapshot:prompt_sections_samples`；

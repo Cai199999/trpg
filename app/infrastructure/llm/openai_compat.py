@@ -199,14 +199,33 @@ def _phase_max_tokens(phase: str | None) -> int:
 
 
 def _user_context(context: dict[str, Any]) -> dict[str, Any]:
-    """去掉已经放进 system prompt 的重复内容，减少用户消息 token。
+    """去掉已经放进 system prompt 的重复内容与纯诊断字段，减少用户消息 token。
 
-    system_prompt / agent_background / tool_catalog / keeper 已在系统消息中，
-    不再在 user JSON 中重复；Mock 不经过这里，行为不变。
+    真实模型只需要“可叙事的事实”；Mock 不经过这里，行为不变。
     """
     payload = dict(context)
+    phase = payload.get("phase")
+    # 1) 诊断元数据只服务内部观测（快照/引导），模型读完也不需要。
+    payload.pop("context_meta", None)
+    # 2) run_sheet 是 Mock/适配器所需字段；真实模型要的 id/title/premise/
+    #    opening/instance 已分别由 module、world、state 提供。
+    payload.pop("run_sheet", None)
+
+    world = dict(payload.get("world") or {})
+    # 3) 开场白在 start 之后已经是 messages 的第一条叙事，不再每回合注入。
+    if phase != "start":
+        world.pop("opening", None)
+    # 4) premise 与 story_bible.premise 重复，保留 story_bible 一份即可。
+    story_bible = payload.get("story_bible")
+    if isinstance(story_bible, dict) and story_bible.get("premise"):
+        world.pop("premise", None)
+    if world:
+        payload["world"] = world
+    else:
+        payload.pop("world", None)
+
     ruleset = dict(payload.get("ruleset") or {})
-    for key in ("system_prompt", "agent_background", "tool_catalog"):
+    for key in ("system_prompt", "agent_background", "tool_catalog", "license"):
         ruleset.pop(key, None)
     if ruleset:
         payload["ruleset"] = ruleset
