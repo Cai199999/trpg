@@ -144,6 +144,19 @@ def start(portal_port: int, mock: bool) -> None:
         print(f"\n[dev_up] 打开：http://127.0.0.1:{portal_port}")
         print(f"[dev_up] 日志：{RUNTIME}")
         print("[dev_up] 停止：python scripts/dev_up.py --stop")
+        # 层治理自检：每次启动都提示简图与模块归属是否同步。
+        try:
+            from app.application.platform_layers import validate_registry
+
+            issues = validate_registry(ROOT)
+            print(
+                "[dev_up] 层自检："
+                + ("PASS" if not issues else f"FAIL（{len(issues)} 个问题）")
+            )
+            if issues:
+                print("[dev_up] 修复：python scripts/layers.py check")
+        except Exception as exc:  # 自检失败不应阻止本地启动
+            print(f"[dev_up] 层自检跳过：{exc}")
     except Exception:
         for pid in pids.values():
             try:

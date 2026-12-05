@@ -404,6 +404,32 @@ python scripts/run_portal.py --port 8900
   可分别进入 CoC / DnD / custom；`/api/v1/portal/modes` 三模式均可用。
 - 设计说明：`docs/memory/2026-12-05_portal.md`。
 
+### 层次化与可检测性（L1–L11）
+
+- 单一真源：`app/application/platform_layers.py`；
+  生成物：`docs/architecture/PLATFORM_LAYERS.md`、`layers.json`。
+- 新功能先检索现有层，有则并入，没有才新建层：
+  ```bash
+  python scripts/layers.py find 引导
+  ```
+- 每层必须有可量化信号；状态页由脚本从数据库/事件/快照计算：
+  ```bash
+  python scripts/layers.py status --write --tests
+  # docs/architecture/LAYERS_STATUS.md
+  ```
+- 每次修改后可查看改动落在哪些层：
+  ```bash
+  python scripts/layers.py changed
+  python scripts/layers.py check
+  python scripts/layers.py render
+  ```
+- 集成检查入口：
+  - CLI：`python scripts/layers.py check|status|find|changed`
+  - API：`GET /api/v1/platform/layers`（模式服务）
+  - 本地启动 `scripts/dev_up.py` 会打印层自检 PASS/FAIL
+- `pytest` 会校验：每个 app 模块必须归属至少一层、每层必须有信号、
+  简图/JSON 必须与注册表同步；未更新会直接失败。
+
 ## 测试
 
 ```bash

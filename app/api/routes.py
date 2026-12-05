@@ -638,6 +638,16 @@ def room_diagnosis(
     return service.diagnose_room(room_id, profile_id, limit=limit)
 
 
+@router.get("/platform/layers")
+def platform_layers() -> dict:
+    """全平台层次注册表 + 自检问题；供集成检查与调试页读取。"""
+    from app.application.platform_layers import registry_payload, validate_registry
+
+    payload = registry_payload()
+    payload["validation_issues"] = validate_registry()
+    return payload
+
+
 @router.get("/mode-agents")
 def list_mode_agents() -> dict:
     """三个相似游戏的显式 Agent 配置，含默认规则引擎的工具目录。"""

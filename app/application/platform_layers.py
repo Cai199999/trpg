@@ -1,0 +1,829 @@
+"""全平台层次注册表：层次化的单一真源。
+
+规则：
+1. 新增功能先 `python scripts/layers.py find <关键词>` 检索现有层；
+2. 有对应层就并入该层，没有才在依赖位置新建层；
+3. 每个层必须有可量化信号（可检测性），每个 app 模块必须归属至少一层；
+4. 改完执行 `python scripts/layers.py render`，简图与 JSON 同步更新；
+5. `pytest` 会校验模块覆盖与简图同步，未更新会失败。
+
+本文件是注册表真源；`docs/architecture/PLATFORM_LAYERS.md` 和
+`docs/architecture/layers.json` 都是由它生成，不要手改生成物。
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+LAYER_VERSION = 1
+
+# 层间主链路（用于 Mermaid）；新增非跨层节点时必须补一条边。
+FLOW_EDGES: list[tuple[str, str]] = [
+    ("L10", "L1"),
+    ("L1", "L2"),
+    ("L2", "L3"),
+    ("L2", "L4"),
+    ("L3", "L5"),
+    ("L4", "L5"),
+    ("L5", "L6"),
+    ("L5", "L7"),
+    ("L5", "L8"),
+    ("L6", "L8"),
+    ("L7", "L8"),
+    ("L1", "L9"),
+    ("L5", "L9"),
+    ("L8", "L9"),
+]
+
+LAYERS: list[dict[str, Any]] = [
+    {
+        "id": "L1",
+        "name": "入口、接口与账号",
+        "purpose": "统一登录、账号/档案真源、HTTP/WS 契约与三模式入口反代",
+        "module_patterns": [
+            "app/main.py",
+            "app/portal.py",
+            "app/api/*.py",
+            "app/application/auth_service.py",
+            "app/application/profile_service.py",
+            "app/domain/auth_context.py",
+            "app/domain/errors.py",
+            "app/domain/enums.py",
+            "app/domain/views.py",
+            "app/infrastructure/db/repositories/profile.py",
+        ],
+        "resources": ["app/static/index.html", "app/static/app.js"],
+        "entrypoints": [
+            "POST /api/v1/auth/register|login|demo",
+            "GET /api/v1/me",
+            "GET /api/v1/portal/modes",
+            "WS /api/v1/ws",
+        ],
+        "depends_on": ["L9"],
+        "signals": [
+            {
+                "id": "accounts",
+                "name": "账号数",
+                "source": "db:user.count",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "profiles",
+                "name": "档案数",
+                "source": "db:profile.count",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "mode_services",
+                "name": "可用模式服务",
+                "source": "runtime:mode_health",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 1},
+            },
+        ],
+        "tests": ["tests/test_auth.py", "tests/test_portal.py"],
+    },
+    {
+        "id": "L2",
+        "name": "大厅、房间与席位",
+        "purpose": "匹配、建房、加入、角色库/房间快照、席位与房间状态机",
+        "module_patterns": [
+            "app/application/lobby_service.py",
+            "app/application/room_service.py",
+            "app/application/character_service.py",
+            "app/application/map_service.py",
+            "app/domain/room_state.py",
+            "app/infrastructure/db/repositories/lobby.py",
+        ],
+        "resources": [],
+        "entrypoints": [
+            "POST /api/v1/rooms",
+            "POST /api/v1/rooms/{id}/join",
+            "GET /api/v1/lobby/rooms",
+        ],
+        "depends_on": ["L1", "L3", "L9"],
+        "signals": [
+            {
+                "id": "rooms_total",
+                "name": "房间总数",
+                "source": "db:room.count",
+                "unit": "间",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "rooms_playing",
+                "name": "进行中房间",
+                "source": "db:room.status:playing",
+                "unit": "间",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "members_total",
+                "name": "席位成员",
+                "source": "db:room_member.count",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 0},
+            },
+        ],
+        "tests": [
+            "tests/test_lobby.py",
+            "tests/test_match.py",
+            "tests/test_room_limit.py",
+            "tests/test_rooms_api.py",
+            "tests/test_multiplayer.py",
+        ],
+    },
+    {
+        "id": "L3",
+        "name": "规则、检定与角色卡",
+        "purpose": "CoC / DnD / 自定义规则引擎、骰子、检定四态、技能与角色面板",
+        "module_patterns": [
+            "app/rulesets/*.py",
+            "app/rulesets/*/*.py",
+            "app/domain/rulesets/*.py",
+            "app/domain/coc_skills.py",
+            "app/domain/character_labels.py",
+            "app/application/check_service.py",
+            "app/application/ruleset_registry.py",
+            "app/tools/dice.py",
+        ],
+        "resources": ["app/content/packs/*/manifest.json"],
+        "entrypoints": ["工具 check / roll_dice / effect", "GET /api/v1/rulesets"],
+        "depends_on": ["L2", "L9"],
+        "signals": [
+            {
+                "id": "checks_total",
+                "name": "检定次数",
+                "source": "event:check.resolved",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "ruleset_count",
+                "name": "规则集种类",
+                "source": "db:room.ruleset_count",
+                "unit": "种",
+                "expect": {"op": ">=", "value": 0},
+            },
+        ],
+        "tests": [
+            "tests/test_check_service.py",
+            "tests/test_dice.py",
+            "tests/test_coc_skills.py",
+            "tests/test_ruleset_registry.py",
+            "tests/test_ruleset_v1.py",
+        ],
+    },
+    {
+        "id": "L4",
+        "name": "故事准备与内容包",
+        "purpose": "故事 draft/final、标签目录、内容包与模块加载、关键节点实例化",
+        "module_patterns": [
+            "app/application/story_generator_service.py",
+            "app/application/story_prep_service.py",
+            "app/application/story_service.py",
+            "app/application/catalog_service.py",
+            "app/domain/content.py",
+            "app/domain/tags.py",
+            "app/infrastructure/content/loader.py",
+            "app/infrastructure/db/repositories/catalog.py",
+        ],
+        "resources": ["app/content/packs", "app/content/*.json"],
+        "entrypoints": [
+            "POST /api/v1/story/draft",
+            "POST /api/v1/rooms/{id}/story/finalize",
+            "GET /api/v1/catalog",
+        ],
+        "depends_on": ["L2", "L9"],
+        "signals": [
+            {
+                "id": "content_packs",
+                "name": "内容包",
+                "source": "static:content_packs",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 3},
+            },
+            {
+                "id": "story_finalized",
+                "name": "正式故事数",
+                "source": "event:story.finalized",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 0},
+            },
+        ],
+        "tests": [
+            "tests/test_content_packs.py",
+            "tests/test_tag_generation.py",
+            "tests/test_story_instance.py",
+        ],
+    },
+    {
+        "id": "L5",
+        "name": "对局编排、Agent 与工具",
+        "purpose": "start/act 主循环、上下文与记忆、LLM 规划/叙事、工具网关、暗线任务",
+        "module_patterns": [
+            "app/application/game_service.py",
+            "app/application/context_service.py",
+            "app/application/memory_service.py",
+            "app/application/narration_guard.py",
+            "app/application/mode_agent.py",
+            "app/application/mode_config.py",
+            "app/application/retrieval_service.py",
+            "app/application/secret_thread_service.py",
+            "app/application/agent_job_service.py",
+            "app/application/character_agent_service.py",
+            "app/tools/registry.py",
+            "app/infrastructure/llm/*.py",
+        ],
+        "resources": [],
+        "entrypoints": [
+            "POST /api/v1/rooms/{id}/start",
+            "POST /api/v1/rooms/{id}/actions",
+            "工具网关 / agent_job worker",
+        ],
+        "depends_on": ["L3", "L4", "L9"],
+        "signals": [
+            {
+                "id": "actions_total",
+                "name": "玩家行动",
+                "source": "db:interaction_event.action.count",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "llm_fallbacks",
+                "name": "LLM 降级",
+                "source": "event:llm.fallback",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "tool_failures",
+                "name": "工具失败",
+                "source": "event:agent.tool_call.failed",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+        ],
+        "tests": [
+            "tests/test_e2e_full_flow.py",
+            "tests/test_context.py",
+            "tests/test_tool_registry.py",
+            "tests/test_secret_threads.py",
+            "tests/test_agent_jobs.py",
+        ],
+        "gaps": [
+            "GameService 仍同时承担编排、引导触发、结算与快照写入，"
+            "后续可按 L5/L6/L7 边界继续拆分。",
+        ],
+    },
+    {
+        "id": "L6",
+        "name": "节点路由与结局",
+        "purpose": "关键节点、条件/关键词/四态分支、线索与 flags、结局选择与语义可达性",
+        "module_patterns": [
+            "app/domain/story_graph.py",
+            "app/application/reachability_service.py",
+        ],
+        "resources": [],
+        "entrypoints": ["工具 resolve_node", "GET /rooms/{id}/snapshots 中的图检查"],
+        "depends_on": ["L5"],
+        "signals": [
+            {
+                "id": "nodes_resolved",
+                "name": "节点结算",
+                "source": "event:node.resolved",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "endings_reached",
+                "name": "结局到达",
+                "source": "event:ending.reached",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "blocked_ending_ratio",
+                "name": "结局阻塞比例",
+                "source": "snapshot:blocked_ending_ratio",
+                "unit": "%",
+                "expect": {"op": "<=", "value": 0.5},
+            },
+        ],
+        "tests": [
+            "tests/test_story_graph.py",
+            "tests/test_secondary_nodes.py",
+            "tests/test_version_lock.py",
+        ],
+        "gaps": [
+            "结局阻塞比例只统计带 semantic_* 字段的新快照；旧房间会显示 n/a。",
+        ],
+    },
+    {
+        "id": "L7",
+        "name": "意图、引导与重规划",
+        "purpose": "规则意图分类、五级引导、卡关耗尽信号、条件阻塞后的恢复边",
+        "module_patterns": [
+            "app/application/intent_classifier.py",
+            "app/application/guide_policy.py",
+            "app/application/replan_service.py",
+        ],
+        "resources": [],
+        "entrypoints": [
+            "TurnSnapshot.intent_label / guide_*",
+            "事件 hint.offered / guide.exhausted / replan.applied",
+        ],
+        "depends_on": ["L5", "L6"],
+        "signals": [
+            {
+                "id": "hints_offered",
+                "name": "提示发放",
+                "source": "event:hint.offered",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "guide_exhausted",
+                "name": "引导耗尽",
+                "source": "event:guide.exhausted",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "replans_applied",
+                "name": "重规划执行",
+                "source": "event:replan.applied",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "intent_other_ratio",
+                "name": "未分类意图比例",
+                "source": "snapshot:intent_other_ratio",
+                "unit": "%",
+                "expect": {"op": "<=", "value": 0.4},
+            },
+        ],
+        "tests": [
+            "tests/test_intent_and_guide.py",
+            "tests/test_repeat_and_hints.py",
+            "tests/test_replan_and_reachability.py",
+        ],
+        "gaps": [
+            "意图仍是规则分类，复合行动只取最显著一类；重规划只在提示耗尽后触发。",
+        ],
+    },
+    {
+        "id": "L8",
+        "name": "观测、诊断与评测",
+        "purpose": "事件回放、交互埋点、反馈、回合快照、只读诊断、E2E 与风格量化",
+        "module_patterns": [
+            "app/application/analytics_service.py",
+            "app/application/debug_snapshot.py",
+            "app/application/diagnosis_service.py",
+            "app/application/eval_service.py",
+            "app/application/style_metrics.py",
+        ],
+        "resources": [],
+        "entrypoints": [
+            "GET /api/v1/rooms/{id}/analytics",
+            "GET /api/v1/rooms/{id}/snapshots",
+            "GET /api/v1/rooms/{id}/diagnosis",
+            "GET /api/v1/rooms/{id}/agent-trace",
+        ],
+        "depends_on": ["L5", "L6", "L7", "L9"],
+        "signals": [
+            {
+                "id": "snapshots",
+                "name": "回合快照",
+                "source": "db:turn_snapshot.count",
+                "unit": "条",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "interactions",
+                "name": "交互埋点",
+                "source": "db:interaction_event.count",
+                "unit": "条",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "feedback",
+                "name": "反馈评分",
+                "source": "db:feedback.count",
+                "unit": "条",
+                "expect": {"op": ">=", "value": 0},
+            },
+        ],
+        "tests": [
+            "tests/test_analytics.py",
+            "tests/test_debug_snapshot.py",
+            "tests/test_diagnosis.py",
+            "tests/test_eval_harness.py",
+            "tests/test_gm_mode.py",
+        ],
+        "gaps": [
+            "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。",
+        ],
+    },
+    {
+        "id": "L9",
+        "name": "持久化、迁移与运行时",
+        "purpose": "SQLAlchemy 模型/仓储/事务、Alembic 迁移、配置与本地一键启动",
+        "module_patterns": [
+            "app/config.py",
+            "app/infrastructure/db/*.py",
+            "app/infrastructure/db/repositories/*.py",
+            "app/infrastructure/__init__.py",
+        ],
+        "resources": ["migrations/versions", "scripts/dev_up.py", "scripts/run_*.py"],
+        "entrypoints": ["db_session()", "alembic upgrade head", "scripts/dev_up.py"],
+        "depends_on": [],
+        "signals": [
+            {
+                "id": "tables",
+                "name": "数据表",
+                "source": "static:tables",
+                "unit": "张",
+                "expect": {"op": ">=", "value": 10},
+            },
+            {
+                "id": "migrations",
+                "name": "迁移版本",
+                "source": "static:migrations",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 1},
+            },
+            {
+                "id": "db_size_mb",
+                "name": "数据库体积",
+                "source": "static:db_size_mb",
+                "unit": "MB",
+                "expect": {"op": ">=", "value": 0},
+            },
+        ],
+        "tests": ["tests/test_migrations.py", "tests/test_api_contracts.py"],
+        "gaps": [
+            "当前本地默认 SQLite 单写者；多人真实模型长跑前需切 MySQL 或限制单房间。",
+        ],
+    },
+    {
+        "id": "L10",
+        "name": "客户端呈现与交互",
+        "purpose": "大厅/房间/角色/地图/骰子/笔记本的前端界面与客户侧计时",
+        "module_patterns": [],
+        "resources": ["app/static", "app/static/images"],
+        "entrypoints": ["浏览器 http://127.0.0.1:8900", "WS 房间事件流"],
+        "depends_on": ["L1"],
+        "signals": [
+            {
+                "id": "static_files",
+                "name": "前端资源",
+                "source": "static:static_files",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 1},
+            },
+            {
+                "id": "client_events",
+                "name": "客户端决策耗时上报",
+                "source": "db:interaction_event.client_ms.count",
+                "unit": "条",
+                "expect": {"op": ">=", "value": 0},
+            },
+        ],
+        "tests": [],
+        "verification": "浏览器手工验收；后续补 Playwright 截图与交互回归。",
+        "gaps": [
+            "前端只有资源存在性与客户端耗时上报，缺自动化 UI 回归。",
+        ],
+    },
+    {
+        "id": "L11",
+        "name": "质量、治理与可检测性",
+        "purpose": "层注册表、模块覆盖、简图同步、量化状态页、pytest 与 E2E 验收",
+        "module_patterns": ["app/application/platform_layers.py"],
+        "resources": [
+            "docs/architecture",
+            "scripts/layers.py",
+            "tests/test_layers.py",
+        ],
+        "entrypoints": [
+            "python scripts/layers.py check",
+            "python scripts/layers.py find <关键词>",
+            "python scripts/layers.py status --write",
+            "pytest tests/test_layers.py",
+        ],
+        "depends_on": [],
+        "cross_cutting": True,
+        "signals": [
+            {
+                "id": "app_modules",
+                "name": "应用模块",
+                "source": "static:app_modules",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 1},
+            },
+            {
+                "id": "mapped_module_ratio",
+                "name": "模块归属率",
+                "source": "static:mapped_ratio",
+                "unit": "%",
+                "expect": {"op": ">=", "value": 0.999},
+            },
+            {
+                "id": "layers_with_signals",
+                "name": "有信号的层",
+                "source": "static:layers_with_signals",
+                "unit": "层",
+                "expect": {"op": ">=", "value": 1},
+            },
+            {
+                "id": "tests_total",
+                "name": "测试文件",
+                "source": "static:test_files",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 1},
+            },
+            {
+                "id": "tests_passed",
+                "name": "最近测试通过数",
+                "source": "pytest:passed",
+                "unit": "个",
+                "expect": {"op": ">=", "value": 1},
+            },
+        ],
+        "tests": ["tests/test_layers.py"],
+    },
+]
+
+
+def layer_by_id(layer_id: str) -> dict[str, Any] | None:
+    return next((layer for layer in LAYERS if layer["id"] == layer_id), None)
+
+
+def iter_app_modules(root: Path | None = None) -> list[str]:
+    base = (root or ROOT) / "app"
+    return sorted(
+        str(path.relative_to(root or ROOT))
+        for path in base.rglob("*.py")
+        if path.name != "__init__.py"
+    )
+
+
+def layers_for_path(path: str) -> list[str]:
+    matches: list[str] = []
+    for layer in LAYERS:
+        if any(fnmatch.fnmatch(path, pattern) for pattern in layer["module_patterns"]):
+            matches.append(layer["id"])
+    return matches
+
+
+def _test_files(pattern: str, root: Path) -> list[Path]:
+    return sorted(root.glob(pattern))
+
+
+def validate_registry(root: Path | None = None) -> list[str]:
+    """返回注册表问题；空列表表示通过。"""
+    root = root or ROOT
+    issues: list[str] = []
+
+    ids = [layer["id"] for layer in LAYERS]
+    if len(ids) != len(set(ids)):
+        issues.append("层 id 重复")
+
+    signal_ids: list[str] = []
+    for layer in LAYERS:
+        layer_id = layer["id"]
+        for key in ("name", "purpose"):
+            if not str(layer.get(key) or "").strip():
+                issues.append(f"{layer_id} 缺少 {key}")
+        if (
+            not layer.get("module_patterns")
+            and not layer.get("resources")
+            and not layer.get("cross_cutting")
+        ):
+            issues.append(f"{layer_id} 没有任何 module_patterns/resources")
+        if not layer.get("signals"):
+            issues.append(f"{layer_id} 没有可量化信号")
+        for signal in layer.get("signals") or []:
+            signal_id = str(signal.get("id") or "")
+            if not signal_id:
+                issues.append(f"{layer_id} 存在无 id 的信号")
+            elif signal_id in signal_ids:
+                issues.append(f"信号 id 重复：{signal_id}")
+            else:
+                signal_ids.append(signal_id)
+            for key in ("name", "source"):
+                if not str(signal.get(key) or "").strip():
+                    issues.append(f"{layer_id}/{signal_id} 缺少 {key}")
+        if not layer.get("tests") and not layer.get("verification"):
+            issues.append(f"{layer_id} 既没有测试也没有验收说明")
+        for pattern in layer.get("tests") or []:
+            if not _test_files(pattern, root):
+                issues.append(f"{layer_id} 测试路径不存在：{pattern}")
+        for dependency in layer.get("depends_on") or []:
+            if dependency not in ids:
+                issues.append(f"{layer_id} 依赖了不存在的层 {dependency}")
+
+    covered: set[str] = set()
+    for path in iter_app_modules(root):
+        matches = layers_for_path(path)
+        if not matches:
+            issues.append(f"模块未归属任何层：{path}")
+        covered.update(matches)
+
+    edge_nodes = {node for edge in FLOW_EDGES for node in edge}
+    for layer in LAYERS:
+        if not layer.get("cross_cutting") and layer["id"] not in edge_nodes:
+            issues.append(f"{layer['id']} 没有出现在 FLOW_EDGES 主链路中")
+
+    doc_path = root / "docs" / "architecture" / "PLATFORM_LAYERS.md"
+    if not doc_path.exists():
+        issues.append("缺少 docs/architecture/PLATFORM_LAYERS.md，请运行 render")
+    else:
+        expected = render_markdown()
+        if doc_path.read_text(encoding="utf-8") != expected:
+            issues.append("简图未同步，请运行 python scripts/layers.py render")
+
+    return issues
+
+
+def find_layers(keyword: str) -> list[dict[str, Any]]:
+    """按关键词检索层；输出命中字段，供“先检索再并入/新建”使用。"""
+    needle = (keyword or "").strip().lower()
+    if not needle:
+        return []
+    results: list[dict[str, Any]] = []
+    for layer in LAYERS:
+        score = 0
+        matched: list[str] = []
+        if needle in layer["id"].lower() or needle in layer["name"].lower():
+            score += 5
+            matched.append("name")
+        if needle in str(layer.get("purpose") or "").lower():
+            score += 3
+            matched.append("purpose")
+        for signal in layer.get("signals") or []:
+            haystack = f"{signal.get('id')} {signal.get('name')} {signal.get('source')}"
+            if needle in haystack.lower():
+                score += 2
+                matched.append(f"signal:{signal.get('id')}")
+        for pattern in layer.get("module_patterns") or []:
+            if needle in pattern.lower():
+                score += 2
+                matched.append(f"module:{pattern}")
+        for entry in layer.get("entrypoints") or []:
+            if needle in entry.lower():
+                score += 1
+                matched.append("entrypoint")
+        if score:
+            results.append(
+                {
+                    "layer": layer["id"],
+                    "name": layer["name"],
+                    "score": score,
+                    "matched": sorted(set(matched)),
+                }
+            )
+    return sorted(results, key=lambda item: (-item["score"], item["layer"]))
+
+
+def registry_payload() -> dict[str, Any]:
+    return {
+        "version": LAYER_VERSION,
+        "maintenance": {
+            "find": "python scripts/layers.py find <关键词>",
+            "render": "python scripts/layers.py render",
+            "check": "python scripts/layers.py check",
+            "status": "python scripts/layers.py status --write",
+            "rules": [
+                "新功能先检索现有层；有则并入，没有才新建层。",
+                "每层必须有可量化信号与测试/验收说明。",
+                "每次修改后重新渲染简图；pytest 会校验同步。",
+            ],
+        },
+        "layers": LAYERS,
+        "flow_edges": FLOW_EDGES,
+    }
+
+
+def _mermaid() -> str:
+    lines = ["flowchart TD"]
+    for layer in LAYERS:
+        shape = (
+            f'{layer["id"]}(["{layer["id"]} {layer["name"]}<br/>跨层治理"])'
+            if layer.get("cross_cutting")
+            else f'{layer["id"]}["{layer["id"]} {layer["name"]}"]'
+        )
+        lines.append(f"  {shape}")
+    for source, target in FLOW_EDGES:
+        lines.append(f"  {source} --> {target}")
+    lines.append("  L11 -.校验/度量.-> L1")
+    lines.append("  L11 -.校验/度量.-> L5")
+    lines.append("  L11 -.校验/度量.-> L8")
+    return "\n".join(lines)
+
+
+def _cell(value: Any) -> str:
+    """Markdown 表格单元格转义，避免接口里的 | 把列拆坏。"""
+    return str(value).replace("|", "\\|")
+
+
+def _signals_table(layer: dict[str, Any]) -> str:
+    rows = []
+    for signal in layer.get("signals") or []:
+        expect = signal.get("expect") or {}
+        target = (
+            f'{expect.get("op", "")} {expect.get("value", "")}'.strip()
+            if expect
+            else "观察"
+        )
+        rows.append(
+            f"| `{_cell(signal['id'])}` | {_cell(signal['name'])} | "
+            f"`{_cell(signal['source'])}` | {_cell(target)} |"
+        )
+    return "\n".join(rows) or "| - | - | - | - |"
+
+
+def render_markdown() -> str:
+    lines = [
+        "# trpg-agent 全平台层次简图",
+        "",
+        "> 本文件由 `python scripts/layers.py render` 从",
+        "> `app/application/platform_layers.py` 生成，请勿手改。",
+        "",
+        "## 维护规则",
+        "",
+        "1. 新功能先 `python scripts/layers.py find <关键词>` 检索现有层。",
+        "2. 有对应层就并入；没有才在依赖位置新建层，并补信号、测试/验收说明。",
+        "3. 每次修改后执行 `render`；`pytest` 会校验模块归属与简图同步。",
+        "4. 可量化状态由 `status --write` 生成到 `LAYERS_STATUS.md`。",
+        "",
+        "## 全链路简图",
+        "",
+        "```mermaid",
+        _mermaid(),
+        "```",
+        "",
+        "端到端主链路：**L10 客户端 → L1 入口 → L2 大厅 → L3 规则 / L4 故事 → "
+        "L5 编排 → L6 节点 / L7 引导 → L8 观测 → L9 持久化**；"
+        "L11 跨层校验与度量。",
+        "",
+        "## 层职责",
+        "",
+        "| 层 | 名称 | 职责 | 关键模块/资源 | 入口 | 依赖 |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for layer in LAYERS:
+        modules = layer.get("module_patterns") or layer.get("resources") or []
+        module_text = "<br/>".join(f"`{item}`" for item in modules[:6]) or "-"
+        entries = "<br/>".join(layer.get("entrypoints") or []) or "-"
+        deps = ", ".join(layer.get("depends_on") or []) or "-"
+        lines.append(
+            f"| {layer['id']} | {_cell(layer['name'])} | {_cell(layer['purpose'])} | "
+            f"{_cell(module_text)} | {_cell(entries)} | {_cell(deps)} |"
+        )
+    lines.extend(["", "## 每层可量化信号", ""])
+    for layer in LAYERS:
+        lines.extend(
+            [
+                f"### {layer['id']} {layer['name']}",
+                "",
+                "| 信号 | 名称 | 来源 | 目标 |",
+                "| --- | --- | --- | --- |",
+                _signals_table(layer),
+                "",
+            ]
+        )
+    lines.extend(["## 已知缺口（自检）", ""])
+    gap_rows = [
+        f"| {layer['id']} | {_cell(gap)} |"
+        for layer in LAYERS
+        for gap in layer.get("gaps") or []
+    ]
+    if gap_rows:
+        lines.extend(["| 层 | 缺口 |", "| --- | --- |", *gap_rows, ""])
+    else:
+        lines.extend(["- 暂无登记缺口。", ""])
+    lines.extend(
+        [
+            "## 现状自检",
+            "",
+            "- 模块归属、层完整性、简图同步由 `python scripts/layers.py check` 校验。",
+            "- 最近一次运行结果见 `docs/architecture/LAYERS_STATUS.md`。",
+            "- 任一 app 模块未归属、任一层缺信号、简图未重渲染，`pytest` 都会失败。",
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def export_json() -> str:
+    return json.dumps(registry_payload(), ensure_ascii=False, indent=2) + "\n"

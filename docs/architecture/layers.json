@@ -1,0 +1,759 @@
+{
+  "version": 1,
+  "maintenance": {
+    "find": "python scripts/layers.py find <关键词>",
+    "render": "python scripts/layers.py render",
+    "check": "python scripts/layers.py check",
+    "status": "python scripts/layers.py status --write",
+    "rules": [
+      "新功能先检索现有层；有则并入，没有才新建层。",
+      "每层必须有可量化信号与测试/验收说明。",
+      "每次修改后重新渲染简图；pytest 会校验同步。"
+    ]
+  },
+  "layers": [
+    {
+      "id": "L1",
+      "name": "入口、接口与账号",
+      "purpose": "统一登录、账号/档案真源、HTTP/WS 契约与三模式入口反代",
+      "module_patterns": [
+        "app/main.py",
+        "app/portal.py",
+        "app/api/*.py",
+        "app/application/auth_service.py",
+        "app/application/profile_service.py",
+        "app/domain/auth_context.py",
+        "app/domain/errors.py",
+        "app/domain/enums.py",
+        "app/domain/views.py",
+        "app/infrastructure/db/repositories/profile.py"
+      ],
+      "resources": [
+        "app/static/index.html",
+        "app/static/app.js"
+      ],
+      "entrypoints": [
+        "POST /api/v1/auth/register|login|demo",
+        "GET /api/v1/me",
+        "GET /api/v1/portal/modes",
+        "WS /api/v1/ws"
+      ],
+      "depends_on": [
+        "L9"
+      ],
+      "signals": [
+        {
+          "id": "accounts",
+          "name": "账号数",
+          "source": "db:user.count",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "profiles",
+          "name": "档案数",
+          "source": "db:profile.count",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "mode_services",
+          "name": "可用模式服务",
+          "source": "runtime:mode_health",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_auth.py",
+        "tests/test_portal.py"
+      ]
+    },
+    {
+      "id": "L2",
+      "name": "大厅、房间与席位",
+      "purpose": "匹配、建房、加入、角色库/房间快照、席位与房间状态机",
+      "module_patterns": [
+        "app/application/lobby_service.py",
+        "app/application/room_service.py",
+        "app/application/character_service.py",
+        "app/application/map_service.py",
+        "app/domain/room_state.py",
+        "app/infrastructure/db/repositories/lobby.py"
+      ],
+      "resources": [],
+      "entrypoints": [
+        "POST /api/v1/rooms",
+        "POST /api/v1/rooms/{id}/join",
+        "GET /api/v1/lobby/rooms"
+      ],
+      "depends_on": [
+        "L1",
+        "L3",
+        "L9"
+      ],
+      "signals": [
+        {
+          "id": "rooms_total",
+          "name": "房间总数",
+          "source": "db:room.count",
+          "unit": "间",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "rooms_playing",
+          "name": "进行中房间",
+          "source": "db:room.status:playing",
+          "unit": "间",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "members_total",
+          "name": "席位成员",
+          "source": "db:room_member.count",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_lobby.py",
+        "tests/test_match.py",
+        "tests/test_room_limit.py",
+        "tests/test_rooms_api.py",
+        "tests/test_multiplayer.py"
+      ]
+    },
+    {
+      "id": "L3",
+      "name": "规则、检定与角色卡",
+      "purpose": "CoC / DnD / 自定义规则引擎、骰子、检定四态、技能与角色面板",
+      "module_patterns": [
+        "app/rulesets/*.py",
+        "app/rulesets/*/*.py",
+        "app/domain/rulesets/*.py",
+        "app/domain/coc_skills.py",
+        "app/domain/character_labels.py",
+        "app/application/check_service.py",
+        "app/application/ruleset_registry.py",
+        "app/tools/dice.py"
+      ],
+      "resources": [
+        "app/content/packs/*/manifest.json"
+      ],
+      "entrypoints": [
+        "工具 check / roll_dice / effect",
+        "GET /api/v1/rulesets"
+      ],
+      "depends_on": [
+        "L2",
+        "L9"
+      ],
+      "signals": [
+        {
+          "id": "checks_total",
+          "name": "检定次数",
+          "source": "event:check.resolved",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "ruleset_count",
+          "name": "规则集种类",
+          "source": "db:room.ruleset_count",
+          "unit": "种",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_check_service.py",
+        "tests/test_dice.py",
+        "tests/test_coc_skills.py",
+        "tests/test_ruleset_registry.py",
+        "tests/test_ruleset_v1.py"
+      ]
+    },
+    {
+      "id": "L4",
+      "name": "故事准备与内容包",
+      "purpose": "故事 draft/final、标签目录、内容包与模块加载、关键节点实例化",
+      "module_patterns": [
+        "app/application/story_generator_service.py",
+        "app/application/story_prep_service.py",
+        "app/application/story_service.py",
+        "app/application/catalog_service.py",
+        "app/domain/content.py",
+        "app/domain/tags.py",
+        "app/infrastructure/content/loader.py",
+        "app/infrastructure/db/repositories/catalog.py"
+      ],
+      "resources": [
+        "app/content/packs",
+        "app/content/*.json"
+      ],
+      "entrypoints": [
+        "POST /api/v1/story/draft",
+        "POST /api/v1/rooms/{id}/story/finalize",
+        "GET /api/v1/catalog"
+      ],
+      "depends_on": [
+        "L2",
+        "L9"
+      ],
+      "signals": [
+        {
+          "id": "content_packs",
+          "name": "内容包",
+          "source": "static:content_packs",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 3
+          }
+        },
+        {
+          "id": "story_finalized",
+          "name": "正式故事数",
+          "source": "event:story.finalized",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_content_packs.py",
+        "tests/test_tag_generation.py",
+        "tests/test_story_instance.py"
+      ]
+    },
+    {
+      "id": "L5",
+      "name": "对局编排、Agent 与工具",
+      "purpose": "start/act 主循环、上下文与记忆、LLM 规划/叙事、工具网关、暗线任务",
+      "module_patterns": [
+        "app/application/game_service.py",
+        "app/application/context_service.py",
+        "app/application/memory_service.py",
+        "app/application/narration_guard.py",
+        "app/application/mode_agent.py",
+        "app/application/mode_config.py",
+        "app/application/retrieval_service.py",
+        "app/application/secret_thread_service.py",
+        "app/application/agent_job_service.py",
+        "app/application/character_agent_service.py",
+        "app/tools/registry.py",
+        "app/infrastructure/llm/*.py"
+      ],
+      "resources": [],
+      "entrypoints": [
+        "POST /api/v1/rooms/{id}/start",
+        "POST /api/v1/rooms/{id}/actions",
+        "工具网关 / agent_job worker"
+      ],
+      "depends_on": [
+        "L3",
+        "L4",
+        "L9"
+      ],
+      "signals": [
+        {
+          "id": "actions_total",
+          "name": "玩家行动",
+          "source": "db:interaction_event.action.count",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "llm_fallbacks",
+          "name": "LLM 降级",
+          "source": "event:llm.fallback",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "tool_failures",
+          "name": "工具失败",
+          "source": "event:agent.tool_call.failed",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_e2e_full_flow.py",
+        "tests/test_context.py",
+        "tests/test_tool_registry.py",
+        "tests/test_secret_threads.py",
+        "tests/test_agent_jobs.py"
+      ],
+      "gaps": [
+        "GameService 仍同时承担编排、引导触发、结算与快照写入，后续可按 L5/L6/L7 边界继续拆分。"
+      ]
+    },
+    {
+      "id": "L6",
+      "name": "节点路由与结局",
+      "purpose": "关键节点、条件/关键词/四态分支、线索与 flags、结局选择与语义可达性",
+      "module_patterns": [
+        "app/domain/story_graph.py",
+        "app/application/reachability_service.py"
+      ],
+      "resources": [],
+      "entrypoints": [
+        "工具 resolve_node",
+        "GET /rooms/{id}/snapshots 中的图检查"
+      ],
+      "depends_on": [
+        "L5"
+      ],
+      "signals": [
+        {
+          "id": "nodes_resolved",
+          "name": "节点结算",
+          "source": "event:node.resolved",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "endings_reached",
+          "name": "结局到达",
+          "source": "event:ending.reached",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "blocked_ending_ratio",
+          "name": "结局阻塞比例",
+          "source": "snapshot:blocked_ending_ratio",
+          "unit": "%",
+          "expect": {
+            "op": "<=",
+            "value": 0.5
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_story_graph.py",
+        "tests/test_secondary_nodes.py",
+        "tests/test_version_lock.py"
+      ],
+      "gaps": [
+        "结局阻塞比例只统计带 semantic_* 字段的新快照；旧房间会显示 n/a。"
+      ]
+    },
+    {
+      "id": "L7",
+      "name": "意图、引导与重规划",
+      "purpose": "规则意图分类、五级引导、卡关耗尽信号、条件阻塞后的恢复边",
+      "module_patterns": [
+        "app/application/intent_classifier.py",
+        "app/application/guide_policy.py",
+        "app/application/replan_service.py"
+      ],
+      "resources": [],
+      "entrypoints": [
+        "TurnSnapshot.intent_label / guide_*",
+        "事件 hint.offered / guide.exhausted / replan.applied"
+      ],
+      "depends_on": [
+        "L5",
+        "L6"
+      ],
+      "signals": [
+        {
+          "id": "hints_offered",
+          "name": "提示发放",
+          "source": "event:hint.offered",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "guide_exhausted",
+          "name": "引导耗尽",
+          "source": "event:guide.exhausted",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "replans_applied",
+          "name": "重规划执行",
+          "source": "event:replan.applied",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "intent_other_ratio",
+          "name": "未分类意图比例",
+          "source": "snapshot:intent_other_ratio",
+          "unit": "%",
+          "expect": {
+            "op": "<=",
+            "value": 0.4
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_intent_and_guide.py",
+        "tests/test_repeat_and_hints.py",
+        "tests/test_replan_and_reachability.py"
+      ],
+      "gaps": [
+        "意图仍是规则分类，复合行动只取最显著一类；重规划只在提示耗尽后触发。"
+      ]
+    },
+    {
+      "id": "L8",
+      "name": "观测、诊断与评测",
+      "purpose": "事件回放、交互埋点、反馈、回合快照、只读诊断、E2E 与风格量化",
+      "module_patterns": [
+        "app/application/analytics_service.py",
+        "app/application/debug_snapshot.py",
+        "app/application/diagnosis_service.py",
+        "app/application/eval_service.py",
+        "app/application/style_metrics.py"
+      ],
+      "resources": [],
+      "entrypoints": [
+        "GET /api/v1/rooms/{id}/analytics",
+        "GET /api/v1/rooms/{id}/snapshots",
+        "GET /api/v1/rooms/{id}/diagnosis",
+        "GET /api/v1/rooms/{id}/agent-trace"
+      ],
+      "depends_on": [
+        "L5",
+        "L6",
+        "L7",
+        "L9"
+      ],
+      "signals": [
+        {
+          "id": "snapshots",
+          "name": "回合快照",
+          "source": "db:turn_snapshot.count",
+          "unit": "条",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "interactions",
+          "name": "交互埋点",
+          "source": "db:interaction_event.count",
+          "unit": "条",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        },
+        {
+          "id": "feedback",
+          "name": "反馈评分",
+          "source": "db:feedback.count",
+          "unit": "条",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_analytics.py",
+        "tests/test_debug_snapshot.py",
+        "tests/test_diagnosis.py",
+        "tests/test_eval_harness.py",
+        "tests/test_gm_mode.py"
+      ],
+      "gaps": [
+        "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。"
+      ]
+    },
+    {
+      "id": "L9",
+      "name": "持久化、迁移与运行时",
+      "purpose": "SQLAlchemy 模型/仓储/事务、Alembic 迁移、配置与本地一键启动",
+      "module_patterns": [
+        "app/config.py",
+        "app/infrastructure/db/*.py",
+        "app/infrastructure/db/repositories/*.py",
+        "app/infrastructure/__init__.py"
+      ],
+      "resources": [
+        "migrations/versions",
+        "scripts/dev_up.py",
+        "scripts/run_*.py"
+      ],
+      "entrypoints": [
+        "db_session()",
+        "alembic upgrade head",
+        "scripts/dev_up.py"
+      ],
+      "depends_on": [],
+      "signals": [
+        {
+          "id": "tables",
+          "name": "数据表",
+          "source": "static:tables",
+          "unit": "张",
+          "expect": {
+            "op": ">=",
+            "value": 10
+          }
+        },
+        {
+          "id": "migrations",
+          "name": "迁移版本",
+          "source": "static:migrations",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        },
+        {
+          "id": "db_size_mb",
+          "name": "数据库体积",
+          "source": "static:db_size_mb",
+          "unit": "MB",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_migrations.py",
+        "tests/test_api_contracts.py"
+      ],
+      "gaps": [
+        "当前本地默认 SQLite 单写者；多人真实模型长跑前需切 MySQL 或限制单房间。"
+      ]
+    },
+    {
+      "id": "L10",
+      "name": "客户端呈现与交互",
+      "purpose": "大厅/房间/角色/地图/骰子/笔记本的前端界面与客户侧计时",
+      "module_patterns": [],
+      "resources": [
+        "app/static",
+        "app/static/images"
+      ],
+      "entrypoints": [
+        "浏览器 http://127.0.0.1:8900",
+        "WS 房间事件流"
+      ],
+      "depends_on": [
+        "L1"
+      ],
+      "signals": [
+        {
+          "id": "static_files",
+          "name": "前端资源",
+          "source": "static:static_files",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        },
+        {
+          "id": "client_events",
+          "name": "客户端决策耗时上报",
+          "source": "db:interaction_event.client_ms.count",
+          "unit": "条",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
+        }
+      ],
+      "tests": [],
+      "verification": "浏览器手工验收；后续补 Playwright 截图与交互回归。",
+      "gaps": [
+        "前端只有资源存在性与客户端耗时上报，缺自动化 UI 回归。"
+      ]
+    },
+    {
+      "id": "L11",
+      "name": "质量、治理与可检测性",
+      "purpose": "层注册表、模块覆盖、简图同步、量化状态页、pytest 与 E2E 验收",
+      "module_patterns": [
+        "app/application/platform_layers.py"
+      ],
+      "resources": [
+        "docs/architecture",
+        "scripts/layers.py",
+        "tests/test_layers.py"
+      ],
+      "entrypoints": [
+        "python scripts/layers.py check",
+        "python scripts/layers.py find <关键词>",
+        "python scripts/layers.py status --write",
+        "pytest tests/test_layers.py"
+      ],
+      "depends_on": [],
+      "cross_cutting": true,
+      "signals": [
+        {
+          "id": "app_modules",
+          "name": "应用模块",
+          "source": "static:app_modules",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        },
+        {
+          "id": "mapped_module_ratio",
+          "name": "模块归属率",
+          "source": "static:mapped_ratio",
+          "unit": "%",
+          "expect": {
+            "op": ">=",
+            "value": 0.999
+          }
+        },
+        {
+          "id": "layers_with_signals",
+          "name": "有信号的层",
+          "source": "static:layers_with_signals",
+          "unit": "层",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        },
+        {
+          "id": "tests_total",
+          "name": "测试文件",
+          "source": "static:test_files",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        },
+        {
+          "id": "tests_passed",
+          "name": "最近测试通过数",
+          "source": "pytest:passed",
+          "unit": "个",
+          "expect": {
+            "op": ">=",
+            "value": 1
+          }
+        }
+      ],
+      "tests": [
+        "tests/test_layers.py"
+      ]
+    }
+  ],
+  "flow_edges": [
+    [
+      "L10",
+      "L1"
+    ],
+    [
+      "L1",
+      "L2"
+    ],
+    [
+      "L2",
+      "L3"
+    ],
+    [
+      "L2",
+      "L4"
+    ],
+    [
+      "L3",
+      "L5"
+    ],
+    [
+      "L4",
+      "L5"
+    ],
+    [
+      "L5",
+      "L6"
+    ],
+    [
+      "L5",
+      "L7"
+    ],
+    [
+      "L5",
+      "L8"
+    ],
+    [
+      "L6",
+      "L8"
+    ],
+    [
+      "L7",
+      "L8"
+    ],
+    [
+      "L1",
+      "L9"
+    ],
+    [
+      "L5",
+      "L9"
+    ],
+    [
+      "L8",
+      "L9"
+    ]
+  ]
+}
