@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     llm_secret_max_tokens: int = 512
     llm_temperature: float = 0.7
     llm_timeout_seconds: float = 30.0
+    # 工具目录用紧凑签名代替完整 JSON Schema，降低 plan 阶段 prompt。
+    llm_compact_tool_catalog: bool = True
     # 0 表示每次检定使用系统随机源；正整数仅用于测试/回放。
     dice_seed: int = 0
     # 卡关提示：真实时间与交互轮次同时满足后才给一次独立提示。

@@ -342,10 +342,14 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
 - 真实模型样本（CoC 1 局 / 6 回合）：
   - P1 前：86,019 token（prompt 83,166 / completion 2,853）
   - P1 后：**59,906 token**（prompt 57,497 / completion 2,409），-30.4%
-  - 单次行动实际 prompt 均值 12,922 → 9,117。
+  - P2 后：**58,175 token**（prompt 55,442 / completion 2,733），累计 -32.4%
+  - 单次行动实际 prompt 均值 12,922 → 8,774。
 - P1 裁剪：用户消息不再重复 system 内容、start 去掉工具目录、
   最近 4 条全文 + 更早 80 字摘要、retrieval 与最近消息去重并收紧到
   `RETRIEVAL_TOP_K=4` / `RETRIEVAL_CONTEXT_BUDGET=700`。
+- P2 裁剪：工具目录改用紧凑签名（`name(arg:type?)`），
+  `system.tools` 1,108 → 645（-42%）；`LLM_COMPACT_TOOL_CATALOG=false`
+  可回退完整 JSON Schema。
 
 ### 交互埋点与量化报表（迁移 0012–0014）
 

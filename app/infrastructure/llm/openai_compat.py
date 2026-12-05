@@ -33,17 +33,69 @@ NPC 有 goal 与 attitude：叙事要体现他们的目的、立场和隐瞒，�
 当前规则、模组、角色和最近对话由用户消息提供。"""
 
 
+_TYPE_LABELS = {
+    "string": "str",
+    "integer": "int",
+    "number": "num",
+    "boolean": "bool",
+    "object": "obj",
+    "array": "array",
+}
+
+
+def _type_label(spec: dict[str, Any]) -> str:
+    if not isinstance(spec, dict):
+        return "any"
+    if "enum" in spec:
+        return "|".join(str(item) for item in spec.get("enum") or [])
+    if "const" in spec:
+        return str(spec["const"])
+    type_name = str(spec.get("type") or "any")
+    if type_name == "array":
+        return f"array<{_type_label(spec.get('items') or {})}>"
+    return _TYPE_LABELS.get(type_name, type_name)
+
+
+def _compact_parameters(schema: dict[str, Any]) -> str:
+    """把 JSON Schema 压成 ``name:type?`` 签名；完整校验仍在服务端。"""
+    if not isinstance(schema, dict):
+        return ""
+    properties = schema.get("properties") or {}
+    if not isinstance(properties, dict) or not properties:
+        return ""
+    required = set(schema.get("required") or [])
+    parts: list[str] = []
+    for name, spec in properties.items():
+        if not isinstance(spec, dict):
+            continue
+        optional = "" if name in required else "?"
+        parts.append(f"{name}{optional}:{_type_label(spec)}")
+    return ", ".join(parts)
+
+
 def _render_tool_catalog(context: dict[str, Any]) -> str:
     ruleset = context.get("ruleset") or {}
     tools = ruleset.get("tool_catalog") or []
     if not tools:
         return "当前规则没有可用工具。"
     lines = ["可用工具（只可调用以下工具）："]
+    compact = bool(settings.llm_compact_tool_catalog)
+    if compact:
+        lines.append("参数类型后的 ? 表示可选；服务端仍会做完整 JSON Schema 校验。")
     for tool in tools:
-        lines.append(
-            f"- {tool.get('name')}: {tool.get('description', '')} "
-            f"参数 schema: {json.dumps(tool.get('parameters', {}), ensure_ascii=False)}"
-        )
+        name = tool.get("name")
+        description = tool.get("description", "")
+        if not compact:
+            lines.append(
+                f"- {name}: {description} "
+                f"参数 schema: {json.dumps(tool.get('parameters', {}), ensure_ascii=False)}"
+            )
+            continue
+        signature = _compact_parameters(tool.get("parameters") or {})
+        if signature:
+            lines.append(f"- {name}({signature})：{description}")
+        else:
+            lines.append(f"- {name}：{description}")
     return "\n".join(lines)
 
 

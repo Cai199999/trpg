@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 from app.application.prompt_metrics import context_sections, merge_prompt_sections
@@ -7,6 +8,7 @@ from app.config import settings
 from app.domain.token_budget import estimate_tokens
 from app.infrastructure.llm.openai_compat import (
     _phase_max_tokens,
+    _render_tool_catalog,
     _user_context,
     build_system_prompt_with_sections,
 )
@@ -70,6 +72,41 @@ def test_system_prompt_sections_include_keeper_tools_and_phase() -> None:
     assert sections["keeper"] > 0
     assert sections["tools"] > 0
     assert sections["phase"] > 0
+
+
+def test_compact_tool_catalog_uses_signatures() -> None:
+    parameters = {
+        "type": "object",
+        "properties": {
+            "kind": {"enum": ["skill", "characteristic"]},
+            "skill": {"type": "string"},
+            "difficulty": {"enum": ["regular", "hard", "extreme"]},
+            "bonus_dice": {"type": "integer"},
+        },
+        "required": ["kind", "skill"],
+    }
+    text = _render_tool_catalog(
+        {
+            "ruleset": {
+                "tool_catalog": [
+                    {
+                        "name": "coc_check",
+                        "description": "CoC 检定",
+                        "parameters": parameters,
+                    }
+                ]
+            }
+        }
+    )
+    assert (
+        "- coc_check(kind:skill|characteristic, skill:str, "
+        "difficulty?:regular|hard|extreme, bonus_dice?:int)：CoC 检定"
+    ) in text
+    assert "参数 schema:" not in text
+    assert estimate_tokens(text) < estimate_tokens(
+        "- coc_check: CoC 检定 参数 schema: "
+        + json.dumps(parameters, ensure_ascii=False)
+    )
 
 
 def test_user_context_strips_prompt_duplicates() -> None:

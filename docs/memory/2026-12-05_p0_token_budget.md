@@ -148,11 +148,46 @@ Prompt 分段：
 
 质量：0 LLM 错误、0 fallback、0 泄露、0 工具失败、0 自动推进。
 
+## P2 工具目录紧凑化（同日续做）
+
+`system.tools` 是 plan 阶段的最大单段（1,108）。改为紧凑签名：
+
+```text
+- coc_check(kind:skill|characteristic, skill:str, difficulty?:regular|hard|extreme)
+```
+
+- 只保留参数名、类型、枚举、是否可选；服务端仍做完整 JSON Schema 校验；
+- `LLM_COMPACT_TOOL_CATALOG=true` 可回退到完整 JSON Schema；
+- 描述仍保留，用于工具选择。
+
+同场景真实模型复测（CoC 1 局 / 6 回合）：
+
+| 指标 | P1 后 | P2 后 | 变化 |
+| --- | --- | --- | --- |
+| 总 token | 59,906 | **58,175** | -2.9% |
+| Prompt | 57,497 | 55,442 | -3.6% |
+| 单次行动 prompt 均值 | 9,117 | **8,774** | -3.8% |
+| `system.tools` | 1,108 | **645** | -41.8% |
+| plan 估算 | 4,780 | 4,363 | -8.7% |
+
+质量：100% 完局，0 fallback、0 泄露、0 工具失败、0 自动推进。
+耗时 23.7 s（上一局 20.5 s），单局波动不足以判断优劣。
+
+当前剩余最大头：
+
+- plan：messages 683、tools 645、base 594、world 541、other 299、keeper 279；
+- narrate：messages 684、base 594、world 556、other 325、keeper 279、character 245；
+- start：base 594、world 527、other 285、keeper 279、character 245、scene 161。
+
+下一步可做但收益递减：从 user JSON 去掉 `context_meta`（约 100–150）、
+`world.opening` 只在开局注入、按意图裁剪工具描述；不建议再动
+`system.base` 与守秘人契约，它们承担行为约束。
+
 ## 可检测性
 
 - L8 新增信号 `Prompt 分段预算样本`：`snapshot:prompt_sections_samples`；
 - 状态：36 通过、0 警告、3 项 n/a（缺失败/NPC/意图样本）；
-- 全量：**251 passed**；11 层 / 79 模块 / 39 项信号。
+- 全量：**252 passed**；11 层 / 79 模块 / 39 项信号。
 
 ## 边界
 
