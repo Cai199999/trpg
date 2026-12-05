@@ -22,11 +22,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.schemas import AuthLoginRequest, AuthRegisterRequest
-from app.application.auth_service import AuthService, verify_token
+from app.application.auth_service import AuthService, issue_token, verify_token
 from app.config import settings
 from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
 from app.infrastructure.db.models import User, UserIdentity
+from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session, init_db
 
 MODES = ("coc", "dnd", "custom")
@@ -276,6 +277,7 @@ def create_portal_app(
         public_auth = {
             "/api/v1/auth/login",
             "/api/v1/auth/register",
+            "/api/v1/auth/demo",
             "/health",
             "/",
         }
@@ -329,6 +331,22 @@ def create_portal_app(
     async def login(payload: AuthLoginRequest) -> dict[str, Any]:
         account = portal.auth.login(payload.email, payload.password)
         account["user"]["email"] = payload.email
+        return await portal.enrich(account)
+
+    @app.post("/api/v1/auth/demo")
+    async def demo() -> dict[str, Any]:
+        """统一入口的 demo 账号：Portal 签 token，三个模式各自建镜像与档案。"""
+        with db_session() as session:
+            user = GameRepository().get_or_create_demo_user(session)
+            user_id = user.id
+            user_dict = {
+                "id": user.id,
+                "public_id": user.public_id,
+                "display_name": user.display_name,
+                "avatar_url": user.avatar_url,
+                "email": "",
+            }
+        account = {"token": issue_token(user_id), "user": user_dict}
         return await portal.enrich(account)
 
     @app.get("/api/v1/auth/me")

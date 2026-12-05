@@ -18,6 +18,25 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+```
+
+**推荐：统一入口 + 三个独立模式服务**
+
+```bash
+python scripts/dev_up.py          # 真实模型（读 .env）
+python scripts/dev_up.py --mock   # Mock 模型，不耗余额
+# 打开 http://127.0.0.1:8900
+# 停止：python scripts/dev_up.py --stop
+```
+
+它会启动 Portal（8900）和 coc/dnd/custom 三个模式服务；
+模式服务使用系统临时端口，只在 Portal 内部访问。
+账号、操作埋点与反馈分别落在 `data/portal.db`、`data/trpg_<mode>.db`，
+日志在 `data/runtime/`。
+
+**单进程开发模式**（只跑一套规则、无 Portal）
+
+```bash
 uvicorn app.main:app --host 127.0.0.1 --port 8900 --reload
 ```
 

@@ -3789,9 +3789,18 @@ async function submitGateAuth(mode) {
   }
 }
 
-function enterDemoMode() {
-  window.localStorage.setItem("trpg.demo", "1");
-  window.location.reload();
+async function enterDemoMode() {
+  try {
+    // 统一入口：demo 也走 Portal token，三个模式共享同一个演示账号。
+    const data = await request("/api/v1/auth/demo", { method: "POST" });
+    window.localStorage.setItem("trpg.auth.token", data.token);
+    window.localStorage.removeItem("trpg.demo");
+    window.location.reload();
+  } catch (error) {
+    // 直连单个模式服务时退回本地 demo。
+    window.localStorage.setItem("trpg.demo", "1");
+    window.location.reload();
+  }
 }
 
 function loadSettings() {

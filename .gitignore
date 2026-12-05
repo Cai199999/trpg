@@ -7,6 +7,7 @@ __pycache__/
 .archify/
 data/*.db
 data/*.log
+data/runtime/
 data/eval/
 data/e2e/
 # 真实跑团字幕与逐段全文仅本地研究使用，不随仓库分发

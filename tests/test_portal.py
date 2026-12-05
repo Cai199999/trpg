@@ -159,6 +159,19 @@ def test_portal_proxies_by_x_mode() -> None:
         assert invalid.json()["error"]["code"] == "MODE_INVALID"
 
 
+def test_portal_demo_returns_shared_token_and_profiles() -> None:
+    with _client() as client:
+        response = client.post("/api/v1/auth/demo")
+        assert response.status_code == 200
+        account = response.json()
+        assert account["token"]
+        assert len(account["profiles"]) == 3
+        headers = {"Authorization": f"Bearer {account['token']}"}
+        me = client.get("/api/v1/me", headers=headers)
+        assert me.status_code == 200
+        assert me.json()["user"]["public_id"] == "DEMO0001"
+
+
 def test_portal_mode_summaries_include_characters_and_last_adventure() -> None:
     with _client() as client:
         account, _ = _register(client)
