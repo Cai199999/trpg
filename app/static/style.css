@@ -548,6 +548,20 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
   align-self: center; max-width: 96%; font-size: 13px;
 }
 .message .who { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.message-badge {
+  display: inline-block; margin-top: 7px; padding: 1px 8px;
+  border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel-2); color: var(--muted);
+  font-size: 10px; letter-spacing: .02em;
+}
+.message-badge.node, .message-badge.ending {
+  border-color: #2f6b3a; background: #16281b; color: #7ee2a8;
+}
+.message-badge.clue { border-color: #2d5578; background: #10233f; color: #79c0ff; }
+.message-badge.npc { border-color: #4d3f78; background: #241a33; color: #c9b3ff; }
+.message-badge.check { border-color: #6b5a22; background: #2a2413; color: #f0d58c; }
+.message-badge.cost { border-color: #6b3a22; background: #2a1a13; color: #ffb38c; }
+.message-badge.fallback { border-color: #6b2a2a; background: #2a1717; color: #ffb3ad; }
 .empty { color: var(--muted); text-align: center; padding: 40px 12px; }
 
 .question-banner {

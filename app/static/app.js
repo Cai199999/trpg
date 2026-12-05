@@ -2180,6 +2180,13 @@ function renderMessages(messages) {
     who.textContent = message.role;
     bubble.appendChild(who);
     bubble.appendChild(document.createTextNode(message.text));
+    const progress = message.payload?.progress;
+    if (message.kind === "narration" && progress?.label) {
+      const badge = document.createElement("span");
+      badge.className = `message-badge ${progress.status || "flavor"}`;
+      badge.textContent = progress.label;
+      bubble.appendChild(badge);
+    }
     bubble.addEventListener("click", () => {
       // 用户正在选中复制文本时不记录，避免误触。
       if (window.getSelection()?.toString()) return;

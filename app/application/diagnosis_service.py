@@ -96,6 +96,10 @@ def diagnose_snapshots(
     prompt_tokens = 0
     completion_tokens = 0
     total_tokens = 0
+    progress_counts: Counter[str] = Counter()
+    productive_no_resolution = 0
+    stalled_no_resolution = 0
+    fallback_no_resolution = 0
 
     for payload in payloads:
         entry = _entry_kind(payload)
@@ -109,6 +113,11 @@ def diagnose_snapshots(
             prompt_tokens += int(usage.get("prompt_tokens") or 0)
             completion_tokens += int(usage.get("completion_tokens") or 0)
             total_tokens += int(usage.get("total_tokens") or 0)
+
+        progress = payload.get("progress") or {}
+        progress_status = str(progress.get("status") or "")
+        if progress_status:
+            progress_counts[progress_status] += 1
 
         routing = payload.get("routing_decision") or {}
         source = str(
@@ -124,6 +133,12 @@ def diagnose_snapshots(
             if source == "no_resolution":
                 if entry != "repeated_action":
                     no_resolution.append(turn_id)
+                    if progress_status in {"clue", "npc", "check", "cost"}:
+                        productive_no_resolution += 1
+                    elif progress_status == "fallback":
+                        fallback_no_resolution += 1
+                    elif progress_status in {"flavor", "repeat"}:
+                        stalled_no_resolution += 1
             if entry == "repeated_action":
                 repeated.append(turn_id)
             if payload.get("replan_triggered"):
@@ -223,14 +238,33 @@ def diagnose_snapshots(
     action_total = entry_counts.get("action", 0)
     if len(no_resolution) >= 2:
         ratio = len(no_resolution) / max(1, action_total)
+        # 没推进节点不等于空转：线索、NPC 信任、检定成功都是有效调查。
+        unknown_no_resolution = max(
+            0,
+            len(no_resolution)
+            - productive_no_resolution
+            - stalled_no_resolution
+            - fallback_no_resolution,
+        )
+        detail = (
+            f"{len(no_resolution)}/{action_total} 个行动回合没有推进节点"
+            f"（{ratio:.0%}）；其中 {productive_no_resolution} 个有线索/信任/检定收获，"
+            f"{stalled_no_resolution} 个为氛围互动，"
+            f"{fallback_no_resolution} 个为模型降级。"
+        )
         findings.append(
             _finding(
                 "routing.no_resolution",
-                "warning" if ratio >= 0.5 else "info",
-                f"{len(no_resolution)}/{action_total} 个行动回合没有推进节点"
-                f"（{ratio:.0%}），检查路由条件或候选路径。",
+                "warning" if ratio >= 0.5 and stalled_no_resolution >= 2 else "info",
+                detail,
                 turn_ids=no_resolution,
-                evidence={"ratio": round(ratio, 2)},
+                evidence={
+                    "ratio": round(ratio, 2),
+                    "productive": productive_no_resolution,
+                    "stalled": stalled_no_resolution,
+                    "fallback": fallback_no_resolution,
+                    "unknown": unknown_no_resolution,
+                },
             )
         )
     if repeated:
@@ -405,6 +439,19 @@ def diagnose_snapshots(
             "routing_sources": dict(routing_counts),
             "action_turns": action_total,
             "no_resolution_turns": len(no_resolution),
+            "no_resolution_breakdown": {
+                "productive": productive_no_resolution,
+                "stalled": stalled_no_resolution,
+                "fallback": fallback_no_resolution,
+                "unknown": max(
+                    0,
+                    len(no_resolution)
+                    - productive_no_resolution
+                    - stalled_no_resolution
+                    - fallback_no_resolution,
+                ),
+            },
+            "turn_progress": dict(sorted(progress_counts.items())),
             "repeated_turns": len(repeated),
             "llm_resolution": llm_resolution,
             "auto_resolution": auto_resolution,

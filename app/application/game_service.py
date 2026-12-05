@@ -496,6 +496,15 @@ class GameService:
                         + repeated_narration,
                         "repeated": True,
                         "flagged": [],
+                        "progress": {
+                            "status": "repeat",
+                            "label": "重复行动",
+                            "node_advanced": False,
+                            "clues_gained": [],
+                            "npc_trust_delta": 0,
+                            "check_state": None,
+                            "fallback": False,
+                        },
                     },
                 )
                 state = dict(room.state_json or {})
@@ -758,13 +767,35 @@ class GameService:
                 if resolve_result is None:
                     resolve_result = tool_results[-1]
                     resolution_source = "auto"
+            # 先判断本回合是否有实质收获：节点推进、线索、NPC 信任都算。
+            # 有收获的“背景调查”回合不应累计卡关计时，否则会误触发提示。
+            state = dict(room.state_json or {})
+            clues_before = set(room_state.get("clues") or [])
+            clues_gained = [
+                str(clue_id)
+                for clue_id in (state.get("clues") or [])
+                if clue_id not in clues_before
+            ]
+            npc_trust_delta = self._npc_trust_delta(tool_results)
+            node_advanced = bool(
+                previous_node_id and state.get("current_node_id") != previous_node_id
+            )
+            productive = node_advanced or bool(clues_gained) or npc_trust_delta > 0
             # 节点是否有推进决定“卡关计时”是否归零。
-            self._track_progress(session, room, previous_node_id)
+            self._track_progress(session, room, previous_node_id, productive=productive)
             narrate_failed = bool(narrate_error)
             narrate_error_kind = (
                 (narration.meta or {}).get("error_kind") if narrate_failed else None
             )
             state = dict(room.state_json or {})
+            progress = self._turn_progress(
+                node_advanced=node_advanced,
+                ending_reached=bool(state.get("ending_id")) and node_advanced,
+                clues_gained=clues_gained,
+                npc_trust_delta=npc_trust_delta,
+                check_state=check_state,
+                fallback=narrate_failed,
+            )
             if narrate_failed:
                 # 叙事失败不伪造 GM 台词、不推进软时钟、不记入重复行动缓存。
                 # 玩家看到一条系统消息，可以直接重新描述同一行动。
@@ -784,6 +815,7 @@ class GameService:
                         ),
                         "error_kind": narrate_error_kind,
                         "turn_id": turn_id,
+                        "progress": progress,
                     },
                 )
             else:
@@ -832,6 +864,7 @@ class GameService:
                         "check_detail": check_detail,
                         "flagged": guard_issues,
                         "turn_id": turn_id,
+                        "progress": progress,
                     },
                 )
             # 结构化埋点：与叙事事件同事务写入，保证报表可回溯。
@@ -968,6 +1001,7 @@ class GameService:
                     "fallback": bool(plan_error or narrate_error),
                     "usage": usage,
                     "guard_issues": guard_issues,
+                    "progress": progress,
                     "guide": guide_fields["extra"],
                     "replan": replan_info,
                     "prompt_sections": {
@@ -2086,8 +2120,74 @@ class GameService:
         overlap = len(left_grams & right_grams) / len(left_grams | right_grams)
         return overlap >= 0.66
 
+    @staticmethod
+    def _npc_trust_delta(tool_results: list[dict]) -> int:
+        """累计本回合 NPC 交涉带来的信任变化，用于区分“有收获”和空转。"""
+        delta = 0
+        for item in tool_results:
+            if item.get("tool") != "npc_talk" or not item.get("ok"):
+                continue
+            result = item.get("result")
+            if not isinstance(result, dict):
+                continue
+            try:
+                delta += int(result.get("trust_after", 0)) - int(
+                    result.get("trust_before", 0)
+                )
+            except (TypeError, ValueError):
+                continue
+        return delta
+
+    @staticmethod
+    def _turn_progress(
+        *,
+        node_advanced: bool,
+        ending_reached: bool,
+        clues_gained: list[str],
+        npc_trust_delta: int,
+        check_state: str | None,
+        fallback: bool,
+    ) -> dict[str, Any]:
+        """把一回合压成玩家可读的进度标签，供消息气泡与诊断复用。
+
+        目的不是改规则，而是让“没有推进关键节点”的调查/交谈回合
+        也能被明确识别为有收获，避免玩家误以为自己卡住。
+        """
+        base = {
+            "node_advanced": node_advanced,
+            "clues_gained": list(clues_gained),
+            "npc_trust_delta": int(npc_trust_delta),
+            "check_state": check_state,
+            "fallback": bool(fallback),
+        }
+        if fallback:
+            return {**base, "status": "fallback", "label": "模型未响应"}
+        clue_suffix = f" · 线索+{len(clues_gained)}" if clues_gained else ""
+        if node_advanced:
+            return {
+                **base,
+                "status": "ending" if ending_reached else "node",
+                "label": ("抵达结局" if ending_reached else "剧情推进") + clue_suffix,
+            }
+        if clues_gained:
+            return {**base, "status": "clue", "label": f"获得线索 ×{len(clues_gained)}"}
+        if npc_trust_delta > 0:
+            return {**base, "status": "npc", "label": "NPC 信任提升"}
+        if check_state == "critical_success":
+            return {**base, "status": "check", "label": "大成功"}
+        if check_state == "success":
+            return {**base, "status": "check", "label": "检定成功"}
+        if check_state in {"failure", "critical_failure"}:
+            return {**base, "status": "cost", "label": "检定失败"}
+        return {**base, "status": "flavor", "label": "氛围互动"}
+
     def _track_progress(
-        self, session: Session, room: Room, previous_node_id: str | None
+        self,
+        session: Session,
+        room: Room,
+        previous_node_id: str | None,
+        *,
+        productive: bool = False,
     ) -> None:
         """维护卡关计时：节点推进则归零，否则累计交互轮次。"""
         state = dict(room.state_json or {})
@@ -2096,7 +2196,7 @@ class GameService:
         state.setdefault("turns_since_progress", 0)
         state.setdefault("last_hint_at", 0.0)
         current_node_id = state.get("current_node_id")
-        if room.status == "ended" or current_node_id != previous_node_id:
+        if room.status == "ended" or current_node_id != previous_node_id or productive:
             state["last_progress_at"] = now
             state["turns_since_progress"] = 0
             state["last_hint_at"] = 0.0

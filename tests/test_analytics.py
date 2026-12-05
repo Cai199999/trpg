@@ -87,12 +87,55 @@ def _interactions(room_id: int) -> list[InteractionEvent]:
         )
 
 
+def test_turn_progress_labels_distinguish_investigation_from_idle() -> None:
+    advanced = GameService._turn_progress(
+        node_advanced=True,
+        ending_reached=False,
+        clues_gained=["clue_01"],
+        npc_trust_delta=0,
+        check_state="success",
+        fallback=False,
+    )
+    assert advanced["status"] == "node"
+    assert advanced["label"] == "剧情推进 · 线索+1"
+
+    clue = GameService._turn_progress(
+        node_advanced=False,
+        ending_reached=False,
+        clues_gained=["clue_01"],
+        npc_trust_delta=0,
+        check_state="success",
+        fallback=False,
+    )
+    assert clue["status"] == "clue"
+
+    idle = GameService._turn_progress(
+        node_advanced=False,
+        ending_reached=False,
+        clues_gained=[],
+        npc_trust_delta=0,
+        check_state=None,
+        fallback=False,
+    )
+    assert idle["status"] == "flavor"
+
+    fallback = GameService._turn_progress(
+        node_advanced=False,
+        ending_reached=False,
+        clues_gained=[],
+        npc_trust_delta=0,
+        check_state=None,
+        fallback=True,
+    )
+    assert fallback["status"] == "fallback"
+
+
 def test_action_writes_interaction_event_without_raw_profile_id() -> None:
     room_id, profile = _room()
     service = GameService()
     service.start(room_id)
 
-    service.act(
+    view = service.act(
         room_id,
         "我调查守塔人的日志",
         profile_id=profile["id"],
@@ -100,6 +143,17 @@ def test_action_writes_interaction_event_without_raw_profile_id() -> None:
         client_elapsed_ms=1200,
         edit_count=3,
     )
+    narratives = [message for message in view.messages if message.kind == "narration"]
+    assert narratives
+    assert narratives[-1].payload["progress"]["status"] in {
+        "node",
+        "ending",
+        "clue",
+        "npc",
+        "check",
+        "cost",
+        "flavor",
+    }
 
     rows = _interactions(room_id)
     action_rows = [

@@ -96,6 +96,7 @@ def test_diagnose_snapshots_detects_fallback_and_graph_issues() -> None:
                 "rag_recalled_items": [],
                 "tool_calls": [{"tool": "check", "ok": False, "error": "非法参数"}],
                 "guide_attempt_count": 3,
+                "progress": {"status": "clue"},
                 "extra": {
                     "fallback": True,
                     "guide": {"exhausted": True},
@@ -123,6 +124,7 @@ def test_diagnose_snapshots_detects_fallback_and_graph_issues() -> None:
                 "rag_recalled_items": [],
                 "tool_calls": [],
                 "guide_attempt_count": 1,
+                "progress": {"status": "flavor"},
                 "extra": {},
                 "ending_reachability_check": {
                     "current_node": "a",
@@ -147,6 +149,14 @@ def test_diagnose_snapshots_detects_fallback_and_graph_issues() -> None:
     assert report["status"] == "attention"
     assert report["metrics"]["llm"]["total_tokens"] == 1200
     assert report["metrics"]["llm"]["estimated_cost_usd"] > 0
+    # 无节点推进的回合要区分“有收获”和“纯氛围”，避免把调查误报成卡关。
+    assert report["metrics"]["no_resolution_breakdown"] == {
+        "productive": 1,
+        "stalled": 1,
+        "fallback": 0,
+        "unknown": 0,
+    }
+    assert report["metrics"]["turn_progress"] == {"clue": 1, "flavor": 1}
 
 
 def test_diagnose_empty_snapshots_is_ok() -> None:

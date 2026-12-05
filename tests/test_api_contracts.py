@@ -180,6 +180,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "accountDrawer" in script
     assert "playClockLabel" in script
     assert "applyComposerNote" in script
+    assert "message-badge" in script
 
     for name in ("coc", "dnd", "custom", "avatar-detective"):
         image = client.get(f"/static/images/{name}.svg")

@@ -397,6 +397,7 @@ class GameRepository:
                         created_at=(
                             event.created_at.isoformat() if event.created_at else ""
                         ),
+                        payload=payload,
                     )
                 )
             elif event.type == "action.declared":
