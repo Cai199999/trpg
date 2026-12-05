@@ -54,6 +54,7 @@ EVENT_SIGNALS = {
     "event:replan.applied": "replan.applied",
     "event:recovery.node.created": "recovery.node.created",
     "event:keeper.failure_forward": "keeper.failure_forward",
+    "event:npc.talk": "npc.talk",
     "event:llm.fallback": "llm.fallback",
     "event:story.finalized": "story.finalized",
 }

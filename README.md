@@ -136,6 +136,11 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   `keeper_consequence` 写进本回合叙事。
   快照记录 `keeper.failure_consequence`，诊断输出
   `coc_keeper.failure_cost_ratio`，用于检查“失败是否白给”。
+- CoC NPC 信任分层：`npc_talk` 对 `persuade/intimidate/bargain/comfort`
+  做社交检定，`npc_trust` 0–3 决定 NPC 愿意透露的 knowledge 层
+  （0 只表现态度，3 给全部 knowledge）；上下文只提供当前层，
+  **永远不下发 NPC secret 原文**，只标记 `has_secret`。
+  事件 `npc.talk`，诊断输出 `coc_npc`（交涉次数/拒绝率/平均信任）。
 - NPC 除 knowledge/secret 外还有 `goal` 与 `attitude`，叙事会体现其目的与立场。
 - 队伍条件（如“至少 1 人 INT ≥ 12”）在开局时只做 `party.warning` 提醒，不阻塞开局。
 

@@ -61,21 +61,43 @@
   - `failure_forward_applied`：事件计数；
   - `failure_cost_ratio`：CoC 失败回合中结算代价的比例，目标 ≥ 0.8。
 
+## NPC 信任分层（同日续做）
+
+新增 CoC 工具 `npc_talk`（仅 CoC 规则暴露）：
+
+- 参数：`npc_id`、`approach`（persuade / intimidate / bargain / comfort）、
+  可选 `difficulty`；
+- 内部执行一次社交检定：success `trust +1`、critical_success `+2`、
+  critical_failure `-1`，范围 0–3；
+- `knowledge_for_trust` 按层返回 NPC 愿意透露的信息：
+  0 层只表现态度，1 层第 1 条，2 层前 2 条，3 层全部；
+  也支持内容包显式 `knowledge_tiers`；
+- **secret 原文永不下发**：上下文只给 `has_secret` 标记；
+- `npc_trust` 写入房间状态，跨回合与玩家共享；对 LLM 隐藏原始 map，
+  只通过 `world.npcs[].trust / trust_label / knowledge` 呈现；
+- 非 CoC 模式保持原有完整 knowledge/secret 结构，不改变行为。
+
+事件 `npc.talk`（dm）记录 NPC、approach、四态、trust 前后与新信息；
+诊断输出 `coc_npc`（talks / refusals / refusal_ratio / avg_trust），
+交涉 ≥3 次且拒绝率 ≥80% 时提示 `coc.npc_dialogue_stuck`。
+
 ## 测试
 
-`tests/test_keeper_policy.py` 覆盖：
+`tests/test_keeper_policy.py` + `tests/test_npc_trust.py` 覆盖：
 
 - 契约只对 CoC 生效；
 - 失败前进只改 CoC 状态，时间与压力正确；
 - 契约与 `keeper_consequence` 渲染进系统提示；
 - 真实房间：失败结算 → 状态、事件、快照三处都有代价；
+- knowledge 分层、secret 边界、CoC/非 CoC 上下文隔离；
+- 真实 `npc_talk`：两次成功交涉 0→1→2，只返回对应层信息；
 - 诊断在只有一半失败回合有代价时报 `coc.failure_without_cost`。
 
-全量：**235 passed**；层自检：11 层 / 77 模块 / 36 项信号。
+全量：**240 passed**；层自检：11 层 / 77 模块 / 37 项信号。
 
 ## 边界与下一步
 
 - 当前失败代价统一为时间 + 压力，尚未按失败类型分化为资源/线索/NPC 态度。
-- NPC 分层给信息仍主要靠契约提示，尚未做会话级 trust 计数。
+- NPC trust 目前只由 `npc_talk` 的社交检定推进，尚无跨场景长期关系。
 - 下一步可做 CoC 风格评测：检定频率、GM/玩家占比、钩子率与
-  黄金数据集对照；以及 NPC trust / 线索质量诊断。
+  真实跑团黄金数据集对照；以及线索质量诊断。

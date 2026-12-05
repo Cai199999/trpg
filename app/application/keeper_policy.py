@@ -23,14 +23,52 @@ COC_RULESET_IDS = {"coc7e"}
 KEEPER_PRINCIPLES: tuple[str, ...] = (
     "失败前进：检定失败不阻断剧情，但必须付出可见代价（时间、资源、"
     "NPC 态度或危险逼近）；系统给出 keeper_consequence 时必须写进叙事。",
-    "NPC 不是问答机：每个 NPC 有 goal / attitude / secret；先表现立场与回避，"
-    "再按玩家建立的信任或施压程度分层给出 knowledge，不一次倾倒全部信息。",
+    "NPC 不是问答机：每个 NPC 有 goal / attitude / secret；先表现立场与回避。"
+    "深入交涉必须调用 npc_talk，由系统按 trust 返回 NPC 愿意透露的 knowledge；"
+    "未返回的信息不得自行补全、不得暗示或说出 NPC 秘密。",
     "线索三源：环境细节、物品与访谈都可以提供线索；不要只靠检定成功发线索，"
     "也不得发明 run sheet 之外的关键事实。",
     "理智压力：用感官错位、身体反应与代价写恐惧；不直接报 SAN/HP 数字或规则术语。",
     "场景收束：用新发现、危险逼近或 NPC 反应收尾，不要列“下一步可以……”的选项。",
     "调查自主：给出可观察的线索与可接近的地点，不替玩家选择路线。",
 )
+
+TRUST_LABELS: dict[int, str] = {
+    0: "戒备",
+    1: "松动",
+    2: "愿意多说",
+    3: "基本信任",
+}
+
+
+def trust_label(value: int) -> str:
+    """把 0–3 的 NPC 信任值转成可读标签。"""
+    trust = max(0, min(len(TRUST_LABELS) - 1, int(value)))
+    return TRUST_LABELS.get(trust, TRUST_LABELS[0])
+
+
+def knowledge_for_trust(npc: dict[str, Any], trust: int) -> list[str]:
+    """按信任层返回 NPC 愿意透露的 knowledge。
+
+    - 0 层只表现态度，不给事实；
+    - 优先使用 ``knowledge_tiers``（每层一组），否则按 ``knowledge`` 原顺序
+      逐层开放：trust=1 给第 1 条，trust=2 给前 2 条，trust=3 给全部；
+    - 绝不返回 ``secret``。
+    """
+    trust = max(0, min(3, int(trust)))
+    if trust <= 0:
+        return []
+    tiers = npc.get("knowledge_tiers")
+    if isinstance(tiers, list) and tiers:
+        allowed: list[str] = []
+        for tier in tiers[:trust]:
+            items = tier if isinstance(tier, list) else [tier]
+            allowed.extend(str(item) for item in items if str(item).strip())
+        return list(dict.fromkeys(allowed))
+    knowledge = [
+        str(item) for item in (npc.get("knowledge") or []) if str(item).strip()
+    ]
+    return knowledge[: min(trust, len(knowledge))]
 
 
 def keeper_contract(ruleset_id: str | None) -> dict[str, Any] | None:

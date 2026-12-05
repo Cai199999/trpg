@@ -3,7 +3,11 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.application.keeper_policy import keeper_contract
+from app.application.keeper_policy import (
+    keeper_contract,
+    knowledge_for_trust,
+    trust_label,
+)
 from app.application.mode_agent import agent_config_for_ruleset
 from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
@@ -70,6 +74,8 @@ class ContextService:
         )
         decisions = self.repo.list_decisions(session, room.id, limit=5)
         state = dict(room.state_json or {})
+        # NPC 信任在下面会被从 LLM 可见 state 中移除，但生成 NPC 视图仍需要它。
+        npc_trust = state.get("npc_trust") or {}
         # 内部计时/去重数据不进入 LLM 上下文。
         for internal_key in (
             "pending_hint",
@@ -83,6 +89,7 @@ class ContextService:
             "recovery_scars",
             "replan_count",
             "replan_log",
+            "npc_trust",
         ):
             state.pop(internal_key, None)
         secret_context = self.repo.list_resolved_secret_threads(
@@ -152,18 +159,7 @@ class ContextService:
             "unresolved_node_ids": [
                 node_id for node_id in all_node_ids if node_id not in resolved
             ],
-            "npcs": [
-                {
-                    "id": npc.get("id"),
-                    "name": npc.get("name"),
-                    "role": npc.get("role"),
-                    "goal": npc.get("goal", ""),
-                    "attitude": npc.get("attitude", ""),
-                    "knowledge": npc.get("knowledge", []),
-                    "secret": npc.get("secret", ""),
-                }
-                for npc in run_sheet.get("npcs", [])
-            ],
+            "npcs": self._npcs_for_context(run_sheet, npc_trust, ruleset.descriptor.id),
             "discovered_clues": discovered_clues,
         }
 
@@ -271,6 +267,53 @@ class ContextService:
                 "ruleset_version": ruleset_info["version"],
             },
         }
+
+    def _npcs_for_context(
+        self,
+        run_sheet: dict,
+        trust_map: dict,
+        ruleset_id: str,
+    ) -> list[dict[str, Any]]:
+        """按模式生成 NPC 上下文。
+
+        CoC 只暴露当前信任层允许的 knowledge，且永远不把 secret 原文交给
+        LLM；其他模式保持原有完整知识结构。
+        """
+        is_coc = ruleset_id == "coc7e"
+        if not isinstance(trust_map, dict):
+            trust_map = {}
+        npcs: list[dict[str, Any]] = []
+        for npc in run_sheet.get("npcs", []):
+            if not is_coc:
+                npcs.append(
+                    {
+                        "id": npc.get("id"),
+                        "name": npc.get("name"),
+                        "role": npc.get("role"),
+                        "goal": npc.get("goal", ""),
+                        "attitude": npc.get("attitude", ""),
+                        "knowledge": npc.get("knowledge", []),
+                        "secret": npc.get("secret", ""),
+                    }
+                )
+                continue
+            npc_id = str(npc.get("id") or "")
+            trust = int(trust_map.get(npc_id) or 0)
+            npcs.append(
+                {
+                    "id": npc.get("id"),
+                    "name": npc.get("name"),
+                    "role": npc.get("role"),
+                    "goal": npc.get("goal", ""),
+                    "attitude": npc.get("attitude", ""),
+                    "trust": trust,
+                    "trust_label": trust_label(trust),
+                    "knowledge": knowledge_for_trust(npc, trust),
+                    # 只告诉模型“有秘密”，不提供原文；防止改写泄露。
+                    "has_secret": bool(npc.get("secret")),
+                }
+            )
+        return npcs
 
     def _current_node(self, run_sheet: dict, state: dict) -> dict | None:
         current_id = state.get("current_node_id")

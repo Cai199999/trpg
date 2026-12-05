@@ -331,6 +331,16 @@
             "op": ">=",
             "value": 0.8
           }
+        },
+        {
+          "id": "npc_talks",
+          "name": "NPC 交涉",
+          "source": "event:npc.talk",
+          "unit": "次",
+          "expect": {
+            "op": ">=",
+            "value": 0
+          }
         }
       ],
       "tests": [
@@ -339,7 +349,8 @@
         "tests/test_tool_registry.py",
         "tests/test_secret_threads.py",
         "tests/test_agent_jobs.py",
-        "tests/test_keeper_policy.py"
+        "tests/test_keeper_policy.py",
+        "tests/test_npc_trust.py"
       ],
       "gaps": [
         "GameService 仍同时承担编排、引导触发、结算与快照写入，后续可按 L5/L6/L7 边界继续拆分。",

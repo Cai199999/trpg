@@ -288,6 +288,13 @@ LAYERS: list[dict[str, Any]] = [
                 "unit": "%",
                 "expect": {"op": ">=", "value": 0.8},
             },
+            {
+                "id": "npc_talks",
+                "name": "NPC 交涉",
+                "source": "event:npc.talk",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
         ],
         "tests": [
             "tests/test_e2e_full_flow.py",
@@ -296,6 +303,7 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_secret_threads.py",
             "tests/test_agent_jobs.py",
             "tests/test_keeper_policy.py",
+            "tests/test_npc_trust.py",
         ],
         "gaps": [
             "GameService 仍同时承担编排、引导触发、结算与快照写入，"

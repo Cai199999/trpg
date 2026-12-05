@@ -31,7 +31,11 @@ from app.domain.story_graph import (
     select_next_link,
 )
 from app.application.analytics_service import AnalyticsService
-from app.application.keeper_policy import apply_failure_forward
+from app.application.keeper_policy import (
+    apply_failure_forward,
+    knowledge_for_trust,
+    trust_label,
+)
 from app.application.replan_service import (
     apply_recovery_cost,
     choose_recovery_link,
@@ -163,6 +167,103 @@ class ToolRegistry:
             "system",
             None,
             payload,
+        )
+        return payload
+
+    def _handle_npc_talk(self, ctx: GameContext, args: dict) -> dict:
+        """NPC 交涉：社交检定 + 信任分层，只返回当前信任层允许的信息。
+
+        这是 CoC 守秘人契约的确定性部分：
+        - 社交结果决定 trust；trust 决定能拿到哪一层 knowledge；
+        - 永远不返回 ``secret``，避免模型改写或暗示泄密；
+        - trust 存在房间状态 ``npc_trust``，跨回合/跨玩家共享。
+        """
+        npc_id = str(args.get("npc_id") or "").strip()
+        npc = next(
+            (
+                item
+                for item in (ctx.run_sheet.get("npcs") or [])
+                if str(item.get("id")) == npc_id
+            ),
+            None,
+        )
+        if npc is None:
+            raise ValueError(f"NPC 不存在：{npc_id}")
+
+        approach = str(args.get("approach") or "persuade")
+        skill = {
+            "persuade": "persuade",
+            "intimidate": "intimidate",
+            "bargain": "fast_talk",
+            "comfort": "charm",
+        }.get(approach, "persuade")
+        check_payload = self._handle_check(
+            ctx,
+            {
+                "kind": "skill",
+                "skill": skill,
+                "difficulty": str(args.get("difficulty") or "regular"),
+            },
+        )
+        outcome = str(check_payload.get("state") or "auto")
+
+        state = dict(ctx.room.state_json or {})
+        # 必须新建 dict：直接改 room.state_json 里的嵌套对象会让
+        # SQLAlchemy 认为 JSON 列没有变化，从而不落库。
+        trust_map = dict(state.get("npc_trust") or {})
+        before = int(trust_map.get(npc_id) or 0)
+        if outcome == "critical_success":
+            after = min(3, before + 2)
+        elif outcome == "success":
+            after = min(3, before + 1)
+        elif outcome == "critical_failure":
+            after = max(0, before - 1)
+        else:
+            after = before
+        trust_map[npc_id] = after
+        state["npc_trust"] = trust_map
+        self.repo.update_state(ctx.session, ctx.room, state)
+
+        before_items = knowledge_for_trust(npc, before)
+        after_items = knowledge_for_trust(npc, after)
+        new_items = [item for item in after_items if item not in before_items]
+        payload = {
+            "npc_id": npc_id,
+            "npc_name": npc.get("name") or npc_id,
+            "role": npc.get("role", ""),
+            "goal": npc.get("goal", ""),
+            "attitude": npc.get("attitude", ""),
+            "approach": approach,
+            "skill": skill,
+            "check": check_payload,
+            "trust_before": before,
+            "trust_after": after,
+            "trust_label": trust_label(after),
+            "refused": is_failure(outcome),
+            "new_knowledge": new_items,
+            "allowed_knowledge": after_items,
+            # 只说明“有秘密”，不返回原文。
+            "has_secret": bool(npc.get("secret")),
+        }
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "npc.talk",
+            "dm",
+            "dm",
+            "ai",
+            None,
+            {
+                "npc_id": npc_id,
+                "approach": approach,
+                "skill": skill,
+                "outcome": outcome,
+                "trust_before": before,
+                "trust_after": after,
+                "new_knowledge": new_items,
+                "turn_id": ctx.turn_id,
+            },
+            canon=True,
         )
         return payload
 

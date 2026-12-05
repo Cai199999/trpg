@@ -84,6 +84,10 @@ def diagnose_snapshots(
     replan_modes: Counter[str] = Counter()
     keeper_failure_turns = 0
     keeper_failure_costs = 0
+    npc_talks = 0
+    npc_refusals = 0
+    npc_trust_total = 0
+    npc_trust_samples = 0
     max_guide_attempt = 0
     latest_turn_id = ""
 
@@ -133,10 +137,22 @@ def diagnose_snapshots(
         if extra.get("fallback"):
             fallback.append(turn_id)
         for call in payload.get("tool_calls") or []:
-            if isinstance(call, dict) and call.get("ok") is False:
+            if not isinstance(call, dict):
+                continue
+            if call.get("ok") is False:
                 tool_failures.append(
                     f"{call.get('tool') or 'unknown'}:{call.get('error') or ''}"
                 )
+            if call.get("tool") == "npc_talk" and call.get("ok"):
+                result = call.get("result")
+                if isinstance(result, dict):
+                    npc_talks += 1
+                    if result.get("refused"):
+                        npc_refusals += 1
+                    trust_after = result.get("trust_after")
+                    if isinstance(trust_after, int):
+                        npc_trust_total += trust_after
+                        npc_trust_samples += 1
         issues = extra.get("guard_issues") or []
         if issues:
             flagged.append(turn_id)
@@ -243,6 +259,20 @@ def diagnose_snapshots(
                 f"{replan_modes['relaxed_edge']} 次重规划回退为放宽既有边"
                 "（未物化 recovery 节点），通常表示达到节点上限或功能关闭。",
                 evidence={"replan_modes": dict(replan_modes)},
+            )
+        )
+
+    if npc_talks >= 3 and npc_refusals / npc_talks >= 0.8:
+        findings.append(
+            _finding(
+                "coc.npc_dialogue_stuck",
+                "info",
+                f"{npc_refusals}/{npc_talks} 次 NPC 交涉被拒绝；"
+                "检查社交技能、approach 选择或 NPC 信任推进方式。",
+                evidence={
+                    "talks": npc_talks,
+                    "refusals": npc_refusals,
+                },
             )
         )
 
@@ -371,6 +401,18 @@ def diagnose_snapshots(
                 "failure_cost_ratio": (
                     round(keeper_cost_ratio, 3)
                     if keeper_cost_ratio is not None
+                    else None
+                ),
+            },
+            "coc_npc": {
+                "talks": npc_talks,
+                "refusals": npc_refusals,
+                "refusal_ratio": (
+                    round(npc_refusals / npc_talks, 3) if npc_talks else None
+                ),
+                "avg_trust": (
+                    round(npc_trust_total / npc_trust_samples, 2)
+                    if npc_trust_samples
                     else None
                 ),
             },

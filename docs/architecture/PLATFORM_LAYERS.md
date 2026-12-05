@@ -103,6 +103,7 @@ flowchart TD
 | `tool_failures` | 工具失败 | `event:agent.tool_call.failed` | >= 0 |
 | `failure_forward_applied` | 失败前进代价 | `event:keeper.failure_forward` | >= 0 |
 | `failure_cost_ratio` | 失败带代价比例 | `snapshot:failure_cost_ratio` | >= 0.8 |
+| `npc_talks` | NPC 交涉 | `event:npc.talk` | >= 0 |
 
 ### L6 节点路由与结局
 

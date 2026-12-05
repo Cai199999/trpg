@@ -766,6 +766,27 @@ class CoC7eRuleSet:
                 handler_key="resolve_node",
             ),
             ToolSpec(
+                name="npc_talk",
+                description=(
+                    "与模组中的 NPC 深入交涉：按 approach 做社交检定，"
+                    "并按信任分层返回 NPC 愿意透露的信息。"
+                    "涉及 NPC 问答时优先使用本工具，不要自行发放 knowledge 或秘密。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "npc_id": {"type": "string"},
+                        "approach": {
+                            "enum": ["persuade", "intimidate", "bargain", "comfort"]
+                        },
+                        "difficulty": difficulty,
+                    },
+                    "required": ["npc_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="npc_talk",
+            ),
+            ToolSpec(
                 name="ask_player",
                 description=(
                     "当不确定玩家意图、或需要玩家做一个明确决定时，"
