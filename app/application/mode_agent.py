@@ -21,8 +21,9 @@ from app.application.mode_config import (
 )
 from app.config import settings
 from app.domain.content import ContentPack
+from app.domain.errors import GameError
 from app.domain.rulesets.base import RuleSet
-from app.infrastructure.db.models import Room
+from app.infrastructure.db.models import Profile, Room
 
 
 @dataclass(frozen=True)
@@ -101,3 +102,44 @@ def agent_config_for_ruleset(ruleset_id: str | None) -> ModeAgentConfig:
 
 def agent_config_for_room(room: Room) -> ModeAgentConfig:
     return agent_config_for_ruleset(room.ruleset_id)
+
+
+def deployment_mode() -> str | None:
+    """当前进程服务的单一游戏模式；空字符串表示单进程全模式开发。"""
+    mode = (settings.app_mode or "").strip().lower()
+    if not mode:
+        return None
+    if mode not in MODE_AGENT_CONFIGS:
+        raise GameError(
+            "APP_MODE_INVALID",
+            f"APP_MODE 必须是 coc/dnd/custom：{settings.app_mode}",
+            500,
+        )
+    return mode
+
+
+def ensure_profile_mode(
+    profile: Profile,
+    ruleset_id: str | None = None,
+) -> None:
+    """硬校验：档案 slot 与房间规则一致，且不能越过独立部署边界。"""
+    mode = deployment_mode()
+    if mode and profile.slot != mode:
+        raise GameError(
+            "PROFILE_MODE_MISMATCH",
+            f"当前部署只服务 {mode}，不能使用 {profile.slot} 档案",
+            409,
+        )
+    expected = MODE_BY_RULESET.get(ruleset_id or "")
+    if mode and expected and expected != mode:
+        raise GameError(
+            "MODE_DEPLOYMENT_MISMATCH",
+            f"当前部署只服务 {mode}，不能创建/加入 {expected} 房间",
+            409,
+        )
+    if expected and profile.slot in MODE_AGENT_CONFIGS and profile.slot != expected:
+        raise GameError(
+            "PROFILE_MODE_MISMATCH",
+            f"{profile.slot} 档案不能用于 {expected} 房间",
+            409,
+        )

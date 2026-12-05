@@ -10,6 +10,11 @@ class Settings(BaseSettings):
 
     trpg_env: str = "dev"
     database_url: str = "sqlite:///./data/trpg.db"
+    # 独立部署模式：coc / dnd / custom / 空（单进程全模式开发）。
+    # 设置后默认使用 data/trpg_<mode>.db，并拒绝跨模式档案与房间。
+    app_mode: str = ""
+    # 独立部署时显式指定数据库；为空则按 app_mode 推导。
+    mode_database_url: str = ""
     llm_provider: str = "mock"
     # 真实登录 token 的签名密钥；生产环境必须通过环境变量覆盖。
     auth_secret: str = "dev-insecure-secret-change-me"
@@ -53,9 +58,16 @@ settings = Settings()
 def resolve_database_url() -> str:
     """把相对 SQLite 路径转成绝对路径。
 
-    Alembic 与应用可能从不同工作目录启动；相对路径会让它们连到不同的库。
-    统一基于项目根目录解析，保证迁移和运行时指向同一个文件。
+    独立部署模式（APP_MODE=coc/dnd/custom）下优先使用 MODE_DATABASE_URL；
+    未显式指定时落到 data/trpg_<mode>.db，实现三个游戏各自的数据库。
     """
+    mode = (settings.app_mode or "").strip().lower()
+    if mode:
+        if mode not in {"coc", "dnd", "custom"}:
+            raise ValueError(f"APP_MODE 必须是 coc/dnd/custom：{settings.app_mode}")
+        if settings.mode_database_url:
+            return settings.mode_database_url
+        return f"sqlite:///{BASE_DIR / 'data' / f'trpg_{mode}.db'}"
     url = settings.database_url
     prefix = "sqlite:///"
     if url.startswith(prefix) and not url.startswith("sqlite:////"):

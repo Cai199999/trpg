@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 
+from app.application.mode_agent import ensure_profile_mode
 from app.application.mode_config import MODE_CONFIG
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.application.ruleset_registry import RuleSetRegistry
@@ -63,6 +64,7 @@ class LobbyService:
                     f"档案模式不受支持：{profile.slot}",
                     422,
                 )
+            ensure_profile_mode(profile, config["ruleset_id"])
 
             version_record = self.catalog_repo.get_default_version(
                 session, config["ruleset_id"]
@@ -173,6 +175,7 @@ class LobbyService:
                     f"档案模式不受支持：{profile.slot}",
                     422,
                 )
+            ensure_profile_mode(profile, config["ruleset_id"])
             version_record = self.catalog_repo.get_default_version(
                 session, config["ruleset_id"]
             )

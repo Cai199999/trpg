@@ -1,7 +1,9 @@
+from sqlalchemy import select
+
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
-from app.infrastructure.db.models import Room, RoomMember
+from app.infrastructure.db.models import Profile, Room, RoomMember
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
@@ -29,10 +31,28 @@ def _profiles() -> dict[str, dict]:
     return {item["slot"]: item for item in ProfileService().ensure_profiles()}
 
 
+def _second_profile() -> int:
+    with db_session() as session:
+        user = GameRepository().get_or_create_demo_user(session)
+        profile = session.scalar(
+            select(Profile).where(Profile.user_id == user.id, Profile.slot == "test2")
+        )
+        if profile is None:
+            profile = Profile(
+                user_id=user.id,
+                slot="test2",
+                family="custom",
+                display_name="玩家二",
+            )
+            session.add(profile)
+            session.flush()
+        return profile.id
+
+
 def _setup_room(dm_mode: bool = False) -> tuple[int, int, int]:
     profiles = _profiles()
     host = profiles["custom"]
-    second = profiles["dnd"]
+    second = {"id": _second_profile()}
     room_id = RoomService().create_room(
         RoomCreateSpec(
             profile_id=host["id"],

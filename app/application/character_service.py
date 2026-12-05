@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.mode_agent import ensure_profile_mode
 from app.application.mode_config import MODE_CONFIG
 from app.application.ruleset_registry import RuleSetRegistry
 from app.domain.character_labels import (
@@ -1100,6 +1101,7 @@ class CharacterService:
                 f"档案模式不受支持：{profile.slot}",
                 422,
             )
+        ensure_profile_mode(profile, config["ruleset_id"])
         version_record = self.catalog_repo.get_default_version(
             session, config["ruleset_id"]
         )

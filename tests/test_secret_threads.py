@@ -184,3 +184,22 @@ def test_secret_open_can_be_generated_by_llm(monkeypatch) -> None:
         assert thread.status == "open"
         assert thread.suggested == "撒谎"
         assert thread.default_choice == "撒谎"
+
+
+def test_secret_is_shared_only_on_explicit_player_action() -> None:
+    room_id, profile_id = _room_with_secret()
+    service = GameService(llm=SecretThreadLLM())
+    service.start(room_id, profile_id=profile_id)
+    view = service.act(room_id, "我继续听", profile_id=profile_id)
+    assert view.secret_thread is not None
+
+    service.reply_secret_thread(room_id, profile_id, view.secret_thread["id"], "承认")
+    events = service.get_events(room_id)
+    # 在私聊里“承认”不等于公开；不能自动生成 secret.shared。
+    assert not any(event["type"] == "secret.shared" for event in events)
+
+    service.share_secret(room_id, profile_id)
+    events = service.get_events(room_id)
+    shared = [event for event in events if event["type"] == "secret.shared"]
+    assert shared
+    assert "公开暗线" in shared[-1]["payload"]["text"]

@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.mode_agent import ensure_profile_mode
 from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_service import StoryService
@@ -97,6 +98,7 @@ class RoomService:
                     f"档案不存在或不属于当前账号：{spec.profile_id}",
                     404,
                 )
+            ensure_profile_mode(profile, spec.ruleset_id)
 
             if spec.ruleset_version is not None:
                 record = self.catalog_repo.get_version(
@@ -225,6 +227,7 @@ class RoomService:
             room = session.get(Room, room_id)
             if room is None:
                 raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            ensure_profile_mode(profile, room.ruleset_id)
             existing = session.scalar(
                 select(RoomMember).where(
                     RoomMember.room_id == room.id,

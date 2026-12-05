@@ -151,6 +151,58 @@ Mock 场景没有触发 `ask_player`，因此选项占比为 0；选项/决策�
 CoC/DnD 的房主大厅按档案 slot 过滤后找不到刚发布的房间，导致 `StopIteration`。
 现在 `SCENARIOS` 增加 `profile_slot`，脚本按场景选择 `coc/dnd/custom` 档案。
 
+## 三个房子：独立部署与禁止跨模式
+
+### 独立数据库
+
+- `APP_MODE=coc|dnd|custom`：当前进程只服务一个游戏。
+- 未显式设置 `MODE_DATABASE_URL` 时，自动使用 `data/trpg_<mode>.db`。
+- 三个模式可以各跑一个进程、各用一个 SQLite，互不共享房间/角色/埋点。
+
+```bash
+APP_MODE=coc    python -m uvicorn app.main:app --port 8901
+APP_MODE=dnd    python -m uvicorn app.main:app --port 8902
+APP_MODE=custom python -m uvicorn app.main:app --port 8903
+```
+
+### 禁止跨模式
+
+- `ensure_profile_mode(profile, ruleset_id)`：
+  - 独立部署下，档案 slot 必须等于 `APP_MODE`；
+  - 官方 slot（coc/dnd/custom）必须与房间规则一致；
+  - 独立部署下，房间规则必须等于 `APP_MODE`。
+- 覆盖 `create_room`、`join_room`、`ProfileService`、`LobbyService`、
+  `CharacterService._resolve`。
+- 错误码：`PROFILE_MODE_MISMATCH`、`MODE_DEPLOYMENT_MISMATCH`。
+- 非官方 slot（如测试用的 `test2`）不参与 slot–规则匹配，但独立部署下仍会被
+  `APP_MODE` 拒绝。
+
+## 带暗线角色的真实 E2E
+
+- 新增预制卡 `reporter_secret`（`reporter_secret.json`），
+  `state_json.secret_line = "我其实是被派来偷走灯塔核心的。"`。
+- E2E：`--secret-character` 使用该卡，并在开局后：
+  1. 通过规则工具 `open_secret_thread` 开启暗线；
+  2. 真实模型下进入 `agent_job` outbox，由 worker 异步生成首条私聊；
+  3. 玩家私聊明确作答；
+  4. worker 处理回复并回填 token；
+  5. 检查暗线结算、0 泄露、`secret_tokens > 0`。
+- 隐私修复：
+  - 暗线选择“承认”不再自动生成 `secret.shared` 到桌面；
+    只有玩家显式调用 `share_secret` 才公开。
+  - 真实模型私聊回复若逐字包含 `secret_line`，会被 `_sanitize_private` 替换。
+
+### 真实 DeepSeek 结果（custom 独立房子，1 局/模式）
+
+| 模式 | 完成 | 暗线 | 暗线 token | 整局 token | 泄露 | 检查 |
+| --- | --- | --- | --- | --- | --- | --- |
+| AI GM | ✅ | 1 轮结算 | 557 | 62,764 | 0 | 全通过 |
+| 房主 GM | ✅ | 1 轮结算 | 561 | 73,219 | 0 | 全通过 |
+
+- `APP_MODE=custom`，数据库 `house_custom_*.db`。
+- `secret_opens=1`、`secret_replies=1`、`secret_tokens_recorded=True`。
+- CoC / DnD 独立房子 Mock E2E 也均 2/2 完局。
+
 ## 三个 Agent 的独立调试
 
 ### a. 显式 `ModeAgentConfig`
@@ -236,11 +288,9 @@ GET /api/v1/rooms/{id}/agent-config?profile_id=<host>
 
 - `edit_count` 是前端 `input` 事件次数，不等于“提交前修改了几次草稿”。
 - GM 采纳率只有在 UI 通过“发送此条消息”发送时才准确；手写旁白不计采纳。
-- 三个 Agent 仍共用 `GameService` / `ToolRegistry` 代码与同一 SQLite；
-  配置、埋点、trace、worker 已可切开，但不是独立部署/独立数据库。
-- 暗线 worker token 回填机制已实现并有单测；
-  真实 DeepSeek 的暗线异步链路尚未纳入 E2E（预制卡无暗线）。
-- API 仍未硬校验 `profile.slot` 与房间规则模式一致；普通 UI 不会跨模式，
-  但直接调接口可以。
+- 三个 Agent 仍共用同一套 `GameService` / `ToolRegistry` 代码；
+  独立部署模式下各自有进程与 SQLite，但代码与镜像相同。
+- 独立房子的账号是各库独立的：同一个邮箱在三个房子里需要分别注册。
+- 带暗线的预制卡目前只做了 custom；CoC/DnD 若要跑暗线 E2E 需各加一张。
 - 真实模型夜间批量评测仍需按 `2026-12-04_modes_e2e.md` 的分层方案执行，
   并用 30 局以上的样本报告置信区间。

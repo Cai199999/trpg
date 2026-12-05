@@ -19,6 +19,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from app.application.mode_agent import deployment_mode
 from app.application.profile_service import PROFILE_SLOTS
 from app.config import settings
 from app.domain.errors import GameError
@@ -202,11 +203,14 @@ class AuthService:
         }
 
     def _profile_dicts(self, session, user: User) -> list[dict[str, Any]]:
+        mode = deployment_mode()
         profiles = list(
             session.scalars(
                 select(Profile).where(Profile.user_id == user.id).order_by(Profile.id)
             ).all()
         )
+        if mode is not None:
+            profiles = [profile for profile in profiles if profile.slot == mode]
         return [
             {
                 "id": profile.id,

@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.mode_agent import deployment_mode, ensure_profile_mode
 from app.domain.errors import GameError
 from app.infrastructure.db.models import (
     Profile,
@@ -105,9 +106,15 @@ class ProfileService:
                 for character in characters
             ]
 
+    def _visible_slots(self) -> tuple[tuple[str, str, str], ...]:
+        mode = deployment_mode()
+        if mode is None:
+            return PROFILE_SLOTS
+        return tuple(item for item in PROFILE_SLOTS if item[0] == mode)
+
     def _ensure_for_user(self, session: Session, user: User) -> list[Profile]:
         profiles: list[Profile] = []
-        for slot, family, label in PROFILE_SLOTS:
+        for slot, family, label in self._visible_slots():
             profile = self.repo.get_profile_by_slot(session, user.id, slot)
             if profile is None:
                 profile = self.repo.create_profile(
@@ -121,7 +128,11 @@ class ProfileService:
 
         preference = self.repo.get_preference(session, user.id)
         default_profile = next(
-            (profile for profile in profiles if profile.slot == DEFAULT_SLOT),
+            (
+                profile
+                for profile in profiles
+                if profile.slot == (deployment_mode() or DEFAULT_SLOT)
+            ),
             profiles[0],
         )
         if preference is None:
@@ -156,7 +167,11 @@ class ProfileService:
                 if profile.id == preference.active_profile_id:
                     return profile
         return next(
-            (profile for profile in profiles if profile.slot == DEFAULT_SLOT),
+            (
+                profile
+                for profile in profiles
+                if profile.slot == (deployment_mode() or DEFAULT_SLOT)
+            ),
             profiles[0],
         )
 
@@ -170,6 +185,7 @@ class ProfileService:
                 f"档案不存在或不属于当前账号：{profile_id}",
                 404,
             )
+        ensure_profile_mode(profile)
         return profile
 
     def _user_dict(self, user: User) -> dict[str, Any]:

@@ -251,6 +251,7 @@ class SecretThreadService:
             },
         )
         data = dict(data)
+        data["reply"] = self._sanitize_private(str(data.get("reply") or ""), thread)
         data["_usage"] = usage
         return data
 
@@ -424,7 +425,7 @@ class SecretThreadService:
             usage = data.get("_usage")
         except Exception:
             data = {}
-        reply = str(data.get("reply") or "").strip()
+        reply = self._sanitize_private(str(data.get("reply") or ""), thread)
         if not reply:
             resolution = self._resolve(session, room, thread, answer, status="resolved")
             self._send_private(
@@ -568,6 +569,13 @@ class SecretThreadService:
             return {}, usage
         return json.loads(content[start : end + 1]), usage
 
+    def _sanitize_private(self, text: str, thread: SecretThread) -> str:
+        """即使私聊也不允许模型逐字回显暗线原文。"""
+        text = text.strip()
+        if text and thread.secret_line and thread.secret_line in text:
+            return "（暗线）这件事我们以后再谈。你先说说你的打算。"
+        return text
+
     def _sanitize_summary(self, summary: str, thread: SecretThread) -> str:
         summary = summary.strip()
         if not summary:
@@ -618,21 +626,8 @@ class SecretThreadService:
             resolution,
             canon=True,
         )
-        if any(word in choice for word in ("公开", "坦白", "说出", "承认")):
-            self.repo.append_event(
-                session,
-                room,
-                "secret.shared",
-                "table",
-                "table",
-                "player",
-                thread.member_id,
-                {
-                    "text": f"（公开暗线）{thread.secret_line}",
-                    "author_name": "玩家",
-                },
-                canon=True,
-            )
+        # 暗线内容是私聊，不能因为选择“承认”就自动广播到桌面。
+        # 只有玩家显式调用 share_secret 才会产生 secret.shared。
         return resolution
 
     def _thread_open_result(self, thread: SecretThread) -> dict[str, Any]:

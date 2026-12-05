@@ -2,6 +2,9 @@ import os
 from pathlib import Path
 
 os.environ["DATABASE_URL"] = "sqlite:///./data/test_trpg.db"
+# 测试默认跑单进程全模式；独立部署用例用 monkeypatch 临时设置。
+os.environ.pop("APP_MODE", None)
+os.environ.pop("MODE_DATABASE_URL", None)
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["DICE_SEED"] = "7"
 os.environ["AGENT_WORKER_ENABLED"] = "false"

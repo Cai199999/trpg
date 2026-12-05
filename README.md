@@ -274,6 +274,14 @@ python scripts/e2e_modes.py --mock --scenario dnd
 
 # 三个相似游戏放在同一份报告里对照
 python scripts/e2e_modes.py --mock --scenario all
+
+# 三个独立房子：各自数据库、禁止跨模式
+python scripts/e2e_modes.py --mock --scenario coc --app-mode coc
+python scripts/e2e_modes.py --mock --scenario dnd --app-mode dnd
+python scripts/e2e_modes.py --mock --scenario custom --app-mode custom
+
+# 带 secret_line 的角色 + 暗线异步链路（真实模型去掉 --mock）
+python scripts/e2e_modes.py --scenario custom --app-mode custom --secret-character
 ```
 
 - 覆盖 `AI GM` 与 `房主 GM + AI 辅助` 两条完整链路：建房、故事准备/发布、加入、
@@ -321,6 +329,14 @@ python scripts/e2e_modes.py --mock --scenario all
 - 开关：`ANALYTICS_ENABLED=false` 关闭埋点写入，反馈接口返回
   `ANALYTICS_DISABLED`；`ANALYTICS_SALT` 用于档案哈希；
   `AGENT_DEBUG_ENABLED` 控制模式配置中的调试开关。
+- 独立部署：`APP_MODE=coc|dnd|custom` 时只服务一个游戏，默认使用
+  `data/trpg_<mode>.db`；`MODE_DATABASE_URL` 可显式指定。
+  `create_room` / `join_room` / 档案服务会硬校验
+  `PROFILE_MODE_MISMATCH`、`MODE_DEPLOYMENT_MISMATCH`，不再允许跨模式。
+- 带暗线角色：`reporter_secret` 预制卡带有 `secret_line`；
+  `--secret-character` 会跑通“开启暗线 → 私聊作答 → worker → 结算”，
+  并检查 0 泄露与暗线 token 归属。暗线选择“承认”不会自动公开原文，
+  只有玩家显式调用 `share_secret` 才公开。
 
 ## 测试
 
@@ -331,7 +347,8 @@ black --check app tests migrations scripts
 
 当前覆盖：迁移、内容包、规则引擎（d100/d20/理智/法术位）、三套黄金流程、
 档案隔离、版本锁定、建房 API、检索与可见性隔离、交互埋点/反馈/隐私边界、
-三模式 Agent 配置与 trace 过滤、按模式 worker、真实 E2E 评测框架（Mock）。
+三模式 Agent 配置与 trace 过滤、按模式 worker、独立部署与跨模式拒绝、
+带暗线角色的真实 E2E、真实 E2E 评测框架（Mock）。
 
 ## 目录
 
