@@ -142,7 +142,7 @@ def test_diagnosis_flags_coc_failure_without_cost() -> None:
                 "turn_id": "t1",
                 "entry_kind": "action",
                 "intent_label": "investigate",
-                "routing_decision": {"source": "llm"},
+                "routing_decision": {"source": "llm", "next": "kn_02"},
                 "keeper": {
                     "contract": KEEPER_CONTRACT_ID,
                     "failure_consequence": {},
@@ -155,12 +155,25 @@ def test_diagnosis_flags_coc_failure_without_cost() -> None:
                 "turn_id": "t2",
                 "entry_kind": "action",
                 "intent_label": "investigate",
-                "routing_decision": {"source": "llm"},
+                "routing_decision": {"source": "llm", "next": "kn_03"},
                 "keeper": {
                     "contract": KEEPER_CONTRACT_ID,
                     "failure_consequence": {"kind": "time", "clock_min": 10},
                 },
                 "extra": {"check_state": "critical_failure"},
+            }
+        },
+        {
+            "payload": {
+                "turn_id": "t3",
+                "entry_kind": "action",
+                "intent_label": "investigate",
+                "routing_decision": {"source": "no_resolution"},
+                "keeper": {
+                    "contract": KEEPER_CONTRACT_ID,
+                    "failure_consequence": {},
+                },
+                "extra": {"check_state": "failure"},
             }
         },
     ]

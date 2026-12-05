@@ -379,7 +379,11 @@ class GameService:
                     "dm",
                     "system",
                     None,
-                    {"phase": "start", "reason": llm_error},
+                    {
+                        "phase": "start",
+                        "reason": llm_error,
+                        "error_kind": (result.meta or {}).get("error_kind"),
+                    },
                 )
             return self._build_view(session, room, profile_id=profile_id)
 
@@ -944,6 +948,8 @@ class GameService:
                         "phase": "action",
                         "plan_error": plan_error,
                         "narrate_error": narrate_error,
+                        "error_kind": (plan.meta or {}).get("error_kind")
+                        or (narration.meta or {}).get("error_kind"),
                     },
                 )
             self.memory_service.maybe_summarize(session, room)
@@ -1738,20 +1744,57 @@ class GameService:
             raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
         return room
 
+    @staticmethod
+    def _llm_error_kind(error: str) -> str:
+        """把上游错误归纳成可展示的类别，不把 API 细节直接给玩家。"""
+        text = str(error or "")
+        lowered = text.lower()
+        if (
+            "402" in text
+            or "payment required" in lowered
+            or "insufficient" in lowered
+            or "quota" in lowered
+        ):
+            return "quota"
+        if (
+            "401" in text
+            or "403" in text
+            or "unauthorized" in lowered
+            or "invalid api key" in lowered
+        ):
+            return "auth"
+        if "timeout" in lowered or "timed out" in lowered:
+            return "timeout"
+        if "429" in text or "rate limit" in lowered:
+            return "rate_limit"
+        return "unavailable"
+
+    @staticmethod
+    def _llm_error_text(kind: str) -> str:
+        return {
+            "quota": "模型额度不足，本回合没有生成叙事。请充值或切换到 Mock 模式后重试。",
+            "auth": "模型鉴权失败，本回合没有生成叙事。请检查 API Key。",
+            "timeout": "模型响应超时，本回合没有生成叙事。请稍后重试。",
+            "rate_limit": "模型请求过于频繁，本回合没有生成叙事。请稍后重试。",
+            "unavailable": "模型服务暂时不可用，本回合没有生成叙事。请稍后重试。",
+        }.get(kind, "模型服务暂时不可用，本回合没有生成叙事。")
+
     def _safe_respond(
         self, context: dict, fallback: str
     ) -> tuple[LLMResult, str | None]:
-        """LLM 失败时降级为占位叙事，避免接口 500。"""
+        """LLM 失败时降级为可读提示，避免接口 500 或只显示“……”."""
         try:
             return self.llm.respond(context), None
         except Exception as exc:  # 网络/配额/解析错误都不应打断房间
+            error = str(exc)
+            kind = self._llm_error_kind(error)
             return (
                 LLMResult(
-                    narration=fallback,
+                    narration=self._llm_error_text(kind) or fallback,
                     tool_calls=[],
-                    meta={"fallback": True},
+                    meta={"fallback": True, "error_kind": kind},
                 ),
-                str(exc),
+                error,
             )
 
     @staticmethod

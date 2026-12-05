@@ -171,7 +171,12 @@ def _snapshot_stats(conn: sqlite3.Connection) -> tuple[int, int, int, int, int, 
             or (payload.get("extra") or {}).get("check_state")
             or ""
         )
-        if check_state in {"failure", "critical_failure"}:
+        routing = payload.get("routing_decision") or {}
+        advanced = bool(payload.get("key_node_advanced")) or bool(
+            (routing.get("next") if isinstance(routing, dict) else None)
+            or (routing.get("ending_id") if isinstance(routing, dict) else None)
+        )
+        if check_state in {"failure", "critical_failure"} and advanced:
             keeper_failures += 1
             if keeper.get("failure_consequence"):
                 keeper_costs += 1

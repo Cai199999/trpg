@@ -68,7 +68,23 @@ coc_attack 失败：非法骰子表达式：1d3+1d6
 - 选中内容在 `mouseup` 时缓存，避免点击按钮时选区被清除；
 - 进入新房间时清空待加入选区。
 
-## 6. 验证
+## 6. DeepSeek 402 降级（同日续查）
+
+房间 4 最近两条「数到十三」「什么意思」不是检定失败：
+
+- `llm.fallback` 同时记录 plan/narrate 错误：
+  `Client error '402 Payment Required'`；
+- 因此 plan 没有工具调用，narrate 只返回「……」，节点停在 `kn_04`；
+- 这是上游额度问题，代码无法修复。
+
+降级提示已改进：
+
+- `_safe_respond` 把错误归类为 `quota / auth / timeout / rate_limit / unavailable`；
+- 叙事降级为可读提示（如“模型额度不足……请充值或切换 Mock”）；
+- `llm.fallback` 事件写 `error_kind`，诊断可直接统计；
+- 不再只显示「……」。
+
+## 7. 验证
 
 - 全量：**257 passed**；
 - 层状态：39/39 信号通过，0 警告、0 n/a；

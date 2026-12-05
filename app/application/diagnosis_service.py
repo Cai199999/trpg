@@ -130,7 +130,12 @@ def diagnose_snapshots(
             check_state = str(
                 payload.get("check_state") or extra.get("check_state") or ""
             )
-            if check_state in {"failure", "critical_failure"}:
+            # 只有“失败且推进/结束节点”才要求失败代价；
+            # 信息性失败（听不清、看不清）不推进节点，不应拉低比例。
+            advanced = bool(payload.get("key_node_advanced")) or bool(
+                routing.get("next") or routing.get("ending_id")
+            )
+            if check_state in {"failure", "critical_failure"} and advanced:
                 keeper_failure_turns += 1
                 if keeper.get("failure_consequence"):
                     keeper_failure_costs += 1

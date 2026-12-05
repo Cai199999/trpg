@@ -9,6 +9,14 @@ class _FailingLLM:
         raise RuntimeError("upstream timeout")
 
 
+class _QuotaLLM:
+    def respond(self, context: dict) -> LLMResult:
+        raise RuntimeError(
+            "Client error '402 Payment Required' for url "
+            "'https://api.deepseek.com/v1/chat/completions'"
+        )
+
+
 class _LeakyLLM:
     def respond(self, context: dict) -> LLMResult:
         return LLMResult(
@@ -25,8 +33,23 @@ def test_llm_failure_falls_back_instead_of_500() -> None:
 
     assert view.status == "playing"
     assert view.messages
+    assert "超时" in view.messages[0].text
     events = service.get_events(created.session_id)
-    assert any(event["type"] == "llm.fallback" for event in events)
+    fallback = next(event for event in events if event["type"] == "llm.fallback")
+    assert fallback["payload"]["error_kind"] == "timeout"
+
+
+def test_quota_error_is_explained_to_player() -> None:
+    service = GameService(llm=_QuotaLLM())
+    created = service.create_session()
+
+    view = service.start(created.session_id)
+
+    assert view.status == "playing"
+    assert "额度不足" in view.messages[0].text
+    events = service.get_events(created.session_id)
+    fallback = next(event for event in events if event["type"] == "llm.fallback")
+    assert fallback["payload"]["error_kind"] == "quota"
 
 
 def test_narration_guard_strips_secret_and_node_id() -> None:
