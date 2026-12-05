@@ -20,3 +20,5 @@ class ToolSpec:
         default_factory=lambda: {"type": "object", "properties": {}}
     )
     handler_key: str = ""
+    # 紧凑目录用的短描述；为空时由 prompt 层按 description 首句截断。
+    brief: str = ""

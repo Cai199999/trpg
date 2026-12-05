@@ -578,6 +578,11 @@ class GameService:
                 actor_character=actor_character,
                 viewer_profile_id=member.profile_id,
             )
+            # 规划前先按玩家原文做一次确定性意图判断，仅用于裁剪工具描述；
+            # 回合结束后仍会用实际工具结果重算一次，写入快照供诊断。
+            plan_context["player_intent"] = classify_intent(
+                text, input_type=normalized_input
+            ).to_payload()
 
         # 2) LLM 规划工具，不占数据库事务。
         plan, plan_error = self._safe_respond(plan_context, "")

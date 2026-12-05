@@ -109,6 +109,51 @@ def test_compact_tool_catalog_uses_signatures() -> None:
     )
 
 
+def _intent_catalog_context(confidence: float) -> dict:
+    return {
+        "player_intent": {"label": "combat", "confidence": confidence},
+        "ruleset": {
+            "tool_catalog": [
+                {
+                    "name": "coc_attack",
+                    "description": "攻击检定；命中后掷伤害并加伤害加值。",
+                    "brief": "攻击检定；命中后掷伤害。",
+                    "parameters": {"properties": {"skill": {"type": "string"}}},
+                },
+                {
+                    "name": "npc_talk",
+                    "description": "与 NPC 深入交涉并返回信任范围内的信息。",
+                    "brief": "与 NPC 交涉并返回可透露信息。",
+                    "parameters": {"properties": {"npc_id": {"type": "string"}}},
+                },
+                {
+                    "name": "roll_dice",
+                    "description": "掷骰。",
+                    "brief": "掷骰。",
+                    "parameters": {"properties": {"expr": {"type": "string"}}},
+                },
+            ]
+        },
+    }
+
+
+def test_compact_catalog_keeps_intent_tools_and_hides_irrelevant_briefs() -> None:
+    text = _render_tool_catalog(_intent_catalog_context(0.8))
+    # 战斗意图：攻击与通用掷骰保留描述。
+    assert "coc_attack(skill?:str)：攻击检定；命中后掷伤害。" in text
+    assert "roll_dice(expr?:str)：掷骰。" in text
+    # NPC 交涉不在战斗意图内：只留签名，不展开描述。
+    assert "npc_talk(npc_id?:str)" in text
+    assert "与 NPC 交涉并返回可透露信息" not in text
+    assert "未展开描述的工具仍可调用" in text
+
+
+def test_compact_catalog_ignores_low_confidence_intent() -> None:
+    text = _render_tool_catalog(_intent_catalog_context(0.3))
+    assert "npc_talk(npc_id?:str)：与 NPC 交涉并返回可透露信息。" in text
+    assert "未展开描述的工具仍可调用" not in text
+
+
 def test_user_context_strips_prompt_duplicates() -> None:
     user_context = _user_context(
         {
@@ -149,6 +194,22 @@ def test_user_context_drops_diagnostics_and_repeated_story_fields() -> None:
     assert "opening" not in user_context["world"]
     assert "premise" not in user_context["world"]
     assert user_context["story_bible"]["premise"] == "梗概"
+
+
+def test_user_context_drops_intent_and_duplicate_module_tags() -> None:
+    user_context = _user_context(
+        {
+            "phase": "plan",
+            "player_intent": {"label": "combat", "confidence": 0.8},
+            "module": {
+                "id": "the_thirteenth_bell",
+                "story_tags": ["钟楼", "海雾"],
+                "story_source": "preset",
+            },
+        }
+    )
+    assert "player_intent" not in user_context
+    assert user_context["module"] == {"id": "the_thirteenth_bell"}
 
 
 def test_user_context_keeps_opening_on_start() -> None:

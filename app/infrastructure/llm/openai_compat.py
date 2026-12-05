@@ -75,6 +75,64 @@ def _compact_parameters(schema: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+# 任何意图下都可能用到的工具：推进节点、提问、私密沟通、掷骰。
+_UNIVERSAL_TOOLS = frozenset(
+    {
+        "roll_dice",
+        "resolve_node",
+        "ask_player",
+        "send_gm_message",
+        "open_secret_thread",
+        "send_gm_note",
+    }
+)
+
+# 意图 → 相关工具名片段。命中片段或属于通用工具时保留描述；
+# 其余工具只留签名，模型仍可调用，只是本回合不展开说明。
+_INTENT_TOOL_MARKERS: dict[str, tuple[str, ...]] = {
+    "combat": (
+        "attack",
+        "damage",
+        "sanity",
+        "condition",
+        "check",
+        "save",
+        "opposed",
+        "first_aid",
+        "spell",
+    ),
+    "investigate": ("check", "save", "opposed", "npc_talk"),
+    "social": ("npc_talk", "check", "save", "opposed"),
+    "move": ("move_token", "check", "save", "check_skill"),
+    "skill": ("check", "save", "check_skill", "update_character", "first_aid"),
+    "item": ("check", "save", "check_skill", "update_character"),
+    "rest": ("rest", "first_aid", "update_character"),
+}
+# 低于该置信度不裁剪，避免弱信号把本轮真正要用的工具描述藏起来。
+_MIN_INTENT_CONFIDENCE = 0.5
+
+
+def _catalog_intent(context: dict[str, Any]) -> str:
+    """返回可用于裁剪工具描述的意图标签；不可用时返回空串。"""
+    intent = context.get("player_intent")
+    if not isinstance(intent, dict):
+        return ""
+    label = str(intent.get("label") or "")
+    try:
+        confidence = float(intent.get("confidence") or 0)
+    except (TypeError, ValueError):
+        confidence = 0.0
+    if label not in _INTENT_TOOL_MARKERS or confidence < _MIN_INTENT_CONFIDENCE:
+        return ""
+    return label
+
+
+def _tool_in_intent_scope(name: str, label: str) -> bool:
+    if name in _UNIVERSAL_TOOLS:
+        return True
+    return any(marker in name for marker in _INTENT_TOOL_MARKERS[label])
+
+
 def _render_tool_catalog(context: dict[str, Any]) -> str:
     ruleset = context.get("ruleset") or {}
     tools = ruleset.get("tool_catalog") or []
@@ -82,18 +140,25 @@ def _render_tool_catalog(context: dict[str, Any]) -> str:
         return "当前规则没有可用工具。"
     lines = ["可用工具（只可调用以下工具）："]
     compact = bool(settings.llm_compact_tool_catalog)
+    intent = _catalog_intent(context) if compact else ""
     if compact:
         lines.append("参数类型后的 ? 表示可选；服务端仍会做完整 JSON Schema 校验。")
+        if intent:
+            lines.append("本回合未展开描述的工具仍可调用。")
     for tool in tools:
         name = tool.get("name")
-        description = tool.get("description", "")
+        description = tool.get("brief") or tool.get("description", "")
         if not compact:
             lines.append(
-                f"- {name}: {description} "
+                f"- {name}: {tool.get('description', '')} "
                 f"参数 schema: {json.dumps(tool.get('parameters', {}), ensure_ascii=False)}"
             )
             continue
         signature = _compact_parameters(tool.get("parameters") or {})
+        if intent and not _tool_in_intent_scope(str(name), intent):
+            # 意图明确时只保留签名；名字与参数仍足以在意外情况下调用。
+            lines.append(f"- {name}({signature})" if signature else f"- {name}")
+            continue
         if signature:
             lines.append(f"- {name}({signature})：{description}")
         else:
@@ -210,12 +275,23 @@ def _user_context(context: dict[str, Any]) -> dict[str, Any]:
     # 2) run_sheet 是 Mock/适配器所需字段；真实模型要的 id/title/premise/
     #    opening/instance 已分别由 module、world、state 提供。
     payload.pop("run_sheet", None)
+    # 3) 意图只在渲染工具目录时使用，不进入用户 JSON。
+    payload.pop("player_intent", None)
+
+    # 4) story_tags 已渲染进 system prompt；story_source 不参与叙事。
+    module = dict(payload.get("module") or {})
+    for key in ("story_tags", "story_source"):
+        module.pop(key, None)
+    if module:
+        payload["module"] = module
+    else:
+        payload.pop("module", None)
 
     world = dict(payload.get("world") or {})
-    # 3) 开场白在 start 之后已经是 messages 的第一条叙事，不再每回合注入。
+    # 5) 开场白在 start 之后已经是 messages 的第一条叙事，不再每回合注入。
     if phase != "start":
         world.pop("opening", None)
-    # 4) premise 与 story_bible.premise 重复，保留 story_bible 一份即可。
+    # 6) premise 与 story_bible.premise 重复，保留 story_bible 一份即可。
     story_bible = payload.get("story_bible")
     if isinstance(story_bible, dict) and story_bible.get("premise"):
         world.pop("premise", None)

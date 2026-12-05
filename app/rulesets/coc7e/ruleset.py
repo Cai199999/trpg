@@ -657,6 +657,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="roll_dice",
+                brief="掷骰，如 1d100、1d10+2。",
             ),
             ToolSpec(
                 name="coc_check",
@@ -673,6 +674,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="check",
+                brief="技能/属性检定；d100 ≤ 目标成功。",
             ),
             ToolSpec(
                 name="coc_sanity_check",
@@ -687,6 +689,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="check",
+                brief="理智检定；按结果扣 SAN，单次 ≥5 临时疯狂。",
             ),
             ToolSpec(
                 name="coc_opposed",
@@ -701,6 +704,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="check",
+                brief="对抗检定；比较成功等级。",
             ),
             ToolSpec(
                 name="coc_attack",
@@ -715,6 +719,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="check",
+                brief="攻击检定；命中后掷伤害。",
             ),
             ToolSpec(
                 name="coc_damage",
@@ -728,6 +733,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="effect",
+                brief="增减 HP/MP/SAN/幸运；delta 为增量。",
             ),
             ToolSpec(
                 name="coc_first_aid",
@@ -738,6 +744,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="effect",
+                brief="急救恢复 HP。",
             ),
             ToolSpec(
                 name="move_token",
@@ -751,6 +758,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="move_token",
+                brief="移动 token 到相邻区域并揭示。",
             ),
             ToolSpec(
                 name="resolve_node",
@@ -764,6 +772,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="resolve_node",
+                brief="标记节点已解决并按链接推进。",
             ),
             ToolSpec(
                 name="npc_talk",
@@ -785,6 +794,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="npc_talk",
+                brief="与 NPC 交涉，按 approach 检定并返回其可透露信息；NPC 问答优先用它，不要自行发放知识或秘密。",
             ),
             ToolSpec(
                 name="ask_player",
@@ -806,6 +816,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="ask_player",
+                brief="意图不明或需玩家决定时，提一个短问题与选项。",
             ),
             ToolSpec(
                 name="send_gm_message",
@@ -823,6 +834,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="send_gm_message",
+                brief="向当前玩家发仅其与 GM 可见的密语；暗线/私密约定必须用它。",
             ),
             ToolSpec(
                 name="open_secret_thread",
@@ -847,6 +859,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="open_secret_thread",
+                brief="暗线事件时静默开启线程，立即返回，不阻塞回合。",
             ),
             ToolSpec(
                 name="send_gm_note",
@@ -861,6 +874,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="send_gm_note",
+                brief="向真人 GM 发仅 GM 可见的辅助提示。",
             ),
         )
 

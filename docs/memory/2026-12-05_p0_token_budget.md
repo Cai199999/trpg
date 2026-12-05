@@ -215,6 +215,46 @@ narrate `world` 556→419；start `world` 527→483（仍保留 opening）。
 
 验证：`tests/test_prompt_metrics.py` 新增 2 条去重测试；全量 **271 passed**。
 
+## P4 按意图裁剪工具目录（同日续做）
+
+`system.tools` 是 plan 阶段剩余的最大单段（645），但 14 个工具里
+多数与本回合意图无关。处理分两层：
+
+1. **短描述**：`ToolSpec` 新增可选 `brief`，CoC 14 个工具全部补齐；
+   紧凑目录优先渲染 `brief`（397 → 217 token），完整 `description`
+   仍保留在规则系统中。
+2. **意图裁剪**：GameService 在 plan 前按玩家原文做一次确定性意图判断
+   （`classify_intent(text)`，不增加 LLM 调用），写入 `player_intent`；
+   prompt 层据此只展开“意图相关 + 通用”工具的描述：
+   - 通用：`roll_dice`、`resolve_node`、`ask_player`、`send_gm_message`、
+     `open_secret_thread`、`send_gm_note`；
+   - combat：attack/damage/sanity/condition/check/save/opposed/first_aid/spell；
+   - investigate：check/save/opposed/npc_talk；social 同理；
+   - move/skill/item/rest 各有对应片段。
+   - 置信度 `< 0.5` 或标签 `other` 时不裁剪，避免弱信号误导。
+   - 未展开的工具仍输出名字与参数签名，模型在意外情况下仍可调用。
+3. 用户消息去掉已渲染进 system prompt 的 `module.story_tags` /
+   `story_source`；`player_intent` 只用于渲染，不进入用户 JSON。
+
+同场景真实模型复测（CoC 1 局 / 6 回合）：
+
+| 指标 | P3 后 | P4 后 | 变化 |
+| --- | --- | --- | --- |
+| 总 token | 51,212 | **50,701** | -1.0% |
+| Prompt | 48,895 | 48,289 | -1.2% |
+| 单次 prompt 均值 | 6,985 | **6,898** | -1.2% |
+| `system.tools` | 645 | **447** | -30.7% |
+| plan 估算 | 3,822 | **3,655** | -4.4% |
+
+说明：工具目录只在 plan 阶段出现（每局约 6 次），所以整体降幅小于
+单段降幅。实际动作归类为 investigate / move / other，模型仍正确调用
+`npc_talk`、`move_token`、`coc_check`、`resolve_node`。
+
+质量：100% 完局，0 LLM 错误、0 fallback、0 泄露、0 重复行动；
+12 次工具调用，耗时 21.2 s。
+
+验证：新增 3 条工具目录/去重测试；全量 **274 passed**。
+
 ## 可检测性
 
 - L8 新增信号 `Prompt 分段预算样本`：`snapshot:prompt_sections_samples`；

@@ -361,8 +361,9 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   - P1 前：86,019 token（prompt 83,166 / completion 2,853）
   - P1 后：**59,906 token**（prompt 57,497 / completion 2,409），-30.4%
   - P2 后：**58,175 token**（prompt 55,442 / completion 2,733），累计 -32.4%
-  - P3 后：**51,212 token**（prompt 48,895 / completion 2,317），累计 -40.5%
-  - 单次行动实际 prompt 均值 12,922 → 8,774 → **6,985**。
+  - P3 后：51,212 token（prompt 48,895 / completion 2,317），累计 -40.5%
+  - P4 后：**50,701 token**（prompt 48,289 / completion 2,412），累计 -41.1%
+  - 单次行动实际 prompt 均值 12,922 → 8,774 → 6,985 → **6,898**。
 - P1 裁剪：用户消息不再重复 system 内容、start 去掉工具目录、
   最近 4 条全文 + 更早 80 字摘要、retrieval 与最近消息去重并收紧到
   `RETRIEVAL_TOP_K=4` / `RETRIEVAL_CONTEXT_BUDGET=700`。
@@ -374,6 +375,11 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   重复的 `world.premise`、`ruleset.license`；
   plan 估算 4,363 → 3,822，narrate 4,079 → 3,565。
   Mock 仍收到完整 `run_sheet`，行为不变。
+- P4 裁剪：工具目录增加 `brief` 短描述，并按玩家意图只展开相关工具：
+  `system.tools` 645 → **447**（-31%）；意图置信度低于 0.5 时不裁剪，
+  未展开的工具仍保留名字与签名可调用；`LLM_COMPACT_TOOL_CATALOG=false`
+  仍回退完整 JSON Schema。
+  用户消息同时去掉已渲染进 system 的 `module.story_tags` / `story_source`。
 
 ### 交互埋点与量化报表（迁移 0012–0014）
 
