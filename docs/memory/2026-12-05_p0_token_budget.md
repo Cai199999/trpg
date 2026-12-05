@@ -113,23 +113,52 @@ Prompt 分段：
 - 相比旧记录 145,536 token，本局 86,019 token；但 completion 只有 2,853，
   说明主要降幅来自此前的上下文压缩与 CoC NPC 信息过滤，`max_tokens` 主要起上限保护作用。
 
-下一轮最值得砍：
+## P1 定向瘦身（同日续做）
 
-1. `start` 阶段不需要工具目录，可在非 plan 阶段移除 tools（单次约省 1,108）；
-2. `messages` 在 plan 1,318 / narrate 1,151：改为“最近 4 条全文 + 更早摘要”，
-   而不是固定最近 12 条；
-3. `retrieval` 445–480：与 messages 去重，并按节点相关性收紧 top-k；
-4. `context.ruleset` 1,569 含完整工具目录，可拆分“规则片段”和“按需工具描述”。
+基于上面的真实分段，做了四项不改变规则/路由的裁剪：
+
+1. **用户消息去重**：`system_prompt`、`agent_background`、`tool_catalog`、
+   `keeper` 已放在 system 消息里，不再在 user JSON 中重复；
+2. **start 阶段移除工具目录**：开局只叙事，不调用工具；
+3. **messages 分层**：最近 4 条保留全文，更早窗口内消息压成 80 字摘要，
+   总窗口仍为 12 条；
+4. **retrieval 去重 + 收紧**：与最近消息重复的检索项剔除；
+   `RETRIEVAL_TOP_K` 5→4、`RETRIEVAL_CONTEXT_BUDGET` 800→700。
+
+同场景真实模型复测（CoC 1 局 / 6 回合）：
+
+| 指标 | P1 前 | P1 后 | 变化 |
+| --- | --- | --- | --- |
+| 总 token | 86,019 | **59,906** | -30.4% |
+| Prompt | 83,166 | 57,497 | -30.9% |
+| Completion | 2,853 | 2,409 | -15.6% |
+| 耗时 | 22.9 s | 20.5 s | -10.5% |
+| 单次行动实际 prompt 均值 | 12,922 | **9,117** | -29.5% |
+| plan 估算 | 7,557 | 4,780 | -36.7% |
+| narrate 估算 | 5,369 | 3,986 | -25.8% |
+| start 估算 | 5,500 | 2,645 | -51.9% |
+
+分段变化：
+
+- `context.messages`：plan 1,318→649、narrate 1,151→668；
+- `context.ruleset` 不再进入前列（重复内容已移除）；
+- `retrieval` 不再进入前列（去重后多数与最近消息重合）；
+- 当前 plan 最大头是 `system.tools=1108`，narrate 是 `context.messages≈668`
+  与 `system.base=594`。
+
+质量：0 LLM 错误、0 fallback、0 泄露、0 工具失败、0 自动推进。
 
 ## 可检测性
 
 - L8 新增信号 `Prompt 分段预算样本`：`snapshot:prompt_sections_samples`；
-- 首次状态：36 通过、0 警告、3 项 n/a（缺失败/NPC/意图样本）；
-- 全量：**247 passed**；11 层 / 79 模块 / 39 项信号。
+- 状态：36 通过、0 警告、3 项 n/a（缺失败/NPC/意图样本）；
+- 全量：**251 passed**；11 层 / 79 模块 / 39 项信号。
 
 ## 边界
 
 - 估算是启发式，不是模型 tokenizer 的精确计数；
 - 故事草稿/角色 Agent/暗线只加了 `max_tokens`，尚未做分段统计；
-- 真实模型的分段样本需要跑一局后才能进入数据；Mock 的 module 含脚本，不代表真实成本；
-- 下一步 P1：用真实模型跑 1–2 局，确认最大头后再做世界书/检索/摘要的定向瘦身。
+- Mock 的 module 含脚本，不代表真实成本；
+- 下一步：`system.tools` 1,108 是 plan 的最大单段，可按意图/阶段裁剪工具描述；
+  `system.base` 594、`world` 540、`character` 245 仍可继续压缩；
+  completion 2,409 说明 `max_tokens` 目前不是瓶颈。

@@ -144,14 +144,35 @@ def _phase_max_tokens(phase: str | None) -> int:
     return max(settings.llm_narrate_max_tokens, settings.llm_plan_max_tokens)
 
 
-def _prompt_sections(context: dict[str, Any]) -> dict[str, Any]:
+def _user_context(context: dict[str, Any]) -> dict[str, Any]:
+    """去掉已经放进 system prompt 的重复内容，减少用户消息 token。
+
+    system_prompt / agent_background / tool_catalog / keeper 已在系统消息中，
+    不再在 user JSON 中重复；Mock 不经过这里，行为不变。
+    """
+    payload = dict(context)
+    ruleset = dict(payload.get("ruleset") or {})
+    for key in ("system_prompt", "agent_background", "tool_catalog"):
+        ruleset.pop(key, None)
+    if ruleset:
+        payload["ruleset"] = ruleset
+    else:
+        payload.pop("ruleset", None)
+    payload.pop("keeper", None)
+    return payload
+
+
+def _prompt_sections(
+    context: dict[str, Any], user_context: dict[str, Any] | None = None
+) -> dict[str, Any]:
     system_prompt, system_sections = build_system_prompt_with_sections(context)
-    context_breakdown = context_sections(context)
+    user_context = user_context if user_context is not None else context
+    context_breakdown = context_sections(user_context)
     return {
         "system": system_sections,
         "context": context_breakdown,
         "system_total": estimate_tokens(system_prompt),
-        "user_total": estimate_tokens(json.dumps(context, ensure_ascii=False)),
+        "user_total": estimate_tokens(json.dumps(user_context, ensure_ascii=False)),
         "estimated_total": sum(system_sections.values())
         + sum(context_breakdown.values()),
     }
@@ -215,13 +236,14 @@ class OpenAICompatibleClient:
     def respond(self, context: dict[str, Any]) -> LLMResult:
         phase = context.get("phase")
         system_prompt, _ = build_system_prompt_with_sections(context)
+        user_context = _user_context(context)
         messages = [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
+            {"role": "user", "content": json.dumps(user_context, ensure_ascii=False)},
         ]
         max_tokens = _phase_max_tokens(phase)
         temperature = settings.llm_temperature
-        prompt_sections = _prompt_sections(context)
+        prompt_sections = _prompt_sections(context, user_context)
         meta = {"prompt_sections": prompt_sections}
 
         text, usage = self._request(

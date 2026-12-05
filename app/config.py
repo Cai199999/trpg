@@ -62,11 +62,14 @@ class Settings(BaseSettings):
     coc_failure_forward_enabled: bool = True
     coc_failure_clock_min: int = 10
     context_recent_messages: int = 12
+    # 最近 N 条保留全文，更早的窗口内消息压成短摘要。
+    context_recent_full_messages: int = 4
+    context_digest_chars: int = 80
     context_message_budget: int = 3000
     memory_summary_every: int = 8
     memory_highlight_limit: int = 8
-    retrieval_top_k: int = 5
-    retrieval_context_budget: int = 800
+    retrieval_top_k: int = 4
+    retrieval_context_budget: int = 700
     test_room_limit: int = 10
     # 结构化交互埋点与赛后反馈；关闭后不写 interaction_event，反馈接口返回 409。
     analytics_enabled: bool = True

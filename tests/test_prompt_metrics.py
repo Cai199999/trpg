@@ -7,6 +7,7 @@ from app.config import settings
 from app.domain.token_budget import estimate_tokens
 from app.infrastructure.llm.openai_compat import (
     _phase_max_tokens,
+    _user_context,
     build_system_prompt_with_sections,
 )
 
@@ -69,6 +70,28 @@ def test_system_prompt_sections_include_keeper_tools_and_phase() -> None:
     assert sections["keeper"] > 0
     assert sections["tools"] > 0
     assert sections["phase"] > 0
+
+
+def test_user_context_strips_prompt_duplicates() -> None:
+    user_context = _user_context(
+        {
+            "phase": "plan",
+            "keeper": {"id": "coc_keeper_v1", "principles": ["x"]},
+            "ruleset": {
+                "id": "coc7e",
+                "system_prompt": "规则片段",
+                "agent_background": "CoC 背景",
+                "tool_catalog": [{"name": "npc_talk"}],
+            },
+            "world": {"title": "钟楼"},
+        }
+    )
+    assert "keeper" not in user_context
+    assert "system_prompt" not in user_context["ruleset"]
+    assert "agent_background" not in user_context["ruleset"]
+    assert "tool_catalog" not in user_context["ruleset"]
+    assert user_context["ruleset"]["id"] == "coc7e"
+    assert user_context["world"]["title"] == "钟楼"
 
 
 def test_phase_token_budgets_follow_config() -> None:

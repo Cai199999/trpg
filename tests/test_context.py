@@ -51,3 +51,64 @@ def test_message_budget_truncates_oldest() -> None:
     assert meta["truncated"] is True
     assert len(fitted) <= 2
     assert fitted[-1]["text"].startswith("x")
+
+
+def test_older_messages_are_digested_not_full() -> None:
+    repo = GameRepository()
+    service = ContextService(
+        repo,
+        recent_limit=8,
+        char_budget=3000,
+        recent_full_messages=4,
+        digest_chars=40,
+    )
+    messages = [
+        MessageView(
+            id=index,
+            role="GM",
+            kind="narration",
+            text="长" * 200,
+            created_at="",
+        )
+        for index in range(8)
+    ]
+    fitted, meta = service._fit_messages(messages)
+    assert meta["full_messages"] == 4
+    assert meta["digest_messages"] == 4
+    assert [item.get("digest") for item in fitted[:4]] == [True] * 4
+    assert all(len(item["text"]) <= 41 for item in fitted[:4])
+    assert all("digest" not in item for item in fitted[4:])
+
+
+def test_start_context_has_no_tool_catalog() -> None:
+    service = GameService()
+    session = service.create_session()
+    repo = GameRepository()
+    with db_session() as db:
+        room = repo.get_room(db, session.session_id)
+        assert room is not None
+        context = ContextService(repo).build(db, room, "start", "", phase="start")
+    assert context["ruleset"]["tool_catalog"] == []
+
+
+def test_retrieval_dedupes_text_already_in_recent_messages() -> None:
+    retrieval = {
+        "items": [
+            {"seq": 1, "text": "你推开门，里面很暗。"},
+            {"seq": 2, "text": "远处传来脚步声。"},
+        ],
+        "count": 2,
+    }
+    recent = [
+        MessageView(
+            id=1,
+            role="GM",
+            kind="narration",
+            text="你推开门，里面很暗。",
+            created_at="",
+        )
+    ]
+    deduped = ContextService._dedupe_retrieval(retrieval, recent)
+    assert deduped["count"] == 1
+    assert deduped["deduped"] == 1
+    assert deduped["items"][0]["seq"] == 2

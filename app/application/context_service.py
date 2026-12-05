@@ -34,10 +34,16 @@ class ContextService:
         recent_limit: int | None = None,
         char_budget: int | None = None,
         retrieval_service: RetrievalService | None = None,
+        recent_full_messages: int | None = None,
+        digest_chars: int | None = None,
     ) -> None:
         self.repo = repo
         self.recent_limit = recent_limit or settings.context_recent_messages
         self.char_budget = char_budget or settings.context_message_budget
+        self.recent_full_messages = (
+            recent_full_messages or settings.context_recent_full_messages
+        )
+        self.digest_chars = digest_chars or settings.context_digest_chars
         self.retrieval_service = retrieval_service or RetrievalService(repo)
 
     def build(
@@ -148,6 +154,8 @@ class ContextService:
             scope="gm",
             exclude_seq=room.last_event_seq if mode == "action" else None,
         )
+        # 检索结果与最近消息去重，避免同一段文本既进 messages 又进 retrieval。
+        retrieval = self._dedupe_retrieval(retrieval, recent)
 
         world = {
             "title": room.title,
@@ -212,10 +220,10 @@ class ContextService:
                 state=state,
                 mode=mode,
             ),
-            # 叙事阶段禁止调用工具，不需要完整工具目录。
+            # 叙事与开局都不调用工具，不需要完整工具目录。
             "tool_catalog": (
                 [asdict(spec) for spec in ruleset.tool_specs(pack=pack)]
-                if phase != "narrate"
+                if phase not in {"narrate", "start"}
                 else []
             ),
         }
@@ -334,12 +342,56 @@ class ContextService:
                 }
         return None
 
+    @staticmethod
+    def _dedupe_retrieval(
+        retrieval: dict[str, Any], recent: list[MessageView]
+    ) -> dict[str, Any]:
+        """去掉与最近消息重复的检索项；只影响 retrieval，不改变事件。"""
+        items = list(retrieval.get("items") or [])
+        if not items:
+            return retrieval
+        recent_texts = [
+            message.text.strip() for message in recent if message.text.strip()
+        ]
+        kept: list[dict[str, Any]] = []
+        for item in items:
+            text = str(item.get("text") or "").strip()
+            probe = text[:80]
+            duplicate = bool(probe) and any(
+                probe in recent_text or recent_text[:80] in text
+                for recent_text in recent_texts
+            )
+            if not duplicate:
+                kept.append(item)
+        removed = len(items) - len(kept)
+        if removed <= 0:
+            return retrieval
+        result = dict(retrieval)
+        result["items"] = kept
+        result["count"] = len(kept)
+        result["deduped"] = removed
+        return result
+
     def _fit_messages(self, messages: list[MessageView]) -> tuple[list[dict], dict]:
-        """从最新消息往前装，超出字符预算就截断；保留时间顺序。"""
-        included: list[dict[str, str]] = []
+        """最近 N 条保留全文，更早窗口内消息压成短摘要；保留时间顺序。"""
+        full_count = max(1, min(self.recent_full_messages, self.recent_limit))
+        recent = messages[-full_count:]
+        digest_limit = max(0, self.recent_limit - full_count)
+        older = messages[:-full_count][-digest_limit:] if digest_limit else []
+
+        digest: list[dict[str, Any]] = []
+        for message in older:
+            text = message.text.strip()
+            if len(text) > self.digest_chars:
+                text = text[: self.digest_chars].rstrip() + "…"
+            if text:
+                digest.append({"role": message.role, "text": text, "digest": True})
+
+        # 最近 N 条仍在字符预算内尽量保留全文。
+        included: list[dict[str, Any]] = []
         used = 0
         truncated = False
-        for message in reversed(messages):
+        for message in reversed(recent):
             cost = len(message.role) + len(message.text) + 4
             if used + cost <= self.char_budget:
                 included.append({"role": message.role, "text": message.text})
@@ -354,10 +406,15 @@ class ContextService:
             truncated = True
             break
         included.reverse()
-        return included, {
+        combined = digest + included
+        return combined, {
             "recent_limit": self.recent_limit,
+            "recent_full_messages": full_count,
             "message_budget_chars": self.char_budget,
-            "included_messages": len(included),
+            "included_messages": len(combined),
+            "full_messages": len(included),
+            "digest_messages": len(digest),
+            "digest_chars": self.digest_chars,
             "used_chars": used,
             "truncated": truncated,
         }

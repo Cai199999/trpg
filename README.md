@@ -339,9 +339,13 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   （可传 `--db data/eval/eval_xxx.db`、`--limit`、`--json`）。
 - 估算是启发式（中文约 1 token/字、非中文约 4 字符/token），
   用于定位瓶颈，不作为计费依据。
-- 真实模型样本（CoC 1 局 / 6 回合）：86,019 token（prompt 83,166 /
-  completion 2,853），单次行动实际 prompt 12,922 vs 估算 12,925；
-  plan 最大头是 ruleset 1,569、messages 1,318、tools 1,108。
+- 真实模型样本（CoC 1 局 / 6 回合）：
+  - P1 前：86,019 token（prompt 83,166 / completion 2,853）
+  - P1 后：**59,906 token**（prompt 57,497 / completion 2,409），-30.4%
+  - 单次行动实际 prompt 均值 12,922 → 9,117。
+- P1 裁剪：用户消息不再重复 system 内容、start 去掉工具目录、
+  最近 4 条全文 + 更早 80 字摘要、retrieval 与最近消息去重并收紧到
+  `RETRIEVAL_TOP_K=4` / `RETRIEVAL_CONTEXT_BUDGET=700`。
 
 ### 交互埋点与量化报表（迁移 0012–0014）
 
