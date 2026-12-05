@@ -189,6 +189,9 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   详见 `docs/architecture/AGENT_REGISTRY.md`；`--check` 可做提交前自检。
 - 小 Agent 预算基准：`python scripts/agent_bench.py`，零网络请求测量
   角色 / 故事 draft / 暗线私聊的 prompt token 与输出预算。
+- **后续 Agent 参考**：`docs/architecture/AGENT_QUALITY_PLAYBOOK.md`
+  汇总已落地的优化案例，以及数据集、硬断言、检索/忠诚度、
+  合规与叙事 rubric 的评测标准。
 
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。  

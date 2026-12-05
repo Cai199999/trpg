@@ -3,6 +3,7 @@
 > 单一真源：`app/application/agent_registry.py`
 > 查看：`GET /api/v1/agents` 或 `python scripts/agents.py`
 > 自检：`python scripts/agents.py --check`（CI/提交前；失败退出 1）
+> 优化与评测参考：`AGENT_QUALITY_PLAYBOOK.md`
 
 所有会调用 LLM、或承担明确 Agent 角色的服务都必须先在登记表登记。
 新增 Agent 时先加 `AgentSpec`，再写实现与测试；未实现的能力登记为
