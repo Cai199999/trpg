@@ -53,6 +53,7 @@ EVENT_SIGNALS = {
     "event:guide.exhausted": "guide.exhausted",
     "event:replan.applied": "replan.applied",
     "event:recovery.node.created": "recovery.node.created",
+    "event:keeper.failure_forward": "keeper.failure_forward",
     "event:llm.fallback": "llm.fallback",
     "event:story.finalized": "story.finalized",
 }
@@ -145,11 +146,12 @@ def _json_loads(raw: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _snapshot_stats(conn: sqlite3.Connection) -> tuple[int, int, int, int]:
-    """返回 (快照数, intent=other 数, 有语义检查数, 存在阻塞结局数)。"""
+def _snapshot_stats(conn: sqlite3.Connection) -> tuple[int, int, int, int, int, int]:
+    """返回 (快照数, intent=other 数, 有语义检查数, 存在阻塞结局数,
+    CoC 失败回合数, 其中结算了代价的回合数)。"""
     if not _table_exists(conn, "turn_snapshot"):
-        return 0, 0, 0, 0
-    total = other = semantic = blocked = 0
+        return 0, 0, 0, 0, 0, 0
+    total = other = semantic = blocked = keeper_failures = keeper_costs = 0
     for row in conn.execute("select payload_json from turn_snapshot"):
         payload = _json_loads(row[0])
         total += 1
@@ -160,7 +162,19 @@ def _snapshot_stats(conn: sqlite3.Connection) -> tuple[int, int, int, int]:
             semantic += 1
             if graph.get("semantic_blocked_ending_ids"):
                 blocked += 1
-    return total, other, semantic, blocked
+        keeper = payload.get("keeper") or {}
+        if not isinstance(keeper, dict) or not keeper.get("contract"):
+            continue
+        check_state = str(
+            payload.get("check_state")
+            or (payload.get("extra") or {}).get("check_state")
+            or ""
+        )
+        if check_state in {"failure", "critical_failure"}:
+            keeper_failures += 1
+            if keeper.get("failure_consequence"):
+                keeper_costs += 1
+    return total, other, semantic, blocked, keeper_failures, keeper_costs
 
 
 def _mode_health(root: Path) -> int:
@@ -219,6 +233,7 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
 
     tables_seen: set[str] = set()
     total_snapshots = other_intents = semantic_snapshots = blocked_snapshots = 0
+    keeper_failures = keeper_costs = 0
     for name in DB_NAMES:
         path = root / "data" / name
         if not path.exists():
@@ -277,6 +292,8 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
             other_intents += stats[1]
             semantic_snapshots += stats[2]
             blocked_snapshots += stats[3]
+            keeper_failures += stats[4]
+            keeper_costs += stats[5]
         finally:
             conn.close()
 
@@ -286,6 +303,9 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
     )
     metrics["snapshot:blocked_ending_ratio"] = (
         blocked_snapshots / semantic_snapshots if semantic_snapshots else None
+    )
+    metrics["snapshot:failure_cost_ratio"] = (
+        keeper_costs / keeper_failures if keeper_failures else None
     )
     metrics["static:tables"] = len(tables_seen)
     metrics["runtime:mode_health"] = _mode_health(root)

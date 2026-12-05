@@ -82,6 +82,8 @@ def diagnose_snapshots(
     llm_resolution = 0
     replan_reasons: Counter[str] = Counter()
     replan_modes: Counter[str] = Counter()
+    keeper_failure_turns = 0
+    keeper_failure_costs = 0
     max_guide_attempt = 0
     latest_turn_id = ""
 
@@ -119,6 +121,15 @@ def diagnose_snapshots(
                 replan_modes[replan_mode] += 1
 
         extra = payload.get("extra") or {}
+        keeper = payload.get("keeper") or {}
+        if isinstance(keeper, dict) and keeper.get("contract"):
+            check_state = str(
+                payload.get("check_state") or extra.get("check_state") or ""
+            )
+            if check_state in {"failure", "critical_failure"}:
+                keeper_failure_turns += 1
+                if keeper.get("failure_consequence"):
+                    keeper_failure_costs += 1
         if extra.get("fallback"):
             fallback.append(turn_id)
         for call in payload.get("tool_calls") or []:
@@ -235,6 +246,25 @@ def diagnose_snapshots(
             )
         )
 
+    keeper_cost_ratio: float | None = None
+    if keeper_failure_turns:
+        keeper_cost_ratio = keeper_failure_costs / keeper_failure_turns
+        if keeper_cost_ratio < 0.8:
+            findings.append(
+                _finding(
+                    "coc.failure_without_cost",
+                    "warning",
+                    f"CoC 的 {keeper_failure_turns} 个失败回合中，"
+                    f"只有 {keeper_failure_costs} 个结算了可见代价；"
+                    "失败前进可能退化成零成本推进。",
+                    evidence={
+                        "failure_turns": keeper_failure_turns,
+                        "failure_with_cost": keeper_failure_costs,
+                        "ratio": round(keeper_cost_ratio, 2),
+                    },
+                )
+            )
+
     if (
         len(rag_empty) >= 3
         and len(rag_empty) / max(1, entry_counts.get("action", 0)) >= 0.5
@@ -335,6 +365,15 @@ def diagnose_snapshots(
             "replan_modes": dict(replan_modes),
             "recovery_nodes_created": replan_modes.get("recovery_node", 0),
             "relaxed_edge_replans": replan_modes.get("relaxed_edge", 0),
+            "coc_keeper": {
+                "failure_turns": keeper_failure_turns,
+                "failure_with_cost": keeper_failure_costs,
+                "failure_cost_ratio": (
+                    round(keeper_cost_ratio, 3)
+                    if keeper_cost_ratio is not None
+                    else None
+                ),
+            },
             "rag_empty_turns": len(rag_empty),
             "ending_reachability": {
                 "current_node": graph.get("current_node"),

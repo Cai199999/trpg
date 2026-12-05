@@ -130,6 +130,12 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   `question.answered`，只进入 AI GM 上下文，不进入公开叙事。
 - 失败代价：节点可配置 `failure_effects`（HP/SAN/时钟）；生成式故事默认失败扣资源，
   但仍继续推进，不把玩家卡死。
+- CoC 守秘人契约：CoC 模式自动注入失败前进、NPC 立场、线索三源、理智压力与
+  场景收束原则；节点没有配置 `failure_effects` 时，失败检定以“时间 + 压力”
+  作为确定性代价（`COC_FAILURE_CLOCK_MIN`，默认 10 分钟），并把
+  `keeper_consequence` 写进本回合叙事。
+  快照记录 `keeper.failure_consequence`，诊断输出
+  `coc_keeper.failure_cost_ratio`，用于检查“失败是否白给”。
 - NPC 除 knowledge/secret 外还有 `goal` 与 `attitude`，叙事会体现其目的与立场。
 - 队伍条件（如“至少 1 人 INT ≥ 12”）在开局时只做 `party.warning` 提醒，不阻塞开局。
 

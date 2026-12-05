@@ -13,6 +13,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.keeper_policy import KEEPER_CONTRACT_ID
 from app.application.mode_agent import agent_config_for_room
 from app.application.reachability_service import ending_reachability
 from app.infrastructure.db.models import Room, TurnSnapshot
@@ -149,12 +150,13 @@ class DebugSnapshotService:
         replan_mode: str = "",
         recovery_node_id: str = "",
         recovery_cost: dict[str, Any] | None = None,
+        keeper_consequence: dict[str, Any] | None = None,
         ending_reachability: dict[str, Any] | None = None,
         extra: dict[str, Any] | None = None,
     ) -> TurnSnapshot:
         config = agent_config_for_room(room)
         payload = {
-            "schema_version": 3,
+            "schema_version": 4,
             "turn_id": turn_id,
             "entry_kind": entry_kind,
             "player_input": _clip(player_input, 2000),
@@ -183,6 +185,11 @@ class DebugSnapshotService:
             "replan_mode": replan_mode,
             "recovery_node_id": recovery_node_id,
             "recovery_cost": recovery_cost or {},
+            # CoC 守秘人契约与失败前进代价；其他模式 contract 为空。
+            "keeper": {
+                "contract": KEEPER_CONTRACT_ID if config.mode == "coc" else "",
+                "failure_consequence": keeper_consequence or {},
+            },
             "ending_reachability_check": ending_reachability
             or graph_snapshot(room.run_sheet_json, current_node),
             "extra": extra or {},

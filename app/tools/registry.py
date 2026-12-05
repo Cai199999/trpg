@@ -31,6 +31,7 @@ from app.domain.story_graph import (
     select_next_link,
 )
 from app.application.analytics_service import AnalyticsService
+from app.application.keeper_policy import apply_failure_forward
 from app.application.replan_service import (
     apply_recovery_cost,
     choose_recovery_link,
@@ -512,8 +513,65 @@ class ToolRegistry:
             ):
                 state.setdefault("clues", []).append(clue["id"])
 
+        failure_consequence: dict[str, Any] | None = None
         if is_failure(outcome):
-            self._apply_failure_effects(ctx, state, node.get("failure_effects") or {})
+            effects = node.get("failure_effects") or {}
+            self._apply_failure_effects(ctx, state, effects)
+            if effects:
+                # 节点已配置资源代价：只回传摘要，供叙事与快照对齐。
+                failure_consequence = {
+                    "mode": "configured",
+                    "kind": "effects",
+                    "node_id": node_id,
+                    "outcome": outcome,
+                    "effects": effects,
+                }
+            elif settings.coc_failure_forward_enabled:
+                # CoC 预设节点大多没有 failure_effects：
+                # 用确定性的时间/压力代价保证“失败也前进，但不白给”。
+                failure_consequence = apply_failure_forward(
+                    state,
+                    ruleset_id=ctx.ruleset.descriptor.id,
+                    node_id=node_id,
+                    outcome=outcome,
+                    clock_min=settings.coc_failure_clock_min,
+                )
+                if failure_consequence:
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "keeper.failure_forward",
+                        "dm",
+                        "dm",
+                        "system",
+                        None,
+                        {
+                            "node_id": node_id,
+                            "outcome": outcome,
+                            "clock_min": failure_consequence["clock_min"],
+                            "clock_before": failure_consequence["clock_before"],
+                            "clock_after": failure_consequence["clock_after"],
+                            "pressure": failure_consequence["pressure"],
+                            "turn_id": ctx.turn_id,
+                        },
+                        canon=True,
+                    )
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "state.changed",
+                        "table",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "field": "clock_min",
+                            "before": failure_consequence["clock_before"],
+                            "after": failure_consequence["clock_after"],
+                            "reason": "keeper_failure_forward",
+                        },
+                        canon=True,
+                    )
 
         link = select_next_link(node, state, outcome, action)
         replan: dict[str, Any] = {}
@@ -746,4 +804,5 @@ class ToolRegistry:
             "ending_id": ending.get("id") if ending else None,
             "resolved": state.get("resolved_nodes", []),
             "replan": replan,
+            "failure_consequence": failure_consequence,
         }

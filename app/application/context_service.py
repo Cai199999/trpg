@@ -3,6 +3,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.application.keeper_policy import keeper_contract
 from app.application.mode_agent import agent_config_for_ruleset
 from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
@@ -78,6 +79,10 @@ class ContextService:
             "turns_since_progress",
             "last_hint_at",
             "party_warnings",
+            "failure_pressure",
+            "recovery_scars",
+            "replan_count",
+            "replan_log",
         ):
             state.pop(internal_key, None)
         secret_context = self.repo.list_resolved_secret_threads(
@@ -246,6 +251,8 @@ class ContextService:
             "messages": messages,
             # 规则与模组：给 LLM 的规则提示、工具目录与 Mock 脚本。
             "ruleset": ruleset_info,
+            # CoC 才有守秘人契约；其他模式为 None，不改变提示。
+            "keeper": keeper_contract(ruleset.descriptor.id),
             "module": module_info,
             # 检索层：给模型的过去事件证据，与最近对话、摘要互补。
             "retrieval": retrieval,

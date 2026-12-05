@@ -226,10 +226,14 @@ LAYERS: list[dict[str, Any]] = [
     {
         "id": "L5",
         "name": "对局编排、Agent 与工具",
-        "purpose": "start/act 主循环、上下文与记忆、LLM 规划/叙事、工具网关、暗线任务",
+        "purpose": (
+            "start/act 主循环、上下文与记忆、LLM 规划/叙事、"
+            "CoC 守秘人契约与失败前进、工具网关、暗线任务"
+        ),
         "module_patterns": [
             "app/application/game_service.py",
             "app/application/context_service.py",
+            "app/application/keeper_policy.py",
             "app/application/memory_service.py",
             "app/application/narration_guard.py",
             "app/application/mode_agent.py",
@@ -270,6 +274,20 @@ LAYERS: list[dict[str, Any]] = [
                 "unit": "次",
                 "expect": {"op": ">=", "value": 0},
             },
+            {
+                "id": "failure_forward_applied",
+                "name": "失败前进代价",
+                "source": "event:keeper.failure_forward",
+                "unit": "次",
+                "expect": {"op": ">=", "value": 0},
+            },
+            {
+                "id": "failure_cost_ratio",
+                "name": "失败带代价比例",
+                "source": "snapshot:failure_cost_ratio",
+                "unit": "%",
+                "expect": {"op": ">=", "value": 0.8},
+            },
         ],
         "tests": [
             "tests/test_e2e_full_flow.py",
@@ -277,10 +295,12 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_tool_registry.py",
             "tests/test_secret_threads.py",
             "tests/test_agent_jobs.py",
+            "tests/test_keeper_policy.py",
         ],
         "gaps": [
             "GameService 仍同时承担编排、引导触发、结算与快照写入，"
             "后续可按 L5/L6/L7 边界继续拆分。",
+            "CoC 失败代价目前以时间与压力为主，尚未按失败类型分化。",
         ],
     },
     {

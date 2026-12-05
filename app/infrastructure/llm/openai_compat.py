@@ -45,6 +45,16 @@ def _render_tool_catalog(context: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _render_keeper_contract(keeper: dict[str, Any] | None) -> str:
+    """把 CoC 守秘人契约渲染成系统提示段落。"""
+    if not isinstance(keeper, dict) or not keeper.get("principles"):
+        return ""
+    lines = [f"【{keeper.get('label') or 'CoC 守秘人契约'}】"]
+    for index, principle in enumerate(keeper.get("principles") or [], 1):
+        lines.append(f"{index}. {principle}")
+    return "\n".join(lines)
+
+
 def _phase_instruction(context: dict[str, Any]) -> str:
     phase = context.get("phase")
     if phase == "plan":
@@ -62,7 +72,7 @@ def _phase_instruction(context: dict[str, Any]) -> str:
     if phase == "narrate":
         state = context.get("check_state")
         label = STATE_LABELS.get(state, "无检定") if state else "无检定"
-        return (
+        instruction = (
             f"这是叙事阶段。检定状态：{state or 'none'}（{label}）。"
             "必须严格按状态叙事：大失败/失败绝不能写成成功，"
             "大成功可以写得比普通成功更有利。"
@@ -71,6 +81,15 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "不要在叙事末尾列出可执行选项、明显答案或分支清单。"
             '只输出 JSON {"narration": "公开叙事"}，不要输出 tool_calls。'
         )
+        consequence = context.get("keeper_consequence")
+        if isinstance(consequence, dict) and consequence:
+            hint = str(consequence.get("narrative_hint") or "").strip()
+            if hint:
+                instruction += (
+                    f" 系统已结算本次失败代价：{hint}"
+                    " 必须把它写进叙事，不得忽略，也不得把失败写成成功。"
+                )
+        return instruction
     return ""
 
 
@@ -82,6 +101,9 @@ def build_system_prompt(context: dict[str, Any]) -> str:
     background = (context.get("ruleset") or {}).get("agent_background")
     if background:
         parts.append(str(background))
+    keeper = context.get("keeper")
+    if keeper:
+        parts.append(_render_keeper_contract(keeper))
     parts.append(_render_tool_catalog(context))
     story_tags = (context.get("module") or {}).get("story_tags") or []
     if story_tags:

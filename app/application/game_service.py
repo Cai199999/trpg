@@ -620,6 +620,22 @@ class GameService:
             narrate_context["check_state"] = check_state
             narrate_context["check_detail"] = check_detail
             narrate_context["planned_stage_id"] = plan.meta.get("stage_id")
+            # 失败前进的系统代价必须进入本回合叙事，不能只落状态不落故事。
+            resolve_tool = next(
+                (
+                    item
+                    for item in tool_results
+                    if item.get("tool") == "resolve_node" and item.get("ok")
+                ),
+                None,
+            )
+            resolve_payload = (resolve_tool or {}).get("result") or {}
+            if isinstance(resolve_payload, dict) and resolve_payload.get(
+                "failure_consequence"
+            ):
+                narrate_context["keeper_consequence"] = resolve_payload[
+                    "failure_consequence"
+                ]
 
         # 5) LLM 叙事，不占数据库事务。
         narration, narrate_error = self._safe_respond(narrate_context, "……")
@@ -792,6 +808,11 @@ class GameService:
                 if isinstance(replan_info.get("cost"), dict)
                 else {}
             )
+            keeper_consequence = (
+                resolved_payload.get("failure_consequence")
+                if isinstance(resolved_payload, dict)
+                else None
+            )
             self.debug_snapshots.record(
                 session,
                 room,
@@ -827,6 +848,7 @@ class GameService:
                 replan_mode=replan_mode,
                 recovery_node_id=recovery_node_id,
                 recovery_cost=recovery_cost,
+                keeper_consequence=keeper_consequence,
                 rag_retrieval=plan_context.get("retrieval"),
                 raw_llm_output={
                     "plan_narration": plan.narration,

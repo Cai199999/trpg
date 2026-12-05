@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     recovery_max_nodes: int = 4
     # 进入 recovery 节点时推进的剧情时钟（分钟），作为明确代价。
     recovery_clock_min: int = 5
+    # CoC 失败前进：节点没有配置 failure_effects 时，用时间与压力作为代价。
+    coc_failure_forward_enabled: bool = True
+    coc_failure_clock_min: int = 10
     context_recent_messages: int = 12
     context_message_budget: int = 3000
     memory_summary_every: int = 8
