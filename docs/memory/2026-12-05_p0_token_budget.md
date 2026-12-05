@@ -81,6 +81,46 @@ python scripts/prompt_budget.py --json
   说明按阶段裁剪已经生效；
 - 真实模型下一局应重点看 `world / messages / retrieval / story_bible` 是否还有可压缩空间。
 
+## 真实模型验证（2026-12-05，CoC 1 局）
+
+命令：
+
+```bash
+python scripts/eval_e2e.py --provider openai_compatible --scenario coc --repeats 1
+python scripts/prompt_budget.py --db data/eval/eval_20261205_152349.db
+```
+
+结果：
+
+| 指标 | 数值 |
+| --- | --- |
+| 完局率 | 100%（6 回合） |
+| 耗时 | 22.9 s |
+| 总 token | 86,019 |
+| Prompt / Completion | 83,166 / 2,853 |
+| LLM 错误 / Fallback / 泄露 / 工具失败 | 0 / 0 / 0 / 0 |
+| 自动推进 | 1 |
+
+Prompt 分段：
+
+| 阶段 | 平均估算 token | 最大头 |
+| --- | --- | --- |
+| plan | 7,556.7 | ruleset 1569、messages 1318、tools 1108、base 594、world 539 |
+| narrate | 5,369.0 | messages 1151、base 594、world 548、retrieval 480、keeper 291 |
+| start | 5,500.0 | ruleset 1569、tools 1108、base 594、world 524、keeper 291 |
+
+- 单次行动实际 prompt 平均 **12,922**，估算 **12,925**，误差 <0.1%，估算器可用于定位瓶颈。
+- 相比旧记录 145,536 token，本局 86,019 token；但 completion 只有 2,853，
+  说明主要降幅来自此前的上下文压缩与 CoC NPC 信息过滤，`max_tokens` 主要起上限保护作用。
+
+下一轮最值得砍：
+
+1. `start` 阶段不需要工具目录，可在非 plan 阶段移除 tools（单次约省 1,108）；
+2. `messages` 在 plan 1,318 / narrate 1,151：改为“最近 4 条全文 + 更早摘要”，
+   而不是固定最近 12 条；
+3. `retrieval` 445–480：与 messages 去重，并按节点相关性收紧 top-k；
+4. `context.ruleset` 1,569 含完整工具目录，可拆分“规则片段”和“按需工具描述”。
+
 ## 可检测性
 
 - L8 新增信号 `Prompt 分段预算样本`：`snapshot:prompt_sections_samples`；
