@@ -52,6 +52,8 @@ const state = {
   messagesRendered: false,
   actionSending: false,
   pendingSelection: "",
+  // 真实游玩时间：以服务端 elapsed_sec 为锚点，本地每秒跳动。
+  playClock: { elapsed: 0, at: 0, running: false, started: false, ended: false, targetMin: 0 },
   notebook: [],
   notebookKey: "",
   toastTimer: null,
@@ -253,6 +255,7 @@ const el = {
   pauseNotice: document.getElementById("pause-notice"),
   messages: document.getElementById("messages"),
   composer: document.getElementById("composer"),
+  composerNote: document.getElementById("composer-note"),
   input: document.getElementById("action-input"),
   send: document.getElementById("send-btn"),
   questionBanner: document.getElementById("question-banner"),
@@ -1404,6 +1407,7 @@ async function sendAction(text) {
   if (state.actionSending || !state.sessionId || !text.trim()) return;
   state.actionSending = true;
   el.send.disabled = true;
+  el.send.textContent = "发送中…";
   const elapsedMs = state.actionStartedAt
     ? Math.max(0, Date.now() - state.actionStartedAt)
     : null;
@@ -1423,21 +1427,100 @@ async function sendAction(text) {
     );
     state.actionStartedAt = null;
     state.actionEditCount = 0;
+    state.actionSending = false;
     el.input.value = "";
+    // render 会根据最新状态重新决定按钮是否可用（含已结束、GM 模式）。
     render();
-    if (state.session.ended) {
-      el.input.disabled = true;
-      el.send.disabled = true;
-    } else {
-      el.send.disabled = false;
-      el.input.focus();
-    }
+    if (!state.session.ended) el.input.focus();
   } catch (error) {
-    el.send.disabled = false;
+    state.actionSending = false;
+    el.send.textContent = "发送";
+    if (state.session) render();
+    else el.send.disabled = false;
     showError(error.message);
   } finally {
     state.actionSending = false;
+    if (!state.session?.ended) el.send.textContent = "发送";
   }
+}
+
+const STATUS_LABEL = {
+  lobby: "等待开始",
+  voting: "投票中",
+  starting: "准备中",
+  playing: "进行中",
+  paused: "已暂停",
+  ended: "已结束",
+  cancelled: "已取消",
+};
+
+function formatPlaytime(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(totalSeconds || 0));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  const two = (value) => String(value).padStart(2, "0");
+  return hours > 0
+    ? `${hours}:${two(minutes)}:${two(rest)}`
+    : `${two(minutes)}:${two(rest)}`;
+}
+
+// 用服务端 elapsed_sec 做锚点，避免浏览器与服务器时钟不一致；
+// 页面停留期间每秒本地递增，轮询回来后重新校准。
+function syncPlayClock(session, status) {
+  const elapsed = Number(session.elapsed_sec);
+  const targetMin = Number(session.target_min);
+  state.playClock = {
+    elapsed: Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0,
+    at: Date.now(),
+    started: Boolean(session.started_at),
+    running: Boolean(session.started_at) && status !== "ended" && status !== "cancelled",
+    ended: status === "ended" || status === "cancelled",
+    targetMin: Number.isFinite(targetMin) ? targetMin : 0,
+  };
+}
+
+function playClockLabel() {
+  const clock = state.playClock;
+  if (!clock.started) return "未开局";
+  const seconds = clock.running
+    ? clock.elapsed + (Date.now() - clock.at) / 1000
+    : clock.elapsed;
+  const duration = formatPlaytime(seconds);
+  const target = clock.targetMin > 0 ? ` · 目标 ${clock.targetMin}m` : "";
+  return `${clock.ended ? "本局" : "已玩"} ${duration}${target}`;
+}
+
+function applyComposerNote(session, status, canAct, isGm, isLobby) {
+  if (!el.composerNote) return;
+  let note = "";
+  let tone = "";
+  if (!isLobby) {
+    if (status === "ended") {
+      const summary = session.ending || session.state?.ending || "";
+      const epilogue = session.state?.ending_epilogue || "";
+      note = `本局已结束${summary ? `：${summary}` : "。"}${
+        epilogue ? ` ${epilogue}` : ""
+      } 发送已关闭；可在下方提交反馈，或返回大厅保留角色。`;
+      tone = "ended";
+    } else if (status === "cancelled") {
+      note = "房间已取消，无法继续行动。";
+      tone = "ended";
+    } else if (status === "paused") {
+      note = "房间已暂停，等待房主继续。";
+    } else if (isGm) {
+      note = "你正在以 GM 身份主持本局，请用右侧「AI 辅助」发送叙事。";
+    }
+  }
+  el.composerNote.hidden = !note;
+  el.composerNote.textContent = note;
+  el.composerNote.className = `composer-note${tone ? ` ${tone}` : ""}`;
+  el.send.title = note;
+  el.input.placeholder = canAct
+    ? "描述你的行动，或向 NPC 提问…"
+    : note
+    ? "当前无法行动"
+    : "描述你的行动，或向 NPC 提问…";
 }
 
 function render() {
@@ -1463,10 +1546,12 @@ function render() {
   el.title.textContent = session.title;
   el.meta.textContent = `${ruleset.name || ""} ${
     ruleset.version || ""
-  } · ${session.target_min} 分钟 · ${status}`;
-  el.clock.textContent = `${String(session.clock_min).padStart(2, "0")}:00 / ${
-    session.target_min
-  }m`;
+  } · 目标 ${session.target_min} 分钟 · ${
+    STATUS_LABEL[status] || status
+  }`;
+  syncPlayClock(session, status);
+  el.clock.textContent = playClockLabel();
+  el.clock.title = `真实游玩时间（自开局起）· 剧本内时钟 ${session.clock_min} 分钟`;
   el.rulesetHint.textContent = `${ruleset.name || ""} ${
     ruleset.version || ""
   }`;
@@ -1583,9 +1668,13 @@ function render() {
   renderMap(session.map);
   renderLicense(session.ruleset);
 
-  const canAct = status === "playing" && !isGm;
+  // 发送中也要禁用按钮：轮询会反复 render，避免按钮看起来可点但被
+  // actionSending 守卫静默忽略。
+  const canAct = status === "playing" && !isGm && !state.actionSending;
   el.input.disabled = !canAct;
   el.send.disabled = !canAct;
+  el.send.textContent = state.actionSending ? "发送中…" : "发送";
+  applyComposerNote(session, status, canAct, isGm, isLobby);
   // 不在轮询渲染时抢焦点，避免用户读笔记/旧消息时被拉回输入框。
   if (session.ended && state.polling) {
     clearInterval(state.polling);
@@ -4055,6 +4144,12 @@ el.questionInput.addEventListener("keydown", (event) => {
     answerQuestion(el.questionInput.value);
   }
 });
+
+// 真实游玩时间每秒本地跳动；轮询与发送返回后会重新校准。
+setInterval(() => {
+  if (!state.session || el.gameView.hidden) return;
+  el.clock.textContent = playClockLabel();
+}, 1000);
 
 if (!authToken() && !demoMode()) {
   showAuthGate();

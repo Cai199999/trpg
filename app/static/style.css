@@ -573,6 +573,15 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
 .feedback-row .feedback-scores { display: flex; gap: 4px; }
 .feedback-row button { padding: 2px 8px; font-size: 12px; }
 .feedback-panel textarea { resize: vertical; }
+.composer-note {
+  margin: 0 12px 8px; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid #5c4a1b; background: #2a2413; color: #f0d58c;
+  font-size: 12px; line-height: 1.5;
+}
+.composer-note[hidden] { display: none; }
+.composer-note.ended {
+  border-color: #5c2424; background: #2a1717; color: #ffb3ad;
+}
 .composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .composer input {
   flex: 1; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);

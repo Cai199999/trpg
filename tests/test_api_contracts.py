@@ -1,4 +1,9 @@
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
+
+from app.infrastructure.db.models import Room, utcnow
+from app.infrastructure.db.session import db_session
 
 
 def _profiles(client: TestClient) -> list[dict]:
@@ -107,6 +112,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="friends-btn"' in html
     assert 'id="characters-btn"' in html
     assert 'id="room-list"' in html
+    assert 'id="composer-note"' in html
     assert 'id="create-room-modal"' in html
     assert 'id="preset-options"' in html
     assert 'id="room-character-select"' not in html
@@ -172,6 +178,8 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "friendsDrawer" in script
     assert "charactersDrawer" in script
     assert "accountDrawer" in script
+    assert "playClockLabel" in script
+    assert "applyComposerNote" in script
 
     for name in ("coc", "dnd", "custom", "avatar-detective"):
         image = client.get(f"/static/images/{name}.svg")
@@ -184,3 +192,48 @@ def test_unknown_profile_header_returns_404(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "PROFILE_NOT_FOUND"
+
+
+def test_session_view_reports_real_playtime(client: TestClient) -> None:
+    """右上角展示真实游玩时间：开局前为 0，开局后递增，结束后冻结。"""
+    coc = _by_slot(_profiles(client), "coc")
+    created = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": coc["id"],
+            "ruleset_id": "coc7e",
+            "content_pack_id": "core_coc7e",
+            "module_id": "the_thirteenth_bell",
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    ).json()
+    room_id = created["session_id"]
+    # 等待区尚未开局：没有开始时间，游玩时长为 0。
+    assert created["started_at"] is None
+    assert created["ended_at"] is None
+    assert created["elapsed_sec"] == 0
+
+    started = client.post(
+        f"/api/v1/rooms/{room_id}/start", params={"profile_id": coc["id"]}
+    ).json()
+    assert started["status"] == "playing"
+    assert started["started_at"].endswith("Z")
+    assert started["elapsed_sec"] >= 0
+
+    # 固定开始/结束时间，验证结束后时长冻结在 ended_at 而不是继续增长。
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        room.started_at = utcnow() - timedelta(seconds=125)
+        room.ended_at = utcnow() - timedelta(seconds=5)
+        room.status = "ended"
+        room.state_json = {**(room.state_json or {}), "ending": "钟声响起。"}
+        session.commit()
+
+    view = client.get(
+        f"/api/v1/rooms/{room_id}", params={"profile_id": coc["id"]}
+    ).json()
+    assert view["ended"] is True
+    assert view["started_at"].endswith("Z")
+    assert view["ended_at"].endswith("Z")
+    # 125 秒 - 5 秒 = 120 秒；允许 1 秒的执行误差。
+    assert 119 <= view["elapsed_sec"] <= 121

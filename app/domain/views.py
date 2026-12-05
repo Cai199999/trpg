@@ -78,3 +78,8 @@ class SessionView:
     question: dict[str, Any] | None = None
     # 当前玩家待处理的暗线线程；只对该玩家返回，且不含暗线原文。
     secret_thread: dict[str, Any] | None = None
+    # 真实游玩时间：服务端按 started_at/ended_at 计算，前端只做本地秒级跳动。
+    # elapsed_sec 在房间结束后冻结，不会随页面停留继续增长。
+    started_at: str | None = None
+    ended_at: str | None = None
+    elapsed_sec: int = 0

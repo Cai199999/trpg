@@ -2,6 +2,7 @@ import copy
 import json
 import secrets
 import string
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,28 @@ from app.infrastructure.db.models import (
     User,
     utcnow,
 )
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    """统一按 UTC 处理时间。
+
+    SQLite 读出的 DateTime 是 naive（无时区），但写入时都是 utcnow()；
+    这里把 naive 视为 UTC，避免本地时区造成游玩时长偏移。
+    """
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _iso_utc(value: datetime | None) -> str | None:
+    """序列化为带 Z 的 UTC ISO 字符串，方便前端与其他客户端解析。"""
+    normalized = _as_utc(value)
+    if normalized is None:
+        return None
+    return normalized.isoformat().replace("+00:00", "Z")
+
 
 DEMO_PUBLIC_ID = "DEMO0001"
 DEMO_CHARACTER = {
@@ -827,6 +850,14 @@ class GameRepository:
             question = pending_question
         else:
             question = None
+        # 真实游玩时长：开局后按开始时间计算；已结束则冻结在 ended_at，
+        # 避免玩家停留在结束页时计时器继续增长。
+        started_at = _as_utc(room.started_at)
+        ended_at = _as_utc(room.ended_at)
+        elapsed_sec = 0
+        if started_at is not None:
+            elapsed_end = ended_at or utcnow()
+            elapsed_sec = max(0, int((elapsed_end - started_at).total_seconds()))
         return SessionView(
             session_id=room.id,
             title=room.title,
@@ -853,4 +884,7 @@ class GameRepository:
             dm_mode=bool(room.dm_mode),
             question=question,
             secret_thread=secret_thread,
+            started_at=_iso_utc(room.started_at),
+            ended_at=_iso_utc(room.ended_at),
+            elapsed_sec=elapsed_sec,
         )
