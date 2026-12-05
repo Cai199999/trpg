@@ -303,14 +303,24 @@ python scripts/e2e_modes.py --mock --scenario all
 - 接口：
   - `POST /api/v1/rooms/{room_id}/feedback`
   - `GET /api/v1/rooms/{room_id}/analytics`（房主）
+  - `GET /api/v1/mode-agents`：三份显式 Agent 配置
+  - `GET /api/v1/rooms/{room_id}/agent-config`：房间配置 + 规则引擎工具目录
+  - `GET /api/v1/rooms/{room_id}/agent-trace`：支持
+    `ruleset_mode / event_type / turn_id / include_interactions` 过滤
+- 每个模式有显式 `ModeAgentConfig`（prompt 背景、规则/内容包、调试开关、
+  动态工具目录）；`ContextService` 直接读取该配置。
+- 暗线 worker 可按模式分离：
+  `python scripts/agent_worker.py --ruleset-mode coc`（dnd/custom 同理），
+  只领取对应规则房间的 `agent_job`。
 - E2E 结束后自动提交 8 维反馈并读取分析接口，报告新增行为/成本/采纳指标：
   选项占比、编辑次数、选项决策 P50、节点进入与推进率、自动兜底率、
   单回合 token、AI 辅助采纳率、反馈均分。
 - `--scenario all` 在同一份报告里对比 `custom / coc / dnd` × 两种主持模式。
 - 2026-12-05 真实 DeepSeek 验证（1 局/模式）：2/2 完局，0 泄露，0 fallback；
-  两种模式都触发提问并正确配对 `turn_id`；GM 采纳率 100%；分析接口与库内明细一致。
+  开局与单回合 token 全部落行，逐行 token 与整局一致；GM 采纳率 100%。
 - 开关：`ANALYTICS_ENABLED=false` 关闭埋点写入，反馈接口返回
-  `ANALYTICS_DISABLED`；`ANALYTICS_SALT` 用于档案哈希。
+  `ANALYTICS_DISABLED`；`ANALYTICS_SALT` 用于档案哈希；
+  `AGENT_DEBUG_ENABLED` 控制模式配置中的调试开关。
 
 ## 测试
 
@@ -321,7 +331,7 @@ black --check app tests migrations scripts
 
 当前覆盖：迁移、内容包、规则引擎（d100/d20/理智/法术位）、三套黄金流程、
 档案隔离、版本锁定、建房 API、检索与可见性隔离、交互埋点/反馈/隐私边界、
-真实 E2E 评测框架（Mock）。
+三模式 Agent 配置与 trace 过滤、按模式 worker、真实 E2E 评测框架（Mock）。
 
 ## 目录
 

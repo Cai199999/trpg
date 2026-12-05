@@ -136,7 +136,9 @@ def test_action_writes_interaction_event_without_raw_profile_id() -> None:
     assert summary["mode"] == "ai_gm"
     assert summary["ruleset_mode"] == "custom"
     assert summary["node_entries"] >= 1
-    assert summary["llm"]["calls"] == 2
+    # 开局 1 次 + 本回合 plan/narrate 2 次。
+    assert summary["llm"]["calls"] == 3
+    assert summary["llm"]["start_tokens"] == 0
 
 
 def test_question_answer_records_option_and_decision_latency() -> None:
@@ -319,6 +321,53 @@ def test_gm_assist_adoption_is_recorded() -> None:
     assert summary["gm_assist_queries"] == 1
     assert summary["gm_narrations"] == 1
     assert summary["assist_adoption_rate"] == 1.0
+
+
+def test_secret_worker_usage_is_attached_to_interaction_row() -> None:
+    room_id, profile = _room()
+    service = GameService()
+    analytics = service.analytics
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        analytics.record_interaction(
+            session,
+            room,
+            profile_id=profile["id"],
+            input_type="secret_reply",
+            source_id="thread-usage",
+        )
+    usage = {
+        "prompt_tokens": 100,
+        "completion_tokens": 20,
+        "total_tokens": 120,
+    }
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        analytics.attach_llm_usage(
+            session,
+            room,
+            source_id="thread-usage",
+            input_type="secret_reply",
+            usage=usage,
+        )
+        analytics.attach_llm_usage(
+            session,
+            room,
+            source_id="thread-usage",
+            input_type="secret_open",
+            usage=usage,
+        )
+
+    rows = _interactions(room_id)
+    reply = next(row for row in rows if row.input_type == "secret_reply")
+    opened = next(row for row in rows if row.input_type == "secret_open")
+    assert reply.llm_calls == 1
+    assert reply.total_tokens == 120
+    assert opened.llm_calls == 1
+    assert opened.total_tokens == 120
+    # 暗线 worker 的内容仍然是空的。
+    assert reply.action_text == ""
+    assert reply.selected_option == ""
 
 
 def test_analytics_can_be_disabled(monkeypatch) -> None:

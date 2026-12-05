@@ -14,8 +14,9 @@ from typing import Any
 
 from sqlalchemy import select, update
 
+from app.application.mode_agent import ruleset_modes
 from app.config import settings
-from app.infrastructure.db.models import AgentJob, utcnow
+from app.infrastructure.db.models import AgentJob, Room, utcnow
 from app.infrastructure.db.session import db_session
 
 MAX_ATTEMPTS = 3
@@ -46,8 +47,14 @@ def enqueue(
 
 
 class AgentJobWorker:
-    def __init__(self, interval: float | None = None) -> None:
+    def __init__(
+        self,
+        interval: float | None = None,
+        ruleset_mode: str | None = None,
+    ) -> None:
         self.interval = interval or settings.agent_worker_interval
+        # 指定模式后只处理该规则游戏的房间任务；空值处理全部。
+        self.ruleset_mode = ruleset_mode or settings.agent_worker_mode or None
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -92,15 +99,21 @@ class AgentJobWorker:
                     updated_at=now,
                 )
             )
-            job = session.scalar(
+            statement = (
                 select(AgentJob)
+                .select_from(AgentJob)
+                .join(Room, Room.id == AgentJob.room_id)
                 .where(
                     AgentJob.status == "pending",
                     AgentJob.available_at <= now,
                 )
-                .order_by(AgentJob.id)
-                .limit(1)
             )
+            if self.ruleset_mode:
+                ruleset_ids = ruleset_modes().get(self.ruleset_mode, [])
+                if not ruleset_ids:
+                    return False
+                statement = statement.where(Room.ruleset_id.in_(ruleset_ids))
+            job = session.scalar(statement.order_by(AgentJob.id).limit(1))
             if job is None:
                 return False
             next_attempt = int(job.attempts or 0) + 1

@@ -921,6 +921,22 @@ def behavior_metrics(runs: list[dict[str, Any]]) -> dict[str, Any]:
         "question_prompts": sum(
             1 for item in interactions if item["input_type"] == "question_prompt"
         ),
+        "session_starts": sum(
+            1 for item in interactions if item["input_type"] == "session_start"
+        ),
+        "secret_opens": sum(
+            1 for item in interactions if item["input_type"] == "secret_open"
+        ),
+        "start_tokens": sum(
+            item.get("total_tokens", 0)
+            for item in interactions
+            if item["input_type"] == "session_start"
+        ),
+        "secret_tokens": sum(
+            item.get("total_tokens", 0)
+            for item in interactions
+            if item["input_type"] in {"secret_reply", "secret_open"}
+        ),
         "node_resolution_rate": _rate(len(resolved_actions), len(actions)),
         "auto_resolve_rate": _rate(len(auto_resolved), len(resolved_actions)),
         "llm_resolve_rate": _rate(len(llm_resolved), len(resolved_actions)),
@@ -1045,13 +1061,15 @@ def report_markdown(report: dict[str, Any]) -> str:
             "",
             "## 成本、兜底与采纳",
             "",
-            "| 模式 | Tokens | Tokens/行动 | LLM 调用 | Fallback 交互 | AI辅助/GM旁白/采纳率 | 暗线回复 | 反馈均分 |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| 模式 | Tokens | 其中开场/暗线 | Tokens/行动 | LLM 调用 | Fallback 交互 | AI辅助/GM旁白/采纳率 | 暗线回复 | 反馈均分 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
     )
     for mode, agg in report["aggregates"].items():
         lines.append(
-            f"| {mode} | {agg['total_tokens']} | {agg['avg_tokens_per_action']} | "
+            f"| {mode} | {agg['total_tokens']} | "
+            f"{agg['start_tokens']}/{agg['secret_tokens']} | "
+            f"{agg['avg_tokens_per_action']} | "
             f"{agg['llm_calls']} | {agg['fallback_interaction_rate']:.0%} | "
             f"{agg['gm_assist_queries']}/{agg['gm_narrations']}/"
             f"{agg['assist_adoption_rate']:.0%} | {agg['secret_replies']} | "

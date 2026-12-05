@@ -64,7 +64,7 @@ class ToolRegistry:
     ) -> None:
         self.repo = repo
         self.analytics = analytics or AnalyticsService()
-        self.secret_threads = SecretThreadService(repo)
+        self.secret_threads = SecretThreadService(repo, analytics=self.analytics)
 
     def execute(
         self, ctx: GameContext, tool: str, args: dict[str, Any]
@@ -541,6 +541,7 @@ class ToolRegistry:
                 "auto": bool(args.get("auto", False)),
                 "link_kind": link.get("kind") if link else None,
                 "ending_id": ending.get("id") if ending else None,
+                "turn_id": ctx.turn_id,
             },
             canon=True,
         )

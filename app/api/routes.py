@@ -41,6 +41,7 @@ from app.application.character_service import CharacterService
 from app.application.game_service import GameService
 from app.application.lobby_service import LobbyService
 from app.application.map_service import MapService
+from app.application.mode_agent import MODE_AGENT_CONFIGS
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.domain.auth_context import current_user_id
@@ -353,8 +354,24 @@ def send_gm_message(room_id: int, payload: GMMessageRequest) -> dict:
 
 
 @router.get("/rooms/{room_id}/agent-trace")
-def get_agent_trace(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
-    return {"items": service.get_agent_trace(room_id, profile_id)}
+def get_agent_trace(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+    ruleset_mode: str | None = Query(default=None),
+    event_type: str | None = Query(default=None),
+    turn_id: str | None = Query(default=None),
+    include_interactions: bool = Query(default=True),
+) -> dict:
+    return {
+        "items": service.get_agent_trace(
+            room_id,
+            profile_id,
+            ruleset_mode=ruleset_mode,
+            event_type=event_type,
+            turn_id=turn_id,
+            include_interactions=include_interactions,
+        )
+    }
 
 
 @router.get("/rooms/{room_id}/gm-channels")
@@ -585,3 +602,34 @@ def room_analytics(
 ) -> dict:
     """房主查看本局交互埋点与反馈聚合；不含玩家原文与暗线内容。"""
     return service.analytics_summary(room_id, profile_id)
+
+
+@router.get("/mode-agents")
+def list_mode_agents() -> dict:
+    """三个相似游戏的显式 Agent 配置，含默认规则引擎的工具目录。"""
+    from app.rulesets.factory import default_registry
+
+    registry = default_registry()
+    items = []
+    for config in MODE_AGENT_CONFIGS.values():
+        ruleset = None
+        pack = None
+        try:
+            version = catalog_service.get_default_version(config.ruleset_id)["version"]
+            ruleset = registry.resolve(config.ruleset_id, version)
+            if config.content_pack_hint:
+                pack = content_loader.get(config.content_pack_hint)
+        except GameError:
+            # 目录尚未初始化时仍返回基本配置，不让调试接口 500。
+            pass
+        items.append(config.describe(ruleset, pack))
+    return {"items": items}
+
+
+@router.get("/rooms/{room_id}/agent-config")
+def room_agent_config(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    """房间级 Agent 配置：prompt、规则版本、内容包和规则引擎工具目录。"""
+    return service.agent_config(room_id, profile_id)

@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # 暗线 Agent 持久任务 worker；测试环境关闭。
     agent_worker_enabled: bool = True
     agent_worker_interval: float = 1.0
+    # 只处理某个规则模式的暗线任务；空字符串表示处理全部。
+    agent_worker_mode: str = ""
+    # 每个模式独立的 Agent 调试开关（配置/工具目录/trace 可见性）。
+    agent_debug_enabled: bool = True
     # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
     story_draft_model: str = "deepseek-chat"
     deepseek_api_key: str = ""

@@ -164,11 +164,14 @@ def test_secret_open_can_be_generated_by_llm(monkeypatch) -> None:
     monkeypatch.setattr(
         SecretThreadService,
         "_call_llm_json",
-        lambda self, system, payload: {
-            "reply": "（暗线）LLM 生成的首条私聊。",
-            "suggested": "撒谎",
-            "default_choice": "撒谎",
-        },
+        lambda self, system, payload: (
+            {
+                "reply": "（暗线）LLM 生成的首条私聊。",
+                "suggested": "撒谎",
+                "default_choice": "撒谎",
+            },
+            None,
+        ),
     )
 
     SecretThreadService().process_open("st_llm_open")

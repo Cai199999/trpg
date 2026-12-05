@@ -31,6 +31,8 @@ INPUT_TYPES = {
     "gm_narration",
     "question_prompt",
     "node_enter",
+    "session_start",
+    "secret_open",
 }
 # 玩家实际输入：用于选项率/自由输入率等体验指标。
 PLAYER_INPUT_TYPES = {"free_text", "option", "quick_action"}
@@ -172,6 +174,57 @@ class AnalyticsService:
         session.add(row)
         return row
 
+    def attach_llm_usage(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        source_id: str,
+        input_type: str,
+        usage: dict[str, Any] | None,
+        fallback: bool = False,
+    ) -> InteractionEvent | None:
+        """把异步暗线 worker 的模型调用回填到对应交互行。
+
+        暗线回复行通常在玩家提交时就已写入；worker 处理完后按
+        room_id + source_id + input_type 找到最近一行并累加 token。
+        """
+        if not self.enabled:
+            return None
+        normalized = input_type if input_type in INPUT_TYPES else "secret_reply"
+        row = session.scalar(
+            select(InteractionEvent)
+            .where(
+                InteractionEvent.room_id == room.id,
+                InteractionEvent.source_id == str(source_id or "")[:64],
+                InteractionEvent.input_type == normalized,
+            )
+            .order_by(InteractionEvent.id.desc())
+            .limit(1)
+        )
+        if row is None:
+            row = self.record_interaction(
+                session,
+                room,
+                profile_id=None,
+                input_type=normalized,
+                source_id=source_id,
+                fallback=fallback,
+            )
+            if row is None:
+                return None
+        payload = usage or {}
+        prompt = int(payload.get("prompt_tokens") or 0)
+        completion = int(payload.get("completion_tokens") or 0)
+        total = int(payload.get("total_tokens") or 0) or (prompt + completion)
+        row.llm_calls = int(row.llm_calls or 0) + 1
+        row.prompt_tokens = int(row.prompt_tokens or 0) + prompt
+        row.completion_tokens = int(row.completion_tokens or 0) + completion
+        row.total_tokens = int(row.total_tokens or 0) + total
+        if fallback:
+            row.fallback = True
+        return row
+
     def submit_feedback(
         self,
         session: Session,
@@ -296,6 +349,8 @@ class AnalyticsService:
             "input_types": dict(sorted(input_types.items())),
             "node_entries": input_types.get("node_enter", 0),
             "question_prompts": input_types.get("question_prompt", 0),
+            "session_starts": input_types.get("session_start", 0),
+            "secret_opens": input_types.get("secret_open", 0),
             "player_inputs": len(player_inputs),
             "option_count": option_count,
             "free_input_count": free_count,
@@ -330,6 +385,16 @@ class AnalyticsService:
                     round(sum(row.total_tokens for row in llm_rows) / len(llm_rows), 1)
                     if llm_rows
                     else 0
+                ),
+                "start_tokens": sum(
+                    row.total_tokens
+                    for row in rows
+                    if row.input_type == "session_start"
+                ),
+                "secret_tokens": sum(
+                    row.total_tokens
+                    for row in rows
+                    if row.input_type in {"secret_reply", "secret_open"}
                 ),
             },
             "gm_assist_queries": assist_queries,

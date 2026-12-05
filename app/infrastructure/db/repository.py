@@ -499,6 +499,7 @@ class GameRepository:
             "canon": event.canon,
             "ruleset_id": event.ruleset_id,
             "ruleset_version": event.ruleset_version,
+            "created_at": event.created_at.isoformat() if event.created_at else "",
             "payload": event.payload_json,
         }
 
@@ -516,27 +517,108 @@ class GameRepository:
             for event in reversed(events)
         ]
 
-    def list_agent_trace(self, session: Session, room_id: int) -> list[dict]:
-        """Agent 调试追踪：工具调用、降级、问题决策与节点结算。"""
-        events = session.scalars(
-            select(Event)
-            .where(
-                Event.room_id == room_id,
-                Event.type.in_(
-                    (
-                        "agent.tool_call",
-                        "llm.fallback",
-                        "question.answered",
-                        "node.resolved",
-                        "narration.flagged",
-                        "secret.thread.opened",
-                        "secret.thread.resolved",
-                    )
-                ),
+    def list_agent_trace(
+        self,
+        session: Session,
+        room_id: int,
+        *,
+        ruleset_mode: str | None = None,
+        ruleset_ids: list[str] | None = None,
+        event_type: str | None = None,
+        turn_id: str | None = None,
+        include_interactions: bool = True,
+    ) -> list[dict]:
+        """Agent 调试追踪：工具调用、降级、问题决策、节点结算与交互埋点。
+
+        ruleset_mode 用于三个相似游戏的调试过滤；房间本身只属于一个模式，
+        传入不匹配的模式时返回空列表。
+        """
+        trace_types = (
+            "agent.tool_call",
+            "llm.fallback",
+            "question.answered",
+            "node.resolved",
+            "narration.flagged",
+            "secret.thread.opened",
+            "secret.thread.resolved",
+        )
+        statement = select(Event).where(Event.room_id == room_id)
+        if event_type:
+            statement = statement.where(Event.type == event_type)
+        else:
+            statement = statement.where(Event.type.in_(trace_types))
+        if ruleset_ids is not None:
+            if not ruleset_ids:
+                return []
+            statement = statement.where(Event.ruleset_id.in_(ruleset_ids))
+        events = session.scalars(statement.order_by(Event.seq)).all()
+
+        items: list[tuple[str, int, dict]] = []
+        for event in events:
+            data = self._event_dict(event)
+            if (
+                turn_id
+                and str((data.get("payload") or {}).get("turn_id") or "") != turn_id
+            ):
+                continue
+            data["kind"] = "event"
+            items.append((data["created_at"], int(event.seq), data))
+
+        if include_interactions:
+            interaction_statement = select(InteractionEvent).where(
+                InteractionEvent.room_id == room_id
             )
-            .order_by(Event.seq)
-        ).all()
-        return [self._event_dict(event) for event in events]
+            if ruleset_mode:
+                interaction_statement = interaction_statement.where(
+                    InteractionEvent.ruleset_mode == ruleset_mode
+                )
+            if turn_id:
+                interaction_statement = interaction_statement.where(
+                    InteractionEvent.turn_id == turn_id
+                )
+            rows = session.scalars(
+                interaction_statement.order_by(InteractionEvent.id)
+            ).all()
+            for row in rows:
+                items.append(
+                    (
+                        row.created_at.isoformat() if row.created_at else "",
+                        int(row.id),
+                        {
+                            "kind": "interaction",
+                            "type": f"interaction.{row.input_type}",
+                            "id": row.id,
+                            "turn_id": row.turn_id,
+                            "input_type": row.input_type,
+                            "mode": row.mode,
+                            "ruleset_mode": row.ruleset_mode,
+                            "node_id": row.node_id,
+                            "source_id": row.source_id,
+                            "selected_option": row.selected_option,
+                            "selected_index": row.selected_index,
+                            "decision_ms": row.decision_ms,
+                            "client_decision_ms": row.client_decision_ms,
+                            "response_ms": row.response_ms,
+                            "edit_count": row.edit_count,
+                            "check_outcome": row.check_outcome,
+                            "node_resolved": bool(row.node_resolved),
+                            "resolution_source": row.resolution_source,
+                            "auto_resolved": bool(row.auto_resolved),
+                            "fallback": bool(row.fallback),
+                            "repeated": bool(row.repeated),
+                            "llm_calls": row.llm_calls,
+                            "prompt_tokens": row.prompt_tokens,
+                            "completion_tokens": row.completion_tokens,
+                            "total_tokens": row.total_tokens,
+                            "assist_seq": row.assist_seq,
+                            "created_at": (
+                                row.created_at.isoformat() if row.created_at else ""
+                            ),
+                        },
+                    )
+                )
+        items.sort(key=lambda item: (item[0], item[1]))
+        return [item[2] for item in items]
 
     def list_gm_events(self, session: Session, room_id: int) -> list[dict]:
         """真人 GM 视图：所有玩家密语与 AI 辅助提示。"""

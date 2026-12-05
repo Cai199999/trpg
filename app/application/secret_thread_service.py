@@ -16,6 +16,7 @@ import httpx
 from sqlalchemy import select
 
 from app.application.agent_job_service import enqueue
+from app.application.analytics_service import AnalyticsService
 from app.config import settings
 from app.domain.errors import GameError
 from app.infrastructure.db.models import Room, RoomMember, SecretThread, utcnow
@@ -25,8 +26,13 @@ from app.rulesets.custom_d100.common import active_sheet
 
 
 class SecretThreadService:
-    def __init__(self, repo: GameRepository | None = None) -> None:
+    def __init__(
+        self,
+        repo: GameRepository | None = None,
+        analytics: AnalyticsService | None = None,
+    ) -> None:
         self.repo = repo or GameRepository()
+        self.analytics = analytics or AnalyticsService()
 
     def enqueue_reply(self, thread_id: str, answer: str, session=None) -> None:
         """真实模型下的异步入口：玩家私聊落 outbox，由 worker 处理。"""
@@ -66,7 +72,16 @@ class SecretThreadService:
                 member = session.get(RoomMember, thread.member_id)
                 if room is None or member is None:
                     return
-                self.reply(session, room, member, thread_id, answer)
+                result = self.reply(session, room, member, thread_id, answer)
+                if result.get("llm_called"):
+                    self.analytics.attach_llm_usage(
+                        session,
+                        room,
+                        source_id=thread_id,
+                        input_type="secret_reply",
+                        usage=result.get("usage"),
+                        fallback=bool(result.get("fallback")),
+                    )
         except Exception:
             # 失败回退为可重试状态，避免线程永久卡在 processing。
             with db_session() as session:
@@ -181,9 +196,11 @@ class SecretThreadService:
             if room is None:
                 return
             data = self._rule_open(thread)
+            llm_called = False
             if settings.llm_provider != "mock" and settings.deepseek_api_key:
                 try:
                     data = self._llm_open(thread)
+                    llm_called = True
                 except Exception:
                     data = self._rule_open(thread)
             self._apply_open(
@@ -193,6 +210,16 @@ class SecretThreadService:
                 data,
                 profile_id=int(thread.profile_id or 0),
             )
+            if llm_called:
+                # 暗线首聊的模型调用也归到本线程，便于按 Agent 统计成本。
+                self.analytics.attach_llm_usage(
+                    session,
+                    room,
+                    source_id=thread.public_id,
+                    input_type="secret_open",
+                    usage=data.get("_usage"),
+                    fallback=not bool(data.get("reply")),
+                )
 
     def _rule_open(self, thread: SecretThread) -> dict[str, Any]:
         options = list(thread.options_json or [])
@@ -214,7 +241,7 @@ class SecretThreadService:
             '{"reply":"首条私聊","suggested":"建议选项","default_choice":"默认选项"}。'
             "建议必须来自 options；reply 不得包含暗线原文。"
         )
-        return self._call_llm_json(
+        data, usage = self._call_llm_json(
             system,
             {
                 "secret_line": thread.secret_line,
@@ -223,6 +250,9 @@ class SecretThreadService:
                 "options": thread.options_json,
             },
         )
+        data = dict(data)
+        data["_usage"] = usage
+        return data
 
     def _apply_open(
         self,
@@ -388,8 +418,10 @@ class SecretThreadService:
         answer: str,
     ) -> dict[str, Any]:
         history = self._private_history(session, room, thread)
+        usage: dict[str, Any] | None = None
         try:
             data = self._call_llm(thread, history, answer)
+            usage = data.get("_usage")
         except Exception:
             data = {}
         reply = str(data.get("reply") or "").strip()
@@ -407,6 +439,9 @@ class SecretThreadService:
                 "status": thread.status,
                 "thread_id": thread.public_id,
                 "resolution": resolution,
+                "llm_called": True,
+                "fallback": True,
+                "usage": usage,
             }
 
         self._send_private(
@@ -421,7 +456,13 @@ class SecretThreadService:
             thread.status = "chatting"
             thread.updated_at = utcnow()
             thread.version = int(thread.version or 1) + 1
-            return {"status": "chatting", "thread_id": thread.public_id}
+            return {
+                "status": "chatting",
+                "thread_id": thread.public_id,
+                "llm_called": True,
+                "fallback": False,
+                "usage": usage,
+            }
 
         choice = str(data.get("choice") or answer).strip()[:64]
         summary = self._sanitize_summary(
@@ -441,6 +482,9 @@ class SecretThreadService:
             "status": thread.status,
             "thread_id": thread.public_id,
             "resolution": resolution,
+            "llm_called": True,
+            "fallback": False,
+            "usage": usage,
         }
 
     def _private_history(
@@ -474,7 +518,7 @@ class SecretThreadService:
             "当玩家已经做出明确决定时 resolved=true，并给出 choice、"
             "public_safe_summary（不得包含暗线原文，<=120字）、effects、constraints。"
         )
-        return self._call_llm_json(
+        data, usage = self._call_llm_json(
             system,
             {
                 "secret_line": thread.secret_line,
@@ -486,10 +530,13 @@ class SecretThreadService:
                 "player_answer": answer,
             },
         )
+        data = dict(data)
+        data["_usage"] = usage
+        return data
 
     def _call_llm_json(
         self, system: str, payload_data: dict[str, Any]
-    ) -> dict[str, Any]:
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         payload = {
             "model": settings.deepseek_model,
             "temperature": 0.6,
@@ -512,12 +559,14 @@ class SecretThreadService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            payload_json = response.json()
+            content = payload_json["choices"][0]["message"]["content"]
+            usage = payload_json.get("usage")
         start = content.find("{")
         end = content.rfind("}")
         if start < 0 or end <= start:
-            return {}
-        return json.loads(content[start : end + 1])
+            return {}, usage
+        return json.loads(content[start : end + 1]), usage
 
     def _sanitize_summary(self, summary: str, thread: SecretThread) -> str:
         summary = summary.strip()

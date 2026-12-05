@@ -123,17 +123,17 @@ Mock 场景没有触发 `ask_player`，因此选项占比为 0；选项/决策�
 
 ### 真实 DeepSeek 结果（2026-12-05 最新一轮，1 局/模式）
 
-| 模式 | 回合 | 玩家输入 | 选项占比 | 选项决策 P50 | 节点进入 | 节点推进率 | 自动兜底 | 单回合 Tokens | 整局 Tokens | 反馈均分 |
+| 模式 | 玩家输入 | 选项占比 | 选项决策 P50 | 节点进入 | 节点推进率 | 自动兜底 | 其中开场 Tokens | 单回合 Tokens | 整局 Tokens | 反馈均分 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AI GM | 7 | 7 | 14% | 1655 ms | 5 | 67% | 0% | 10,079 | 64,514 | 4.5 |
-| 房主 GM | 7 | 7 | 14% | 1803 ms | 5 | 67% | 0% | 10,962 | 70,702 | 4.5 |
+| AI GM | 6 | 0% | - | 5 | 67% | 0% | 4,003 | 10,160 | 64,963 | 4.5 |
+| 房主 GM | 7 | 14% | 1743 ms | 5 | 67% | 0% | 4,890 | 10,848 | 69,980 | 4.5 |
 
 - 2/2 完局，0 泄露、0 fallback、0 LLM 错误。
-- 两种模式都自然触发了 `ask_player`；题目、作答、触发行动共享同一 `turn_id`，
+- 房主 GM 局自然触发 `ask_player`；题目、作答、触发行动共享同一 `turn_id`，
   `question_prompt` 与 `option` 行可一一配对。
 - GM 辅助面板被调用 1 次，GM 通过“发送此条消息”采纳，采纳率 100%。
-- 逐行 token 之和（60,475 / 65,772）小于整局 token，差额来自开局 `start` 调用；
-  单回合记录本身准确。
+- 开局 `start` 的 token 已单独落行；逐行 token 之和现在与整局 token 完全一致
+  （64,963 / 69,980）。
 - `analytics_api_ok` 与 `feedback_count_ok` 在两种模式下均为 True，
   分析接口聚合与数据库明细一致。
 
@@ -151,6 +151,48 @@ Mock 场景没有触发 `ask_player`，因此选项占比为 0；选项/决策�
 CoC/DnD 的房主大厅按档案 slot 过滤后找不到刚发布的房间，导致 `StopIteration`。
 现在 `SCENARIOS` 增加 `profile_slot`，脚本按场景选择 `coc/dnd/custom` 档案。
 
+## 三个 Agent 的独立调试
+
+### a. 显式 `ModeAgentConfig`
+
+`app/application/mode_agent.py`：
+
+- `ModeAgentConfig`：`mode`、`label`、`ruleset_id`、`content_pack_hint`、
+  `prompt_background`、`debug_enabled`、`graveyard`、`default_tags`。
+- `MODE_AGENT_CONFIGS`：coc / dnd / custom 三份显式配置。
+- `describe(ruleset, pack)`：返回配置 + 当前规则引擎的 `tool_catalog`
+  （工具名与描述）。
+- `ContextService` 的 `agent_background` 改为从该配置读取，不再散落查表。
+
+调试入口：
+
+```text
+GET /api/v1/mode-agents                      # 三份模式配置
+GET /api/v1/rooms/{id}/agent-config?profile_id=<host>
+                                             # 房间级配置 + 工具目录
+```
+
+### b. agent-trace 过滤
+
+`GET /api/v1/rooms/{id}/agent-trace` 新增：
+
+- `ruleset_mode=coc|dnd|custom`：模式不匹配返回空列表；
+- `event_type=agent.tool_call` 等：只返回指定事件；
+- `turn_id=...`：只返回该回合的事件与交互行；
+- `include_interactions=false`：只看业务事件。
+
+返回项带 `kind=event|interaction`；交互行同时有
+`type=interaction.<input_type>`，兼容旧调用方按 `type` 过滤。
+
+### c. 可分离的 worker / E2E
+
+- `AgentJobWorker(ruleset_mode=...)` 只领取对应规则房间的 `agent_job`。
+- `scripts/agent_worker.py --ruleset-mode coc|dnd|custom` 可启动三个独立 worker。
+- `AGENT_WORKER_MODE` 可给进程内 worker 设定默认模式。
+- E2E 可 `--scenario coc|dnd|custom` 分进程跑，也可 `--scenario all` 同报告对照。
+- 三个 Agent 仍共享 `GameService` / `ToolRegistry` 代码，但配置、埋点、
+  trace、worker 任务都已能按模式切开。
+
 ## 细分项完成情况
 
 | 之前列出的缺口 | 状态 | 实现 |
@@ -163,6 +205,11 @@ CoC/DnD 的房主大厅按档案 slot 过滤后找不到刚发布的房间，导
 | 赛后反馈前端表单 | ✅ | 结局后显示 5 维评分 + 评论，调用 `/feedback` |
 | 行动与提问同 turn_id | ✅ | `GameContext.turn_id` → `pending_question` → 作答行 |
 | 自动兜底 vs LLM 主动结算 | ✅ | `resolution_source` / `auto_resolved`，由工具结果 `auto` 标记 |
+| 开局 token 归属 | ✅ | 写 `session_start` 行，逐行 token 与整局一致 |
+| 暗线 worker token 归属 | ✅ | worker 处理完回填 `secret_reply` / `secret_open` 行 |
+| 每模式独立配置 | ✅ | `ModeAgentConfig` + `/mode-agents` + `/agent-config` |
+| agent-trace 按模式过滤 | ✅ | `ruleset_mode / event_type / turn_id` |
+| worker 按模式分离 | ✅ | `--ruleset-mode` 独立进程 |
 
 ## 测试
 
@@ -175,17 +222,24 @@ CoC/DnD 的房主大厅按档案 slot 过滤后找不到刚发布的房间，导
 - GM 辅助采纳率；
 - 反馈写入与聚合、重复提交 upsert、非法分数拒绝、非房主拒绝；
 - 暗线回复只落元数据，内容与选项原文为空；
+- 暗线 worker token 回填；
 - `ANALYTICS_ENABLED=false` 时不写埋点、反馈返回 `ANALYTICS_DISABLED`。
+
+`tests/test_mode_agent.py` 覆盖：
+
+- 三份 `ModeAgentConfig` 与 prompt/调试开关；
+- 房间级配置与规则引擎工具目录；
+- agent-trace 按 `ruleset_mode / event_type / turn_id` 过滤；
+- worker 按 `ruleset_mode` 只领取对应房间的任务。
 
 ## 仍需注意
 
-- 开局 `start` 的 LLM token、暗线 worker 的异步 token 还不在单行埋点里；
-  整局 E2E 汇总仍包含它们，因此“逐行 token 之和”会小于“整局 token”。
 - `edit_count` 是前端 `input` 事件次数，不等于“提交前修改了几次草稿”。
 - GM 采纳率只有在 UI 通过“发送此条消息”发送时才准确；手写旁白不计采纳。
-- 三个规则的 Agent 目前仍共用 `GameService` / `ToolRegistry`，
-  通过 `ruleset_mode + ruleset_id + content_pack_id` 在埋点里区分；
-  真正的独立进程/独立配置中心尚未拆分。
+- 三个 Agent 仍共用 `GameService` / `ToolRegistry` 代码与同一 SQLite；
+  配置、埋点、trace、worker 已可切开，但不是独立部署/独立数据库。
+- 暗线 worker token 回填机制已实现并有单测；
+  真实 DeepSeek 的暗线异步链路尚未纳入 E2E（预制卡无暗线）。
 - API 仍未硬校验 `profile.slot` 与房间规则模式一致；普通 UI 不会跨模式，
   但直接调接口可以。
 - 真实模型夜间批量评测仍需按 `2026-12-04_modes_e2e.md` 的分层方案执行，

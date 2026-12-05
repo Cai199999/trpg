@@ -12,6 +12,7 @@ from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
 from app.config import settings
 from app.application.memory_service import MemoryService
+from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
 from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
@@ -263,7 +264,7 @@ class GameService:
                     str(active_sheet(actor_character).get("secret_line") or "")
                 ],
             )
-            self.repo.append_event(
+            start_event = self.repo.append_event(
                 session,
                 room,
                 "narrative.completed",
@@ -275,6 +276,20 @@ class GameService:
                     "text": guard.text.strip() or fallback,
                     "flagged": guard.issues,
                 },
+            )
+            start_usage = self._usage_summary(result)
+            self.analytics.record_interaction(
+                session,
+                room,
+                profile_id=actor.profile_id,
+                input_type="session_start",
+                node_id=str((room.state_json or {}).get("current_node_id") or ""),
+                narration_seq=start_event.seq,
+                fallback=bool(llm_error),
+                llm_calls=start_usage["calls"],
+                prompt_tokens=start_usage["prompt_tokens"],
+                completion_tokens=start_usage["completion_tokens"],
+                total_tokens=start_usage["total_tokens"],
             )
             if guard.issues:
                 self.repo.append_event(
@@ -367,6 +382,7 @@ class GameService:
                     "text": text,
                     "member_id": member.id,
                     "author_name": profile.display_name if profile else "玩家",
+                    "turn_id": turn_id,
                 },
             )
             if repeated_narration:
@@ -460,7 +476,13 @@ class GameService:
                     }
                 )
                 self._trace_tool_call(
-                    session, room, tool, args, tool_result, phase="execute"
+                    session,
+                    room,
+                    tool,
+                    args,
+                    tool_result,
+                    phase="execute",
+                    turn_id=turn_id,
                 )
                 if not tool_result.get("ok"):
                     self.repo.append_event(
@@ -489,7 +511,13 @@ class GameService:
                     }
                 )
                 self._trace_tool_call(
-                    session, room, "resolve_node", args, tool_result, phase="deferred"
+                    session,
+                    room,
+                    "resolve_node",
+                    args,
+                    tool_result,
+                    phase="deferred",
+                    turn_id=turn_id,
                 )
                 if not tool_result.get("ok"):
                     self.repo.append_event(
@@ -612,6 +640,7 @@ class GameService:
                     "check_state": check_state,
                     "check_detail": check_detail,
                     "flagged": guard.issues,
+                    "turn_id": turn_id,
                 },
             )
             # 结构化埋点：与叙事事件同事务写入，保证报表可回溯。
@@ -801,6 +830,7 @@ class GameService:
                     "question": pending.get("question", ""),
                     "answer": answer,
                     "member_id": member.id,
+                    "turn_id": pending.get("turn_id", ""),
                 },
                 canon=True,
             )
@@ -879,6 +909,27 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             return self.analytics.summarize(session, room)
+
+    def agent_config(self, session_id: int, profile_id: int | None) -> dict:
+        """当前房间的显式 Agent 配置：prompt、规则、内容包与工具目录。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            ruleset, pack = self._resolve_room_ruleset(session, room)
+            config = agent_config_for_room(room)
+            data = config.describe(ruleset, pack)
+            data.update(
+                {
+                    "room_id": room.id,
+                    "ruleset_version": room.ruleset_version
+                    or ruleset.descriptor.version,
+                    "content_pack_id": room.content_pack_id,
+                    "module_id": room.module_id,
+                    "dm_mode": bool(room.dm_mode),
+                    "worker_mode": settings.agent_worker_mode,
+                }
+            )
+            return data
 
     def reply_secret_thread(
         self, session_id: int, profile_id: int, thread_id: str, answer: str
@@ -1186,6 +1237,7 @@ class GameService:
         result: dict[str, Any],
         *,
         phase: str,
+        turn_id: str = "",
     ) -> None:
         """Agent 调试追踪：工具调用只进 DM 频道，不影响玩家可见事件。"""
         self.repo.append_event(
@@ -1203,16 +1255,38 @@ class GameService:
                 "ok": bool(result.get("ok")),
                 "error": result.get("error"),
                 "result": result.get("result"),
+                "turn_id": turn_id,
             },
             canon=False,
         )
 
-    def get_agent_trace(self, session_id: int, profile_id: int) -> list[dict]:
-        """房主/调试者查看 Agent 工具调用与降级记录。"""
+    def get_agent_trace(
+        self,
+        session_id: int,
+        profile_id: int,
+        *,
+        ruleset_mode: str | None = None,
+        event_type: str | None = None,
+        turn_id: str | None = None,
+        include_interactions: bool = True,
+    ) -> list[dict]:
+        """房主/调试者查看 Agent 工具调用、交互埋点与降级记录。"""
         with db_session() as session:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
-            return self.repo.list_agent_trace(session, room.id)
+            actual_mode = agent_config_for_room(room).mode
+            if ruleset_mode and ruleset_mode != actual_mode:
+                # 房间只属于一个游戏；请求别的模式说明调试目标不匹配。
+                return []
+            return self.repo.list_agent_trace(
+                session,
+                room.id,
+                ruleset_mode=ruleset_mode or actual_mode,
+                ruleset_ids=(ruleset_modes().get(ruleset_mode or actual_mode, [])),
+                event_type=event_type,
+                turn_id=turn_id,
+                include_interactions=include_interactions,
+            )
 
     def send_gm_message(
         self,
