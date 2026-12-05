@@ -98,6 +98,62 @@ GET /api/v1/rooms/{room_id}/diagnosis?profile_id=<host>&limit=100
 ## 边界
 
 - 意图是规则分类，复合行动只取最显著的一类；不做置信度校准。
-- 诊断是确定性规则，不理解叙事语义；不自动重规划。
+- 诊断是确定性规则，不理解叙事语义。
 - 引导文本只复用内容包 `guidance`，不生成新提示。
-- 语义结局可达性、重规划执行仍是下一步。
+
+## 4. 语义结局可达性与恢复边重规划（同日续做）
+
+### 语义可达性
+
+模块：`app/application/reachability_service.py`。
+
+- 结构可达：沿 links 遍历存在的节点（继续由 `graph_snapshot` 输出）。
+- 语义可达：从当前位置做**条件感知的固定点遍历**：
+  - 汇总当前已获得的线索/标记，以及可达节点能提供的线索、
+    `flags` 与 `flags_by_outcome`；
+  - 只有条件评估不为 False 的边才加入可达集合，反复迭代到稳定；
+  - `outcome:*` 视为可达成（任意检定四态都可能出现）；
+  - 关键词不阻塞（玩家总能输入对应行动）。
+- 逐条结局评估 `condition`，支持 `all/any/not` 与既有语法：
+  `resolved:`、`failed:`、`clue:`、`clues>=N`、`flag:`、`outcome:`、
+  旧格式 `*_resolved` / `*_failed`。
+- `graph_snapshot` 新增：
+  `semantic_reachable_ending_ids / semantic_blocked_ending_ids /
+  semantic_unknown_ending_ids / semantic_resources / semantic_endings`。
+- 诊断新增：
+  - `graph.unreachable_endings`（warning）：部分结局条件不可满足；
+  - `graph.no_reachable_ending`（critical）：没有任何结局可达。
+
+### 恢复边重规划
+
+模块：`app/application/replan_service.py`，接入 `resolve_node` 工具。
+
+- 正常 `select_next_link` 找不到路径时，只有满足以下之一才重规划：
+  1. 同一节点引导次数 ≥ `GUIDE_REPLAN_THRESHOLD`；
+  2. 重复失败次数 ≥ 阈值且无进展轮次 ≥ 阈值。
+- 重规划不改写剧情图，只放宽当前节点一条**既有 link** 的条件/关键词：
+  - 优先条件已满足、只是关键词没命中的边；
+  - 其次目标节点尚未结算的边；
+  - 再次按原文顺序。
+- 写 `replan.applied` 事件；工具结果与快照带 `replan.triggered/reason`，
+  快照 `replan_triggered/replan_reason` 落库。
+- 节点推进后引导计数清零，不会连续放宽。
+
+### 顺带修复
+
+`_auto_resolve_current_node` 的确定性兜底结果现在会回填到
+`resolve_result / resolution_source`，快照不再把“服务端兜底推进”
+误报为 `no_resolution`。
+
+### 测试
+
+`tests/test_replan_and_reachability.py` 覆盖：
+
+- 资源满足/阻塞的结局可达性；
+- 条件阻塞路径不进入语义可达集合；
+- 未知条件标记为不可达 + unknown；
+- 重规划触发条件与恢复边选择；
+- 条件全阻塞时真实房间通过 `resolve_node` 恢复并写快照；
+- 诊断输出 `graph.no_reachable_ending` 与 replan 指标。
+
+全量：**222 passed**。

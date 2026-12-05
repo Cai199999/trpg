@@ -312,7 +312,9 @@ class GameService:
                 rag_retrieval=start_context.get("retrieval"),
                 raw_llm_output={"start": result.narration},
                 final_narrative=guard.text.strip() or fallback,
-                ending_reachability=graph_snapshot(room.run_sheet_json, current_node),
+                ending_reachability=graph_snapshot(
+                    room.run_sheet_json, current_node, room.state_json
+                ),
                 extra={"llm_error": llm_error, "guard_issues": guard.issues},
             )
             if guard.issues:
@@ -480,7 +482,7 @@ class GameService:
                         + repeated_narration
                     ),
                     ending_reachability=graph_snapshot(
-                        room.run_sheet_json, previous_node_id
+                        room.run_sheet_json, previous_node_id, state
                     ),
                     extra={"repeated": True, "guide": guide_fields["extra"]},
                 )
@@ -645,7 +647,7 @@ class GameService:
             # LLM 偶尔会漏掉 resolve_node，导致节点永远停住。
             # 这里做确定性兜底：只要本轮完成了与当前节点匹配的检定/战斗，
             # 就自动结算当前节点，保证剧情能继续推进。
-            self._auto_resolve_current_node(
+            auto_result = self._auto_resolve_current_node(
                 session,
                 room,
                 member,
@@ -654,6 +656,20 @@ class GameService:
                 check_state,
                 action=text,
             )
+            # 确定性兜底也算本回合的结算来源，避免快照/埋点误报“未推进”。
+            if auto_result and auto_result.get("ok"):
+                tool_results.append(
+                    {
+                        "tool": "resolve_node",
+                        "ok": True,
+                        "result": auto_result.get("result") or {},
+                        "error": None,
+                        "auto": True,
+                    }
+                )
+                if resolve_result is None:
+                    resolve_result = tool_results[-1]
+                    resolution_source = "auto"
             # 节点是否有推进决定“卡关计时”是否归零。
             self._track_progress(session, room, previous_node_id)
             guard = self.narration_guard.inspect(
@@ -763,6 +779,11 @@ class GameService:
             guide_fields = self._guide_fields(
                 room.state_json, state.get("current_node_id")
             )
+            replan_info = (
+                resolved_payload.get("replan") or {}
+                if isinstance(resolved_payload, dict)
+                else {}
+            )
             self.debug_snapshots.record(
                 session,
                 room,
@@ -783,6 +804,7 @@ class GameService:
                         "auto": bool(resolved_payload.get("auto")),
                         "ending_id": resolved_payload.get("ending_id"),
                         "source": resolution_source or "no_resolution",
+                        "replan": bool(replan_info.get("triggered")),
                     }
                     if resolve_result is not None
                     else {"next": None, "source": "no_resolution"}
@@ -790,6 +812,8 @@ class GameService:
                 routing_reason=resolution_source or "no_resolution",
                 guide_strategy=guide_fields["strategy"],
                 guide_attempt_count=guide_fields["attempt_count"],
+                replan_triggered=bool(replan_info.get("triggered")),
+                replan_reason=str(replan_info.get("reason") or ""),
                 rag_retrieval=plan_context.get("retrieval"),
                 raw_llm_output={
                     "plan_narration": plan.narration,
@@ -801,7 +825,7 @@ class GameService:
                 key_node_advanced=node_resolved,
                 secondary_node_logged=secondary_node_logged,
                 ending_reachability=graph_snapshot(
-                    room.run_sheet_json, state.get("current_node_id")
+                    room.run_sheet_json, state.get("current_node_id"), state
                 ),
                 extra={
                     "check_state": check_state,
@@ -810,6 +834,7 @@ class GameService:
                     "usage": usage,
                     "guard_issues": guard.issues,
                     "guide": guide_fields["extra"],
+                    "replan": replan_info,
                 },
             )
             if guard.issues:
@@ -1025,7 +1050,9 @@ class GameService:
                 guide_attempt_count=guide_fields["attempt_count"],
                 final_narrative="",
                 secondary_node_logged=True,
-                ending_reachability=graph_snapshot(room.run_sheet_json, current_node),
+                ending_reachability=graph_snapshot(
+                    room.run_sheet_json, current_node, room.state_json
+                ),
                 extra={
                     "question_id": question_id,
                     "input_type": resolved_input,
@@ -2427,6 +2454,8 @@ class GameService:
         state.pop("guide_attempts", None)
         state.pop("guide_last", None)
         state.pop("guide_alerted", None)
+        state.pop("replan_log", None)
+        state.pop("replan_count", None)
         panel = ruleset.build_panel(sheet, state=state, viewer="player")
         run_sheet = room.run_sheet_json or {}
         module_id = room.module_id or run_sheet.get("id")

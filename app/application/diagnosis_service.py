@@ -80,6 +80,7 @@ def diagnose_snapshots(
     guide_stuck: list[str] = []
     auto_resolution = 0
     llm_resolution = 0
+    replan_reasons: Counter[str] = Counter()
     max_guide_attempt = 0
     latest_turn_id = ""
 
@@ -106,6 +107,8 @@ def diagnose_snapshots(
                     no_resolution.append(turn_id)
             if entry == "repeated_action":
                 repeated.append(turn_id)
+            if payload.get("replan_triggered"):
+                replan_reasons[str(payload.get("replan_reason") or "unknown")] += 1
 
         extra = payload.get("extra") or {}
         if extra.get("fallback"):
@@ -229,6 +232,9 @@ def diagnose_snapshots(
     unreachable = list(graph.get("unreachable_nodes") or [])
     cycles = list(graph.get("cycles") or [])
     ending_count = int(graph.get("ending_count") or 0)
+    semantic_reachable = list(graph.get("semantic_reachable_ending_ids") or [])
+    semantic_blocked = list(graph.get("semantic_blocked_ending_ids") or [])
+    semantic_unknown = list(graph.get("semantic_unknown_ending_ids") or [])
     if unreachable:
         findings.append(
             _finding(
@@ -253,6 +259,30 @@ def diagnose_snapshots(
                 "graph.no_endings",
                 "warning",
                 "故事图没有登记任何结局，玩家可能无法收束。",
+            )
+        )
+    if semantic_blocked and not semantic_reachable:
+        findings.append(
+            _finding(
+                "graph.no_reachable_ending",
+                "critical",
+                "按当前状态与剩余可探索节点，没有任何结局的条件可以满足。",
+                evidence={
+                    "blocked_endings": semantic_blocked[:20],
+                    "unknown_endings": semantic_unknown[:20],
+                },
+            )
+        )
+    elif semantic_blocked:
+        findings.append(
+            _finding(
+                "graph.unreachable_endings",
+                "warning",
+                f"{len(semantic_blocked)} 个结局的条件在当前剩余资源下无法满足。",
+                evidence={
+                    "blocked_endings": semantic_blocked[:20],
+                    "reachable_endings": semantic_reachable[:20],
+                },
             )
         )
 
@@ -281,12 +311,18 @@ def diagnose_snapshots(
             "fallback_turns": len(fallback),
             "tool_failures": len(tool_failures),
             "max_guide_attempt": max_guide_attempt,
+            "replan_count": sum(replan_reasons.values()),
+            "replan_reasons": dict(replan_reasons),
             "rag_empty_turns": len(rag_empty),
             "ending_reachability": {
                 "current_node": graph.get("current_node"),
                 "unreachable_nodes": unreachable,
                 "cycles": cycles,
                 "ending_count": ending_count,
+                "semantic_reachable_endings": semantic_reachable,
+                "semantic_blocked_endings": semantic_blocked,
+                "semantic_unknown_endings": semantic_unknown,
+                "resources": graph.get("semantic_resources") or {},
             },
         },
         "findings": findings,

@@ -31,6 +31,7 @@ from app.domain.story_graph import (
     select_next_link,
 )
 from app.application.analytics_service import AnalyticsService
+from app.application.replan_service import choose_recovery_link, replan_eligible
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.rulesets.custom_d100.common import active_sheet
@@ -505,6 +506,28 @@ class ToolRegistry:
             self._apply_failure_effects(ctx, state, node.get("failure_effects") or {})
 
         link = select_next_link(node, state, outcome, action)
+        replan: dict[str, Any] = {}
+        if link is None:
+            # 正常路径全部不可用：只有“提示耗尽/重复失败”后才放宽一条恢复边。
+            eligible, replan_reason = replan_eligible(
+                state, node_id, settings.guide_replan_threshold
+            )
+            if eligible:
+                recovery = choose_recovery_link(
+                    ctx.run_sheet, node, state, outcome, action
+                )
+                if recovery is not None:
+                    link = {
+                        "to": recovery["to"],
+                        "kind": recovery.get("kind"),
+                        "condition": recovery.get("condition"),
+                    }
+                    replan = {**recovery, "reason": replan_reason}
+                    state["replan_count"] = int(state.get("replan_count", 0) or 0) + 1
+                    state["replan_log"] = (
+                        list(state.get("replan_log") or [])
+                        + [{"node_id": node_id, **replan}]
+                    )[-5:]
         next_node = link.get("to") if link else None
         ending = None
         if next_node:
@@ -526,6 +549,24 @@ class ToolRegistry:
             ctx.session, ctx.room, node_id, next_node, ctx.run_sheet
         )
         self.repo.update_state(ctx.session, ctx.room, state)
+        if replan:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "replan.applied",
+                "dm",
+                "dm",
+                "system",
+                None,
+                {
+                    "node_id": node_id,
+                    "next": next_node,
+                    "reason": replan.get("reason"),
+                    "condition_met": replan.get("condition_met"),
+                    "link_kind": replan.get("kind"),
+                    "turn_id": ctx.turn_id,
+                },
+            )
         self.repo.append_event(
             ctx.session,
             ctx.room,
@@ -603,4 +644,5 @@ class ToolRegistry:
             "ending": state.get("ending"),
             "ending_id": ending.get("id") if ending else None,
             "resolved": state.get("resolved_nodes", []),
+            "replan": replan,
         }

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.mode_agent import agent_config_for_room
+from app.application.reachability_service import ending_reachability
 from app.infrastructure.db.models import Room, TurnSnapshot
 
 
@@ -43,9 +44,11 @@ def _rag_items(retrieval: dict[str, Any] | None) -> list[dict[str, Any]]:
 
 
 def graph_snapshot(
-    run_sheet: dict[str, Any] | None, current_node_id: str | None
+    run_sheet: dict[str, Any] | None,
+    current_node_id: str | None,
+    state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """只读结构检查：可达节点、不可达节点、环、结局列表。"""
+    """只读图检查：结构可达 + 结局条件的语义可达性。"""
     run_sheet = run_sheet or {}
     nodes = {
         str(node.get("id")): node
@@ -99,6 +102,7 @@ def graph_snapshot(
         }
         for ending in run_sheet.get("endings", [])
     ]
+    semantic = ending_reachability(run_sheet, state or {}, start)
     return {
         "current_node": start,
         "reachable_nodes": sorted(reachable),
@@ -106,6 +110,11 @@ def graph_snapshot(
         "cycles": cycles,
         "ending_count": len(endings),
         "endings": endings,
+        "semantic_reachable_ending_ids": semantic["reachable_ending_ids"],
+        "semantic_blocked_ending_ids": semantic["blocked_ending_ids"],
+        "semantic_unknown_ending_ids": semantic["unknown_ending_ids"],
+        "semantic_resources": semantic["resources"],
+        "semantic_endings": semantic["endings"],
     }
 
 

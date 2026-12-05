@@ -338,8 +338,15 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
     （输入、意图、路由、候选路径、前置条件、引导策略、RAG、原始 LLM 输出、
     工具结果、最终叙事、节点推进、图结构检查）
   - `GET /api/v1/rooms/{room_id}/diagnosis`：房主只读诊断
-    （路由/引导/RAG/一致性/图结构结论，不调用 LLM、不改变对局）
+    （路由/引导/RAG/一致性/图结构 + 语义结局可达性，不调用 LLM、不改变对局）
   - `GET /api/v1/rooms/{room_id}/feedback`：房主查看反馈明细
+- 语义结局可达性：从当前位置做条件感知的固定点遍历，汇总剩余可探索
+  节点能提供的线索/标记，再判断每个结局条件是否可能满足；
+  不再只看图上有没有边。
+- 卡关重规划：正常路径全部被条件/关键词挡住，且同一节点提示耗尽
+  （或重复失败达到阈值）时，`resolve_node` 会放宽该节点一条**既有**
+  link 继续推进，写 `replan.applied` 事件与快照字段；
+  不创建新节点、不改剧情图。
 - TurnSnapshot 现在带规则意图分类（combat/investigate/social/move/skill/
   item/rest/other + 置信度/信号词），不增加每回合 LLM 调用；
   `entry_kind` 保留开局/行动/重复/提问作答的入口类型。
