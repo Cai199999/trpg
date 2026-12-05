@@ -100,6 +100,7 @@ def diagnose_snapshots(
     productive_no_resolution = 0
     stalled_no_resolution = 0
     fallback_no_resolution = 0
+    reached_ending = False
 
     for payload in payloads:
         entry = _entry_kind(payload)
@@ -107,14 +108,16 @@ def diagnose_snapshots(
         intent_counts[str(payload.get("intent_label") or "other")] += 1
         turn_id = str(payload.get("turn_id") or "")
         latest_turn_id = turn_id or latest_turn_id
-        usage = (payload.get("extra") or {}).get("usage") or {}
+        extra = payload.get("extra") or {}
+        usage = extra.get("usage") or {}
         if isinstance(usage, dict):
             llm_calls += int(usage.get("calls") or 0)
             prompt_tokens += int(usage.get("prompt_tokens") or 0)
             completion_tokens += int(usage.get("completion_tokens") or 0)
             total_tokens += int(usage.get("total_tokens") or 0)
 
-        progress = payload.get("progress") or {}
+        # 新快照把进度写在 extra.progress；兼容旧快照的顶层字段。
+        progress = payload.get("progress") or extra.get("progress") or {}
         progress_status = str(progress.get("status") or "")
         if progress_status:
             progress_counts[progress_status] += 1
@@ -128,6 +131,9 @@ def diagnose_snapshots(
             llm_resolution += 1
         elif source == "auto":
             auto_resolution += 1
+        # 结局可能挂在当前节点上而不改变 current_node，进度或路由任一处命中即算。
+        if progress_status == "ending" or routing.get("ending_id"):
+            reached_ending = True
 
         if entry in _ACTION_ENTRIES:
             if source == "no_resolution":
@@ -151,7 +157,6 @@ def diagnose_snapshots(
                 )
                 replan_modes[replan_mode] += 1
 
-        extra = payload.get("extra") or {}
         keeper = payload.get("keeper") or {}
         if isinstance(keeper, dict) and keeper.get("contract"):
             check_state = str(
@@ -365,7 +370,8 @@ def diagnose_snapshots(
     semantic_reachable = list(graph.get("semantic_reachable_ending_ids") or [])
     semantic_blocked = list(graph.get("semantic_blocked_ending_ids") or [])
     semantic_unknown = list(graph.get("semantic_unknown_ending_ids") or [])
-    if unreachable:
+    # 已经抵达结局后，剩余节点不可达是正常收束，不应再报 warning。
+    if unreachable and not reached_ending:
         findings.append(
             _finding(
                 "graph.unreachable_nodes",
@@ -391,7 +397,7 @@ def diagnose_snapshots(
                 "故事图没有登记任何结局，玩家可能无法收束。",
             )
         )
-    if semantic_blocked and not semantic_reachable:
+    if semantic_blocked and not semantic_reachable and not reached_ending:
         findings.append(
             _finding(
                 "graph.no_reachable_ending",
@@ -403,7 +409,7 @@ def diagnose_snapshots(
                 },
             )
         )
-    elif semantic_blocked:
+    elif semantic_blocked and not reached_ending:
         findings.append(
             _finding(
                 "graph.unreachable_endings",

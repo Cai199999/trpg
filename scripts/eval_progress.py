@@ -1,0 +1,254 @@
+"""对局推进评测：从评测库读取回合快照，汇总“有没有推进、卡在哪”。
+
+用法：
+    python scripts/eval_progress.py --db data/e2e/modes_xxx.db
+    python scripts/eval_progress.py --db a.db --db b.db --ruleset coc7e
+    python scripts/eval_progress.py --db a.db --json
+
+口径：
+- 结构性推进：进度状态为 node / ending；
+- 有收获回合：clue / npc / check / cost（检定失败也是有效代价）；
+- 空转：flavor；
+- fallback / repeat 单独统计，不混进空转。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.application.diagnosis_service import (  # noqa: E402
+    diagnose_snapshots,
+)
+
+_PROGRESS_ORDER = (
+    "ending",
+    "node",
+    "clue",
+    "npc",
+    "check",
+    "cost",
+    "flavor",
+    "fallback",
+    "repeat",
+)
+
+
+def load_rooms(db_path: str, *, ruleset: str = "") -> list[dict[str, Any]]:
+    """读取一个 SQLite 评测库里的房间、状态与回合快照。"""
+    conn = sqlite3.connect(db_path)
+    try:
+        query = (
+            "select id, title, ruleset_id, status, dm_mode, state_json "
+            "from room order by id"
+        )
+        rooms: list[dict[str, Any]] = []
+        for room_id, title, ruleset_id, status, dm_mode, state_raw in conn.execute(
+            query
+        ):
+            if ruleset and ruleset_id != ruleset:
+                continue
+            payloads: list[dict[str, Any]] = []
+            for turn_id, snapshot_mode, payload_raw in conn.execute(
+                "select turn_id, mode, payload_json from turn_snapshot "
+                "where room_id=? order by id",
+                (room_id,),
+            ):
+                payload = json.loads(payload_raw)
+                payload["turn_id"] = payload.get("turn_id") or turn_id
+                payload["mode"] = payload.get("mode") or snapshot_mode
+                payloads.append({"payload": payload})
+            rooms.append(
+                {
+                    "room_id": room_id,
+                    "title": title,
+                    "ruleset_id": ruleset_id,
+                    "status": status,
+                    "mode": "host_gm" if dm_mode else "ai_gm",
+                    "state": json.loads(state_raw or "{}"),
+                    "payloads": payloads,
+                }
+            )
+        return rooms
+    finally:
+        conn.close()
+
+
+def _rate(value: int, total: int) -> float:
+    return round(value / total, 3) if total else 0.0
+
+
+def summarize_room(room: dict[str, Any]) -> dict[str, Any]:
+    """把单房间快照压成推进指标。"""
+    diag = diagnose_snapshots(
+        room["payloads"],
+        room_id=room["room_id"],
+        ruleset_mode=room["ruleset_id"],
+    )
+    metrics = diag["metrics"]
+    actions = int(metrics["action_turns"])
+    progress = dict(metrics["turn_progress"])
+    node_turns = progress.get("node", 0) + progress.get("ending", 0)
+    gain_turns = (
+        progress.get("clue", 0)
+        + progress.get("npc", 0)
+        + progress.get("check", 0)
+        + progress.get("cost", 0)
+    )
+    stalled = progress.get("flavor", 0)
+    fallback = progress.get("fallback", 0) or metrics["fallback_turns"]
+    repeated = progress.get("repeat", 0) or metrics["repeated_turns"]
+    state = room.get("state") or {}
+    ended = room.get("status") == "ended" or bool(state.get("ending_id"))
+    return {
+        "room_id": room["room_id"],
+        "title": room["title"],
+        "ruleset_id": room["ruleset_id"],
+        "mode": room["mode"],
+        "status": room.get("status"),
+        "completed": ended,
+        "ending": state.get("ending") or "",
+        "turns": metrics["turns"],
+        "actions": actions,
+        "progress": {
+            key: progress.get(key, 0) for key in _PROGRESS_ORDER if progress.get(key)
+        },
+        "node_advance_rate": _rate(node_turns, actions),
+        "gain_rate": _rate(gain_turns, actions),
+        "stalled_rate": _rate(stalled, actions),
+        "fallback_rate": _rate(fallback, actions),
+        "repeat_rate": _rate(repeated, actions),
+        "no_resolution": metrics["no_resolution_breakdown"],
+        "llm_resolution": metrics["llm_resolution"],
+        "auto_resolution": metrics["auto_resolution"],
+        "max_guide_attempt": metrics["max_guide_attempt"],
+        "replan_count": metrics["replan_count"],
+        "replan_modes": metrics["replan_modes"],
+        "recovery_nodes": metrics["recovery_nodes_created"],
+        "keeper": metrics["coc_keeper"],
+        "npc": metrics["coc_npc"],
+        "rag_empty_turns": metrics["rag_empty_turns"],
+        "tokens": metrics["llm"]["total_tokens"],
+        "diagnosis_status": diag["status"],
+        "findings": [
+            {"code": item["code"], "severity": item["severity"]}
+            for item in diag["findings"]
+        ],
+    }
+
+
+def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """跨房间汇总；比率按行动回合加权。"""
+    progress: Counter[str] = Counter()
+    actions = sum(row["actions"] for row in rows)
+    for row in rows:
+        progress.update(row["progress"])
+    node_turns = progress.get("node", 0) + progress.get("ending", 0)
+    gain_turns = (
+        progress.get("clue", 0)
+        + progress.get("npc", 0)
+        + progress.get("check", 0)
+        + progress.get("cost", 0)
+    )
+    return {
+        "rooms": len(rows),
+        "completed": sum(1 for row in rows if row["completed"]),
+        "completion_rate": _rate(sum(1 for row in rows if row["completed"]), len(rows)),
+        "actions": actions,
+        "progress": dict(progress),
+        "node_advance_rate": _rate(node_turns, actions),
+        "gain_rate": _rate(gain_turns, actions),
+        "stalled_rate": _rate(progress.get("flavor", 0), actions),
+        "fallback_rate": _rate(progress.get("fallback", 0), actions),
+        "repeat_rate": _rate(progress.get("repeat", 0), actions),
+        "tokens": sum(row["tokens"] for row in rows),
+        "replan_count": sum(row["replan_count"] for row in rows),
+        "auto_resolution": sum(row["auto_resolution"] for row in rows),
+        "diagnosis_attention": sum(
+            1 for row in rows if row["diagnosis_status"] != "ok"
+        ),
+    }
+
+
+def render_markdown(rows: list[dict[str, Any]], summary: dict[str, Any]) -> str:
+    lines = [
+        "# 对局推进评测",
+        "",
+        "| room | mode | 完局 | 行动 | node/ending | clue/npc/check/cost | stalled | fallback | repeat | guide | replan | tokens | 诊断 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        p = row["progress"]
+        lines.append(
+            f"| {row['room_id']} | {row['mode']} | "
+            f"{'✅' if row['completed'] else '❌'} | {row['actions']} | "
+            f"{p.get('node', 0)}/{p.get('ending', 0)} | "
+            f"{p.get('clue', 0)}/{p.get('npc', 0)}/"
+            f"{p.get('check', 0)}/{p.get('cost', 0)} | "
+            f"{p.get('flavor', 0)} | {p.get('fallback', 0)} | "
+            f"{p.get('repeat', 0)} | {row['max_guide_attempt']} | "
+            f"{row['replan_count']} | {row['tokens']} | "
+            f"{row['diagnosis_status']} |"
+        )
+    lines += [
+        "",
+        "## 汇总",
+        "",
+        f"- 房间：{summary['rooms']}，完局：{summary['completed']}"
+        f"（{summary['completion_rate']:.0%}）",
+        f"- 行动回合：{summary['actions']}",
+        f"- 节点/结局推进率：{summary['node_advance_rate']:.0%}",
+        f"- 有收获回合率：{summary['gain_rate']:.0%}",
+        f"- 空转率：{summary['stalled_rate']:.0%}",
+        f"- fallback / repeat：{summary['fallback_rate']:.0%} / "
+        f"{summary['repeat_rate']:.0%}",
+        f"- 总 token：{summary['tokens']}",
+        f"- 重规划 / 自动结算：{summary['replan_count']} / "
+        f"{summary['auto_resolution']}",
+        f"- 诊断为 attention 的房间：{summary['diagnosis_attention']}",
+    ]
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="CoC/TRPG 对局推进评测")
+    parser.add_argument(
+        "--db", action="append", required=True, help="评测库路径，可重复"
+    )
+    parser.add_argument("--ruleset", default="", help="只统计指定规则集，如 coc7e")
+    parser.add_argument("--json", action="store_true", help="输出 JSON")
+    args = parser.parse_args()
+
+    rows: list[dict[str, Any]] = []
+    for db_path in args.db:
+        if not Path(db_path).exists():
+            print(f"找不到数据库：{db_path}")
+            return 2
+        rows.extend(
+            summarize_room(room) for room in load_rooms(db_path, ruleset=args.ruleset)
+        )
+    if not rows:
+        print("没有匹配的房间。")
+        return 2
+    summary = aggregate(rows)
+    if args.json:
+        print(
+            json.dumps(
+                {"rooms": rows, "summary": summary}, ensure_ascii=False, indent=2
+            )
+        )
+    else:
+        print(render_markdown(rows, summary))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

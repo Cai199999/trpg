@@ -795,7 +795,7 @@ class GameService:
             state = dict(room.state_json or {})
             progress = self._turn_progress(
                 node_advanced=node_advanced,
-                ending_reached=bool(state.get("ending_id")) and node_advanced,
+                ending_reached=bool(state.get("ending_id")),
                 clues_gained=clues_gained,
                 npc_trust_delta=npc_trust_delta,
                 check_state=check_state,
@@ -1991,11 +1991,16 @@ class GameService:
             result = item.get("result")
             if not isinstance(result, dict):
                 continue
-            state = result.get("state")
+            # npc_talk 把检定结果嵌在 result.check 里；其他工具直接返回 state。
+            check = result.get("check")
+            if not isinstance(check, dict):
+                check = result
+            state = check.get("state")
             if state:
                 states.append(str(state))
-                if result.get("detail"):
-                    details.append(str(result["detail"]))
+                detail = check.get("detail")
+                if detail:
+                    details.append(str(detail))
         return aggregate_states(states), "；".join(details)
 
     def _previous_attempt(
@@ -2168,12 +2173,11 @@ class GameService:
         if fallback:
             return {**base, "status": "fallback", "label": "模型未响应"}
         clue_suffix = f" · 线索+{len(clues_gained)}" if clues_gained else ""
+        # 结局可能挂在当前节点上而不改变 current_node，因此不能要求 node_advanced。
+        if ending_reached:
+            return {**base, "status": "ending", "label": "抵达结局" + clue_suffix}
         if node_advanced:
-            return {
-                **base,
-                "status": "ending" if ending_reached else "node",
-                "label": ("抵达结局" if ending_reached else "剧情推进") + clue_suffix,
-            }
+            return {**base, "status": "node", "label": "剧情推进" + clue_suffix}
         if clues_gained:
             return {**base, "status": "clue", "label": f"获得线索 ×{len(clues_gained)}"}
         if npc_trust_delta > 0:

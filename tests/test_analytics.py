@@ -109,6 +109,18 @@ def test_turn_progress_labels_distinguish_investigation_from_idle() -> None:
     )
     assert clue["status"] == "clue"
 
+    # 结局挂在当前节点上时不会改变 current_node，仍应显示“抵达结局”。
+    ending = GameService._turn_progress(
+        node_advanced=False,
+        ending_reached=True,
+        clues_gained=["clue_05"],
+        npc_trust_delta=0,
+        check_state="failure",
+        fallback=False,
+    )
+    assert ending["status"] == "ending"
+    assert ending["label"] == "抵达结局 · 线索+1"
+
     idle = GameService._turn_progress(
         node_advanced=False,
         ending_reached=False,
@@ -128,6 +140,27 @@ def test_turn_progress_labels_distinguish_investigation_from_idle() -> None:
         fallback=True,
     )
     assert fallback["status"] == "fallback"
+
+
+def test_extract_check_state_reads_nested_npc_talk_check() -> None:
+    """npc_talk 的社交检定嵌在 result.check，不能被当成“无检定”。"""
+    state, detail = GameService()._extract_check_state(
+        [
+            {
+                "tool": "npc_talk",
+                "ok": True,
+                "result": {
+                    "refused": True,
+                    "check": {
+                        "state": "failure",
+                        "detail": "persuade 检定（regular）：掷出 71，目标 30，失败",
+                    },
+                },
+            }
+        ]
+    )
+    assert state == "failure"
+    assert "目标 30" in detail
 
 
 def test_action_writes_interaction_event_without_raw_profile_id() -> None:

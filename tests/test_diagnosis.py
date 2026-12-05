@@ -159,6 +159,62 @@ def test_diagnose_snapshots_detects_fallback_and_graph_issues() -> None:
     assert report["metrics"]["turn_progress"] == {"clue": 1, "flavor": 1}
 
 
+def test_diagnosis_reads_progress_from_extra_and_ignores_post_ending_graph() -> None:
+    """新快照把进度写在 extra.progress；结局后的不可达节点不应再报警。"""
+    report = diagnose_snapshots(
+        [
+            {
+                "payload": {
+                    "turn_id": "t1",
+                    "entry_kind": "action",
+                    "intent_label": "investigate",
+                    "routing_decision": {"source": "no_resolution"},
+                    "rag_recalled_items": [],
+                    "tool_calls": [{"tool": "npc_talk", "ok": True}],
+                    "guide_attempt_count": 1,
+                    "extra": {"progress": {"status": "npc"}},
+                    "ending_reachability_check": {
+                        "current_node": "kn_01",
+                        "unreachable_nodes": [],
+                        "cycles": [],
+                        "ending_count": 1,
+                    },
+                }
+            },
+            {
+                "payload": {
+                    "turn_id": "t2",
+                    "entry_kind": "action",
+                    "intent_label": "other",
+                    "routing_decision": {
+                        "source": "llm",
+                        "ending_id": "ending_silence",
+                    },
+                    "rag_recalled_items": [],
+                    "tool_calls": [],
+                    "guide_attempt_count": 0,
+                    "extra": {"progress": {"status": "ending"}},
+                    "ending_reachability_check": {
+                        "current_node": "kn_05",
+                        "unreachable_nodes": ["kn_01", "kn_02"],
+                        "cycles": [],
+                        "ending_count": 1,
+                        "semantic_reachable_ending_ids": ["ending_silence"],
+                        "semantic_blocked_ending_ids": [],
+                    },
+                }
+            },
+        ],
+        room_id=1,
+        ruleset_mode="coc",
+    )
+    assert report["metrics"]["turn_progress"] == {"npc": 1, "ending": 1}
+    assert report["metrics"]["no_resolution_breakdown"]["productive"] == 1
+    codes = {finding["code"] for finding in report["findings"]}
+    assert "graph.unreachable_nodes" not in codes
+    assert "graph.no_reachable_ending" not in codes
+
+
 def test_diagnose_empty_snapshots_is_ok() -> None:
     report = diagnose_snapshots([], room_id=1, ruleset_mode="dnd")
     assert report["status"] == "ok"

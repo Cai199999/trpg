@@ -244,9 +244,15 @@ failures: [{turn_id, type, evidence}]
 - `TurnSnapshot`、`agent-trace`、`analytics`、8 维赛后反馈；
 - E2E 泄露检查、CoC 黄金流程、三种模式与暗线链路。
 
+已具备推进子集：
+
+- `python scripts/eval_progress.py --db <评测库> --ruleset coc7e`
+  输出完局、node/ending、clue/npc/check/cost、空转、fallback/repeat、
+  引导/重规划/自动结算与诊断状态。
+
 仍需补齐：
 
-- 统一的 `eval_quality` 流水线：读取 E2E 数据库，输出硬断言、
+- 统一的 `eval_quality` 流水线：在推进子集之外补硬断言、
   RAG recall/grounding、rubric 评分和失败回合清单；
 - 数据集 schema 的落库/版本化；
 - judge 与人工标注的校准集；

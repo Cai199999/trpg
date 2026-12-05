@@ -192,6 +192,9 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
 - **后续 Agent 参考**：`docs/architecture/AGENT_QUALITY_PLAYBOOK.md`
   汇总已落地的优化案例，以及数据集、硬断言、检索/忠诚度、
   合规与叙事 rubric 的评测标准。
+- 推进评测：`python scripts/eval_progress.py --db <评测库> --ruleset coc7e`
+  输完局、node/ending、线索/NPC/检定代价、空转、fallback、
+  引导/重规划与诊断状态。
 
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。  
