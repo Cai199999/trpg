@@ -27,9 +27,27 @@ from app.domain.coc_skills import (
 )
 from app.config import settings
 from app.domain.errors import GameError
+from app.domain.token_budget import estimate_tokens
 from app.infrastructure.db.models import Character
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.openai_compat import _extract_json
+
+# 角色卡骨架只发送模型需要修改的字段；标准技能由服务端重算，不再整表上送。
+_CHARACTER_SHEET_KEYS = (
+    "name",
+    "occupation",
+    "age",
+    "characteristics",
+    "luck",
+    "background",
+    "secret_line",
+    "attributes",
+    "abilities",
+    "story",
+    "race",
+    "class",
+    "level",
+)
 
 
 class CharacterAgentService:
@@ -689,19 +707,11 @@ class CharacterAgentService:
 
     def _coc_skill_prompt(self) -> str:
         return (
-            "CoC 7e 技能规则（必须遵守）："
-            "职业技能点=职业公式（记者/医生/教授/作家 EDU×4；"
-            "私家侦探/警探 EDU×2+DEX×2；士兵/打手 EDU×2+STR×2）；"
-            "兴趣点=INT×2。技能从基础值开始（闪避=DEX÷2，母语=EDU，"
-            "信用评级=0）；职业点用于职业技能与信用评级，兴趣点可加任意技能；"
-            "创建阶段不能提升克苏鲁神话；技能上限 99；信用评级区间只是建议，"
-            "GM 可按背景放宽。必须输出完整 skills 对象；服务端会在返回前按预算重算。"
-            "官方示例 Harvey Walters：记者，EDU 84 / INT 85，"
-            "职业点 336 + 兴趣点 170 = 506，技能总花费正好 506，"
-            "信用评级 41（Keeper 放宽）。"
-            "如果玩家要求目录外技能，可新增自定义技能："
-            "skills 用 id `custom_<短英文/拼音>`，并写入 skill_labels[id]=中文名；"
-            "自定义技能基础值 0、占用兴趣点；除非玩家明确要求，不要删除已有技能。"
+            "CoC 7e 技能预算：职业点按职业公式，兴趣点=INT×2；"
+            "信用评级按职业区间；创建阶段不能提升克苏鲁神话；技能上限 99。"
+            "标准技能与基础值由服务端按预算自动分配，不需要你完整输出。"
+            "只有玩家要求目录外技能时，才在 skills 里新增 "
+            "`custom_<短英文/拼音>`，并在 skill_labels 写中文名。"
         )
 
     def _skill_points_text(
@@ -894,15 +904,56 @@ class CharacterAgentService:
             "requirements": requirements,
         }
 
-    def _deepseek_reply(
+    @staticmethod
+    def _slim_messages(messages: list[dict[str, str]]) -> list[dict[str, str]]:
+        """限制多轮历史长度与单条长度，避免 A2A 会话越长越慢。"""
+        limit = max(1, int(settings.llm_character_history_messages))
+        max_chars = max(80, int(settings.llm_character_history_chars))
+        slim = messages[-limit:]
+        return [
+            {
+                "role": str(message.get("role") or "user"),
+                "content": str(message.get("content") or "")[:max_chars],
+            }
+            for message in slim
+        ]
+
+    @staticmethod
+    def _compact_sheet(sheet: dict[str, Any]) -> dict[str, Any]:
+        """只发送模型需要改的字段；标准技能由服务端重算。"""
+        return {key: sheet[key] for key in _CHARACTER_SHEET_KEYS if key in sheet}
+
+    @classmethod
+    def _merge_sheet(
+        cls, base: dict[str, Any], patch: dict[str, Any]
+    ) -> dict[str, Any]:
+        """递归合并模型返回的增量字段，避免缺字段时把默认卡清空。"""
+        merged = copy.deepcopy(base)
+        for key, value in patch.items():
+            if (
+                isinstance(value, dict)
+                and isinstance(merged.get(key), dict)
+                and key not in {"skills", "skill_labels"}
+            ):
+                merged[key] = cls._merge_sheet(merged[key], value)
+            elif (
+                key in {"skills", "skill_labels"}
+                and isinstance(value, dict)
+                and isinstance(merged.get(key), dict)
+            ):
+                # 技能/标签按 id 合并：模型只返回自定义技能时保留标准技能基础值。
+                merged[key].update(value)
+            else:
+                merged[key] = copy.deepcopy(value)
+        return merged
+
+    def _build_system_prompt(
         self,
         slot: str,
-        messages: list[dict[str, str]],
-        sheet: dict[str, Any],
         default_sheet: dict[str, Any],
         form_data: dict[str, Any],
         requirements: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+    ) -> str:
         requirement_text = ""
         if requirements:
             requirement_text = (
@@ -913,9 +964,9 @@ class CharacterAgentService:
                 "但允许剩余点数不为 0。请主动给出属性分配建议，"
                 "并补全背景与可选的 secret_line；返回 warnings。"
             )
-        system = (
+        return (
             "你是跑团角色创建助手。只用中文，只输出 JSON："
-            '{"reply": "给玩家的回复", "sheet": {角色卡}, '
+            '{"reply": "给玩家的回复", "sheet": {角色卡增量}, '
             '"warnings": ["需要提醒玩家的问题"], "ready": true/false}。\n'
             f"当前模式：{slot}；规则：{form_data['ruleset']['name']} "
             f"{form_data['ruleset']['version']}。\n"
@@ -926,21 +977,35 @@ class CharacterAgentService:
             "secret_line（暗线）是可选的私密信息，只用于你和该玩家及 GM 之间，"
             "不要在其他场合公开。"
             f"{self._coc_skill_prompt() if slot == 'coc' else ''}\n"
+            "sheet 只需返回需要修改的字段；标准技能不要整表重复输出。\n"
             f"{requirement_text}\n"
-            f"默认角色卡：{json.dumps(default_sheet, ensure_ascii=False)}\n"
-            f"可编辑字段：{json.dumps(form_data['form'], ensure_ascii=False)}"
+            f"角色卡骨架：{json.dumps(self._compact_sheet(default_sheet), ensure_ascii=False)}\n"
+            "可编辑顶层字段：name, occupation, age, characteristics, background, "
+            "secret_line, skills（仅自定义技能）, skill_labels。"
         )
+
+    def _deepseek_reply(
+        self,
+        slot: str,
+        messages: list[dict[str, str]],
+        sheet: dict[str, Any],
+        default_sheet: dict[str, Any],
+        form_data: dict[str, Any],
+        requirements: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        system = self._build_system_prompt(slot, default_sheet, form_data, requirements)
+        slim_messages = self._slim_messages(messages)
         payload = {
             "model": settings.deepseek_model,
             "temperature": 0.5,
             "max_tokens": settings.llm_character_max_tokens,
-            "messages": [{"role": "system", "content": system}, *messages],
+            "messages": [{"role": "system", "content": system}, *slim_messages],
         }
         headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
         }
-        with httpx.Client(timeout=60) as client:
+        with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
             response = client.post(
                 f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
                 json=payload,
@@ -953,7 +1018,8 @@ class CharacterAgentService:
         reply = str(parsed.get("reply", "")).strip() or "继续告诉我你的想法。"
         candidate = parsed.get("sheet")
         if isinstance(candidate, dict):
-            sheet = candidate
+            # 允许模型只返回增量字段；缺省字段沿用默认卡，避免卡片被清空。
+            sheet = self._merge_sheet(sheet, candidate)
         warnings = [
             str(item).strip()
             for item in parsed.get("warnings") or []
@@ -982,7 +1048,7 @@ class CharacterAgentService:
         if requirements:
             points = self.character_service.attribute_points(sheet, requirements)
             warnings.extend(self._room_warnings(sheet, requirements, points))
-        return self._result(
+        result = self._result(
             reply,
             sheet,
             bool(parsed.get("ready", False)),
@@ -991,3 +1057,14 @@ class CharacterAgentService:
             points=points,
             requirements=requirements,
         )
+        result["usage"] = data.get("usage")
+        result["meta"] = {
+            "prompt_sections": {
+                "system": estimate_tokens(system),
+                "messages": estimate_tokens(
+                    json.dumps(slim_messages, ensure_ascii=False)
+                ),
+            },
+            "max_tokens": settings.llm_character_max_tokens,
+        }
+        return result

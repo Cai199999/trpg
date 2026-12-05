@@ -184,6 +184,11 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   - 公开叙事护栏拦截 `secret_line` 原文；
   - AI 没有“公开暗线”工具，必须由玩家自己同意。
 - Agent 调试：`GET /rooms/{id}/agent-trace`（房主）返回工具调用、降级、问题决策与节点结算。
+- **Agent 登记表**：`GET /api/v1/agents` / `python scripts/agents.py`；
+  所有 LLM/确定性 Agent 统一登记入口、模型、输出预算与调试端点，
+  详见 `docs/architecture/AGENT_REGISTRY.md`；`--check` 可做提交前自检。
+- 小 Agent 预算基准：`python scripts/agent_bench.py`，零网络请求测量
+  角色 / 故事 draft / 暗线私聊的 prompt token 与输出预算。
 
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。  
@@ -386,6 +391,7 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
 - 接口：
   - `POST /api/v1/rooms/{room_id}/feedback`
   - `GET /api/v1/rooms/{room_id}/analytics`（房主）
+  - `GET /api/v1/agents`：全平台 Agent 登记表（入口、模型、预算、调试端点、状态）
   - `GET /api/v1/mode-agents`：三份显式 Agent 配置
   - `GET /api/v1/rooms/{room_id}/agent-config`：房间配置 + 规则引擎工具目录
   - `GET /api/v1/rooms/{room_id}/agent-trace`：支持

@@ -512,7 +512,16 @@ class SecretThreadService:
                 )
             elif event["type"] == "gm.reply":
                 history.append({"role": "user", "content": payload.get("text", "")})
-        return history[-12:]
+        # 私聊可能持续很多轮；只带最近 N 条并截断单条，避免 prompt 线性膨胀。
+        limit = max(1, int(settings.llm_secret_history_messages))
+        max_chars = max(40, int(settings.llm_secret_history_chars))
+        return [
+            {
+                "role": message["role"],
+                "content": str(message.get("content") or "")[:max_chars],
+            }
+            for message in history[-limit:]
+        ]
 
     def _call_llm(
         self,

@@ -40,9 +40,15 @@ class Settings(BaseSettings):
     llm_plan_max_tokens: int = 1024
     llm_narrate_max_tokens: int = 1024
     llm_start_max_tokens: int = 1024
-    llm_story_draft_max_tokens: int = 2048
+    # draft 只输出标题/梗概/开场/节拍，512 足够；原来 2048 会放大延迟与成本。
+    llm_story_draft_max_tokens: int = 512
     llm_character_max_tokens: int = 1024
+    # 角色 Agent 多轮历史与暗线私聊历史上限，避免长会话 prompt 线性膨胀。
+    llm_character_history_messages: int = 6
+    llm_character_history_chars: int = 300
     llm_secret_max_tokens: int = 512
+    llm_secret_history_messages: int = 6
+    llm_secret_history_chars: int = 160
     llm_temperature: float = 0.7
     llm_timeout_seconds: float = 30.0
     # 传输层重试：仅对超时/连接失败/429/5xx 生效；402/401 不重试。

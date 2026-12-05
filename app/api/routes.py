@@ -648,6 +648,16 @@ def platform_layers() -> dict:
     return payload
 
 
+@router.get("/agents")
+def list_agents() -> dict:
+    """全平台智能体登记表：入口、模型、输出预算、调试端点与状态。"""
+    from app.application.agent_registry import registry_payload, validate_registry
+
+    payload = registry_payload()
+    payload["validation_issues"] = validate_registry()
+    return payload
+
+
 @router.get("/mode-agents")
 def list_mode_agents() -> dict:
     """三个相似游戏的显式 Agent 配置，含默认规则引擎的工具目录。"""
