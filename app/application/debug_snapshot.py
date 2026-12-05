@@ -1,0 +1,206 @@
+"""单回合调试快照：只归档，不改变路由、检定或叙事。
+
+每次行动/开局/提问作答生成一条 turn_snapshot，字段对齐诊断框架：
+输入、意图、关键节点、候选路径、前置条件、路由、RAG、原始 LLM 输出、
+工具结果、最终叙事、节点推进、次要节点、重规划与结局可达性。
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.application.mode_agent import agent_config_for_room
+from app.infrastructure.db.models import Room, TurnSnapshot
+
+
+def _clip(value: Any, limit: int = 4000) -> str:
+    if isinstance(value, (dict, list)):
+        text = json.dumps(value, ensure_ascii=False, default=str)
+    else:
+        text = str(value or "")
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _rag_items(retrieval: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if not isinstance(retrieval, dict):
+        return []
+    items = []
+    for item in (retrieval.get("items") or [])[:10]:
+        items.append(
+            {
+                "seq": item.get("seq"),
+                "type": item.get("type"),
+                "role": item.get("role"),
+                "score": item.get("score"),
+                "text": _clip(item.get("text"), 300),
+            }
+        )
+    return items
+
+
+def graph_snapshot(
+    run_sheet: dict[str, Any] | None, current_node_id: str | None
+) -> dict[str, Any]:
+    """只读结构检查：可达节点、不可达节点、环、结局列表。"""
+    run_sheet = run_sheet or {}
+    nodes = {
+        str(node.get("id")): node
+        for node in run_sheet.get("key_nodes", [])
+        if node.get("id")
+    }
+    adjacency: dict[str, list[str]] = {}
+    for node_id, node in nodes.items():
+        adjacency[node_id] = [
+            str(link.get("to"))
+            for link in node.get("links") or []
+            if link.get("to") and str(link.get("to")) in nodes
+        ]
+
+    start = str(current_node_id or "")
+    reachable: set[str] = set()
+    if start in nodes:
+        stack = [start]
+        while stack:
+            node_id = stack.pop()
+            if node_id in reachable:
+                continue
+            reachable.add(node_id)
+            stack.extend(adjacency.get(node_id, []))
+
+    cycles: list[list[str]] = []
+
+    def _visit(node_id: str, path: list[str], visiting: set[str]) -> None:
+        if len(cycles) >= 3:
+            return
+        if node_id in visiting:
+            index = path.index(node_id) if node_id in path else 0
+            cycles.append(path[index:] + [node_id])
+            return
+        visiting.add(node_id)
+        path.append(node_id)
+        for nxt in adjacency.get(node_id, []):
+            _visit(nxt, path, visiting)
+        path.pop()
+        visiting.discard(node_id)
+
+    for node_id in adjacency:
+        _visit(node_id, [], set())
+        if len(cycles) >= 3:
+            break
+
+    endings = [
+        {
+            "id": ending.get("id"),
+            "summary": _clip(ending.get("summary"), 160),
+        }
+        for ending in run_sheet.get("endings", [])
+    ]
+    return {
+        "current_node": start,
+        "reachable_nodes": sorted(reachable),
+        "unreachable_nodes": sorted(set(nodes) - reachable),
+        "cycles": cycles,
+        "ending_count": len(endings),
+        "endings": endings,
+    }
+
+
+class DebugSnapshotService:
+    def record(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        turn_id: str,
+        player_input: str = "",
+        intent_label: str = "unclassified",
+        intent_confidence: float | None = None,
+        current_node: str | None = None,
+        candidate_next_nodes: list[dict[str, Any]] | None = None,
+        precondition_status: list[dict[str, Any]] | None = None,
+        routing_decision: dict[str, Any] | None = None,
+        routing_reason: str = "",
+        guide_strategy: str = "",
+        guide_attempt_count: int = 0,
+        rag_retrieval: dict[str, Any] | None = None,
+        raw_llm_output: dict[str, Any] | None = None,
+        tool_calls: list[dict[str, Any]] | None = None,
+        final_narrative: str = "",
+        key_node_advanced: bool = False,
+        secondary_node_logged: bool = False,
+        replan_triggered: bool = False,
+        replan_reason: str = "",
+        ending_reachability: dict[str, Any] | None = None,
+        extra: dict[str, Any] | None = None,
+    ) -> TurnSnapshot:
+        config = agent_config_for_room(room)
+        payload = {
+            "schema_version": 1,
+            "turn_id": turn_id,
+            "player_input": _clip(player_input, 2000),
+            "intent_label": intent_label,
+            "intent_confidence": intent_confidence,
+            "current_key_node": current_node or "",
+            "candidate_next_nodes": list(candidate_next_nodes or []),
+            "precondition_status": list(precondition_status or []),
+            "routing_decision": routing_decision or {},
+            "routing_reason": routing_reason,
+            "guide_strategy": guide_strategy,
+            "guide_attempt_count": int(guide_attempt_count or 0),
+            "rag_recalled_items": _rag_items(rag_retrieval),
+            "raw_llm_output": {
+                key: _clip(value, 6000) for key, value in (raw_llm_output or {}).items()
+            },
+            "tool_calls": list(tool_calls or [])[:20],
+            "final_narrative": _clip(final_narrative, 8000),
+            "key_node_advanced": bool(key_node_advanced),
+            "secondary_node_logged": bool(secondary_node_logged),
+            "replan_triggered": bool(replan_triggered),
+            "replan_reason": replan_reason,
+            "ending_reachability_check": ending_reachability
+            or graph_snapshot(room.run_sheet_json, current_node),
+            "extra": extra or {},
+        }
+        row = TurnSnapshot(
+            room_id=room.id,
+            turn_id=turn_id[:32],
+            mode="host_gm" if room.dm_mode else "ai_gm",
+            ruleset_mode=config.mode,
+            node_id=str(current_node or "")[:64],
+            intent_label=intent_label[:32],
+            payload_json=payload,
+        )
+        session.add(row)
+        return row
+
+    def list(
+        self,
+        session: Session,
+        room_id: int,
+        *,
+        turn_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        statement = select(TurnSnapshot).where(TurnSnapshot.room_id == room_id)
+        if turn_id:
+            statement = statement.where(TurnSnapshot.turn_id == turn_id)
+        rows = session.scalars(
+            statement.order_by(TurnSnapshot.id.desc()).limit(max(1, min(limit, 500)))
+        ).all()
+        return [
+            {
+                "id": row.id,
+                "turn_id": row.turn_id,
+                "mode": row.mode,
+                "ruleset_mode": row.ruleset_mode,
+                "node_id": row.node_id,
+                "intent_label": row.intent_label,
+                "created_at": row.created_at.isoformat() if row.created_at else "",
+                "payload": row.payload_json or {},
+            }
+            for row in reversed(rows)
+        ]

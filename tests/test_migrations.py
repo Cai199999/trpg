@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0014_agent_debug_trace"
+HEAD = "0015_turn_snapshots"
 
 
 def _config(url: str) -> Config:
@@ -47,6 +47,7 @@ def test_empty_database_upgrade_and_downgrade(tmp_path: Path) -> None:
         "session_archive",
         "interaction_event",
         "feedback",
+        "turn_snapshot",
     } <= tables
     assert "alembic_version" in tables
 

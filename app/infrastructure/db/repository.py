@@ -31,6 +31,7 @@ from app.infrastructure.db.models import (
     Scene,
     SecretThread,
     SessionArchive,
+    TurnSnapshot,
     User,
     utcnow,
 )
@@ -238,6 +239,7 @@ class GameRepository:
             delete(InteractionEvent).where(InteractionEvent.room_id.in_(room_ids))
         )
         session.execute(delete(Feedback).where(Feedback.room_id.in_(room_ids)))
+        session.execute(delete(TurnSnapshot).where(TurnSnapshot.room_id.in_(room_ids)))
         session.execute(delete(AgentJob).where(AgentJob.room_id.in_(room_ids)))
         session.execute(delete(SecretThread).where(SecretThread.room_id.in_(room_ids)))
         session.execute(

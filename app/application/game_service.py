@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
+from app.application.debug_snapshot import DebugSnapshotService, graph_snapshot
 from app.config import settings
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
@@ -24,6 +25,7 @@ from app.domain.errors import GameError
 from app.domain.room_state import assert_transition
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.states import aggregate_states
+from app.domain.story_graph import link_eligible
 from app.domain.views import SessionView
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import (
@@ -97,9 +99,11 @@ class GameService:
         ruleset_registry: RuleSetRegistry | None = None,
         content_loader: ContentPackLoader | None = None,
         analytics: AnalyticsService | None = None,
+        debug_snapshots: DebugSnapshotService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         self.analytics = analytics or AnalyticsService()
+        self.debug_snapshots = debug_snapshots or DebugSnapshotService()
         if llm is None:
             from app.infrastructure.llm.factory import get_llm_client
 
@@ -134,6 +138,7 @@ class GameService:
 
     def start(self, session_id: int, profile_id: int | None = None) -> SessionView:
         fallback = "你们下一步做什么？"
+        start_turn = secrets.token_hex(6)
         # 短事务：只做状态切换与事件，LLM 调用不占数据库锁。
         with db_session() as session:
             room = self._require_room(session, session_id)
@@ -290,6 +295,21 @@ class GameService:
                 prompt_tokens=start_usage["prompt_tokens"],
                 completion_tokens=start_usage["completion_tokens"],
                 total_tokens=start_usage["total_tokens"],
+                turn_id=start_turn,
+            )
+            current_node = str((room.state_json or {}).get("current_node_id") or "")
+            self.debug_snapshots.record(
+                session,
+                room,
+                turn_id=start_turn,
+                player_input="",
+                intent_label="session_start",
+                current_node=current_node,
+                rag_retrieval=start_context.get("retrieval"),
+                raw_llm_output={"start": result.narration},
+                final_narrative=guard.text.strip() or fallback,
+                ending_reachability=graph_snapshot(room.run_sheet_json, current_node),
+                extra={"llm_error": llm_error},
             )
             if guard.issues:
                 self.repo.append_event(
@@ -422,6 +442,33 @@ class GameService:
                     node_resolved=False,
                     repeated=True,
                     turn_id=turn_id,
+                )
+                candidates, preconditions = self._routing_snapshot(
+                    room.run_sheet_json, state, previous_node_id, text, None
+                )
+                self.debug_snapshots.record(
+                    session,
+                    room,
+                    turn_id=turn_id,
+                    player_input=text,
+                    intent_label="repeated_action",
+                    current_node=previous_node_id,
+                    candidate_next_nodes=candidates,
+                    precondition_status=preconditions,
+                    routing_decision={
+                        "next": None,
+                        "source": "no_resolution",
+                        "repeated": True,
+                    },
+                    routing_reason="repeated_action",
+                    final_narrative=(
+                        "你重复了刚才的做法，得到的是同样的回应：\n\n"
+                        + repeated_narration
+                    ),
+                    ending_reachability=graph_snapshot(
+                        room.run_sheet_json, previous_node_id
+                    ),
+                    extra={"repeated": True},
                 )
                 self._maybe_offer_hint(session, room)
                 return self._build_view(session, room, profile_id=profile_id)
@@ -671,6 +718,68 @@ class GameService:
                 total_tokens=usage["total_tokens"],
                 turn_id=turn_id,
             )
+            resolved_payload = (
+                (resolve_result.get("result") or {})
+                if resolve_result is not None
+                else {}
+            )
+            outcome = resolved_payload.get("outcome")
+            candidates, preconditions = self._routing_snapshot(
+                room.run_sheet_json,
+                state,
+                previous_node_id,
+                text,
+                outcome,
+            )
+            secondary_node_logged = any(
+                item.get("ok")
+                and item.get("tool") in {"ask_player", "open_secret_thread"}
+                for item in tool_results
+            )
+            node_resolved = bool(
+                previous_node_id and state.get("current_node_id") != previous_node_id
+            )
+            self.debug_snapshots.record(
+                session,
+                room,
+                turn_id=turn_id,
+                player_input=text,
+                intent_label="action",
+                current_node=previous_node_id,
+                candidate_next_nodes=candidates,
+                precondition_status=preconditions,
+                routing_decision=(
+                    {
+                        "next": resolved_payload.get("next"),
+                        "outcome": outcome,
+                        "auto": bool(resolved_payload.get("auto")),
+                        "ending_id": resolved_payload.get("ending_id"),
+                        "source": resolution_source or "no_resolution",
+                    }
+                    if resolve_result is not None
+                    else {"next": None, "source": "no_resolution"}
+                ),
+                routing_reason=resolution_source or "no_resolution",
+                rag_retrieval=plan_context.get("retrieval"),
+                raw_llm_output={
+                    "plan_narration": plan.narration,
+                    "plan_tool_calls": plan.tool_calls,
+                    "narrate_narration": narration.narration,
+                },
+                tool_calls=tool_results,
+                final_narrative=narration_text,
+                key_node_advanced=node_resolved,
+                secondary_node_logged=secondary_node_logged,
+                ending_reachability=graph_snapshot(
+                    room.run_sheet_json, state.get("current_node_id")
+                ),
+                extra={
+                    "check_state": check_state,
+                    "check_detail": check_detail,
+                    "fallback": bool(plan_error or narrate_error),
+                    "usage": usage,
+                },
+            )
             if guard.issues:
                 self.repo.append_event(
                     session,
@@ -862,6 +971,25 @@ class GameService:
                 response_ms=(time.perf_counter() - started_perf) * 1000,
                 turn_id=pending.get("turn_id") or None,
             )
+            current_node = str(state.get("current_node_id") or "")
+            self.debug_snapshots.record(
+                session,
+                room,
+                turn_id=str(pending.get("turn_id") or secrets.token_hex(6)),
+                player_input=answer,
+                intent_label="question_answer",
+                current_node=current_node,
+                routing_decision={"next": None, "source": "question_answer"},
+                routing_reason="question_answer",
+                final_narrative="",
+                secondary_node_logged=True,
+                ending_reachability=graph_snapshot(room.run_sheet_json, current_node),
+                extra={
+                    "question_id": question_id,
+                    "input_type": resolved_input,
+                    "selected_index": chosen_index,
+                },
+            )
             return self._build_view(session, room, profile_id=profile_id)
 
     def submit_feedback(
@@ -909,6 +1037,29 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             return self.analytics.summarize(session, room)
+
+    def list_turn_snapshots(
+        self,
+        session_id: int,
+        profile_id: int | None,
+        *,
+        turn_id: str | None = None,
+        limit: int = 100,
+    ) -> list[dict]:
+        """房主查看单回合调试快照；只读，不改变对局。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            return self.debug_snapshots.list(
+                session, room.id, turn_id=turn_id, limit=limit
+            )
+
+    def list_feedback(self, session_id: int, profile_id: int | None) -> list[dict]:
+        """房主查看赛后反馈明细；与聚合概览互补。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            return self.analytics.list_feedback(session, room)
 
     def agent_config(self, session_id: int, profile_id: int | None) -> dict:
         """当前房间的显式 Agent 配置：prompt、规则、内容包与工具目录。"""
@@ -1425,6 +1576,57 @@ class GameService:
                 ),
                 str(exc),
             )
+
+    @staticmethod
+    def _routing_snapshot(
+        run_sheet: dict[str, Any],
+        state: dict[str, Any],
+        previous_node_id: str | None,
+        action: str,
+        outcome: str | None,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """只读快照：当前节点的候选路径与前置条件是否满足。"""
+        if not previous_node_id:
+            return [], []
+        node = next(
+            (
+                item
+                for item in run_sheet.get("key_nodes", [])
+                if item.get("id") == previous_node_id
+            ),
+            None,
+        )
+        if node is None:
+            return [], []
+        candidates: list[dict[str, Any]] = []
+        preconditions: list[dict[str, Any]] = []
+        for link in node.get("links") or []:
+            to = link.get("to")
+            if not to:
+                continue
+            eligible = (
+                link_eligible(link, state, outcome or "", action)
+                if outcome is not None
+                else None
+            )
+            entry = {
+                "to": to,
+                "kind": link.get("kind"),
+                "condition": link.get("condition"),
+                "keywords": list(link.get("keywords") or []),
+                "eligible": eligible,
+            }
+            candidates.append(entry)
+            preconditions.append(
+                {
+                    "to": to,
+                    "condition": link.get("condition"),
+                    "keywords": list(link.get("keywords") or []),
+                    "exclude_keywords": list(link.get("exclude_keywords") or []),
+                    "eligible": eligible,
+                }
+            )
+        return candidates, preconditions
 
     @staticmethod
     def _usage_summary(*results: LLMResult | None) -> dict[str, int]:

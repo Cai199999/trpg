@@ -276,6 +276,23 @@ class AnalyticsService:
             row.comment = text
         return row
 
+    def list_feedback(self, session: Session, room: Room) -> list[dict[str, Any]]:
+        rows = session.scalars(
+            select(Feedback).where(Feedback.room_id == room.id).order_by(Feedback.id)
+        ).all()
+        return [
+            {
+                "id": row.id,
+                "target_type": row.target_type,
+                "target_id": row.target_id,
+                "dimension": row.dimension,
+                "score": row.score,
+                "comment": row.comment,
+                "created_at": row.created_at.isoformat() if row.created_at else "",
+            }
+            for row in rows
+        ]
+
     def summarize(self, session: Session, room: Room) -> dict[str, Any]:
         """聚合一局的交互与反馈，供 E2E 报告和房主查看。"""
         rows = session.scalars(

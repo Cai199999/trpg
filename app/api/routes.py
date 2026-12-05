@@ -604,6 +604,30 @@ def room_analytics(
     return service.analytics_summary(room_id, profile_id)
 
 
+@router.get("/rooms/{room_id}/snapshots")
+def room_snapshots(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+    turn_id: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    """房主查看单回合调试快照；只读归档，不改变对局。"""
+    return {
+        "items": service.list_turn_snapshots(
+            room_id, profile_id, turn_id=turn_id, limit=limit
+        )
+    }
+
+
+@router.get("/rooms/{room_id}/feedback")
+def room_feedback(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    """房主查看赛后反馈明细。"""
+    return {"items": service.list_feedback(room_id, profile_id)}
+
+
 @router.get("/mode-agents")
 def list_mode_agents() -> dict:
     """三个相似游戏的显式 Agent 配置，含默认规则引擎的工具目录。"""

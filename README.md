@@ -334,6 +334,10 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   - `GET /api/v1/rooms/{room_id}/agent-config`：房间配置 + 规则引擎工具目录
   - `GET /api/v1/rooms/{room_id}/agent-trace`：支持
     `ruleset_mode / event_type / turn_id / include_interactions` 过滤
+  - `GET /api/v1/rooms/{room_id}/snapshots`：单回合调试快照
+    （输入、路由、候选路径、前置条件、RAG、原始 LLM 输出、工具结果、
+    最终叙事、节点推进、图结构检查）
+  - `GET /api/v1/rooms/{room_id}/feedback`：房主查看反馈明细
 - 每个模式有显式 `ModeAgentConfig`（prompt 背景、规则/内容包、调试开关、
   动态工具目录）；`ContextService` 直接读取该配置。
 - 暗线 worker 可按模式分离：
@@ -394,7 +398,8 @@ black --check app tests migrations scripts
 当前覆盖：迁移、内容包、规则引擎（d100/d20/理智/法术位）、三套黄金流程、
 档案隔离、版本锁定、建房 API、检索与可见性隔离、交互埋点/反馈/隐私边界、
 三模式 Agent 配置与 trace 过滤、按模式 worker、独立部署与跨模式拒绝、
-统一 Portal 账号与反代、带暗线角色的真实 E2E、真实 E2E 评测框架（Mock）。
+统一 Portal 账号与反代、TurnSnapshot 回合快照、带暗线角色的真实 E2E、
+真实 E2E 评测框架（Mock）。
 
 ## 目录
 

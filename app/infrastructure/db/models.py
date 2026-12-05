@@ -490,6 +490,36 @@ class InteractionEvent(Base):
     )
 
 
+class TurnSnapshot(Base):
+    """单回合调试快照：只读归档输入、路由、RAG、LLM 输出与节点结果。
+
+    与 interaction_event 互补：interaction_event 偏结构化行为指标，
+    turn_snapshot 偏 Agent 诊断所需的完整回合上下文。
+    """
+
+    __tablename__ = "turn_snapshot"
+    __table_args__ = (
+        Index("ix_turn_snapshot_room_created", "room_id", "created_at"),
+        Index("ix_turn_snapshot_room_turn", "room_id", "turn_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    room_id: Mapped[int] = mapped_column(
+        ForeignKey("room.id"), nullable=False, index=True
+    )
+    turn_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    mode: Mapped[str] = mapped_column(String(16), default="ai_gm", nullable=False)
+    ruleset_mode: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    node_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    intent_label: Mapped[str] = mapped_column(
+        String(32), default="unclassified", nullable=False
+    )
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+
+
 class Feedback(Base):
     """赛后/节点主观反馈；与分析事件分表，便于单独关闭或清理。"""
 
