@@ -265,8 +265,12 @@ python scripts/eval_e2e.py --scenario coc --scenario dnd
 # 确定性 Mock，用于每次提交回归
 python scripts/e2e_modes.py --mock
 
-# 真实模型，两种模式各跑 2 局
+# 真实模型，两种主持模式各跑 2 局
 python scripts/e2e_modes.py --repeats 2
+
+# 指定规则场景；档案 slot 会随场景切换（custom/coc/dnd）
+python scripts/e2e_modes.py --mock --scenario coc
+python scripts/e2e_modes.py --mock --scenario dnd
 ```
 
 - 覆盖 `AI GM` 与 `房主 GM + AI 辅助` 两条完整链路：建房、故事准备/发布、加入、

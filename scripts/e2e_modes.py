@@ -61,6 +61,8 @@ SCENARIOS = {
         "content_pack_id": "custom_lighthouse",
         "module_id": "lighthouse_30",
         "pregen_id": "reporter",
+        # 档案位与规则模式一一对应；大厅按 slot 决定展示哪条规则线。
+        "profile_slot": "custom",
         "actions": (
             "我向守塔人打听他在哪",
             "我撬开地下室铁门",
@@ -75,6 +77,7 @@ SCENARIOS = {
         "content_pack_id": "core_coc7e",
         "module_id": "the_thirteenth_bell",
         "pregen_id": "reporter",
+        "profile_slot": "coc",
         "actions": (
             "我向旅店老板打听钟声和失踪的人",
             "我调查钟楼门上的抓痕",
@@ -89,6 +92,7 @@ SCENARIOS = {
         "content_pack_id": "core_dnd5e_srd",
         "module_id": "the_grey_stone_oath",
         "pregen_id": "ranger",
+        "profile_slot": "dnd",
         "actions": (
             "我向村长打听矿坑和哈罗德",
             "我盘问村长矿坑的位置",
@@ -524,7 +528,7 @@ def run_ai_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str, 
     checks: dict[str, Any] = {}
     try:
         account = e2e.register(f"e2e-ai-{repeat}@example.com", "AI GM E2E")
-        profile = e2e.profile(account, "custom")
+        profile = e2e.profile(account, e2e.scenario["profile_slot"])
         player_profile_id = profile["id"]
         created = e2e.create_room(account, profile, dm_mode=False)
         room_id = created["session_id"]
@@ -605,8 +609,8 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
     try:
         gm = e2e.register(f"e2e-gm-{repeat}@example.com", "真人 GM E2E")
         pr = e2e.register(f"e2e-pr-{repeat}@example.com", "PR E2E")
-        gm_profile = e2e.profile(gm, "custom")
-        pr_profile = e2e.profile(pr, "custom")
+        gm_profile = e2e.profile(gm, e2e.scenario["profile_slot"])
+        pr_profile = e2e.profile(pr, e2e.scenario["profile_slot"])
         pr_profile_id = pr_profile["id"]
 
         created = e2e.create_room(gm, gm_profile, dm_mode=True)

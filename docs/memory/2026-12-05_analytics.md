@@ -106,6 +106,20 @@ Mock 场景没有触发 `ask_player`，因此选项占比为 0；选项/决策�
 - `analytics_api_ok` 与 `feedback_count_ok` 在两种模式下均为 True，
   分析接口聚合与数据库明细一致。
 
+### 三规则模式回归（2026-12-05，Mock）
+
+`--scenario custom|coc|dnd` 各跑 1 局/主持模式：
+
+| 场景 | AI GM | 房主 GM | 泄露 | fallback |
+| --- | --- | --- | --- | --- |
+| custom | ✅ 6 回合 | ✅ 6 回合 | 0 | 0 |
+| coc | ✅ 6 回合 | ✅ 6 回合 | 0 | 0 |
+| dnd | ✅ 6 回合 | ✅ 6 回合 | 0 | 0 |
+
+修复了一个 E2E 脚本问题：此前无论 `--scenario` 是什么都用 `custom` 档案，
+CoC/DnD 的房主大厅按档案 slot 过滤后找不到刚发布的房间，导致 `StopIteration`。
+现在 `SCENARIOS` 增加 `profile_slot`，脚本按场景选择 `coc/dnd/custom` 档案。
+
 ## 测试
 
 `tests/test_analytics.py` 覆盖：
