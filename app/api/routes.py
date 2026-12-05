@@ -628,6 +628,16 @@ def room_feedback(
     return {"items": service.list_feedback(room_id, profile_id)}
 
 
+@router.get("/rooms/{room_id}/diagnosis")
+def room_diagnosis(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    """房主只读诊断：路由/引导/RAG/一致性/图结构结论；不改变对局。"""
+    return service.diagnose_room(room_id, profile_id, limit=limit)
+
+
 @router.get("/mode-agents")
 def list_mode_agents() -> dict:
     """三个相似游戏的显式 Agent 配置，含默认规则引擎的工具目录。"""

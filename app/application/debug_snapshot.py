@@ -117,8 +117,11 @@ class DebugSnapshotService:
         *,
         turn_id: str,
         player_input: str = "",
+        entry_kind: str = "action",
         intent_label: str = "unclassified",
         intent_confidence: float | None = None,
+        intent_signals: list[str] | None = None,
+        intent_alternatives: list[dict[str, Any]] | None = None,
         current_node: str | None = None,
         candidate_next_nodes: list[dict[str, Any]] | None = None,
         precondition_status: list[dict[str, Any]] | None = None,
@@ -139,11 +142,14 @@ class DebugSnapshotService:
     ) -> TurnSnapshot:
         config = agent_config_for_room(room)
         payload = {
-            "schema_version": 1,
+            "schema_version": 2,
             "turn_id": turn_id,
+            "entry_kind": entry_kind,
             "player_input": _clip(player_input, 2000),
             "intent_label": intent_label,
             "intent_confidence": intent_confidence,
+            "intent_signals": list(intent_signals or []),
+            "intent_alternatives": list(intent_alternatives or [])[:3],
             "current_key_node": current_node or "",
             "candidate_next_nodes": list(candidate_next_nodes or []),
             "precondition_status": list(precondition_status or []),

@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # 卡关提示：真实时间与交互轮次同时满足后才给一次独立提示。
     hint_idle_seconds: int = 180
     hint_turns: int = 3
+    # 同一节点连续提示达到该次数后发出 guide.exhausted 诊断信号（不自动重规划）。
+    guide_replan_threshold: int = 3
     context_recent_messages: int = 12
     context_message_budget: int = 3000
     memory_summary_every: int = 8

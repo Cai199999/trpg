@@ -1,0 +1,145 @@
+from app.application.diagnosis_service import diagnose_snapshots
+from app.application.game_service import GameService
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
+from app.config import settings
+
+
+def _profile() -> dict:
+    return next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "custom"
+    )
+
+
+def _room() -> tuple[int, dict]:
+    profile = _profile()
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    return room_id, profile
+
+
+def test_hint_strategy_is_archived_and_escalates(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "hint_idle_seconds", 0)
+    monkeypatch.setattr(settings, "hint_turns", 1)
+    room_id, profile = _room()
+    service = GameService()
+    service.start(room_id)
+
+    for text in (
+        "我向守塔人打听他在哪",
+        "我在原地等待",
+        "我仔细观察四周",
+        "我思考下一步",
+    ):
+        service.act(room_id, text, profile_id=profile["id"])
+
+    snapshots = service.list_turn_snapshots(room_id, profile["id"])
+    actions = [
+        item["payload"]
+        for item in snapshots
+        if item["payload"].get("entry_kind") == "action"
+    ]
+    assert [item["guide_strategy"] for item in actions] == [
+        "standard",
+        "story",
+        "spotlight",
+        "escalate",
+    ]
+    assert [item["guide_attempt_count"] for item in actions] == [1, 2, 3, 4]
+    assert actions[-1]["extra"]["guide"]["exhausted"] is True
+
+    events = service.get_events(room_id)
+    hints = [event for event in events if event["type"] == "hint.offered"]
+    exhausted = [event for event in events if event["type"] == "guide.exhausted"]
+    assert len(hints) == 4
+    assert hints[0]["payload"]["guide_strategy"] == "standard"
+    assert hints[-1]["payload"]["guide_strategy"] == "escalate"
+    # 同一节点只在首次达到阈值时告警。
+    assert len(exhausted) == 1
+
+
+def test_room_diagnosis_reports_routing_and_guide_loops(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "hint_idle_seconds", 0)
+    monkeypatch.setattr(settings, "hint_turns", 1)
+    room_id, profile = _room()
+    service = GameService()
+    service.start(room_id)
+    for text in ("我向守塔人打听他在哪", "我在原地等待", "我仔细观察四周"):
+        service.act(room_id, text, profile_id=profile["id"])
+
+    report = service.diagnose_room(room_id, profile["id"])
+    assert report["generated_from"] == "turn_snapshot"
+    assert report["snapshot_count"] >= 4
+    assert report["status"] in {"attention", "critical"}
+    codes = {finding["code"] for finding in report["findings"]}
+    assert "routing.no_resolution" in codes
+    assert "guide.loop" in codes
+    assert report["metrics"]["max_guide_attempt"] >= 3
+    assert report["metrics"]["entry_kinds"]["action"] == 3
+
+
+def test_diagnose_snapshots_detects_fallback_and_graph_issues() -> None:
+    snapshots = [
+        {
+            "payload": {
+                "turn_id": "t1",
+                "entry_kind": "action",
+                "intent_label": "investigate",
+                "routing_decision": {"source": "no_resolution"},
+                "rag_recalled_items": [],
+                "tool_calls": [{"tool": "check", "ok": False, "error": "非法参数"}],
+                "guide_attempt_count": 3,
+                "extra": {"fallback": True, "guide": {"exhausted": True}},
+                "ending_reachability_check": {
+                    "current_node": "a",
+                    "unreachable_nodes": ["c"],
+                    "cycles": [["a", "b", "a"]],
+                    "ending_count": 0,
+                },
+            }
+        },
+        {
+            "payload": {
+                "turn_id": "t2",
+                "entry_kind": "action",
+                "intent_label": "social",
+                "routing_decision": {"source": "no_resolution"},
+                "rag_recalled_items": [],
+                "tool_calls": [],
+                "guide_attempt_count": 1,
+                "extra": {},
+                "ending_reachability_check": {
+                    "current_node": "a",
+                    "unreachable_nodes": ["c"],
+                    "cycles": [["a", "b", "a"]],
+                    "ending_count": 0,
+                },
+            }
+        },
+    ]
+    report = diagnose_snapshots(snapshots, room_id=1, ruleset_mode="coc")
+    codes = {finding["code"] for finding in report["findings"]}
+    assert {
+        "llm.fallback",
+        "llm.tool_failure",
+        "routing.no_resolution",
+        "guide.loop",
+        "graph.unreachable_nodes",
+        "graph.cycles",
+        "graph.no_endings",
+    } <= codes
+    assert report["status"] == "attention"
+
+
+def test_diagnose_empty_snapshots_is_ok() -> None:
+    report = diagnose_snapshots([], room_id=1, ruleset_mode="dnd")
+    assert report["status"] == "ok"
+    assert report["snapshot_count"] == 0
+    assert report["findings"] == []

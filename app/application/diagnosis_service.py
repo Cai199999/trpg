@@ -1,0 +1,294 @@
+"""只读诊断器：消费 TurnSnapshot，输出可执行的结构化结论。
+
+第一版是确定性规则诊断，不调用 LLM，也不修改对局：
+- 路由：无结算、重复行动、服务端兜底比例；
+- 引导：同一节点提示次数、是否耗尽；
+- RAG：该调查/社交的回合是否没有召回；
+- 一致性：LLM 降级、工具失败、叙事护栏命中；
+- 图结构：不可达节点、环、无结局。
+
+后续可以在同一份快照上接入 LLM 诊断 Agent；本模块保持纯函数，便于回归。
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+_ACTION_ENTRIES = {"action", "repeated_action"}
+_ENTRY_LABELS = {"session_start", "action", "repeated_action", "question_answer"}
+_RAG_INTENTS = {"investigate", "social", "skill"}
+
+_SEVERITY_ORDER = {"critical": 0, "warning": 1, "info": 2}
+
+
+def _entry_kind(payload: dict[str, Any]) -> str:
+    """兼容 schema v1：旧快照把入口类型写在 intent_label 里。"""
+    entry = str(payload.get("entry_kind") or "")
+    if entry:
+        return entry
+    label = str(payload.get("intent_label") or "")
+    return label if label in _ENTRY_LABELS else "action"
+
+
+def _finding(
+    code: str,
+    severity: str,
+    message: str,
+    *,
+    turn_ids: list[str] | None = None,
+    evidence: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    return {
+        "code": code,
+        "severity": severity,
+        "message": message,
+        "turn_ids": list(dict.fromkeys(turn_ids or []))[:20],
+        "evidence": evidence or {},
+    }
+
+
+def _latest_graph(payloads: list[dict[str, Any]]) -> dict[str, Any]:
+    for payload in reversed(payloads):
+        graph = payload.get("ending_reachability_check")
+        if isinstance(graph, dict) and graph:
+            return graph
+    return {}
+
+
+def diagnose_snapshots(
+    snapshots: list[dict[str, Any]],
+    *,
+    room_id: int | None = None,
+    ruleset_mode: str = "",
+    guide_threshold: int = 3,
+) -> dict[str, Any]:
+    """把快照列表压成一份只读诊断报告；空列表返回 ok + 空指标。"""
+    payloads = [item.get("payload") or {} for item in snapshots]
+    payloads = [payload for payload in payloads if isinstance(payload, dict)]
+
+    entry_counts: Counter[str] = Counter()
+    intent_counts: Counter[str] = Counter()
+    routing_counts: Counter[str] = Counter()
+
+    no_resolution: list[str] = []
+    repeated: list[str] = []
+    fallback: list[str] = []
+    tool_failures: list[str] = []
+    flagged: list[str] = []
+    rag_empty: list[str] = []
+    guide_stuck: list[str] = []
+    auto_resolution = 0
+    llm_resolution = 0
+    max_guide_attempt = 0
+    latest_turn_id = ""
+
+    for payload in payloads:
+        entry = _entry_kind(payload)
+        entry_counts[entry] += 1
+        intent_counts[str(payload.get("intent_label") or "other")] += 1
+        turn_id = str(payload.get("turn_id") or "")
+        latest_turn_id = turn_id or latest_turn_id
+
+        routing = payload.get("routing_decision") or {}
+        source = str(
+            routing.get("source") or payload.get("routing_reason") or "unknown"
+        )
+        routing_counts[source] += 1
+        if source == "llm":
+            llm_resolution += 1
+        elif source == "auto":
+            auto_resolution += 1
+
+        if entry in _ACTION_ENTRIES:
+            if source == "no_resolution":
+                if entry != "repeated_action":
+                    no_resolution.append(turn_id)
+            if entry == "repeated_action":
+                repeated.append(turn_id)
+
+        extra = payload.get("extra") or {}
+        if extra.get("fallback"):
+            fallback.append(turn_id)
+        for call in payload.get("tool_calls") or []:
+            if isinstance(call, dict) and call.get("ok") is False:
+                tool_failures.append(
+                    f"{call.get('tool') or 'unknown'}:{call.get('error') or ''}"
+                )
+        issues = extra.get("guard_issues") or []
+        if issues:
+            flagged.append(turn_id)
+
+        guide = extra.get("guide") or {}
+        attempt = int(
+            payload.get("guide_attempt_count") or guide.get("attempt_count") or 0
+        )
+        max_guide_attempt = max(max_guide_attempt, attempt)
+        if attempt >= guide_threshold or guide.get("exhausted"):
+            guide_stuck.append(turn_id)
+
+        if (
+            entry in _ACTION_ENTRIES
+            and str(payload.get("intent_label") or "") in _RAG_INTENTS
+            and not (payload.get("rag_recalled_items") or [])
+        ):
+            rag_empty.append(turn_id)
+
+    graph = _latest_graph(payloads)
+    findings: list[dict[str, Any]] = []
+
+    if fallback:
+        findings.append(
+            _finding(
+                "llm.fallback",
+                "warning",
+                f"{len(fallback)} 个回合发生 LLM 降级，叙事由占位文本兜底。",
+                turn_ids=fallback,
+            )
+        )
+    if tool_failures:
+        findings.append(
+            _finding(
+                "llm.tool_failure",
+                "warning",
+                f"{len(tool_failures)} 次工具调用失败，规则结果可能缺失。",
+                evidence={"failures": tool_failures[:10]},
+            )
+        )
+    if flagged:
+        findings.append(
+            _finding(
+                "llm.narration_flagged",
+                "warning",
+                f"{len(flagged)} 个回合的叙事被护栏标记（可能泄露或越界）。",
+                turn_ids=flagged,
+            )
+        )
+
+    action_total = entry_counts.get("action", 0)
+    if len(no_resolution) >= 2:
+        ratio = len(no_resolution) / max(1, action_total)
+        findings.append(
+            _finding(
+                "routing.no_resolution",
+                "warning" if ratio >= 0.5 else "info",
+                f"{len(no_resolution)}/{action_total} 个行动回合没有推进节点"
+                f"（{ratio:.0%}），检查路由条件或候选路径。",
+                turn_ids=no_resolution,
+                evidence={"ratio": round(ratio, 2)},
+            )
+        )
+    if repeated:
+        findings.append(
+            _finding(
+                "routing.repeated_action",
+                "warning" if len(repeated) >= 3 else "info",
+                f"{len(repeated)} 个重复行动被拦截；频繁重复通常意味着卡关。",
+                turn_ids=repeated,
+            )
+        )
+    if auto_resolution and auto_resolution > llm_resolution:
+        findings.append(
+            _finding(
+                "routing.auto_resolution",
+                "info",
+                f"服务端兜底结算 {auto_resolution} 次，LLM 主动结算 "
+                f"{llm_resolution} 次；Agent 可能漏调 resolve_node。",
+                evidence={
+                    "auto": auto_resolution,
+                    "llm": llm_resolution,
+                },
+            )
+        )
+
+    if max_guide_attempt >= guide_threshold:
+        findings.append(
+            _finding(
+                "guide.loop",
+                "warning",
+                f"同一节点最多提示 {max_guide_attempt} 次"
+                f"（阈值 {guide_threshold}），引导可能已失效。",
+                turn_ids=guide_stuck,
+                evidence={"max_attempt": max_guide_attempt},
+            )
+        )
+
+    if (
+        len(rag_empty) >= 3
+        and len(rag_empty) / max(1, entry_counts.get("action", 0)) >= 0.5
+    ):
+        findings.append(
+            _finding(
+                "rag.empty_retrieval",
+                "info",
+                f"{len(rag_empty)} 个调查/社交/技能回合没有任何 RAG 召回。",
+                turn_ids=rag_empty,
+            )
+        )
+
+    unreachable = list(graph.get("unreachable_nodes") or [])
+    cycles = list(graph.get("cycles") or [])
+    ending_count = int(graph.get("ending_count") or 0)
+    if unreachable:
+        findings.append(
+            _finding(
+                "graph.unreachable_nodes",
+                "warning",
+                f"{len(unreachable)} 个关键节点从当前位置不可达。",
+                evidence={"nodes": unreachable[:20]},
+            )
+        )
+    if cycles:
+        findings.append(
+            _finding(
+                "graph.cycles",
+                "info",
+                f"故事图存在 {len(cycles)} 个环，检查是否会无限循环。",
+                evidence={"cycles": cycles[:3]},
+            )
+        )
+    if graph and ending_count == 0:
+        findings.append(
+            _finding(
+                "graph.no_endings",
+                "warning",
+                "故事图没有登记任何结局，玩家可能无法收束。",
+            )
+        )
+
+    findings.sort(key=lambda item: _SEVERITY_ORDER.get(item["severity"], 9))
+    has_warning = any(item["severity"] == "warning" for item in findings)
+    has_critical = any(item["severity"] == "critical" for item in findings)
+    status = "critical" if has_critical else ("attention" if has_warning else "ok")
+
+    return {
+        "room_id": room_id,
+        "ruleset_mode": ruleset_mode,
+        "generated_from": "turn_snapshot",
+        "snapshot_count": len(payloads),
+        "latest_turn_id": latest_turn_id,
+        "status": status,
+        "metrics": {
+            "turns": len(payloads),
+            "entry_kinds": dict(entry_counts),
+            "intents": dict(intent_counts),
+            "routing_sources": dict(routing_counts),
+            "action_turns": action_total,
+            "no_resolution_turns": len(no_resolution),
+            "repeated_turns": len(repeated),
+            "llm_resolution": llm_resolution,
+            "auto_resolution": auto_resolution,
+            "fallback_turns": len(fallback),
+            "tool_failures": len(tool_failures),
+            "max_guide_attempt": max_guide_attempt,
+            "rag_empty_turns": len(rag_empty),
+            "ending_reachability": {
+                "current_node": graph.get("current_node"),
+                "unreachable_nodes": unreachable,
+                "cycles": cycles,
+                "ending_count": ending_count,
+            },
+        },
+        "findings": findings,
+        "note": "只读诊断，不改变对局；重规划与语义结局可达性尚未自动执行。",
+    }

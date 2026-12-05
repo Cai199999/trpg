@@ -55,10 +55,13 @@ def test_action_turn_snapshot_archives_routing_rag_and_raw_output() -> None:
         item["payload"].get("intent_label") == "session_start" for item in snapshots
     )
     action = next(
-        item for item in snapshots if item["payload"].get("intent_label") == "action"
+        item for item in snapshots if item["payload"].get("entry_kind") == "action"
     )
     payload = action["payload"]
     assert payload["player_input"] == "我撬开地下室的铁门"
+    assert payload["intent_label"] == "item"
+    assert payload["intent_confidence"] > 0
+    assert payload["intent_signals"]
     assert payload["current_key_node"]
     assert payload["candidate_next_nodes"]
     assert payload["precondition_status"]
@@ -83,9 +86,10 @@ def test_question_answer_snapshot_is_archived() -> None:
     answer = next(
         item
         for item in snapshots
-        if item["payload"].get("intent_label") == "question_answer"
+        if item["payload"].get("entry_kind") == "question_answer"
     )
     assert answer["payload"]["player_input"] == "先查左边"
+    assert answer["payload"]["intent_label"] == "investigate"
     assert answer["payload"]["secondary_node_logged"] is True
     assert answer["payload"]["extra"]["question_id"] == view.question["id"]
 

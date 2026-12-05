@@ -335,9 +335,18 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   - `GET /api/v1/rooms/{room_id}/agent-trace`：支持
     `ruleset_mode / event_type / turn_id / include_interactions` 过滤
   - `GET /api/v1/rooms/{room_id}/snapshots`：单回合调试快照
-    （输入、路由、候选路径、前置条件、RAG、原始 LLM 输出、工具结果、
-    最终叙事、节点推进、图结构检查）
+    （输入、意图、路由、候选路径、前置条件、引导策略、RAG、原始 LLM 输出、
+    工具结果、最终叙事、节点推进、图结构检查）
+  - `GET /api/v1/rooms/{room_id}/diagnosis`：房主只读诊断
+    （路由/引导/RAG/一致性/图结构结论，不调用 LLM、不改变对局）
   - `GET /api/v1/rooms/{room_id}/feedback`：房主查看反馈明细
+- TurnSnapshot 现在带规则意图分类（combat/investigate/social/move/skill/
+  item/rest/other + 置信度/信号词），不增加每回合 LLM 调用；
+  `entry_kind` 保留开局/行动/重复/提问作答的入口类型。
+- 卡关提示升级为五级策略：`nudge`（复用叙事末尾软提示）→ `standard`
+  → `story` → `spotlight` → `escalate`；同一节点计次，达到
+  `GUIDE_REPLAN_THRESHOLD`（默认 3）后写 `guide.exhausted` 诊断信号。
+  提示仍只使用内容包里已有的 `guidance` 文本，不改变路由。
 - 每个模式有显式 `ModeAgentConfig`（prompt 背景、规则/内容包、调试开关、
   动态工具目录）；`ContextService` 直接读取该配置。
 - 暗线 worker 可按模式分离：

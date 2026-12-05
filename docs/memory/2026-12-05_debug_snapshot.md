@@ -22,15 +22,18 @@
 | 字段 | 当前来源 |
 | --- | --- |
 | `player_input` | 行动原文 / 提问作答 / 空（开局） |
-| `intent_label` | 暂为 `action` / `question_answer` / `session_start` / `repeated_action`；**还没有语义分类器** |
-| `intent_confidence` | 暂为 `null` |
+| `entry_kind` | `session_start` / `action` / `repeated_action` / `question_answer` |
+| `intent_label` | 规则意图：`combat/investigate/social/move/skill/item/rest/other`；开局固定 `session_start` |
+| `intent_confidence` | 规则置信度 0–0.95；无信号时为 0 |
+| `intent_signals` | 命中的关键词与成功工具信号（如 `tool:check`） |
+| `intent_alternatives` | 次优意图及分数，便于人工复核 |
 | `current_key_node` | 行动前节点 |
 | `candidate_next_nodes` | 当前节点 `links` 的 `to/kind/condition/keywords` |
 | `precondition_status` | 每条 link 的条件/关键词/排除词/是否满足 |
 | `routing_decision` | 实际 next/outcome/auto/ending_id/source |
 | `routing_reason` | `llm` / `auto` / `no_resolution` / `question_answer` |
-| `guide_strategy` | 暂为空；当前系统只有通用 hint |
-| `guide_attempt_count` | 暂为 0 |
+| `guide_strategy` | 五级策略：`nudge/standard/story/spotlight/escalate` |
+| `guide_attempt_count` | 同一节点已提示次数（节点推进后清零） |
 | `rag_recalled_items` | `ContextService` 的 retrieval：seq/type/role/score/text |
 | `raw_llm_output` | plan narration、plan tool_calls、narrate narration（截断） |
 | `tool_calls` | 本回合工具调用与结果 |
@@ -60,16 +63,16 @@ GET /api/v1/rooms/{room_id}/feedback?profile_id=<host>
 
 ## 当前边界
 
-- 意图只是按入口粗分，**没有语义分类与置信度**。
-- 引导策略仍是通用 hint，没有 SENNA 五级策略与尝试次数。
-- 重规划尚未实现，快照只预留字段。
+- 意图是规则分类，不做语义模型推断；反讽、长句和复合行动可能落到 `other`。
+- 引导策略已枚举并计次；达到阈值只发 `guide.exhausted` 诊断信号，
+  **不会自动重规划**。
 - 结局可达性目前是结构图检查（可达/不可达/环），不是语义条件可达性。
 - 原始 LLM 输出可能包含秘密文本；快照只对房主开放，不进入玩家可见事件。
 - 自定义模式的规则确定性最弱；CoC/DnD 的规则结果已经通过工具网关隔离。
 
 ## 下一步
 
-1. 轻量意图分类（规则/工具信号优先，不增加每回合 LLM 调用）。
-2. 引导策略枚举与尝试次数；连续失败触发诊断/重规划。
-3. 诊断 Agent：只读 snapshots，输出路由/引导/RAG/一致性/图结构结论。
-4. 重规划与语义结局可达性。
+1. ✅ 轻量意图分类（规则/工具信号优先，不增加每回合 LLM 调用）。
+2. ✅ 引导策略枚举与尝试次数；连续失败写 `guide.exhausted`。
+3. ✅ 只读诊断接口：路由/引导/RAG/一致性/图结构结论。
+4. 重规划与语义结局可达性（仍未自动执行）。

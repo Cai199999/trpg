@@ -11,6 +11,9 @@ from sqlalchemy.orm import Session
 from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
 from app.application.debug_snapshot import DebugSnapshotService, graph_snapshot
+from app.application.diagnosis_service import diagnose_snapshots
+from app.application.guide_policy import choose_guide_strategy, hint_text_for
+from app.application.intent_classifier import classify_intent
 from app.config import settings
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
@@ -303,13 +306,14 @@ class GameService:
                 room,
                 turn_id=start_turn,
                 player_input="",
+                entry_kind="session_start",
                 intent_label="session_start",
                 current_node=current_node,
                 rag_retrieval=start_context.get("retrieval"),
                 raw_llm_output={"start": result.narration},
                 final_narrative=guard.text.strip() or fallback,
                 ending_reachability=graph_snapshot(room.run_sheet_json, current_node),
-                extra={"llm_error": llm_error},
+                extra={"llm_error": llm_error, "guard_issues": guard.issues},
             )
             if guard.issues:
                 self.repo.append_event(
@@ -443,15 +447,23 @@ class GameService:
                     repeated=True,
                     turn_id=turn_id,
                 )
+                intent = classify_intent(text, input_type=normalized_input)
                 candidates, preconditions = self._routing_snapshot(
                     room.run_sheet_json, state, previous_node_id, text, None
                 )
+                # 提示与快照同事务：先发提示，快照才能记下本次引导策略与次数。
+                self._maybe_offer_hint(session, room)
+                guide_fields = self._guide_fields(room.state_json, previous_node_id)
                 self.debug_snapshots.record(
                     session,
                     room,
                     turn_id=turn_id,
                     player_input=text,
-                    intent_label="repeated_action",
+                    entry_kind="repeated_action",
+                    intent_label=intent.label,
+                    intent_confidence=intent.confidence,
+                    intent_signals=intent.signals,
+                    intent_alternatives=intent.alternatives,
                     current_node=previous_node_id,
                     candidate_next_nodes=candidates,
                     precondition_status=preconditions,
@@ -461,6 +473,8 @@ class GameService:
                         "repeated": True,
                     },
                     routing_reason="repeated_action",
+                    guide_strategy=guide_fields["strategy"],
+                    guide_attempt_count=guide_fields["attempt_count"],
                     final_narrative=(
                         "你重复了刚才的做法，得到的是同样的回应：\n\n"
                         + repeated_narration
@@ -468,9 +482,8 @@ class GameService:
                     ending_reachability=graph_snapshot(
                         room.run_sheet_json, previous_node_id
                     ),
-                    extra={"repeated": True},
+                    extra={"repeated": True, "guide": guide_fields["extra"]},
                 )
-                self._maybe_offer_hint(session, room)
                 return self._build_view(session, room, profile_id=profile_id)
             ruleset, pack = self._resolve_room_ruleset(session, room)
             plan_context = self.context_service.build(
@@ -739,12 +752,27 @@ class GameService:
             node_resolved = bool(
                 previous_node_id and state.get("current_node_id") != previous_node_id
             )
+            intent = classify_intent(
+                text,
+                input_type=normalized_input,
+                planned_tools=plan.tool_calls,
+                tool_results=tool_results,
+            )
+            # 提示与快照同事务：先发提示，快照才能记下本次引导策略与次数。
+            self._maybe_offer_hint(session, room)
+            guide_fields = self._guide_fields(
+                room.state_json, state.get("current_node_id")
+            )
             self.debug_snapshots.record(
                 session,
                 room,
                 turn_id=turn_id,
                 player_input=text,
-                intent_label="action",
+                entry_kind="action",
+                intent_label=intent.label,
+                intent_confidence=intent.confidence,
+                intent_signals=intent.signals,
+                intent_alternatives=intent.alternatives,
                 current_node=previous_node_id,
                 candidate_next_nodes=candidates,
                 precondition_status=preconditions,
@@ -760,6 +788,8 @@ class GameService:
                     else {"next": None, "source": "no_resolution"}
                 ),
                 routing_reason=resolution_source or "no_resolution",
+                guide_strategy=guide_fields["strategy"],
+                guide_attempt_count=guide_fields["attempt_count"],
                 rag_retrieval=plan_context.get("retrieval"),
                 raw_llm_output={
                     "plan_narration": plan.narration,
@@ -778,6 +808,8 @@ class GameService:
                     "check_detail": check_detail,
                     "fallback": bool(plan_error or narrate_error),
                     "usage": usage,
+                    "guard_issues": guard.issues,
+                    "guide": guide_fields["extra"],
                 },
             )
             if guard.issues:
@@ -807,7 +839,6 @@ class GameService:
                     },
                 )
             self.memory_service.maybe_summarize(session, room)
-            self._maybe_offer_hint(session, room)
             return self._build_view(session, room, profile_id=profile_id)
 
     def pause(self, session_id: int, profile_id: int | None = None) -> SessionView:
@@ -972,15 +1003,26 @@ class GameService:
                 turn_id=pending.get("turn_id") or None,
             )
             current_node = str(state.get("current_node_id") or "")
+            intent = classify_intent(
+                answer,
+                input_type=resolved_input,
+            )
+            guide_fields = self._guide_fields(room.state_json, current_node)
             self.debug_snapshots.record(
                 session,
                 room,
                 turn_id=str(pending.get("turn_id") or secrets.token_hex(6)),
                 player_input=answer,
-                intent_label="question_answer",
+                entry_kind="question_answer",
+                intent_label=intent.label,
+                intent_confidence=intent.confidence,
+                intent_signals=intent.signals,
+                intent_alternatives=intent.alternatives,
                 current_node=current_node,
                 routing_decision={"next": None, "source": "question_answer"},
                 routing_reason="question_answer",
+                guide_strategy=guide_fields["strategy"],
+                guide_attempt_count=guide_fields["attempt_count"],
                 final_narrative="",
                 secondary_node_logged=True,
                 ending_reachability=graph_snapshot(room.run_sheet_json, current_node),
@@ -988,6 +1030,7 @@ class GameService:
                     "question_id": question_id,
                     "input_type": resolved_input,
                     "selected_index": chosen_index,
+                    "guide": guide_fields["extra"],
                 },
             )
             return self._build_view(session, room, profile_id=profile_id)
@@ -1060,6 +1103,28 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             return self.analytics.list_feedback(session, room)
+
+    def diagnose_room(
+        self,
+        session_id: int,
+        profile_id: int | None,
+        *,
+        limit: int = 100,
+    ) -> dict:
+        """房主只读诊断：基于 TurnSnapshot 输出路由/引导/RAG/一致性/图结构结论。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            snapshots = self.debug_snapshots.list(
+                session, room.id, limit=max(1, min(limit, 500))
+            )
+            config = agent_config_for_room(room)
+            return diagnose_snapshots(
+                snapshots,
+                room_id=room.id,
+                ruleset_mode=config.mode,
+                guide_threshold=settings.guide_replan_threshold,
+            )
 
     def agent_config(self, session_id: int, profile_id: int | None) -> dict:
         """当前房间的显式 Agent 配置：prompt、规则、内容包与工具目录。"""
@@ -1807,16 +1872,24 @@ class GameService:
             state["turns_since_progress"] = 0
             state["last_hint_at"] = 0.0
             state.pop("pending_hint", None)
+            # 节点推进后引导尝试从零开始；旧节点的计数不再参与诊断。
+            state["guide_attempts"] = {}
+            state["guide_last"] = {}
+            state["guide_alerted"] = {}
         else:
             state["turns_since_progress"] = (
                 int(state.get("turns_since_progress", 0)) + 1
             )
         self.repo.update_state(session, room, state)
 
-    def _maybe_offer_hint(self, session: Session, room: Room) -> None:
-        """时间与轮次同时达标后，发一条独立提示，而不是塞进叙事。"""
+    def _maybe_offer_hint(self, session: Session, room: Room) -> dict[str, Any] | None:
+        """时间与轮次同时达标后，按五级策略发一条独立提示。
+
+        返回本次提示的策略/次数；没有发提示时返回 None。
+        只发提示，不改变节点、检定或叙事。
+        """
         if room.status != "playing":
-            return
+            return None
         state = dict(room.state_json or {})
         now = time.time()
         if "last_progress_at" not in state:
@@ -1824,14 +1897,14 @@ class GameService:
             state["turns_since_progress"] = 0
             state["last_hint_at"] = 0.0
             self.repo.update_state(session, room, state)
-            return
+            return None
         idle_seconds = now - float(state.get("last_progress_at", now))
         turns = int(state.get("turns_since_progress", 0))
         last_hint_at = float(state.get("last_hint_at", 0.0) or 0.0)
         if idle_seconds < settings.hint_idle_seconds or turns < settings.hint_turns:
-            return
+            return None
         if last_hint_at and now - last_hint_at < settings.hint_idle_seconds:
-            return
+            return None
         node_id = state.get("current_node_id")
         node = next(
             (
@@ -1842,19 +1915,40 @@ class GameService:
             None,
         )
         if node is None:
-            return
+            return None
+
         pending = state.get("pending_hint") or {}
         if not isinstance(pending, dict):
             pending = {}
+        pending_text = ""
         if pending.get("node_id") == node_id and pending.get("text"):
-            hint_text = str(pending["text"]).strip()
-        else:
-            guidance = node.get("guidance") or {}
-            hint_text = str(
-                guidance.get("standard") or guidance.get("story") or ""
-            ).strip()
+            pending_text = str(pending["text"]).strip()
+
+        attempts = state.get("guide_attempts") or {}
+        if not isinstance(attempts, dict):
+            attempts = {}
+        attempt = int(attempts.get(node_id) or 0)
+        strategy = choose_guide_strategy(attempt, has_pending_hint=bool(pending_text))
+        hint_text = hint_text_for(node, strategy, pending_text=pending_text)
         if not hint_text:
-            return
+            return None
+
+        attempt_next = attempt + 1
+        exhausted = attempt_next >= settings.guide_replan_threshold
+        attempts[node_id] = attempt_next
+        state["guide_attempts"] = attempts
+
+        guide_last = state.get("guide_last") or {}
+        if not isinstance(guide_last, dict):
+            guide_last = {}
+        guide_last[node_id] = {
+            "strategy": strategy,
+            "attempt": attempt_next,
+            "at": now,
+            "exhausted": exhausted,
+        }
+        state["guide_last"] = guide_last
+
         self.repo.append_event(
             session,
             room,
@@ -1868,11 +1962,73 @@ class GameService:
                 "turns_since_progress": turns,
                 "idle_seconds": round(idle_seconds, 1),
                 "reason": "idle_and_turns",
+                "guide_strategy": strategy,
+                "guide_attempt": attempt_next,
             },
         )
+
+        # 同一节点只在第一次达到阈值时告警，避免每轮重复刷事件。
+        alerted = state.get("guide_alerted") or {}
+        if not isinstance(alerted, dict):
+            alerted = {}
+        if exhausted and node_id not in alerted:
+            alerted[node_id] = attempt_next
+            self.repo.append_event(
+                session,
+                room,
+                "guide.exhausted",
+                "table",
+                "table",
+                "system",
+                None,
+                {
+                    "node_id": node_id,
+                    "attempt": attempt_next,
+                    "strategy": strategy,
+                    "turns_since_progress": turns,
+                    "reason": "guide_attempts_exhausted",
+                },
+            )
+        state["guide_alerted"] = alerted
+
         state["last_hint_at"] = now
         state.pop("pending_hint", None)
         self.repo.update_state(session, room, state)
+        return {
+            "node_id": node_id,
+            "strategy": strategy,
+            "attempt": attempt_next,
+            "exhausted": exhausted,
+            "text": hint_text,
+        }
+
+    @staticmethod
+    def _guide_fields(
+        state: dict[str, Any] | None, node_id: str | None
+    ) -> dict[str, Any]:
+        """把内部引导状态压成快照字段；不含提示原文。"""
+        state = state or {}
+        attempts = state.get("guide_attempts") or {}
+        if not isinstance(attempts, dict):
+            attempts = {}
+        guide_last = state.get("guide_last") or {}
+        if not isinstance(guide_last, dict):
+            guide_last = {}
+        info = guide_last.get(node_id) if node_id else {}
+        if not isinstance(info, dict):
+            info = {}
+        attempt_count = int(attempts.get(node_id) or 0) if node_id else 0
+        return {
+            "strategy": str(info.get("strategy") or ""),
+            "attempt_count": attempt_count,
+            "extra": {
+                "strategy": str(info.get("strategy") or ""),
+                "attempt_count": attempt_count,
+                "exhausted": bool(info.get("exhausted")),
+                "turns_since_progress": int(state.get("turns_since_progress", 0) or 0),
+                "last_hint_at": info.get("at"),
+            },
+        }
 
     def _can_resolve_node(
         self,
@@ -2268,6 +2424,9 @@ class GameService:
         # 待发送提示与去重记录只留在服务端，不提前暴露给前端。
         state.pop("pending_hint", None)
         state.pop("node_attempts", None)
+        state.pop("guide_attempts", None)
+        state.pop("guide_last", None)
+        state.pop("guide_alerted", None)
         panel = ruleset.build_panel(sheet, state=state, viewer="player")
         run_sheet = room.run_sheet_json or {}
         module_id = room.module_id or run_sheet.get("id")
