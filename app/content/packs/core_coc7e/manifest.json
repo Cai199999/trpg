@@ -36,6 +36,11 @@
   "run_sheet_schema": { "path": "schemas/run_sheet.schema.json" },
   "pregens": [
     {
+      "id": "reporter_secret",
+      "path": "pregens/reporter_secret.json",
+      "module_ids": ["the_thirteenth_bell"]
+    },
+    {
       "id": "reporter",
       "path": "pregens/reporter.json",
       "module_ids": ["the_thirteenth_bell"]
@@ -43,11 +48,6 @@
     {
       "id": "doctor",
       "path": "pregens/doctor.json",
-      "module_ids": ["the_thirteenth_bell"]
-    },
-    {
-      "id": "reporter_secret",
-      "path": "pregens/reporter_secret.json",
       "module_ids": ["the_thirteenth_bell"]
     }
   ],
