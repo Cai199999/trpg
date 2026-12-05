@@ -177,11 +177,12 @@ APP_MODE=custom python -m uvicorn app.main:app --port 8903
 - 非官方 slot（如测试用的 `test2`）不参与 slot–规则匹配，但独立部署下仍会被
   `APP_MODE` 拒绝。
 
-## 带暗线角色的真实 E2E
+## 带暗线角色的真实 E2E（先只做 CoC）
 
-- 新增预制卡 `reporter_secret`（`reporter_secret.json`），
-  `state_json.secret_line = "我其实是被派来偷走灯塔核心的。"`。
-- E2E：`--secret-character` 使用该卡，并在开局后：
+- 新增 CoC 预制卡 `reporter_secret`（`core_coc7e/pregens/reporter_secret.json`），
+  `state_json.secret_line = "我其实在钟楼里见过那个失踪的人，是我把他引进去的。"`。
+- custom 的临时暗线预制卡已移除；目前只有 CoC 有暗线角色。
+- E2E：`--secret-character --scenario coc --app-mode coc` 使用该卡，并在开局后：
   1. 通过规则工具 `open_secret_thread` 开启暗线；
   2. 真实模型下进入 `agent_job` outbox，由 worker 异步生成首条私聊；
   3. 玩家私聊明确作答；
@@ -192,16 +193,16 @@ APP_MODE=custom python -m uvicorn app.main:app --port 8903
     只有玩家显式调用 `share_secret` 才公开。
   - 真实模型私聊回复若逐字包含 `secret_line`，会被 `_sanitize_private` 替换。
 
-### 真实 DeepSeek 结果（custom 独立房子，1 局/模式）
+### 真实 DeepSeek 结果（CoC 独立房子，1 局/模式）
 
 | 模式 | 完成 | 暗线 | 暗线 token | 整局 token | 泄露 | 检查 |
 | --- | --- | --- | --- | --- | --- | --- |
-| AI GM | ✅ | 1 轮结算 | 557 | 62,764 | 0 | 全通过 |
-| 房主 GM | ✅ | 1 轮结算 | 561 | 73,219 | 0 | 全通过 |
+| AI GM | ✅ | 1 轮结算 | 552 | 76,427 | 0 | 全通过 |
+| 房主 GM | ✅ | 1 轮结算 | 520 | 81,840 | 0 | 全通过 |
 
-- `APP_MODE=custom`，数据库 `house_custom_*.db`。
+- `APP_MODE=coc`，数据库 `house_coc_*.db`。
 - `secret_opens=1`、`secret_replies=1`、`secret_tokens_recorded=True`。
-- CoC / DnD 独立房子 Mock E2E 也均 2/2 完局。
+- CoC / DnD / custom 独立房子 Mock E2E 均 2/2 完局。
 
 ## 三个 Agent 的独立调试
 

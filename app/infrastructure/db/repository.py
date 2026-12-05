@@ -75,6 +75,17 @@ class GameRepository:
             user = session.get(User, user_id)
             if user is not None:
                 return user
+            # 统一入口签发的共享账号：模式库只保留同 id 的轻量镜像，
+            # 账号真源仍然是 portal 的 user 表。
+            user = User(
+                id=user_id,
+                public_id=f"U{user_id:010d}"[:12],
+                display_name="玩家",
+                status="active",
+            )
+            session.add(user)
+            session.flush()
+            return user
         user = session.scalar(select(User).where(User.public_id == DEMO_PUBLIC_ID))
         if user:
             return user

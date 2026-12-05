@@ -44,6 +44,11 @@
       "id": "doctor",
       "path": "pregens/doctor.json",
       "module_ids": ["the_thirteenth_bell"]
+    },
+    {
+      "id": "reporter_secret",
+      "path": "pregens/reporter_secret.json",
+      "module_ids": ["the_thirteenth_bell"]
     }
   ],
   "tools": {

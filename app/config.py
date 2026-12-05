@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     app_mode: str = ""
     # 独立部署时显式指定数据库；为空则按 app_mode 推导。
     mode_database_url: str = ""
+    # 统一入口（portal）代理到的三个模式服务地址。
+    coc_service_url: str = "http://127.0.0.1:8901"
+    dnd_service_url: str = "http://127.0.0.1:8902"
+    custom_service_url: str = "http://127.0.0.1:8903"
+    portal_request_timeout: float = 60.0
     llm_provider: str = "mock"
     # 真实登录 token 的签名密钥；生产环境必须通过环境变量覆盖。
     auth_secret: str = "dev-insecure-secret-change-me"

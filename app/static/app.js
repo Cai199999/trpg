@@ -307,15 +307,12 @@ function authToken() {
 
 async function request(url, options = {}) {
   const token = authToken();
-  if (token) {
-    options = {
-      ...options,
-      headers: {
-        ...(options.headers || {}),
-        Authorization: `Bearer ${token}`,
-      },
-    };
-  }
+  const mode = state.activeProfile?.slot;
+  const headers = { ...(options.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  // 统一入口按 X-Mode 路由到对应游戏服务；直连模式服务时该头无害。
+  if (mode && !url.startsWith("/api/v1/auth")) headers["X-Mode"] = mode;
+  options = { ...options, headers };
   const response = await fetch(url, options);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -361,7 +358,7 @@ function renderModeCards() {
     const card = document.createElement("button");
     card.type = "button";
     card.className = `mode-card${
-      profile.id === state.activeProfile?.id ? " active" : ""
+      profile.slot === state.activeProfile?.slot ? " active" : ""
     }`;
     card.setAttribute("aria-label", `${meta.title}：${meta.description}`);
 
@@ -402,7 +399,7 @@ async function selectMode(profile) {
     state.activeProfile = await request("/api/v1/me/active-profile", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ profile_id: profile.id }),
+      body: JSON.stringify({ profile_id: profile.id, mode: profile.slot }),
     });
     updateLobbyModeLabel();
     await showLobby();
@@ -1253,7 +1250,7 @@ function connectWebSocket() {
   const lastSeq = state.session?.last_seq || 0;
   const token = authToken();
   const socket = new WebSocket(
-    `${protocol}://${location.host}/ws/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}&last_seq=${lastSeq}${
+    `${protocol}://${location.host}/ws/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}&mode=${state.activeProfile.slot}&last_seq=${lastSeq}${
       token ? `&token=${encodeURIComponent(token)}` : ""
     }`
   );
@@ -2009,7 +2006,7 @@ function renderMessages(messages) {
 
 function notebookStorageKey() {
   if (!state.sessionId || !state.activeProfile) return "";
-  return `trpg:notebook:${state.sessionId}:${state.activeProfile.id}`;
+  return `trpg:notebook:${state.activeProfile.slot}:${state.sessionId}:${state.activeProfile.id}`;
 }
 
 function loadNotebook() {

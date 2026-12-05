@@ -280,8 +280,8 @@ python scripts/e2e_modes.py --mock --scenario coc --app-mode coc
 python scripts/e2e_modes.py --mock --scenario dnd --app-mode dnd
 python scripts/e2e_modes.py --mock --scenario custom --app-mode custom
 
-# 带 secret_line 的角色 + 暗线异步链路（真实模型去掉 --mock）
-python scripts/e2e_modes.py --scenario custom --app-mode custom --secret-character
+# 带 secret_line 的角色 + 暗线异步链路（目前只在 CoC；真实模型去掉 --mock）
+python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
 ```
 
 - 覆盖 `AI GM` 与 `房主 GM + AI 辅助` 两条完整链路：建房、故事准备/发布、加入、
@@ -333,10 +333,32 @@ python scripts/e2e_modes.py --scenario custom --app-mode custom --secret-charact
   `data/trpg_<mode>.db`；`MODE_DATABASE_URL` 可显式指定。
   `create_room` / `join_room` / 档案服务会硬校验
   `PROFILE_MODE_MISMATCH`、`MODE_DEPLOYMENT_MISMATCH`，不再允许跨模式。
-- 带暗线角色：`reporter_secret` 预制卡带有 `secret_line`；
+- 带暗线角色：CoC 预制卡 `reporter_secret` 带有 `secret_line`；
   `--secret-character` 会跑通“开启暗线 → 私聊作答 → worker → 结算”，
   并检查 0 泄露与暗线 token 归属。暗线选择“承认”不会自动公开原文，
-  只有玩家显式调用 `share_secret` 才公开。
+  只有玩家显式调用 `share_secret` 才公开。custom/DnD 暂未做暗线卡。
+
+### 统一入口（一个账号，三个模式）
+
+Portal 提供唯一账号表与统一 API，三个模式服务仍在各自进程/数据库里：
+
+```bash
+python scripts/run_house.py --mode coc    --port 8901
+python scripts/run_house.py --mode dnd    --port 8902
+python scripts/run_house.py --mode custom --port 8903
+python scripts/run_portal.py --port 8900
+```
+
+- 只注册/登录一次；Portal 的 `user` / `user_identity` 是账号真源。
+- 模式库只创建同 id 的轻量 user 镜像，用于本地外键。
+- 前端请求带 `X-Mode: coc|dnd|custom`，Portal 反代到对应服务；
+  WebSocket 带 `?mode=`。
+- Portal 的新接口：
+  - `GET /api/v1/me`、`GET /api/v1/me/profiles`
+  - `POST /api/v1/me/active-profile`（body 带 `profile_id + mode`）
+- 四进程联调已验证：1 个 Portal 账号、3 个模式库各 1 个房间，同一 token
+  可分别进入 CoC / DnD / custom。
+- 设计说明：`docs/memory/2026-12-05_portal.md`。
 
 ## 测试
 
@@ -348,7 +370,7 @@ black --check app tests migrations scripts
 当前覆盖：迁移、内容包、规则引擎（d100/d20/理智/法术位）、三套黄金流程、
 档案隔离、版本锁定、建房 API、检索与可见性隔离、交互埋点/反馈/隐私边界、
 三模式 Agent 配置与 trace 过滤、按模式 worker、独立部署与跨模式拒绝、
-带暗线角色的真实 E2E、真实 E2E 评测框架（Mock）。
+统一 Portal 账号与反代、带暗线角色的真实 E2E、真实 E2E 评测框架（Mock）。
 
 ## 目录
 

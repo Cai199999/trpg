@@ -72,7 +72,6 @@ SCENARIOS = {
         "content_pack_id": "custom_lighthouse",
         "module_id": "lighthouse_30",
         "pregen_id": "reporter",
-        "secret_pregen_id": "reporter_secret",
         # 档案位与规则模式一一对应；大厅按 slot 决定展示哪条规则线。
         "profile_slot": "custom",
         "actions": (
@@ -89,6 +88,7 @@ SCENARIOS = {
         "content_pack_id": "core_coc7e",
         "module_id": "the_thirteenth_bell",
         "pregen_id": "reporter",
+        "secret_pregen_id": "reporter_secret",
         "profile_slot": "coc",
         "actions": (
             "我向旅店老板打听钟声和失踪的人",

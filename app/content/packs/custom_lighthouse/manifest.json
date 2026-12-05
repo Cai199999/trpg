@@ -40,11 +40,6 @@
       "id": "reporter",
       "path": "pregens/reporter.json",
       "module_ids": ["lighthouse_30"]
-    },
-    {
-      "id": "reporter_secret",
-      "path": "pregens/reporter_secret.json",
-      "module_ids": ["lighthouse_30"]
     }
   ],
   "tools": {
