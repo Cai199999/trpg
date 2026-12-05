@@ -4033,6 +4033,14 @@ if (!authToken() && !demoMode()) {
   showAuthGate();
 } else {
   loadProfiles().catch((error) => {
+    // 旧的本地 demo 标记或过期 token 在 Portal 下会得到 401；
+    // 清掉本地状态并回到登录页，而不是停在空模式页。
+    if (error.status === 401) {
+      window.localStorage.removeItem("trpg.auth.token");
+      window.localStorage.removeItem("trpg.demo");
+      showAuthGate();
+      return;
+    }
     showError(error.message);
     el.modeGrid.replaceChildren();
     const message = document.createElement("div");
