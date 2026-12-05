@@ -1773,23 +1773,26 @@ function renderQuestion(question, secretThread) {
   if (secretThread?.suggested && !options.includes(secretThread.suggested)) {
     options.push(`建议：${secretThread.suggested}`);
   }
-  for (const option of options) {
+  options.forEach((option, index) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "ghost tiny";
     button.textContent = option;
     button.addEventListener("click", () =>
-      answerQuestion(option.replace(/^建议：/, ""))
+      answerQuestion(option.replace(/^建议：/, ""), {
+        inputType: "option",
+        selectedIndex: index,
+      })
     );
     el.questionOptions.appendChild(button);
-  }
+  });
   el.questionInput.placeholder = secretThread
     ? "或者直接输入你的决定（暗线私聊）…"
     : "或者直接输入你的决定…";
   el.questionInput.value = "";
 }
 
-async function answerQuestion(answer) {
+async function answerQuestion(answer, meta = {}) {
   if (!state.sessionId || !state.activeProfile || !answer.trim()) return;
   const secretThread = state.session?.secret_thread;
   const question = state.session?.question;
@@ -1817,6 +1820,9 @@ async function answerQuestion(answer) {
             profile_id: state.activeProfile.id,
             question_id: question.id,
             answer: answer.trim(),
+            input_type: meta.inputType || "free_text",
+            selected_index:
+              meta.selectedIndex === undefined ? null : meta.selectedIndex,
           }),
         }
       );

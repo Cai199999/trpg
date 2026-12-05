@@ -1,0 +1,283 @@
+"""结构化交互埋点与赛后反馈。
+
+设计原则：
+1. 与业务事件日志（event）解耦，便于单独关闭、清理和做量化分析。
+2. 只存哈希后的档案标识；不写邮箱、暗线原文、DM 私密内容。
+3. 暗线回复只记录“是否作答/选项序号/耗时”，不记录内容。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+import statistics
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.domain.errors import GameError
+from app.infrastructure.db.models import Feedback, InteractionEvent, Room
+
+INPUT_TYPES = {
+    "free_text",
+    "option",
+    "quick_action",
+    "secret_reply",
+    "gm_assist",
+    "gm_narration",
+}
+# 这些输入默认只保留元数据，不落原文。
+PRIVATE_INPUT_TYPES = {"secret_reply", "gm_assist", "gm_narration"}
+FEEDBACK_TARGETS = {"room", "node", "check"}
+FEEDBACK_DIMENSIONS = {
+    "overall",
+    "coherence",
+    "pacing",
+    "npc_consistency",
+    "agency",
+    "fairness",
+    "atmosphere",
+    "replay",
+}
+
+
+def _elapsed_ms(started_at: Any) -> int | None:
+    """把 ISO 时间转成距现在的毫秒数；非法值返回 None。"""
+    if not started_at:
+        return None
+    try:
+        then = datetime.fromisoformat(str(started_at))
+    except (TypeError, ValueError):
+        return None
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=timezone.utc)
+    return max(0, int((datetime.now(timezone.utc) - then).total_seconds() * 1000))
+
+
+def _percentile(values: list[int], fraction: float) -> int:
+    if not values:
+        return 0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * fraction))))
+    return int(ordered[index])
+
+
+def _latency_summary(values: list[int]) -> dict[str, Any]:
+    if not values:
+        return {"count": 0, "avg_ms": 0, "p50_ms": 0, "p95_ms": 0, "max_ms": 0}
+    return {
+        "count": len(values),
+        "avg_ms": round(sum(values) / len(values), 1),
+        "p50_ms": _percentile(values, 0.5),
+        "p95_ms": _percentile(values, 0.95),
+        "max_ms": max(values),
+    }
+
+
+class AnalyticsService:
+    """写入与聚合交互埋点；不参与游戏规则判定。"""
+
+    def __init__(self, salt: str | None = None) -> None:
+        self.salt = salt or settings.analytics_salt
+
+    @property
+    def enabled(self) -> bool:
+        return bool(settings.analytics_enabled)
+
+    def profile_hash(self, profile_id: int | None) -> str:
+        if profile_id is None:
+            return ""
+        digest = hashlib.sha256(
+            f"{self.salt}:{int(profile_id)}".encode("utf-8")
+        ).hexdigest()
+        return digest[:16]
+
+    def record_interaction(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        profile_id: int | None,
+        input_type: str,
+        action_text: str = "",
+        options: list[str] | None = None,
+        selected_option: str | None = None,
+        selected_index: int | None = None,
+        source_id: str | None = None,
+        node_id: str | None = None,
+        decision_ms: int | None = None,
+        response_ms: float | int | None = None,
+        narration_seq: int | None = None,
+        check_outcome: str | None = None,
+        node_resolved: bool = False,
+        fallback: bool = False,
+        repeated: bool = False,
+        turn_id: str | None = None,
+    ) -> InteractionEvent | None:
+        if not self.enabled:
+            return None
+        normalized = input_type if input_type in INPUT_TYPES else "free_text"
+        safe_text = "" if normalized in PRIVATE_INPUT_TYPES else (action_text or "")
+        row = InteractionEvent(
+            room_id=room.id,
+            turn_id=(turn_id or secrets.token_hex(6))[:32],
+            mode="host_gm" if room.dm_mode else "ai_gm",
+            node_id=str(node_id or "")[:64],
+            profile_id_hash=self.profile_hash(profile_id),
+            input_type=normalized,
+            action_text=safe_text,
+            options_json=list(options or []),
+            selected_option=(selected_option or "")[:255],
+            selected_index=selected_index,
+            source_id=str(source_id or "")[:64],
+            decision_ms=int(decision_ms) if decision_ms is not None else None,
+            response_ms=(int(round(response_ms)) if response_ms is not None else None),
+            narration_seq=narration_seq,
+            check_outcome=str(check_outcome or "")[:24],
+            node_resolved=bool(node_resolved),
+            fallback=bool(fallback),
+            repeated=bool(repeated),
+        )
+        session.add(row)
+        return row
+
+    def submit_feedback(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        profile_id: int | None,
+        target_type: str,
+        target_id: str,
+        dimension: str,
+        score: int,
+        comment: str = "",
+    ) -> Feedback:
+        if not self.enabled:
+            raise GameError("ANALYTICS_DISABLED", "分析埋点已关闭，暂不能提交反馈", 409)
+        if target_type not in FEEDBACK_TARGETS:
+            raise GameError("FEEDBACK_TARGET_INVALID", "反馈对象类型不合法", 422)
+        if dimension not in FEEDBACK_DIMENSIONS:
+            raise GameError("FEEDBACK_DIMENSION_INVALID", "反馈维度不合法", 422)
+        if not 1 <= int(score) <= 5:
+            raise GameError("FEEDBACK_SCORE_INVALID", "评分必须在 1–5 之间", 422)
+        text = (comment or "").strip()
+        if len(text) > 2000:
+            raise GameError("FEEDBACK_COMMENT_TOO_LONG", "反馈最多 2000 字", 422)
+        profile_hash = self.profile_hash(profile_id)
+        target_id = str(target_id or "")[:64]
+        # 同一玩家对同一对象的同一维度只保留最新评分，避免重复提交拉高均值。
+        row = session.scalar(
+            select(Feedback).where(
+                Feedback.room_id == room.id,
+                Feedback.profile_id_hash == profile_hash,
+                Feedback.target_type == target_type,
+                Feedback.target_id == target_id,
+                Feedback.dimension == dimension,
+            )
+        )
+        if row is None:
+            row = Feedback(
+                room_id=room.id,
+                profile_id_hash=profile_hash,
+                target_type=target_type,
+                target_id=target_id,
+                dimension=dimension,
+                score=int(score),
+                comment=text,
+            )
+            session.add(row)
+        else:
+            row.score = int(score)
+            row.comment = text
+        return row
+
+    def summarize(self, session: Session, room: Room) -> dict[str, Any]:
+        """聚合一局的交互与反馈，供 E2E 报告和房主查看。"""
+        rows = session.scalars(
+            select(InteractionEvent)
+            .where(InteractionEvent.room_id == room.id)
+            .order_by(InteractionEvent.id)
+        ).all()
+        feedback_rows = session.scalars(
+            select(Feedback).where(Feedback.room_id == room.id).order_by(Feedback.id)
+        ).all()
+
+        input_types: dict[str, int] = {}
+        for row in rows:
+            input_types[row.input_type] = input_types.get(row.input_type, 0) + 1
+
+        player_inputs = [
+            row
+            for row in rows
+            if row.input_type in {"free_text", "option", "quick_action"}
+        ]
+        option_count = sum(1 for row in player_inputs if row.input_type == "option")
+        free_count = sum(1 for row in player_inputs if row.input_type == "free_text")
+        # 题目的手输答案也走 free_text，但带 source_id；不能算成自由行动。
+        action_rows = [
+            row
+            for row in rows
+            if row.input_type in {"free_text", "quick_action"} and not row.source_id
+        ]
+        question_rows = [
+            row
+            for row in rows
+            if row.source_id and row.input_type in {"option", "free_text"}
+        ]
+
+        decisions = [
+            row.decision_ms for row in question_rows if row.decision_ms is not None
+        ]
+        responses = [row.response_ms for row in rows if row.response_ms is not None]
+        checks = [row.check_outcome for row in rows if row.check_outcome]
+
+        feedback_by_dimension: dict[str, list[int]] = {}
+        for row in feedback_rows:
+            feedback_by_dimension.setdefault(row.dimension, []).append(row.score)
+
+        def _rate(part: int, total: int) -> float:
+            return round(part / total, 3) if total else 0.0
+
+        return {
+            "room_id": room.id,
+            "mode": "host_gm" if room.dm_mode else "ai_gm",
+            "interaction_count": len(rows),
+            "input_types": dict(sorted(input_types.items())),
+            "player_inputs": len(player_inputs),
+            "option_count": option_count,
+            "free_input_count": free_count,
+            "option_rate": _rate(option_count, len(player_inputs)),
+            "free_input_rate": _rate(free_count, len(player_inputs)),
+            "decision_latency": _latency_summary(decisions),
+            "response_latency": _latency_summary(responses),
+            "check_outcomes": {
+                state: checks.count(state) for state in sorted(set(checks))
+            },
+            "node_resolution_rate": _rate(
+                sum(1 for row in action_rows if row.node_resolved), len(action_rows)
+            ),
+            "fallback_rate": _rate(
+                sum(1 for row in action_rows if row.fallback), len(action_rows)
+            ),
+            "repeated_rate": _rate(
+                sum(1 for row in action_rows if row.repeated), len(action_rows)
+            ),
+            "gm_assist_queries": input_types.get("gm_assist", 0),
+            "gm_narrations": input_types.get("gm_narration", 0),
+            "secret_replies": input_types.get("secret_reply", 0),
+            "feedback": {
+                "count": len(feedback_rows),
+                "dimensions": {
+                    dimension: {
+                        "count": len(scores),
+                        "avg": round(statistics.mean(scores), 2),
+                    }
+                    for dimension, scores in sorted(feedback_by_dimension.items())
+                },
+                "comment_count": sum(1 for row in feedback_rows if row.comment.strip()),
+            },
+        }

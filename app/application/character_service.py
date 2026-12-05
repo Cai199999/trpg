@@ -569,9 +569,7 @@ class CharacterService:
                     "fields": self._coc_skill_fields(minimums),
                 }
             )
-        sections.append(
-            {"id": "background", "title": "背景", "fields": background}
-        )
+        sections.append({"id": "background", "title": "背景", "fields": background})
         return sections
 
     def _coc_skill_fields(
@@ -647,9 +645,7 @@ class CharacterService:
                     errors.append(f"自定义技能 {skill_id} 不能超过 99")
             except (TypeError, ValueError):
                 pass
-        total_budget = int(budget["occupation_points"]) + int(
-            budget["personal_points"]
-        )
+        total_budget = int(budget["occupation_points"]) + int(budget["personal_points"])
         if spending["total_spent"] > total_budget:
             errors.append(
                 f"技能点超出 {spending['total_spent'] - total_budget} 点"

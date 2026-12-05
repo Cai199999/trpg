@@ -13,8 +13,7 @@ GOLDEN = ROOT / "data" / "golden" / "characters" / "harvey_walters_coc7e.json"
 
 def _profiles(client: TestClient) -> dict[str, dict]:
     return {
-        item["slot"]: item
-        for item in client.get("/api/v1/me/profiles").json()["items"]
+        item["slot"]: item for item in client.get("/api/v1/me/profiles").json()["items"]
     }
 
 
@@ -52,8 +51,8 @@ def test_harvey_walters_golden_card_uses_exact_skill_budget() -> None:
     )
 
     pack = ContentPackLoader().get("core_coc7e", "1.0.0")
-    report = default_registry().resolve("coc7e", "1.0").validate_character(
-        sheet, pack=pack
+    report = (
+        default_registry().resolve("coc7e", "1.0").validate_character(sheet, pack=pack)
     )
     assert report.ok, [issue.message for issue in report.issues]
 
@@ -79,7 +78,9 @@ def test_coc_room_form_exposes_skill_budget_and_full_catalog(
     base_skills = form["base_sheet"]["skills"]
     assert base_skills["spot_hidden"] == 25
     assert base_skills["dodge"] == form["base_sheet"]["characteristics"]["dex"] // 2
-    assert base_skills["language_english"] == form["base_sheet"]["characteristics"]["edu"]
+    assert (
+        base_skills["language_english"] == form["base_sheet"]["characteristics"]["edu"]
+    )
 
     info = form["requirements"]["skill_points"]
     assert info["occupation_points"] > 0
@@ -223,7 +224,8 @@ def test_coc_agent_adds_custom_skill_and_keeps_budget(client: TestClient) -> Non
     custom_ids = [
         skill_id
         for skill_id in (sheet.get("skills") or {})
-        if skill_id not in skill_budget(sheet["characteristics"], sheet["occupation"])["bases"]
+        if skill_id
+        not in skill_budget(sheet["characteristics"], sheet["occupation"])["bases"]
     ]
     assert custom_ids
     assert labels[custom_ids[0]] == "潜水摄影"

@@ -276,6 +276,26 @@ python scripts/e2e_modes.py --repeats 2
   房主 GM 平均 3.63s/行动，0 泄露、0 fallback、0 LLM 错误。
 - 设计说明与后续量化方案：`docs/memory/2026-12-04_modes_e2e.md`。
 
+### 交互埋点与量化报表（迁移 0012）
+
+- `interaction_event`：与业务 `event` 解耦的结构化行为日志，记录行动输入类型
+  （自由文本/选项/快捷动作）、选项列表与序号、题目展示到作答耗时、服务端耗时、
+  检定四态、节点是否推进、fallback、重复行动、叙事事件 seq。
+- `feedback`：赛后/节点/检定的 1–5 分反馈，支持
+  `overall / coherence / pacing / npc_consistency / agency / fairness / atmosphere / replay`。
+- 隐私边界：档案标识只存哈希；暗线回复和 GM 辅助只记元数据与选项序号，
+  不落原文；分析表不写邮箱、DM 频道或秘密内容。
+- 接口：
+  - `POST /api/v1/rooms/{room_id}/feedback`
+  - `GET /api/v1/rooms/{room_id}/analytics`（房主）
+- E2E 结束后自动提交 8 维反馈并读取分析接口，报告新增“行为与体验指标”：
+  选项占比、自由输入占比、选项决策 P50、节点推进率、重复率、检定分布、
+  反馈均分、AI 辅助/GM 旁白/暗线次数。
+- 2026-12-05 真实 DeepSeek 验证（1 局/模式）：2/2 完局，0 泄露，0 fallback；
+  AI GM 局记录到 1 次提问（3 选项，决策 1366ms），分析接口与库内明细一致。
+- 开关：`ANALYTICS_ENABLED=false` 关闭埋点写入，反馈接口返回
+  `ANALYTICS_DISABLED`；`ANALYTICS_SALT` 用于档案哈希。
+
 ## 测试
 
 ```bash
@@ -284,7 +304,8 @@ black --check app tests migrations scripts
 ```
 
 当前覆盖：迁移、内容包、规则引擎（d100/d20/理智/法术位）、三套黄金流程、
-档案隔离、版本锁定、建房 API、检索与可见性隔离、真实 E2E 评测框架（Mock）。
+档案隔离、版本锁定、建房 API、检索与可见性隔离、交互埋点/反馈/隐私边界、
+真实 E2E 评测框架（Mock）。
 
 ## 目录
 

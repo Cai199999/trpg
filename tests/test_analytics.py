@@ -1,0 +1,275 @@
+from sqlalchemy import select
+
+from app.application.game_service import GameService
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
+from app.config import settings
+from app.domain.errors import GameError
+from app.infrastructure.db.models import (
+    Feedback,
+    InteractionEvent,
+    Room,
+    SecretThread,
+)
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+from app.infrastructure.llm.base import LLMResult
+
+
+class AskPlayerLLM:
+    """首轮规划 ask_player，其余时间只叙事。"""
+
+    def respond(self, context: dict) -> LLMResult:
+        if context.get("phase") == "plan":
+            return LLMResult(
+                narration="",
+                tool_calls=[
+                    {
+                        "tool": "ask_player",
+                        "args": {
+                            "question": "你要先查左边还是右边？",
+                            "options": ["先查左边", "先查右边"],
+                        },
+                    }
+                ],
+            )
+        return LLMResult(narration="你停下来，等待自己做出决定。")
+
+
+class SecretThreadLLM:
+    def respond(self, context: dict) -> LLMResult:
+        if context.get("phase") == "plan":
+            return LLMResult(
+                narration="",
+                tool_calls=[
+                    {
+                        "tool": "open_secret_thread",
+                        "args": {
+                            "reason": "你听见有人叫出了你暗线里的名字",
+                            "options": ["承认", "隐瞒", "撒谎"],
+                            "suggested": "隐瞒",
+                            "deadline_node_id": "kn_01",
+                        },
+                    }
+                ],
+            )
+        return LLMResult(narration="你听见一个不该出现的名字，周围忽然安静下来。")
+
+
+def _profile(slot: str = "custom") -> dict:
+    return next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == slot
+    )
+
+
+def _room(slot: str = "custom") -> tuple[int, dict]:
+    profile = _profile(slot)
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    return room_id, profile
+
+
+def _interactions(room_id: int) -> list[InteractionEvent]:
+    with db_session() as session:
+        return list(
+            session.scalars(
+                select(InteractionEvent)
+                .where(InteractionEvent.room_id == room_id)
+                .order_by(InteractionEvent.id)
+            ).all()
+        )
+
+
+def test_action_writes_interaction_event_without_raw_profile_id() -> None:
+    room_id, profile = _room()
+    service = GameService()
+    service.start(room_id)
+
+    service.act(
+        room_id,
+        "我调查守塔人的日志",
+        profile_id=profile["id"],
+        input_type="free_text",
+    )
+
+    rows = _interactions(room_id)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.input_type == "free_text"
+    assert row.action_text == "我调查守塔人的日志"
+    assert row.mode == "ai_gm"
+    # 只存哈希，不存内部档案 ID/邮箱。
+    assert row.profile_id_hash
+    assert row.profile_id_hash != str(profile["id"])
+    assert len(row.profile_id_hash) == 16
+    assert row.response_ms is not None and row.response_ms >= 0
+    assert row.narration_seq is not None
+
+    summary = service.analytics_summary(room_id, profile["id"])
+    assert summary["interaction_count"] == 1
+    assert summary["free_input_count"] == 1
+    assert summary["option_rate"] == 0
+    assert summary["mode"] == "ai_gm"
+
+
+def test_question_answer_records_option_and_decision_latency() -> None:
+    room_id, profile = _room()
+    service = GameService(llm=AskPlayerLLM())
+    service.start(room_id)
+
+    view = service.act(room_id, "我看看四周", profile_id=profile["id"])
+    assert view.question is not None
+    question_id = view.question["id"]
+
+    service.answer_question(
+        room_id,
+        profile["id"],
+        question_id,
+        "先查左边",
+        input_type="option",
+        selected_index=0,
+    )
+
+    rows = [row for row in _interactions(room_id) if row.input_type == "option"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.source_id == question_id
+    assert row.options_json == ["先查左边", "先查右边"]
+    assert row.selected_option == "先查左边"
+    assert row.selected_index == 0
+    # 题目展示到作答的耗时由 asked_at 计算，应存在且非负。
+    assert row.decision_ms is not None and row.decision_ms >= 0
+
+    summary = service.analytics_summary(room_id, profile["id"])
+    assert summary["option_count"] == 1
+    # 本局玩家输入 = 1 次自由行动 + 1 次选项作答。
+    assert summary["option_rate"] == 0.5
+    assert summary["decision_latency"]["count"] == 1
+
+
+def test_feedback_is_stored_and_aggregated() -> None:
+    room_id, profile = _room()
+    service = GameService()
+    service.start(room_id)
+
+    service.submit_feedback(
+        room_id,
+        profile["id"],
+        "room",
+        str(room_id),
+        "overall",
+        5,
+        "整体节奏不错。",
+    )
+    service.submit_feedback(
+        room_id,
+        profile["id"],
+        "node",
+        "kn_01",
+        "coherence",
+        4,
+    )
+
+    with db_session() as session:
+        rows = list(
+            session.scalars(select(Feedback).where(Feedback.room_id == room_id)).all()
+        )
+    assert len(rows) == 2
+    assert rows[0].profile_id_hash != str(profile["id"])
+    assert rows[0].comment == "整体节奏不错。"
+
+    # 同一玩家/对象/维度重复提交只更新，不新增行。
+    service.submit_feedback(
+        room_id,
+        profile["id"],
+        "room",
+        str(room_id),
+        "overall",
+        3,
+        "改评分。",
+    )
+
+    summary = service.analytics_summary(room_id, profile["id"])
+    assert summary["feedback"]["count"] == 2
+    assert summary["feedback"]["dimensions"]["overall"]["avg"] == 3.0
+    assert summary["feedback"]["dimensions"]["coherence"]["avg"] == 4.0
+    assert summary["feedback"]["comment_count"] == 1
+
+    try:
+        service.submit_feedback(
+            room_id, profile["id"], "room", str(room_id), "overall", 6
+        )
+    except GameError as exc:
+        assert exc.code == "FEEDBACK_SCORE_INVALID"
+    else:  # pragma: no cover - 防御性断言
+        raise AssertionError("超出 1–5 的评分应被拒绝")
+
+    # 分析概览只对房主开放。
+    try:
+        service.analytics_summary(room_id, _profile("dnd")["id"])
+    except GameError as exc:
+        assert exc.code == "NOT_HOST"
+    else:  # pragma: no cover - 防御性断言
+        raise AssertionError("非房主不应能读取分析概览")
+
+
+def test_secret_reply_stores_metadata_but_redacts_content() -> None:
+    room_id, profile = _room()
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        member = GameRepository().get_member_by_profile(session, room_id, profile["id"])
+        room_character = GameRepository().get_room_character_for_member(
+            session, room.id, member.id
+        )
+        sheet = dict(room_character.state_json or {})
+        sheet["secret_line"] = "我其实是被派来偷灯塔的。"
+        room_character.state_json = sheet
+    service = GameService(llm=SecretThreadLLM())
+    service.start(room_id, profile_id=profile["id"])
+    view = service.act(room_id, "我继续听", profile_id=profile["id"])
+    assert view.secret_thread is not None
+    thread_id = view.secret_thread["id"]
+
+    service.reply_secret_thread(room_id, profile["id"], thread_id, "隐瞒")
+
+    rows = [row for row in _interactions(room_id) if row.input_type == "secret_reply"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.source_id == thread_id
+    assert row.selected_index == 1
+    # 隐私边界：暗线内容、选项原文、选择原文都不落埋点。
+    assert row.action_text == ""
+    assert row.selected_option == ""
+    assert row.options_json == []
+
+    with db_session() as session:
+        thread = session.scalar(
+            select(SecretThread).where(SecretThread.public_id == thread_id)
+        )
+        assert thread is not None
+
+
+def test_analytics_can_be_disabled(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "analytics_enabled", False)
+    room_id, profile = _room()
+    service = GameService()
+    service.start(room_id)
+    service.act(room_id, "我调查周围", profile_id=profile["id"])
+
+    assert _interactions(room_id) == []
+
+    try:
+        service.submit_feedback(
+            room_id, profile["id"], "room", str(room_id), "overall", 5
+        )
+    except GameError as exc:
+        assert exc.code == "ANALYTICS_DISABLED"
+    else:  # pragma: no cover - 防御性断言
+        raise AssertionError("关闭分析后反馈接口应返回 ANALYTICS_DISABLED")

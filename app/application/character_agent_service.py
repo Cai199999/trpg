@@ -561,8 +561,7 @@ class CharacterAgentService:
         candidates = [
             skill_id
             for skill_id in ordered
-            if skill_id not in LOCKED_SKILLS
-            and int(bases.get(skill_id, 0)) < cap
+            if skill_id not in LOCKED_SKILLS and int(bases.get(skill_id, 0)) < cap
         ]
         # 聚焦前 4~6 项，避免把职业点摊成“样样 1 点”。
         candidates = candidates[: max(4, min(6, len(candidates)))]
@@ -598,9 +597,7 @@ class CharacterAgentService:
         skills = {skill_id: int(bases.get(skill_id, 0)) for skill_id in COC_SKILL_IDS}
         # 保留玩家/模型新增的自定义技能；基础值按 0 计，占用兴趣点。
         custom_ids = [
-            str(skill_id)
-            for skill_id in incoming
-            if str(skill_id) not in COC_SKILL_IDS
+            str(skill_id) for skill_id in incoming if str(skill_id) not in COC_SKILL_IDS
         ]
         for skill_id in custom_ids:
             try:
@@ -635,9 +632,7 @@ class CharacterAgentService:
         credit_target = min(99, max(int(credit_min), min(int(credit_max), 30)))
         if credit_target > int(bases.get("credit_rating", 0)):
             skills["credit_rating"] = credit_target
-            occupation_budget -= credit_target - int(
-                bases.get("credit_rating", 0)
-            )
+            occupation_budget -= credit_target - int(bases.get("credit_rating", 0))
             occupation_budget = max(0, occupation_budget)
         self._add_skill_points(
             skills,
@@ -672,9 +667,7 @@ class CharacterAgentService:
             bases=bases,
             occupation_skills=budget["occupation_skills"],
         )
-        total_budget = int(budget["occupation_points"]) + int(
-            budget["personal_points"]
-        )
+        total_budget = int(budget["occupation_points"]) + int(budget["personal_points"])
         overflow = spending["total_spent"] - total_budget
         while overflow > 0:
             candidates = [
@@ -715,9 +708,7 @@ class CharacterAgentService:
         self, sheet: dict[str, Any], requirements: dict[str, Any]
     ) -> str:
         characteristics = dict(sheet.get("characteristics") or {})
-        budget = skill_budget(
-            characteristics, str(sheet.get("occupation") or "")
-        )
+        budget = skill_budget(characteristics, str(sheet.get("occupation") or ""))
         spending = skill_spending(
             sheet.get("skills") or {},
             bases=budget["bases"],
@@ -830,13 +821,9 @@ class CharacterAgentService:
                 bases=budget["bases"],
                 occupation_skills=budget["occupation_skills"],
             )
-            total = int(budget["occupation_points"]) + int(
-                budget["personal_points"]
-            )
+            total = int(budget["occupation_points"]) + int(budget["personal_points"])
             if spending["total_spent"] > total:
-                warnings.append(
-                    f"技能点超出 {spending['total_spent'] - total} 点"
-                )
+                warnings.append(f"技能点超出 {spending['total_spent'] - total} 点")
         return warnings
 
     def _first_question(self, slot: str) -> str:

@@ -17,6 +17,7 @@ from app.api.schemas import (
     CharacterImportRequest,
     GMAssistRequest,
     GMAssistSendRequest,
+    FeedbackRequest,
     JoinRoomRequest,
     LobbyMatchRequest,
     MemberDecisionRequest,
@@ -319,6 +320,8 @@ def answer_question(room_id: int, payload: AnswerQuestionRequest) -> dict:
             payload.profile_id,
             payload.question_id,
             payload.answer,
+            input_type=payload.input_type,
+            selected_index=payload.selected_index,
         )
     )
 
@@ -538,4 +541,37 @@ def room_action(
     payload: ActionRequest,
     profile_id: int | None = Query(default=None),
 ) -> dict:
-    return asdict(service.act(room_id, payload.text, profile_id=profile_id))
+    return asdict(
+        service.act(
+            room_id,
+            payload.text,
+            profile_id=profile_id,
+            input_type=payload.input_type,
+            selected_option=payload.selected_option,
+            selected_index=payload.selected_index,
+            client_elapsed_ms=payload.client_elapsed_ms,
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/feedback")
+def submit_feedback(room_id: int, payload: FeedbackRequest) -> dict:
+    """赛后反馈：整体/分维度 1–5 分；不写入公开事件。"""
+    return service.submit_feedback(
+        room_id,
+        payload.profile_id,
+        payload.target_type,
+        payload.target_id,
+        payload.dimension,
+        payload.score,
+        payload.comment,
+    )
+
+
+@router.get("/rooms/{room_id}/analytics")
+def room_analytics(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    """房主查看本局交互埋点与反馈聚合；不含玩家原文与暗线内容。"""
+    return service.analytics_summary(room_id, profile_id)

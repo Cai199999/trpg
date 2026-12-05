@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 5
     retrieval_context_budget: int = 800
     test_room_limit: int = 10
+    # 结构化交互埋点与赛后反馈；关闭后不写 interaction_event，反馈接口返回 409。
+    analytics_enabled: bool = True
+    analytics_salt: str = "dev-analytics-salt"
     content_dir: Path = BASE_DIR / "app" / "content"
     static_dir: Path = BASE_DIR / "app" / "static"
 

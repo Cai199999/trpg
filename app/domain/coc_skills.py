@@ -320,7 +320,9 @@ def personal_points(characteristics: dict[str, Any]) -> int:
     return _int(characteristics.get("int"), 0) * 2
 
 
-def skill_budget(characteristics: dict[str, Any], occupation_text: str | None) -> dict[str, Any]:
+def skill_budget(
+    characteristics: dict[str, Any], occupation_text: str | None
+) -> dict[str, Any]:
     """返回职业/兴趣两套预算与职业模板。"""
     occupation = resolve_occupation(occupation_text)
     # Credit Rating 是每个职业都必须处理的特殊技能，始终按职业技能统计。

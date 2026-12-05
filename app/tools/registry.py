@@ -412,14 +412,25 @@ class ToolRegistry:
             if str(option).strip()
         ]
         question_id = secrets.token_hex(4)
+        asked_at = utcnow().isoformat()
         state = dict(ctx.room.state_json or {})
         state["pending_question"] = {
             "id": question_id,
             "question": question,
             "options": options,
             "member_id": ctx.member.id,
+            # 用于计算“展示 → 作答”耗时；只在本局状态里，不进入公开事件。
+            "asked_at": asked_at,
+            "node_id": str(state.get("current_node_id") or ""),
         }
         self.repo.update_state(ctx.session, ctx.room, state)
+        payload = {
+            "question_id": question_id,
+            "question": question,
+            "options": options,
+            "member_id": ctx.member.id,
+            "asked_at": asked_at,
+        }
         visibility = (
             f"player:{ctx.member.profile_id}" if ctx.member.profile_id else "dm"
         )
@@ -431,12 +442,7 @@ class ToolRegistry:
             visibility,
             "ai",
             None,
-            {
-                "question_id": question_id,
-                "question": question,
-                "options": options,
-                "member_id": ctx.member.id,
-            },
+            payload,
             canon=True,
         )
         return {

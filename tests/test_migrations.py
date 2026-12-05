@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0011_character_favorite"
+HEAD = "0013_feedback_unique"
 
 
 def _config(url: str) -> Config:
@@ -45,6 +45,8 @@ def test_empty_database_upgrade_and_downgrade(tmp_path: Path) -> None:
         "user_preference",
         "character_revision",
         "session_archive",
+        "interaction_event",
+        "feedback",
     } <= tables
     assert "alembic_version" in tables
 

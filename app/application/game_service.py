@@ -1,4 +1,5 @@
 import re
+import secrets
 import time
 from dataclasses import asdict
 from difflib import SequenceMatcher
@@ -7,6 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
 from app.config import settings
 from app.application.memory_service import MemoryService
@@ -93,8 +95,10 @@ class GameService:
         retrieval_service: RetrievalService | None = None,
         ruleset_registry: RuleSetRegistry | None = None,
         content_loader: ContentPackLoader | None = None,
+        analytics: AnalyticsService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
+        self.analytics = analytics or AnalyticsService()
         if llm is None:
             from app.infrastructure.llm.factory import get_llm_client
 
@@ -287,11 +291,31 @@ class GameService:
             return self._build_view(session, room, profile_id=profile_id)
 
     def act(
-        self, session_id: int, text: str, profile_id: int | None = None
+        self,
+        session_id: int,
+        text: str,
+        profile_id: int | None = None,
+        *,
+        input_type: str = "free_text",
+        selected_option: str | None = None,
+        selected_index: int | None = None,
+        client_elapsed_ms: int | None = None,
     ) -> SessionView:
         text = text.strip()
         if not text:
             raise GameError("EMPTY_ACTION", "行动不能为空", 422)
+        started_perf = time.perf_counter()
+        turn_id = secrets.token_hex(6)
+        normalized_input = (
+            input_type
+            if input_type
+            in {
+                "free_text",
+                "option",
+                "quick_action",
+            }
+            else "free_text"
+        )
 
         # 1) 短事务：写行动事件并组装规划上下文。
         with db_session() as session:
@@ -355,6 +379,21 @@ class GameService:
                 state["clock_min"] = int(state.get("clock_min", 0)) + 1
                 self.repo.update_state(session, room, state)
                 self._track_progress(session, room, previous_node_id)
+                self.analytics.record_interaction(
+                    session,
+                    room,
+                    profile_id=member.profile_id,
+                    input_type=normalized_input,
+                    action_text=text,
+                    selected_option=selected_option,
+                    selected_index=selected_index,
+                    node_id=previous_node_id,
+                    decision_ms=client_elapsed_ms,
+                    response_ms=(time.perf_counter() - started_perf) * 1000,
+                    node_resolved=False,
+                    repeated=True,
+                    turn_id=turn_id,
+                )
                 self._maybe_offer_hint(session, room)
                 return self._build_view(session, room, profile_id=profile_id)
             ruleset, pack = self._resolve_room_ruleset(session, room)
@@ -530,7 +569,7 @@ class GameService:
                 check_state is not None,
             )
             self.repo.update_state(session, room, state)
-            self.repo.append_event(
+            narrative_event = self.repo.append_event(
                 session,
                 room,
                 "narrative.completed",
@@ -544,6 +583,27 @@ class GameService:
                     "check_detail": check_detail,
                     "flagged": guard.issues,
                 },
+            )
+            # 结构化埋点：与叙事事件同事务写入，保证报表可回溯。
+            self.analytics.record_interaction(
+                session,
+                room,
+                profile_id=member.profile_id,
+                input_type=normalized_input,
+                action_text=text,
+                selected_option=selected_option,
+                selected_index=selected_index,
+                node_id=previous_node_id,
+                decision_ms=client_elapsed_ms,
+                response_ms=(time.perf_counter() - started_perf) * 1000,
+                narration_seq=narrative_event.seq,
+                check_outcome=check_state,
+                node_resolved=bool(
+                    previous_node_id
+                    and state.get("current_node_id") != previous_node_id
+                ),
+                fallback=bool(plan_error or narrate_error),
+                turn_id=turn_id,
             )
             if guard.issues:
                 self.repo.append_event(
@@ -638,11 +698,15 @@ class GameService:
         profile_id: int,
         question_id: str,
         answer: str,
+        *,
+        input_type: str = "free_text",
+        selected_index: int | None = None,
     ) -> SessionView:
         """回答 AI 的次要节点问题；决定只落隐藏事件，不进入公开叙事。"""
         answer = answer.strip()
         if not answer:
             raise GameError("EMPTY_ANSWER", "回答不能为空", 422)
+        started_perf = time.perf_counter()
         with db_session() as session:
             room = self._require_room(session, session_id)
             if room.status != "playing":
@@ -663,6 +727,26 @@ class GameService:
                 or int(pending.get("member_id") or 0) != member.id
             ):
                 raise GameError("QUESTION_NOT_PENDING", "这个问题已失效或不属于你", 409)
+            options = [
+                str(option).strip()
+                for option in (pending.get("options") or [])
+                if str(option).strip()
+            ]
+            # 前端点选会显式带 selected_index；旧调用/手输时按文本精确匹配推断。
+            # 前端会额外展示“建议：xxx”项，序号可能和服务端选项错位，因此要校验。
+            chosen_index = selected_index
+            if (
+                chosen_index is None
+                or chosen_index < 0
+                or chosen_index >= len(options)
+                or options[chosen_index] != answer
+            ):
+                chosen_index = options.index(answer) if answer in options else None
+            resolved_input = (
+                "option"
+                if input_type == "option" or chosen_index is not None
+                else "free_text"
+            )
             state.pop("pending_question", None)
             self.repo.update_state(session, room, state)
             self.repo.append_event(
@@ -691,11 +775,73 @@ class GameService:
                 None,
                 {"text": f"已记录你的选择：{answer}"},
             )
+            # 点选：选项原文进 selected_option；手输：原文进 action_text。
+            self.analytics.record_interaction(
+                session,
+                room,
+                profile_id=profile_id,
+                input_type=resolved_input,
+                action_text=answer if resolved_input == "free_text" else "",
+                options=options,
+                selected_option=answer if resolved_input == "option" else "",
+                selected_index=chosen_index,
+                source_id=question_id,
+                node_id=pending.get("node_id"),
+                decision_ms=_elapsed_ms(pending.get("asked_at")),
+                response_ms=(time.perf_counter() - started_perf) * 1000,
+            )
             return self._build_view(session, room, profile_id=profile_id)
+
+    def submit_feedback(
+        self,
+        session_id: int,
+        profile_id: int,
+        target_type: str,
+        target_id: str,
+        dimension: str,
+        score: int,
+        comment: str = "",
+    ) -> dict:
+        """赛后反馈：房间/节点/检定三个层次，按维度 1–5 分。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if room.status not in {"playing", "ended"}:
+                raise GameError(
+                    "FEEDBACK_UNAVAILABLE", "对局尚未开始或已取消，不能反馈", 409
+                )
+            self._select_member(session, room, profile_id)
+            row = self.analytics.submit_feedback(
+                session,
+                room,
+                profile_id=profile_id,
+                target_type=target_type,
+                target_id=target_id,
+                dimension=dimension,
+                score=score,
+                comment=comment,
+            )
+            session.flush()
+            return {
+                "id": row.id,
+                "room_id": room.id,
+                "target_type": row.target_type,
+                "target_id": row.target_id,
+                "dimension": row.dimension,
+                "score": row.score,
+                "recorded": True,
+            }
+
+    def analytics_summary(self, session_id: int, profile_id: int | None) -> dict:
+        """房主视角的量化概览；不含任何玩家原文或暗线内容。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            return self.analytics.summarize(session, room)
 
     def reply_secret_thread(
         self, session_id: int, profile_id: int, thread_id: str, answer: str
     ) -> SessionView:
+        started_perf = time.perf_counter()
         with db_session() as session:
             room = self._require_room(session, session_id)
             member = session.scalar(
@@ -706,6 +852,19 @@ class GameService:
             )
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            thread = session.scalar(
+                select(SecretThread).where(
+                    SecretThread.room_id == room.id,
+                    SecretThread.public_id == thread_id,
+                )
+            )
+            options = list(thread.options_json or []) if thread else []
+            selected_index = options.index(answer) if answer in options else None
+            shown_at = (
+                (thread.updated_at or thread.created_at).isoformat()
+                if thread and (thread.updated_at or thread.created_at)
+                else None
+            )
             if settings.llm_provider != "mock" and settings.deepseek_api_key:
                 # 真实模型：后台线程处理，玩家私聊不必阻塞公开频道。
                 self.tools.secret_threads.enqueue_reply(thread_id, answer, session)
@@ -713,6 +872,18 @@ class GameService:
                 self.tools.secret_threads.reply(
                     session, room, member, thread_id, answer
                 )
+            # 隐私边界：暗线只记元数据与序号，不落选项原文和回答原文。
+            self.analytics.record_interaction(
+                session,
+                room,
+                profile_id=profile_id,
+                input_type="secret_reply",
+                selected_index=selected_index,
+                source_id=thread_id,
+                node_id=str((room.state_json or {}).get("current_node_id") or ""),
+                decision_ms=_elapsed_ms(shown_at),
+                response_ms=(time.perf_counter() - started_perf) * 1000,
+            )
             return self._build_view(session, room, profile_id=profile_id)
 
     def story_chat(
@@ -845,6 +1016,7 @@ class GameService:
             }
 
     def gm_assist(self, session_id: int, profile_id: int, messages: list[dict]) -> dict:
+        started_perf = time.perf_counter()
         with db_session() as session:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
@@ -907,6 +1079,15 @@ class GameService:
                 None,
                 {"reply": reply, "from": "story_assist"},
             )
+            # GM 提问内容不落埋点，只记录“用了几次辅助”。
+            self.analytics.record_interaction(
+                session,
+                room,
+                profile_id=profile_id,
+                input_type="gm_assist",
+                node_id=str(state.get("current_node_id") or ""),
+                response_ms=(time.perf_counter() - started_perf) * 1000,
+            )
             return {"reply": reply}
 
     def gm_assist_send(
@@ -915,6 +1096,7 @@ class GameService:
         text = text.strip()
         if not text:
             raise GameError("EMPTY_CHAT", "消息不能为空", 422)
+        started_perf = time.perf_counter()
         with db_session() as session:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
@@ -933,6 +1115,15 @@ class GameService:
                     "text": text,
                     "author_name": profile.display_name if profile else "GM",
                 },
+            )
+            # GM 旁白正文不重复写入埋点；它已经在公开事件里。
+            self.analytics.record_interaction(
+                session,
+                room,
+                profile_id=profile_id,
+                input_type="gm_narration",
+                node_id=str((room.state_json or {}).get("current_node_id") or ""),
+                response_ms=(time.perf_counter() - started_perf) * 1000,
             )
             return self._build_view(session, room, profile_id=profile_id)
 

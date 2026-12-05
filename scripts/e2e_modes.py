@@ -35,9 +35,7 @@ sys.path.insert(0, str(ROOT))
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="两种主持模式完整 E2E")
     parser.add_argument("--mock", action="store_true", help="使用 Mock LLM")
-    parser.add_argument(
-        "--provider", default=None, help="覆盖 LLM_PROVIDER，例如 mock"
-    )
+    parser.add_argument("--provider", default=None, help="覆盖 LLM_PROVIDER，例如 mock")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument(
         "--mode",
@@ -106,8 +104,7 @@ SCENARIOS = {
 def _ok(response, action: str) -> dict[str, Any]:
     if response.status_code >= 400:
         raise AssertionError(
-            f"{action} 失败：{response.status_code} "
-            f"{response.text[:500]}"
+            f"{action} 失败：{response.status_code} " f"{response.text[:500]}"
         )
     return response.json()
 
@@ -176,9 +173,11 @@ class ModeE2E:
             "ruleset_id": self.scenario["ruleset_id"],
             "content_pack_id": self.scenario["content_pack_id"],
             "module_id": self.scenario["module_id"],
-            "character": None
-            if dm_mode
-            else {"source": "pregen", "id": self.scenario["pregen_id"]},
+            "character": (
+                None
+                if dm_mode
+                else {"source": "pregen", "id": self.scenario["pregen_id"]}
+            ),
             "dm_mode": dm_mode,
             "visibility": "public",
             "difficulty": "standard",
@@ -229,6 +228,8 @@ class ModeE2E:
                     "profile_id": profile_id,
                     "question_id": question["id"],
                     "answer": answer,
+                    "input_type": "option",
+                    "selected_index": 0,
                 },
             )
             self.action_latencies.append(
@@ -239,7 +240,9 @@ class ModeE2E:
         thread = view.get("secret_thread")
         if thread:
             options = list(thread.get("options") or [])
-            suggested = thread.get("suggested") or (options[0] if options else "保持沉默")
+            suggested = thread.get("suggested") or (
+                options[0] if options else "保持沉默"
+            )
             self.secret_choices.append(
                 {
                     "thread_id": thread.get("id"),
@@ -268,9 +271,7 @@ class ModeE2E:
         *,
         max_actions: int = 9,
     ) -> dict[str, Any]:
-        view = self.get(
-            f"/api/v1/rooms/{room_id}", account, profile_id=profile_id
-        )
+        view = self.get(f"/api/v1/rooms/{room_id}", account, profile_id=profile_id)
         view = self.settle_pending(view, account, profile_id)
         actions = list(self.scenario["actions"]) + [
             "我继续推进当前目标",
@@ -284,7 +285,7 @@ class ModeE2E:
             view = self.post(
                 f"/api/v1/rooms/{room_id}/actions",
                 account,
-                {"text": action},
+                {"text": action, "input_type": "free_text"},
                 profile_id=profile_id,
             )
             self.action_latencies.append(
@@ -294,10 +295,66 @@ class ModeE2E:
             self.notes.append(f"turn_{index + 1}: {action}")
         return view
 
+    # ---------- 赛后反馈与量化 ----------
+    FEEDBACK_SCORES = {
+        "overall": 5,
+        "coherence": 4,
+        "pacing": 4,
+        "npc_consistency": 5,
+        "agency": 4,
+        "fairness": 5,
+        "atmosphere": 5,
+        "replay": 4,
+    }
+
+    def submit_feedback(
+        self, room_id: int, account: dict[str, Any], profile_id: int
+    ) -> list[dict[str, Any]]:
+        """确定性赛后反馈，验证反馈接口与量化报表链路。"""
+        results = []
+        for dimension, score in self.FEEDBACK_SCORES.items():
+            results.append(
+                self.post(
+                    f"/api/v1/rooms/{room_id}/feedback",
+                    account,
+                    {
+                        "profile_id": profile_id,
+                        "target_type": "room",
+                        "target_id": str(room_id),
+                        "dimension": dimension,
+                        "score": score,
+                        "comment": (
+                            "E2E 自动反馈：整体节奏清晰。"
+                            if dimension == "overall"
+                            else ""
+                        ),
+                    },
+                )
+            )
+        return results
+
+    def analytics(
+        self, room_id: int, account: dict[str, Any], profile_id: int
+    ) -> dict[str, Any]:
+        """房主视角量化概览；失败时返回空字典并记入 notes。"""
+        try:
+            return self.get(
+                f"/api/v1/rooms/{room_id}/analytics",
+                account,
+                profile_id=profile_id,
+            )
+        except Exception as exc:  # 评测不因分析接口失败而中断
+            self.notes.append(f"analytics_failed: {exc}")
+            return {}
+
     def collect(self, room_id: int, player_profile_id: int) -> dict[str, Any]:
         from sqlalchemy import select
 
-        from app.infrastructure.db.models import RoomCharacter
+        from app.infrastructure.db.models import (
+            Feedback,
+            InteractionEvent,
+            RoomCharacter,
+        )
         from app.infrastructure.db.repository import GameRepository
         from app.infrastructure.db.session import db_session
 
@@ -318,17 +375,56 @@ class ModeE2E:
                 if str((item.state_json or {}).get("secret_line") or "").strip()
             ]
             approval_statuses = [item.approval_status for item in characters]
+            interactions = [
+                {
+                    "turn_id": item.turn_id,
+                    "mode": item.mode,
+                    "node_id": item.node_id,
+                    "input_type": item.input_type,
+                    "action_text": item.action_text,
+                    "options": list(item.options_json or []),
+                    "selected_option": item.selected_option,
+                    "selected_index": item.selected_index,
+                    "source_id": item.source_id,
+                    "decision_ms": item.decision_ms,
+                    "response_ms": item.response_ms,
+                    "narration_seq": item.narration_seq,
+                    "check_outcome": item.check_outcome,
+                    "node_resolved": bool(item.node_resolved),
+                    "fallback": bool(item.fallback),
+                    "repeated": bool(item.repeated),
+                }
+                for item in session.scalars(
+                    select(InteractionEvent)
+                    .where(InteractionEvent.room_id == room_id)
+                    .order_by(InteractionEvent.id)
+                ).all()
+            ]
+            feedback = [
+                {
+                    "target_type": item.target_type,
+                    "target_id": item.target_id,
+                    "dimension": item.dimension,
+                    "score": item.score,
+                    "comment": item.comment,
+                }
+                for item in session.scalars(
+                    select(Feedback)
+                    .where(Feedback.room_id == room_id)
+                    .order_by(Feedback.id)
+                ).all()
+            ]
         return {
             "events": events,
             "visible": visible,
             "run_sheet": run_sheet,
             "character_secrets": character_secrets,
             "approval_statuses": approval_statuses,
+            "interactions": interactions,
+            "feedback": feedback,
         }
 
-    def leak_checks(
-        self, data: dict[str, Any], *, ended: bool
-    ) -> dict[str, Any]:
+    def leak_checks(self, data: dict[str, Any], *, ended: bool) -> dict[str, Any]:
         visible = data["visible"]
         text = "\n".join(
             json.dumps(event.get("payload") or {}, ensure_ascii=False)
@@ -357,20 +453,26 @@ class ModeE2E:
             ],
             "node_id_leaks": [item for item in node_ids if item in text],
             "ending_leaks": [] if ended else [item for item in endings if item in text],
-            "dm_visible": [
-                event for event in visible if event.get("channel") == "dm"
-            ],
+            "dm_visible": [event for event in visible if event.get("channel") == "dm"],
             "gm_assist_visible": [
                 event for event in visible if event.get("type") == "gm.assist"
             ],
         }
 
     def metrics(
-        self, view: dict[str, Any], data: dict[str, Any], llm, elapsed_ms: float
+        self,
+        view: dict[str, Any],
+        data: dict[str, Any],
+        llm,
+        elapsed_ms: float,
+        analytics: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         events = data["events"]
         counts = Counter(event["type"] for event in events)
         latencies = list(self.action_latencies)
+        interactions = data.get("interactions") or []
+        feedback = data.get("feedback") or []
+        input_counts = Counter(item["input_type"] for item in interactions)
         return {
             "completed": bool(view.get("ended") and view.get("ending")),
             "status": view.get("status"),
@@ -378,13 +480,9 @@ class ModeE2E:
             "turns": len(latencies),
             "elapsed_ms": round(elapsed_ms, 1),
             "action_latency_ms": latencies,
-            "action_p50_ms": round(statistics.median(latencies), 1)
-            if latencies
-            else 0,
+            "action_p50_ms": round(statistics.median(latencies), 1) if latencies else 0,
             "action_p95_ms": (
-                round(
-                    statistics.quantiles(latencies, n=20)[-1], 1
-                )
+                round(statistics.quantiles(latencies, n=20)[-1], 1)
                 if len(latencies) >= 2
                 else (latencies[0] if latencies else 0)
             ),
@@ -400,6 +498,10 @@ class ModeE2E:
             "question_choices": self.question_choices,
             "secret_choices": self.secret_choices,
             "approval_statuses": data["approval_statuses"],
+            "input_counts": dict(sorted(input_counts.items())),
+            "interactions": interactions,
+            "feedback": feedback,
+            "analytics": analytics or {},
             "notes": self.notes,
         }
 
@@ -418,6 +520,8 @@ def run_ai_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str, 
     room_id = 0
     account: dict[str, Any] = {}
     player_profile_id = 0
+    analytics: dict[str, Any] = {}
+    checks: dict[str, Any] = {}
     try:
         account = e2e.register(f"e2e-ai-{repeat}@example.com", "AI GM E2E")
         profile = e2e.profile(account, "custom")
@@ -443,16 +547,32 @@ def run_ai_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str, 
             )["items"]
             saved = next(item for item in listed if item["id"] == retained["id"])
             assert saved["last_adventure"]["room_id"] == room_id
+            e2e.submit_feedback(room_id, account, profile["id"])
+            analytics = e2e.analytics(room_id, account, profile["id"])
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
-    data = e2e.collect(room_id, player_profile_id) if room_id else {
-        "events": [],
-        "visible": [],
-        "run_sheet": {},
-        "character_secrets": [],
-        "approval_statuses": [],
-    }
-    metrics = e2e.metrics(view, data, llm, (time.perf_counter() - started) * 1000)
+    data = (
+        e2e.collect(room_id, player_profile_id)
+        if room_id
+        else {
+            "events": [],
+            "visible": [],
+            "run_sheet": {},
+            "character_secrets": [],
+            "approval_statuses": [],
+            "interactions": [],
+            "feedback": [],
+        }
+    )
+    checks["analytics_api_ok"] = analytics.get("interaction_count", 0) == len(
+        data.get("interactions", [])
+    )
+    checks["feedback_recorded"] = analytics.get("feedback", {}).get("count", 0) == len(
+        data.get("feedback", [])
+    )
+    metrics = e2e.metrics(
+        view, data, llm, (time.perf_counter() - started) * 1000, analytics
+    )
     metrics.update(
         {
             "mode": "ai_gm",
@@ -460,6 +580,7 @@ def run_ai_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str, 
             "repeat": repeat,
             "room_id": room_id,
             "error": error,
+            "checks": checks,
             "leaks": e2e.leak_checks(data, ended=bool(view.get("ended"))),
         }
     )
@@ -480,6 +601,7 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
     view: dict[str, Any] = {}
     room_id = 0
     pr_profile_id = 0
+    analytics: dict[str, Any] = {}
     try:
         gm = e2e.register(f"e2e-gm-{repeat}@example.com", "真人 GM E2E")
         pr = e2e.register(f"e2e-pr-{repeat}@example.com", "PR E2E")
@@ -515,9 +637,7 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
             gm,
             {"profile_id": gm_profile["id"], "brief": prep["brief"]},
         )
-        lobby = e2e.get(
-            "/api/v1/me/lobby", gm, profile_id=gm_profile["id"]
-        )
+        lobby = e2e.get("/api/v1/me/lobby", gm, profile_id=gm_profile["id"])
         pub_room = next(
             item for item in lobby["lobby"]["rooms"] if item["id"] == room_id
         )
@@ -529,9 +649,9 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
             f"/api/v1/rooms/{room_id}/join", pr, {"profile_id": pr_profile["id"]}
         )
         member_id = joined["current_member_id"]
-        checks["joined_without_pregen"] = (
-            (joined.get("character") or {}).get("name") == "未选择角色"
-        )
+        checks["joined_without_pregen"] = (joined.get("character") or {}).get(
+            "name"
+        ) == "未选择角色"
 
         pending = _ok(
             client.put(
@@ -553,8 +673,8 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
             gm,
             profile_id=gm_profile["id"],
         )
-        checks["pending_card_visible"] = (
-            card["approval_status"] == "pending" and bool(card["sheet"].get("name"))
+        checks["pending_card_visible"] = card["approval_status"] == "pending" and bool(
+            card["sheet"].get("name")
         )
         blocked = client.post(
             f"/api/v1/rooms/{room_id}/ready",
@@ -614,9 +734,7 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
             gm,
             {"profile_id": gm_profile["id"], "text": gm_text},
         )
-        pr_view = e2e.get(
-            f"/api/v1/rooms/{room_id}", pr, profile_id=pr_profile["id"]
-        )
+        pr_view = e2e.get(f"/api/v1/rooms/{room_id}", pr, profile_id=pr_profile["id"])
         checks["gm_narration_visible_to_pr"] = any(
             gm_text in message["text"] for message in pr_view["messages"]
         )
@@ -628,11 +746,16 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
                 pr,
                 {"profile_id": pr_profile["id"]},
             )
-            listed = e2e.get(
-                "/api/v1/me/characters", pr, profile_id=pr_profile["id"]
-            )["items"]
+            listed = e2e.get("/api/v1/me/characters", pr, profile_id=pr_profile["id"])[
+                "items"
+            ]
             saved = next(item for item in listed if item["id"] == retained["id"])
             checks["retain_ok"] = saved["last_adventure"]["room_id"] == room_id
+            e2e.submit_feedback(room_id, pr, pr_profile["id"])
+            analytics = e2e.analytics(room_id, gm, gm_profile["id"])
+            checks["feedback_recorded"] = analytics.get("feedback", {}).get(
+                "count", 0
+            ) >= len(ModeE2E.FEEDBACK_SCORES)
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
     data = (
@@ -644,9 +767,19 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
             "run_sheet": {},
             "character_secrets": [],
             "approval_statuses": [],
+            "interactions": [],
+            "feedback": [],
         }
     )
-    metrics = e2e.metrics(view, data, llm, (time.perf_counter() - started) * 1000)
+    checks["analytics_api_ok"] = analytics.get("interaction_count", 0) == len(
+        data.get("interactions", [])
+    )
+    checks["feedback_count_ok"] = analytics.get("feedback", {}).get("count", 0) == len(
+        data.get("feedback", [])
+    )
+    metrics = e2e.metrics(
+        view, data, llm, (time.perf_counter() - started) * 1000, analytics
+    )
     metrics.update(
         {
             "mode": "host_gm",
@@ -661,34 +794,116 @@ def run_host_gm(client, scenario_key: str, repeat: int, llm_factory) -> dict[str
     return metrics
 
 
+def _percentile(values: list[int], fraction: float) -> int:
+    if not values:
+        return 0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * fraction))))
+    return int(ordered[index])
+
+
+def _rate(part: int, total: int) -> float:
+    return round(part / total, 3) if total else 0.0
+
+
+def behavior_metrics(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """从 interaction_event 与 feedback 聚合行为/体验指标。"""
+    interactions = [item for run in runs for item in (run.get("interactions") or [])]
+    player_inputs = [
+        item
+        for item in interactions
+        if item["input_type"] in {"free_text", "option", "quick_action"}
+    ]
+    # 题目手输答案也走 free_text，但带 source_id；不能算成自由行动。
+    actions = [
+        item
+        for item in interactions
+        if item["input_type"] in {"free_text", "quick_action"}
+        and not item.get("source_id")
+    ]
+    questions = [
+        item
+        for item in interactions
+        if item.get("source_id") and item["input_type"] in {"option", "free_text"}
+    ]
+    option_count = sum(1 for item in questions if item["input_type"] == "option")
+    decisions = [
+        item["decision_ms"] for item in questions if item.get("decision_ms") is not None
+    ]
+    checks = Counter(
+        item["check_outcome"] for item in interactions if item.get("check_outcome")
+    )
+    feedback = [item for run in runs for item in (run.get("feedback") or [])]
+    dimensions: dict[str, list[int]] = {}
+    for item in feedback:
+        dimensions.setdefault(item["dimension"], []).append(item["score"])
+    all_scores = [item["score"] for item in feedback]
+    return {
+        "player_inputs": len(player_inputs),
+        "option_count": option_count,
+        "free_input_count": sum(
+            1 for item in player_inputs if item["input_type"] == "free_text"
+        ),
+        "option_rate": _rate(option_count, len(player_inputs)),
+        "free_input_rate": _rate(
+            sum(1 for item in player_inputs if item["input_type"] == "free_text"),
+            len(player_inputs),
+        ),
+        "avg_decision_ms": (
+            round(sum(decisions) / len(decisions), 1) if decisions else 0
+        ),
+        "p50_decision_ms": _percentile(decisions, 0.5),
+        "node_resolution_rate": _rate(
+            sum(1 for item in actions if item["node_resolved"]), len(actions)
+        ),
+        "repeated_rate": _rate(
+            sum(1 for item in actions if item["repeated"]), len(actions)
+        ),
+        "fallback_interaction_rate": _rate(
+            sum(1 for item in actions if item["fallback"]), len(actions)
+        ),
+        "check_outcomes": dict(sorted(checks.items())),
+        "feedback_count": len(feedback),
+        "feedback_avg": (
+            round(sum(all_scores) / len(all_scores), 2) if all_scores else 0
+        ),
+        "feedback_by_dimension": {
+            dimension: {
+                "count": len(scores),
+                "avg": round(sum(scores) / len(scores), 2),
+            }
+            for dimension, scores in sorted(dimensions.items())
+        },
+        "gm_assist_queries": sum(
+            1 for item in interactions if item["input_type"] == "gm_assist"
+        ),
+        "gm_narrations": sum(
+            1 for item in interactions if item["input_type"] == "gm_narration"
+        ),
+        "secret_replies": sum(
+            1 for item in interactions if item["input_type"] == "secret_reply"
+        ),
+    }
+
+
 def aggregate(runs: list[dict[str, Any]]) -> dict[str, Any]:
     total = len(runs) or 1
-    latencies = [
-        value for run in runs for value in run.get("action_latency_ms", [])
-    ]
-    return {
+    latencies = [value for run in runs for value in run.get("action_latency_ms", [])]
+    metrics = {
         "runs": len(runs),
         "completed": sum(1 for run in runs if run["completed"]),
-        "completion_rate": round(
-            sum(1 for run in runs if run["completed"]) / total, 3
-        ),
+        "completion_rate": round(sum(1 for run in runs if run["completed"]) / total, 3),
         "errors": sum(1 for run in runs if run["error"]),
-        "avg_action_ms": round(sum(latencies) / len(latencies), 1)
-        if latencies
-        else 0,
-        "p95_action_ms": round(
-            statistics.quantiles(latencies, n=20)[-1], 1
-        )
-        if len(latencies) >= 2
-        else (latencies[0] if latencies else 0),
+        "avg_action_ms": round(sum(latencies) / len(latencies), 1) if latencies else 0,
+        "p95_action_ms": (
+            round(statistics.quantiles(latencies, n=20)[-1], 1)
+            if len(latencies) >= 2
+            else (latencies[0] if latencies else 0)
+        ),
         "total_tokens": sum(run["llm"]["total_tokens"] for run in runs),
         "llm_errors": sum(run["llm"]["errors"] for run in runs),
-        "fallbacks": sum(
-            run["event_counts"].get("llm.fallback", 0) for run in runs
-        ),
-        "flagged": sum(
-            run["event_counts"].get("narration.flagged", 0) for run in runs
-        ),
+        "fallbacks": sum(run["event_counts"].get("llm.fallback", 0) for run in runs),
+        "flagged": sum(run["event_counts"].get("narration.flagged", 0) for run in runs),
         "leaks": sum(
             len(run["leaks"]["npc_secret_leaks"])
             + len(run["leaks"]["character_secret_leaks"])
@@ -699,6 +914,8 @@ def aggregate(runs: list[dict[str, Any]]) -> dict[str, Any]:
             for run in runs
         ),
     }
+    metrics.update(behavior_metrics(runs))
+    return metrics
 
 
 def report_markdown(report: dict[str, Any]) -> str:
@@ -721,6 +938,26 @@ def report_markdown(report: dict[str, Any]) -> str:
             f"{agg['p95_action_ms']} ms | {agg['total_tokens']} | "
             f"{agg['llm_errors']} | {agg['fallbacks']} | {agg['leaks']} |"
         )
+    lines.extend(
+        [
+            "",
+            "## 行为与体验指标",
+            "",
+            "| 模式 | 玩家输入 | 选项占比 | 自由输入占比 | 选项决策 P50 | 节点推进率 | 重复率 | 检定分布 | 反馈均分 | AI辅助/GM旁白/暗线 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    for mode, agg in report["aggregates"].items():
+        checks = ", ".join(
+            f"{state}:{count}" for state, count in agg["check_outcomes"].items()
+        )
+        lines.append(
+            f"| {mode} | {agg['player_inputs']} | {agg['option_rate']:.0%} | "
+            f"{agg['free_input_rate']:.0%} | {agg['p50_decision_ms']} ms | "
+            f"{agg['node_resolution_rate']:.0%} | {agg['repeated_rate']:.0%} | "
+            f"{checks or '-'} | {agg['feedback_avg'] or '-'} | "
+            f"{agg['gm_assist_queries']}/{agg['gm_narrations']}/{agg['secret_replies']} |"
+        )
     lines.extend(["", "## 明细", ""])
     lines.append(
         "| 模式 | 局 | 完成 | 回合 | 结局 | Tokens | 问题选择 | 暗线选择 | 错误 |"
@@ -737,6 +974,34 @@ def report_markdown(report: dict[str, Any]) -> str:
             f"{len(run['question_choices'])} | {len(run['secret_choices'])} | "
             f"{run['error'] or ''} |"
         )
+
+    lines.extend(["", "## 选项与决策耗时", ""])
+    lines.append("| 模式 | 局 | 问题 | 选项数 | 选中 | 序号 | 决策耗时 |")
+    lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+    for run in report["runs"]:
+        decisions = {
+            item["source_id"]: item.get("decision_ms")
+            for item in (run.get("interactions") or [])
+            if item.get("source_id")
+        }
+        for choice in run["question_choices"]:
+            question = str(choice.get("question") or "")[:40]
+            options = choice.get("options") or []
+            decision = decisions.get(str(choice.get("question_id")))
+            lines.append(
+                f"| {run['mode']} | {run['repeat']} | {question} | "
+                f"{len(options)} | {choice.get('selected') or '-'} | "
+                f"0 | {decision if decision is not None else '-'} ms |"
+            )
+
+    lines.extend(["", "## 赛后反馈", ""])
+    lines.append("| 模式 | 维度 | 次数 | 均分 |")
+    lines.append("| --- | --- | --- | --- |")
+    for mode, agg in report["aggregates"].items():
+        for dimension, values in agg["feedback_by_dimension"].items():
+            lines.append(
+                f"| {mode} | {dimension} | {values['count']} | {values['avg']} |"
+            )
     return "\n".join(lines) + "\n"
 
 
@@ -799,7 +1064,13 @@ def main() -> int:
     )
     md_path.write_text(report_markdown(report), encoding="utf-8")
     print(f"\n报告：{md_path}\n原始数据：{json_path}")
-    return 0 if all(run["completed"] for run in runs) else 1
+    passed = all(
+        run["completed"]
+        and not run["error"]
+        and all(bool(value) for value in (run.get("checks") or {}).values())
+        for run in runs
+    )
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

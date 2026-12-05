@@ -18,6 +18,11 @@ class ActionRequest(BaseModel):
     text: str = Field(
         min_length=1, max_length=2000, description="玩家行动、聊天或向 NPC 提问"
     )
+    # 埋点元数据：自由输入 / 选项 / 快捷动作；旧客户端不传时按自由输入处理。
+    input_type: Literal["free_text", "option", "quick_action"] = "free_text"
+    selected_option: str | None = Field(default=None, max_length=255)
+    selected_index: int | None = Field(default=None, ge=0, le=50)
+    client_elapsed_ms: int | None = Field(default=None, ge=0, le=3_600_000)
 
 
 class ProfileUpdate(BaseModel):
@@ -114,6 +119,27 @@ class AnswerQuestionRequest(BaseModel):
     profile_id: int = Field(gt=0)
     question_id: str = Field(min_length=1, max_length=32)
     answer: str = Field(min_length=1, max_length=500)
+    # 点选选项时传 option + 序号；手输时保持 free_text。
+    input_type: Literal["free_text", "option"] = "free_text"
+    selected_index: int | None = Field(default=None, ge=0, le=50)
+
+
+class FeedbackRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    target_type: Literal["room", "node", "check"] = "room"
+    target_id: str = Field(default="", max_length=64)
+    dimension: Literal[
+        "overall",
+        "coherence",
+        "pacing",
+        "npc_consistency",
+        "agency",
+        "fairness",
+        "atmosphere",
+        "replay",
+    ] = "overall"
+    score: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=2000)
 
 
 class ReadyRequest(BaseModel):
