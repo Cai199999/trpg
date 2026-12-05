@@ -1,5 +1,7 @@
 import json
+import random
 import re
+import time
 from typing import Any
 
 import httpx
@@ -241,6 +243,33 @@ def _extract_json(text: str) -> dict[str, Any]:
     return json.loads(cleaned)
 
 
+_RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504}
+
+
+def _is_retryable_transport_error(exc: Exception) -> bool:
+    """只重试“可能自己恢复”的网络错误；402/401 等直接交给上层降级。"""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in _RETRYABLE_STATUS
+    return isinstance(
+        exc,
+        (
+            httpx.TimeoutException,
+            httpx.ConnectError,
+            httpx.ReadError,
+            httpx.WriteError,
+            httpx.RemoteProtocolError,
+        ),
+    )
+
+
+def _retry_delay(attempt: int) -> float:
+    """指数退避 + 抖动，避免多个房间同时重试把上游打满。"""
+    base = max(0.0, float(settings.llm_retry_base_seconds))
+    cap = max(base, float(settings.llm_retry_max_seconds))
+    delay = min(cap, base * (2**attempt))
+    return delay * (0.75 + random.random() * 0.5)
+
+
 class OpenAICompatibleClient:
     def __init__(self) -> None:
         self.base_url = settings.deepseek_base_url.rstrip("/")
@@ -264,16 +293,30 @@ class OpenAICompatibleClient:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
-            response = client.post(
-                f"{self.base_url}/chat/completions", json=payload, headers=headers
-            )
-            response.raise_for_status()
-            data = response.json()
-        return (
-            data["choices"][0]["message"]["content"],
-            data.get("usage"),
-        )
+        attempt = 0
+        while True:
+            try:
+                with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
+                    response = client.post(
+                        f"{self.base_url}/chat/completions",
+                        json=payload,
+                        headers=headers,
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                return (
+                    data["choices"][0]["message"]["content"],
+                    data.get("usage"),
+                )
+            except Exception as exc:
+                # 402 额度不足、401 鉴权失败、JSON 解析失败等都不重试：
+                # 重试只会放大成本，或把确定性失败拖成 30s×N 的长等待。
+                if attempt >= max(
+                    0, int(settings.llm_max_retries)
+                ) or not _is_retryable_transport_error(exc):
+                    raise
+                time.sleep(_retry_delay(attempt))
+                attempt += 1
 
     def _merge_usage(self, first: dict | None, second: dict | None) -> dict | None:
         if not first:

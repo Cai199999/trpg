@@ -299,16 +299,21 @@ class GameService:
                     fallback = f"{story_brief['synopsis']}\n\n{fallback}"
 
         result, llm_error = self._safe_respond(start_context, fallback)
+        start_error_kind = (result.meta or {}).get("error_kind") if llm_error else None
 
         with db_session() as session:
             room = self._require_room(session, session_id)
+            # LLM 不可用时不要用错误文案当开场白：改用模组自带的固定开场，
+            # 另发一条系统消息说明降级原因。
+            opening_text = fallback if llm_error else (result.narration or fallback)
             guard = self.narration_guard.inspect(
-                result.narration or fallback,
+                opening_text,
                 room.run_sheet_json,
                 private_terms=[
                     str(active_sheet(actor_character).get("secret_line") or "")
                 ],
             )
+            opening_text = guard.text.strip() or fallback
             start_event = self.repo.append_event(
                 session,
                 room,
@@ -318,10 +323,26 @@ class GameService:
                 "ai",
                 None,
                 {
-                    "text": guard.text.strip() or fallback,
+                    "text": opening_text,
                     "flagged": guard.issues,
                 },
             )
+            if llm_error:
+                self.repo.append_event(
+                    session,
+                    room,
+                    "system.message",
+                    "system",
+                    "table",
+                    "system",
+                    None,
+                    {
+                        "text": self._llm_error_text(
+                            start_error_kind or "unavailable", used_preset=True
+                        ),
+                        "error_kind": start_error_kind,
+                    },
+                )
             start_usage = self._usage_summary(result)
             start_prompt_sections = self._prompt_sections(result, start_context)
             self.analytics.record_interaction(
@@ -355,7 +376,9 @@ class GameService:
                 ),
                 extra={
                     "llm_error": llm_error,
+                    "fallback": bool(llm_error),
                     "guard_issues": guard.issues,
+                    "usage": start_usage,
                     "prompt_sections": {"start": start_prompt_sections},
                 },
             )
@@ -737,53 +760,80 @@ class GameService:
                     resolution_source = "auto"
             # 节点是否有推进决定“卡关计时”是否归零。
             self._track_progress(session, room, previous_node_id)
-            guard = self.narration_guard.inspect(
-                narration.narration.strip() or "……",
-                room.run_sheet_json,
-                private_terms=[
-                    str(active_sheet(actor_character).get("secret_line") or "")
-                ],
-            )
-            narration_text, trailing_hint = self._split_trailing_hint(
-                guard.text.strip() or "……"
+            narrate_failed = bool(narrate_error)
+            narrate_error_kind = (
+                (narration.meta or {}).get("error_kind") if narrate_failed else None
             )
             state = dict(room.state_json or {})
-            state["clock_min"] = int(state.get("clock_min", 0)) + 1
-            if (
-                trailing_hint
-                and previous_node_id
-                and state.get("current_node_id") == previous_node_id
-            ):
-                state["pending_hint"] = {
-                    "text": trailing_hint,
-                    "node_id": previous_node_id,
-                }
+            if narrate_failed:
+                # 叙事失败不伪造 GM 台词、不推进软时钟、不记入重复行动缓存。
+                # 玩家看到一条系统消息，可以直接重新描述同一行动。
+                guard_issues: list[str] = []
+                narration_text = ""
+                narrative_event = self.repo.append_event(
+                    session,
+                    room,
+                    "system.message",
+                    "system",
+                    "table",
+                    "system",
+                    None,
+                    {
+                        "text": self._llm_error_text(
+                            narrate_error_kind or "unavailable"
+                        ),
+                        "error_kind": narrate_error_kind,
+                        "turn_id": turn_id,
+                    },
+                )
             else:
-                state.pop("pending_hint", None)
-            self._remember_attempt(
-                state,
-                previous_node_id,
-                text,
-                narration_text,
-                check_state is not None,
-            )
-            self.repo.update_state(session, room, state)
-            narrative_event = self.repo.append_event(
-                session,
-                room,
-                "narrative.completed",
-                "table",
-                "table",
-                "ai",
-                None,
-                {
-                    "text": narration_text,
-                    "check_state": check_state,
-                    "check_detail": check_detail,
-                    "flagged": guard.issues,
-                    "turn_id": turn_id,
-                },
-            )
+                guard = self.narration_guard.inspect(
+                    narration.narration.strip() or "……",
+                    room.run_sheet_json,
+                    private_terms=[
+                        str(active_sheet(actor_character).get("secret_line") or "")
+                    ],
+                )
+                guard_issues = guard.issues
+                narration_text, trailing_hint = self._split_trailing_hint(
+                    guard.text.strip() or "……"
+                )
+                state["clock_min"] = int(state.get("clock_min", 0)) + 1
+                if (
+                    trailing_hint
+                    and previous_node_id
+                    and state.get("current_node_id") == previous_node_id
+                ):
+                    state["pending_hint"] = {
+                        "text": trailing_hint,
+                        "node_id": previous_node_id,
+                    }
+                else:
+                    state.pop("pending_hint", None)
+                self._remember_attempt(
+                    state,
+                    previous_node_id,
+                    text,
+                    narration_text,
+                    check_state is not None,
+                )
+                self.repo.update_state(session, room, state)
+                narrative_event = self.repo.append_event(
+                    session,
+                    room,
+                    "narrative.completed",
+                    "table",
+                    "table",
+                    "ai",
+                    None,
+                    {
+                        "text": narration_text,
+                        "check_state": check_state,
+                        "check_detail": check_detail,
+                        "flagged": guard_issues,
+                        "turn_id": turn_id,
+                    },
+                )
             # 结构化埋点：与叙事事件同事务写入，保证报表可回溯。
             self.analytics.record_interaction(
                 session,
@@ -840,7 +890,9 @@ class GameService:
                 tool_results=tool_results,
             )
             # 提示与快照同事务：先发提示，快照才能记下本次引导策略与次数。
-            self._maybe_offer_hint(session, room)
+            # 叙事降级的回合没有真实剧情输入，不再追加卡关提示。
+            if not narrate_failed:
+                self._maybe_offer_hint(session, room)
             guide_fields = self._guide_fields(
                 room.state_json, state.get("current_node_id")
             )
@@ -915,7 +967,7 @@ class GameService:
                     "check_detail": check_detail,
                     "fallback": bool(plan_error or narrate_error),
                     "usage": usage,
-                    "guard_issues": guard.issues,
+                    "guard_issues": guard_issues,
                     "guide": guide_fields["extra"],
                     "replan": replan_info,
                     "prompt_sections": {
@@ -924,7 +976,7 @@ class GameService:
                     },
                 },
             )
-            if guard.issues:
+            if guard_issues:
                 self.repo.append_event(
                     session,
                     room,
@@ -933,7 +985,7 @@ class GameService:
                     "dm",
                     "system",
                     None,
-                    {"phase": "action", "issues": guard.issues},
+                    {"phase": "action", "issues": guard_issues},
                 )
             if plan_error or narrate_error:
                 self.repo.append_event(
@@ -1770,14 +1822,19 @@ class GameService:
         return "unavailable"
 
     @staticmethod
-    def _llm_error_text(kind: str) -> str:
-        return {
-            "quota": "模型额度不足，本回合没有生成叙事。请充值或切换到 Mock 模式后重试。",
-            "auth": "模型鉴权失败，本回合没有生成叙事。请检查 API Key。",
-            "timeout": "模型响应超时，本回合没有生成叙事。请稍后重试。",
-            "rate_limit": "模型请求过于频繁，本回合没有生成叙事。请稍后重试。",
-            "unavailable": "模型服务暂时不可用，本回合没有生成叙事。请稍后重试。",
-        }.get(kind, "模型服务暂时不可用，本回合没有生成叙事。")
+    def _llm_error_text(kind: str, *, used_preset: bool = False) -> str:
+        reason = {
+            "quota": "模型额度不足（402）",
+            "auth": "模型鉴权失败，请检查 API Key",
+            "timeout": "模型响应超时（已自动重试）",
+            "rate_limit": "模型请求过于频繁（429，已自动重试）",
+            "unavailable": "模型服务暂时不可用",
+        }.get(kind, "模型服务暂时不可用")
+        if used_preset:
+            return f"{reason}，已改用模组预设开场；充值后恢复 AI 叙事。"
+        return (
+            f"{reason}，本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
+        )
 
     def _safe_respond(
         self, context: dict, fallback: str

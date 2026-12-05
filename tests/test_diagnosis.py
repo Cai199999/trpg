@@ -96,7 +96,16 @@ def test_diagnose_snapshots_detects_fallback_and_graph_issues() -> None:
                 "rag_recalled_items": [],
                 "tool_calls": [{"tool": "check", "ok": False, "error": "非法参数"}],
                 "guide_attempt_count": 3,
-                "extra": {"fallback": True, "guide": {"exhausted": True}},
+                "extra": {
+                    "fallback": True,
+                    "guide": {"exhausted": True},
+                    "usage": {
+                        "calls": 2,
+                        "prompt_tokens": 1000,
+                        "completion_tokens": 200,
+                        "total_tokens": 1200,
+                    },
+                },
                 "ending_reachability_check": {
                     "current_node": "a",
                     "unreachable_nodes": ["c"],
@@ -136,6 +145,8 @@ def test_diagnose_snapshots_detects_fallback_and_graph_issues() -> None:
         "graph.no_endings",
     } <= codes
     assert report["status"] == "attention"
+    assert report["metrics"]["llm"]["total_tokens"] == 1200
+    assert report["metrics"]["llm"]["estimated_cost_usd"] > 0
 
 
 def test_diagnose_empty_snapshots_is_ok() -> None:

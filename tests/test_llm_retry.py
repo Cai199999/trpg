@@ -1,3 +1,6 @@
+import httpx
+import pytest
+
 from app.config import settings
 from app.infrastructure.llm import openai_compat
 
@@ -63,3 +66,62 @@ def test_plan_malformed_json_retries_with_tool_calls(monkeypatch) -> None:
         settings.llm_plan_max_tokens,
         settings.llm_plan_max_tokens,
     ]
+
+
+def test_transient_503_is_retried_then_succeeds(monkeypatch) -> None:
+    real_client = httpx.Client
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if len(calls) == 1:
+            return httpx.Response(503, request=request)
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "choices": [{"message": {"content": '{"narration":"雨停了。"}'}}],
+                "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 3,
+                    "total_tokens": 13,
+                },
+            },
+        )
+
+    monkeypatch.setattr(
+        openai_compat.httpx,
+        "Client",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(handler)),
+    )
+    monkeypatch.setattr(openai_compat.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(settings, "llm_max_retries", 2)
+
+    result = openai_compat.OpenAICompatibleClient().respond({"phase": "narrate"})
+
+    assert result.narration == "雨停了。"
+    assert len(calls) == 2
+    assert result.usage["total_tokens"] == 13
+
+
+def test_quota_error_is_not_retried(monkeypatch) -> None:
+    """402 重试只会放大成本，必须立即交给上层降级。"""
+    real_client = httpx.Client
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(402, request=request)
+
+    monkeypatch.setattr(
+        openai_compat.httpx,
+        "Client",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(handler)),
+    )
+    monkeypatch.setattr(openai_compat.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(settings, "llm_max_retries", 3)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        openai_compat.OpenAICompatibleClient().respond({"phase": "narrate"})
+
+    assert len(calls) == 1

@@ -119,6 +119,11 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
 - GM 叙事会结合角色背景；秘密原文与节点 ID 会在写入玩家频道前被拦截并标记。
 - LLM 调用失败会降级为可读提示（额度不足/鉴权失败/超时/限流），
   并写 `llm.fallback.error_kind`；不会让开局/行动直接 500，也不会只显示“……”
+- 传输层只对超时/连接失败/429/5xx 自动重试（指数退避 + 抖动，默认 2 次）；
+  402/401 直接降级，避免把额度失败放大成多次计费。
+- 降级体验：开局失败改用模组固定开场；行动叙事失败不伪造 GM 台词、
+  不推进剧情时钟、不写入重复行动缓存，改为玩家可见的系统消息，
+  玩家可直接重新描述同一行动恢复。
 
 ### 房间与故事实例
 
@@ -366,6 +371,8 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   - 反馈：检定四态、节点进入/推进、`resolution_source`（llm/auto）、
     fallback、重复行动、叙事事件 seq；
   - 成本：单回合 `llm_calls` 与 prompt/completion/total token；
+    `/analytics` 与 `/diagnosis` 额外输出按
+    `LLM_INPUT/OUTPUT_PRICE_PER_M_TOKENS` 估算的 `estimated_cost_usd`；
   - 回合：`turn_id` 把“一次行动 + 它触发的提问 + 作答”串起来；
   - GM 采纳：`assist_seq` 指向被发送到桌上的 AI 辅助建议。
 - `feedback`：赛后/节点/检定的 1–5 分反馈，支持

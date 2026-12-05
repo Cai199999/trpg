@@ -355,6 +355,13 @@ class AnalyticsService:
         def _rate(part: int, total: int) -> float:
             return round(part / total, 3) if total else 0.0
 
+        prompt_tokens = sum(row.prompt_tokens for row in rows)
+        completion_tokens = sum(row.completion_tokens for row in rows)
+        estimated_cost = (
+            prompt_tokens / 1_000_000 * settings.llm_input_price_per_m_tokens
+            + completion_tokens / 1_000_000 * settings.llm_output_price_per_m_tokens
+        )
+
         return {
             "room_id": room.id,
             "mode": "host_gm" if room.dm_mode else "ai_gm",
@@ -395,9 +402,11 @@ class AnalyticsService:
             "avg_edit_count": round(sum(edits) / len(edits), 2) if edits else 0,
             "llm": {
                 "calls": sum(row.llm_calls for row in rows),
-                "prompt_tokens": sum(row.prompt_tokens for row in rows),
-                "completion_tokens": sum(row.completion_tokens for row in rows),
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
                 "total_tokens": sum(row.total_tokens for row in rows),
+                "estimated_cost_usd": round(estimated_cost, 6),
+                "cost_note": "按 LLM_INPUT/OUTPUT_PRICE_PER_M_TOKENS 估算，不含缓存折扣",
                 "avg_tokens_per_action": (
                     round(sum(row.total_tokens for row in llm_rows) / len(llm_rows), 1)
                     if llm_rows

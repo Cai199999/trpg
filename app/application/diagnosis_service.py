@@ -15,6 +15,8 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from app.config import settings
+
 _ACTION_ENTRIES = {"action", "repeated_action"}
 _ENTRY_LABELS = {"session_start", "action", "repeated_action", "question_answer"}
 _RAG_INTENTS = {"investigate", "social", "skill"}
@@ -90,6 +92,10 @@ def diagnose_snapshots(
     npc_trust_samples = 0
     max_guide_attempt = 0
     latest_turn_id = ""
+    llm_calls = 0
+    prompt_tokens = 0
+    completion_tokens = 0
+    total_tokens = 0
 
     for payload in payloads:
         entry = _entry_kind(payload)
@@ -97,6 +103,12 @@ def diagnose_snapshots(
         intent_counts[str(payload.get("intent_label") or "other")] += 1
         turn_id = str(payload.get("turn_id") or "")
         latest_turn_id = turn_id or latest_turn_id
+        usage = (payload.get("extra") or {}).get("usage") or {}
+        if isinstance(usage, dict):
+            llm_calls += int(usage.get("calls") or 0)
+            prompt_tokens += int(usage.get("prompt_tokens") or 0)
+            completion_tokens += int(usage.get("completion_tokens") or 0)
+            total_tokens += int(usage.get("total_tokens") or 0)
 
         routing = payload.get("routing_decision") or {}
         source = str(
@@ -374,6 +386,10 @@ def diagnose_snapshots(
     has_warning = any(item["severity"] == "warning" for item in findings)
     has_critical = any(item["severity"] == "critical" for item in findings)
     status = "critical" if has_critical else ("attention" if has_warning else "ok")
+    estimated_cost = (
+        prompt_tokens / 1_000_000 * settings.llm_input_price_per_m_tokens
+        + completion_tokens / 1_000_000 * settings.llm_output_price_per_m_tokens
+    )
 
     return {
         "room_id": room_id,
@@ -394,6 +410,13 @@ def diagnose_snapshots(
             "auto_resolution": auto_resolution,
             "fallback_turns": len(fallback),
             "tool_failures": len(tool_failures),
+            "llm": {
+                "calls": llm_calls,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": total_tokens,
+                "estimated_cost_usd": round(estimated_cost, 6),
+            },
             "max_guide_attempt": max_guide_attempt,
             "replan_count": sum(replan_reasons.values()),
             "replan_reasons": dict(replan_reasons),

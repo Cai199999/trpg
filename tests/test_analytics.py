@@ -139,6 +139,8 @@ def test_action_writes_interaction_event_without_raw_profile_id() -> None:
     # 开局 1 次 + 本回合 plan/narrate 2 次。
     assert summary["llm"]["calls"] == 3
     assert summary["llm"]["start_tokens"] == 0
+    # Mock 不返回 usage，估算成本应为 0；字段用于真实模型局的成本回归。
+    assert summary["llm"]["estimated_cost_usd"] == 0
 
 
 def test_question_answer_records_option_and_decision_latency() -> None:

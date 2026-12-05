@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     llm_secret_max_tokens: int = 512
     llm_temperature: float = 0.7
     llm_timeout_seconds: float = 30.0
+    # 传输层重试：仅对超时/连接失败/429/5xx 生效；402/401 不重试。
+    llm_max_retries: int = 2
+    llm_retry_base_seconds: float = 0.8
+    llm_retry_max_seconds: float = 8.0
+    # 成本估算用（美元/百万 token），仅用于报表，不参与调用决策。
+    llm_input_price_per_m_tokens: float = 0.27
+    llm_output_price_per_m_tokens: float = 1.10
     # 工具目录用紧凑签名代替完整 JSON Schema，降低 plan 阶段 prompt。
     llm_compact_tool_catalog: bool = True
     # 0 表示每次检定使用系统随机源；正整数仅用于测试/回放。
