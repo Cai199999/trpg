@@ -178,6 +178,19 @@ def _snapshot_stats(conn: sqlite3.Connection) -> tuple[int, int, int, int, int, 
     return total, other, semantic, blocked, keeper_failures, keeper_costs
 
 
+def _prompt_sections_count(conn: sqlite3.Connection) -> int:
+    """统计带 prompt_sections 的快照数（P0 预算观测样本）。"""
+    if not _table_exists(conn, "turn_snapshot"):
+        return 0
+    count = 0
+    for row in conn.execute("select payload_json from turn_snapshot"):
+        payload = _json_loads(row[0])
+        extra = payload.get("extra") or {}
+        if isinstance(extra, dict) and extra.get("prompt_sections"):
+            count += 1
+    return count
+
+
 def _mode_health(root: Path) -> int:
     pid_file = root / "data" / "runtime" / "pids.json"
     if not pid_file.exists():
@@ -236,7 +249,7 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
 
     tables_seen: set[str] = set()
     total_snapshots = other_intents = semantic_snapshots = blocked_snapshots = 0
-    keeper_failures = keeper_costs = 0
+    keeper_failures = keeper_costs = prompt_sections_samples = 0
     for name in DB_NAMES:
         path = root / "data" / name
         if not path.exists():
@@ -297,6 +310,7 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
             blocked_snapshots += stats[3]
             keeper_failures += stats[4]
             keeper_costs += stats[5]
+            prompt_sections_samples += _prompt_sections_count(conn)
         finally:
             conn.close()
 
@@ -310,6 +324,7 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
     metrics["snapshot:failure_cost_ratio"] = (
         keeper_costs / keeper_failures if keeper_failures else None
     )
+    metrics["snapshot:prompt_sections_samples"] = prompt_sections_samples
     metrics["static:tables"] = len(tables_seen)
     metrics["runtime:mode_health"] = _mode_health(root)
 

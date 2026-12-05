@@ -1,3 +1,4 @@
+from app.config import settings
 from app.infrastructure.llm import openai_compat
 
 
@@ -15,10 +16,10 @@ def test_malformed_json_retries_once_and_merges_usage(monkeypatch) -> None:
             ),
         ]
     )
-    calls: list[list[dict]] = []
+    calls: list[tuple[list[dict], dict]] = []
 
-    def fake_request(messages):
-        calls.append(messages)
+    def fake_request(messages, **kwargs):
+        calls.append((messages, kwargs))
         return next(responses)
 
     monkeypatch.setattr(client, "_request", fake_request)
@@ -27,6 +28,7 @@ def test_malformed_json_retries_once_and_merges_usage(monkeypatch) -> None:
 
     assert result.narration == "雨声更近了。"
     assert len(calls) == 2
+    assert calls[0][1]["max_tokens"] == settings.llm_narrate_max_tokens
     assert result.usage["prompt_tokens"] == 21
     assert result.usage["completion_tokens"] == 5
     assert result.usage["total_tokens"] == 26
@@ -46,8 +48,18 @@ def test_plan_malformed_json_retries_with_tool_calls(monkeypatch) -> None:
             ),
         ]
     )
-    monkeypatch.setattr(client, "_request", lambda messages: next(responses))
+    budgets: list[int] = []
+
+    def fake_request(messages, **kwargs):
+        budgets.append(kwargs["max_tokens"])
+        return next(responses)
+
+    monkeypatch.setattr(client, "_request", fake_request)
 
     result = client.respond({"phase": "plan"})
 
     assert result.tool_calls[0]["tool"] == "roll_dice"
+    assert budgets == [
+        settings.llm_plan_max_tokens,
+        settings.llm_plan_max_tokens,
+    ]

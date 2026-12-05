@@ -550,6 +550,7 @@ class SecretThreadService:
         payload = {
             "model": settings.deepseek_model,
             "temperature": 0.6,
+            "max_tokens": settings.llm_secret_max_tokens,
             "messages": [
                 {"role": "system", "content": system},
                 {

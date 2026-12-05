@@ -359,6 +359,7 @@ class StoryGeneratorService:
         payload = {
             "model": settings.story_draft_model,
             "temperature": 0.8,
+            "max_tokens": settings.llm_story_draft_max_tokens,
             "messages": [
                 {"role": "system", "content": system},
                 {

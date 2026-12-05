@@ -36,6 +36,15 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"
+    # P0 预算隔离：高频短输出与低频长输出分开限额，避免单轮爆 token。
+    llm_plan_max_tokens: int = 1024
+    llm_narrate_max_tokens: int = 1024
+    llm_start_max_tokens: int = 1024
+    llm_story_draft_max_tokens: int = 2048
+    llm_character_max_tokens: int = 1024
+    llm_secret_max_tokens: int = 512
+    llm_temperature: float = 0.7
+    llm_timeout_seconds: float = 30.0
     # 0 表示每次检定使用系统随机源；正整数仅用于测试/回放。
     dice_seed: int = 0
     # 卡关提示：真实时间与交互轮次同时满足后才给一次独立提示。

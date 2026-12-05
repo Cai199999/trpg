@@ -72,6 +72,17 @@ def test_action_turn_snapshot_archives_routing_rag_and_raw_output() -> None:
     assert payload["final_narrative"]
     assert payload["ending_reachability_check"]["ending_count"] >= 1
     assert action["ruleset_mode"] == "custom"
+    # P0：每回合快照记录 plan/narrate 的 prompt 分段预算。
+    assert payload["extra"]["prompt_sections"]["plan"]["estimated_total"] > 0
+    assert payload["extra"]["prompt_sections"]["narrate"]["estimated_total"] > 0
+    assert "messages" in payload["extra"]["prompt_sections"]["plan"]["context"]
+
+    start = next(
+        item["payload"]
+        for item in snapshots
+        if item["payload"].get("entry_kind") == "session_start"
+    )
+    assert start["extra"]["prompt_sections"]["start"]["estimated_total"] > 0
 
 
 def test_question_answer_snapshot_is_archived() -> None:

@@ -18,6 +18,7 @@ from app.config import settings
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
+from app.application.prompt_metrics import context_sections
 from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
@@ -287,6 +288,7 @@ class GameService:
                 },
             )
             start_usage = self._usage_summary(result)
+            start_prompt_sections = self._prompt_sections(result, start_context)
             self.analytics.record_interaction(
                 session,
                 room,
@@ -316,7 +318,11 @@ class GameService:
                 ending_reachability=graph_snapshot(
                     room.run_sheet_json, current_node, room.state_json
                 ),
-                extra={"llm_error": llm_error, "guard_issues": guard.issues},
+                extra={
+                    "llm_error": llm_error,
+                    "guard_issues": guard.issues,
+                    "prompt_sections": {"start": start_prompt_sections},
+                },
             )
             if guard.issues:
                 self.repo.append_event(
@@ -640,6 +646,8 @@ class GameService:
         # 5) LLM 叙事，不占数据库事务。
         narration, narrate_error = self._safe_respond(narrate_context, "……")
         usage = self._usage_summary(plan, narration)
+        plan_prompt_sections = self._prompt_sections(plan, plan_context)
+        narrate_prompt_sections = self._prompt_sections(narration, narrate_context)
         resolve_result = next(
             (
                 item
@@ -870,6 +878,10 @@ class GameService:
                     "guard_issues": guard.issues,
                     "guide": guide_fields["extra"],
                     "replan": replan_info,
+                    "prompt_sections": {
+                        "plan": plan_prompt_sections,
+                        "narrate": narrate_prompt_sections,
+                    },
                 },
             )
             if guard.issues:
@@ -1755,6 +1767,23 @@ class GameService:
                 }
             )
         return candidates, preconditions
+
+    @staticmethod
+    def _prompt_sections(
+        result: LLMResult | None, context: dict[str, Any]
+    ) -> dict[str, Any]:
+        """优先用模型客户端返回的分段估算；Mock 则只估算上下文。"""
+        if result is not None:
+            sections = (result.meta or {}).get("prompt_sections")
+            if isinstance(sections, dict) and sections:
+                return sections
+        breakdown = context_sections(context)
+        return {
+            "system": {},
+            "context": breakdown,
+            "estimated_total": sum(breakdown.values()),
+            "estimated_only": True,
+        }
 
     @staticmethod
     def _usage_summary(*results: LLMResult | None) -> dict[str, int]:

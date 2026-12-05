@@ -236,6 +236,8 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/keeper_policy.py",
             "app/application/memory_service.py",
             "app/application/narration_guard.py",
+            "app/application/prompt_metrics.py",
+            "app/domain/token_budget.py",
             "app/application/mode_agent.py",
             "app/application/mode_config.py",
             "app/application/retrieval_service.py",
@@ -304,6 +306,7 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_agent_jobs.py",
             "tests/test_keeper_policy.py",
             "tests/test_npc_trust.py",
+            "tests/test_prompt_metrics.py",
         ],
         "gaps": [
             "GameService 仍同时承担编排、引导触发、结算与快照写入，"
@@ -467,6 +470,13 @@ LAYERS: list[dict[str, Any]] = [
                 "source": "static:golden_sources",
                 "unit": "个",
                 "expect": {"op": ">=", "value": 3},
+            },
+            {
+                "id": "prompt_budget_samples",
+                "name": "Prompt 分段预算样本",
+                "source": "snapshot:prompt_sections_samples",
+                "unit": "条",
+                "expect": {"op": ">=", "value": 0},
             },
         ],
         "tests": [

@@ -323,6 +323,23 @@ python scripts/e2e_modes.py --scenario coc --app-mode coc --secret-character
   房主 GM 平均 3.63s/行动，0 泄露、0 fallback、0 LLM 错误。
 - 设计说明与后续量化方案：`docs/memory/2026-12-04_modes_e2e.md`。
 
+### Prompt 预算与分段统计（P0）
+
+- **按阶段限额**：`LLM_PLAN_MAX_TOKENS` / `LLM_NARRATE_MAX_TOKENS` /
+  `LLM_START_MAX_TOKENS` / `LLM_STORY_DRAFT_MAX_TOKENS` /
+  `LLM_CHARACTER_MAX_TOKENS` / `LLM_SECRET_MAX_TOKENS`；
+  高频短输出与低频长输出分开，避免单轮爆 token。
+- 主客户端统一读取 `LLM_TEMPERATURE` / `LLM_TIMEOUT_SECONDS`；
+  故事草稿、角色 Agent、暗线线程的直连调用也带各自的 `max_tokens`。
+- **分段估算**：每次 plan/narrate/start 的输入拆成
+  `system.{base,ruleset,background,keeper,tools,story_tags,phase}`
+  与 `context.{module,ruleset,world,story_bible,state,messages,retrieval,memory,...}`，
+  写入 TurnSnapshot `extra.prompt_sections`。
+- 汇总入口：`python scripts/prompt_budget.py`
+  （可传 `--db data/eval/eval_xxx.db`、`--limit`、`--json`）。
+- 估算是启发式（中文约 1 token/字、非中文约 4 字符/token），
+  用于定位瓶颈，不作为计费依据。
+
 ### 交互埋点与量化报表（迁移 0012–0014）
 
 - `interaction_event`：与业务 `event` 解耦的结构化行为日志，记录：

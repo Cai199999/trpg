@@ -933,6 +933,7 @@ class CharacterAgentService:
         payload = {
             "model": settings.deepseek_model,
             "temperature": 0.5,
+            "max_tokens": settings.llm_character_max_tokens,
             "messages": [{"role": "system", "content": system}, *messages],
         }
         headers = {

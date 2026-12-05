@@ -4,8 +4,10 @@ from typing import Any
 
 import httpx
 
+from app.application.prompt_metrics import context_sections
 from app.config import settings
 from app.domain.rulesets.states import STATE_LABELS
+from app.domain.token_budget import estimate_tokens
 from app.infrastructure.llm.base import LLMResult
 
 SYSTEM_PROMPT = """你是 AI 跑团 GM。用中文叙事，规则、骰子、状态由工具执行，你只负责叙事和建议。
@@ -93,27 +95,66 @@ def _phase_instruction(context: dict[str, Any]) -> str:
     return ""
 
 
-def build_system_prompt(context: dict[str, Any]) -> str:
-    parts = [SYSTEM_PROMPT]
+def build_system_prompt_with_sections(
+    context: dict[str, Any],
+) -> tuple[str, dict[str, int]]:
+    """返回系统提示与各段 token 估算，供预算观测使用。"""
+    parts: list[str] = []
+    sections: dict[str, int] = {}
+
+    def add(name: str, text: str) -> None:
+        text = str(text or "")
+        if not text:
+            return
+        parts.append(text)
+        sections[name] = estimate_tokens(text)
+
+    add("base", SYSTEM_PROMPT)
     fragment = (context.get("ruleset") or {}).get("system_prompt")
-    if fragment:
-        parts.append(str(fragment))
+    add("ruleset", fragment)
     background = (context.get("ruleset") or {}).get("agent_background")
-    if background:
-        parts.append(str(background))
+    add("background", background)
     keeper = context.get("keeper")
     if keeper:
-        parts.append(_render_keeper_contract(keeper))
-    parts.append(_render_tool_catalog(context))
+        add("keeper", _render_keeper_contract(keeper))
+    add("tools", _render_tool_catalog(context))
     story_tags = (context.get("module") or {}).get("story_tags") or []
     if story_tags:
-        parts.append(
-            "生成与叙述故事时，把以下标签作为元素与锚点：" + "、".join(story_tags)
+        add(
+            "story_tags",
+            "生成与叙述故事时，把以下标签作为元素与锚点：" + "、".join(story_tags),
         )
-    instruction = _phase_instruction(context)
-    if instruction:
-        parts.append(instruction)
-    return "\n\n".join(parts)
+    add("phase", _phase_instruction(context))
+    return "\n\n".join(parts), sections
+
+
+def build_system_prompt(context: dict[str, Any]) -> str:
+    prompt, _ = build_system_prompt_with_sections(context)
+    return prompt
+
+
+def _phase_max_tokens(phase: str | None) -> int:
+    """按阶段选择输出预算：规划短、叙事中、开局/草稿长。"""
+    if phase == "plan":
+        return settings.llm_plan_max_tokens
+    if phase == "narrate":
+        return settings.llm_narrate_max_tokens
+    if phase == "start":
+        return settings.llm_start_max_tokens
+    return max(settings.llm_narrate_max_tokens, settings.llm_plan_max_tokens)
+
+
+def _prompt_sections(context: dict[str, Any]) -> dict[str, Any]:
+    system_prompt, system_sections = build_system_prompt_with_sections(context)
+    context_breakdown = context_sections(context)
+    return {
+        "system": system_sections,
+        "context": context_breakdown,
+        "system_total": estimate_tokens(system_prompt),
+        "user_total": estimate_tokens(json.dumps(context, ensure_ascii=False)),
+        "estimated_total": sum(system_sections.values())
+        + sum(context_breakdown.values()),
+    }
 
 
 def _extract_json(text: str) -> dict[str, Any]:
@@ -133,17 +174,24 @@ class OpenAICompatibleClient:
         self.model = settings.deepseek_model
         self.api_key = settings.deepseek_api_key
 
-    def _request(self, messages: list[dict[str, str]]) -> tuple[str, dict | None]:
+    def _request(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        max_tokens: int,
+        temperature: float,
+    ) -> tuple[str, dict | None]:
         payload = {
             "model": self.model,
-            "temperature": 0.7,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
             "messages": messages,
         }
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        with httpx.Client(timeout=30) as client:
+        with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
             response = client.post(
                 f"{self.base_url}/chat/completions", json=payload, headers=headers
             )
@@ -165,28 +213,39 @@ class OpenAICompatibleClient:
         return merged
 
     def respond(self, context: dict[str, Any]) -> LLMResult:
+        phase = context.get("phase")
+        system_prompt, _ = build_system_prompt_with_sections(context)
         messages = [
-            {"role": "system", "content": build_system_prompt(context)},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
         ]
-        text, usage = self._request(messages)
-        phase = context.get("phase")
+        max_tokens = _phase_max_tokens(phase)
+        temperature = settings.llm_temperature
+        prompt_sections = _prompt_sections(context)
+        meta = {"prompt_sections": prompt_sections}
+
+        text, usage = self._request(
+            messages, max_tokens=max_tokens, temperature=temperature
+        )
         try:
             parsed = _extract_json(text)
             if phase == "plan":
                 return LLMResult(
                     narration="",
                     tool_calls=list(parsed.get("tool_calls", [])),
+                    meta=meta,
                     usage=usage,
                 )
             if phase == "narrate":
                 return LLMResult(
                     narration=str(parsed.get("narration", "")).strip() or "……",
+                    meta=meta,
                     usage=usage,
                 )
             return LLMResult(
                 narration=str(parsed.get("narration", "")).strip() or "……",
                 tool_calls=list(parsed.get("tool_calls", [])),
+                meta=meta,
                 usage=usage,
             )
         except Exception:
@@ -204,7 +263,9 @@ class OpenAICompatibleClient:
                                 '叙事阶段为 {"narration":"..."}。不要 Markdown。'
                             ),
                         },
-                    ]
+                    ],
+                    max_tokens=max_tokens,
+                    temperature=temperature,
                 )
                 usage = self._merge_usage(usage, retry_usage)
                 parsed = _extract_json(retry_text)
@@ -212,19 +273,24 @@ class OpenAICompatibleClient:
                     return LLMResult(
                         narration="",
                         tool_calls=list(parsed.get("tool_calls", [])),
+                        meta=meta,
                         usage=usage,
                     )
                 if phase == "narrate":
                     return LLMResult(
                         narration=str(parsed.get("narration", "")).strip() or "……",
+                        meta=meta,
                         usage=usage,
                     )
                 return LLMResult(
                     narration=str(parsed.get("narration", "")).strip() or "……",
                     tool_calls=list(parsed.get("tool_calls", [])),
+                    meta=meta,
                     usage=usage,
                 )
             except Exception:
                 if phase == "plan":
-                    return LLMResult(narration="", tool_calls=[], usage=usage)
-                return LLMResult(narration=text.strip() or "……", usage=usage)
+                    return LLMResult(
+                        narration="", tool_calls=[], meta=meta, usage=usage
+                    )
+                return LLMResult(narration=text.strip() or "……", meta=meta, usage=usage)
