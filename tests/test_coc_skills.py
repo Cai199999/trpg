@@ -3,7 +3,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.domain.coc_skills import skill_budget, skill_spending
+from app.domain.coc_skills import (
+    best_social_approach,
+    skill_base,
+    skill_budget,
+    skill_spending,
+    social_profile,
+)
 from app.infrastructure.content.loader import ContentPackLoader
 from app.rulesets.factory import default_registry
 
@@ -30,6 +36,26 @@ def _coc_room(client: TestClient) -> tuple[int, int]:
         },
     ).json()
     return created["session_id"], profile["id"]
+
+
+def test_skill_base_uses_catalog_for_unlisted_skills() -> None:
+    """卡面没写的技能也有 CoC 基础值，而不是统一 30。"""
+    sheet = ContentPackLoader().get("core_coc7e", "1.0.0").pregen("reporter").sheet
+    assert skill_base(sheet, "persuade") == 10
+    assert skill_base(sheet, "charm") == 15
+    assert skill_base(sheet, "intimidate") == 15
+    assert skill_base(sheet, "fast_talk") == 50
+    assert skill_base(sheet, "dodge") == 27
+    assert skill_base(sheet, "language_english") == sheet["characteristics"]["edu"]
+
+
+def test_social_profile_picks_highest_approach() -> None:
+    sheet = ContentPackLoader().get("core_coc7e", "1.0.0").pregen("reporter").sheet
+    profile = social_profile(sheet)
+    assert profile["bargain"] == 50
+    assert profile["best"] == "bargain"
+    approach, skill, value = best_social_approach(sheet)
+    assert (approach, skill, value) == ("bargain", "fast_talk", 50)
 
 
 def test_harvey_walters_golden_card_uses_exact_skill_budget() -> None:

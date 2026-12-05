@@ -182,6 +182,28 @@ def test_npc_talk_raises_trust_and_only_returns_allowed_knowledge() -> None:
     assert len([event for event in events if event["type"] == "npc.talk"]) == 2
 
 
+def test_npc_talk_without_approach_uses_best_social_skill() -> None:
+    """不指定 approach 时按角色卡最高社交技能选，不再默认 persuade。"""
+    room_id = _create_room(
+        slot="coc",
+        ruleset_id="coc7e",
+        content_pack_id="core_coc7e",
+        module_id="the_thirteenth_bell",
+        character_id="reporter",
+    )
+    service = GameService()
+    result = _run_tool(service, room_id, "npc_talk", {"npc_id": "sexton"})
+    assert result["ok"] is True
+    payload = result["result"]
+    assert payload["auto_selected"] is True
+    assert payload["requested_approach"] == ""
+    assert payload["approach"] == "bargain"
+    assert payload["skill"] == "fast_talk"
+    # 记者带 fast_talk=50，说明自动选择用的是卡面值而不是默认 30。
+    assert payload["check"]["skill"] == "fast_talk"
+    assert payload["check"]["target"] == 50
+
+
 def test_npc_talk_is_not_exposed_to_other_rulesets() -> None:
     room_id = _create_room(
         slot="dnd",

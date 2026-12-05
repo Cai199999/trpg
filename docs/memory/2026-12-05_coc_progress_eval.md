@@ -98,3 +98,45 @@ python scripts/eval_progress.py --db a.db --db b.db --ruleset coc7e --json
 - 全量：**277 passed**
 - 新增 `scripts/eval_progress.py` 与 `tests/test_eval_progress.py`；
 - 诊断测试覆盖 `extra.progress`、结局后图告警抑制、嵌套检定。
+
+## 续做：社交技能与 RAG 命中断言（同日）
+
+### 1. 规则层社交技能常驻
+
+- 新增 `skill_base(character, skill_id)`：卡面显式值优先；未列出的技能
+  按 CoC 7e 官方基础值（persuade 10、fast_talk 5、charm/intimidate 15 等）；
+  `dodge` 按 DEX 推导、`language_english` 按 EDU 推导；未知技能回退 30。
+- `coc_check` / `coc_opposed` / `coc_attack` 统一改用 `skill_base`，
+  不再把“卡面没写”等同于“没有这个技能”。
+- 记者与知情记者预制卡补 `fast_talk=50`，保证至少一个可用社交入口。
+- 规划上下文新增 `character.social`：四种 approach 的实际目标值 + `best`；
+  `npc_talk` 省略 `approach` 时自动选最高；工具说明要求 Agent 按
+  `character.social` 择优，不再默认 persuade。
+
+### 2. 更大样本（真实 CoC 5 局）
+
+- 数据库：`data/e2e/modes_20261205_204934.db`
+- 首回合 5/5 选择 `bargain / fast_talk`（目标 50）：
+  成功 2 局获得 NPC 信任，失败 3 局按守秘人契约记为代价。
+- 5/5 完局；30 个行动：node 20、ending 5、npc 2、cost 3、
+  flavor 0、fallback 0、repeat 0。
+- 节点/结局推进率 **83%**，其余 17% 为有代价的社交检定；空转 **0**。
+- 自动结算 1 次，重规划 0 次，引导耗尽 0 次；诊断 5/5 ok。
+
+### 3. RAG 命中断言
+
+- 快照新增 `rag_hit_count` / `rag_deduped` / `rag_fallback`；
+  去重不再把“已被最近消息覆盖”的命中误判为 0。
+- 诊断新增 `rag_hit_turns` / `rag_covered_turns` / `rag_fallback_turns`；
+  `rag_empty_turns` 只在原始命中数为 0 时计数。
+- 第一轮 5 局断言发现 2 个首回合之后的零命中（“钟室”“钟绳”与旧事件
+  没有共同 bigram）。新增单字兜底检索：bigram 零命中时，退到至少共享
+  两个信息字的单字匹配；只救回，不改变正常 bigram 排序。
+- 复测：`scripts/eval_progress.py --assert-rag-after-first` **EXIT 0**，
+  30 个行动中首回合之后零命中 **0**。
+
+### 4. 验证
+
+- 全量：**283 passed**
+- 新增社交基础值、自动 approach、RAG raw_count、单字兜底测试；
+- `eval_progress.py` 新增 RAG 命中/兜底列与 `--assert-rag-after-first` 断言。

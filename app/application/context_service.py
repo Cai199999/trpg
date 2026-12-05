@@ -12,6 +12,7 @@ from app.application.mode_agent import agent_config_for_ruleset
 from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
 from app.config import settings
+from app.domain.coc_skills import social_profile
 from app.domain.content import ContentPack
 from app.domain.rulesets.base import RuleSet
 from app.domain.tags import tag_labels
@@ -238,6 +239,12 @@ class ContextService:
         if settings.llm_provider == "mock":
             # Mock 引擎需要内置脚本；真实模型不注入。
             slim_run_sheet["mock_script"] = run_sheet.get("mock_script")
+        character_context = active_sheet(room_character)
+        if ruleset.descriptor.id == "coc7e" and phase == "plan":
+            # 只给规划阶段一个很小的社交摘要，帮助 Agent 按卡面选 approach；
+            # 不重复完整 47 项技能表，叙事阶段也不需要。
+            character_context = dict(character_context)
+            character_context["social"] = social_profile(character_context)
         return {
             "mode": mode,
             "phase": phase,
@@ -250,7 +257,7 @@ class ContextService:
             "story_bible": story_bible,
             "state": state,
             "secret": secret_context,
-            "character": active_sheet(room_character),
+            "character": character_context,
             "scene": scene_json,
             "messages": messages,
             # 规则与模组：给 LLM 的规则提示、工具目录与 Mock 脚本。
@@ -346,10 +353,16 @@ class ContextService:
     def _dedupe_retrieval(
         retrieval: dict[str, Any], recent: list[MessageView]
     ) -> dict[str, Any]:
-        """去掉与最近消息重复的检索项；只影响 retrieval，不改变事件。"""
+        """去掉与最近消息重复的检索项；只影响 retrieval，不改变事件。
+
+        同时保留 ``raw_count``：RAG 是否命中的断言应看原始命中数，
+        而不是去重后的条数——被最近消息覆盖也算命中。
+        """
         items = list(retrieval.get("items") or [])
+        result = dict(retrieval)
+        result["raw_count"] = len(items)
         if not items:
-            return retrieval
+            return result
         recent_texts = [
             message.text.strip() for message in recent if message.text.strip()
         ]
@@ -365,8 +378,7 @@ class ContextService:
                 kept.append(item)
         removed = len(items) - len(kept)
         if removed <= 0:
-            return retrieval
-        result = dict(retrieval)
+            return result
         result["items"] = kept
         result["count"] = len(kept)
         result["deduped"] = removed

@@ -196,6 +196,20 @@ def _strip_reference(text: str) -> str:
     return cleaned.strip()
 
 
+def _single_char_terms(text: str) -> set[str]:
+    """单字兜底词项：只在 bigram 完全没命中时使用。
+
+    中文 bigram 对“钟室 vs 钟楼”这类近义/词形差异会漏召回；
+    退到单字可以救回共享信息字的旧事件，但要求至少命中两个字，
+    避免“的/了/是”之类的噪声。
+    """
+    return {
+        char
+        for char in (text or "")
+        if "一" <= char <= "鿿" and char not in _STOP_TERMS
+    }
+
+
 class RetrievalService:
     """按房间检索过去事件；scope 控制可见性隔离。"""
 
@@ -271,6 +285,31 @@ class RetrievalService:
         scored.sort(key=lambda item: (item[0], item[1].seq), reverse=True)
         selected = scored[: self.top_k]
 
+        # bigram 零命中时退到单字兜底；只救“共享至少两个信息字”的事件。
+        fallback = False
+        if not selected:
+            single_terms = _single_char_terms(query)
+            if single_terms:
+                single_bm25 = self._bm25_scores(events, single_terms)
+                fallback_hits: list[tuple[float, Event]] = []
+                for event in events:
+                    text = _event_text(event)
+                    if not text:
+                        continue
+                    lowered = text.lower()
+                    matched = sum(1 for term in single_terms if term in lowered)
+                    if matched < 2:
+                        continue
+                    score = float(matched) + single_bm25.get(event.seq, 0.0)
+                    if score > 0:
+                        fallback_hits.append((score, event))
+                if fallback_hits:
+                    fallback_hits.sort(
+                        key=lambda item: (item[0], item[1].seq), reverse=True
+                    )
+                    selected = fallback_hits[: self.top_k]
+                    fallback = True
+
         if is_reference:
             selected = self._merge_recent(selected, events)
 
@@ -280,6 +319,7 @@ class RetrievalService:
             "scope": scope,
             "is_reference": is_reference,
             "terms": sorted(terms),
+            "fallback": fallback,
             "count": len(items),
             "items": items,
         }
@@ -375,6 +415,7 @@ class RetrievalService:
             "scope": scope,
             "is_reference": is_reference,
             "terms": [],
+            "fallback": False,
             "count": 0,
             "items": [],
         }

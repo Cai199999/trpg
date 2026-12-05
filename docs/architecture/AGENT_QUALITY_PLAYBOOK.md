@@ -54,7 +54,26 @@
 真实 CoC 1 局 / 6 回合累计：86,019 → 50,701 token（-41%），
 单次 prompt 均值 12,922 → 6,898，质量保持 0 泄露 / 0 fallback / 完局。
 
-### 5. 可复用的优化顺序
+### 5. CoC 社交技能：常驻基础值，不强行四个都高
+
+问题：记者预制卡没有社交技能，`npc_talk` 全部回落到默认目标 30，
+第一回合“向旅店老板打听”经常直接失败。
+
+处理：
+
+- 规则层 `skill_base`：卡面没写的技能按 CoC 官方基础值检定，
+  `dodge` 按 DEX 推导、`language_english` 按 EDU 推导；
+  `coc_check` / `coc_opposed` / `coc_attack` 统一使用；
+- 预制卡至少保证一个可用社交入口：记者与知情记者补 `fast_talk=50`；
+- 不给四个社交技能都堆高值，战斗型角色社交弱是合理的；
+- 规划上下文提供 `character.social`（四种 approach 的实际目标值 + `best`），
+  `npc_talk` 省略 `approach` 时按最高值自动选择；
+- 工具说明要求 Agent 按 `character.social` 择优，而不是默认 persuade。
+
+真实 5 局复测：首回合均选择 `bargain / fast_talk`（目标 50），
+5/5 完局，0 空转；失败回合由守秘人契约记为代价。
+
+### 6. 可复用的优化顺序
 
 1. **先登记**：Agent ID、入口、模型、输出预算、调试入口、状态；
 2. **分开测 system / user**：用 `scripts/agent_bench.py` 零网络定位；
@@ -248,7 +267,8 @@ failures: [{turn_id, type, evidence}]
 
 - `python scripts/eval_progress.py --db <评测库> --ruleset coc7e`
   输出完局、node/ending、clue/npc/check/cost、空转、fallback/repeat、
-  引导/重规划/自动结算与诊断状态。
+  RAG 命中/单字兜底、引导/重规划/自动结算与诊断状态；
+  `--assert-rag-after-first` 对“首个行动之后 RAG 零命中”做回归断言。
 
 仍需补齐：
 

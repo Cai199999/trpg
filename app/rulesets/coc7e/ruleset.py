@@ -10,7 +10,7 @@ import copy
 from typing import Any, Sequence
 
 from app.domain.character_labels import COC_CHARACTERISTIC_LABELS
-from app.domain.coc_skills import COC_SKILL_LABELS
+from app.domain.coc_skills import COC_SKILL_LABELS, skill_base
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
     CheckRequest,
@@ -315,7 +315,7 @@ class CoC7eRuleSet:
         if request.kind == "characteristic":
             base = int(character["characteristics"].get(label, 50))
         else:
-            base = int(character.get("skills", {}).get(label, 30))
+            base = skill_base(character, label)
         target = self._difficulty_target(base, request.difficulty)
         roll, candidates = roll_d100(rng, request.bonus_dice, request.penalty_dice)
         degree = success_level(roll, target)
@@ -383,7 +383,7 @@ class CoC7eRuleSet:
     ) -> CheckResult:
         label = request.target_key or "fighting_brawl"
         target = self._difficulty_target(
-            int(character.get("skills", {}).get(label, 30)), request.difficulty
+            skill_base(character, label), request.difficulty
         )
         opponent_target = int(request.extra.get("opponent_target", 50))
         actor_roll, _ = roll_d100(rng, request.bonus_dice, request.penalty_dice)
@@ -423,7 +423,7 @@ class CoC7eRuleSet:
         self, request: CheckRequest, character: dict[str, Any], rng: DiceRng
     ) -> CheckResult:
         label = request.target_key or "fighting_brawl"
-        target = int(character.get("skills", {}).get(label, 30))
+        target = skill_base(character, label)
         roll, _ = roll_d100(rng, request.bonus_dice, request.penalty_dice)
         degree = success_level(roll, target)
         success = is_success(degree)
@@ -780,6 +780,8 @@ class CoC7eRuleSet:
                     "与模组中的 NPC 深入交涉：按 approach 做社交检定，"
                     "并按信任分层返回 NPC 愿意透露的信息。"
                     "涉及 NPC 问答时优先使用本工具，不要自行发放 knowledge 或秘密。"
+                    "approach 应根据 character.social 的数值选择最高项；"
+                    "不确定时省略，服务端会自动选择最高社交技能。"
                 ),
                 parameters={
                     "type": "object",
@@ -794,7 +796,7 @@ class CoC7eRuleSet:
                     "additionalProperties": True,
                 },
                 handler_key="npc_talk",
-                brief="与 NPC 交涉，按 approach 检定并返回其可透露信息；NPC 问答优先用它，不要自行发放知识或秘密。",
+                brief="与 NPC 交涉；approach 按 character.social 选最高，省略则自动选；不要自行发放知识或秘密。",
             ),
             ToolSpec(
                 name="ask_player",

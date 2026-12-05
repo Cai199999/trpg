@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.application.check_service import CheckService
 from app.application.secret_thread_service import SecretThreadService
 from app.config import settings
+from app.domain.coc_skills import SOCIAL_APPROACH_SKILLS, best_social_approach
 from app.domain.content import ContentPack
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.dice import DiceRng
@@ -190,13 +191,16 @@ class ToolRegistry:
         if npc is None:
             raise ValueError(f"NPC 不存在：{npc_id}")
 
-        approach = str(args.get("approach") or "persuade")
-        skill = {
-            "persuade": "persuade",
-            "intimidate": "intimidate",
-            "bargain": "fast_talk",
-            "comfort": "charm",
-        }.get(approach, "persuade")
+        requested_approach = str(args.get("approach") or "").strip()
+        if requested_approach in SOCIAL_APPROACH_SKILLS:
+            approach = requested_approach
+            skill = SOCIAL_APPROACH_SKILLS[approach]
+            auto_selected = False
+        else:
+            # LLM 没有指定 approach 时，按角色卡最高社交技能自动选择，
+            # 避免所有角色都默认打 persuade。
+            approach, skill, _ = best_social_approach(active_sheet(ctx.room_character))
+            auto_selected = True
         check_payload = self._handle_check(
             ctx,
             {
@@ -234,6 +238,8 @@ class ToolRegistry:
             "goal": npc.get("goal", ""),
             "attitude": npc.get("attitude", ""),
             "approach": approach,
+            "requested_approach": requested_approach,
+            "auto_selected": auto_selected,
             "skill": skill,
             "check": check_payload,
             "trust_before": before,

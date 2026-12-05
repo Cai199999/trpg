@@ -108,6 +108,22 @@ def summarize_room(room: dict[str, Any]) -> dict[str, Any]:
     repeated = progress.get("repeat", 0) or metrics["repeated_turns"]
     state = room.get("state") or {}
     ended = room.get("status") == "ended" or bool(state.get("ending_id"))
+    action_payloads = [
+        item["payload"]
+        for item in room["payloads"]
+        if item["payload"].get("entry_kind") == "action"
+    ]
+    rag_after_first_misses: list[dict[str, Any]] = []
+    for index, payload in enumerate(action_payloads[1:], start=2):
+        raw_hits = payload.get("rag_hit_count")
+        if raw_hits is None:
+            raw_hits = len(payload.get("rag_recalled_items") or []) + int(
+                payload.get("rag_deduped") or 0
+            )
+        if int(raw_hits) <= 0:
+            rag_after_first_misses.append(
+                {"index": index, "input": payload.get("player_input") or ""}
+            )
     return {
         "room_id": room["room_id"],
         "title": room["title"],
@@ -136,6 +152,10 @@ def summarize_room(room: dict[str, Any]) -> dict[str, Any]:
         "keeper": metrics["coc_keeper"],
         "npc": metrics["coc_npc"],
         "rag_empty_turns": metrics["rag_empty_turns"],
+        "rag_hit_turns": metrics["rag_hit_turns"],
+        "rag_covered_turns": metrics["rag_covered_turns"],
+        "rag_fallback_turns": metrics["rag_fallback_turns"],
+        "rag_after_first_misses": rag_after_first_misses,
         "tokens": metrics["llm"]["total_tokens"],
         "diagnosis_status": diag["status"],
         "findings": [
@@ -169,6 +189,12 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "stalled_rate": _rate(progress.get("flavor", 0), actions),
         "fallback_rate": _rate(progress.get("fallback", 0), actions),
         "repeat_rate": _rate(progress.get("repeat", 0), actions),
+        "rag_empty_turns": sum(row["rag_empty_turns"] for row in rows),
+        "rag_hit_turns": sum(row["rag_hit_turns"] for row in rows),
+        "rag_fallback_turns": sum(row["rag_fallback_turns"] for row in rows),
+        "rag_after_first_misses": sum(
+            len(row["rag_after_first_misses"]) for row in rows
+        ),
         "tokens": sum(row["tokens"] for row in rows),
         "replan_count": sum(row["replan_count"] for row in rows),
         "auto_resolution": sum(row["auto_resolution"] for row in rows),
@@ -182,8 +208,8 @@ def render_markdown(rows: list[dict[str, Any]], summary: dict[str, Any]) -> str:
     lines = [
         "# 对局推进评测",
         "",
-        "| room | mode | 完局 | 行动 | node/ending | clue/npc/check/cost | stalled | fallback | repeat | guide | replan | tokens | 诊断 |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| room | mode | 完局 | 行动 | node/ending | clue/npc/check/cost | stalled | fallback | repeat | RAG命中/首后漏 | guide | replan | tokens | 诊断 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in rows:
         p = row["progress"]
@@ -194,7 +220,9 @@ def render_markdown(rows: list[dict[str, Any]], summary: dict[str, Any]) -> str:
             f"{p.get('clue', 0)}/{p.get('npc', 0)}/"
             f"{p.get('check', 0)}/{p.get('cost', 0)} | "
             f"{p.get('flavor', 0)} | {p.get('fallback', 0)} | "
-            f"{p.get('repeat', 0)} | {row['max_guide_attempt']} | "
+            f"{p.get('repeat', 0)} | "
+            f"{row['rag_hit_turns']}/{len(row['rag_after_first_misses'])} | "
+            f"{row['max_guide_attempt']} | "
             f"{row['replan_count']} | {row['tokens']} | "
             f"{row['diagnosis_status']} |"
         )
@@ -210,6 +238,9 @@ def render_markdown(rows: list[dict[str, Any]], summary: dict[str, Any]) -> str:
         f"- 空转率：{summary['stalled_rate']:.0%}",
         f"- fallback / repeat：{summary['fallback_rate']:.0%} / "
         f"{summary['repeat_rate']:.0%}",
+        f"- RAG 命中行动：{summary['rag_hit_turns']}；"
+        f"单字兜底：{summary['rag_fallback_turns']}；"
+        f"首个行动之后仍无命中：{summary['rag_after_first_misses']}",
         f"- 总 token：{summary['tokens']}",
         f"- 重规划 / 自动结算：{summary['replan_count']} / "
         f"{summary['auto_resolution']}",
@@ -225,6 +256,11 @@ def main() -> int:
     )
     parser.add_argument("--ruleset", default="", help="只统计指定规则集，如 coc7e")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
+    parser.add_argument(
+        "--assert-rag-after-first",
+        action="store_true",
+        help="首个行动之后只要有一次 RAG 零命中就退出 1（用于脚本场景回归）",
+    )
     args = parser.parse_args()
 
     rows: list[dict[str, Any]] = []
@@ -247,6 +283,12 @@ def main() -> int:
         )
     else:
         print(render_markdown(rows, summary))
+    if args.assert_rag_after_first and summary["rag_after_first_misses"]:
+        print(
+            "\nRAG 断言失败：首个行动之后仍有 "
+            f"{summary['rag_after_first_misses']} 个回合零命中。"
+        )
+        return 1
     return 0
 
 

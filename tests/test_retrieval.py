@@ -99,6 +99,31 @@ def test_recall_endpoint_is_player_scope(client) -> None:
     assert all(item["type"] != "node.resolved" for item in body["items"])
 
 
+def test_single_char_fallback_rescues_lexical_gap() -> None:
+    """“钟室”与“钟楼/黑影”没有共同 bigram，单字兜底仍应召回。"""
+    service = GameService()
+    created = service.create_session()
+    repo = GameRepository()
+    with db_session() as db:
+        room = repo.get_room(db, created.session_id)
+        assert room is not None
+        repo.append_event(
+            db,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {"text": "钟楼的黑影压在头顶，铜壁泛着冷光。"},
+        )
+        result = RetrievalService(repo).retrieve(db, room, "钟室里的影子", scope="gm")
+
+    assert result["fallback"] is True
+    assert result["count"] >= 1
+    assert any("钟楼" in item["text"] for item in result["items"])
+
+
 def test_bm25_prefers_repeated_term_and_long_document() -> None:
     service = RetrievalService(GameRepository())
     events = [

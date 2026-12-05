@@ -152,6 +152,10 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   （0 只表现态度，3 给全部 knowledge）；上下文只提供当前层，
   **永远不下发 NPC secret 原文**，只标记 `has_secret`。
   事件 `npc.talk`，诊断输出 `coc_npc`（交涉次数/拒绝率/平均信任）。
+- 社交技能常驻：卡面没写的 CoC 技能按官方基础值检定（动态技能按属性推导），
+  不会因为未列出而失效；`npc_talk` 省略 `approach` 时按角色卡最高社交技能
+  自动选择，规划上下文提供 `character.social` 供 Agent 择优。
+  记者预制卡补 `fast_talk=50`，避免社交入口永远打默认 30。
 - NPC 除 knowledge/secret 外还有 `goal` 与 `attitude`，叙事会体现其目的与立场。
 - 同一房间的 `act` / `answer_question` 在单进程内串行化；重复提交或并发行动
   返回 `ACTION_IN_PROGRESS`，避免旧状态检定误推进节点。
@@ -194,7 +198,8 @@ CoC / DnD / 自定义三张卡片，悬停高亮、其余两张自动模糊；�
   合规与叙事 rubric 的评测标准。
 - 推进评测：`python scripts/eval_progress.py --db <评测库> --ruleset coc7e`
   输完局、node/ending、线索/NPC/检定代价、空转、fallback、
-  引导/重规划与诊断状态。
+  RAG 命中/单字兜底、引导/重规划与诊断状态；
+  `--assert-rag-after-first` 可在脚本场景下对“首个行动之后 RAG 零命中”做回归断言。
 
 默认使用 SQLite + 确定性 Mock GM，不需要 API Key。  
 在 `.env` 设置 `LLM_PROVIDER=openai_compatible` 和 `DEEPSEEK_API_KEY` 后可使用 DeepSeek。  

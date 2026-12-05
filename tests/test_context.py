@@ -53,6 +53,21 @@ def test_message_budget_truncates_oldest() -> None:
     assert fitted[-1]["text"].startswith("x")
 
 
+def test_dedupe_retrieval_preserves_raw_hit_count() -> None:
+    """被最近消息覆盖也算 RAG 命中，raw_count 不能变成 0。"""
+    text = "钟楼门上有抓痕"
+    retrieval = {
+        "count": 1,
+        "items": [{"seq": 3, "text": text, "score": 10.0}],
+    }
+    recent = [MessageView(id=1, role="GM", kind="narration", text=text, created_at="")]
+    result = ContextService._dedupe_retrieval(retrieval, recent)
+    assert result["raw_count"] == 1
+    assert result["deduped"] == 1
+    assert result["count"] == 0
+    assert result["items"] == []
+
+
 def test_older_messages_are_digested_not_full() -> None:
     repo = GameRepository()
     service = ContextService(

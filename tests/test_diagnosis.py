@@ -215,6 +215,33 @@ def test_diagnosis_reads_progress_from_extra_and_ignores_post_ending_graph() -> 
     assert "graph.no_reachable_ending" not in codes
 
 
+def test_diagnosis_counts_deduped_retrieval_as_hit() -> None:
+    """检索项被最近消息覆盖时 items 为空，但 raw 命中数说明 RAG 已命中。"""
+    report = diagnose_snapshots(
+        [
+            {
+                "payload": {
+                    "turn_id": "t1",
+                    "entry_kind": "action",
+                    "intent_label": "investigate",
+                    "routing_decision": {"source": "no_resolution"},
+                    "rag_recalled_items": [],
+                    "rag_hit_count": 2,
+                    "rag_deduped": 2,
+                    "tool_calls": [],
+                    "guide_attempt_count": 0,
+                    "extra": {"progress": {"status": "flavor"}},
+                }
+            }
+        ],
+        room_id=1,
+        ruleset_mode="coc",
+    )
+    assert report["metrics"]["rag_empty_turns"] == 0
+    assert report["metrics"]["rag_hit_turns"] == 1
+    assert report["metrics"]["rag_covered_turns"] == 1
+
+
 def test_diagnose_empty_snapshots_is_ok() -> None:
     report = diagnose_snapshots([], room_id=1, ruleset_mode="dnd")
     assert report["status"] == "ok"

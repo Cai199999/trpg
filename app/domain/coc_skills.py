@@ -83,6 +83,70 @@ DYNAMIC_SKILL_BASES: dict[str, str] = {
 # 创建阶段不能靠点数提升；导入/特殊奖励除外。
 LOCKED_SKILLS = {"cthulhu_mythos"}
 
+# NPC 交涉的四种方式 → CoC 社交技能。
+SOCIAL_APPROACH_SKILLS: dict[str, str] = {
+    "persuade": "persuade",
+    "intimidate": "intimidate",
+    "bargain": "fast_talk",
+    "comfort": "charm",
+}
+SOCIAL_APPROACH_ORDER: tuple[str, ...] = (
+    "persuade",
+    "intimidate",
+    "bargain",
+    "comfort",
+)
+
+
+def skill_base(character: dict[str, Any], skill_id: str) -> int:
+    """返回技能的实际检定基础值。
+
+    卡面没写不等于没有：静态技能查 CoC 7e 基础值，动态技能按属性推导；
+    未知技能回退 30，保持项目既有行为。卡面显式值始终优先。
+    """
+    skills = character.get("skills") or {}
+    if skill_id in skills:
+        try:
+            return int(skills[skill_id])
+        except (TypeError, ValueError):
+            return 0
+    if skill_id == "dodge":
+        derived = character.get("derived") or {}
+        if "dodge" in derived:
+            try:
+                return int(derived["dodge"])
+            except (TypeError, ValueError):
+                pass
+        return int((character.get("characteristics") or {}).get("dex", 50)) // 2
+    if skill_id == "language_english":
+        return int((character.get("characteristics") or {}).get("edu", 50))
+    return COC_SKILL_STATIC_BASES.get(skill_id, 30)
+
+
+def social_profile(character: dict[str, Any]) -> dict[str, Any]:
+    """四种社交方式的实际目标值，以及卡面最高的推荐方式。"""
+    values = {
+        approach: skill_base(character, skill_id)
+        for approach, skill_id in SOCIAL_APPROACH_SKILLS.items()
+    }
+    best = max(
+        SOCIAL_APPROACH_ORDER,
+        key=lambda approach: (
+            values.get(approach, 0),
+            -SOCIAL_APPROACH_ORDER.index(approach),
+        ),
+    )
+    return {**values, "best": best}
+
+
+def best_social_approach(character: dict[str, Any]) -> tuple[str, str, int]:
+    """按角色卡选择最高的社交方式，返回 (approach, skill_id, value)。"""
+    profile = social_profile(character)
+    approach = str(profile["best"])
+    skill_id = SOCIAL_APPROACH_SKILLS[approach]
+    return approach, skill_id, int(profile.get(approach, 0))
+
+
 # 职业模板。skills 为职业点可投入的技能；credit 为建议信用评级区间
 # （官方允许 Keeper 放宽，因此校验只提示、不硬性拒绝）。
 COC_OCCUPATIONS: dict[str, dict[str, Any]] = {

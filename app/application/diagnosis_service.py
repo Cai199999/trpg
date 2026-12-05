@@ -92,6 +92,9 @@ def diagnose_snapshots(
     npc_trust_samples = 0
     max_guide_attempt = 0
     latest_turn_id = ""
+    rag_hit_turns = 0
+    rag_covered_turns = 0
+    rag_fallback_turns = 0
     llm_calls = 0
     prompt_tokens = 0
     completion_tokens = 0
@@ -205,9 +208,20 @@ def diagnose_snapshots(
         if (
             entry in _ACTION_ENTRIES
             and str(payload.get("intent_label") or "") in _RAG_INTENTS
-            and not (payload.get("rag_recalled_items") or [])
         ):
-            rag_empty.append(turn_id)
+            rag_items = payload.get("rag_recalled_items") or []
+            rag_raw = payload.get("rag_hit_count")
+            if rag_raw is None:
+                # 旧快照没有 raw_count：把被最近消息覆盖的项也算作命中。
+                rag_raw = len(rag_items) + int(payload.get("rag_deduped") or 0)
+            if int(rag_raw) > 0:
+                rag_hit_turns += 1
+                if int(payload.get("rag_deduped") or 0) > 0:
+                    rag_covered_turns += 1
+            else:
+                rag_empty.append(turn_id)
+        if entry in _ACTION_ENTRIES and payload.get("rag_fallback"):
+            rag_fallback_turns += 1
 
     graph = _latest_graph(payloads)
     findings: list[dict[str, Any]] = []
@@ -498,6 +512,9 @@ def diagnose_snapshots(
                 ),
             },
             "rag_empty_turns": len(rag_empty),
+            "rag_hit_turns": rag_hit_turns,
+            "rag_covered_turns": rag_covered_turns,
+            "rag_fallback_turns": rag_fallback_turns,
             "ending_reachability": {
                 "current_node": graph.get("current_node"),
                 "unreachable_nodes": unreachable,

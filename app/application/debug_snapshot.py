@@ -155,6 +155,7 @@ class DebugSnapshotService:
         extra: dict[str, Any] | None = None,
     ) -> TurnSnapshot:
         config = agent_config_for_room(room)
+        rag_items = _rag_items(rag_retrieval)
         payload = {
             "schema_version": 4,
             "turn_id": turn_id,
@@ -171,7 +172,13 @@ class DebugSnapshotService:
             "routing_reason": routing_reason,
             "guide_strategy": guide_strategy,
             "guide_attempt_count": int(guide_attempt_count or 0),
-            "rag_recalled_items": _rag_items(rag_retrieval),
+            # 原始命中数用于 RAG 断言；deduped 表示已被最近消息覆盖。
+            "rag_hit_count": int(
+                (rag_retrieval or {}).get("raw_count") or len(rag_items)
+            ),
+            "rag_deduped": int((rag_retrieval or {}).get("deduped") or 0),
+            "rag_fallback": bool((rag_retrieval or {}).get("fallback")),
+            "rag_recalled_items": rag_items,
             "raw_llm_output": {
                 key: _clip(value, 6000) for key, value in (raw_llm_output or {}).items()
             },
