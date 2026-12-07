@@ -34,8 +34,20 @@ from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.openai_compat import _extract_json
 
 # 角色卡骨架只发送模型需要修改的字段；标准技能由服务端重算，不再整表上送。
+_DEFAULT_COC_NAMES = (
+    "艾琳·布莱克",
+    "詹姆斯·卡特",
+    "索菲亚·罗兰",
+    "威廉·哈珀",
+    "艾米莉·沃森",
+    "卢卡斯·格雷",
+    "诺拉·芬奇",
+    "亨利·莫里斯",
+)
+
 _CHARACTER_SHEET_KEYS = (
     "name",
+    "gender",
     "occupation",
     "age",
     "characteristics",
@@ -77,9 +89,7 @@ class CharacterAgentService:
             form_data = self.character_service.get_form(profile_id)
             default_sheet = form_data.get("base_sheet") or form_data["default_sheet"]
         requirements = form_data.get("requirements")
-        # 大厅只校验规则集最低值，不把故事点数池套进 Agent 建议。
-        if requirements and requirements.get("source") != "ai_gm":
-            requirements = None
+        # 大厅也允许 Agent 基于背景给出属性建议；规则集最低值与点数池仍然有效。
         slot = form_data["mode"]
         base = copy.deepcopy(draft or default_sheet)
         if settings.llm_provider == "mock" or not settings.deepseek_api_key:
@@ -270,9 +280,11 @@ class CharacterAgentService:
                 reply += "\n背景已填入左侧表单，可以直接修改。"
             if warnings:
                 reply += "\n建议：" + "；".join(warnings)
-            ready = (
-                bool(str(sheet.get("name", "")).strip()) and points["remaining"] >= 0
-            )
+            if requirements.get("source") == "ai_gm":
+                ready = (
+                    bool(str(sheet.get("name", "")).strip())
+                    and points["remaining"] >= 0
+                )
             return self._result(
                 reply,
                 sheet,
@@ -328,7 +340,9 @@ class CharacterAgentService:
         lowered = text or ""
         if any(word in lowered for word in ("打手", "战士", "力量", "格斗", "保镖")):
             primary, secondary = "str", "con"
-        elif any(word in lowered for word in ("记者", "调查", "侦探", "学者", "档案")):
+        elif any(word in lowered for word in ("考古", "学者", "研究", "档案")):
+            primary, secondary = "int", "edu"
+        elif any(word in lowered for word in ("记者", "调查", "侦探")):
             primary, secondary = "int", "dex"
         elif any(word in lowered for word in ("医生", "护士", "急救")):
             primary, secondary = ("int", "edu" if "edu" in minimums else "wis")
@@ -397,7 +411,11 @@ class CharacterAgentService:
             match = re.search(r"叫([^\s，。,.!?]{1,12})", text)
             name = match.group(1) if match else ""
         if not name:
-            name = {"coc": "无名调查员", "dnd": "无名冒险者"}.get(slot, "无名旅人")
+            if slot == "coc":
+                seed = hashlib.sha256((text or "默认").encode("utf-8")).digest()
+                name = _DEFAULT_COC_NAMES[seed[0] % len(_DEFAULT_COC_NAMES)]
+            else:
+                name = {"dnd": "无名冒险者"}.get(slot, "无名旅人")
         sheet["name"] = name
         occupation = str(sheet.get("occupation") or "").strip()
         template = self.templates.match(text) if slot == "coc" else None
@@ -469,6 +487,8 @@ class CharacterAgentService:
             parts.append(f"姓名：{sheet['name']}")
         if sheet.get("age"):
             parts.append(f"年龄：{sheet['age']}")
+        if sheet.get("gender"):
+            parts.append(f"性别：{sheet['gender']}")
         if sheet.get("occupation"):
             parts.append(f"职业：{sheet['occupation']}")
         if slot == "coc":
@@ -525,6 +545,10 @@ class CharacterAgentService:
 
     def _skill_focus(self, text: str) -> str:
         lowered = text or ""
+        if any(word in lowered for word in ("考古", "遗迹", "古物", "历史", "文献")):
+            return "archaeology"
+        if any(word in lowered for word in ("摄影", "照片", "拍照")):
+            return "photography"
         if any(
             word in lowered
             for word in ("战斗", "打手", "保镖", "枪", "格斗", "剑", "兵")
@@ -581,6 +605,21 @@ class CharacterAgentService:
                 "history",
                 "persuade",
             ],
+            "archaeology": [
+                "archaeology",
+                "history",
+                "library_use",
+                "spot_hidden",
+                "occult",
+                "language_other",
+            ],
+            "photography": [
+                "photography",
+                "spot_hidden",
+                "stealth",
+                "psychology",
+                "library_use",
+            ],
         }
         ordered = list(priorities.get(focus, priorities["investigation"]))
         for skill_id in COC_SKILL_IDS:
@@ -605,8 +644,8 @@ class CharacterAgentService:
             for skill_id in ordered
             if skill_id not in LOCKED_SKILLS and int(bases.get(skill_id, 0)) < cap
         ]
-        # 聚焦前 4~6 项，避免把职业点摊成“样样 1 点”。
-        candidates = candidates[: max(4, min(6, len(candidates)))]
+        # 每次只给角色 2~3 项有特点的技能，避免摊成“样样 1 点”。
+        candidates = candidates[:3]
         spent = 0
         while budget > 0 and candidates:
             progressed = False
@@ -660,13 +699,14 @@ class CharacterAgentService:
         ]
         focus = self._skill_focus(text)
         ordered = self._skill_priority(focus)
+        signature = [skill_id for skill_id in ordered if skill_id not in LOCKED_SKILLS][
+            :3
+        ]
         occupation_ordered = [
-            skill_id for skill_id in ordered if skill_id in occupation_skills
+            skill_id for skill_id in signature if skill_id in occupation_skills
         ]
         occupation_ordered += [
-            skill_id
-            for skill_id in occupation_skills
-            if skill_id not in occupation_ordered
+            skill_id for skill_id in signature if skill_id not in occupation_ordered
         ]
 
         occupation_budget = int(budget["occupation_points"])
@@ -687,15 +727,7 @@ class CharacterAgentService:
         personal_budget = max(0, int(budget["personal_points"]) - custom_spent)
         # 兴趣点优先投到非职业技能，避免出现“职业点 204/190”的展示歧义；
         # 若兴趣点还有剩余，再允许补到职业技能（CoC 规则允许）。
-        personal_ordered = [
-            skill_id
-            for skill_id in ordered
-            if skill_id not in occupation_skills and skill_id not in LOCKED_SKILLS
-        ] + [
-            skill_id
-            for skill_id in ordered
-            if skill_id in occupation_skills and skill_id not in LOCKED_SKILLS
-        ]
+        personal_ordered = list(signature)
         self._add_skill_points(
             skills,
             bases,
@@ -1012,8 +1044,9 @@ class CharacterAgentService:
             "sheet 只需返回需要修改的字段；标准技能不要整表重复输出。\n"
             f"{requirement_text}\n"
             f"角色卡骨架：{json.dumps(self._compact_sheet(default_sheet), ensure_ascii=False)}\n"
-            "可编辑顶层字段：name, occupation, age, characteristics, background, "
-            "secret_line, skills（仅自定义技能）, skill_labels。"
+            "可编辑顶层字段：name, gender, occupation, age, characteristics, "
+            "background, secret_line, skills（仅自定义技能）, skill_labels。"
+            "性别不确定时留空，不要编造。"
         )
 
     def _deepseek_reply(

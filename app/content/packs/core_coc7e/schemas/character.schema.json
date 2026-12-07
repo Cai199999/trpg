@@ -5,6 +5,8 @@
   "required": ["name", "characteristics", "skills"],
   "properties": {
     "name": { "type": "string", "minLength": 1 },
+    "gender": { "type": "string", "maxLength": 32 },
+    "age": { "type": "integer", "minimum": 1, "maximum": 120 },
     "occupation": { "type": "string" },
     "characteristics": {
       "type": "object",

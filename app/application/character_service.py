@@ -482,6 +482,7 @@ class CharacterService:
             # 自定义技能的中文名；id -> label。
             base["skill_labels"] = {}
             base["removed_skills"] = []
+            base["gender"] = ""
             base["occupation"] = ""
             base["age"] = None
             base["luck"] = 0
@@ -530,6 +531,7 @@ class CharacterService:
         if slot == "coc":
             meta = [
                 _field("name", "姓名", "name"),
+                _field("gender", "性别", "gender"),
                 _field("occupation", "职业", "occupation"),
                 _field("age", "年龄", "age", "number", min=1, max=120),
             ]
@@ -1198,6 +1200,7 @@ class CharacterService:
                         "title": "基本信息",
                         "fields": [
                             _field("name", "姓名", "name"),
+                            _field("gender", "性别", "gender"),
                             _field("occupation", "职业", "occupation"),
                             _field("age", "年龄", "age", "number", min=1, max=120),
                         ],

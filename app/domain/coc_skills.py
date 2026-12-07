@@ -373,11 +373,16 @@ def resolve_occupation(text: str | None) -> dict[str, Any]:
         if candidates:
             _, key, occupation = candidates[0]
             return {"key": key, **occupation}
-    occupation = COC_OCCUPATIONS["investigator"]
+    # 未登记职业不强绑“调查员”模板：保留职业名，职业点可用于任意技能，
+    # 后续检定只依赖技能/属性，不依赖职业目录。
     return {
-        "key": "investigator",
-        "label": raw or occupation["label"],
-        **occupation,
+        "key": "freeform",
+        "label": raw or "调查员",
+        "formula": "edu4",
+        "skills": tuple(
+            skill_id for skill_id in COC_SKILL_IDS if skill_id not in LOCKED_SKILLS
+        ),
+        "credit": (0, 0),
     }
 
 

@@ -393,3 +393,85 @@ def test_coc_agent_infers_archaeologist_instead_of_detective_template(
     sheet = reply["sheet"]
     assert "考古" in sheet["occupation"]
     assert sheet["background"]["ideology"] != "真相必须被记录下来。"
+
+
+def test_unknown_occupation_is_freeform_not_investigator() -> None:
+    from app.domain.coc_skills import resolve_occupation
+
+    occupation = resolve_occupation("潜水员")
+    assert occupation["key"] == "freeform"
+    assert occupation["label"] == "潜水员"
+    assert "archaeology" in occupation["skills"]
+
+
+def test_agent_creates_attributes_and_two_to_three_signature_skills(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "我想成为一个考古学家，喜欢遗迹、古物和文献。",
+                }
+            ],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    ).json()
+    sheet = reply["sheet"]
+    requirements = form["requirements"]
+    assert any(
+        int(sheet["characteristics"][key]) > int(requirements["minimums"][key])
+        for key in requirements["minimums"]
+    )
+    bases = skill_budget(sheet["characteristics"], sheet["occupation"])["bases"]
+    raised = [
+        skill_id
+        for skill_id, value in (sheet.get("skills") or {}).items()
+        if int(value) > int(bases.get(skill_id, 0))
+    ]
+    assert 2 <= len(raised) <= 3
+    assert "考古" in sheet["occupation"]
+
+
+def test_agent_default_name_is_common_foreign_full_name(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [{"role": "user", "content": "我想成为一个考古学家"}],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    ).json()
+    name = reply["sheet"]["name"]
+    assert "·" in name
+    assert name != "无名调查员"
+
+
+def test_coc_character_form_exposes_gender(client: TestClient) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    meta = next(
+        section for section in form["form"]["sections"] if section["id"] == "meta"
+    )
+    assert any(field["path"] == "gender" for field in meta["fields"])
+    assert form["base_sheet"]["gender"] == ""

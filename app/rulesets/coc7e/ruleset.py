@@ -700,6 +700,12 @@ class CoC7eRuleSet:
                             value=character.get("occupation", ""),
                         ),
                         FieldSpec(
+                            id="gender",
+                            label="性别",
+                            kind="text",
+                            value=character.get("gender", ""),
+                        ),
+                        FieldSpec(
                             id="description",
                             label="描述",
                             kind="text",
