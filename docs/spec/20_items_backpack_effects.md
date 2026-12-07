@@ -3,8 +3,14 @@
 > 版本：v0.1（2026-12-05）  
 > 状态：设计固化，未实现  
 > 定位：后续演进的统一方向；实现前先把契约、断言和开放问题钉死。  
+> CoC 落地口径以 `24_coc_items_evolution.md` 为准（个人/公共背包、永久性、迁移顺序）。  
+> 口径更新（2026-12-07）：原始设想保留；CoC 先行实现以 `24_coc_items_evolution.md`
+> 与 `21_state_effects_ledger.md` 为准。主要差异：账号容器后置；数值改用骰子表达式；
+> Item Agent 可写道具容器但不能写角色状态；普通道具按获得者发放。  
 > 相关：`03_persistence_layer.md`、`06_event_schema.md`、`09_eval_design.md`、
-> `15_agent_tool_auth.md`、`19_map_formats.md`
+> `15_agent_tool_auth.md`、`19_map_formats.md`、
+> `21_state_effects_ledger.md`（属性/特质变更的裁决架构）、
+> `24_coc_items_evolution.md`（CoC 先行落地方案）
 
 ## 0. 结论
 
@@ -71,8 +77,10 @@
   - 输入：故事背景、当前环境倾向、目标玩家；
   - 输出：名称、描述、属性影响列表（属性 + 正负号 + 数值）、使用次数；
   - 环境倾向只决定“影响哪几个属性”，不决定数值；
-  - 数值 1–10 随机，必须带种子；
-  - Item Agent 只能输出结构化 effect，不能直接写角色状态。
+  - 数值 1–10 随机，必须带种子（CoC 落地改为骰子表达式，见 `24`）；
+  - Item Agent 只能输出结构化 effect，不能直接写角色状态；
+    CoC 落地口径（`24_coc_items_evolution.md`）允许 Item Agent 直接写道具容器，
+    但仍不能写角色属性/状态或应用效果。
 - 拼装后返回故事 Agent，再分配给玩家；需要明确“每人一个副本”还是“全队一件”。
 
 ### 2.4 效果作用域
@@ -101,7 +109,7 @@
 3. **属性白名单与量纲**：HP/SAN/技能/特性不能用同一个 1–10；需要每类属性的
    上限、叠加规则、最小/最大变化。
 4. **随机性与可复现**：1–10 随机必须带种子；Item Agent 输出必须可版本化、
-   可回归。
+   可回归。CoC 落地不使用 1–10 随机，只用骰子表达式（见 `24`）。
 5. **Item Agent 权限**：只能输出 schema 化 effect；不能直接改状态、发道具；
    环境倾向需要固定 taxonomy。
 6. **关键道具可见性**：公共背包描述是否泄露节点/秘密/结局；使用是否消耗；
@@ -167,6 +175,20 @@ key_item.used
 - 死亡清空：硬核死亡按约定清空容器，并记录事件；
 - 可见性：隐藏/未发现道具不能进入玩家上下文或公开叙事；
 - 幂等：双击、重试、重复请求不能重复发放或重复应用。
+
+### 4.4 与 CoC 先行口径的字段映射（2026-12-07）
+
+| 原始字段 / 设想 | 现行口径 | 说明 |
+| --- | --- | --- |
+| `ItemTemplate.effect_schema` | `items` 贡献里的 `effects[]`（沿用 `schema_version: 1`） | 不单独发明 template schema |
+| `Effect.attribute` | `path` | 可指向 `derived.san`、`characteristics.str`、`skills.x`、`conditions` |
+| `Effect.value` | `value`（固定）或 `value_expr`（骰子） | LLM 不选值，骰子层执行 |
+| `Effect.duration` | `scope` + `trait_scope` | `adventure` / `permanent`；特质用 `adventures:N` / `until_event` / `permanent` |
+| `owner_account_id` | `recipient_profile_id` | CoC 先行按获得者；账号资产 3D 再做 |
+| `warehouse` / `backpack` | 暂不做 | CoC 先行只做 `session_backpack` / `public_backpack` |
+| 数值 1–10 随机 | 骰子表达式 | `1d3` / `1d10`，记录种子与掷值 |
+| Item Agent 不能写角色状态 | 保持不变 | 可写道具容器，不能写角色属性/状态/节点 |
+| 每人一个副本 / 全队一件 | 按获得者发放 | 只有明确全队奖励才复制 |
 
 ## 5. 未来测评集
 

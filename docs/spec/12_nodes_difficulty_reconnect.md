@@ -4,6 +4,7 @@
 > 更新：2026-12-02  
 > 状态：规格阶段，尚未开始编码  
 > 修订：`01_product_spec.md`、`05_run_sheet_schema.md`、`06_event_schema.md`、`07_room_api.md`、`08_ui_wireframes.md`、`09_eval_design.md`、`10_character_rubric.md`、`11_models_and_migrations.md`  
+> 引导与节奏：`22_story_generation_and_guidance.md`  
 > 冲突时以本文为准。
 
 ## 0. 结论
@@ -104,6 +105,10 @@
 - 关键节点必须构成 DAG，至少两条路径通向结局，不能单线串死。
 - 每个关键节点的选择必须导致不同分支：至少两个不同的 `next` 或不同后果。
 - 允许多个节点收敛到同一结局，避免结局数量爆炸；必要时允许大量结局，不设硬上限。
+- 结局集合必须包含至少一个 `guaranteed: true` 的保底结局（无可挽回）；
+  `guaranteed` 即 `irreversible`，可有多个但至少一个；
+  引导/重规划耗尽时进入该结局并触发回滚，详见
+  `22_story_generation_and_guidance.md`。
 - AI 必须在开场和场景转换时用故事线索串联关键节点，不能只报节点名。
 
 ### 1.4 隐藏与可见性

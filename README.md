@@ -10,6 +10,10 @@
 基线文档：[`docs/spec/baseline/BASELINE_v1_1.md`](docs/spec/baseline/BASELINE_v1_1.md)（v1.0 保留为历史）  
 规则与内容包：[`docs/spec/17_rulesets_and_content_packs.md`](docs/spec/17_rulesets_and_content_packs.md)  
 局内道具/背包/属性效果（设计草案）：[`docs/spec/20_items_backpack_effects.md`](docs/spec/20_items_backpack_effects.md)  
+状态变更与效果裁决（设计草案）：[`docs/spec/21_state_effects_ledger.md`](docs/spec/21_state_effects_ledger.md)  
+故事生成与 AIGM 引导（设计草案）：[`docs/spec/22_story_generation_and_guidance.md`](docs/spec/22_story_generation_and_guidance.md)  
+沉浸式前端与 3D 表现（设计草案）：[`docs/spec/23_immersive_frontend_3d.md`](docs/spec/23_immersive_frontend_3d.md)  
+CoC 平台道具与效果演进（设计草案）：[`docs/spec/24_coc_items_evolution.md`](docs/spec/24_coc_items_evolution.md)  
 今日工作固化：[`docs/memory/2026-12-03_daily_summary.md`](docs/memory/2026-12-03_daily_summary.md)
 
 ## 本地运行

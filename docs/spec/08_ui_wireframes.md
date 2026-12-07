@@ -3,7 +3,8 @@
 > 版本：v0.1  
 > 更新：2026-12-02  
 > 状态：规格阶段，尚未开始编码  
-> 上位文档：`01_product_spec.md`、`07_room_api.md`
+> 上位文档：`01_product_spec.md`、`07_room_api.md`  
+> 3D 与表现层演进：`23_immersive_frontend_3d.md`
 
 ## 0. 原则
 
