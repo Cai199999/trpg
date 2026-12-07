@@ -3146,7 +3146,53 @@ function renderField(field, target = el.character) {
     addResource(field, target);
     return;
   }
+  if (field.kind === "traits") {
+    renderTraits(field.value || [], target);
+    return;
+  }
   addRow(field.label || field.id, formatValue(field), target);
+}
+
+function renderTraits(traits, target = el.character) {
+  if (!traits.length) {
+    const empty = document.createElement("p");
+    empty.className = "field-text";
+    empty.textContent = "暂无特质";
+    target.appendChild(empty);
+    return;
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "trait-list";
+  for (const trait of traits) {
+    const card = document.createElement("div");
+    card.className = `trait-card trait-${trait.scope_type || "event"}`;
+    const icon = document.createElement("span");
+    icon.className = "trait-icon";
+    icon.textContent =
+      trait.scope_type === "permanent"
+        ? "◆"
+        : trait.scope_type === "adventures"
+          ? "◈"
+          : "◇";
+    const body = document.createElement("div");
+    body.className = "trait-body";
+    const name = document.createElement("div");
+    name.className = "trait-name";
+    name.textContent = `${trait.name || trait.trait_id || "特质"}${
+      Number(trait.stacks) > 1 ? ` ×${trait.stacks}` : ""
+    }`;
+    const meta = document.createElement("div");
+    meta.className = "trait-meta";
+    const parts = [trait.scope_label || trait.scope || ""];
+    if (trait.source) parts.push(`来源：${trait.source}`);
+    parts.push(trait.visibility_label || "本人可见");
+    parts.push(trait.removable ? "可解除" : "不可解除");
+    meta.textContent = parts.filter(Boolean).join(" · ");
+    body.append(name, meta);
+    card.append(icon, body);
+    wrap.appendChild(card);
+  }
+  target.appendChild(wrap);
 }
 
 function renderTable(rows, target = el.character) {

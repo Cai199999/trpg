@@ -8,6 +8,7 @@
 - list：字符串列表
 - table：表格（技能、法术等）
 - roll：可点击的检定快捷项
+- traits：特质卡片（生命周期配色、来源、剩余次数、可见性）
 - hidden：仅后端使用、不下发展示
 """
 
@@ -24,6 +25,7 @@ FIELD_KINDS = {
     "list",
     "table",
     "roll",
+    "traits",
     "hidden",
 }
 

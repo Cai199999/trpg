@@ -185,6 +185,43 @@ def normalize_character(sheet: dict[str, Any]) -> dict[str, Any]:
     return character
 
 
+def _trait_panel_item(trait: dict[str, Any]) -> dict[str, Any]:
+    """把权威 trait 记录转成面板展示项；前端只按 scope_type 上色。"""
+    scope = str(trait.get("scope") or "")
+    if scope == "permanent":
+        scope_type = "permanent"
+        remaining = None
+    elif scope.startswith("adventures:"):
+        scope_type = "adventures"
+        try:
+            remaining = int(scope.split(":", 1)[1])
+        except (TypeError, ValueError):
+            remaining = 1
+    else:
+        scope_type = "event"
+        remaining = None
+    visibility = str(trait.get("visibility") or "owner")
+    source = str(trait.get("source_type") or "")
+    source_id = str(trait.get("source_id") or "")
+    return {
+        "trait_id": trait.get("trait_id"),
+        "name": trait.get("name") or trait.get("trait_id"),
+        "scope": scope,
+        "scope_label": scope_label(scope),
+        "scope_type": scope_type,
+        "remaining": remaining,
+        "stacks": int(trait.get("stacks") or 1),
+        "source": f"{source}:{source_id}" if source_id else source,
+        "removable": scope_type != "permanent",
+        "visibility": visibility,
+        "visibility_label": {
+            "owner": "本人",
+            "table": "队伍",
+            "dm": "DM",
+        }.get(visibility, visibility),
+    }
+
+
 class CoC7eRuleSet:
     descriptor = COC_DESCRIPTOR
 
@@ -602,22 +639,27 @@ class CoC7eRuleSet:
             sections=(
                 SectionSpec(id="vitals", title="状态", fields=vitals),
                 SectionSpec(
-                    id="traits",
-                    title="特质与状态",
+                    id="conditions",
+                    title="当前状态",
                     fields=(
                         FieldSpec(
                             id="conditions",
-                            label="当前状态",
+                            label="状态",
                             kind="tags",
                             value=list(character.get("conditions") or []),
                         ),
+                    ),
+                ),
+                SectionSpec(
+                    id="traits",
+                    title="特质",
+                    fields=(
                         FieldSpec(
                             id="traits",
                             label="特质",
-                            kind="list",
+                            kind="traits",
                             value=[
-                                f"{trait.get('name') or trait.get('trait_id')}"
-                                f"（{scope_label(str(trait.get('scope') or ''))}）"
+                                _trait_panel_item(trait)
                                 for trait in (character.get("traits") or [])
                                 if isinstance(trait, dict)
                             ],

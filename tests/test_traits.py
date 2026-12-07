@@ -114,6 +114,16 @@ def test_trait_effects_apply_and_rollback() -> None:
     assert traits[0]["trait_id"] == "cold_sweat"
     assert traits[0]["applied_effects"]
 
+    panel = service.get_session(room_id, profile["id"]).character_panel
+    traits_section = next(
+        section for section in panel["sections"] if section["id"] == "traits"
+    )
+    item = traits_section["fields"][0]["value"][0]
+    assert item["scope_type"] == "adventures"
+    assert item["remaining"] == 1
+    assert item["removable"] is True
+    assert item["visibility_label"] == "本人"
+
     removed = _run_tool(service, room_id, "trait_remove", {"trait_id": "cold_sweat"})
     assert removed["ok"] is True
     assert removed["result"]["status"] == "removed"

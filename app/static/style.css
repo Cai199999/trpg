@@ -649,6 +649,18 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .character .field-text { margin: 4px 0; color: var(--text); }
 .character .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .character .chip { background: #1f2d40; border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; font-size: 11px; }
+.character .trait-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.character .trait-card { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; padding: 6px 8px; background: #172130; }
+.character .trait-icon { font-size: 12px; line-height: 1.4; }
+.character .trait-body { min-width: 0; }
+.character .trait-name { font-size: 12px; font-weight: 600; }
+.character .trait-meta { font-size: 10px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.character .trait-permanent { border-left-color: #d4a72c; }
+.character .trait-permanent .trait-icon { color: #d4a72c; }
+.character .trait-adventures { border-left-color: #58a6ff; }
+.character .trait-adventures .trait-icon { color: #58a6ff; }
+.character .trait-event { border-left-color: #a371f7; }
+.character .trait-event .trait-icon { color: #a371f7; }
 .character .panel-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .character .panel-table td { padding: 2px 0; border-bottom: 1px dashed #243040; }
 .character .panel-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
