@@ -345,14 +345,27 @@ def _prompt_sections(
 
 
 def _extract_json(text: str) -> dict[str, Any]:
+    """从模型输出中提取第一个 JSON 对象，容忍尾随解释/第二个对象。"""
     cleaned = text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
     cleaned = re.sub(r"\s*```$", "", cleaned)
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start >= 0 and end > start:
-        cleaned = cleaned[start : end + 1]
-    return json.loads(cleaned)
+    try:
+        data = json.loads(cleaned)
+        if isinstance(data, dict):
+            return data
+    except json.JSONDecodeError:
+        pass
+    decoder = json.JSONDecoder()
+    for index, char in enumerate(cleaned):
+        if char != "{":
+            continue
+        try:
+            data, _end = decoder.raw_decode(cleaned[index:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict):
+            return data
+    raise ValueError("模型输出中没有可解析的 JSON 对象")
 
 
 _RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504}
