@@ -62,8 +62,9 @@ CoC 先行口径（2026-12-07）：个人局内背包容量统一为 **5**
 （带入 + 局内获得合计），由 `ITEM_PERSONAL_CAPACITY` 配置；
 公共背包无上限。详见 `24_coc_items_evolution.md`。
 
-局外仓库当前已落地 **只读 + 搜索**（`GET /me/warehouse?q=`）；
-存入/带出转移矩阵仍待后续批次。
+局外仓库当前已落地 **只读 + 搜索 + 带入/带出**
+（`GET /me/warehouse?q=`、withdraw/deposit）；账号背包与完整转移矩阵
+仍待后续批次。
 
 ### 2.2 道具类型
 

@@ -2333,6 +2333,13 @@ function renderBackpackList(target, items, emptyText) {
     use.textContent = "使用";
     actions.appendChild(use);
     if (item.container === "personal") {
+      const deposit = document.createElement("button");
+      deposit.type = "button";
+      deposit.className = "ghost tiny";
+      deposit.dataset.action = "deposit";
+      deposit.dataset.itemId = String(item.id);
+      deposit.textContent = "存入仓库";
+      actions.appendChild(deposit);
       const discard = document.createElement("button");
       discard.type = "button";
       discard.className = "ghost tiny";
@@ -2461,6 +2468,57 @@ async function discardBackpackItem(itemId) {
   }
 }
 
+async function depositBackpackItem(itemId) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    await request("/api/v1/me/warehouse/deposit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        room_id: state.sessionId,
+        profile_id: state.activeProfile.id,
+        item_id: itemId,
+      }),
+    });
+    setBackpackStatus("已存入仓库");
+    await refresh();
+    await loadWarehouse();
+  } catch (error) {
+    showError(error.message);
+    await loadBackpack();
+  }
+}
+
+async function withdrawWarehouseItem(warehouseItemId) {
+  if (
+    !state.sessionId ||
+    !state.session ||
+    state.session.status !== "playing"
+  ) {
+    showToast("请先进入进行中的房间");
+    return;
+  }
+  try {
+    await request(
+      `/api/v1/me/warehouse/${warehouseItemId}/withdraw`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          room_id: state.sessionId,
+          profile_id: state.activeProfile.id,
+        }),
+      }
+    );
+    setBackpackStatus("已带入房间");
+    showToast("已带入当前房间");
+    await loadWarehouse();
+    await refresh();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
 function bindBackpackEvents() {
   el.backpackScopeBtn?.addEventListener("click", () => {
     state.backpackAllPlayers = !state.backpackAllPlayers;
@@ -2500,6 +2558,7 @@ function bindBackpackEvents() {
       const itemId = Number(button.dataset.itemId);
       if (button.dataset.action === "use") useBackpackItem(itemId);
       if (button.dataset.action === "discard") discardBackpackItem(itemId);
+      if (button.dataset.action === "deposit") depositBackpackItem(itemId);
     });
     root.addEventListener("dragstart", (event) => {
       const card = event.target.closest("[data-item-id]");
@@ -4302,7 +4361,17 @@ function renderWarehouse() {
     const desc = document.createElement("p");
     desc.className = "warehouse-desc";
     desc.textContent = item.description || "";
-    card.append(head, desc);
+    const actions = document.createElement("div");
+    actions.className = "warehouse-actions";
+    if (state.sessionId && state.session?.status === "playing") {
+      const withdraw = document.createElement("button");
+      withdraw.type = "button";
+      withdraw.className = "ghost tiny";
+      withdraw.dataset.warehouseId = String(item.id);
+      withdraw.textContent = "带入当前房间";
+      actions.appendChild(withdraw);
+    }
+    card.append(head, desc, actions);
     el.warehouseList.appendChild(card);
   }
 }
@@ -4459,6 +4528,10 @@ el.charactersBtn.addEventListener("click", async () => {
   await loadCharactersDrawer();
 });
 el.warehouseBtn.addEventListener("click", openWarehouseDrawer);
+el.warehouseList?.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-warehouse-id]");
+  if (button) withdrawWarehouseItem(Number(button.dataset.warehouseId));
+});
 el.warehouseSearch?.addEventListener("input", () => {
   if (state.warehouseTimer) clearTimeout(state.warehouseTimer);
   state.warehouseTimer = setTimeout(

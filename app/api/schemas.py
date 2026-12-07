@@ -129,6 +129,17 @@ class AnswerQuestionRequest(BaseModel):
     edit_count: int = Field(default=0, ge=0, le=10_000)
 
 
+class WarehouseWithdrawRequest(BaseModel):
+    room_id: int = Field(gt=0)
+    profile_id: int = Field(gt=0)
+
+
+class WarehouseDepositRequest(BaseModel):
+    room_id: int = Field(gt=0)
+    profile_id: int = Field(gt=0)
+    item_id: int = Field(gt=0)
+
+
 class A2AFeedbackRequest(BaseModel):
     trace_id: str = Field(default="", max_length=128)
     request_id: str = Field(min_length=1, max_length=128)

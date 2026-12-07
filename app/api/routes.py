@@ -34,6 +34,8 @@ from app.api.schemas import (
     StoryChatRequest,
     SetRoomCharacterRequest,
     ShareSecretRequest,
+    WarehouseDepositRequest,
+    WarehouseWithdrawRequest,
 )
 from app.application.auth_service import AuthService
 from app.application.catalog_service import CatalogService
@@ -152,6 +154,24 @@ def set_active_profile(payload: ActiveProfileRequest) -> dict:
 def list_warehouse(q: str = Query(default="", max_length=100)) -> dict:
     """故事外仓库：当前账号的持久道具，支持名称/描述搜索。"""
     return {"items": warehouse_service.list_items(q)}
+
+
+@router.post("/me/warehouse/{warehouse_item_id}/withdraw")
+def withdraw_warehouse_item(
+    warehouse_item_id: int, payload: WarehouseWithdrawRequest
+) -> dict:
+    """仓库道具带入当前房间个人背包。"""
+    return warehouse_service.withdraw(
+        warehouse_item_id, payload.room_id, payload.profile_id
+    )
+
+
+@router.post("/me/warehouse/deposit")
+def deposit_warehouse_item(payload: WarehouseDepositRequest) -> dict:
+    """房间个人道具存入仓库。"""
+    return warehouse_service.deposit(
+        payload.room_id, payload.profile_id, payload.item_id
+    )
 
 
 @router.get("/me/characters")

@@ -489,6 +489,24 @@ class GameRepository:
             )
         return list(session.scalars(statement.order_by(WarehouseItem.id.desc())).all())
 
+    def get_warehouse_item(
+        self, session: Session, item_id: int, user_id: int | None = None
+    ) -> WarehouseItem | None:
+        statement = select(WarehouseItem).where(WarehouseItem.id == item_id)
+        if user_id is not None:
+            statement = statement.where(WarehouseItem.user_id == user_id)
+        return session.scalar(statement)
+
+    def update_warehouse_item(
+        self, session: Session, item: WarehouseItem, **fields: Any
+    ) -> WarehouseItem:
+        for key, value in fields.items():
+            if hasattr(item, key):
+                setattr(item, key, value)
+        item.updated_at = utcnow()
+        session.add(item)
+        return item
+
     @staticmethod
     def warehouse_item_to_dict(item: WarehouseItem) -> dict[str, Any]:
         return {

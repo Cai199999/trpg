@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -26,6 +27,9 @@ class ItemSettlementService:
     def settle(self, session: Session, room: Room, ruleset: Any) -> dict[str, Any]:
         items = self.repo.list_items(
             session, room.id, status="active", include_public=False
+        )
+        items += self.repo.list_items(
+            session, room.id, status="consumed", include_public=False
         )
         events = self.repo.list_events(session, room.id)
         rolled_sequences = {
@@ -128,6 +132,41 @@ class ItemSettlementService:
             rolled_back += 1
 
         for item in items:
+            # 仓库来源道具：未消耗则原样归还，已消耗则从仓库删除。
+            if item.source_type == "warehouse" and item.source_id:
+                warehouse_item = self.repo.get_warehouse_item(
+                    session, int(item.source_id)
+                )
+                if warehouse_item is not None:
+                    if item.status == "consumed":
+                        self.repo.update_warehouse_item(
+                            session, warehouse_item, status="deleted"
+                        )
+                        event_type = "warehouse.consumed"
+                    else:
+                        self.repo.update_warehouse_item(
+                            session,
+                            warehouse_item,
+                            status="active",
+                            uses_remaining=item.uses_remaining,
+                            effects_json=copy.deepcopy(item.effects_json or []),
+                        )
+                        event_type = "warehouse.returned"
+                    self.repo.append_event(
+                        session,
+                        room,
+                        event_type,
+                        "table",
+                        f"player:{item.owner_profile_id}",
+                        "system",
+                        None,
+                        {
+                            "warehouse_item_id": warehouse_item.id,
+                            "room_item_id": item.id,
+                            "uses_remaining": item.uses_remaining,
+                        },
+                        canon=True,
+                    )
             self.repo.update_item(session, item, status="expired")
             visibility = (
                 "table"

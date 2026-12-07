@@ -1,16 +1,20 @@
-"""故事外仓库：账号级持久道具的只读查询与搜索。
+"""故事外仓库：账号级持久道具的查询、搜索与房间转移。
 
 边界：
 - 仓库不绑定角色；
-- 只返回当前账号的 active 道具；
-- 搜索同时匹配名称与描述；
-- P0 只读；存入/带出在后续批次接入。
+- 带入：仓库 → 房间个人背包，仓库记录标记 in_room；
+- 带出：房间个人背包 → 仓库，房间道具标记 transferred；
+- 仓库来源的道具在房间结束/消耗时回到仓库或标记删除；
+- 只返回当前账号的 active 道具。
 """
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
+from app.config import settings
+from app.domain.errors import GameError
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
@@ -24,3 +28,150 @@ class WarehouseService:
             user = self.repo.get_or_create_demo_user(session)
             items = self.repo.list_warehouse_items(session, user.id, query)
             return [self.repo.warehouse_item_to_dict(item) for item in items]
+
+    def withdraw(
+        self, warehouse_item_id: int, room_id: int, profile_id: int
+    ) -> dict[str, Any]:
+        """仓库道具带入当前房间的个人背包。"""
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            warehouse_item = self.repo.get_warehouse_item(
+                session, warehouse_item_id, user.id
+            )
+            if warehouse_item is None or warehouse_item.status != "active":
+                raise GameError("WAREHOUSE_ITEM_NOT_FOUND", "仓库道具不存在", 404)
+            room = self.repo.get_room(session, room_id)
+            if room is None or room.status != "playing":
+                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
+            member = self.repo.get_member_by_profile(session, room.id, profile_id)
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            existing = self.repo.list_items(
+                session,
+                room.id,
+                profile_id=profile_id,
+                include_public=False,
+                container="personal",
+                status="active",
+            )
+            if len(existing) >= settings.item_personal_capacity:
+                raise GameError(
+                    "ITEM_BACKPACK_FULL",
+                    f"个人背包已满（上限 {settings.item_personal_capacity}）",
+                    409,
+                )
+            item = self.repo.create_item(
+                session,
+                room,
+                owner_profile_id=profile_id,
+                container="personal",
+                item_type="session_item",
+                name=warehouse_item.name,
+                description=warehouse_item.description,
+                uses_remaining=warehouse_item.uses_remaining,
+                effects=copy.deepcopy(warehouse_item.effects_json or []),
+                visibility="personal",
+                source_type="warehouse",
+                source_id=str(warehouse_item.id),
+            )
+            self.repo.update_warehouse_item(session, warehouse_item, status="in_room")
+            item_dict = self.repo.item_to_dict(item)
+            self.repo.append_event(
+                session,
+                room,
+                "warehouse.withdrawn",
+                "table",
+                f"player:{profile_id}",
+                "player",
+                None,
+                {
+                    "warehouse_item_id": warehouse_item.id,
+                    "item": item_dict,
+                },
+                canon=True,
+            )
+            return {
+                "item": item_dict,
+                "warehouse_item": self.repo.warehouse_item_to_dict(warehouse_item),
+            }
+
+    def deposit(self, room_id: int, profile_id: int, item_id: int) -> dict[str, Any]:
+        """房间个人背包 → 仓库；仓库来源道具优先原样归还。"""
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            room = self.repo.get_room(session, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            member = self.repo.get_member_by_profile(session, room.id, profile_id)
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            item = self.repo.get_item(session, room.id, item_id)
+            if item is None or item.status != "active":
+                raise GameError("ITEM_NOT_FOUND", "道具不存在或已失效", 404)
+            if item.container != "personal" or item.owner_profile_id != profile_id:
+                raise GameError("ITEM_NOT_OWNED", "这不是你的个人道具", 403)
+
+            if item.source_type == "warehouse" and item.source_id:
+                warehouse_item = self.repo.get_warehouse_item(
+                    session, int(item.source_id), user.id
+                )
+                if warehouse_item is not None:
+                    self.repo.update_warehouse_item(
+                        session,
+                        warehouse_item,
+                        status="active",
+                        uses_remaining=item.uses_remaining,
+                        effects_json=copy.deepcopy(item.effects_json or []),
+                    )
+                    self.repo.update_item(session, item, status="transferred")
+                    warehouse_dict = self.repo.warehouse_item_to_dict(warehouse_item)
+                    self.repo.append_event(
+                        session,
+                        room,
+                        "warehouse.returned",
+                        "table",
+                        f"player:{profile_id}",
+                        "player",
+                        None,
+                        {
+                            "warehouse_item_id": warehouse_item.id,
+                            "room_item_id": item.id,
+                        },
+                        canon=True,
+                    )
+                    return {
+                        "warehouse_item": warehouse_dict,
+                        "item": self.repo.item_to_dict(item),
+                    }
+
+            warehouse_item = self.repo.create_warehouse_item(
+                session,
+                user.id,
+                name=item.name,
+                description=item.description,
+                item_type="persistent_item",
+                uses_remaining=item.uses_remaining,
+                effects=copy.deepcopy(item.effects_json or []),
+                source="room",
+            )
+            self.repo.update_item(session, item, status="transferred")
+            warehouse_dict = self.repo.warehouse_item_to_dict(warehouse_item)
+            self.repo.append_event(
+                session,
+                room,
+                "warehouse.deposited",
+                "table",
+                f"player:{profile_id}",
+                "player",
+                None,
+                {
+                    "warehouse_item_id": warehouse_item.id,
+                    "room_item_id": item.id,
+                    "name": item.name,
+                },
+                canon=True,
+            )
+            return {
+                "warehouse_item": warehouse_dict,
+                "item": self.repo.item_to_dict(item),
+            }
