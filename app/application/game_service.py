@@ -325,7 +325,9 @@ class GameService:
                 {
                     "text": opening_text,
                     "flagged": guard.issues,
+                    "proposed": True,
                 },
+                canon=False,
             )
             if llm_error:
                 self.repo.append_event(
@@ -496,6 +498,7 @@ class GameService:
                         + repeated_narration,
                         "repeated": True,
                         "flagged": [],
+                        "proposed": True,
                         "progress": {
                             "status": "repeat",
                             "label": "重复行动",
@@ -506,6 +509,7 @@ class GameService:
                             "fallback": False,
                         },
                     },
+                    canon=False,
                 )
                 state = dict(room.state_json or {})
                 state["clock_min"] = int(state.get("clock_min", 0)) + 1
@@ -870,7 +874,9 @@ class GameService:
                         "flagged": guard_issues,
                         "turn_id": turn_id,
                         "progress": progress,
+                        "proposed": True,
                     },
+                    canon=False,
                 )
             # 结构化埋点：与叙事事件同事务写入，保证报表可回溯。
             self.analytics.record_interaction(
@@ -994,6 +1000,7 @@ class GameService:
                     "narrate_narration": narration.narration,
                 },
                 tool_calls=tool_results,
+                effect_chain=self._effect_chain_from_tool_results(tool_results),
                 final_narrative=narration_text,
                 key_node_advanced=node_resolved,
                 secondary_node_logged=secondary_node_logged,
@@ -1943,6 +1950,32 @@ class GameService:
                 }
             )
         return candidates, preconditions
+
+    @staticmethod
+    def _effect_chain_from_tool_results(
+        tool_results: list[dict[str, Any]] | None,
+    ) -> list[dict[str, Any]]:
+        """从工具结果里提取“提议 → 裁决”链，供调试快照归档。"""
+        chain: list[dict[str, Any]] = []
+        for call in tool_results or []:
+            if not isinstance(call, dict):
+                continue
+            result = call.get("result")
+            if not isinstance(result, dict):
+                continue
+            proposal = result.get("proposal")
+            verdict = result.get("verdict")
+            if not proposal and not verdict:
+                continue
+            chain.append(
+                {
+                    "tool": call.get("tool"),
+                    "ok": bool(call.get("ok")),
+                    "proposal": proposal if isinstance(proposal, dict) else {},
+                    "verdict": verdict if isinstance(verdict, dict) else {},
+                }
+            )
+        return chain
 
     @staticmethod
     def _prompt_sections(

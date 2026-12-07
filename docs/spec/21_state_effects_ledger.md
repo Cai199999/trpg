@@ -1,7 +1,7 @@
 # 状态变更与效果裁决（设计草案）
 
 > 版本：v0.1（2026-12-07）  
-> 状态：设计固化，未实现；**契约前置，内容后置**  
+> 状态：**P0.1 已实现**（EffectProposal/Verdict、`effect.*` 事件、显示契约、裁决链快照）；其余未实现  
 > 定位：事件/道具影响玩家属性与特质的统一裁决层；后续演进方向。  
 > 相关：`06_event_schema.md`、`12_nodes_difficulty_reconnect.md`、`16_context_memory_retrieval.md`、
 > `20_items_backpack_effects.md`、`09_eval_design.md`、
@@ -284,6 +284,22 @@ DiceSettlement
 - 可选 `roll_on: create`：创建时定值，结果存入 `ItemInstance`，
   使用前显示具体值；必须显式声明，不能默认；
 - 回放使用账本记录的掷值，不重新掷骰。
+
+### 5.7 P0.1 实现（2026-12-07）
+
+已落地的最小闭环：
+
+| 位置 | 内容 |
+| --- | --- |
+| `app/domain/effects.py` | `EffectChange` / `EffectProposal` / `EffectVerdict`、显示格式 |
+| `app/application/effect_service.py` | 裁决、幂等、`effect.proposed/applied/rejected`、`state.changed` |
+| `ToolRegistry` | `_handle_effect` 走账本；新增 `_handle_propose_effect`；检定效果统一记账 |
+| CoC 规则集 | 新增 `propose_effect` 工具（hp/mp/san/luck，value 或 value_expr） |
+| `GameService` | AI 叙事 `canon=False` + `proposed=True`；快照记录 `effect_chain` |
+| `DebugSnapshotService` | `effect_chain`：提议 → 裁决 → 事件 |
+| `tests/test_effects.py` | 显示格式、提议/裁决/幂等、叙事非 canon、快照链 |
+
+未做（留给后续批次）：特质、道具容器、真实世界线、账本回放、`grant/revoke`。
 
 ## 6. 现状对照（2026-12-07 核实）
 

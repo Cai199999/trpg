@@ -60,6 +60,7 @@
       "coc_attack",
       "coc_damage",
       "coc_first_aid",
+      "propose_effect",
       "move_token",
       "resolve_node"
     ]

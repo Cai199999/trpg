@@ -17,10 +17,12 @@ from jsonschema import ValidationError, validate
 from sqlalchemy.orm import Session
 
 from app.application.check_service import CheckService
+from app.application.effect_service import EffectService, new_proposal_id
 from app.application.secret_thread_service import SecretThreadService
 from app.config import settings
 from app.domain.coc_skills import SOCIAL_APPROACH_SKILLS, best_social_approach
 from app.domain.content import ContentPack
+from app.domain.effects import EffectChange, EffectProposal, proposal_from_payload
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import Effect
@@ -79,6 +81,7 @@ class ToolRegistry:
         self.repo = repo
         self.analytics = analytics or AnalyticsService()
         self.secret_threads = SecretThreadService(repo, analytics=self.analytics)
+        self.effects = EffectService(repo)
 
     def execute(
         self, ctx: GameContext, tool: str, args: dict[str, Any]
@@ -137,27 +140,19 @@ class ToolRegistry:
         if state_value:
             ctx.check_states.append(str(state_value))
 
-        # 检定自带的效果（如理智损失）在这里落地，并写 state.changed 事件。
+        # 检定自带的效果（如理智损失）在这里落地，并统一写 effect.applied + state.changed。
         if outcome.effect_result and outcome.effect_result.applied:
             self.repo.update_character(
                 ctx.session, ctx.room_character, outcome.effect_result.actor
             )
-            for effect in outcome.effect_result.applied:
-                self.repo.append_event(
-                    ctx.session,
-                    ctx.room,
-                    "state.changed",
-                    "table",
-                    "table",
-                    "system",
-                    None,
-                    {
-                        "field": effect.target,
-                        "before": effect.meta.get("before", 0),
-                        "after": effect.meta.get("after", 0),
-                        "reason": "check_effect",
-                    },
-                )
+            self.effects.record_applied(
+                ctx.session,
+                ctx.room,
+                outcome.effect_result.applied,
+                source_type="check",
+                source_id=str(payload.get("kind") or "check"),
+                reason="check_effect",
+            )
 
         self.repo.append_event(
             ctx.session,
@@ -274,44 +269,48 @@ class ToolRegistry:
         return payload
 
     def _handle_effect(self, ctx: GameContext, args: dict) -> dict:
+        """单字段效果工具：统一走 EffectService 的裁决与账本。"""
         field = str(args.get("field") or args.get("target") or "hp")
         value = int(args.get("delta", args.get("value", 0)))
         kind = str(args.get("effect_kind", "delta"))
-        result = ctx.ruleset.apply_effects(
-            active_sheet(ctx.room_character),
-            [Effect(kind=kind, target=field, value=value)],
+        if kind in {"delta", "add"}:
+            op = "add"
+        elif kind == "set":
+            op = "set"
+        else:
+            raise ValueError(f"不支持的效果类型：{kind}")
+        proposal = EffectProposal(
+            proposal_id=new_proposal_id(),
+            changes=(
+                EffectChange(
+                    path=field,
+                    op=op,
+                    value=value,
+                    reason="tool",
+                ),
+            ),
+            source_type="llm_tool",
+            source_id="effect",
+            turn_id=ctx.turn_id,
         )
-        if result.rejected:
-            raise ValueError(result.rejected[0].get("reason", "效果被拒绝"))
-        self.repo.update_character(ctx.session, ctx.room_character, result.actor)
-        for effect in result.applied:
-            before = effect.meta.get("before", 0)
-            after = effect.meta.get("after", 0)
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                "state.changed",
-                "table",
-                "table",
-                "ai",
-                None,
-                {
-                    "field": effect.target,
-                    "before": before,
-                    "after": after,
-                    "reason": "tool",
-                },
-            )
-        return {
-            "applied": [
-                {
-                    "field": effect.target,
-                    "before": effect.meta.get("before"),
-                    "after": effect.meta.get("after"),
-                }
-                for effect in result.applied
-            ]
-        }
+        result = self.effects.propose_and_apply(
+            ctx.session, ctx.room, ctx.room_character, proposal, ctx.ruleset
+        )
+        if result.get("rejected"):
+            first = result["rejected"][0]
+            raise ValueError(first.get("reason", "效果被拒绝"))
+        return result
+
+    def _handle_propose_effect(self, ctx: GameContext, args: dict) -> dict:
+        """多字段效果提议：LLM 只提议，由规则引擎裁决。"""
+        proposal = proposal_from_payload(
+            args,
+            proposal_id=new_proposal_id(),
+            turn_id=ctx.turn_id,
+        )
+        return self.effects.propose_and_apply(
+            ctx.session, ctx.room, ctx.room_character, proposal, ctx.ruleset
+        )
 
     def _handle_condition(self, ctx: GameContext, args: dict) -> dict:
         condition = str(args.get("condition", "")).strip()

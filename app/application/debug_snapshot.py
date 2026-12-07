@@ -142,6 +142,7 @@ class DebugSnapshotService:
         rag_retrieval: dict[str, Any] | None = None,
         raw_llm_output: dict[str, Any] | None = None,
         tool_calls: list[dict[str, Any]] | None = None,
+        effect_chain: list[dict[str, Any]] | None = None,
         final_narrative: str = "",
         key_node_advanced: bool = False,
         secondary_node_logged: bool = False,
@@ -183,6 +184,8 @@ class DebugSnapshotService:
                 key: _clip(value, 6000) for key, value in (raw_llm_output or {}).items()
             },
             "tool_calls": list(tool_calls or [])[:20],
+            # 裁决链：提议来源 → 原始提议 → 裁决结果 → 事件 ID。
+            "effect_chain": list(effect_chain or [])[:20],
             "final_narrative": _clip(final_narrative, 8000),
             "key_node_advanced": bool(key_node_advanced),
             "secondary_node_logged": bool(secondary_node_logged),

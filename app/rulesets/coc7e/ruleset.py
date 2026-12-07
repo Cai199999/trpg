@@ -747,6 +747,51 @@ class CoC7eRuleSet:
                 brief="急救恢复 HP。",
             ),
             ToolSpec(
+                name="propose_effect",
+                description=(
+                    "提议修改角色资源；LLM 只提议，引擎裁决并写 effect.* 账本。"
+                    "value 与 value_expr 二选一。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "source_type": {"type": "string"},
+                        "source_id": {"type": "string"},
+                        "idempotency_key": {"type": "string"},
+                        "changes": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "path": {
+                                        "enum": [
+                                            "hp",
+                                            "mp",
+                                            "san",
+                                            "luck",
+                                            "derived.hp",
+                                            "derived.mp",
+                                            "derived.san",
+                                        ]
+                                    },
+                                    "op": {"enum": ["add", "set"]},
+                                    "value": {"type": "integer"},
+                                    "value_expr": {"type": "string"},
+                                    "reason": {"type": "string"},
+                                },
+                                "required": ["path", "op"],
+                                "additionalProperties": True,
+                            },
+                        },
+                    },
+                    "required": ["changes"],
+                    "additionalProperties": True,
+                },
+                handler_key="propose_effect",
+                brief="提议 HP/MP/SAN/幸运变化；引擎裁决并记账。",
+            ),
+            ToolSpec(
                 name="move_token",
                 description="在地图区域之间移动 token，并揭示目标区域。",
                 parameters={

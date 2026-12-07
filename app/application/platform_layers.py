@@ -232,6 +232,8 @@ LAYERS: list[dict[str, Any]] = [
         ),
         "module_patterns": [
             "app/application/game_service.py",
+            "app/application/effect_service.py",
+            "app/domain/effects.py",
             "app/application/context_service.py",
             "app/application/keeper_policy.py",
             "app/application/memory_service.py",
