@@ -89,6 +89,7 @@
 | `narrative_thread` | AI 用来串联节点的叙事线索 |
 | `guidance` | 三级难度下的提示方式 |
 | `death_risk` | 各难度下是否可能撕卡及条件 |
+| `key_items` | 节点解决后发放的公共关键道具（name/description/clue_id/seed） |
 
 ### 1.3 关键节点数量
 

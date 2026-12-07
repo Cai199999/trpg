@@ -414,8 +414,10 @@ class GameRepository:
         return item
 
     @staticmethod
-    def item_to_dict(item: ItemInstance) -> dict[str, Any]:
-        return {
+    def item_to_dict(
+        item: ItemInstance, *, include_internal: bool = False
+    ) -> dict[str, Any]:
+        data = {
             "id": item.id,
             "room_id": item.room_id,
             "owner_profile_id": item.owner_profile_id,
@@ -426,13 +428,19 @@ class GameRepository:
             "uses_remaining": item.uses_remaining,
             "effects": list(item.effects_json or []),
             "visibility": item.visibility,
-            "node_id": item.node_id,
-            "clue_id": item.clue_id,
-            "source_type": item.source_type,
-            "source_id": item.source_id,
             "status": item.status,
             "created_at": item.created_at.isoformat() if item.created_at else "",
         }
+        if include_internal:
+            data.update(
+                {
+                    "node_id": item.node_id,
+                    "clue_id": item.clue_id,
+                    "source_type": item.source_type,
+                    "source_id": item.source_id,
+                }
+            )
+        return data
 
     def append_event(
         self,

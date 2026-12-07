@@ -477,7 +477,7 @@ item_agent.create(
 | 事件 | `a2a.*`、`item.created/used/consumed/expired/discarded`、`effect.*`、`adventure.rollback_triggered` |
 | 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py`、`tests/test_item_settlement.py`、`tests/test_key_item_grant.py`、`tests/test_item_discard.py` |
 
-未做：多角色背包视角细节、内容包 `key_items` schema 与示例模组。
+未做：多角色背包视角细节、通用 `grant_item`、拖拽丢弃与容量展示。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 

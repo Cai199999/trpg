@@ -184,6 +184,19 @@ def test_real_custom_lighthouse_pack_loads() -> None:
     assert "secret" not in json.dumps(module.summary, ensure_ascii=False)
 
 
+def test_coc_module_declares_key_items_schema() -> None:
+    pack = ContentPackLoader().get("core_coc7e")
+    module = pack.module("the_thirteenth_bell")
+    node = next(
+        item for item in module.data["key_nodes"] if item["id"] == "kn_04"
+    )
+    assert node["key_items"][0]["name"] == "钟腹刻名拓片"
+    schema = pack.run_sheet_schema
+    key_items = schema["properties"]["key_nodes"]["items"]["properties"]["key_items"]
+    assert key_items["type"] == "array"
+    assert key_items["items"]["required"] == ["name"]
+
+
 def test_coc_requires_compatibility_notice(tmp_path: Path) -> None:
     _build_pack(
         tmp_path / "coc_pack",

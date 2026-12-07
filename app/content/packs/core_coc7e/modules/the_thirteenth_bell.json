@@ -285,6 +285,13 @@
       "id": "kn_04",
       "title": "钟腹里的名字",
       "scene_id": "belfry",
+      "key_items": [
+        {
+          "name": "钟腹刻名拓片",
+          "description": "从钟腹内壁拓下的名字，墨迹还没干。",
+          "clue_id": "clue_04"
+        }
+      ],
       "recommended_capabilities": [
         {
           "any_of": [
