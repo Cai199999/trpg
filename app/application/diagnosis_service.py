@@ -95,6 +95,8 @@ def diagnose_snapshots(
     rag_hit_turns = 0
     rag_covered_turns = 0
     rag_fallback_turns = 0
+    required_fact_recalls: list[float] = []
+    required_fact_missing = 0
     llm_calls = 0
     prompt_tokens = 0
     completion_tokens = 0
@@ -196,6 +198,13 @@ def diagnose_snapshots(
         issues = extra.get("guard_issues") or []
         if issues:
             flagged.append(turn_id)
+
+        recall = payload.get("required_fact_recall")
+        if isinstance(recall, (int, float)):
+            required_fact_recalls.append(float(recall))
+        missing_facts = payload.get("missing_required_facts")
+        if isinstance(missing_facts, list):
+            required_fact_missing += len(missing_facts)
 
         guide = extra.get("guide") or {}
         attempt = int(
@@ -378,6 +387,30 @@ def diagnose_snapshots(
             )
         )
 
+    required_fact_recall_avg = (
+        round(sum(required_fact_recalls) / len(required_fact_recalls), 3)
+        if required_fact_recalls
+        else None
+    )
+    if (
+        required_fact_recall_avg is not None
+        and len(required_fact_recalls) >= 3
+        and required_fact_recall_avg < 0.8
+    ):
+        findings.append(
+            _finding(
+                "rag.required_fact_miss",
+                "warning",
+                f"必需事实平均召回率 {required_fact_recall_avg} 低于 0.8；"
+                f"共缺失 {required_fact_missing} 条。",
+                evidence={
+                    "required_fact_recall_avg": required_fact_recall_avg,
+                    "missing": required_fact_missing,
+                    "samples": len(required_fact_recalls),
+                },
+            )
+        )
+
     unreachable = list(graph.get("unreachable_nodes") or [])
     cycles = list(graph.get("cycles") or [])
     ending_count = int(graph.get("ending_count") or 0)
@@ -513,6 +546,8 @@ def diagnose_snapshots(
             },
             "rag_empty_turns": len(rag_empty),
             "rag_hit_turns": rag_hit_turns,
+            "required_fact_recall_avg": required_fact_recall_avg,
+            "required_fact_missing": required_fact_missing,
             "rag_covered_turns": rag_covered_turns,
             "rag_fallback_turns": rag_fallback_turns,
             "ending_reachability": {

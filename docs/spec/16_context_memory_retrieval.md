@@ -295,3 +295,18 @@ RAG 的职责是检索**关键节点卡、已发生事实、玩家次要节点�
   RAG 只召回当前视角可见的事实。
 - **世界线**：现在只加字段、不启用；等分支玩法确定后再打开，
   避免提前承担回滚与分支污染成本。
+
+## 11. P0.2 实现：必需事实与召回率（2026-12-07）
+
+| 能力 | 位置 |
+| --- | --- |
+| 节点声明 | `key_nodes[].required_facts`，run sheet schema 校验 |
+| 示例 | CoC `kn_01/kn_02/kn_04` |
+| 召回判断 | `ContextService` 在最近消息 + retrieval 中匹配事实 |
+| 缺失注入 | 缺失事实仍进入 `context.required_facts`，模型可见 |
+| 指标 | `context_meta.required_facts_count / recalled / missing / required_fact_recall` |
+| 快照 | `TurnSnapshot.required_fact_recall`、`missing_required_facts` |
+| 诊断 | `rag.required_fact_miss`：3 次以上样本且均值低于 0.8 报警 |
+| 测试 | `tests/test_required_facts.py` |
+
+尚未做：生成后断言抽取、时间一致性、状态矛盾检测；语义一致性审核仍为可选。

@@ -1099,6 +1099,16 @@ class GameService:
                 scene_pressure=str(narrate_context.get("scene_pressure") or ""),
                 choice_options=public_options(choice_meta),
                 choice_illusion=bool(choice_meta.get("illusion")),
+                required_fact_recall=float(
+                    (narrate_context.get("context_meta") or {}).get(
+                        "required_fact_recall", 1.0
+                    )
+                ),
+                missing_required_facts=list(
+                    (narrate_context.get("context_meta") or {}).get(
+                        "required_facts_missing", []
+                    )
+                ),
                 final_narrative=narration_text,
                 key_node_advanced=node_resolved,
                 secondary_node_logged=secondary_node_logged,

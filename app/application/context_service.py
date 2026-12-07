@@ -159,6 +159,40 @@ class ContextService:
         # 检索结果与最近消息去重，避免同一段文本既进 messages 又进 retrieval。
         retrieval = self._dedupe_retrieval(retrieval, recent)
 
+        # 必需事实：规则层认为当前节点必须成立的事实；缺了就主动注入。
+        required_facts = [
+            str(item)
+            for item in ((current_node or {}).get("required_facts") or [])
+            if str(item).strip()
+        ]
+        recalled_text = "\n".join(
+            [
+                str(message.get("text") or "")
+                for message in messages
+                if isinstance(message, dict)
+            ]
+            + [
+                str(item.get("text") or "")
+                for item in retrieval.get("items") or []
+                if isinstance(item, dict)
+            ]
+        )
+        required_fact_items = [
+            {"text": fact, "recalled": fact in recalled_text} for fact in required_facts
+        ]
+        missing_required_facts = [
+            item["text"] for item in required_fact_items if not item["recalled"]
+        ]
+        required_fact_recall = (
+            round(
+                (len(required_facts) - len(missing_required_facts))
+                / len(required_facts),
+                3,
+            )
+            if required_facts
+            else 1.0
+        )
+
         world = {
             "title": room.title,
             "premise": run_sheet.get("premise", ""),
@@ -270,6 +304,7 @@ class ContextService:
             "module": module_info,
             # 检索层：给模型的过去事件证据，与最近对话、摘要互补。
             "retrieval": retrieval,
+            "required_facts": required_fact_items,
             "memory": {
                 "summaries": summaries,
                 "highlights": highlights,
@@ -281,6 +316,11 @@ class ContextService:
                 "highlight_count": len(highlights),
                 "retrieved_count": retrieval["count"],
                 "retrieval_is_reference": retrieval["is_reference"],
+                "required_facts_count": len(required_facts),
+                "required_facts_recalled": len(required_facts)
+                - len(missing_required_facts),
+                "required_facts_missing": missing_required_facts,
+                "required_fact_recall": required_fact_recall,
                 "ruleset_id": ruleset_info["id"],
                 "ruleset_version": ruleset_info["version"],
             },
@@ -347,6 +387,7 @@ class ContextService:
                     "recommended_capabilities": node.get(
                         "recommended_capabilities", []
                     ),
+                    "required_facts": list(node.get("required_facts") or []),
                     "links": node.get("links", []),
                     "guidance": node.get("guidance", {}),
                 }

@@ -106,6 +106,9 @@
       "id": "kn_01",
       "title": "钟楼外的抓痕",
       "scene_id": "square",
+      "required_facts": [
+        "钟楼木门上有一道从里面抓出来的痕迹。"
+      ],
       "recommended_capabilities": [
         {
           "any_of": [
@@ -161,6 +164,9 @@
       "id": "kn_02",
       "title": "钟室里的影子",
       "scene_id": "bell_room",
+      "required_facts": [
+        "钟室里有个背对你的影子。"
+      ],
       "recommended_capabilities": [
         {
           "any_of": [
@@ -285,6 +291,9 @@
       "id": "kn_04",
       "title": "钟腹里的名字",
       "scene_id": "belfry",
+      "required_facts": [
+        "钟腹内壁刻着最后一场仪式的步骤。"
+      ],
       "key_items": [
         {
           "name": "钟腹刻名拓片",

@@ -17,6 +17,10 @@
         "properties": {
           "id": { "type": "string" },
           "title": { "type": "string" },
+          "required_facts": {
+            "type": "array",
+            "items": { "type": "string", "maxLength": 200 }
+          },
           "key_items": {
             "type": "array",
             "items": {
