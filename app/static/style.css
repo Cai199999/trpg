@@ -838,6 +838,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .backpack-desc { margin: 0; font-size: 12px; line-height: 1.4; }
 .backpack-effects { margin: 0; font-size: 11px; }
 .backpack-owner { margin: 0; font-size: 11px; }
+.backpack-capacity { margin: 0; font-size: 11px; }
 .backpack-actions { display: flex; gap: 6px; }
 .backpack-empty { margin: 0; font-size: 12px; }
 .backpack-hint { font-size: 11px; margin: 0; }

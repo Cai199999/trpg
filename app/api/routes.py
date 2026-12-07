@@ -382,7 +382,7 @@ def get_items(
     all_players: bool = Query(default=False),
 ) -> dict:
     """玩家视角背包；房主可 all_players=true 查看全队。"""
-    return {"items": service.list_items(room_id, profile_id, all_players=all_players)}
+    return service.items_payload(room_id, profile_id, all_players=all_players)
 
 
 @router.post("/rooms/{room_id}/items/{item_id}/use")

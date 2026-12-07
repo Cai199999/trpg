@@ -1779,6 +1779,36 @@ class GameService:
             )
             return [self.repo.item_to_dict(item) for item in items]
 
+    def items_payload(
+        self,
+        session_id: int,
+        profile_id: int,
+        *,
+        all_players: bool = False,
+    ) -> dict[str, Any]:
+        """背包列表 + 容量；个人有上限，公共无上限。"""
+        items = self.list_items(session_id, profile_id, all_players=all_players)
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            used = len(
+                self.repo.list_items(
+                    session,
+                    room.id,
+                    profile_id=profile_id,
+                    include_public=False,
+                    container="personal",
+                    status="active",
+                )
+            )
+        return {
+            "items": items,
+            "capacity": {
+                "personal_limit": settings.item_personal_capacity,
+                "personal_used": used,
+                "public_limit": None,
+            },
+        }
+
     def use_item(
         self, session_id: int, profile_id: int, item_id: int
     ) -> dict[str, Any]:

@@ -475,10 +475,11 @@ item_agent.create(
 | 丢弃 | `POST /rooms/{id}/items/{item_id}/discard`：本人丢弃个人道具，不可撤销 |
 | 玩家视角 | `GET /rooms/{id}/items?profile_id=`：自己的个人道具 + 公共道具；房主 `all_players=true` 看全队 |
 | 前端背包 | 角色侧栏「背包」：公共/个人分组、双击使用、使用/丢弃按钮、次数与效果；房主可切换「全队」 |
+| 容量 | 个人背包上限 10（`ITEM_PERSONAL_CAPACITY` 可配）；公共背包无上限；满时拒绝创建 |
 | 事件 | `a2a.*`、`item.created/used/consumed/expired/discarded`、`effect.*`、`adventure.rollback_triggered` |
 | 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py`、`tests/test_item_settlement.py`、`tests/test_key_item_grant.py`、`tests/test_item_discard.py` |
 
-未做：拖拽丢弃、容量展示与背包搜索/排序。
+未做：拖拽丢弃、背包搜索/排序。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 

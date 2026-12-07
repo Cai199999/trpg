@@ -289,6 +289,7 @@ const el = {
   backpackScopeBtn: document.getElementById("backpack-scope-btn"),
   backpackPublicTitle: document.getElementById("backpack-public-title"),
   backpackPersonalTitle: document.getElementById("backpack-personal-title"),
+  backpackCapacity: document.getElementById("backpack-capacity"),
   sideNotebookView: document.getElementById("side-notebook-view"),
   notebookInput: document.getElementById("notebook-input"),
   notebookAdd: document.getElementById("notebook-add"),
@@ -2333,9 +2334,18 @@ function renderBackpackList(target, items, emptyText) {
   }
 }
 
-function renderBackpack(items) {
+function renderBackpack(items, capacity = null) {
   state.backpack = Array.isArray(items) ? items : [];
   const allPlayers = state.backpackAllPlayers && state.backpackIsHost;
+  if (el.backpackCapacity) {
+    if (!capacity) {
+      el.backpackCapacity.textContent = "";
+    } else if (allPlayers) {
+      el.backpackCapacity.textContent = `个人上限 ${capacity.personal_limit}/人 · 公共无上限`;
+    } else {
+      el.backpackCapacity.textContent = `个人 ${capacity.personal_used}/${capacity.personal_limit} · 公共无上限`;
+    }
+  }
   const publicItems = state.backpack.filter(
     (item) => item.container === "public"
   );
@@ -2382,7 +2392,7 @@ async function loadBackpack() {
         allPlayers ? "&all_players=true" : ""
       }`
     );
-    renderBackpack(data.items || []);
+    renderBackpack(data.items || [], data.capacity || null);
   } catch (error) {
     // 未开局或后端暂不可用时保持空背包，不打断主流程。
     renderBackpack([]);

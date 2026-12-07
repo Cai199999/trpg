@@ -374,6 +374,7 @@ class ToolRegistry:
             )
             if not owner_profile_id:
                 raise ValueError("个人道具缺少获得者")
+            self._ensure_personal_capacity(ctx, owner_profile_id)
 
         scene = str(args.get("scene") or (ctx.scene.name if ctx.scene else "") or "")
         payload = {
@@ -487,6 +488,20 @@ class ToolRegistry:
         }
         return {"item": item_dict, "a2a": a2a}
 
+    def _ensure_personal_capacity(
+        self, ctx: GameContext, owner_profile_id: int
+    ) -> None:
+        items = self.repo.list_items(
+            ctx.session,
+            ctx.room.id,
+            profile_id=owner_profile_id,
+            include_public=False,
+            container="personal",
+            status="active",
+        )
+        if len(items) >= settings.item_personal_capacity:
+            raise ValueError(f"个人背包已满（上限 {settings.item_personal_capacity}）")
+
     def _handle_grant_item(self, ctx: GameContext, args: dict) -> dict:
         """直接发放道具（奖励/事件），不经过生成模型。"""
         raw_type = str(args.get("item_type") or "session_item")
@@ -510,6 +525,7 @@ class ToolRegistry:
             )
             if not owner_profile_id:
                 raise ValueError("个人道具缺少获得者")
+            self._ensure_personal_capacity(ctx, owner_profile_id)
 
         node_id = str(args.get("node_id") or "").strip() or None
         clue_id = str(args.get("clue_id") or "").strip() or None
