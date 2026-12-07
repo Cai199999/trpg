@@ -50,6 +50,7 @@ from app.application.story_service import StoryService
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
+from app.domain.item_visibility import public_item_visible
 from app.domain.immersion_guard import (
     is_explicit_refusal,
     is_meta_probe,
@@ -1906,6 +1907,7 @@ class GameService:
             member = self.repo.get_member_by_profile(session, room.id, profile_id)
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            state = dict(room.state_json or {})
             if all_players:
                 self._require_host(room, profile_id)
                 items = self.repo.list_items(
@@ -1934,7 +1936,12 @@ class GameService:
                 profile_id=profile_id,
                 include_public=True,
             )
-            return [self.repo.item_to_dict(item) for item in items]
+            return [
+                self.repo.item_to_dict(item)
+                for item in items
+                if item.container != "public"
+                or public_item_visible(state, item.node_id, profile_id)
+            ]
 
     def items_payload(
         self,

@@ -27,6 +27,10 @@ from app.config import settings
 from app.domain.coc_skills import SOCIAL_APPROACH_SKILLS, best_social_approach
 from app.domain.content import ContentPack
 from app.domain.effects import EffectChange, EffectProposal, proposal_from_payload
+from app.domain.item_visibility import (
+    public_item_visible,
+    record_node_participant,
+)
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import Effect
@@ -596,6 +600,10 @@ class ToolRegistry:
                 raise ValueError("这不是你的道具")
         elif item.container != "public":
             raise ValueError(f"未知道具容器：{item.container}")
+        else:
+            state = dict(ctx.room.state_json or {})
+            if not public_item_visible(state, item.node_id, profile_id):
+                raise ValueError("你还没有发现这件公共道具")
 
         if item.uses_remaining is not None and int(item.uses_remaining) <= 0:
             raise ValueError("道具已用完")
@@ -1111,6 +1119,8 @@ class ToolRegistry:
             ):
                 state.setdefault("clues", []).append(clue["id"])
 
+        # 记录参与该节点的角色，供公共关键道具做“相关角色”可见性。
+        record_node_participant(state, node_id, ctx.member.profile_id)
         # 关键节点伴生道具：由引擎触发、仍调用道具 Agent 写入公共背包。
         self._grant_node_key_items(ctx, node, node_id)
         # 节点事件解除 until_event:<node_id> 特质；失败不回滚节点推进。

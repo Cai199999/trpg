@@ -24,7 +24,8 @@
 | 内容包目录按部署模式过滤 | `app/api/routes.py::list_content_packs` |
 | 其他模式模块摘要拒绝 | `app/api/routes.py::get_module_summary` |
 | 注册只创建当前模式档案 | `app/application/auth_service.py` |
-| 测试 | `tests/test_mode_isolation.py` |
+| 公共道具相关角色可见性 | `app/domain/item_visibility.py` |
+| 测试 | `tests/test_mode_isolation.py`、`tests/test_item_visibility.py` |
 | 单模式冒烟脚本 | `scripts/coc_smoke.py` |
 | 双人回归脚本 | `scripts/coc_two_player.py` |
 
@@ -43,6 +44,7 @@
 - CoC 建房、开局、行动、面板、仓库、结束、保留角色全链路通过；
 - 两个账号各自 CoC 档案，可加入同一房间、准备、开局、行动；
 - 公共关键道具双方可见，玩家二可使用并写 `item.used`；
+- 绑定节点的公共道具只对节点参与者可见/可用，未参与者不可见；
 - WebSocket 只推送新事件，不推送 DM 频道；
 - 重连返回同一房间；
 - 玩家二不能读取房主档案仓库；
@@ -52,7 +54,7 @@
 ## 结果
 
 `[PASS] CoC 单模式冒烟通过`、`[PASS] CoC 单模式双人回归通过`，
-全量测试 `380 passed`。
+全量测试 `382 passed`。
 
 ## 未做
 

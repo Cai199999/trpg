@@ -56,7 +56,7 @@ def _headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _create_public_item(room_id: int, name: str) -> int:
+def _create_public_item(room_id: int, name: str, *, node_id: str | None = None) -> int:
     with db_session() as session:
         repo = GameRepository()
         room = repo.get_room(session, room_id)
@@ -72,6 +72,7 @@ def _create_public_item(room_id: int, name: str) -> int:
             uses_remaining=None,
             effects=[{"path": "san", "op": "add", "value": -1}],
             visibility="public",
+            node_id=node_id,
         )
         return item.id
 
@@ -178,6 +179,47 @@ def main() -> None:
             params={"profile_id": guest_profile["id"]},
         )
         check(used.status_code == 200, "玩家二可使用公共关键道具")
+
+        related_id = _create_public_item(room_id, "守夜人的钥匙", node_id="kn_01")
+        with db_session() as session:
+            repo = GameRepository()
+            room = repo.get_room(session, room_id)
+            assert room is not None
+            state = dict(room.state_json or {})
+            state["node_participants"] = {"kn_01": [guest_profile["id"]]}
+            repo.update_state(session, room, state)
+
+        host_items = client.get(
+            f"/api/v1/rooms/{room_id}/items",
+            headers=host_headers,
+            params={"profile_id": host_profile["id"]},
+        ).json()["items"]
+        guest_items = client.get(
+            f"/api/v1/rooms/{room_id}/items",
+            headers=guest_headers,
+            params={"profile_id": guest_profile["id"]},
+        ).json()["items"]
+        check(
+            all(item["id"] != related_id for item in host_items),
+            "未参与节点的房主不可见关联道具",
+        )
+        check(
+            any(item["id"] == related_id for item in guest_items),
+            "参与节点的玩家二可见关联道具",
+        )
+        host_use = client.post(
+            f"/api/v1/rooms/{room_id}/items/{related_id}/use",
+            headers=host_headers,
+            params={"profile_id": host_profile["id"]},
+        )
+        check(host_use.status_code >= 400, "未参与节点的房主不可使用关联道具")
+        guest_use = client.post(
+            f"/api/v1/rooms/{room_id}/items/{related_id}/use",
+            headers=guest_headers,
+            params={"profile_id": guest_profile["id"]},
+        )
+        check(guest_use.status_code == 200, "参与节点的玩家二可使用关联道具")
+
         events = client.get(
             f"/api/v1/sessions/{room_id}/events", headers=host_headers
         ).json()
