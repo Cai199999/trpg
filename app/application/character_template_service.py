@@ -56,6 +56,14 @@ BUILTIN_TEMPLATES: tuple[dict[str, Any], ...] = (
         "description": "观察、追踪与从细节还原经过。",
     },
     {
+        "key": "diver",
+        "label": "潜水员",
+        "aliases": ["潜水员", "潜水", "diver"],
+        "belief": "水下没有秘密，只有还没被看见的东西。",
+        "secret_line": "我隐瞒了一次没有上报的沉船事故。",
+        "description": "水下搜救、沉船探索与封闭水域经验。",
+    },
+    {
         "key": "writer",
         "label": "作家",
         "aliases": ["作家", "小说家", "writer", "author"],

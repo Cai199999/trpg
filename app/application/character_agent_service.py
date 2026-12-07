@@ -141,6 +141,12 @@ class CharacterAgentService:
         # 头像生成是角色 Agent 的一个工具，不是单独 Agent。
         final = self._maybe_generate_avatar(result, messages, slot)
         sheet = final.get("sheet") or {}
+        name_overridden = False
+        if slot == "coc" and not self._explicit_name(messages):
+            current_name = str(sheet.get("name") or "").strip()
+            if current_name and "·" not in current_name:
+                sheet["name"] = self._default_name(messages)
+                name_overridden = True
         raw_sheet = (trace.get("raw_output") or {}).get("sheet") or {}
         trace["fallback_fields"] = trace.get("fallback_fields") or (
             self._fallback_fields(base, sheet, raw_sheet)
@@ -156,6 +162,8 @@ class CharacterAgentService:
                 else "model"
             ),
         )
+        if name_overridden:
+            trace["field_sources"]["name"] = "server"
         trace["server_skills"] = trace.get("server_skills") or (
             self._raised_skills(sheet) if slot == "coc" else []
         )
@@ -181,6 +189,28 @@ class CharacterAgentService:
             cost_usd=cost_usd,
         )
         return final
+
+    @staticmethod
+    def _explicit_name(messages: list[dict[str, str]]) -> bool:
+        text = " ".join(
+            str(message.get("content") or "")
+            for message in messages
+            if message.get("role") == "user"
+        )
+        return bool(
+            re.search(r"叫[^\s，。,.!?]{1,12}", text)
+            or re.search(r"名字(?:是|叫)[^\s，。,.!?]{1,12}", text)
+        )
+
+    @staticmethod
+    def _default_name(messages: list[dict[str, str]]) -> str:
+        text = " ".join(
+            str(message.get("content") or "")
+            for message in messages
+            if message.get("role") == "user"
+        )
+        seed = hashlib.sha256((text or "默认").encode("utf-8")).digest()
+        return _DEFAULT_COC_NAMES[seed[0] % len(_DEFAULT_COC_NAMES)]
 
     @staticmethod
     def _fallback_fields(
@@ -627,6 +657,8 @@ class CharacterAgentService:
             primary, secondary = "str", "con"
         elif any(word in lowered for word in ("考古", "学者", "研究", "档案")):
             primary, secondary = "int", "edu"
+        elif any(word in lowered for word in ("潜水", "水下", "搜救")):
+            primary, secondary = "con", "dex"
         elif any(word in lowered for word in ("记者", "调查", "侦探")):
             primary, secondary = "int", "dex"
         elif any(word in lowered for word in ("医生", "护士", "急救")):
@@ -836,6 +868,8 @@ class CharacterAgentService:
             return "archaeology"
         if any(word in lowered for word in ("摄影", "照片", "拍照")):
             return "photography"
+        if any(word in lowered for word in ("潜水", "水下", "搜救")):
+            return "diving"
         if any(
             word in lowered
             for word in ("战斗", "打手", "保镖", "枪", "格斗", "剑", "兵")
@@ -907,6 +941,13 @@ class CharacterAgentService:
                 "psychology",
                 "library_use",
             ],
+            "diving": [
+                "swim",
+                "spot_hidden",
+                "first_aid",
+                "mechanical_repair",
+                "stealth",
+            ],
         }
         ordered = list(priorities.get(focus, priorities["investigation"]))
         for skill_id in COC_SKILL_IDS:
@@ -972,11 +1013,31 @@ class CharacterAgentService:
                 value = max(0, min(99, int(incoming[skill_id])))
             except (TypeError, ValueError):
                 value = 0
-            # 新加的自定义技能给一个可用的起点，避免显示 0 点。
-            skills[skill_id] = value or 20
+            # 新加的自定义技能默认 1；全部投入占用兴趣点。
+            skills[skill_id] = value or 1
         labels = dict(sheet.get("skill_labels") or {})
         for skill_id in custom_ids:
             labels.setdefault(skill_id, skill_id)
+        # 自定义技能名与标准技能重名时，合并到标准技能，避免摄影/摄影重复。
+        for skill_id in list(custom_ids):
+            label = str(labels.get(skill_id) or "")
+            standard = next(
+                (
+                    standard_id
+                    for standard_id, standard_label in COC_SKILL_LABELS.items()
+                    if standard_label == label
+                ),
+                None,
+            )
+            if standard is None:
+                continue
+            skills[standard] = max(
+                int(skills.get(standard, bases.get(standard, 0))),
+                int(skills.get(skill_id, 1)),
+            )
+            skills.pop(skill_id, None)
+            labels.pop(skill_id, None)
+            custom_ids.remove(skill_id)
         custom_spent = sum(skills[skill_id] for skill_id in custom_ids)
         occupation = resolve_occupation(occupation_text)
         occupation_skills = [
@@ -997,12 +1058,7 @@ class CharacterAgentService:
         ]
 
         occupation_budget = int(budget["occupation_points"])
-        credit_min, credit_max = occupation["credit"]
-        credit_target = min(99, max(int(credit_min), min(int(credit_max), 30)))
-        if credit_target > int(bases.get("credit_rating", 0)):
-            skills["credit_rating"] = credit_target
-            occupation_budget -= credit_target - int(bases.get("credit_rating", 0))
-            occupation_budget = max(0, occupation_budget)
+        # 信用评级不自动分配：它是可选的职业资源，不计入 2-3 项签名技能。
         self._add_skill_points(
             skills,
             bases,
