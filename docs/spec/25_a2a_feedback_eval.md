@@ -1,7 +1,7 @@
 # A2A 反馈与评测（设计草案）
 
 > 版本：v0.1（2026-12-07）  
-> 状态：**P0.2.1 / P0.2.2 已实现**（只读观测、反馈事件与指标）；P0.2.3 未实现  
+> 状态：**P0.2.1 / P0.2.2 / P0.2.3 已实现**（只读观测、反馈闭环、黄金集/回放/A-B）；真实 Agent 接入待后续  
 > 定位：Agent 间调用（A2A）的请求/响应契约、反馈闭环与评测体系。  
 > 相关：`04_roadmap_and_engineering.md`、`21_state_effects_ledger.md`、
 > `24_coc_items_evolution.md`、`AGENT_REGISTRY.md`
@@ -258,6 +258,29 @@ P50/P95 延迟、prompt/completion token。
 - 反馈自动改提示词/模板（先人工迭代，保留变更记录）；
 - 反馈前校验 `request_id` 是否存在；
 - P0.2.3 的黄金集、回放与 A/B。
+
+### 7.3 P0.2.3 实现（2026-12-07）
+
+| 能力 | 位置 |
+| --- | --- |
+| 黄金集加载（JSON/JSONL） | `app/application/a2a_eval_service.py` |
+| 回放与断言 | `A2AEvalService.run`：status / error_code / validator / output_contains |
+| A/B 对比 | `A2AEvalService.compare`：pass_rate delta + 回归门槛 |
+| CLI | `scripts/a2a_eval.py` |
+| 示例黄金集 | `data/a2a/golden/cases.json`（normal/schema/boundary/injection） |
+| 测试 | `tests/test_a2a_eval.py` |
+
+回归门槛：
+
+- `--min-pass-rate`：候选整体通过率下限；
+- `--max-drop`：相对基线允许的最大跌幅；
+- 任一不满足即 `regression=true`，CLI 退出码 1。
+
+当前限制：
+
+- 真实 Item Agent / Story Agent 还没接入 executor，先用库和 CLI 打通；
+- 黄金集的期望值仍是候选契约，Item Agent 落地后要校准；
+- 还没有模型/提示词路由的自动 A/B，只提供对比函数与门槛。
 
 ## 8. 待决策
 
