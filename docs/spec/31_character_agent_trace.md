@@ -52,7 +52,7 @@ CLI：
 
 ## fallback 字段判定
 
-当前按字段从空到非空判定：
+当前按“原本为空、模型 raw output 没有提供、最终非空”判定：
 
 - `name`
 - `gender`

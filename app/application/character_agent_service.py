@@ -139,8 +139,9 @@ class CharacterAgentService:
         # 头像生成是角色 Agent 的一个工具，不是单独 Agent。
         final = self._maybe_generate_avatar(result, messages, slot)
         sheet = final.get("sheet") or {}
+        raw_sheet = (trace.get("raw_output") or {}).get("sheet") or {}
         trace["fallback_fields"] = trace.get("fallback_fields") or (
-            self._fallback_fields(base, sheet)
+            self._fallback_fields(base, sheet, raw_sheet)
         )
         trace["server_skills"] = trace.get("server_skills") or (
             self._raised_skills(sheet) if slot == "coc" else []
@@ -156,7 +157,12 @@ class CharacterAgentService:
         return final
 
     @staticmethod
-    def _fallback_fields(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    def _fallback_fields(
+        before: dict[str, Any],
+        after: dict[str, Any],
+        raw_sheet: dict[str, Any] | None = None,
+    ) -> list[str]:
+        """只标记“原本为空、模型没给、由服务端补全”的字段。"""
         fields = (
             "name",
             "gender",
@@ -166,17 +172,20 @@ class CharacterAgentService:
             "background.ideology",
             "secret_line",
         )
-        changed: list[str] = []
-        for path in fields:
-            current = before
+
+        def read(data: dict[str, Any], path: str) -> str:
+            current: Any = data
             for part in path.split("."):
                 current = current.get(part) if isinstance(current, dict) else None
-            old = str(current or "").strip()
-            new_value = after
-            for part in path.split("."):
-                new_value = new_value.get(part) if isinstance(new_value, dict) else None
-            if not old and str(new_value or "").strip():
-                changed.append(path)
+            return str(current or "").strip()
+
+        changed: list[str] = []
+        for path in fields:
+            if read(before, path) or not read(after, path):
+                continue
+            if raw_sheet and read(raw_sheet, path):
+                continue
+            changed.append(path)
         return changed
 
     @staticmethod
