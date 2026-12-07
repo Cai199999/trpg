@@ -1787,6 +1787,36 @@ class GameService:
                 )
             return result["result"]
 
+    def discard_item(
+        self, session_id: int, profile_id: int, item_id: int
+    ) -> dict[str, Any]:
+        """丢弃个人道具；不可撤销，只允许本人操作。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            item = self.repo.get_item(session, room.id, item_id)
+            if item is None or item.status != "active":
+                raise GameError("ITEM_NOT_FOUND", "道具不存在或已失效", 404)
+            if item.container != "personal":
+                raise GameError(
+                    "ITEM_NOT_DISCARDABLE", "公共背包道具不能由玩家丢弃", 403
+                )
+            if item.owner_profile_id != profile_id:
+                raise GameError("ITEM_NOT_OWNED", "这不是你的道具", 403)
+            item = self.repo.update_item(session, item, status="discarded")
+            item_dict = self.repo.item_to_dict(item)
+            self.repo.append_event(
+                session,
+                room,
+                "item.discarded",
+                "table",
+                f"player:{profile_id}",
+                "player",
+                None,
+                {"item": item_dict},
+                canon=True,
+            )
+            return item_dict
+
     def record_a2a_feedback(
         self, session_id: int, profile_id: int, payload: dict[str, Any]
     ) -> dict[str, Any]:
