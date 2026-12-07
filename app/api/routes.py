@@ -374,6 +374,15 @@ def get_agent_trace(
     }
 
 
+@router.get("/rooms/{room_id}/a2a-metrics")
+def get_a2a_metrics(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """A2A 只读指标：成功率、重试率、延迟与 token。"""
+    return service.get_a2a_metrics(room_id, profile_id)
+
+
 @router.get("/rooms/{room_id}/gm-channels")
 def get_gm_channels(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
     """真人 GM 视图：所有玩家密语与 AI 辅助提示。"""

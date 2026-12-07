@@ -578,6 +578,12 @@ class GameRepository:
             "narration.flagged",
             "secret.thread.opened",
             "secret.thread.resolved",
+            "a2a.requested",
+            "a2a.responded",
+            "a2a.retried",
+            "a2a.rejected",
+            "a2a.failed",
+            "a2a.feedback",
         )
         statement = select(Event).where(Event.room_id == room_id)
         if event_type:

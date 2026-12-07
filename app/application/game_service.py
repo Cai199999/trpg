@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.a2a_metrics import A2AMetricsService
 from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
 from app.application.debug_snapshot import DebugSnapshotService, graph_snapshot
@@ -1001,6 +1002,7 @@ class GameService:
                 },
                 tool_calls=tool_results,
                 effect_chain=self._effect_chain_from_tool_results(tool_results),
+                a2a_chain=self._a2a_chain_from_tool_results(tool_results),
                 final_narrative=narration_text,
                 key_node_advanced=node_resolved,
                 secondary_node_logged=secondary_node_logged,
@@ -1720,6 +1722,18 @@ class GameService:
                 include_interactions=include_interactions,
             )
 
+    def get_a2a_metrics(self, session_id: int, profile_id: int) -> dict:
+        """房主/调试者查看 A2A 只读指标；不改变任何状态。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            events = [
+                event
+                for event in self.repo.list_events(session, room.id)
+                if str(event.get("type") or "").startswith("a2a.")
+            ]
+            return A2AMetricsService().summarize(events)
+
     def send_gm_message(
         self,
         session_id: int,
@@ -1975,6 +1989,25 @@ class GameService:
                     "verdict": verdict if isinstance(verdict, dict) else {},
                 }
             )
+        return chain
+
+    @staticmethod
+    def _a2a_chain_from_tool_results(
+        tool_results: list[dict[str, Any]] | None,
+    ) -> list[dict[str, Any]]:
+        """收集同步 A2A 调用的请求/响应/反馈；异步任务看 a2a.* 事件。"""
+        chain: list[dict[str, Any]] = []
+        for call in tool_results or []:
+            if not isinstance(call, dict):
+                continue
+            result = call.get("result")
+            if not isinstance(result, dict):
+                continue
+            a2a = result.get("a2a")
+            if isinstance(a2a, dict):
+                chain.append(a2a)
+            elif isinstance(a2a, list):
+                chain.extend(item for item in a2a if isinstance(item, dict))
         return chain
 
     @staticmethod

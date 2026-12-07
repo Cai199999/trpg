@@ -433,6 +433,7 @@ LAYERS: list[dict[str, Any]] = [
         "purpose": "事件回放、交互埋点、反馈、回合快照、只读诊断、E2E 与风格量化",
         "module_patterns": [
             "app/application/analytics_service.py",
+            "app/application/a2a_metrics.py",
             "app/application/debug_snapshot.py",
             "app/application/diagnosis_service.py",
             "app/application/eval_service.py",

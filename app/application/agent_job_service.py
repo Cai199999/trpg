@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import socket
 import threading
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -17,9 +18,59 @@ from sqlalchemy import select, update
 from app.application.mode_agent import ruleset_modes
 from app.config import settings
 from app.infrastructure.db.models import AgentJob, Room, utcnow
+from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
 MAX_ATTEMPTS = 3
+
+# 任务类型 → 默认的 A2A 两端；具体调用可在 payload 里覆盖。
+_A2A_DEFAULTS: dict[str, tuple[str, str]] = {
+    "secret_open": ("story", "secret_agent"),
+    "secret_reply": ("player", "secret_agent"),
+}
+
+
+def a2a_identity(
+    *,
+    room_id: int,
+    job_id: int,
+    kind: str,
+    payload: dict[str, Any],
+    attempt: int,
+) -> dict[str, Any]:
+    """为一次 AgentJob 生成稳定的 A2A 身份；不新增数据库列。"""
+    default_from, default_to = _A2A_DEFAULTS.get(kind, ("system", kind))
+    return {
+        "trace_id": str(payload.get("trace_id") or f"room:{room_id}:job:{job_id}"),
+        "request_id": str(payload.get("request_id") or f"job:{job_id}"),
+        "from_agent": str(payload.get("from_agent") or default_from),
+        "to_agent": str(payload.get("to_agent") or default_to),
+        "task": str(payload.get("task") or kind),
+        "attempt": int(attempt),
+    }
+
+
+def record_a2a_event(room_id: int, event_type: str, payload: dict[str, Any]) -> None:
+    """A2A 观测事件；失败不能影响主任务。"""
+    try:
+        with db_session() as session:
+            room = session.get(Room, room_id)
+            if room is None:
+                return
+            GameRepository().append_event(
+                session,
+                room,
+                event_type,
+                "system",
+                "dm",
+                "system",
+                None,
+                payload,
+                canon=False,
+            )
+    except Exception:
+        # 观测失败不阻塞 Agent 任务。
+        return
 
 
 def enqueue(
@@ -83,6 +134,9 @@ class AgentJobWorker:
 
     def run_once(self) -> bool:
         job_id: int | None = None
+        room_id: int | None = None
+        identity: dict[str, Any] | None = None
+        started = 0.0
         with db_session() as session:
             now = datetime.now(timezone.utc)
             # 回收超时的 processing 任务，避免 worker 崩溃后永久卡住。
@@ -135,13 +189,40 @@ class AgentJobWorker:
                 # 另一个 worker 抢先拿到；本轮交给它。
                 return True
             job_id = job.id
+            room_id = job.room_id
             kind = job.kind
             payload = dict(job.payload_json or {})
             attempts = next_attempt
+            identity = a2a_identity(
+                room_id=room_id,
+                job_id=job_id,
+                kind=kind,
+                payload=payload,
+                attempt=attempts,
+            )
+            started = time.perf_counter()
+
+        # 只读观测：请求开始 / 重试。失败不影响主任务。
+        if room_id is not None and identity is not None:
+            record_a2a_event(
+                room_id,
+                "a2a.requested",
+                {**identity, "input": payload},
+            )
+            if attempts > 1:
+                record_a2a_event(
+                    room_id,
+                    "a2a.retried",
+                    {
+                        **identity,
+                        "retry_after_ms": 30 * (attempts - 1) * 1000,
+                    },
+                )
 
         try:
             self._dispatch(kind, payload)
         except Exception as exc:  # 任务失败进入重试/失败，不影响主流程
+            retry_after_s = 30 * attempts if attempts < MAX_ATTEMPTS else None
             with db_session() as session:
                 job = session.get(AgentJob, job_id)
                 if job is not None:
@@ -153,7 +234,27 @@ class AgentJobWorker:
                         job.status = "failed"
                     else:
                         job.status = "pending"
-                        job.available_at = utcnow() + timedelta(seconds=30 * attempts)
+                        job.available_at = utcnow() + timedelta(
+                            seconds=retry_after_s or 0
+                        )
+            if room_id is not None and identity is not None:
+                record_a2a_event(
+                    room_id,
+                    "a2a.responded",
+                    {
+                        **identity,
+                        "status": (
+                            "failed" if attempts >= MAX_ATTEMPTS else "retryable"
+                        ),
+                        "error_code": exc.__class__.__name__,
+                        "error_message": str(exc)[:1000],
+                        "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                        "retry_after_ms": (
+                            retry_after_s * 1000 if retry_after_s else None
+                        ),
+                        "usage": {},
+                    },
+                )
             return True
         with db_session() as session:
             job = session.get(AgentJob, job_id)
@@ -162,6 +263,20 @@ class AgentJobWorker:
                 job.locked_by = None
                 job.locked_at = None
                 job.updated_at = utcnow()
+        if room_id is not None and identity is not None:
+            record_a2a_event(
+                room_id,
+                "a2a.responded",
+                {
+                    **identity,
+                    "status": "ok",
+                    "error_code": None,
+                    "error_message": "",
+                    "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                    "retry_after_ms": None,
+                    "usage": {},
+                },
+            )
         return True
 
     def _dispatch(self, kind: str, payload: dict[str, Any]) -> None:

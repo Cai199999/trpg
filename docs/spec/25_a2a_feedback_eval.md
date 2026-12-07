@@ -1,7 +1,7 @@
 # A2A 反馈与评测（设计草案）
 
 > 版本：v0.1（2026-12-07）  
-> 状态：设计固化，未实现；**下一版优先**  
+> 状态：**P0.2.1 已实现**（A2A 只读事件、快照 `a2a_chain`、指标与接口）；P0.2.2/3 未实现  
 > 定位：Agent 间调用（A2A）的请求/响应契约、反馈闭环与评测体系。  
 > 相关：`04_roadmap_and_engineering.md`、`21_state_effects_ledger.md`、
 > `24_coc_items_evolution.md`、`AGENT_REGISTRY.md`
@@ -212,6 +212,28 @@ a2a.feedback
 | 人工抽样 | 反馈写入，关联 trace/request |
 | 回放 | 同输入/seed/model 版本结果可比较 |
 | 状态一致 | A2A 引起的状态变更可通过账本回放验证 |
+
+### 7.1 P0.2.1 实现（2026-12-07）
+
+| 能力 | 位置 |
+| --- | --- |
+| `a2a.requested / responded / retried` 事件 | `app/application/agent_job_service.py` |
+| 事件进入 agent trace | `GameRepository.list_agent_trace` |
+| 指标汇总 | `app/application/a2a_metrics.py` |
+| `GET /rooms/{id}/a2a-metrics` | `app/api/routes.py`、`GameService.get_a2a_metrics` |
+| 同步 A2A 链 | `TurnSnapshot.a2a_chain` |
+| 测试 | `tests/test_a2a_metrics.py` |
+
+指标已包含：请求数、响应数、重试数/重试率、成功率、按
+`from_agent -> to_agent:task` 分组的 ok/retryable/rejected/failed、
+P50/P95 延迟、prompt/completion token。
+
+已知限制：
+
+- 暂未新增 `trace_id/request_id` 数据库列，使用 `room:id:job:id` 派生；
+- `secret_open/reply` 暂未回传 usage，token 先记 0；
+- 异步任务不嵌入单回合快照，通过 `a2a.*` 事件与指标接口查看；
+- 多 worker 同时追加事件时的房间 seq 竞争留给 P0.2.2 处理。
 
 ## 8. 待决策
 
