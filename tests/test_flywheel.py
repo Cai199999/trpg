@@ -82,7 +82,12 @@ def test_summarize_room_collects_flywheel_metrics() -> None:
         ],
         events=_events(linked=False),
         state={"current_node_id": "kn_02", "resolved_nodes": ["kn_01"], "clues": []},
-        run_sheet={"key_nodes": [{"id": "kn_01"}, {"id": "kn_02"}]},
+        run_sheet={
+            "key_nodes": [
+                {"id": "kn_01", "links": [{"to": "kn_02"}]},
+                {"id": "kn_02", "links": []},
+            ]
+        },
     )
     assert room["required_fact_recall_avg"] == 0.75
     assert room["missing_required_facts"] == 1

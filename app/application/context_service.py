@@ -24,6 +24,28 @@ from app.rulesets.custom_d100.common import active_sheet
 from app.rulesets.custom_d100.v1 import CustomD100V1
 
 
+def _fact_bigrams(text: str) -> set[str]:
+    """中文事实的粗粒度相似度：只保留字母/数字/汉字，按二元组切分。"""
+    chars = [char for char in str(text or "").lower() if char.isalnum()]
+    if len(chars) < 2:
+        return {str(text or "")} if text else set()
+    return {"".join(chars[index : index + 2]) for index in range(len(chars) - 1)}
+
+
+def _fact_available(fact: str, evidence: str) -> bool:
+    """事实是否已在上下文中可读；允许模型上下文里的同义复述。"""
+    if not fact:
+        return True
+    if fact in evidence:
+        return True
+    fact_grams = _fact_bigrams(fact)
+    if len(fact_grams) < 3:
+        return False
+    evidence_grams = _fact_bigrams(evidence)
+    overlap = len(fact_grams & evidence_grams)
+    return overlap / len(fact_grams) >= 0.6
+
+
 class ContextService:
     """按层组装 GM 上下文：世界层、状态层、情节层、检索层、场景层。
 
@@ -165,6 +187,19 @@ class ContextService:
             for item in ((current_node or {}).get("required_facts") or [])
             if str(item).strip()
         ]
+        # 事实可读性不只看最近消息/RAG：当前节点提示与已发现线索也在模型上下文里。
+        node_evidence = [
+            str((current_node or {}).get("summary") or ""),
+            *[
+                str(value)
+                for value in ((current_node or {}).get("guidance") or {}).values()
+            ],
+            *[
+                str(clue.get("text") or "")
+                for clue in discovered_clues
+                if isinstance(clue, dict)
+            ],
+        ]
         recalled_text = "\n".join(
             [
                 str(message.get("text") or "")
@@ -176,9 +211,11 @@ class ContextService:
                 for item in retrieval.get("items") or []
                 if isinstance(item, dict)
             ]
+            + node_evidence
         )
         required_fact_items = [
-            {"text": fact, "recalled": fact in recalled_text} for fact in required_facts
+            {"text": fact, "recalled": _fact_available(fact, recalled_text)}
+            for fact in required_facts
         ]
         missing_required_facts = [
             item["text"] for item in required_fact_items if not item["recalled"]

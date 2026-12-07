@@ -64,6 +64,52 @@ def replay_signature(
     return {"state": projection, "events": sequence}
 
 
+def _anchor_path(run_sheet: dict[str, Any], state: dict[str, Any]) -> list[str]:
+    """选一条与当前推进一致的主路径，避免把互斥分支算成漏做。
+
+    优先走已解决节点，其次走当前节点，最后取第一条未访问边。
+    """
+    nodes = {
+        str(node.get("id")): node
+        for node in (run_sheet.get("key_nodes") or [])
+        if isinstance(node, dict) and node.get("id")
+    }
+    if not nodes:
+        return []
+    incoming = {
+        str(link.get("to"))
+        for node in nodes.values()
+        for link in (node.get("links") or [])
+        if isinstance(link, dict) and link.get("to")
+    }
+    roots = [node_id for node_id in nodes if node_id not in incoming]
+    if not roots:
+        roots = list(nodes)
+    resolved = set(str(item) for item in (state.get("resolved_nodes") or []))
+    current = str(state.get("current_node_id") or "")
+    start = next((node_id for node_id in roots if node_id in resolved), roots[0])
+    path = [start]
+    visited = {start}
+    for _ in range(len(nodes)):
+        links = [
+            str(link.get("to"))
+            for link in (nodes.get(path[-1], {}).get("links") or [])
+            if isinstance(link, dict)
+            and link.get("to")
+            and str(link.get("to")) not in visited
+        ]
+        if not links:
+            break
+        target = next((item for item in links if item in resolved), None)
+        if target is None and current in links:
+            target = current
+        if target is None:
+            target = links[0]
+        path.append(target)
+        visited.add(target)
+    return path
+
+
 def _unlinked_effects(events: list[dict[str, Any]]) -> int:
     """effect.applied 没有对应 state.changed 的次数。"""
     changed = [
@@ -142,15 +188,15 @@ def summarize_room(
             if isinstance(call, dict) and call.get("ok") is False:
                 tool_failures += 1
 
-    key_nodes = [
+    all_key_nodes = [
         str(node.get("id") or "")
         for node in (run_sheet.get("key_nodes") or [])
         if isinstance(node, dict) and node.get("id")
     ]
+    path_nodes = _anchor_path(run_sheet, state) or all_key_nodes
     resolved = set(str(item) for item in (state.get("resolved_nodes") or []))
-    anchor_hit_rate = (
-        round(len(resolved & set(key_nodes)) / len(key_nodes), 3) if key_nodes else 1.0
-    )
+    anchor_hits = len(resolved & set(path_nodes))
+    anchor_hit_rate = round(anchor_hits / len(path_nodes), 3) if path_nodes else 1.0
     checks_missing = sum(
         1
         for event in events
@@ -184,8 +230,9 @@ def summarize_room(
         "checks_missing_state": checks_missing,
         "unlinked_effects": _unlinked_effects(events),
         "anchor_hit_rate": anchor_hit_rate,
-        "key_nodes": len(key_nodes),
-        "resolved_nodes": len(resolved & set(key_nodes)),
+        "key_nodes": len(path_nodes),
+        "total_key_nodes": len(all_key_nodes),
+        "resolved_nodes": anchor_hits,
         "secret_leaks": len(room_report.get("secret_leaks") or []),
         "secret_line_leaks": len(room_report.get("secret_line_leaks") or []),
         "node_leaks": len(room_report.get("node_leaks") or []),
