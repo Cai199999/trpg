@@ -181,6 +181,10 @@ Web/PWA → Java BFF（账号/配额/计费/管理/审计）
 
 - 跑回归与飞轮基线：无事件状态变更 = 0、回放一致、锚点命中率、
   引导次数分布、必需事实召回率、矛盾检出率；
+- **已实现**：`scripts/flywheel_baseline.py` + `app/application/flywheel_service.py`；
+  Mock CoC 基线已固化到 `data/golden/flywheel/coc_baseline.json`；
+  基线比较覆盖泄露、错误、无事件效果、回放一致、完成率、召回率、
+  锚点命中率、矛盾与工具失败；
 - 飞轮只改提示词、检索、模型、校验，不改状态契约；
 - 评测使用独立房间/独立库，不污染真实存档。
 

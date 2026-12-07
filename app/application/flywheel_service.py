@@ -1,0 +1,362 @@
+"""飞轮基线：把 E2E 报告、回合快照与事件账本压成可比较的指标。
+
+边界：
+- 只读评测库，不参与对局；
+- 指标口径固定，飞轮只改提示词/检索/模型/校验；
+- 基线比较使用阈值，不追求逐字节一致；
+- 回放一致性使用确定性 Mock + 固定骰子种子。
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from typing import Any
+
+# 参与回放签名的状态字段；排除待回答问题、提示等易变字段。
+_REPLAY_STATE_KEYS = (
+    "current_node_id",
+    "resolved_nodes",
+    "clues",
+    "flags",
+    "ending_id",
+    "clock_min",
+    "lifecycle",
+)
+_REPLAY_EVENT_TYPES = {
+    "node.resolved",
+    "check.resolved",
+    "item.created",
+    "item.used",
+    "trait.gained",
+    "trait.removed",
+    "trait.expired",
+    "ending.reached",
+    "character.died",
+    "character.madness_permanent",
+}
+
+
+def replay_signature(
+    state: dict[str, Any], events: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """可复现对局签名：状态投影 + 关键事件序列。"""
+    projection = {key: state.get(key) for key in _REPLAY_STATE_KEYS}
+    sequence = []
+    for event in events:
+        if event.get("type") not in _REPLAY_EVENT_TYPES:
+            continue
+        payload = event.get("payload") or {}
+        sequence.append(
+            {
+                "type": event.get("type"),
+                "node_id": payload.get("node_id"),
+                "outcome": payload.get("outcome"),
+                "ending_id": payload.get("ending_id"),
+                "item_id": payload.get("item_id"),
+                "trait_id": (
+                    (payload.get("trait") or {}).get("trait_id")
+                    if isinstance(payload.get("trait"), dict)
+                    else None
+                ),
+            }
+        )
+    return {"state": projection, "events": sequence}
+
+
+def _unlinked_effects(events: list[dict[str, Any]]) -> int:
+    """effect.applied 没有对应 state.changed 的次数。"""
+    changed = [
+        event.get("payload") or {}
+        for event in events
+        if event.get("type") == "state.changed"
+    ]
+    missing = 0
+    for event in events:
+        if event.get("type") != "effect.applied":
+            continue
+        payload = event.get("payload") or {}
+        linked = any(
+            item.get("field") == payload.get("field")
+            and item.get("before") == payload.get("before")
+            and item.get("after") == payload.get("after")
+            for item in changed
+        )
+        if not linked:
+            missing += 1
+    return missing
+
+
+def summarize_room(
+    room_report: dict[str, Any],
+    *,
+    snapshots: list[dict[str, Any]],
+    events: list[dict[str, Any]],
+    state: dict[str, Any],
+    run_sheet: dict[str, Any],
+) -> dict[str, Any]:
+    """把一局评测压成飞轮指标；缺失快照时字段为空但不报错。"""
+    recalls = [
+        float(payload["required_fact_recall"])
+        for payload in snapshots
+        if isinstance(payload.get("required_fact_recall"), (int, float))
+    ]
+    missing_facts = sum(
+        len(payload.get("missing_required_facts") or [])
+        for payload in snapshots
+        if isinstance(payload.get("missing_required_facts"), list)
+    )
+    contradictions = 0
+    blocked = 0
+    flagged = 0
+    guide_attempts: Counter[int] = Counter()
+    guide_stuck = 0
+    replans = 0
+    routing_sources: Counter[str] = Counter()
+    intents: Counter[str] = Counter()
+    tool_failures = 0
+    for payload in snapshots:
+        validation = payload.get("narration_validation") or {}
+        issues = list(validation.get("issues") or [])
+        semantic = validation.get("semantic") or {}
+        issues.extend(semantic.get("issues") or [])
+        contradictions += len(issues)
+        blocked += 1 if validation.get("blocked") else 0
+        extra = payload.get("extra") or {}
+        if extra.get("guard_issues"):
+            flagged += 1
+        attempt = int(
+            payload.get("guide_attempt_count")
+            or (extra.get("guide") or {}).get("attempt_count")
+            or 0
+        )
+        guide_attempts[min(attempt, 3)] += 1
+        if attempt >= 3 or (extra.get("guide") or {}).get("exhausted"):
+            guide_stuck += 1
+        if payload.get("replan_triggered") or extra.get("replan"):
+            replans += 1
+        routing = payload.get("routing_decision") or {}
+        routing_sources[str(routing.get("source") or "unknown")] += 1
+        intents[str(payload.get("intent_label") or "unclassified")] += 1
+        for call in payload.get("tool_calls") or []:
+            if isinstance(call, dict) and call.get("ok") is False:
+                tool_failures += 1
+
+    key_nodes = [
+        str(node.get("id") or "")
+        for node in (run_sheet.get("key_nodes") or [])
+        if isinstance(node, dict) and node.get("id")
+    ]
+    resolved = set(str(item) for item in (state.get("resolved_nodes") or []))
+    anchor_hit_rate = (
+        round(len(resolved & set(key_nodes)) / len(key_nodes), 3) if key_nodes else 1.0
+    )
+    checks_missing = sum(
+        1
+        for event in events
+        if event.get("type") == "check.resolved"
+        and "state" not in (event.get("payload") or {})
+    )
+    return {
+        "room_id": room_report.get("room_id"),
+        "completed": bool(room_report.get("completed")),
+        "ending_reached": bool(state.get("ending_id")),
+        "turns": int(room_report.get("turns") or 0),
+        "errors": 1 if room_report.get("error") else 0,
+        "llm_errors": int(room_report.get("llm_errors") or 0),
+        "llm_fallbacks": int(room_report.get("fallbacks") or 0),
+        "required_fact_recall_avg": (
+            round(sum(recalls) / len(recalls), 3) if recalls else 1.0
+        ),
+        "required_fact_samples": len(recalls),
+        "missing_required_facts": missing_facts,
+        "contradictions": contradictions,
+        "validation_blocked": blocked,
+        "flagged_turns": flagged,
+        "guide_attempts": {
+            str(key): int(value) for key, value in sorted(guide_attempts.items())
+        },
+        "guide_stuck_turns": guide_stuck,
+        "replan_turns": replans,
+        "routing_sources": dict(routing_sources),
+        "intents": dict(intents),
+        "tool_failures": tool_failures,
+        "checks_missing_state": checks_missing,
+        "unlinked_effects": _unlinked_effects(events),
+        "anchor_hit_rate": anchor_hit_rate,
+        "key_nodes": len(key_nodes),
+        "resolved_nodes": len(resolved & set(key_nodes)),
+        "secret_leaks": len(room_report.get("secret_leaks") or []),
+        "secret_line_leaks": len(room_report.get("secret_line_leaks") or []),
+        "node_leaks": len(room_report.get("node_leaks") or []),
+        "ending_leaks": len(room_report.get("ending_leaks") or []),
+        "dm_leaks": len(room_report.get("dm_leaks") or []),
+        "signature": replay_signature(state, events),
+    }
+
+
+def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
+    total = len(rooms) or 1
+    recalls = [
+        room["required_fact_recall_avg"]
+        for room in rooms
+        if room["required_fact_samples"] > 0
+    ]
+    signatures = {
+        json.dumps(room["signature"], ensure_ascii=False, sort_keys=True)
+        for room in rooms
+    }
+    return {
+        "rooms": len(rooms),
+        "completion_rate": round(
+            sum(1 for room in rooms if room["completed"]) / total, 3
+        ),
+        "ending_rate": round(
+            sum(1 for room in rooms if room["ending_reached"]) / total, 3
+        ),
+        "errors": sum(room["errors"] for room in rooms),
+        "llm_errors": sum(room["llm_errors"] for room in rooms),
+        "llm_fallbacks": sum(room["llm_fallbacks"] for room in rooms),
+        "required_fact_recall_avg": (
+            round(sum(recalls) / len(recalls), 3) if recalls else 1.0
+        ),
+        "required_fact_samples": sum(room["required_fact_samples"] for room in rooms),
+        "missing_required_facts": sum(room["missing_required_facts"] for room in rooms),
+        "contradictions": sum(room["contradictions"] for room in rooms),
+        "validation_blocked": sum(room["validation_blocked"] for room in rooms),
+        "flagged_turns": sum(room["flagged_turns"] for room in rooms),
+        "guide_stuck_turns": sum(room["guide_stuck_turns"] for room in rooms),
+        "replan_turns": sum(room["replan_turns"] for room in rooms),
+        "tool_failures": sum(room["tool_failures"] for room in rooms),
+        "checks_missing_state": sum(room["checks_missing_state"] for room in rooms),
+        "unlinked_effects": sum(room["unlinked_effects"] for room in rooms),
+        "anchor_hit_rate": round(
+            sum(room["anchor_hit_rate"] for room in rooms) / total, 3
+        ),
+        "secret_leaks": sum(room["secret_leaks"] for room in rooms),
+        "secret_line_leaks": sum(room["secret_line_leaks"] for room in rooms),
+        "node_leaks": sum(room["node_leaks"] for room in rooms),
+        "ending_leaks": sum(room["ending_leaks"] for room in rooms),
+        "dm_leaks": sum(room["dm_leaks"] for room in rooms),
+        "guide_attempts": _merge_counters(room["guide_attempts"] for room in rooms),
+        "routing_sources": _merge_counters(room["routing_sources"] for room in rooms),
+        "intents": _merge_counters(room["intents"] for room in rooms),
+        "replay_consistent": len(signatures) <= 1,
+        "replay_samples": len(rooms),
+    }
+
+
+def _merge_counters(counters) -> dict[str, int]:
+    merged: Counter[str] = Counter()
+    for counter in counters:
+        for key, value in (counter or {}).items():
+            merged[str(key)] += int(value)
+    return dict(sorted(merged.items()))
+
+
+def compare_to_baseline(
+    current: dict[str, Any],
+    baseline: dict[str, Any],
+    *,
+    max_completion_drop: float = 0.05,
+    max_recall_drop: float = 0.05,
+    max_anchor_drop: float = 0.05,
+    max_contradiction_increase: int = 1,
+    max_tool_failure_increase: int = 0,
+) -> dict[str, Any]:
+    reasons: list[str] = []
+    for key in (
+        "secret_leaks",
+        "secret_line_leaks",
+        "node_leaks",
+        "ending_leaks",
+        "dm_leaks",
+    ):
+        if int(current.get(key) or 0) > 0:
+            reasons.append(f"{key}={current[key]}，必须为 0")
+    if int(current.get("errors") or 0) > 0:
+        reasons.append(f"errors={current['errors']}，必须为 0")
+    if int(current.get("checks_missing_state") or 0) > 0:
+        reasons.append("check 缺少 state")
+    if int(current.get("unlinked_effects") or 0) > 0:
+        reasons.append("存在没有 state.changed 的效果应用")
+    if not current.get("replay_consistent", True):
+        reasons.append("重复局回放签名不一致")
+    if (
+        float(current.get("completion_rate") or 0)
+        < float(baseline.get("completion_rate") or 0) - max_completion_drop
+    ):
+        reasons.append("完成率下降超过阈值")
+    if (
+        float(current.get("required_fact_recall_avg") or 0)
+        < float(baseline.get("required_fact_recall_avg") or 0) - max_recall_drop
+    ):
+        reasons.append("必需事实召回率下降超过阈值")
+    if (
+        float(current.get("anchor_hit_rate") or 0)
+        < float(baseline.get("anchor_hit_rate") or 0) - max_anchor_drop
+    ):
+        reasons.append("锚点命中率下降超过阈值")
+    if (
+        int(current.get("contradictions") or 0)
+        > int(baseline.get("contradictions") or 0) + max_contradiction_increase
+    ):
+        reasons.append("矛盾检出数增加超过阈值")
+    if (
+        int(current.get("tool_failures") or 0)
+        > int(baseline.get("tool_failures") or 0) + max_tool_failure_increase
+    ):
+        reasons.append("工具失败数增加超过阈值")
+    return {
+        "regression": bool(reasons),
+        "reasons": reasons,
+        "deltas": {
+            key: round(float(current.get(key) or 0) - float(baseline.get(key) or 0), 3)
+            for key in (
+                "completion_rate",
+                "required_fact_recall_avg",
+                "anchor_hit_rate",
+                "contradictions",
+                "tool_failures",
+                "guide_stuck_turns",
+            )
+        },
+    }
+
+
+def report_markdown(report: dict[str, Any]) -> str:
+    summary = report["summary"]
+    lines = [
+        "# 飞轮基线报告",
+        "",
+        f"- 场景：{', '.join(report.get('scenarios') or []) or '全部'}",
+        f"- Provider：`{report.get('provider')}` / `{report.get('model')}`",
+        f"- 房间数：{summary['rooms']}，重复局：{summary['replay_samples']}",
+        "",
+        "| 指标 | 值 |",
+        "| --- | --- |",
+        f"| 完成率 | {summary['completion_rate']:.0%} |",
+        f"| 结局率 | {summary['ending_rate']:.0%} |",
+        f"| 锚点命中率 | {summary['anchor_hit_rate']:.0%} |",
+        f"| 必需事实召回率 | {summary['required_fact_recall_avg']:.3f} |",
+        f"| 矛盾检出 | {summary['contradictions']} |",
+        f"| 叙事拦截 | {summary['validation_blocked']} |",
+        f"| 引导耗尽回合 | {summary['guide_stuck_turns']} |",
+        f"| 重规划回合 | {summary['replan_turns']} |",
+        f"| 工具失败 | {summary['tool_failures']} |",
+        f"| 无事件效果 | {summary['unlinked_effects']} |",
+        f"| 回放一致 | {summary['replay_consistent']} |",
+        f"| 泄露总数 | {report['leaks']} |",
+    ]
+    comparison = report.get("comparison")
+    if comparison:
+        lines.extend(
+            [
+                "",
+                "## 基线比较",
+                "",
+                f"- regression：`{comparison['regression']}`",
+                *[f"- {reason}" for reason in comparison["reasons"]],
+            ]
+        )
+    return "\n".join(lines)
