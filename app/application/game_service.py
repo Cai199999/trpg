@@ -1735,6 +1735,21 @@ class GameService:
             ]
             return A2AMetricsService().summarize(events)
 
+    def list_items(self, session_id: int, profile_id: int) -> list[dict[str, Any]]:
+        """玩家视角背包：自己的个人道具 + 公共道具。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            member = self.repo.get_member_by_profile(session, room.id, profile_id)
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            items = self.repo.list_items(
+                session,
+                room.id,
+                profile_id=profile_id,
+                include_public=True,
+            )
+            return [self.repo.item_to_dict(item) for item in items]
+
     def record_a2a_feedback(
         self, session_id: int, profile_id: int, payload: dict[str, Any]
     ) -> dict[str, Any]:

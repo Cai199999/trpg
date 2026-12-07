@@ -424,6 +424,54 @@ class RoomCharacter(Base):
     )
 
 
+class ItemInstance(Base):
+    """局内道具实例：个人背包 / 公共背包。
+
+    P0.3 只做“创建与查询”；使用、消耗、效果应用与退出回滚后续接入。
+    """
+
+    __tablename__ = "item_instance"
+    __table_args__ = (
+        Index("ix_item_room_container", "room_id", "container"),
+        Index("ix_item_room_owner", "room_id", "owner_profile_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    room_id: Mapped[int] = mapped_column(
+        ForeignKey("room.id"), nullable=False, index=True
+    )
+    # 个人道具归属获得者；公共道具为空。
+    owner_profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profile.id"), nullable=True, index=True
+    )
+    container: Mapped[str] = mapped_column(
+        String(16), default="personal", nullable=False
+    )
+    item_type: Mapped[str] = mapped_column(
+        String(16), default="session_item", nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # 个人道具有次数；公共道具为空。
+    uses_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    effects_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    visibility: Mapped[str] = mapped_column(
+        String(16), default="personal", nullable=False
+    )
+    node_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    clue_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_type: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    source_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    # active / consumed / discarded；P0.3 只用 active。
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class InteractionEvent(Base):
     """结构化交互埋点：记录玩家输入、选项、耗时与系统反馈。
 

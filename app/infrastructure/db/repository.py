@@ -25,6 +25,7 @@ from app.infrastructure.db.models import (
     Event,
     Feedback,
     InteractionEvent,
+    ItemInstance,
     Profile,
     Room,
     RoomCharacter,
@@ -326,6 +327,111 @@ class GameRepository:
         return session.scalar(
             select(Scene).where(Scene.room_id == room_id).order_by(Scene.id)
         )
+
+    def create_item(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        owner_profile_id: int | None,
+        container: str,
+        item_type: str,
+        name: str,
+        description: str,
+        uses_remaining: int | None,
+        effects: list[dict[str, Any]] | None = None,
+        visibility: str = "personal",
+        node_id: str | None = None,
+        clue_id: str | None = None,
+        source_type: str = "",
+        source_id: str = "",
+    ) -> ItemInstance:
+        item = ItemInstance(
+            room_id=room.id,
+            owner_profile_id=owner_profile_id,
+            container=container,
+            item_type=item_type,
+            name=name,
+            description=description,
+            uses_remaining=uses_remaining,
+            effects_json=copy.deepcopy(effects or []),
+            visibility=visibility,
+            node_id=node_id,
+            clue_id=clue_id,
+            source_type=source_type,
+            source_id=source_id,
+            status="active",
+            created_at=utcnow(),
+            updated_at=utcnow(),
+        )
+        session.add(item)
+        session.flush()
+        return item
+
+    def get_item(
+        self, session: Session, room_id: int, item_id: int
+    ) -> ItemInstance | None:
+        return session.scalar(
+            select(ItemInstance).where(
+                ItemInstance.id == item_id,
+                ItemInstance.room_id == room_id,
+            )
+        )
+
+    def list_items(
+        self,
+        session: Session,
+        room_id: int,
+        *,
+        profile_id: int | None = None,
+        include_public: bool = True,
+        container: str | None = None,
+        status: str | None = "active",
+    ) -> list[ItemInstance]:
+        statement = select(ItemInstance).where(ItemInstance.room_id == room_id)
+        if status:
+            statement = statement.where(ItemInstance.status == status)
+        if container:
+            statement = statement.where(ItemInstance.container == container)
+        visibility = []
+        if profile_id is not None:
+            visibility.append(ItemInstance.owner_profile_id == profile_id)
+        if include_public:
+            visibility.append(ItemInstance.container == "public")
+        if visibility:
+            statement = statement.where(or_(*visibility))
+        return list(session.scalars(statement.order_by(ItemInstance.id)).all())
+
+    def update_item(
+        self, session: Session, item: ItemInstance, **fields: Any
+    ) -> ItemInstance:
+        for key, value in fields.items():
+            if hasattr(item, key):
+                setattr(item, key, value)
+        item.updated_at = utcnow()
+        session.add(item)
+        return item
+
+    @staticmethod
+    def item_to_dict(item: ItemInstance) -> dict[str, Any]:
+        return {
+            "id": item.id,
+            "room_id": item.room_id,
+            "owner_profile_id": item.owner_profile_id,
+            "container": item.container,
+            "item_type": item.item_type,
+            "name": item.name,
+            "description": item.description,
+            "uses_remaining": item.uses_remaining,
+            "effects": list(item.effects_json or []),
+            "visibility": item.visibility,
+            "node_id": item.node_id,
+            "clue_id": item.clue_id,
+            "source_type": item.source_type,
+            "source_id": item.source_id,
+            "status": item.status,
+            "created_at": item.created_at.isoformat() if item.created_at else "",
+        }
 
     def append_event(
         self,

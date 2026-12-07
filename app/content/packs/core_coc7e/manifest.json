@@ -61,6 +61,7 @@
       "coc_damage",
       "coc_first_aid",
       "propose_effect",
+      "item_agent_create",
       "move_token",
       "resolve_node"
     ]

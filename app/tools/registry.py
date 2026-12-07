@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import secrets
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.application.check_service import CheckService
 from app.application.effect_service import EffectService, new_proposal_id
+from app.application.item_agent_service import ItemAgentService
 from app.application.secret_thread_service import SecretThreadService
 from app.config import settings
 from app.domain.coc_skills import SOCIAL_APPROACH_SKILLS, best_social_approach
@@ -310,6 +312,154 @@ class ToolRegistry:
         )
         return self.effects.propose_and_apply(
             ctx.session, ctx.room, ctx.room_character, proposal, ctx.ruleset
+        )
+
+    def _handle_item_agent_create(self, ctx: GameContext, args: dict) -> dict:
+        """故事 Agent 调用道具 Agent 创建道具，并写入个人/公共背包。"""
+        raw_type = str(args.get("item_type") or "session_item")
+        item_type = "key_item" if raw_type in {"key_item", "key"} else "session_item"
+        container = str(
+            args.get("target_container")
+            or ("public" if item_type == "key_item" else "personal")
+        )
+        if item_type == "key_item" and container != "public":
+            raise ValueError("关键道具只能进公共背包")
+        if item_type == "session_item" and container != "personal":
+            raise ValueError("普通道具只能进个人背包")
+
+        owner_profile_id: int | None = None
+        if container == "personal":
+            owner_profile_id = int(
+                args.get("recipient_profile_id") or ctx.member.profile_id or 0
+            )
+            if not owner_profile_id:
+                raise ValueError("个人道具缺少获得者")
+
+        scene = str(args.get("scene") or (ctx.scene.name if ctx.scene else "") or "")
+        payload = {
+            "item_type": item_type,
+            "scene": scene,
+            "name": str(args.get("name") or ""),
+            "description": str(args.get("description") or ""),
+            "uses": args.get("uses"),
+            "node_id": str(args.get("node_id") or ""),
+            "clue_id": str(args.get("clue_id") or ""),
+        }
+        seed = int(args["seed"]) if args.get("seed") is not None else settings.dice_seed
+        request_id = f"item:{ctx.turn_id or 'na'}:{secrets.token_hex(4)}"
+        identity = {
+            "trace_id": f"room:{ctx.room.id}:{request_id}",
+            "request_id": request_id,
+            "from_agent": "story",
+            "to_agent": "item",
+            "task": "story.item.create",
+        }
+        started = time.perf_counter()
+        self._append_item_a2a(ctx, "a2a.requested", {**identity, "input": payload})
+        response = ItemAgentService().create(payload, seed=seed)
+        latency_ms = round((time.perf_counter() - started) * 1000, 2)
+        status = str(response.get("status") or "failed")
+        if status != "ok":
+            error_code = str(response.get("error_code") or status)
+            message = str(response.get("error_message") or "道具生成失败")
+            self._append_item_a2a(
+                ctx,
+                "a2a.responded",
+                {
+                    **identity,
+                    "status": status,
+                    "error_code": error_code,
+                    "error_message": message,
+                    "latency_ms": latency_ms,
+                    "usage": response.get("usage") or {},
+                },
+            )
+            self._append_item_a2a(
+                ctx,
+                "a2a.feedback",
+                {
+                    **identity,
+                    "verdict": "reject" if status == "rejected" else "revise",
+                    "reason_code": error_code,
+                    "reason_text": message,
+                    "suggested_fix": "",
+                    "source": "system",
+                },
+            )
+            raise ValueError(f"{error_code}: {message}")
+
+        output = dict(response.get("output") or {})
+        uses_remaining = (
+            None
+            if item_type == "key_item"
+            else int(output.get("uses_remaining") or args.get("uses") or 1)
+        )
+        item = self.repo.create_item(
+            ctx.session,
+            ctx.room,
+            owner_profile_id=owner_profile_id,
+            container=container,
+            item_type=item_type,
+            name=str(output.get("name") or "未命名道具")[:80],
+            description=str(output.get("description") or "")[:300],
+            uses_remaining=uses_remaining,
+            effects=list(output.get("effects") or []),
+            visibility=str(
+                output.get("visibility")
+                or ("public" if item_type == "key_item" else "personal")
+            ),
+            node_id=str(output.get("node_id") or args.get("node_id") or "") or None,
+            clue_id=str(output.get("clue_id") or args.get("clue_id") or "") or None,
+            source_type=str(args.get("source_type") or "story_event"),
+            source_id=str(args.get("source_id") or ""),
+        )
+        item_dict = self.repo.item_to_dict(item)
+        visibility = "table" if container == "public" else f"player:{owner_profile_id}"
+        channel = "table"
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "item.created",
+            channel,
+            visibility,
+            "ai",
+            None,
+            {"item": item_dict},
+            canon=True,
+        )
+        self._append_item_a2a(
+            ctx,
+            "a2a.responded",
+            {
+                **identity,
+                "status": "ok",
+                "latency_ms": latency_ms,
+                "usage": response.get("usage") or {},
+                "validator": response.get("validator") or {"ok": True},
+            },
+        )
+        a2a = {
+            **identity,
+            "status": "ok",
+            "latency_ms": latency_ms,
+            "usage": response.get("usage") or {},
+            "output": output,
+        }
+        return {"item": item_dict, "a2a": a2a}
+
+    def _append_item_a2a(
+        self, ctx: GameContext, event_type: str, payload: dict
+    ) -> None:
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            event_type,
+            "system",
+            "dm",
+            "system",
+            None,
+            payload,
+            canon=False,
         )
 
     def _handle_condition(self, ctx: GameContext, args: dict) -> dict:

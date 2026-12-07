@@ -375,6 +375,15 @@ def get_agent_trace(
     }
 
 
+@router.get("/rooms/{room_id}/items")
+def get_items(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """玩家视角背包：自己的个人道具 + 公共道具。"""
+    return {"items": service.list_items(room_id, profile_id)}
+
+
 @router.get("/rooms/{room_id}/a2a-metrics")
 def get_a2a_metrics(
     room_id: int,

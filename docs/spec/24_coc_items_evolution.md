@@ -311,9 +311,9 @@ DiceFrame 的做法是把“死亡 / 永久疯狂”做成引擎硬状态，而�
 
 ### 5.8 道具 Agent 工具契约（2026-12-07 已定）
 
-> 当前实现（2026-12-07）：`app/application/item_agent_service.py` 只生成道具模板
-> 并做 schema/注入/关键道具绑定校验，不写容器、不应用效果；
-> 容器写入与效果账本仍待 3A/3B。
+> 当前实现（2026-12-07）：`ItemAgentService` + `ItemInstance` +
+> `item_agent_create` 工具 + `GET /rooms/{id}/items` 已落地；
+> 已写个人/公共容器。使用、效果应用、退出回滚与 UI 仍待后续。
 
 “对应 Agent”就是**道具 Agent**。故事 Agent 不直接写容器，而是调用工具化的
 道具 Agent：
@@ -455,6 +455,19 @@ item_agent.create(
 - `style_guide` 是**可选文本**，不是强制 schema；可放内容包或系统提示；
 - 引擎只做确定性检查：长度、禁用词、是否泄露、格式；
 - 风格统一性依赖内容包质量与提示词，不靠引擎硬校验。
+
+#### 当前实现（2026-12-07）
+
+| 能力 | 位置 |
+| --- | --- |
+| `ItemInstance` 表 | `app/infrastructure/db/models.py`、迁移 `0016_item_instances` |
+| 仓储 | `GameRepository.create_item/list_items/get_item/update_item` |
+| 创建工具 | CoC `item_agent_create`：session → 个人，key → 公共 |
+| 玩家视角 | `GET /rooms/{id}/items?profile_id=`：自己的个人道具 + 公共道具 |
+| A2A 事件 | `a2a.requested/responded/feedback` + `item.created` |
+| 测试 | `tests/test_item_instances.py` |
+
+未做：`use_item`、效果应用、消耗/丢弃、退出回滚、前端背包 UI。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 

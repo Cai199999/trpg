@@ -792,6 +792,34 @@ class CoC7eRuleSet:
                 brief="提议 HP/MP/SAN/幸运变化；引擎裁决并记账。",
             ),
             ToolSpec(
+                name="item_agent_create",
+                description=(
+                    "调用道具 Agent 创建道具并写入背包。session_item 进个人背包，"
+                    "key_item 必须绑定节点/线索并进公共背包。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "item_type": {"enum": ["session_item", "key_item"]},
+                        "target_container": {"enum": ["personal", "public"]},
+                        "recipient_profile_id": {"type": "integer"},
+                        "scene": {"type": "string"},
+                        "name": {"type": "string"},
+                        "description": {"type": "string"},
+                        "uses": {"type": "integer"},
+                        "node_id": {"type": "string"},
+                        "clue_id": {"type": "string"},
+                        "seed": {"type": "integer"},
+                        "source_type": {"type": "string"},
+                        "source_id": {"type": "string"},
+                    },
+                    "required": ["item_type"],
+                    "additionalProperties": True,
+                },
+                handler_key="item_agent_create",
+                brief="道具 Agent 创建道具并写入个人/公共背包。",
+            ),
+            ToolSpec(
                 name="move_token",
                 description="在地图区域之间移动 token，并揭示目标区域。",
                 parameters={
