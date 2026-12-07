@@ -123,6 +123,26 @@ def main() -> None:
         check(started.status_code == 200, "房主开局成功")
         check(started.json()["status"] == "playing", "房间进入 playing")
 
+        last_seq = client.get(
+            f"/api/v1/rooms/{room_id}/events",
+            headers=guest_headers,
+            params={"profile_id": guest_profile["id"]},
+        ).json()[-1]["seq"]
+        with client.websocket_connect(
+            f"/ws/rooms/{room_id}?profile_id={guest_profile['id']}"
+            f"&last_seq={last_seq}"
+        ) as websocket:
+            client.post(
+                f"/api/v1/rooms/{room_id}/actions",
+                headers=host_headers,
+                params={"profile_id": host_profile["id"]},
+                json={"text": "我检查钟楼门口"},
+            )
+            pushed = websocket.receive_json()
+        check(pushed["kind"] == "event", "WebSocket 推送事件")
+        check(pushed["seq"] > last_seq, "WebSocket 只推送新事件")
+        check(pushed["channel"] != "dm", "WebSocket 不推送 DM 频道")
+
         acted = client.post(
             f"/api/v1/rooms/{room_id}/actions",
             headers=guest_headers,
