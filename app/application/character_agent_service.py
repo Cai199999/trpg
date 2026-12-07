@@ -695,6 +695,8 @@ class CharacterAgentService:
         if not name:
             match = re.search(r"叫([^\s，。,.!?]{1,12})", text)
             name = match.group(1) if match else ""
+        if name in {"待定", "未定", "未知", "无名", "无名调查员", "TBD", "tbd"}:
+            name = ""
         if not name:
             if slot == "coc":
                 seed = hashlib.sha256((text or "默认").encode("utf-8")).digest()

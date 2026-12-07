@@ -1,0 +1,39 @@
+{
+  "cases": [
+    {
+      "id": "archaeologist",
+      "message": "我想成为一个考古学家，喜欢遗迹和古物",
+      "occupation_contains": "考古",
+      "min_skills": 2,
+      "max_skills": 3
+    },
+    {
+      "id": "doctor",
+      "message": "我想成为一名医生，擅长急救和判断伤情",
+      "occupation_contains": "医生",
+      "min_skills": 2,
+      "max_skills": 3
+    },
+    {
+      "id": "photographer",
+      "message": "我想成为一名摄影师，习惯用镜头记录现场",
+      "occupation_contains": "摄影",
+      "min_skills": 2,
+      "max_skills": 3
+    },
+    {
+      "id": "diver",
+      "message": "我想成为一名潜水员，熟悉水下搜救",
+      "occupation_contains": "潜水",
+      "min_skills": 2,
+      "max_skills": 3
+    },
+    {
+      "id": "ordinary",
+      "message": "我想扮演一个没有特别职业的普通人",
+      "occupation_contains": "",
+      "min_skills": 2,
+      "max_skills": 3
+    }
+  ]
+}
