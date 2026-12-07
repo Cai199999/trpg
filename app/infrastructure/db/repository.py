@@ -508,6 +508,11 @@ class GameRepository:
         fallback_fields: list[str] | None = None,
         field_sources: dict[str, str] | None = None,
         server_skills: list[str] | None = None,
+        latency_ms: int = 0,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        total_tokens: int = 0,
+        cost_usd: float = 0.0,
         ready: bool = False,
     ) -> Any:
         from app.infrastructure.db.models import CharacterAgentTrace
@@ -525,6 +530,11 @@ class GameRepository:
             fallback_fields_json=list(fallback_fields or []),
             field_sources_json=dict(field_sources or {}),
             server_skills_json=list(server_skills or []),
+            latency_ms=int(latency_ms or 0),
+            prompt_tokens=int(prompt_tokens or 0),
+            completion_tokens=int(completion_tokens or 0),
+            total_tokens=int(total_tokens or 0),
+            cost_usd=float(cost_usd or 0.0),
             ready=bool(ready),
             created_at=utcnow(),
         )
@@ -542,6 +552,18 @@ class GameRepository:
             .where(CharacterAgentTrace.profile_id == profile_id)
             .order_by(CharacterAgentTrace.id.desc())
             .limit(max(1, min(200, limit)))
+        ).all()
+        return [self.character_agent_trace_to_dict(row) for row in rows]
+
+    def list_all_character_agent_traces(
+        self, session: Session, limit: int = 500
+    ) -> list[dict[str, Any]]:
+        from app.infrastructure.db.models import CharacterAgentTrace
+
+        rows = session.scalars(
+            select(CharacterAgentTrace)
+            .order_by(CharacterAgentTrace.id.desc())
+            .limit(max(1, min(2000, limit)))
         ).all()
         return [self.character_agent_trace_to_dict(row) for row in rows]
 
@@ -582,6 +604,11 @@ class GameRepository:
             "fallback_fields": list(row.fallback_fields_json or []),
             "field_sources": dict(row.field_sources_json or {}),
             "server_skills": list(row.server_skills_json or []),
+            "latency_ms": int(row.latency_ms or 0),
+            "prompt_tokens": int(row.prompt_tokens or 0),
+            "completion_tokens": int(row.completion_tokens or 0),
+            "total_tokens": int(row.total_tokens or 0),
+            "cost_usd": float(row.cost_usd or 0.0),
             "ready": bool(row.ready),
             "created_at": row.created_at.isoformat() if row.created_at else "",
         }

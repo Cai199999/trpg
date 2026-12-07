@@ -23,6 +23,7 @@
 - `fallback_fields_json`：由服务端补全的字段
 - `field_sources_json`：逐字段来源（model / fallback / server / empty）
 - `server_skills_json`：服务端提升的技能
+- `latency_ms` / `prompt_tokens` / `completion_tokens` / `total_tokens` / `cost_usd`
 - `ready`
 
 迁移：`0023_character_agent_trace`。

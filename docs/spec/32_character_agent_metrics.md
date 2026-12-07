@@ -12,12 +12,17 @@
 - `signature_2_3_rate`：2–3 项签名技能占比
 - `gender_filled_rate`：性别非空比例
 - `by_occupation`：按最终职业分组的总数、fallback 率、2–3 技能占比
+- `avg_latency_ms` / `total_tokens` / `estimated_cost_usd`
+- `alerts`：fallback 率过高、签名技能率过低、模型成功率过低
 
 ## 入口
 
 ```text
 GET /api/v1/me/character-agent-metrics?profile_id=1&limit=100
+GET /api/v1/me/character-agent-metrics/all?limit=500
 ```
+
+`/all` 返回每个档案的分组指标，用于跨档案汇总。
 
 ## 用途
 

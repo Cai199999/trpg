@@ -506,6 +506,7 @@ def test_character_agent_trace_records_fallback_fields(
     assert trace["server_skills"]
     assert trace["field_sources"]["occupation"] == "fallback"
     assert trace["field_sources"]["skills"] == "server"
+    assert "latency_ms" in trace and "cost_usd" in trace
 
 
 def test_character_agent_metrics_summarize_traces(client: TestClient) -> None:
@@ -531,6 +532,11 @@ def test_character_agent_metrics_summarize_traces(client: TestClient) -> None:
     assert metrics["signature_2_3_rate"] > 0
     assert "fallback_rate" in metrics
     assert metrics["by_occupation"]
+    assert "avg_latency_ms" in metrics
+    assert "estimated_cost_usd" in metrics
+    assert "alerts" in metrics
+    all_metrics = client.get("/api/v1/me/character-agent-metrics/all").json()
+    assert all_metrics["profiles"]
 
 
 def test_character_agent_trace_is_pruned(client: TestClient, monkeypatch) -> None:

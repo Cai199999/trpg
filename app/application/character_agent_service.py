@@ -11,6 +11,7 @@ import copy
 import hashlib
 import json
 import re
+import time
 from typing import Any
 
 import httpx
@@ -94,6 +95,7 @@ class CharacterAgentService:
         # 大厅也允许 Agent 基于背景给出属性建议；规则集最低值与点数池仍然有效。
         slot = form_data["mode"]
         base = copy.deepcopy(draft or default_sheet)
+        started_perf = time.perf_counter()
         model_error = ""
         if settings.llm_provider == "mock" or not settings.deepseek_api_key:
             result = self._mock_reply(
@@ -157,6 +159,14 @@ class CharacterAgentService:
         trace["server_skills"] = trace.get("server_skills") or (
             self._raised_skills(sheet) if slot == "coc" else []
         )
+        usage = final.get("usage") or {}
+        prompt_tokens = int(usage.get("prompt_tokens") or 0)
+        completion_tokens = int(usage.get("completion_tokens") or 0)
+        total_tokens = int(usage.get("total_tokens") or 0)
+        cost_usd = (
+            prompt_tokens / 1_000_000 * settings.llm_input_price_per_m_tokens
+            + completion_tokens / 1_000_000 * settings.llm_output_price_per_m_tokens
+        )
         self._record_trace(
             profile_id,
             room_id=room_id,
@@ -164,6 +174,11 @@ class CharacterAgentService:
             request={"messages": messages, "draft": draft or {}},
             trace=trace,
             result=final,
+            latency_ms=int((time.perf_counter() - started_perf) * 1000),
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=total_tokens,
+            cost_usd=cost_usd,
         )
         return final
 
@@ -265,6 +280,11 @@ class CharacterAgentService:
         request: dict[str, Any],
         trace: dict[str, Any],
         result: dict[str, Any],
+        latency_ms: int = 0,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        total_tokens: int = 0,
+        cost_usd: float = 0.0,
     ) -> None:
         """记录原始输出与 fallback 字段，失败不影响对话本身。"""
         try:
@@ -286,6 +306,11 @@ class CharacterAgentService:
                     fallback_fields=list(trace.get("fallback_fields") or []),
                     field_sources=dict(trace.get("field_sources") or {}),
                     server_skills=list(trace.get("server_skills") or []),
+                    latency_ms=latency_ms,
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
+                    total_tokens=total_tokens,
+                    cost_usd=cost_usd,
                     ready=bool(result.get("ready")),
                 )
                 self.repo.prune_character_agent_traces(
@@ -308,10 +333,16 @@ class CharacterAgentService:
         skill_counts: dict[str, int] = {}
         signature_hits = 0
         gender_filled = 0
+        total_tokens = 0
+        total_latency = 0
+        total_cost = 0.0
         by_occupation: dict[str, dict[str, Any]] = {}
         for trace in traces:
             source = str(trace.get("source") or "unknown")
             sources[source] = sources.get(source, 0) + 1
+            total_tokens += int(trace.get("total_tokens") or 0)
+            total_latency += int(trace.get("latency_ms") or 0)
+            total_cost += float(trace.get("cost_usd") or 0.0)
             fields = list(trace.get("fallback_fields") or [])
             if fields:
                 fallback_turns += 1
@@ -340,16 +371,41 @@ class CharacterAgentService:
             bucket["signature_2_3_rate"] = round(
                 bucket["signature_hits"] / total_bucket, 3
             )
+        fallback_rate = round(fallback_turns / total, 3) if total else 0.0
+        signature_rate = round(signature_hits / total, 3) if total else 0.0
+        model_rate = round(sources.get("model", 0) / total, 3) if total else 0.0
+        alerts: list[str] = []
+        if total >= 5 and fallback_rate > 0.3:
+            alerts.append("fallback_rate_high")
+        if total >= 5 and signature_rate < 0.7:
+            alerts.append("signature_skill_rate_low")
+        if total >= 5 and model_rate < 0.5:
+            alerts.append("model_success_rate_low")
         return {
             "total": total,
             "sources": dict(sorted(sources.items())),
             "fallback_turns": fallback_turns,
-            "fallback_rate": round(fallback_turns / total, 3) if total else 0.0,
+            "fallback_rate": fallback_rate,
             "fallback_fields_avg": round(fallback_fields / total, 2) if total else 0.0,
             "signature_skill_counts": dict(sorted(skill_counts.items())),
-            "signature_2_3_rate": round(signature_hits / total, 3) if total else 0.0,
+            "signature_2_3_rate": signature_rate,
             "gender_filled_rate": round(gender_filled / total, 3) if total else 0.0,
+            "avg_latency_ms": round(total_latency / total, 1) if total else 0.0,
+            "total_tokens": total_tokens,
+            "estimated_cost_usd": round(total_cost, 6),
+            "alerts": alerts,
             "by_occupation": dict(sorted(by_occupation.items())),
+        }
+
+    def trace_metrics_all(self, limit: int = 500) -> dict[str, Any]:
+        with db_session() as session:
+            rows = self.repo.list_all_character_agent_traces(session, limit)
+        profile_ids = sorted({int(row["profile_id"]) for row in rows})
+        return {
+            "profiles": {
+                str(profile_id): self.trace_metrics(profile_id, limit)
+                for profile_id in profile_ids
+            }
         }
 
     def _maybe_generate_avatar(
