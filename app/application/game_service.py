@@ -940,7 +940,10 @@ class GameService:
             # 提示与快照同事务：先发提示，快照才能记下本次引导策略与次数。
             # 叙事降级的回合没有真实剧情输入，不再追加卡关提示。
             if not narrate_failed:
-                self._maybe_offer_hint(session, room)
+                deviation = self._is_deviation(
+                    room, state, text, intent.label, node_resolved
+                )
+                self._maybe_offer_hint(session, room, deviation=deviation)
             guide_fields = self._guide_fields(
                 room.state_json, state.get("current_node_id")
             )
@@ -2432,12 +2435,14 @@ class GameService:
             )
         self.repo.update_state(session, room, state)
 
-    def _maybe_offer_hint(self, session: Session, room: Room) -> dict[str, Any] | None:
-        """时间与轮次同时达标后，按五级策略发一条独立提示。
-
-        返回本次提示的策略/次数；没有发提示时返回 None。
-        只发提示，不改变节点、检定或叙事。
-        """
+    def _maybe_offer_hint(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        deviation: bool = False,
+    ) -> dict[str, Any] | None:
+        """偏离主线优先，卡关时间/轮次兜底；只发提示，不改状态机。"""
         if room.status != "playing":
             return None
         state = dict(room.state_json or {})
@@ -2451,7 +2456,11 @@ class GameService:
         idle_seconds = now - float(state.get("last_progress_at", now))
         turns = int(state.get("turns_since_progress", 0))
         last_hint_at = float(state.get("last_hint_at", 0.0) or 0.0)
-        if idle_seconds < settings.hint_idle_seconds or turns < settings.hint_turns:
+        trigger = "deviation" if deviation else "stuck"
+        # 偏离主线可以立即提示；卡关仍要求时间与轮次同时达标。
+        if not deviation and (
+            idle_seconds < settings.hint_idle_seconds or turns < settings.hint_turns
+        ):
             return None
         if last_hint_at and now - last_hint_at < settings.hint_idle_seconds:
             return None
@@ -2497,6 +2506,7 @@ class GameService:
             "attempt": attempt_next,
             "at": now,
             "exhausted": exhausted,
+            "trigger": trigger,
         }
         state["guide_last"] = guide_last
 
@@ -2512,7 +2522,8 @@ class GameService:
                 "text": f"（提示）{hint_text}",
                 "turns_since_progress": turns,
                 "idle_seconds": round(idle_seconds, 1),
-                "reason": "idle_and_turns",
+                "reason": trigger,
+                "guide_trigger": trigger,
                 "guide_strategy": strategy,
                 "guide_attempt": attempt_next,
             },
@@ -2550,6 +2561,7 @@ class GameService:
             "strategy": strategy,
             "attempt": attempt_next,
             "exhausted": exhausted,
+            "trigger": trigger,
             "text": hint_text,
         }
 
@@ -2576,6 +2588,7 @@ class GameService:
                 "strategy": str(info.get("strategy") or ""),
                 "attempt_count": attempt_count,
                 "exhausted": bool(info.get("exhausted")),
+                "trigger": str(info.get("trigger") or ""),
                 "turns_since_progress": int(state.get("turns_since_progress", 0) or 0),
                 "last_hint_at": info.get("at"),
             },
@@ -2712,6 +2725,55 @@ class GameService:
                 continue
             if skill and str(skill) in skills:
                 return True
+        return False
+
+    def _is_deviation(
+        self,
+        room: Room,
+        state: dict,
+        action: str,
+        intent_label: str,
+        node_advanced: bool,
+    ) -> bool:
+        """判断玩家是否明显偏离当前主线；只用于选择引导触发方式。"""
+        if node_advanced:
+            return False
+        node_id = state.get("current_node_id")
+        node = next(
+            (
+                item
+                for item in (room.run_sheet_json or {}).get("key_nodes", [])
+                if item.get("id") == node_id
+            ),
+            None,
+        )
+        if node is None:
+            return False
+        text = (action or "").strip()
+        if not text:
+            return False
+        phrases = (
+            "离开",
+            "放弃",
+            "不管",
+            "回去",
+            "撤退",
+            "逃走",
+            "睡觉",
+            "休息",
+            "绕开",
+            "无视",
+            "换条路",
+        )
+        if any(phrase in text for phrase in phrases):
+            return True
+        if intent_label in {"move", "rest"}:
+            if self._action_mentions_node(text, node):
+                return False
+            for link in node.get("links") or []:
+                if any(str(keyword) in text for keyword in link.get("keywords") or []):
+                    return False
+            return True
         return False
 
     def _action_mentions_node(self, action: str, node: dict) -> bool:

@@ -358,7 +358,11 @@ Narrativespace 的技能设计给出可操作参考：按 `scene_pressure`
 | 保底事件 | `ending.guaranteed_entered` |
 | 引导原则 | CoC 守秘人契约增加“世界优先 / 不替玩家决策 / 失败改变世界 / 开放式收尾” |
 | 阈值 | 重规划 `GUIDE_REPLAN_THRESHOLD=10`；提示耗尽 `GUIDE_HINT_EXHAUSTED_THRESHOLD=3` |
-| 测试 | `tests/test_guaranteed_ending.py` |
+| 偏离优先 | `_is_deviation` 检测离开/放弃/绕开等偏离；偏离立即提示，卡关仍按时间/轮次兜底 |
+| 触发可视化 | `guide_trigger` 进入 hint 事件与 TurnSnapshot `extra.guide` |
+| 测试 | `tests/test_guaranteed_ending.py`、`tests/test_deviation_guide.py` |
+
+尚未做：`scene_pressure` 节奏控制、幻象选择结构化、生成式故事保底覆盖测试。
 
 ## 12. 一句话总结
 
