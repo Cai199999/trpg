@@ -143,6 +143,17 @@ class CharacterAgentService:
         trace["fallback_fields"] = trace.get("fallback_fields") or (
             self._fallback_fields(base, sheet, raw_sheet)
         )
+        trace["field_sources"] = self._field_sources(
+            base,
+            sheet,
+            raw_sheet,
+            fallback_fields=list(trace.get("fallback_fields") or []),
+            default_source=(
+                "mock"
+                if str(trace.get("source") or "") in {"mock", "fallback_to_mock"}
+                else "model"
+            ),
+        )
         trace["server_skills"] = trace.get("server_skills") or (
             self._raised_skills(sheet) if slot == "coc" else []
         )
@@ -189,6 +200,48 @@ class CharacterAgentService:
         return changed
 
     @staticmethod
+    def _field_sources(
+        before: dict[str, Any],
+        after: dict[str, Any],
+        raw_sheet: dict[str, Any] | None,
+        *,
+        fallback_fields: list[str],
+        default_source: str = "model",
+    ) -> dict[str, str]:
+        paths = (
+            "name",
+            "gender",
+            "occupation",
+            "age",
+            "background.personal_description",
+            "background.ideology",
+            "secret_line",
+            "characteristics",
+            "skills",
+        )
+
+        def read(data: dict[str, Any], path: str) -> Any:
+            current: Any = data
+            for part in path.split("."):
+                current = current.get(part) if isinstance(current, dict) else None
+            return current
+
+        sources: dict[str, str] = {}
+        fallback_set = set(fallback_fields)
+        for path in paths:
+            if raw_sheet and read(raw_sheet, path):
+                sources[path] = default_source
+            elif path in {"characteristics", "skills"}:
+                sources[path] = "server" if read(after, path) else "empty"
+            elif path in fallback_set:
+                sources[path] = "fallback"
+            elif read(after, path):
+                sources[path] = "server"
+            else:
+                sources[path] = "empty"
+        return sources
+
+    @staticmethod
     def _raised_skills(sheet: dict[str, Any]) -> list[str]:
         try:
             bases = skill_budget(
@@ -231,8 +284,12 @@ class CharacterAgentService:
                     raw_output=raw_output,
                     sheet=result.get("sheet") or {},
                     fallback_fields=list(trace.get("fallback_fields") or []),
+                    field_sources=dict(trace.get("field_sources") or {}),
                     server_skills=list(trace.get("server_skills") or []),
                     ready=bool(result.get("ready")),
+                )
+                self.repo.prune_character_agent_traces(
+                    session, profile_id, keep=settings.character_trace_limit
                 )
         except Exception:
             return
@@ -251,6 +308,7 @@ class CharacterAgentService:
         skill_counts: dict[str, int] = {}
         signature_hits = 0
         gender_filled = 0
+        by_occupation: dict[str, dict[str, Any]] = {}
         for trace in traces:
             source = str(trace.get("source") or "unknown")
             sources[source] = sources.get(source, 0) + 1
@@ -266,6 +324,22 @@ class CharacterAgentService:
             sheet = trace.get("sheet") or {}
             if str(sheet.get("gender") or "").strip():
                 gender_filled += 1
+            occupation = str(sheet.get("occupation") or "未填写").strip()
+            bucket = by_occupation.setdefault(
+                occupation,
+                {"total": 0, "fallback_turns": 0, "signature_hits": 0},
+            )
+            bucket["total"] += 1
+            if fields:
+                bucket["fallback_turns"] += 1
+            if 2 <= len(skills) <= 3:
+                bucket["signature_hits"] += 1
+        for bucket in by_occupation.values():
+            total_bucket = bucket["total"] or 1
+            bucket["fallback_rate"] = round(bucket["fallback_turns"] / total_bucket, 3)
+            bucket["signature_2_3_rate"] = round(
+                bucket["signature_hits"] / total_bucket, 3
+            )
         return {
             "total": total,
             "sources": dict(sorted(sources.items())),
@@ -275,6 +349,7 @@ class CharacterAgentService:
             "signature_skill_counts": dict(sorted(skill_counts.items())),
             "signature_2_3_rate": round(signature_hits / total, 3) if total else 0.0,
             "gender_filled_rate": round(gender_filled / total, 3) if total else 0.0,
+            "by_occupation": dict(sorted(by_occupation.items())),
         }
 
     def _maybe_generate_avatar(

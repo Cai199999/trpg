@@ -506,6 +506,7 @@ class GameRepository:
         raw_output: dict[str, Any] | None = None,
         sheet: dict[str, Any] | None = None,
         fallback_fields: list[str] | None = None,
+        field_sources: dict[str, str] | None = None,
         server_skills: list[str] | None = None,
         ready: bool = False,
     ) -> Any:
@@ -522,6 +523,7 @@ class GameRepository:
             raw_output_json=copy.deepcopy(raw_output or {}),
             sheet_json=copy.deepcopy(sheet or {}),
             fallback_fields_json=list(fallback_fields or []),
+            field_sources_json=dict(field_sources or {}),
             server_skills_json=list(server_skills or []),
             ready=bool(ready),
             created_at=utcnow(),
@@ -543,6 +545,27 @@ class GameRepository:
         ).all()
         return [self.character_agent_trace_to_dict(row) for row in rows]
 
+    def prune_character_agent_traces(
+        self, session: Session, profile_id: int, keep: int = 50
+    ) -> int:
+        from app.infrastructure.db.models import CharacterAgentTrace
+
+        keep = max(1, int(keep))
+        stale_ids = list(
+            session.scalars(
+                select(CharacterAgentTrace.id)
+                .where(CharacterAgentTrace.profile_id == profile_id)
+                .order_by(CharacterAgentTrace.id.desc())
+                .offset(keep)
+            ).all()
+        )
+        if not stale_ids:
+            return 0
+        session.execute(
+            delete(CharacterAgentTrace).where(CharacterAgentTrace.id.in_(stale_ids))
+        )
+        return len(stale_ids)
+
     @staticmethod
     def character_agent_trace_to_dict(row: Any) -> dict[str, Any]:
         return {
@@ -557,6 +580,7 @@ class GameRepository:
             "raw_output": dict(row.raw_output_json or {}),
             "sheet": dict(row.sheet_json or {}),
             "fallback_fields": list(row.fallback_fields_json or []),
+            "field_sources": dict(row.field_sources_json or {}),
             "server_skills": list(row.server_skills_json or []),
             "ready": bool(row.ready),
             "created_at": row.created_at.isoformat() if row.created_at else "",

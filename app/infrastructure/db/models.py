@@ -442,6 +442,7 @@ class CharacterAgentTrace(Base):
     fallback_fields_json: Mapped[list] = mapped_column(
         JSON, default=list, nullable=False
     )
+    field_sources_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     server_skills_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     ready: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

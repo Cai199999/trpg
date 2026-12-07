@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     # 角色 Agent 多轮历史与暗线私聊历史上限，避免长会话 prompt 线性膨胀。
     llm_character_history_messages: int = 6
     llm_character_history_chars: int = 300
+    # 每个档案保留的角色 Agent trace 数量；超出删除最旧记录。
+    character_trace_limit: int = 50
     llm_secret_max_tokens: int = 512
     llm_secret_history_messages: int = 6
     llm_secret_history_chars: int = 160

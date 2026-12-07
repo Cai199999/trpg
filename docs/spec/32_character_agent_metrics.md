@@ -11,6 +11,7 @@
 - `signature_skill_counts`：服务端提升技能数分布
 - `signature_2_3_rate`：2–3 项签名技能占比
 - `gender_filled_rate`：性别非空比例
+- `by_occupation`：按最终职业分组的总数、fallback 率、2–3 技能占比
 
 ## 入口
 

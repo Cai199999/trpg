@@ -504,6 +504,8 @@ def test_character_agent_trace_records_fallback_fields(
     assert "occupation" in trace["fallback_fields"]
     assert trace["raw_output"]
     assert trace["server_skills"]
+    assert trace["field_sources"]["occupation"] == "fallback"
+    assert trace["field_sources"]["skills"] == "server"
 
 
 def test_character_agent_metrics_summarize_traces(client: TestClient) -> None:
@@ -528,3 +530,30 @@ def test_character_agent_metrics_summarize_traces(client: TestClient) -> None:
     assert metrics["total"] >= 1
     assert metrics["signature_2_3_rate"] > 0
     assert "fallback_rate" in metrics
+    assert metrics["by_occupation"]
+
+
+def test_character_agent_trace_is_pruned(client: TestClient, monkeypatch) -> None:
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "character_trace_limit", 1)
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    for text in ("我想成为考古学家", "我想成为医生"):
+        client.post(
+            "/api/v1/me/characters/chat",
+            json={
+                "profile_id": profile_id,
+                "messages": [{"role": "user", "content": text}],
+                "draft": form["base_sheet"],
+                "room_id": room_id,
+            },
+        )
+    traces = client.get(
+        "/api/v1/me/character-agent-traces",
+        params={"profile_id": profile_id, "limit": 10},
+    ).json()["items"]
+    assert len(traces) == 1
