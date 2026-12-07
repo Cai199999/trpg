@@ -379,9 +379,10 @@ def get_agent_trace(
 def get_items(
     room_id: int,
     profile_id: int = Query(..., gt=0),
+    all_players: bool = Query(default=False),
 ) -> dict:
-    """玩家视角背包：自己的个人道具 + 公共道具。"""
-    return {"items": service.list_items(room_id, profile_id)}
+    """玩家视角背包；房主可 all_players=true 查看全队。"""
+    return {"items": service.list_items(room_id, profile_id, all_players=all_players)}
 
 
 @router.post("/rooms/{room_id}/items/{item_id}/use")

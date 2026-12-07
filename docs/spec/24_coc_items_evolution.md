@@ -473,12 +473,12 @@ item_agent.create(
 | 节点伴生 | `resolve_node` 读取 `key_items`，调用道具 Agent 发公共关键道具；失败写 `item.create_failed` |
 | 直接发放 | CoC `grant_item`：奖励/事件直接发放，不走生成模型 |
 | 丢弃 | `POST /rooms/{id}/items/{item_id}/discard`：本人丢弃个人道具，不可撤销 |
-| 玩家视角 | `GET /rooms/{id}/items?profile_id=`：自己的个人道具 + 公共道具 |
-| 前端背包 | 角色侧栏「背包」：公共/个人分组、双击使用、使用/丢弃按钮、次数与效果 |
+| 玩家视角 | `GET /rooms/{id}/items?profile_id=`：自己的个人道具 + 公共道具；房主 `all_players=true` 看全队 |
+| 前端背包 | 角色侧栏「背包」：公共/个人分组、双击使用、使用/丢弃按钮、次数与效果；房主可切换「全队」 |
 | 事件 | `a2a.*`、`item.created/used/consumed/expired/discarded`、`effect.*`、`adventure.rollback_triggered` |
 | 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py`、`tests/test_item_settlement.py`、`tests/test_key_item_grant.py`、`tests/test_item_discard.py` |
 
-未做：多角色背包视角细节、拖拽丢弃与容量展示。
+未做：拖拽丢弃、容量展示与背包搜索/排序。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 

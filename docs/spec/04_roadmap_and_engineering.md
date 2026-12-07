@@ -218,7 +218,8 @@ Web/PWA → Java BFF（账号/配额/计费/管理/审计）
 - **3A 契约与确定性引擎**（24 P0）：Effect 扩展、`effect.*` 账本、
   `ItemInstance`、`item_agent_create`、`grant_item`、`use_item`、
   次数/效果应用、房间结束回滚、节点伴生关键道具、丢弃、前端背包、
-  内容包 `key_items` schema 已落地；多角色背包视角与拖拽细节待做；
+  内容包 `key_items` schema、房主全队背包视图已落地；
+  拖拽丢弃与容量/搜索细节待做；
 - **3B CoC 垂直切片**（24 P1）：一个模组、1 个关键道具、1 个局内道具、
   1 个条件（临时疯狂/恐惧症）；
 - **3C Item Agent**（24 P2）：生成普通/关键道具（关键道具节点绑定、无属性），

@@ -1740,13 +1740,37 @@ class GameService:
             ]
             return A2AMetricsService().summarize(events)
 
-    def list_items(self, session_id: int, profile_id: int) -> list[dict[str, Any]]:
-        """玩家视角背包：自己的个人道具 + 公共道具。"""
+    def list_items(
+        self, session_id: int, profile_id: int, *, all_players: bool = False
+    ) -> list[dict[str, Any]]:
+        """玩家视角背包；房主可用 all_players 查看全队。"""
         with db_session() as session:
             room = self._require_room(session, session_id)
             member = self.repo.get_member_by_profile(session, room.id, profile_id)
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            if all_players:
+                self._require_host(room, profile_id)
+                items = self.repo.list_items(
+                    session,
+                    room.id,
+                    profile_id=None,
+                    include_public=False,
+                )
+                names: dict[int, str] = {}
+                for room_member in self.repo.list_members(session, room.id):
+                    if room_member.profile_id is None:
+                        continue
+                    profile = self.repo.get_profile(session, room_member.profile_id)
+                    names[room_member.profile_id] = (
+                        profile.display_name if profile else ""
+                    )
+                result: list[dict[str, Any]] = []
+                for item in items:
+                    data = self.repo.item_to_dict(item)
+                    data["owner_name"] = names.get(item.owner_profile_id or 0, "")
+                    result.append(data)
+                return result
             items = self.repo.list_items(
                 session,
                 room.id,

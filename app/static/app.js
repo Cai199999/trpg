@@ -59,6 +59,8 @@ const state = {
   backpack: [],
   backpackBusy: false,
   backpackTimer: null,
+  backpackAllPlayers: false,
+  backpackIsHost: false,
   toastTimer: null,
 };
 
@@ -284,6 +286,9 @@ const el = {
   backpackPublic: document.getElementById("backpack-public"),
   backpackPersonal: document.getElementById("backpack-personal"),
   backpackStatus: document.getElementById("backpack-status"),
+  backpackScopeBtn: document.getElementById("backpack-scope-btn"),
+  backpackPublicTitle: document.getElementById("backpack-public-title"),
+  backpackPersonalTitle: document.getElementById("backpack-personal-title"),
   sideNotebookView: document.getElementById("side-notebook-view"),
   notebookInput: document.getElementById("notebook-input"),
   notebookAdd: document.getElementById("notebook-add"),
@@ -1609,6 +1614,14 @@ function render() {
   el.pauseRoomBtn.hidden = !(isHost && status === "playing");
   el.resumeRoomBtn.hidden = !(isHost && status === "paused");
   el.endRoomBtn.hidden = !(isHost && ["playing", "paused"].includes(status));
+  state.backpackIsHost = isHost;
+  if (!isHost) state.backpackAllPlayers = false;
+  if (el.backpackScopeBtn) {
+    el.backpackScopeBtn.hidden = !isHost;
+    el.backpackScopeBtn.textContent = state.backpackAllPlayers
+      ? "我的"
+      : "全队";
+  }
   el.waitingCharacterBox.hidden = isGm;
   el.character.hidden = isGm;
   // 右侧从上到下：角色（GM 为 AI 辅助）→ 地图 → 笔记本。
@@ -2292,6 +2305,10 @@ function renderBackpackList(target, items, emptyText) {
     effectLine.className = "backpack-effects muted";
     effectLine.textContent = effects.length ? `效果：${effects.join("；")}` : "";
 
+    const ownerLine = document.createElement("p");
+    ownerLine.className = "backpack-owner muted";
+    ownerLine.textContent = item.owner_name ? `归属：${item.owner_name}` : "";
+
     const actions = document.createElement("div");
     actions.className = "backpack-actions";
     const use = document.createElement("button");
@@ -2311,21 +2328,34 @@ function renderBackpackList(target, items, emptyText) {
       actions.appendChild(discard);
     }
 
-    card.append(head, desc, effectLine, actions);
+    card.append(head, desc, effectLine, ownerLine, actions);
     target.appendChild(card);
   }
 }
 
 function renderBackpack(items) {
   state.backpack = Array.isArray(items) ? items : [];
+  const allPlayers = state.backpackAllPlayers && state.backpackIsHost;
   const publicItems = state.backpack.filter(
     (item) => item.container === "public"
   );
   const personalItems = state.backpack.filter(
     (item) => item.container === "personal"
   );
+  if (el.backpackPublicTitle) {
+    el.backpackPublicTitle.textContent = "公共背包";
+  }
+  if (el.backpackPersonalTitle) {
+    el.backpackPersonalTitle.textContent = allPlayers
+      ? "全队个人道具"
+      : "我的背包";
+  }
   renderBackpackList(el.backpackPublic, publicItems, "暂无公共道具");
-  renderBackpackList(el.backpackPersonal, personalItems, "背包是空的");
+  renderBackpackList(
+    el.backpackPersonal,
+    personalItems,
+    allPlayers ? "全队暂无个人道具" : "背包是空的"
+  );
 }
 
 function setBackpackStatus(text) {
@@ -2346,8 +2376,11 @@ async function loadBackpack() {
     return;
   }
   try {
+    const allPlayers = state.backpackAllPlayers && state.backpackIsHost;
     const data = await request(
-      `/api/v1/rooms/${state.sessionId}/items?profile_id=${state.activeProfile.id}`
+      `/api/v1/rooms/${state.sessionId}/items?profile_id=${state.activeProfile.id}${
+        allPlayers ? "&all_players=true" : ""
+      }`
     );
     renderBackpack(data.items || []);
   } catch (error) {
@@ -2394,6 +2427,13 @@ async function discardBackpackItem(itemId) {
 }
 
 function bindBackpackEvents() {
+  el.backpackScopeBtn?.addEventListener("click", () => {
+    state.backpackAllPlayers = !state.backpackAllPlayers;
+    el.backpackScopeBtn.textContent = state.backpackAllPlayers
+      ? "我的"
+      : "全队";
+    loadBackpack();
+  });
   const roots = [el.backpackPublic, el.backpackPersonal].filter(Boolean);
   for (const root of roots) {
     root.addEventListener("dblclick", (event) => {
