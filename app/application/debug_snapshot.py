@@ -145,6 +145,8 @@ class DebugSnapshotService:
         effect_chain: list[dict[str, Any]] | None = None,
         a2a_chain: list[dict[str, Any]] | None = None,
         scene_pressure: str = "",
+        choice_options: list[dict[str, Any]] | None = None,
+        choice_illusion: bool = False,
         final_narrative: str = "",
         key_node_advanced: bool = False,
         secondary_node_logged: bool = False,
@@ -191,6 +193,8 @@ class DebugSnapshotService:
             # A2A 链：同步调用的请求/响应/反馈；异步任务看 a2a.* 事件。
             "a2a_chain": list(a2a_chain or [])[:20],
             "scene_pressure": str(scene_pressure or ""),
+            "choice_options": list(choice_options or [])[:8],
+            "choice_illusion": bool(choice_illusion),
             "final_narrative": _clip(final_narrative, 8000),
             "final_narrative_chars": len(final_narrative or ""),
             "key_node_advanced": bool(key_node_advanced),

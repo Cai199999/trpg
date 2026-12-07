@@ -31,6 +31,7 @@ from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_prep_service import StoryPrepService
 from app.application.story_service import StoryService
+from app.domain.choice_options import build_choice_options, public_options
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.room_state import assert_transition
@@ -690,6 +691,12 @@ class GameService:
                     )
 
         check_state, check_detail = self._extract_check_state(tool_results)
+        choice_meta: dict[str, Any] = {
+            "options": [],
+            "count": 0,
+            "distinct_targets": 0,
+            "illusion": False,
+        }
 
         # 4) 短事务：组装叙事上下文。
         with db_session() as session:
@@ -712,6 +719,23 @@ class GameService:
             narrate_context["check_state"] = check_state
             narrate_context["check_detail"] = check_detail
             narrate_context["planned_stage_id"] = plan.meta.get("stage_id")
+            choice_state = dict(room.state_json or {})
+            choice_node = next(
+                (
+                    item
+                    for item in (room.run_sheet_json or {}).get("key_nodes", [])
+                    if item.get("id") == choice_state.get("current_node_id")
+                ),
+                None,
+            )
+            choice_meta = build_choice_options(
+                room.run_sheet_json or {},
+                choice_node,
+                choice_state,
+                check_state or "auto",
+                text,
+            )
+            narrate_context["choice_options"] = public_options(choice_meta)
             # 失败前进的系统代价必须进入本回合叙事，不能只落状态不落故事。
             resolve_tool = next(
                 (
@@ -1021,6 +1045,8 @@ class GameService:
                 effect_chain=self._effect_chain_from_tool_results(tool_results),
                 a2a_chain=self._a2a_chain_from_tool_results(tool_results),
                 scene_pressure=str(narrate_context.get("scene_pressure") or ""),
+                choice_options=public_options(choice_meta),
+                choice_illusion=bool(choice_meta.get("illusion")),
                 final_narrative=narration_text,
                 key_node_advanced=node_resolved,
                 secondary_node_logged=secondary_node_logged,

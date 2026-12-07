@@ -362,10 +362,11 @@ Narrativespace 的技能设计给出可操作参考：按 `scene_pressure`
 | 触发可视化 | `guide_trigger` 进入 hint 事件与 TurnSnapshot `extra.guide` |
 | 节奏控制 | `scene_pressure` 推导 + system prompt 长度档位 + 句子边界硬截断 |
 | 节奏观测 | `TurnSnapshot.scene_pressure`、`final_narrative_chars` |
-| 测试 | `tests/test_guaranteed_ending.py`、`tests/test_deviation_guide.py`、`tests/test_scene_pressure.py` |
+| 幻象选择 | 从 eligible links 生成可达选项；目标必须存在；同目标标记 illusion；只输出文本，不暴露节点 ID |
+| 选择观测 | `TurnSnapshot.choice_options`、`choice_illusion` |
+| 测试 | `tests/test_guaranteed_ending.py`、`tests/test_deviation_guide.py`、`tests/test_scene_pressure.py`、`tests/test_choice_options.py` |
 
-尚未做：幻象选择结构化、NPC 主动介入与世界后果的独立策略路由、
-生成式故事保底覆盖测试。
+尚未做：NPC 主动介入与世界后果的独立策略路由、生成式故事保底覆盖测试。
 
 ## 12. 一句话总结
 

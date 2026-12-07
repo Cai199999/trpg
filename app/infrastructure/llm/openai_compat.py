@@ -246,6 +246,19 @@ def build_system_prompt_with_sections(
         )
     add("phase", _phase_instruction(context))
     add("scene_pressure", pressure_instruction(context.get("scene_pressure")))
+    choice_options = context.get("choice_options") or []
+    if isinstance(choice_options, list) and choice_options:
+        texts = [
+            str(item.get("text") or "")
+            for item in choice_options
+            if isinstance(item, dict) and str(item.get("text") or "").strip()
+        ]
+        if texts:
+            add(
+                "choice_guide",
+                "若叙事需要给出选择，只围绕这些可达方向展开，"
+                "不要暴露节点 ID、秘密或未发现的路径：" + "；".join(texts),
+            )
     return "\n\n".join(parts), sections
 
 
