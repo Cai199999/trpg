@@ -35,6 +35,7 @@ from app.infrastructure.db.models import (
     SessionArchive,
     TurnSnapshot,
     User,
+    WarehouseEvent,
     WarehouseItem,
     utcnow,
 )
@@ -514,6 +515,60 @@ class GameRepository:
         item.updated_at = utcnow()
         session.add(item)
         return item
+
+    def append_warehouse_event(
+        self,
+        session: Session,
+        user_id: int,
+        action: str,
+        *,
+        item_id: int | None = None,
+        from_container: str = "",
+        to_container: str = "",
+        room_id: int | None = None,
+        profile_id: int | None = None,
+        payload: dict[str, Any] | None = None,
+    ) -> WarehouseEvent:
+        event = WarehouseEvent(
+            user_id=user_id,
+            item_id=item_id,
+            action=action,
+            from_container=from_container,
+            to_container=to_container,
+            room_id=room_id,
+            profile_id=profile_id,
+            payload_json=copy.deepcopy(payload or {}),
+            created_at=utcnow(),
+        )
+        session.add(event)
+        session.flush()
+        return event
+
+    def list_warehouse_events(
+        self, session: Session, user_id: int, limit: int = 50
+    ) -> list[WarehouseEvent]:
+        return list(
+            session.scalars(
+                select(WarehouseEvent)
+                .where(WarehouseEvent.user_id == user_id)
+                .order_by(WarehouseEvent.id.desc())
+                .limit(max(1, min(200, int(limit))))
+            ).all()
+        )
+
+    @staticmethod
+    def warehouse_event_to_dict(event: WarehouseEvent) -> dict[str, Any]:
+        return {
+            "id": event.id,
+            "item_id": event.item_id,
+            "action": event.action,
+            "from_container": event.from_container,
+            "to_container": event.to_container,
+            "room_id": event.room_id,
+            "profile_id": event.profile_id,
+            "payload": dict(event.payload_json or {}),
+            "created_at": (event.created_at.isoformat() if event.created_at else ""),
+        }
 
     @staticmethod
     def warehouse_item_to_dict(item: WarehouseItem) -> dict[str, Any]:

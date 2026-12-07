@@ -156,6 +156,25 @@ def list_warehouse(q: str = Query(default="", max_length=100)) -> dict:
     return {"items": warehouse_service.list_items(q)}
 
 
+@router.get("/me/warehouse/history")
+def warehouse_history(limit: int = Query(default=50, ge=1, le=200)) -> dict:
+    return {"items": warehouse_service.history(limit)}
+
+
+@router.delete("/me/warehouse/{warehouse_item_id}")
+def delete_warehouse_item(warehouse_item_id: int) -> dict:
+    return {
+        "item": warehouse_service.delete_item(warehouse_item_id, container="warehouse")
+    }
+
+
+@router.delete("/me/backpack/{backpack_item_id}")
+def delete_backpack_item(backpack_item_id: int) -> dict:
+    return {
+        "item": warehouse_service.delete_item(backpack_item_id, container="backpack")
+    }
+
+
 @router.get("/me/backpack")
 def list_account_backpack(q: str = Query(default="", max_length=100)) -> dict:
     """账号背包：仓库与房间之间的中间层。"""

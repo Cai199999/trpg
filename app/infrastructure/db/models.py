@@ -511,6 +511,30 @@ class WarehouseItem(Base):
     )
 
 
+class WarehouseEvent(Base):
+    """账号级道具操作审计：移动、带入/带出、删除。"""
+
+    __tablename__ = "warehouse_event"
+    __table_args__ = (
+        Index("ix_warehouse_event_user_created", "user_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id"), nullable=False, index=True
+    )
+    item_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    from_container: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    to_container: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    room_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    profile_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
 class InteractionEvent(Base):
     """结构化交互埋点：记录玩家输入、选项、耗时与系统反馈。
 

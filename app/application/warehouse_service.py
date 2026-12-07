@@ -39,6 +39,30 @@ class WarehouseService:
             )
             return [self.repo.warehouse_item_to_dict(item) for item in items]
 
+    def history(self, limit: int = 50) -> list[dict[str, Any]]:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            events = self.repo.list_warehouse_events(session, user.id, limit)
+            return [self.repo.warehouse_event_to_dict(event) for event in events]
+
+    def delete_item(self, item_id: int, container: str) -> dict[str, Any]:
+        """删除仓库/账号背包道具；不可撤销，保留审计事件。"""
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            item = self.repo.get_warehouse_item(session, item_id, user.id)
+            if item is None or item.status != "active" or item.container != container:
+                raise GameError("ACCOUNT_ITEM_NOT_FOUND", "道具不存在", 404)
+            self.repo.update_warehouse_item(session, item, status="deleted")
+            self.repo.append_warehouse_event(
+                session,
+                user.id,
+                "delete",
+                item_id=item.id,
+                from_container=item.container,
+                payload={"name": item.name},
+            )
+            return self.repo.warehouse_item_to_dict(item)
+
     def move_to_backpack(self, item_id: int) -> dict[str, Any]:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
@@ -55,6 +79,15 @@ class WarehouseService:
                     409,
                 )
             self.repo.update_warehouse_item(session, item, container="backpack")
+            self.repo.append_warehouse_event(
+                session,
+                user.id,
+                "move_to_backpack",
+                item_id=item.id,
+                from_container="warehouse",
+                to_container="backpack",
+                payload={"name": item.name},
+            )
             return self.repo.warehouse_item_to_dict(item)
 
     def move_to_warehouse(self, item_id: int) -> dict[str, Any]:
@@ -73,6 +106,15 @@ class WarehouseService:
                     409,
                 )
             self.repo.update_warehouse_item(session, item, container="warehouse")
+            self.repo.append_warehouse_event(
+                session,
+                user.id,
+                "move_to_warehouse",
+                item_id=item.id,
+                from_container="backpack",
+                to_container="warehouse",
+                payload={"name": item.name},
+            )
             return self.repo.warehouse_item_to_dict(item)
 
     def withdraw(
@@ -121,6 +163,17 @@ class WarehouseService:
                 source_id=str(warehouse_item.id),
             )
             self.repo.update_warehouse_item(session, warehouse_item, status="in_room")
+            self.repo.append_warehouse_event(
+                session,
+                user.id,
+                "withdraw",
+                item_id=warehouse_item.id,
+                from_container=warehouse_item.container,
+                to_container="room",
+                room_id=room.id,
+                profile_id=profile_id,
+                payload={"name": warehouse_item.name},
+            )
             item_dict = self.repo.item_to_dict(item)
             self.repo.append_event(
                 session,
@@ -170,6 +223,17 @@ class WarehouseService:
                         effects_json=copy.deepcopy(item.effects_json or []),
                     )
                     self.repo.update_item(session, item, status="transferred")
+                    self.repo.append_warehouse_event(
+                        session,
+                        user.id,
+                        "return",
+                        item_id=warehouse_item.id,
+                        from_container="room",
+                        to_container=warehouse_item.container,
+                        room_id=room.id,
+                        profile_id=profile_id,
+                        payload={"name": warehouse_item.name},
+                    )
                     warehouse_dict = self.repo.warehouse_item_to_dict(warehouse_item)
                     self.repo.append_event(
                         session,
@@ -211,6 +275,17 @@ class WarehouseService:
                 container="backpack",
             )
             self.repo.update_item(session, item, status="transferred")
+            self.repo.append_warehouse_event(
+                session,
+                user.id,
+                "deposit",
+                item_id=warehouse_item.id,
+                from_container="room",
+                to_container="backpack",
+                room_id=room.id,
+                profile_id=profile_id,
+                payload={"name": warehouse_item.name},
+            )
             warehouse_dict = self.repo.warehouse_item_to_dict(warehouse_item)
             self.repo.append_event(
                 session,

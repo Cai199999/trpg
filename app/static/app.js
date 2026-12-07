@@ -69,6 +69,7 @@ const state = {
   accountBackpackItems: [],
   accountBackpackQuery: "",
   accountBackpackTimer: null,
+  warehouseHistory: [],
   toastTimer: null,
 };
 
@@ -319,6 +320,7 @@ const el = {
   accountBackpackSearch: document.getElementById("account-backpack-search"),
   accountBackpackStatus: document.getElementById("account-backpack-status"),
   accountBackpackList: document.getElementById("account-backpack-list"),
+  warehouseHistory: document.getElementById("warehouse-history"),
   zoneDetailModal: document.getElementById("zone-detail-modal"),
   zoneDetailTitle: document.getElementById("zone-detail-title"),
   zoneDetailBody: document.getElementById("zone-detail-body"),
@@ -2490,6 +2492,7 @@ async function depositBackpackItem(itemId) {
     await refresh();
     await loadAccountBackpack();
     await loadWarehouse();
+    await loadWarehouseHistory();
   } catch (error) {
     showError(error.message);
     await loadBackpack();
@@ -2521,6 +2524,7 @@ async function withdrawWarehouseItem(warehouseItemId) {
     showToast("已带入当前房间");
     await loadWarehouse();
     await loadAccountBackpack();
+    await loadWarehouseHistory();
     await refresh();
   } catch (error) {
     showError(error.message);
@@ -4385,6 +4389,12 @@ function renderWarehouse() {
       withdraw.textContent = "带入当前房间";
       actions.appendChild(withdraw);
     }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost tiny";
+    remove.dataset.warehouseDelete = String(item.id);
+    remove.textContent = "删除";
+    actions.appendChild(remove);
     card.append(head, desc, actions);
     el.warehouseList.appendChild(card);
   }
@@ -4459,6 +4469,12 @@ function renderAccountBackpack() {
       withdraw.textContent = "带入当前房间";
       actions.appendChild(withdraw);
     }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "ghost tiny";
+    remove.dataset.backpackDelete = String(item.id);
+    remove.textContent = "删除";
+    actions.appendChild(remove);
     card.append(head, desc, actions);
     el.accountBackpackList.appendChild(card);
   }
@@ -4471,6 +4487,7 @@ async function moveWarehouseToBackpack(itemId) {
     });
     await loadWarehouse();
     await loadAccountBackpack();
+    await loadWarehouseHistory();
   } catch (error) {
     showError(error.message);
   }
@@ -4483,6 +4500,66 @@ async function moveBackpackToWarehouse(itemId) {
     });
     await loadAccountBackpack();
     await loadWarehouse();
+    await loadWarehouseHistory();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function loadWarehouseHistory() {
+  try {
+    const data = await request("/api/v1/me/warehouse/history?limit=20");
+    state.warehouseHistory = data.items || [];
+    renderWarehouseHistory();
+  } catch (error) {
+    state.warehouseHistory = [];
+    renderWarehouseHistory();
+  }
+}
+
+function renderWarehouseHistory() {
+  if (!el.warehouseHistory) return;
+  el.warehouseHistory.replaceChildren();
+  if (!state.warehouseHistory.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted warehouse-empty";
+    empty.textContent = "暂无操作";
+    el.warehouseHistory.appendChild(empty);
+    return;
+  }
+  const labels = {
+    move_to_backpack: "移入背包",
+    move_to_warehouse: "移入仓库",
+    withdraw: "带入房间",
+    deposit: "存入背包",
+    return: "归还",
+    delete: "删除",
+  };
+  for (const event of state.warehouseHistory) {
+    const row = document.createElement("p");
+    row.className = "warehouse-history-item";
+    const name = event.payload?.name || `#${event.item_id}`;
+    const label = labels[event.action] || event.action;
+    const when = event.created_at
+      ? new Date(event.created_at).toLocaleString()
+      : "";
+    row.textContent = `${label}「${name}」${when ? ` · ${when}` : ""}`;
+    el.warehouseHistory.appendChild(row);
+  }
+}
+
+async function deleteAccountItem(itemId, container) {
+  if (!window.confirm("确定删除这个道具？删除后不可撤销。")) return;
+  const path =
+    container === "warehouse"
+      ? `/api/v1/me/warehouse/${itemId}`
+      : `/api/v1/me/backpack/${itemId}`;
+  try {
+    await request(path, { method: "DELETE" });
+    showToast("已删除");
+    await loadWarehouse();
+    await loadAccountBackpack();
+    await loadWarehouseHistory();
   } catch (error) {
     showError(error.message);
   }
@@ -4496,6 +4573,7 @@ function openWarehouseDrawer() {
   openDrawer(el.warehouseDrawer);
   loadWarehouse();
   loadAccountBackpack();
+  loadWarehouseHistory();
 }
 
 function openAccountDrawer() {
@@ -4653,12 +4731,22 @@ el.warehouseList?.addEventListener("click", (event) => {
   const toBackpack = event.target.closest("button[data-warehouse-to-backpack]");
   if (toBackpack) {
     moveWarehouseToBackpack(Number(toBackpack.dataset.warehouseToBackpack));
+    return;
+  }
+  const remove = event.target.closest("button[data-warehouse-delete]");
+  if (remove) {
+    deleteAccountItem(Number(remove.dataset.warehouseDelete), "warehouse");
   }
 });
 el.accountBackpackList?.addEventListener("click", (event) => {
   const toWarehouse = event.target.closest("button[data-backpack-to-warehouse]");
   if (toWarehouse) {
     moveBackpackToWarehouse(Number(toWarehouse.dataset.backpackToWarehouse));
+    return;
+  }
+  const remove = event.target.closest("button[data-backpack-delete]");
+  if (remove) {
+    deleteAccountItem(Number(remove.dataset.backpackDelete), "backpack");
     return;
   }
   const withdraw = event.target.closest("button[data-warehouse-id]");

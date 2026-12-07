@@ -65,6 +65,24 @@ def test_move_between_warehouse_and_account_backpack(monkeypatch) -> None:
     assert any(item["id"] == first for item in service.list_items())
 
 
+def test_delete_and_history() -> None:
+    service = WarehouseService()
+    item_id = _warehouse_item()
+    service.move_to_backpack(item_id)
+    assert any(
+        event["action"] == "move_to_backpack" and event["item_id"] == item_id
+        for event in service.history()
+    )
+
+    deleted = service.delete_item(item_id, "backpack")
+    assert deleted["status"] == "deleted"
+    assert all(item["id"] != item_id for item in service.list_backpack())
+    assert any(
+        event["action"] == "delete" and event["item_id"] == item_id
+        for event in service.history()
+    )
+
+
 def test_room_deposit_goes_to_account_backpack_and_returns() -> None:
     room_id, profile = _coc_room()
     game = GameService()

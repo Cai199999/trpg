@@ -139,6 +139,7 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="warehouse-search"' in html
     assert 'id="account-backpack-search"' in html
     assert 'id="account-backpack-list"' in html
+    assert 'id="warehouse-history"' in html
     assert 'id="create-character-btn"' in html
     assert 'id="import-character-btn"' in html
     assert 'id="room-create-character-btn"' in html
@@ -191,6 +192,9 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "loadWarehouse" in script
     assert "loadAccountBackpack" in script
     assert "moveWarehouseToBackpack" in script
+    assert "/me/warehouse/history" in script
+    assert "loadWarehouseHistory" in script
+    assert "deleteAccountItem" in script
     assert "toggleReady" in script
     assert "startRoom" in script
     assert "friendsDrawer" in script

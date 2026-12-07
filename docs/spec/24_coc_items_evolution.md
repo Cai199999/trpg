@@ -479,11 +479,12 @@ item_agent.create(
 | 局外仓库 | `warehouse_item` 表 + `GET /me/warehouse?q=`；抽屉内按名称/描述搜索 |
 | 账号背包 | 同表 `container=backpack`；`GET /me/backpack?q=`；仓库 ↔ 背包转移 |
 | 仓库转移 | 仓库/背包 → 房间个人背包；房间个人道具 → 账号背包；账号来源道具房间结束原样归还，消耗则从账号容器删除 |
+| 删除与审计 | `DELETE /me/warehouse|backpack/{id}` 软删除；`warehouse_event` 记录 move/withdraw/deposit/return/delete；`GET /me/warehouse/history` |
 | 容量 | 个人背包上限 **5**（对应首次演进文档的“带入最多 5”，`ITEM_PERSONAL_CAPACITY` 可配）；公共背包无上限；满时拒绝创建 |
 | 事件 | `a2a.*`、`item.created/used/consumed/expired/discarded`、`effect.*`、`adventure.rollback_triggered` |
 | 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py`、`tests/test_item_settlement.py`、`tests/test_key_item_grant.py`、`tests/test_item_discard.py` |
 
-未做：个人背包搜索/排序、容量按规则集覆盖、仓库/背包删除与转移历史 UI。
+未做：个人背包搜索/排序、容量按规则集覆盖、转移历史分页/筛选。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 
