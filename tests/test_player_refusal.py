@@ -36,9 +36,11 @@ def test_first_refusal_stays_second_enters_guaranteed_ending() -> None:
 
     first = service.act(room_id, "我不玩了", profile_id=profile["id"])
     assert first.ended is False
-    assert first.state.get("current_node_id") == node_before
+    assert first.state.get("current_node_id", "").startswith("recovery__")
+    assert first.state.get("current_node_id") != node_before
     events = service.get_events(room_id)
     assert any(event["type"] == "player.refused" for event in events)
+    assert any(event["type"] == "recovery.node.created" for event in events)
     snapshots = service.list_turn_snapshots(room_id, profile["id"])
     refusal = next(
         item["payload"]
@@ -46,6 +48,7 @@ def test_first_refusal_stays_second_enters_guaranteed_ending() -> None:
         if item["payload"].get("entry_kind") == "player_refusal"
     )
     assert refusal["extra"]["ended"] is False
+    assert refusal["routing_decision"]["source"] == "refusal_replan"
 
     second = service.act(room_id, "我不想继续了", profile_id=profile["id"])
     assert second.ended is True

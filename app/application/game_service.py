@@ -1,3 +1,4 @@
+import copy
 import re
 import secrets
 import threading
@@ -32,7 +33,12 @@ from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
 from app.domain.narration_pacing import cap_narration
 from app.application.prompt_metrics import context_sections
-from app.application.replan_service import is_recovery_node
+from app.application.replan_service import (
+    apply_recovery_cost,
+    choose_recovery_link,
+    is_recovery_node,
+    materialize_recovery_node,
+)
 from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import StoryGeneratorService
@@ -2519,6 +2525,106 @@ class GameService:
             )
         self.repo.update_state(session, room, state)
 
+    def _refusal_replan(
+        self,
+        session: Session,
+        room: Room,
+        state: dict,
+        text: str,
+        turn_id: str,
+    ) -> dict[str, Any] | None:
+        """把明确拒绝转成局部替代路线：物化 recovery 节点，保留原目标。"""
+        if not settings.recovery_enabled:
+            return None
+        run_sheet = room.run_sheet_json or {}
+        node_id = state.get("current_node_id")
+        node = next(
+            (
+                item
+                for item in run_sheet.get("key_nodes", [])
+                if item.get("id") == node_id
+            ),
+            None,
+        )
+        if node is None or is_recovery_node(node):
+            return None
+        recovery = choose_recovery_link(run_sheet, node, state, "auto", text)
+        if recovery is None:
+            return None
+        sheet = copy.deepcopy(run_sheet)
+        recovery_node = materialize_recovery_node(
+            sheet,
+            node,
+            recovery,
+            reason="player_refused",
+            clock_min=settings.recovery_clock_min,
+            max_nodes=settings.recovery_max_nodes,
+            turn_id=turn_id,
+        )
+        if recovery_node is None:
+            return None
+        self.repo.update_run_sheet(session, room, sheet)
+        cost = apply_recovery_cost(state, recovery_node)
+        state["current_node_id"] = recovery_node["id"]
+        state["replan_count"] = int(state.get("replan_count", 0) or 0) + 1
+        state["replan_log"] = (
+            list(state.get("replan_log") or [])
+            + [
+                {
+                    "node_id": node_id,
+                    "mode": "recovery_node",
+                    "recovery_node_id": recovery_node["id"],
+                    "target_node_id": recovery["to"],
+                    "reason": "player_refused",
+                }
+            ]
+        )[-5:]
+        self.repo.append_event(
+            session,
+            room,
+            "recovery.node.created",
+            "dm",
+            "dm",
+            "system",
+            None,
+            {
+                "node_id": recovery_node["id"],
+                "source_node_id": node_id,
+                "target_node_id": recovery["to"],
+                "reason": "player_refused",
+                "scene_id": recovery_node.get("scene_id"),
+                "cost": recovery_node["recovery"]["cost"],
+                "turn_id": turn_id,
+            },
+            canon=True,
+        )
+        if cost["clock_min_delta"]:
+            self.repo.append_event(
+                session,
+                room,
+                "state.changed",
+                "table",
+                "table",
+                "system",
+                None,
+                {
+                    "field": "clock_min",
+                    "before": cost["clock_min_before"],
+                    "after": cost["clock_min_after"],
+                    "reason": "refusal_recovery_cost",
+                },
+                canon=True,
+            )
+        return {
+            "triggered": True,
+            "mode": "recovery_node",
+            "recovery_node_id": recovery_node["id"],
+            "source_node_id": node_id,
+            "target_node_id": recovery["to"],
+            "reason": "player_refused",
+            "cost": cost,
+        }
+
     def _handle_explicit_refusal(
         self,
         session: Session,
@@ -2542,6 +2648,15 @@ class GameService:
         state["last_refusal_at"] = time.time()
         text_out = refusal_text()
         ended = False
+        replan: dict[str, Any] | None = None
+
+        if refusal_count < 2:
+            replan = self._refusal_replan(session, room, state, text, turn_id)
+            if replan:
+                text_out = (
+                    "你停下脚步，转身离开原来的路。旁边还有一条更窄的通道，"
+                    "方向不变，但会多花一些时间。"
+                )
 
         if refusal_count >= 2:
             run_sheet = room.run_sheet_json or {}
@@ -2577,6 +2692,7 @@ class GameService:
                 "count": refusal_count,
                 "turn_id": turn_id,
                 "ending_id": state.get("ending_id"),
+                "replan": replan or {},
             },
             canon=False,
         )
@@ -2594,9 +2710,13 @@ class GameService:
                 "proposed": True,
                 "turn_id": turn_id,
                 "progress": {
-                    "status": "flavor",
-                    "label": "玩家暂停" if not ended else "保底结局",
-                    "node_advanced": False,
+                    "status": "detour" if replan else "flavor",
+                    "label": (
+                        "替代路线"
+                        if replan
+                        else ("玩家暂停" if not ended else "保底结局")
+                    ),
+                    "node_advanced": bool(replan),
                     "clues_gained": [],
                     "npc_trust_delta": 0,
                     "check_state": None,
@@ -2652,10 +2772,10 @@ class GameService:
             intent_label="refusal",
             intent_confidence=1.0,
             intent_signals=["explicit_refusal"],
-            current_node=previous_node_id,
+            current_node=state.get("current_node_id") or previous_node_id,
             routing_decision={
-                "next": None,
-                "source": "player_refusal",
+                "next": (replan or {}).get("recovery_node_id"),
+                "source": "refusal_replan" if replan else "player_refusal",
                 "ended": ended,
             },
             routing_reason="player_refused",
@@ -2663,12 +2783,15 @@ class GameService:
             guide_attempt_count=guide_fields["attempt_count"],
             final_narrative=text_out,
             ending_reachability=graph_snapshot(
-                room.run_sheet_json, previous_node_id, state
+                room.run_sheet_json,
+                state.get("current_node_id") or previous_node_id,
+                state,
             ),
             extra={
                 "refusal_count": refusal_count,
                 "ended": ended,
                 "ending_id": state.get("ending_id"),
+                "replan": replan or {},
                 "guide": guide_fields["extra"],
             },
         )

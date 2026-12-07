@@ -23,12 +23,15 @@
 第一次拒绝：
 
 - 不调模型、不调工具；
-- 叙事：“你把话咽了回去，停在原地……”；
-- 节点不推进，房间不结束；
-- 写 `player.refused(count=1)`。
+- 尝试局部替代路线：`choose_recovery_link` + `materialize_recovery_node`；
+- 物化 recovery 节点后，当前节点切到该节点，保留原目标；
+- 叙事：“你停下脚步，转身离开原来的路……”；
+- 写 `player.refused(count=1)`、`recovery.node.created(reason=player_refused)`；
+- 如果无法物化（无可用 link / 关闭 recovery / 已在 recovery），则留在原地。
 
 连续第二次拒绝：
 
+- 不再物化新的替代路线；
 - 选 guaranteed 结局（没有则回退 `select_ending`）；
 - 写 `ending.guaranteed_entered(reason=player_refused)`；
 - 调 `ItemSettlementService` 回滚道具效果并清理；
