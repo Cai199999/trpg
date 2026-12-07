@@ -215,6 +215,9 @@ class CharacterAgentService:
     ) -> None:
         """记录原始输出与 fallback 字段，失败不影响对话本身。"""
         try:
+            raw_output = dict(trace.get("raw_output") or {})
+            if trace.get("error"):
+                raw_output["error"] = str(trace["error"])
             with db_session() as session:
                 self.repo.create_character_agent_trace(
                     session,
@@ -225,7 +228,7 @@ class CharacterAgentService:
                     model=str(trace.get("model") or settings.deepseek_model),
                     source=str(trace.get("source") or "model"),
                     request=request,
-                    raw_output=trace.get("raw_output") or {},
+                    raw_output=raw_output,
                     sheet=result.get("sheet") or {},
                     fallback_fields=list(trace.get("fallback_fields") or []),
                     server_skills=list(trace.get("server_skills") or []),
