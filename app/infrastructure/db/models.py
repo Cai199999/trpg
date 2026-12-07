@@ -472,6 +472,33 @@ class ItemInstance(Base):
     )
 
 
+class WarehouseItem(Base):
+    """故事外仓库：账号级持久道具，不绑定角色。"""
+
+    __tablename__ = "warehouse_item"
+    __table_args__ = (Index("ix_warehouse_user_status", "user_id", "status"),)
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("user.id"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    item_type: Mapped[str] = mapped_column(
+        String(16), default="persistent_item", nullable=False
+    )
+    uses_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    effects_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    source: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class InteractionEvent(Base):
     """结构化交互埋点：记录玩家输入、选项、耗时与系统反馈。
 

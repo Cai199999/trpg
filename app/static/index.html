@@ -79,6 +79,13 @@
                 <path d="M8 9h8M8 13h8M8 17h5" />
               </svg>
             </button>
+            <button id="warehouse-btn" class="icon-btn" title="局外仓库" aria-label="局外仓库">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 8l8-4 8 4-8 4z" />
+                <path d="M4 8v8l8 4 8-4V8" />
+                <path d="M12 12v8" />
+              </svg>
+            </button>
             <button id="lobby-switch-mode" class="ghost">切换模式</button>
           </div>
         </header>
@@ -257,6 +264,12 @@
                 <button id="backpack-scope-btn" class="ghost tiny" type="button" hidden>全队</button>
                 <span id="backpack-status" class="muted"></span>
               </div>
+              <input
+                id="backpack-search"
+                class="modal-input backpack-search"
+                placeholder="搜索公共背包…"
+                autocomplete="off"
+              />
               <div class="backpack-group">
                 <h4 id="backpack-public-title">公共背包</h4>
                 <div id="backpack-public" class="backpack-list"></div>
@@ -266,8 +279,11 @@
                 <div id="backpack-personal" class="backpack-list"></div>
               </div>
               <p id="backpack-capacity" class="muted backpack-capacity"></p>
+              <div id="backpack-trash" class="backpack-trash" hidden>
+                拖到这里丢弃
+              </div>
               <p class="muted backpack-hint">
-                双击道具使用；个人道具可丢弃，公共道具只读。
+                双击道具使用；个人道具可拖到此处丢弃，公共道具只读。
               </p>
             </section>
 
@@ -346,6 +362,24 @@
           />
         </div>
         <div id="characters-list" class="lobby-roster"></div>
+      </div>
+    </div>
+
+    <div id="warehouse-drawer" class="drawer" hidden>
+      <div class="drawer-panel">
+        <header class="drawer-head">
+          <h3>局外仓库</h3>
+          <button class="drawer-close" data-drawer="warehouse-drawer">×</button>
+        </header>
+        <p class="muted">账号级持久道具，不绑定角色。</p>
+        <input
+          id="warehouse-search"
+          class="modal-input"
+          placeholder="搜索名称或描述…"
+          autocomplete="off"
+        />
+        <p id="warehouse-status" class="muted"></p>
+        <div id="warehouse-list" class="warehouse-list"></div>
       </div>
     </div>
 

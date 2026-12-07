@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0016_item_instances"
+HEAD = "0017_warehouse_items"
 
 
 def _config(url: str) -> Config:

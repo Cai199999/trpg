@@ -45,6 +45,7 @@ from app.application.map_service import MapService
 from app.application.mode_agent import MODE_AGENT_CONFIGS
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
+from app.application.warehouse_service import WarehouseService
 from app.domain.auth_context import current_user_id
 from app.domain.errors import GameError
 from app.infrastructure.content.loader import ContentPackLoader
@@ -60,6 +61,7 @@ character_service = CharacterService()
 character_agent_service = CharacterAgentService(character_service)
 content_loader = ContentPackLoader()
 auth_service = AuthService()
+warehouse_service = WarehouseService()
 
 
 def require_auth() -> None:
@@ -144,6 +146,12 @@ def update_profile(profile_id: int, payload: ProfileUpdate) -> dict:
 @router.post("/me/active-profile")
 def set_active_profile(payload: ActiveProfileRequest) -> dict:
     return profile_service.set_active_profile(payload.profile_id)
+
+
+@router.get("/me/warehouse")
+def list_warehouse(q: str = Query(default="", max_length=100)) -> dict:
+    """故事外仓库：当前账号的持久道具，支持名称/描述搜索。"""
+    return {"items": warehouse_service.list_items(q)}
 
 
 @router.get("/me/characters")

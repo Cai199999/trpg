@@ -839,6 +839,32 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .backpack-effects { margin: 0; font-size: 11px; }
 .backpack-owner { margin: 0; font-size: 11px; }
 .backpack-capacity { margin: 0; font-size: 11px; }
+.backpack-search { width: 100%; font-size: 12px; padding: 8px 10px; }
+.backpack-trash {
+  border: 1px dashed #8a2d2d; border-radius: 10px; padding: 12px;
+  text-align: center; font-size: 12px; color: #f0a0a0;
+  background: rgba(138, 45, 45, .12);
+}
+.backpack-trash.dragover {
+  border-color: #f85149; background: rgba(138, 45, 45, .26);
+}
+.backpack-item.dragging { opacity: .45; }
+.warehouse-list {
+  display: flex; flex-direction: column; gap: 8px;
+  margin-top: 8px; max-height: 60vh; overflow: auto;
+}
+.warehouse-item {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--panel-2);
+}
+.warehouse-item-head {
+  display: flex; justify-content: space-between;
+  align-items: baseline; gap: 8px;
+}
+.warehouse-item-head strong { font-size: 13px; }
+.warehouse-desc { margin: 0; font-size: 12px; line-height: 1.4; }
+.warehouse-empty { margin: 0; font-size: 12px; }
 .backpack-actions { display: flex; gap: 6px; }
 .backpack-empty { margin: 0; font-size: 12px; }
 .backpack-hint { font-size: 11px; margin: 0; }

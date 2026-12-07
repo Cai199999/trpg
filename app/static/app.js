@@ -61,6 +61,11 @@ const state = {
   backpackTimer: null,
   backpackAllPlayers: false,
   backpackIsHost: false,
+  backpackQuery: "",
+  backpackCapacity: null,
+  warehouseItems: [],
+  warehouseQuery: "",
+  warehouseTimer: null,
   toastTimer: null,
 };
 
@@ -290,6 +295,8 @@ const el = {
   backpackPublicTitle: document.getElementById("backpack-public-title"),
   backpackPersonalTitle: document.getElementById("backpack-personal-title"),
   backpackCapacity: document.getElementById("backpack-capacity"),
+  backpackSearch: document.getElementById("backpack-search"),
+  backpackTrash: document.getElementById("backpack-trash"),
   sideNotebookView: document.getElementById("side-notebook-view"),
   notebookInput: document.getElementById("notebook-input"),
   notebookAdd: document.getElementById("notebook-add"),
@@ -301,6 +308,11 @@ const el = {
   // 抽屉
   friendsDrawer: document.getElementById("friends-drawer"),
   charactersDrawer: document.getElementById("characters-drawer"),
+  warehouseBtn: document.getElementById("warehouse-btn"),
+  warehouseDrawer: document.getElementById("warehouse-drawer"),
+  warehouseSearch: document.getElementById("warehouse-search"),
+  warehouseStatus: document.getElementById("warehouse-status"),
+  warehouseList: document.getElementById("warehouse-list"),
   zoneDetailModal: document.getElementById("zone-detail-modal"),
   zoneDetailTitle: document.getElementById("zone-detail-title"),
   zoneDetailBody: document.getElementById("zone-detail-body"),
@@ -1352,7 +1364,7 @@ function startPolling() {
 async function refresh() {
   if (!state.sessionId) return;
   if (state.session?.ended) {
-    renderBackpack([]);
+    renderBackpack([], null);
     return;
   }
   try {
@@ -2281,6 +2293,7 @@ function renderBackpackList(target, items, emptyText) {
     const card = document.createElement("article");
     card.className = `backpack-item ${item.container}`;
     card.dataset.itemId = String(item.id);
+    card.draggable = item.container === "personal";
     card.title = "双击使用";
 
     const head = document.createElement("div");
@@ -2334,20 +2347,28 @@ function renderBackpackList(target, items, emptyText) {
   }
 }
 
-function renderBackpack(items, capacity = null) {
+function renderBackpack(items, capacity = undefined) {
   state.backpack = Array.isArray(items) ? items : [];
+  if (capacity !== undefined) state.backpackCapacity = capacity;
+  const currentCapacity = state.backpackCapacity;
   const allPlayers = state.backpackAllPlayers && state.backpackIsHost;
   if (el.backpackCapacity) {
-    if (!capacity) {
+    if (!currentCapacity) {
       el.backpackCapacity.textContent = "";
     } else if (allPlayers) {
-      el.backpackCapacity.textContent = `个人上限 ${capacity.personal_limit}/人 · 公共无上限`;
+      el.backpackCapacity.textContent = `个人上限 ${currentCapacity.personal_limit}/人 · 公共无上限`;
     } else {
-      el.backpackCapacity.textContent = `个人 ${capacity.personal_used}/${capacity.personal_limit} · 公共无上限`;
+      el.backpackCapacity.textContent = `个人 ${currentCapacity.personal_used}/${currentCapacity.personal_limit} · 公共无上限`;
     }
   }
+  const query = state.backpackQuery.trim().toLowerCase();
   const publicItems = state.backpack.filter(
-    (item) => item.container === "public"
+    (item) =>
+      item.container === "public" &&
+      (!query ||
+        `${item.name || ""} ${item.description || ""}`
+          .toLowerCase()
+          .includes(query))
   );
   const personalItems = state.backpack.filter(
     (item) => item.container === "personal"
@@ -2360,7 +2381,11 @@ function renderBackpack(items, capacity = null) {
       ? "全队个人道具"
       : "我的背包";
   }
-  renderBackpackList(el.backpackPublic, publicItems, "暂无公共道具");
+  renderBackpackList(
+    el.backpackPublic,
+    publicItems,
+    query ? "没有匹配的公共道具" : "暂无公共道具"
+  );
   renderBackpackList(
     el.backpackPersonal,
     personalItems,
@@ -2382,7 +2407,7 @@ function setBackpackStatus(text) {
 async function loadBackpack() {
   if (!state.sessionId || !state.session || !state.activeProfile) return;
   if (state.session.status === "lobby") {
-    renderBackpack([]);
+    renderBackpack([], null);
     return;
   }
   try {
@@ -2444,6 +2469,24 @@ function bindBackpackEvents() {
       : "全队";
     loadBackpack();
   });
+  el.backpackSearch?.addEventListener("input", () => {
+    state.backpackQuery = el.backpackSearch.value;
+    renderBackpack(state.backpack, state.backpackCapacity);
+  });
+  el.backpackTrash?.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    el.backpackTrash.classList.add("dragover");
+  });
+  el.backpackTrash?.addEventListener("dragleave", () => {
+    el.backpackTrash.classList.remove("dragover");
+  });
+  el.backpackTrash?.addEventListener("drop", (event) => {
+    event.preventDefault();
+    el.backpackTrash.classList.remove("dragover");
+    el.backpackTrash.hidden = true;
+    const itemId = Number(event.dataTransfer?.getData("text/plain"));
+    if (itemId) discardBackpackItem(itemId);
+  });
   const roots = [el.backpackPublic, el.backpackPersonal].filter(Boolean);
   for (const root of roots) {
     root.addEventListener("dblclick", (event) => {
@@ -2457,6 +2500,22 @@ function bindBackpackEvents() {
       const itemId = Number(button.dataset.itemId);
       if (button.dataset.action === "use") useBackpackItem(itemId);
       if (button.dataset.action === "discard") discardBackpackItem(itemId);
+    });
+    root.addEventListener("dragstart", (event) => {
+      const card = event.target.closest("[data-item-id]");
+      if (!card || !card.draggable || !event.dataTransfer) return;
+      event.dataTransfer.setData("text/plain", card.dataset.itemId);
+      event.dataTransfer.effectAllowed = "move";
+      card.classList.add("dragging");
+      if (el.backpackTrash) el.backpackTrash.hidden = false;
+    });
+    root.addEventListener("dragend", (event) => {
+      const card = event.target.closest("[data-item-id]");
+      if (card) card.classList.remove("dragging");
+      if (el.backpackTrash) {
+        el.backpackTrash.hidden = true;
+        el.backpackTrash.classList.remove("dragover");
+      }
     });
   }
 }
@@ -4194,6 +4253,66 @@ function saveSettings() {
   );
 }
 
+async function loadWarehouse(query = state.warehouseQuery) {
+  state.warehouseQuery = query || "";
+  if (el.warehouseStatus) el.warehouseStatus.textContent = "加载中…";
+  try {
+    const data = await request(
+      `/api/v1/me/warehouse?q=${encodeURIComponent(state.warehouseQuery)}`
+    );
+    state.warehouseItems = data.items || [];
+    renderWarehouse();
+  } catch (error) {
+    if (el.warehouseStatus) el.warehouseStatus.textContent = "";
+    showError(error.message);
+  }
+}
+
+function renderWarehouse() {
+  if (!el.warehouseList) return;
+  el.warehouseList.replaceChildren();
+  if (el.warehouseStatus) {
+    el.warehouseStatus.textContent = state.warehouseItems.length
+      ? `${state.warehouseItems.length} 件`
+      : "";
+  }
+  if (!state.warehouseItems.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted warehouse-empty";
+    empty.textContent = state.warehouseQuery
+      ? "没有匹配的道具"
+      : "仓库是空的";
+    el.warehouseList.appendChild(empty);
+    return;
+  }
+  for (const item of state.warehouseItems) {
+    const card = document.createElement("article");
+    card.className = "warehouse-item";
+    const head = document.createElement("div");
+    head.className = "warehouse-item-head";
+    const name = document.createElement("strong");
+    name.textContent = item.name || "未命名道具";
+    const meta = document.createElement("span");
+    meta.className = "muted";
+    meta.textContent =
+      item.uses_remaining === null || item.uses_remaining === undefined
+        ? item.item_type || ""
+        : `剩余 ${item.uses_remaining} 次`;
+    head.append(name, meta);
+    const desc = document.createElement("p");
+    desc.className = "warehouse-desc";
+    desc.textContent = item.description || "";
+    card.append(head, desc);
+    el.warehouseList.appendChild(card);
+  }
+}
+
+function openWarehouseDrawer() {
+  if (el.warehouseSearch) el.warehouseSearch.value = state.warehouseQuery;
+  openDrawer(el.warehouseDrawer);
+  loadWarehouse();
+}
+
 function openAccountDrawer() {
   el.accountName.textContent = state.user
     ? `${state.user.display_name} · ${
@@ -4339,6 +4458,14 @@ el.charactersBtn.addEventListener("click", async () => {
   openDrawer(el.charactersDrawer);
   await loadCharactersDrawer();
 });
+el.warehouseBtn.addEventListener("click", openWarehouseDrawer);
+el.warehouseSearch?.addEventListener("input", () => {
+  if (state.warehouseTimer) clearTimeout(state.warehouseTimer);
+  state.warehouseTimer = setTimeout(
+    () => loadWarehouse(el.warehouseSearch.value),
+    200
+  );
+});
 el.characterSave.addEventListener("click", saveCharacter);
 el.characterAvatar.addEventListener("click", pickAvatar);
 el.characterAvatarFile.addEventListener("change", handleAvatarFile);
@@ -4364,6 +4491,7 @@ for (const button of document.querySelectorAll(".drawer-close")) {
 for (const drawer of [
   el.friendsDrawer,
   el.charactersDrawer,
+  el.warehouseDrawer,
   el.createRoomModal,
   el.matchModal,
   el.accountDrawer,

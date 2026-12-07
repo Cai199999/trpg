@@ -35,6 +35,7 @@ from app.infrastructure.db.models import (
     SessionArchive,
     TurnSnapshot,
     User,
+    WarehouseItem,
     utcnow,
 )
 
@@ -441,6 +442,66 @@ class GameRepository:
                 }
             )
         return data
+
+    def create_warehouse_item(
+        self,
+        session: Session,
+        user_id: int,
+        *,
+        name: str,
+        description: str = "",
+        item_type: str = "persistent_item",
+        uses_remaining: int | None = None,
+        effects: list[dict[str, Any]] | None = None,
+        source: str = "",
+    ) -> WarehouseItem:
+        item = WarehouseItem(
+            user_id=user_id,
+            name=name,
+            description=description,
+            item_type=item_type,
+            uses_remaining=uses_remaining,
+            effects_json=copy.deepcopy(effects or []),
+            source=source,
+            status="active",
+            created_at=utcnow(),
+            updated_at=utcnow(),
+        )
+        session.add(item)
+        session.flush()
+        return item
+
+    def list_warehouse_items(
+        self, session: Session, user_id: int, query: str = ""
+    ) -> list[WarehouseItem]:
+        statement = select(WarehouseItem).where(
+            WarehouseItem.user_id == user_id,
+            WarehouseItem.status == "active",
+        )
+        text = str(query or "").strip()
+        if text:
+            pattern = f"%{text}%"
+            statement = statement.where(
+                or_(
+                    WarehouseItem.name.ilike(pattern),
+                    WarehouseItem.description.ilike(pattern),
+                )
+            )
+        return list(session.scalars(statement.order_by(WarehouseItem.id.desc())).all())
+
+    @staticmethod
+    def warehouse_item_to_dict(item: WarehouseItem) -> dict[str, Any]:
+        return {
+            "id": item.id,
+            "name": item.name,
+            "description": item.description,
+            "item_type": item.item_type,
+            "uses_remaining": item.uses_remaining,
+            "effects": list(item.effects_json or []),
+            "source": item.source,
+            "status": item.status,
+            "created_at": item.created_at.isoformat() if item.created_at else "",
+        }
 
     def append_event(
         self,

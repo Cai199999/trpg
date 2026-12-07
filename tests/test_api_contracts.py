@@ -132,6 +132,11 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="side-backpack-view"' in html
     assert 'id="backpack-public"' in html
     assert 'id="backpack-personal"' in html
+    assert 'id="backpack-search"' in html
+    assert 'id="backpack-trash"' in html
+    assert 'id="warehouse-btn"' in html
+    assert 'id="warehouse-drawer"' in html
+    assert 'id="warehouse-search"' in html
     assert 'id="create-character-btn"' in html
     assert 'id="import-character-btn"' in html
     assert 'id="room-create-character-btn"' in html
@@ -179,6 +184,8 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "/items?profile_id=" in script
     assert "useBackpackItem" in script
     assert "discardBackpackItem" in script
+    assert "/api/v1/me/warehouse" in script
+    assert "loadWarehouse" in script
     assert "toggleReady" in script
     assert "startRoom" in script
     assert "friendsDrawer" in script
