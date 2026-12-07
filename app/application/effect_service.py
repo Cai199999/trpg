@@ -162,6 +162,8 @@ class EffectService:
                 "proposal_id": proposal.proposal_id,
                 "source_type": proposal.source_type,
                 "source_id": proposal.source_id,
+                "target_type": proposal.target_type,
+                "target_id": proposal.target_id,
                 "turn_id": proposal.turn_id,
                 "field": field_name,
                 "op": change.op,

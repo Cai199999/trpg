@@ -19,6 +19,7 @@ from app.application.diagnosis_service import diagnose_snapshots
 from app.application.guide_policy import choose_guide_strategy, hint_text_for
 from app.application.intent_classifier import classify_intent
 from app.config import settings
+from app.application.item_settlement_service import ItemSettlementService
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
@@ -161,6 +162,7 @@ class GameService:
         self.story_generator = StoryGeneratorService()
         self.story_service = StoryService()
         self.narration_guard = NarrationGuard()
+        self.item_settlement = ItemSettlementService(self.repo)
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
 
@@ -1088,6 +1090,9 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             assert_transition(room.status, target)
+            if target in {"ended", "cancelled"}:
+                ruleset, _pack = self._resolve_room_ruleset(session, room)
+                self.item_settlement.settle(session, room, ruleset)
             previous = room.status
             room.status = target
             if target == "ended":

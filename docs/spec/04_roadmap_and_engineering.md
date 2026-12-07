@@ -216,8 +216,8 @@ Web/PWA → Java BFF（账号/配额/计费/管理/审计）
 ### 第 3 批：CoC 平台的道具与效果玩法
 
 - **3A 契约与确定性引擎**（24 P0）：Effect 扩展、`effect.*` 账本、
-  `ItemInstance`、`item_agent_create`、`use_item` 与次数/效果应用已落地；
-  `grant_item`、节点伴生、退出回滚与丢弃待做；
+  `ItemInstance`、`item_agent_create`、`use_item`、次数/效果应用、
+  房间结束回滚已落地；`grant_item`、节点伴生、丢弃待做；
 - **3B CoC 垂直切片**（24 P1）：一个模组、1 个关键道具、1 个局内道具、
   1 个条件（临时疯狂/恐惧症）；
 - **3C Item Agent**（24 P2）：生成普通/关键道具（关键道具节点绑定、无属性），

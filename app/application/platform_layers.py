@@ -234,6 +234,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/game_service.py",
             "app/application/a2a_feedback_service.py",
             "app/application/item_agent_service.py",
+            "app/application/item_settlement_service.py",
             "app/application/effect_service.py",
             "app/domain/effects.py",
             "app/application/context_service.py",

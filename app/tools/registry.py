@@ -471,6 +471,8 @@ class ToolRegistry:
                 {
                     "source_type": "item_use",
                     "source_id": f"item:{item.id}",
+                    "target_type": "character",
+                    "target_id": str(profile_id or ""),
                     "changes": effects,
                 },
                 proposal_id=new_proposal_id(),
