@@ -454,9 +454,11 @@ class GameRepository:
         uses_remaining: int | None = None,
         effects: list[dict[str, Any]] | None = None,
         source: str = "",
+        container: str = "warehouse",
     ) -> WarehouseItem:
         item = WarehouseItem(
             user_id=user_id,
+            container=container,
             name=name,
             description=description,
             item_type=item_type,
@@ -472,10 +474,16 @@ class GameRepository:
         return item
 
     def list_warehouse_items(
-        self, session: Session, user_id: int, query: str = ""
+        self,
+        session: Session,
+        user_id: int,
+        query: str = "",
+        *,
+        container: str = "warehouse",
     ) -> list[WarehouseItem]:
         statement = select(WarehouseItem).where(
             WarehouseItem.user_id == user_id,
+            WarehouseItem.container == container,
             WarehouseItem.status == "active",
         )
         text = str(query or "").strip()
@@ -511,6 +519,7 @@ class GameRepository:
     def warehouse_item_to_dict(item: WarehouseItem) -> dict[str, Any]:
         return {
             "id": item.id,
+            "container": item.container,
             "name": item.name,
             "description": item.description,
             "item_type": item.item_type,

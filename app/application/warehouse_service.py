@@ -26,8 +26,54 @@ class WarehouseService:
     def list_items(self, query: str = "") -> list[dict[str, Any]]:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
-            items = self.repo.list_warehouse_items(session, user.id, query)
+            items = self.repo.list_warehouse_items(
+                session, user.id, query, container="warehouse"
+            )
             return [self.repo.warehouse_item_to_dict(item) for item in items]
+
+    def list_backpack(self, query: str = "") -> list[dict[str, Any]]:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            items = self.repo.list_warehouse_items(
+                session, user.id, query, container="backpack"
+            )
+            return [self.repo.warehouse_item_to_dict(item) for item in items]
+
+    def move_to_backpack(self, item_id: int) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            item = self.repo.get_warehouse_item(session, item_id, user.id)
+            if item is None or item.status != "active" or item.container != "warehouse":
+                raise GameError("WAREHOUSE_ITEM_NOT_FOUND", "仓库道具不存在", 404)
+            current = self.repo.list_warehouse_items(
+                session, user.id, container="backpack"
+            )
+            if len(current) >= settings.item_account_backpack_capacity:
+                raise GameError(
+                    "ACCOUNT_BACKPACK_FULL",
+                    f"账号背包已满（上限 {settings.item_account_backpack_capacity}）",
+                    409,
+                )
+            self.repo.update_warehouse_item(session, item, container="backpack")
+            return self.repo.warehouse_item_to_dict(item)
+
+    def move_to_warehouse(self, item_id: int) -> dict[str, Any]:
+        with db_session() as session:
+            user = self.repo.get_or_create_demo_user(session)
+            item = self.repo.get_warehouse_item(session, item_id, user.id)
+            if item is None or item.status != "active" or item.container != "backpack":
+                raise GameError("BACKPACK_ITEM_NOT_FOUND", "账号背包道具不存在", 404)
+            current = self.repo.list_warehouse_items(
+                session, user.id, container="warehouse"
+            )
+            if len(current) >= settings.item_warehouse_capacity:
+                raise GameError(
+                    "WAREHOUSE_FULL",
+                    f"仓库已满（上限 {settings.item_warehouse_capacity}）",
+                    409,
+                )
+            self.repo.update_warehouse_item(session, item, container="warehouse")
+            return self.repo.warehouse_item_to_dict(item)
 
     def withdraw(
         self, warehouse_item_id: int, room_id: int, profile_id: int
@@ -144,6 +190,15 @@ class WarehouseService:
                         "item": self.repo.item_to_dict(item),
                     }
 
+            current = self.repo.list_warehouse_items(
+                session, user.id, container="backpack"
+            )
+            if len(current) >= settings.item_account_backpack_capacity:
+                raise GameError(
+                    "ACCOUNT_BACKPACK_FULL",
+                    f"账号背包已满（上限 {settings.item_account_backpack_capacity}）",
+                    409,
+                )
             warehouse_item = self.repo.create_warehouse_item(
                 session,
                 user.id,
@@ -153,6 +208,7 @@ class WarehouseService:
                 uses_remaining=item.uses_remaining,
                 effects=copy.deepcopy(item.effects_json or []),
                 source="room",
+                container="backpack",
             )
             self.repo.update_item(session, item, status="transferred")
             warehouse_dict = self.repo.warehouse_item_to_dict(warehouse_item)

@@ -156,6 +156,22 @@ def list_warehouse(q: str = Query(default="", max_length=100)) -> dict:
     return {"items": warehouse_service.list_items(q)}
 
 
+@router.get("/me/backpack")
+def list_account_backpack(q: str = Query(default="", max_length=100)) -> dict:
+    """账号背包：仓库与房间之间的中间层。"""
+    return {"items": warehouse_service.list_backpack(q)}
+
+
+@router.post("/me/warehouse/{warehouse_item_id}/to-backpack")
+def move_warehouse_to_backpack(warehouse_item_id: int) -> dict:
+    return {"item": warehouse_service.move_to_backpack(warehouse_item_id)}
+
+
+@router.post("/me/backpack/{backpack_item_id}/to-warehouse")
+def move_backpack_to_warehouse(backpack_item_id: int) -> dict:
+    return {"item": warehouse_service.move_to_warehouse(backpack_item_id)}
+
+
 @router.post("/me/warehouse/{warehouse_item_id}/withdraw")
 def withdraw_warehouse_item(
     warehouse_item_id: int, payload: WarehouseWithdrawRequest

@@ -66,6 +66,9 @@ const state = {
   warehouseItems: [],
   warehouseQuery: "",
   warehouseTimer: null,
+  accountBackpackItems: [],
+  accountBackpackQuery: "",
+  accountBackpackTimer: null,
   toastTimer: null,
 };
 
@@ -313,6 +316,9 @@ const el = {
   warehouseSearch: document.getElementById("warehouse-search"),
   warehouseStatus: document.getElementById("warehouse-status"),
   warehouseList: document.getElementById("warehouse-list"),
+  accountBackpackSearch: document.getElementById("account-backpack-search"),
+  accountBackpackStatus: document.getElementById("account-backpack-status"),
+  accountBackpackList: document.getElementById("account-backpack-list"),
   zoneDetailModal: document.getElementById("zone-detail-modal"),
   zoneDetailTitle: document.getElementById("zone-detail-title"),
   zoneDetailBody: document.getElementById("zone-detail-body"),
@@ -2480,8 +2486,9 @@ async function depositBackpackItem(itemId) {
         item_id: itemId,
       }),
     });
-    setBackpackStatus("已存入仓库");
+    setBackpackStatus("已存入背包");
     await refresh();
+    await loadAccountBackpack();
     await loadWarehouse();
   } catch (error) {
     showError(error.message);
@@ -2513,6 +2520,7 @@ async function withdrawWarehouseItem(warehouseItemId) {
     setBackpackStatus("已带入房间");
     showToast("已带入当前房间");
     await loadWarehouse();
+    await loadAccountBackpack();
     await refresh();
   } catch (error) {
     showError(error.message);
@@ -4363,6 +4371,12 @@ function renderWarehouse() {
     desc.textContent = item.description || "";
     const actions = document.createElement("div");
     actions.className = "warehouse-actions";
+    const toBackpack = document.createElement("button");
+    toBackpack.type = "button";
+    toBackpack.className = "ghost tiny";
+    toBackpack.dataset.warehouseToBackpack = String(item.id);
+    toBackpack.textContent = "移入背包";
+    actions.appendChild(toBackpack);
     if (state.sessionId && state.session?.status === "playing") {
       const withdraw = document.createElement("button");
       withdraw.type = "button";
@@ -4376,10 +4390,112 @@ function renderWarehouse() {
   }
 }
 
+async function loadAccountBackpack(query = state.accountBackpackQuery) {
+  state.accountBackpackQuery = query || "";
+  if (el.accountBackpackStatus) {
+    el.accountBackpackStatus.textContent = "加载中…";
+  }
+  try {
+    const data = await request(
+      `/api/v1/me/backpack?q=${encodeURIComponent(state.accountBackpackQuery)}`
+    );
+    state.accountBackpackItems = data.items || [];
+    renderAccountBackpack();
+  } catch (error) {
+    if (el.accountBackpackStatus) {
+      el.accountBackpackStatus.textContent = "";
+    }
+    showError(error.message);
+  }
+}
+
+function renderAccountBackpack() {
+  if (!el.accountBackpackList) return;
+  el.accountBackpackList.replaceChildren();
+  if (el.accountBackpackStatus) {
+    el.accountBackpackStatus.textContent = state.accountBackpackItems.length
+      ? `${state.accountBackpackItems.length} 件`
+      : "";
+  }
+  if (!state.accountBackpackItems.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted warehouse-empty";
+    empty.textContent = state.accountBackpackQuery
+      ? "没有匹配的道具"
+      : "账号背包是空的";
+    el.accountBackpackList.appendChild(empty);
+    return;
+  }
+  for (const item of state.accountBackpackItems) {
+    const card = document.createElement("article");
+    card.className = "warehouse-item";
+    const head = document.createElement("div");
+    head.className = "warehouse-item-head";
+    const name = document.createElement("strong");
+    name.textContent = item.name || "未命名道具";
+    const meta = document.createElement("span");
+    meta.className = "muted";
+    meta.textContent =
+      item.uses_remaining === null || item.uses_remaining === undefined
+        ? item.item_type || ""
+        : `剩余 ${item.uses_remaining} 次`;
+    head.append(name, meta);
+    const desc = document.createElement("p");
+    desc.className = "warehouse-desc";
+    desc.textContent = item.description || "";
+    const actions = document.createElement("div");
+    actions.className = "warehouse-actions";
+    const toWarehouse = document.createElement("button");
+    toWarehouse.type = "button";
+    toWarehouse.className = "ghost tiny";
+    toWarehouse.dataset.backpackToWarehouse = String(item.id);
+    toWarehouse.textContent = "移入仓库";
+    actions.appendChild(toWarehouse);
+    if (state.sessionId && state.session?.status === "playing") {
+      const withdraw = document.createElement("button");
+      withdraw.type = "button";
+      withdraw.className = "ghost tiny";
+      withdraw.dataset.warehouseId = String(item.id);
+      withdraw.textContent = "带入当前房间";
+      actions.appendChild(withdraw);
+    }
+    card.append(head, desc, actions);
+    el.accountBackpackList.appendChild(card);
+  }
+}
+
+async function moveWarehouseToBackpack(itemId) {
+  try {
+    await request(`/api/v1/me/warehouse/${itemId}/to-backpack`, {
+      method: "POST",
+    });
+    await loadWarehouse();
+    await loadAccountBackpack();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function moveBackpackToWarehouse(itemId) {
+  try {
+    await request(`/api/v1/me/backpack/${itemId}/to-warehouse`, {
+      method: "POST",
+    });
+    await loadAccountBackpack();
+    await loadWarehouse();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
 function openWarehouseDrawer() {
   if (el.warehouseSearch) el.warehouseSearch.value = state.warehouseQuery;
+  if (el.accountBackpackSearch) {
+    el.accountBackpackSearch.value = state.accountBackpackQuery;
+  }
   openDrawer(el.warehouseDrawer);
   loadWarehouse();
+  loadAccountBackpack();
 }
 
 function openAccountDrawer() {
@@ -4529,13 +4645,38 @@ el.charactersBtn.addEventListener("click", async () => {
 });
 el.warehouseBtn.addEventListener("click", openWarehouseDrawer);
 el.warehouseList?.addEventListener("click", (event) => {
-  const button = event.target.closest("button[data-warehouse-id]");
-  if (button) withdrawWarehouseItem(Number(button.dataset.warehouseId));
+  const withdraw = event.target.closest("button[data-warehouse-id]");
+  if (withdraw) {
+    withdrawWarehouseItem(Number(withdraw.dataset.warehouseId));
+    return;
+  }
+  const toBackpack = event.target.closest("button[data-warehouse-to-backpack]");
+  if (toBackpack) {
+    moveWarehouseToBackpack(Number(toBackpack.dataset.warehouseToBackpack));
+  }
+});
+el.accountBackpackList?.addEventListener("click", (event) => {
+  const toWarehouse = event.target.closest("button[data-backpack-to-warehouse]");
+  if (toWarehouse) {
+    moveBackpackToWarehouse(Number(toWarehouse.dataset.backpackToWarehouse));
+    return;
+  }
+  const withdraw = event.target.closest("button[data-warehouse-id]");
+  if (withdraw) {
+    withdrawWarehouseItem(Number(withdraw.dataset.warehouseId));
+  }
 });
 el.warehouseSearch?.addEventListener("input", () => {
   if (state.warehouseTimer) clearTimeout(state.warehouseTimer);
   state.warehouseTimer = setTimeout(
     () => loadWarehouse(el.warehouseSearch.value),
+    200
+  );
+});
+el.accountBackpackSearch?.addEventListener("input", () => {
+  if (state.accountBackpackTimer) clearTimeout(state.accountBackpackTimer);
+  state.accountBackpackTimer = setTimeout(
+    () => loadAccountBackpack(el.accountBackpackSearch.value),
     200
   );
 });

@@ -476,11 +476,23 @@ class WarehouseItem(Base):
     """故事外仓库：账号级持久道具，不绑定角色。"""
 
     __tablename__ = "warehouse_item"
-    __table_args__ = (Index("ix_warehouse_user_status", "user_id", "status"),)
+    __table_args__ = (
+        Index("ix_warehouse_user_status", "user_id", "status"),
+        Index(
+            "ix_warehouse_user_container_status",
+            "user_id",
+            "container",
+            "status",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("user.id"), nullable=False, index=True
+    )
+    # warehouse：故事外仓库；backpack：账号背包。
+    container: Mapped[str] = mapped_column(
+        String(16), default="warehouse", nullable=False
     )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)

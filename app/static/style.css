@@ -865,6 +865,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .warehouse-item-head strong { font-size: 13px; }
 .warehouse-desc { margin: 0; font-size: 12px; line-height: 1.4; }
 .warehouse-actions { display: flex; gap: 6px; }
+.warehouse-subtitle {
+  margin: 18px 0 6px; font-size: 11px; color: var(--muted);
+  letter-spacing: .04em; text-transform: uppercase;
+}
 .warehouse-empty { margin: 0; font-size: 12px; }
 .backpack-actions { display: flex; gap: 6px; }
 .backpack-empty { margin: 0; font-size: 12px; }

@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     item_agent_max_tokens: int = 800
     # 个人局内背包容量；对应首次演进文档的“带入最多 5”，公共背包无上限。
     item_personal_capacity: int = 5
+    # 账号级容器：仓库与背包各自上限。
+    item_warehouse_capacity: int = 100
+    item_account_backpack_capacity: int = 100
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"
