@@ -255,6 +255,20 @@ class AgentJobWorker:
                         "usage": {},
                     },
                 )
+                record_a2a_event(
+                    room_id,
+                    "a2a.feedback",
+                    {
+                        **identity,
+                        "verdict": ("revise" if attempts < MAX_ATTEMPTS else "reject"),
+                        "reason_code": (
+                            "retryable_error" if attempts < MAX_ATTEMPTS else "failed"
+                        ),
+                        "reason_text": str(exc)[:1000],
+                        "suggested_fix": "",
+                        "source": "system",
+                    },
+                )
             return True
         with db_session() as session:
             job = session.get(AgentJob, job_id)

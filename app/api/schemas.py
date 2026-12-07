@@ -129,6 +129,19 @@ class AnswerQuestionRequest(BaseModel):
     edit_count: int = Field(default=0, ge=0, le=10_000)
 
 
+class A2AFeedbackRequest(BaseModel):
+    trace_id: str = Field(default="", max_length=128)
+    request_id: str = Field(min_length=1, max_length=128)
+    from_agent: str = Field(default="", max_length=64)
+    to_agent: str = Field(default="", max_length=64)
+    task: str = Field(default="", max_length=64)
+    verdict: Literal["accept", "revise", "reject"]
+    reason_code: str = Field(default="other", max_length=64)
+    reason_text: str = Field(default="", max_length=2000)
+    suggested_fix: str = Field(default="", max_length=2000)
+    source: Literal["caller", "human", "check_model", "system"] = "human"
+
+
 class FeedbackRequest(BaseModel):
     profile_id: int = Field(gt=0)
     target_type: Literal["room", "node", "check"] = "room"

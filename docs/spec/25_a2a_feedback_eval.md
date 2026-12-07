@@ -1,7 +1,7 @@
 # A2A 反馈与评测（设计草案）
 
 > 版本：v0.1（2026-12-07）  
-> 状态：**P0.2.1 已实现**（A2A 只读事件、快照 `a2a_chain`、指标与接口）；P0.2.2/3 未实现  
+> 状态：**P0.2.1 / P0.2.2 已实现**（只读观测、反馈事件与指标）；P0.2.3 未实现  
 > 定位：Agent 间调用（A2A）的请求/响应契约、反馈闭环与评测体系。  
 > 相关：`04_roadmap_and_engineering.md`、`21_state_effects_ledger.md`、
 > `24_coc_items_evolution.md`、`AGENT_REGISTRY.md`
@@ -234,6 +234,30 @@ P50/P95 延迟、prompt/completion token。
 - `secret_open/reply` 暂未回传 usage，token 先记 0；
 - 异步任务不嵌入单回合快照，通过 `a2a.*` 事件与指标接口查看；
 - 多 worker 同时追加事件时的房间 seq 竞争留给 P0.2.2 处理。
+
+### 7.2 P0.2.2 实现（2026-12-07）
+
+| 能力 | 位置 |
+| --- | --- |
+| `a2a.feedback` 事件与校验 | `app/application/a2a_feedback_service.py` |
+| `POST /rooms/{id}/a2a-feedback` | `app/api/routes.py`、`GameService.record_a2a_feedback` |
+| 系统自动反馈 | `AgentJobWorker`：retryable → revise，failed → reject |
+| 指标扩展 | `A2AMetricsService`：feedback total/accept/revise/reject、acceptance_rate、by_reason、分组反馈计数 |
+| 测试 | `tests/test_a2a_metrics.py` |
+
+边界：
+
+- 反馈只写事件，不直接改状态；
+- `verdict` 只允许 accept / revise / reject；
+- `source` 只允许 caller / human / check_model / system；
+- 人工反馈优先于模型反馈；模型反馈只作建议。
+
+尚未做：
+
+- Web UI 抽样评审界面（当前用 API/CLI）；
+- 反馈自动改提示词/模板（先人工迭代，保留变更记录）；
+- 反馈前校验 `request_id` 是否存在；
+- P0.2.3 的黄金集、回放与 A/B。
 
 ## 8. 待决策
 

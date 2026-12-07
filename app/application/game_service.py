@@ -10,6 +10,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.application.a2a_feedback_service import A2AFeedbackService
 from app.application.a2a_metrics import A2AMetricsService
 from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
@@ -1733,6 +1734,15 @@ class GameService:
                 if str(event.get("type") or "").startswith("a2a.")
             ]
             return A2AMetricsService().summarize(events)
+
+    def record_a2a_feedback(
+        self, session_id: int, profile_id: int, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """记录 A2A 反馈；只写事件，不直接改游戏状态。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._require_host(room, profile_id)
+            return A2AFeedbackService(self.repo).record(session, room, payload)
 
     def send_gm_message(
         self,

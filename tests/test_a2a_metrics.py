@@ -119,6 +119,30 @@ def test_a2a_metrics_summarize_retry_and_failures() -> None:
                 "usage": {"prompt_tokens": 20, "completion_tokens": 5},
             },
         },
+        {
+            "type": "a2a.feedback",
+            "payload": {
+                "request_id": "r1",
+                "from_agent": "story",
+                "to_agent": "item",
+                "task": "story.item.create",
+                "verdict": "revise",
+                "reason_code": "out_of_scene",
+                "source": "system",
+            },
+        },
+        {
+            "type": "a2a.feedback",
+            "payload": {
+                "request_id": "r2",
+                "from_agent": "story",
+                "to_agent": "item",
+                "task": "story.item.create",
+                "verdict": "accept",
+                "reason_code": "ok",
+                "source": "human",
+            },
+        },
     ]
     summary = A2AMetricsService().summarize(events)
     assert summary["requested"] == 2
@@ -127,9 +151,84 @@ def test_a2a_metrics_summarize_retry_and_failures() -> None:
     assert summary["retry_rate"] == 0.5
     assert summary["success_rate"] == 0.5
     assert summary["tokens"] == 40
+    assert summary["feedback"]["total"] == 2
+    assert summary["feedback"]["accept"] == 1
+    assert summary["feedback"]["revise"] == 1
+    assert summary["feedback"]["acceptance_rate"] == 0.5
     group = summary["by_agent"]["story->item:story.item.create"]
     assert group["total"] == 2
     assert group["ok"] == 1
     assert group["retryable"] == 1
     assert group["p50_latency_ms"] > 0
     assert group["tokens"] == 40
+    assert group["feedback_total"] == 2
+    assert group["feedback_accept"] == 1
+    assert group["feedback_revise"] == 1
+
+
+def test_a2a_feedback_records_event_and_metrics() -> None:
+    room_id, profile_id = _custom_room()
+    service = GameService()
+    result = service.record_a2a_feedback(
+        room_id,
+        profile_id,
+        {
+            "trace_id": "trace-1",
+            "request_id": "request-1",
+            "from_agent": "story",
+            "to_agent": "item",
+            "task": "story.item.create",
+            "verdict": "revise",
+            "reason_code": "out_of_scene",
+            "reason_text": "道具与场景不符",
+            "suggested_fix": "改成手电",
+            "source": "human",
+        },
+    )
+    assert result["recorded"] is True
+    events = [
+        event
+        for event in service.get_events(room_id)
+        if event["type"] == "a2a.feedback"
+    ]
+    assert events
+    assert events[-1]["payload"]["request_id"] == "request-1"
+    metrics = service.get_a2a_metrics(room_id, profile_id)
+    assert metrics["feedback"]["total"] >= 1
+    assert metrics["feedback"]["revise"] >= 1
+
+
+def test_worker_failure_emits_system_feedback() -> None:
+    room_id, _ = _custom_room()
+    with db_session() as session:
+        job = enqueue(session, room_id, "unknown_job", {"thread_id": "x"})
+        job_id = job.id
+
+    worker = AgentJobWorker(ruleset_mode="custom")
+    for _ in range(20):
+        with db_session() as session:
+            stored = session.get(AgentJob, job_id)
+            if stored is not None and int(stored.attempts or 0) > 0:
+                break
+        if not worker.run_once():
+            break
+
+    events = [
+        event
+        for event in GameService().get_events(room_id)
+        if event["type"] == "a2a.feedback"
+    ]
+    feedback = [
+        event
+        for event in events
+        if event["payload"].get("request_id") == f"job:{job_id}"
+    ]
+    assert feedback
+    assert feedback[-1]["payload"]["source"] == "system"
+    assert feedback[-1]["payload"]["verdict"] in {"revise", "reject"}
+
+    # 清理失败任务，避免共享测试库里留下 pending job 影响其他用例。
+    with db_session() as session:
+        stored = session.get(AgentJob, job_id)
+        if stored is not None:
+            session.delete(stored)

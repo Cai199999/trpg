@@ -193,8 +193,9 @@ Web/PWA → Java BFF（账号/配额/计费/管理/审计）
 1. **只读观测（P0.2.1 已实现）**：`a2a.requested / responded / retried`
    事件 + 快照 `a2a_chain` + `/a2a-metrics`；按 Agent/任务统计成功率、
    重试率、延迟、token；不改调用逻辑。
-2. **反馈闭环**：调用方 feedback（accept/revise/reject + reason_code）、
-   重试/拒绝/fallback 自动反馈、人工抽样入口。
+2. **反馈闭环（P0.2.2 已实现）**：调用方 feedback
+   （accept/revise/reject + reason_code）、系统自动反馈、
+   `POST /rooms/{id}/a2a-feedback` 人工入口。
 3. **评测与路由**：黄金集、回放、A/B、按任务路由模型。
 
 退出标准：每次 A2A 调用可追溯；指标可复现；反馈能驱动提示词/模板迭代，

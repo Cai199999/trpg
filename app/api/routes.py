@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import profile_header
 from app.api.schemas import (
+    A2AFeedbackRequest,
     ActionRequest,
     ActiveProfileRequest,
     AddAIMemberRequest,
@@ -381,6 +382,16 @@ def get_a2a_metrics(
 ) -> dict:
     """A2A 只读指标：成功率、重试率、延迟与 token。"""
     return service.get_a2a_metrics(room_id, profile_id)
+
+
+@router.post("/rooms/{room_id}/a2a-feedback")
+def post_a2a_feedback(
+    room_id: int,
+    payload: A2AFeedbackRequest,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """记录 A2A 反馈；只写事件，不直接改状态。"""
+    return service.record_a2a_feedback(room_id, profile_id, payload.model_dump())
 
 
 @router.get("/rooms/{room_id}/gm-channels")

@@ -33,6 +33,7 @@ class A2AMetricsService:
     def summarize(self, events: list[dict[str, Any]]) -> dict[str, Any]:
         requested: dict[str, dict[str, Any]] = {}
         responses: list[dict[str, Any]] = []
+        feedback_items: list[dict[str, Any]] = []
         retried = 0
         for event in events:
             event_type = str(event.get("type") or "")
@@ -47,6 +48,8 @@ class A2AMetricsService:
                 retried += 1
             elif event_type == "a2a.responded":
                 responses.append(payload)
+            elif event_type == "a2a.feedback":
+                feedback_items.append(payload)
 
         groups: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
         for payload in responses:
@@ -56,6 +59,17 @@ class A2AMetricsService:
                 str(payload.get("task") or ""),
             )
             groups[key].append(payload)
+
+        feedback_groups: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(
+            list
+        )
+        for payload in feedback_items:
+            key = (
+                str(payload.get("from_agent") or ""),
+                str(payload.get("to_agent") or ""),
+                str(payload.get("task") or ""),
+            )
+            feedback_groups[key].append(payload)
 
         by_agent: dict[str, dict[str, Any]] = {}
         total_ok = 0
@@ -73,6 +87,11 @@ class A2AMetricsService:
             ok = statuses.get("ok", 0)
             total_ok += ok
             total_tokens += prompt_tokens + completion_tokens
+            group_feedback = feedback_groups.get((from_agent, to_agent, task), [])
+            group_verdicts = Counter(
+                str(item.get("verdict") or "") for item in group_feedback
+            )
+            feedback_total = len(group_feedback)
             label = f"{from_agent}->{to_agent}:{task}"
             by_agent[label] = {
                 "from_agent": from_agent,
@@ -89,9 +108,22 @@ class A2AMetricsService:
                 "prompt_tokens": prompt_tokens,
                 "completion_tokens": completion_tokens,
                 "tokens": prompt_tokens + completion_tokens,
+                "feedback_total": feedback_total,
+                "feedback_accept": group_verdicts.get("accept", 0),
+                "feedback_revise": group_verdicts.get("revise", 0),
+                "feedback_reject": group_verdicts.get("reject", 0),
+                "feedback_acceptance_rate": (
+                    round(group_verdicts.get("accept", 0) / feedback_total, 3)
+                    if feedback_total
+                    else 0.0
+                ),
             }
 
         total = len(responses)
+        feedback_verdicts = Counter(
+            str(item.get("verdict") or "") for item in feedback_items
+        )
+        feedback_total = len(feedback_items)
         return {
             "requested": len(requested),
             "responded": total,
@@ -99,5 +131,22 @@ class A2AMetricsService:
             "retry_rate": round(retried / max(1, len(requested)), 3),
             "success_rate": round(total_ok / total, 3) if total else 0.0,
             "tokens": total_tokens,
+            "feedback": {
+                "total": feedback_total,
+                "accept": feedback_verdicts.get("accept", 0),
+                "revise": feedback_verdicts.get("revise", 0),
+                "reject": feedback_verdicts.get("reject", 0),
+                "acceptance_rate": (
+                    round(feedback_verdicts.get("accept", 0) / feedback_total, 3)
+                    if feedback_total
+                    else 0.0
+                ),
+                "by_reason": dict(
+                    Counter(
+                        str(item.get("reason_code") or "other")
+                        for item in feedback_items
+                    )
+                ),
+            },
             "by_agent": by_agent,
         }
