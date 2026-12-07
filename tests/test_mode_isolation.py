@@ -6,6 +6,7 @@ from app.application.room_service import RoomCreateSpec, RoomService
 from app.config import settings
 from app.domain.errors import GameError
 from app.infrastructure.db.models import Profile
+from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
@@ -53,6 +54,27 @@ def test_deployment_mode_only_exposes_one_profile(monkeypatch) -> None:
     me = ProfileService().me()
     assert [profile["slot"] for profile in me["profiles"]] == ["dnd"]
     assert me["active_profile"]["slot"] == "dnd"
+
+
+def test_deployment_mode_filters_ruleset_and_content_catalog(
+    client, monkeypatch
+) -> None:
+    monkeypatch.setattr(settings, "app_mode", "coc")
+
+    rulesets = client.get("/api/v1/rulesets").json()["items"]
+    assert [item["id"] for item in rulesets] == ["coc7e"]
+
+    packs = client.get("/api/v1/content-packs").json()["items"]
+    assert packs
+    assert all(pack["ruleset_id"] == "coc7e" for pack in packs)
+
+    dnd_pack = ContentPackLoader().get("core_dnd5e_srd")
+    response = client.get(
+        f"/api/v1/content-packs/{dnd_pack.id}/{dnd_pack.version}"
+        f"/modules/{next(iter(dnd_pack.modules))}"
+    )
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "MODE_DEPLOYMENT_MISMATCH"
 
 
 def test_deployment_mode_rejects_other_profile(monkeypatch) -> None:

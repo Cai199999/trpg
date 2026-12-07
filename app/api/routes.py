@@ -45,9 +45,11 @@ from app.application.game_service import GameService
 from app.application.lobby_service import LobbyService
 from app.application.map_service import MapService
 from app.application.mode_agent import MODE_AGENT_CONFIGS
+from app.application.mode_config import MODE_CONFIG
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.application.warehouse_service import WarehouseService
+from app.config import settings
 from app.domain.auth_context import current_user_id
 from app.domain.errors import GameError
 from app.infrastructure.content.loader import ContentPackLoader
@@ -69,6 +71,15 @@ warehouse_service = WarehouseService()
 def require_auth() -> None:
     if current_user_id.get() is None:
         raise GameError("AUTH_REQUIRED", "请先登录", 401)
+
+
+def _deployment_mode() -> str:
+    return (settings.app_mode or "").strip().lower()
+
+
+def _deployment_ruleset_id() -> str:
+    mode = _deployment_mode()
+    return str((MODE_CONFIG.get(mode) or {}).get("ruleset_id") or "")
 
 
 @router.post("/auth/register")
@@ -302,7 +313,11 @@ def match_lobby(payload: LobbyMatchRequest) -> dict:
 
 @router.get("/rulesets")
 def list_rulesets() -> dict:
-    return {"items": catalog_service.list_rulesets()}
+    items = catalog_service.list_rulesets()
+    ruleset_id = _deployment_ruleset_id()
+    if ruleset_id:
+        items = [item for item in items if item["id"] == ruleset_id]
+    return {"items": items}
 
 
 # ---- 内容包目录 ----
@@ -314,7 +329,10 @@ def list_content_packs(
     ruleset_version: str | None = Query(default=None),
 ) -> dict:
     items = []
+    deployment_ruleset = _deployment_ruleset_id()
     for pack in content_loader.load_all():
+        if deployment_ruleset and pack.ruleset_id != deployment_ruleset:
+            continue
         if ruleset_id and pack.ruleset_id != ruleset_id:
             continue
         if ruleset_version and ruleset_version not in pack.supported_versions:
@@ -338,6 +356,13 @@ def list_content_packs(
 @router.get("/content-packs/{pack_id}/{pack_version}/modules/{module_id}")
 def get_module_summary(pack_id: str, pack_version: str, module_id: str) -> dict:
     pack = content_loader.get(pack_id, pack_version)
+    deployment_ruleset = _deployment_ruleset_id()
+    if deployment_ruleset and pack.ruleset_id != deployment_ruleset:
+        raise GameError(
+            "MODE_DEPLOYMENT_MISMATCH",
+            f"当前进程只服务 {deployment_ruleset}",
+            404,
+        )
     if module_id not in pack.modules:
         raise GameError(
             "MODULE_NOT_FOUND", f"内容包 {pack.id} 不存在模组：{module_id}", 404
