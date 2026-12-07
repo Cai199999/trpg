@@ -395,6 +395,32 @@ class CharacterRevision(Base):
     )
 
 
+class CharacterTemplate(Base):
+    """可复用的角色职业模板：Agent 只读取/调用，不把模板写死在代码里。"""
+
+    __tablename__ = "character_template"
+    __table_args__ = (
+        UniqueConstraint("key", name="uq_character_template_key"),
+        Index("ix_character_template_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    key: Mapped[str] = mapped_column(String(64), nullable=False)
+    label: Mapped[str] = mapped_column(String(64), nullable=False)
+    aliases_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    belief: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    secret_line: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    source: Mapped[str] = mapped_column(String(16), default="builtin", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class RoomCharacter(Base):
     __tablename__ = "room_character"
     __table_args__ = (

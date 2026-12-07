@@ -444,6 +444,54 @@ class GameRepository:
             )
         return data
 
+    def list_character_templates(self, session: Session) -> list[Any]:
+        from app.infrastructure.db.models import CharacterTemplate
+
+        return list(
+            session.scalars(
+                select(CharacterTemplate)
+                .where(CharacterTemplate.status == "active")
+                .order_by(CharacterTemplate.id)
+            ).all()
+        )
+
+    def get_character_template(self, session: Session, key: str) -> Any:
+        from app.infrastructure.db.models import CharacterTemplate
+
+        return session.scalar(
+            select(CharacterTemplate).where(CharacterTemplate.key == key)
+        )
+
+    def upsert_character_template(
+        self,
+        session: Session,
+        *,
+        key: str,
+        label: str,
+        aliases: list[str] | None = None,
+        belief: str = "",
+        secret_line: str = "",
+        description: str = "",
+        source: str = "custom",
+        status: str = "active",
+    ) -> Any:
+        from app.infrastructure.db.models import CharacterTemplate
+
+        template = self.get_character_template(session, key)
+        if template is None:
+            template = CharacterTemplate(key=key)
+            session.add(template)
+        template.label = label
+        template.aliases_json = list(aliases or [])
+        template.belief = belief
+        template.secret_line = secret_line
+        template.description = description
+        template.source = source
+        template.status = status
+        template.updated_at = utcnow()
+        session.flush()
+        return template
+
     def create_warehouse_item(
         self,
         session: Session,

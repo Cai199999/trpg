@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 
 from app.application.character_service import CharacterService
+from app.application.character_template_service import CharacterTemplateService
 from app.domain.coc_skills import (
     COC_SKILL_IDS,
     COC_SKILL_LABELS,
@@ -51,8 +52,13 @@ _CHARACTER_SHEET_KEYS = (
 
 
 class CharacterAgentService:
-    def __init__(self, character_service: CharacterService | None = None) -> None:
+    def __init__(
+        self,
+        character_service: CharacterService | None = None,
+        template_service: CharacterTemplateService | None = None,
+    ) -> None:
         self.character_service = character_service or CharacterService()
+        self.templates = template_service or CharacterTemplateService()
 
     def chat(
         self,
@@ -394,8 +400,9 @@ class CharacterAgentService:
             name = {"coc": "无名调查员", "dnd": "无名冒险者"}.get(slot, "无名旅人")
         sheet["name"] = name
         occupation = str(sheet.get("occupation") or "").strip()
-        inferred = ""
-        if "考古" in text:
+        template = self.templates.match(text) if slot == "coc" else None
+        inferred = str(template.get("label") or "") if template else ""
+        if not inferred and "考古" in text:
             inferred = "考古学家"
         elif "打手" in text:
             inferred = "地下打手"
@@ -429,23 +436,16 @@ class CharacterAgentService:
                 background["personal_description"] = (
                     text[:160] or "一个带着秘密来到此地的人。"
                 )
-            beliefs = {
-                "考古学家": "过去埋着的真相，比现在更值得相信。",
-                "学者": "知识必须被验证，而不是被信仰。",
-                "医生": "先救人，再追问。",
-                "记者": "真相必须被记录下来。",
-                "侦探": "每个细节都会留下答案。",
-                "地下打手": "钱要赚，命也要保住。",
-                "作家": "故事必须有人写下来。",
-            }
             current_belief = str(background.get("ideology") or "").strip()
             default_belief = current_belief in {
                 "",
                 "真相必须被记录下来。",
             } and occupation not in {"记者", "侦探", "调查员"}
             if not current_belief or default_belief:
-                background["ideology"] = beliefs.get(
-                    occupation, "我想知道自己为什么会在这里。"
+                background["ideology"] = (
+                    str(template.get("belief") or "")
+                    if template
+                    else "我想知道自己为什么会在这里。"
                 )
             sheet["background"] = background
             sheet = self._apply_custom_skill_request(sheet, text)
@@ -460,7 +460,7 @@ class CharacterAgentService:
             sheet["occupation"] = occupation
             if not str(sheet.get("story") or "").strip():
                 sheet["story"] = text[:160] or "一个带着秘密的旅人。"
-        self._suggest_secret(sheet, text)
+        self._suggest_secret(sheet, text, slot)
         return sheet
 
     def _describe_basic(self, sheet: dict[str, Any], slot: str) -> str:
@@ -806,18 +806,17 @@ class CharacterAgentService:
         sheet["removed_skills"] = removed
         return sheet
 
-    def _suggest_secret(self, sheet: dict[str, Any], text: str) -> None:
+    def _suggest_secret(
+        self, sheet: dict[str, Any], text: str, slot: str = "coc"
+    ) -> None:
         if str(sheet.get("secret_line") or "").strip():
             return
-        lowered = text or ""
-        if any(word in lowered for word in ("打手", "格斗", "保镖")):
-            sheet["secret_line"] = "我以前替人做过一件不能见光的事，这次可能被认出来。"
-        elif any(word in lowered for word in ("记者", "调查", "侦探")):
-            sheet["secret_line"] = "我隐瞒了自己与失踪者的私人关系。"
-        elif "考古" in lowered:
-            sheet["secret_line"] = "我隐瞒了上一次发掘中真正被带走的东西。"
-        else:
-            sheet["secret_line"] = "我隐瞒了一段与这件事有关的过去。"
+        template = self.templates.match(text) if slot == "coc" else None
+        sheet["secret_line"] = (
+            str(template.get("secret_line") or "")
+            if template
+            else "我隐瞒了一段与这件事有关的过去。"
+        )
 
     def _enforce_room_minimums(
         self, sheet: dict[str, Any], requirements: dict[str, Any]

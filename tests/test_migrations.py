@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0021_warehouse_profile_isolation"
+HEAD = "0022_character_templates"
 
 
 def _config(url: str) -> Config:

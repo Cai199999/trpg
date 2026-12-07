@@ -258,6 +258,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/secret_thread_service.py",
             "app/application/agent_job_service.py",
             "app/application/character_agent_service.py",
+            "app/application/character_template_service.py",
             "app/tools/registry.py",
             "app/infrastructure/llm/*.py",
         ],
