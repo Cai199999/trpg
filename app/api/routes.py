@@ -285,6 +285,14 @@ def import_character(payload: CharacterImportRequest) -> dict:
     return character_service.import_character(payload.profile_id, payload.character)
 
 
+@router.get("/me/character-agent-traces")
+def character_agent_traces(
+    profile_id: int = Query(..., gt=0),
+    limit: int = Query(default=20, ge=1, le=100),
+) -> dict:
+    return {"items": character_agent_service.list_traces(profile_id, limit)}
+
+
 @router.post("/me/characters/chat")
 def character_agent_chat(payload: CharacterChatRequest) -> dict:
     return character_agent_service.chat(

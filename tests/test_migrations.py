@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0022_character_templates"
+HEAD = "0023_character_agent_trace"
 
 
 def _config(url: str) -> Config:

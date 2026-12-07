@@ -492,6 +492,76 @@ class GameRepository:
         session.flush()
         return template
 
+    def create_character_agent_trace(
+        self,
+        session: Session,
+        *,
+        profile_id: int,
+        room_id: int | None = None,
+        character_id: int | None = None,
+        provider: str = "",
+        model: str = "",
+        source: str = "model",
+        request: dict[str, Any] | None = None,
+        raw_output: dict[str, Any] | None = None,
+        sheet: dict[str, Any] | None = None,
+        fallback_fields: list[str] | None = None,
+        server_skills: list[str] | None = None,
+        ready: bool = False,
+    ) -> Any:
+        from app.infrastructure.db.models import CharacterAgentTrace
+
+        row = CharacterAgentTrace(
+            profile_id=profile_id,
+            room_id=room_id,
+            character_id=character_id,
+            provider=provider,
+            model=model,
+            source=source,
+            request_json=copy.deepcopy(request or {}),
+            raw_output_json=copy.deepcopy(raw_output or {}),
+            sheet_json=copy.deepcopy(sheet or {}),
+            fallback_fields_json=list(fallback_fields or []),
+            server_skills_json=list(server_skills or []),
+            ready=bool(ready),
+            created_at=utcnow(),
+        )
+        session.add(row)
+        session.flush()
+        return row
+
+    def list_character_agent_traces(
+        self, session: Session, profile_id: int, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        from app.infrastructure.db.models import CharacterAgentTrace
+
+        rows = session.scalars(
+            select(CharacterAgentTrace)
+            .where(CharacterAgentTrace.profile_id == profile_id)
+            .order_by(CharacterAgentTrace.id.desc())
+            .limit(max(1, min(200, limit)))
+        ).all()
+        return [self.character_agent_trace_to_dict(row) for row in rows]
+
+    @staticmethod
+    def character_agent_trace_to_dict(row: Any) -> dict[str, Any]:
+        return {
+            "id": row.id,
+            "profile_id": row.profile_id,
+            "room_id": row.room_id,
+            "character_id": row.character_id,
+            "provider": row.provider,
+            "model": row.model,
+            "source": row.source,
+            "request": dict(row.request_json or {}),
+            "raw_output": dict(row.raw_output_json or {}),
+            "sheet": dict(row.sheet_json or {}),
+            "fallback_fields": list(row.fallback_fields_json or []),
+            "server_skills": list(row.server_skills_json or []),
+            "ready": bool(row.ready),
+            "created_at": row.created_at.isoformat() if row.created_at else "",
+        }
+
     def create_warehouse_item(
         self,
         session: Session,

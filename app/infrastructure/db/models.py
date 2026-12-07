@@ -421,6 +421,34 @@ class CharacterTemplate(Base):
     )
 
 
+class CharacterAgentTrace(Base):
+    """角色 Agent 单次对话追踪：原始模型输出、合并后 sheet、fallback 字段。"""
+
+    __tablename__ = "character_agent_trace"
+    __table_args__ = (Index("ix_character_agent_trace_profile", "profile_id", "id"),)
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    profile_id: Mapped[int] = mapped_column(
+        ForeignKey("profile.id"), nullable=False, index=True
+    )
+    room_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    character_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    provider: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    model: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    source: Mapped[str] = mapped_column(String(24), default="model", nullable=False)
+    request_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    raw_output_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    sheet_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    fallback_fields_json: Mapped[list] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    server_skills_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    ready: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
 class RoomCharacter(Base):
     __tablename__ = "room_character"
     __table_args__ = (

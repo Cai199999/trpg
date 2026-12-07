@@ -475,3 +475,32 @@ def test_coc_character_form_exposes_gender(client: TestClient) -> None:
     )
     assert any(field["path"] == "gender" for field in meta["fields"])
     assert form["base_sheet"]["gender"] == ""
+
+
+def test_character_agent_trace_records_fallback_fields(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [{"role": "user", "content": "我想成为一个考古学家"}],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    )
+    traces = client.get(
+        "/api/v1/me/character-agent-traces",
+        params={"profile_id": profile_id, "limit": 1},
+    ).json()["items"]
+    assert traces
+    trace = traces[0]
+    assert trace["source"] in {"mock", "model", "fallback_to_mock"}
+    assert "occupation" in trace["fallback_fields"]
+    assert trace["raw_output"]
+    assert trace["server_skills"]

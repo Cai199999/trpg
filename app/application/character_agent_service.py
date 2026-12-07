@@ -30,6 +30,7 @@ from app.config import settings
 from app.domain.errors import GameError
 from app.domain.token_budget import estimate_tokens
 from app.infrastructure.db.models import Character
+from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.openai_compat import _extract_json
 
@@ -71,6 +72,7 @@ class CharacterAgentService:
     ) -> None:
         self.character_service = character_service or CharacterService()
         self.templates = template_service or CharacterTemplateService()
+        self.repo = GameRepository()
 
     def chat(
         self,
@@ -92,6 +94,7 @@ class CharacterAgentService:
         # 大厅也允许 Agent 基于背景给出属性建议；规则集最低值与点数池仍然有效。
         slot = form_data["mode"]
         base = copy.deepcopy(draft or default_sheet)
+        model_error = ""
         if settings.llm_provider == "mock" or not settings.deepseek_api_key:
             result = self._mock_reply(
                 slot,
@@ -111,7 +114,8 @@ class CharacterAgentService:
                     form_data,
                     requirements=requirements,
                 )
-            except Exception:
+            except Exception as exc:
+                model_error = str(exc)[:300]
                 result = self._mock_reply(
                     slot,
                     messages,
@@ -120,8 +124,110 @@ class CharacterAgentService:
                     form_data,
                     requirements=requirements,
                 )
+                trace = result.setdefault("_trace", {})
+                trace["source"] = "fallback_to_mock"
+                trace["error"] = model_error
+        trace = result.pop("_trace", {})
+        if not trace:
+            trace = {
+                "source": "mock" if settings.llm_provider == "mock" else "model",
+                "raw_output": {
+                    "mock": True,
+                    "reply": str(result.get("reply") or "")[:600],
+                },
+            }
         # 头像生成是角色 Agent 的一个工具，不是单独 Agent。
-        return self._maybe_generate_avatar(result, messages, slot)
+        final = self._maybe_generate_avatar(result, messages, slot)
+        sheet = final.get("sheet") or {}
+        trace["fallback_fields"] = trace.get("fallback_fields") or (
+            self._fallback_fields(base, sheet)
+        )
+        trace["server_skills"] = trace.get("server_skills") or (
+            self._raised_skills(sheet) if slot == "coc" else []
+        )
+        self._record_trace(
+            profile_id,
+            room_id=room_id,
+            character_id=character_id,
+            request={"messages": messages, "draft": draft or {}},
+            trace=trace,
+            result=final,
+        )
+        return final
+
+    @staticmethod
+    def _fallback_fields(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+        fields = (
+            "name",
+            "gender",
+            "occupation",
+            "age",
+            "background.personal_description",
+            "background.ideology",
+            "secret_line",
+        )
+        changed: list[str] = []
+        for path in fields:
+            current = before
+            for part in path.split("."):
+                current = current.get(part) if isinstance(current, dict) else None
+            old = str(current or "").strip()
+            new_value = after
+            for part in path.split("."):
+                new_value = new_value.get(part) if isinstance(new_value, dict) else None
+            if not old and str(new_value or "").strip():
+                changed.append(path)
+        return changed
+
+    @staticmethod
+    def _raised_skills(sheet: dict[str, Any]) -> list[str]:
+        try:
+            bases = skill_budget(
+                sheet.get("characteristics") or {},
+                str(sheet.get("occupation") or ""),
+            )["bases"]
+        except Exception:
+            return []
+        return [
+            skill_id
+            for skill_id, value in (sheet.get("skills") or {}).items()
+            if int(value) > int(bases.get(skill_id, 0))
+        ]
+
+    def _record_trace(
+        self,
+        profile_id: int,
+        *,
+        room_id: int | None,
+        character_id: int | None,
+        request: dict[str, Any],
+        trace: dict[str, Any],
+        result: dict[str, Any],
+    ) -> None:
+        """记录原始输出与 fallback 字段，失败不影响对话本身。"""
+        try:
+            with db_session() as session:
+                self.repo.create_character_agent_trace(
+                    session,
+                    profile_id=profile_id,
+                    room_id=room_id,
+                    character_id=character_id,
+                    provider=settings.llm_provider,
+                    model=str(trace.get("model") or settings.deepseek_model),
+                    source=str(trace.get("source") or "model"),
+                    request=request,
+                    raw_output=trace.get("raw_output") or {},
+                    sheet=result.get("sheet") or {},
+                    fallback_fields=list(trace.get("fallback_fields") or []),
+                    server_skills=list(trace.get("server_skills") or []),
+                    ready=bool(result.get("ready")),
+                )
+        except Exception:
+            return
+
+    def list_traces(self, profile_id: int, limit: int = 20) -> list[dict[str, Any]]:
+        with db_session() as session:
+            return self.repo.list_character_agent_traces(session, profile_id, limit)
 
     def _maybe_generate_avatar(
         self,
@@ -1131,5 +1237,11 @@ class CharacterAgentService:
                 ),
             },
             "max_tokens": settings.llm_character_max_tokens,
+        }
+        result["_trace"] = {
+            "source": "model",
+            "model": settings.deepseek_model,
+            "raw_output": parsed,
+            "fallback_fields": [],
         }
         return result
