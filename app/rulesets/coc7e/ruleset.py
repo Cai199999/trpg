@@ -820,6 +820,18 @@ class CoC7eRuleSet:
                 brief="道具 Agent 创建道具并写入个人/公共背包。",
             ),
             ToolSpec(
+                name="use_item",
+                description="使用背包中的道具：校验归属/可见性/次数，应用效果并扣次数。",
+                parameters={
+                    "type": "object",
+                    "properties": {"item_id": {"type": "integer"}},
+                    "required": ["item_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="use_item",
+                brief="使用个人或公共道具；扣次数并应用效果。",
+            ),
+            ToolSpec(
                 name="move_token",
                 description="在地图区域之间移动 token，并揭示目标区域。",
                 parameters={

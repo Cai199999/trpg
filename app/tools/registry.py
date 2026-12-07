@@ -447,6 +447,94 @@ class ToolRegistry:
         }
         return {"item": item_dict, "a2a": a2a}
 
+    def _handle_use_item(self, ctx: GameContext, args: dict) -> dict:
+        """双击使用道具：校验归属/次数 → 应用效果 → 扣次数 → 写事件。"""
+        item_id = int(args.get("item_id") or 0)
+        item = self.repo.get_item(ctx.session, ctx.room.id, item_id)
+        if item is None or item.status != "active":
+            raise ValueError("道具不存在或已失效")
+
+        profile_id = ctx.member.profile_id
+        if item.container == "personal":
+            if profile_id is None or item.owner_profile_id != profile_id:
+                raise ValueError("这不是你的道具")
+        elif item.container != "public":
+            raise ValueError(f"未知道具容器：{item.container}")
+
+        if item.uses_remaining is not None and int(item.uses_remaining) <= 0:
+            raise ValueError("道具已用完")
+
+        effects = list(item.effects_json or [])
+        effect_result: dict | None = None
+        if effects:
+            proposal = proposal_from_payload(
+                {
+                    "source_type": "item_use",
+                    "source_id": f"item:{item.id}",
+                    "changes": effects,
+                },
+                proposal_id=new_proposal_id(),
+                turn_id=ctx.turn_id,
+            )
+            effect_result = self.effects.propose_and_apply(
+                ctx.session,
+                ctx.room,
+                ctx.room_character,
+                proposal,
+                ctx.ruleset,
+            )
+            if effect_result.get("rejected"):
+                first = effect_result["rejected"][0]
+                raise ValueError(first.get("reason", "道具效果被拒绝"))
+
+        uses_before = item.uses_remaining
+        uses_after = None if uses_before is None else max(0, int(uses_before) - 1)
+        status = "consumed" if uses_after == 0 else item.status
+        item = self.repo.update_item(
+            ctx.session,
+            item,
+            uses_remaining=uses_after,
+            status=status,
+        )
+        item_dict = self.repo.item_to_dict(item)
+        visibility = (
+            "table" if item.container == "public" else f"player:{item.owner_profile_id}"
+        )
+        payload = {
+            "item_id": item.id,
+            "item_name": item.name,
+            "container": item.container,
+            "used_by_profile_id": profile_id,
+            "uses_before": uses_before,
+            "uses_after": uses_after,
+            "effects": effects,
+            "effect_applied": (effect_result or {}).get("applied") or [],
+        }
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "item.used",
+            "table",
+            visibility,
+            "player" if profile_id else "system",
+            None,
+            payload,
+            canon=True,
+        )
+        if uses_after == 0:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "item.consumed",
+                "table",
+                visibility,
+                "player" if profile_id else "system",
+                None,
+                {"item_id": item.id, "item_name": item.name},
+                canon=True,
+            )
+        return {"item": item_dict, "effect": effect_result}
+
     def _append_item_a2a(
         self, ctx: GameContext, event_type: str, payload: dict
     ) -> None:

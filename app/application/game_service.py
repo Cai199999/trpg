@@ -1750,6 +1750,38 @@ class GameService:
             )
             return [self.repo.item_to_dict(item) for item in items]
 
+    def use_item(
+        self, session_id: int, profile_id: int, item_id: int
+    ) -> dict[str, Any]:
+        """玩家使用道具：校验归属/次数，应用效果并扣次数。"""
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if room.status != "playing":
+                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
+            member = self.repo.get_member_by_profile(session, room.id, profile_id)
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            if member.role == "gm":
+                raise GameError("GM_CANNOT_ACT", "GM 不能使用玩家道具", 403)
+            room_character = self._member_character(session, room, member)
+            ruleset, pack = self._resolve_room_ruleset(session, room)
+            ctx = self._tool_context(
+                session,
+                room,
+                member,
+                ruleset,
+                pack,
+                room_character=room_character,
+            )
+            result = self.tools.execute(ctx, "use_item", {"item_id": item_id})
+            if not result.get("ok"):
+                raise GameError(
+                    "ITEM_USE_FAILED",
+                    str(result.get("error") or "道具使用失败"),
+                    422,
+                )
+            return result["result"]
+
     def record_a2a_feedback(
         self, session_id: int, profile_id: int, payload: dict[str, Any]
     ) -> dict[str, Any]:

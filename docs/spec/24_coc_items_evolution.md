@@ -220,6 +220,9 @@
 - 使用次数是**背包层**属性，不受冒险次数限制；转移、丢弃、进入新冒险
   都不改变次数，只有双击使用才改变。
 
+> 当前实现：`use_item` 已落地（校验归属/次数、应用效果、次数 -1、
+> `item.used`/`item.consumed`）；拖出丢弃与退出回滚待做。
+
 #### 生命周期与永久性
 
 | 作用域 | 含义 | 结束条件 | 回滚 |
@@ -463,11 +466,13 @@ item_agent.create(
 | `ItemInstance` 表 | `app/infrastructure/db/models.py`、迁移 `0016_item_instances` |
 | 仓储 | `GameRepository.create_item/list_items/get_item/update_item` |
 | 创建工具 | CoC `item_agent_create`：session → 个人，key → 公共 |
+| 使用工具 | CoC `use_item`：校验归属/次数 → EffectService → 扣次数 |
+| 使用接口 | `POST /rooms/{id}/items/{item_id}/use` |
 | 玩家视角 | `GET /rooms/{id}/items?profile_id=`：自己的个人道具 + 公共道具 |
-| A2A 事件 | `a2a.requested/responded/feedback` + `item.created` |
-| 测试 | `tests/test_item_instances.py` |
+| 事件 | `a2a.requested/responded/feedback`、`item.created/used/consumed`、`effect.*` |
+| 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py` |
 
-未做：`use_item`、效果应用、消耗/丢弃、退出回滚、前端背包 UI。
+未做：丢弃、退出回滚、节点伴生发放、前端背包 UI。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 

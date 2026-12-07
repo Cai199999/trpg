@@ -62,6 +62,7 @@
       "coc_first_aid",
       "propose_effect",
       "item_agent_create",
+      "use_item",
       "move_token",
       "resolve_node"
     ]

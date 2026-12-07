@@ -384,6 +384,16 @@ def get_items(
     return {"items": service.list_items(room_id, profile_id)}
 
 
+@router.post("/rooms/{room_id}/items/{item_id}/use")
+def use_item(
+    room_id: int,
+    item_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """使用个人或公共道具；扣次数并应用效果。"""
+    return service.use_item(room_id, profile_id, item_id)
+
+
 @router.get("/rooms/{room_id}/a2a-metrics")
 def get_a2a_metrics(
     room_id: int,

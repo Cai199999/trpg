@@ -266,6 +266,7 @@ class GameRepository:
         session.execute(delete(TurnSnapshot).where(TurnSnapshot.room_id.in_(room_ids)))
         session.execute(delete(AgentJob).where(AgentJob.room_id.in_(room_ids)))
         session.execute(delete(SecretThread).where(SecretThread.room_id.in_(room_ids)))
+        session.execute(delete(ItemInstance).where(ItemInstance.room_id.in_(room_ids)))
         session.execute(
             delete(RoomCharacter).where(RoomCharacter.room_id.in_(room_ids))
         )
