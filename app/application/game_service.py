@@ -41,6 +41,7 @@ from app.application.story_service import StoryService
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
+from app.domain.immersion_guard import is_meta_probe, soft_refusal_text
 from app.domain.room_state import assert_transition
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.states import aggregate_states
@@ -496,6 +497,22 @@ class GameService:
                     "turn_id": turn_id,
                 },
             )
+            if is_meta_probe(text):
+                return self._soft_refuse(
+                    session,
+                    room,
+                    member,
+                    profile,
+                    text,
+                    turn_id,
+                    normalized_input,
+                    selected_option,
+                    selected_index,
+                    client_elapsed_ms,
+                    edit_count,
+                    started_perf,
+                    previous_node_id,
+                )
             if repeated_narration:
                 # 同一节点用相同/相似理由重复尝试：不再掷骰，复述上一次表达。
                 self.repo.append_event(
@@ -2479,6 +2496,114 @@ class GameService:
                 int(state.get("turns_since_progress", 0)) + 1
             )
         self.repo.update_state(session, room, state)
+
+    def _soft_refuse(
+        self,
+        session: Session,
+        room: Room,
+        member,
+        profile,
+        text: str,
+        turn_id: str,
+        normalized_input: str,
+        selected_option: str | None,
+        selected_index: int | None,
+        client_elapsed_ms: int | None,
+        edit_count: int,
+        started_perf: float,
+        previous_node_id: str | None,
+    ) -> SessionView:
+        """追问内核/破坏沉浸：不调用模型，用世界内软拒绝把注意力拉回场景。"""
+        state = dict(room.state_json or {})
+        scene = self.repo.get_scene(session, room.id)
+        npc = pick_guidance_npc(room.run_sheet_json, state)
+        refusal = soft_refusal_text(
+            scene_name=scene.name if scene else "",
+            npc_name=str((npc or {}).get("name") or ""),
+        )
+        state["clock_min"] = int(state.get("clock_min", 0)) + 1
+        self.repo.update_state(session, room, state)
+        self._track_progress(session, room, previous_node_id)
+        self.repo.append_event(
+            session,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {
+                "text": refusal,
+                "flagged": ["meta_probe"],
+                "proposed": True,
+                "turn_id": turn_id,
+                "progress": {
+                    "status": "flavor",
+                    "label": "沉浸保护",
+                    "node_advanced": False,
+                    "clues_gained": [],
+                    "npc_trust_delta": 0,
+                    "check_state": None,
+                    "fallback": False,
+                },
+            },
+            canon=False,
+        )
+        self.repo.append_event(
+            session,
+            room,
+            "narration.soft_refused",
+            "system",
+            "dm",
+            "system",
+            None,
+            {"reason": "meta_probe", "turn_id": turn_id},
+            canon=False,
+        )
+        self.analytics.record_interaction(
+            session,
+            room,
+            profile_id=member.profile_id,
+            input_type=normalized_input,
+            action_text=text,
+            selected_option=selected_option,
+            selected_index=selected_index,
+            node_id=previous_node_id,
+            decision_ms=client_elapsed_ms,
+            client_decision_ms=client_elapsed_ms,
+            edit_count=edit_count,
+            response_ms=(time.perf_counter() - started_perf) * 1000,
+            node_resolved=False,
+            turn_id=turn_id,
+        )
+        guide_fields = self._guide_fields(state, previous_node_id)
+        self.debug_snapshots.record(
+            session,
+            room,
+            turn_id=turn_id,
+            player_input=text,
+            entry_kind="soft_refusal",
+            intent_label="meta_probe",
+            intent_confidence=1.0,
+            intent_signals=["meta_probe"],
+            current_node=previous_node_id,
+            routing_decision={"next": None, "source": "soft_refusal"},
+            routing_reason="meta_probe",
+            guide_strategy=guide_fields["strategy"],
+            guide_attempt_count=guide_fields["attempt_count"],
+            final_narrative=refusal,
+            ending_reachability=graph_snapshot(
+                room.run_sheet_json, previous_node_id, state
+            ),
+            extra={
+                "reason": "meta_probe",
+                "soft_refusal": True,
+                "guide": guide_fields["extra"],
+            },
+        )
+        return self._build_view(
+            session, room, profile_id=profile.id if profile else None
+        )
 
     def _maybe_offer_hint(
         self,
