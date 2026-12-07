@@ -673,6 +673,7 @@ class StoryGeneratorService:
             {
                 "id": "ending_failure",
                 "condition": "outcome:failure",
+                "guaranteed": True,
                 "summary": f"你没能解决{element_label}，代价留了下来。",
                 "epilogue": "你带着未完成的线索离开了这里。",
             },

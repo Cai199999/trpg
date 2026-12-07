@@ -1,7 +1,7 @@
 # 故事生成与 AIGM 引导（设计草案）
 
 > 版本：v0.2（2026-12-07）  
-> 状态：设计固化，未实现；**先定引导契约与测评口径，再扩内容**  
+> 状态：**P0.3 引导契约已实现**（保底结局、引导原则、阈值）；其余待实现  
 > 定位：故事生成、引导策略、节奏控制与提示工程的统一演进方向。  
 > 相关：`12_nodes_difficulty_reconnect.md`、`16_context_memory_retrieval.md`、
 > `21_state_effects_ledger.md`
@@ -347,6 +347,18 @@ Narrativespace 的技能设计给出可操作参考：按 `scene_pressure`
 - **引导耗尽条件**：无 eligible link、前置条件全不满足、持续偏离、
   玩家明确拒绝；固定次数初始启发式为 10，后续飞轮调整，
   不写进规则包 schema；由规则引擎判定，不由模型“耐心”决定。
+
+### 11.9 P0.3 实现（2026-12-07）
+
+| 能力 | 位置 |
+| --- | --- |
+| 保底结局优先 | `select_ending`：有条件 → guaranteed → default → 最后 |
+| 示例保底 | CoC `ending_forgotten`、生成式 `ending_failure` 标记 `guaranteed` |
+| 结局结算 | 进入结局时 `ItemSettlementService` 回滚道具效果并清理 |
+| 保底事件 | `ending.guaranteed_entered` |
+| 引导原则 | CoC 守秘人契约增加“世界优先 / 不替玩家决策 / 失败改变世界 / 开放式收尾” |
+| 阈值 | 重规划 `GUIDE_REPLAN_THRESHOLD=10`；提示耗尽 `GUIDE_HINT_EXHAUSTED_THRESHOLD=3` |
+| 测试 | `tests/test_guaranteed_ending.py` |
 
 ## 12. 一句话总结
 

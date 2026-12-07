@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.application.check_service import CheckService
 from app.application.effect_service import EffectService, new_proposal_id
 from app.application.item_agent_service import ItemAgentService
+from app.application.item_settlement_service import ItemSettlementService
 from app.application.secret_thread_service import SecretThreadService
 from app.config import settings
 from app.domain.coc_skills import SOCIAL_APPROACH_SKILLS, best_social_approach
@@ -1171,6 +1172,27 @@ class ToolRegistry:
                 state["ending_outcome"] = outcome
                 ctx.room.status = "ended"
                 ctx.room.ended_at = utcnow()
+                if ending.get("guaranteed"):
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "ending.guaranteed_entered",
+                        "system",
+                        "dm",
+                        "system",
+                        None,
+                        {
+                            "ending_id": ending.get("id"),
+                            "summary": ending.get("summary", ""),
+                            "outcome": outcome,
+                            "node_id": node_id,
+                            "turn_id": ctx.turn_id,
+                        },
+                        canon=True,
+                    )
+                ItemSettlementService(self.repo).settle(
+                    ctx.session, ctx.room, ctx.ruleset
+                )
 
         # 主线推进到暗线 deadline / 终局：未决定线程采用建议默认选择。
         # 进入 recovery 节点视为“已到达目的地节点所在位置”，避免因节点追加

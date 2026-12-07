@@ -158,8 +158,8 @@ def _block_kn01(room_id: int) -> None:
         room = session.get(Room, room_id)
         state = dict(room.state_json or {})
         state["current_node_id"] = "kn_01"
-        state["guide_attempts"] = {"kn_01": 3}
-        state["turns_since_progress"] = 3
+        state["guide_attempts"] = {"kn_01": 10}
+        state["turns_since_progress"] = 10
         repo.update_state(session, room, state)
         # 必须深拷贝：就地改嵌套节点会让 SQLAlchemy 认为新旧值相同。
         sheet = copy.deepcopy(room.run_sheet_json or {})

@@ -74,7 +74,9 @@ class Settings(BaseSettings):
     hint_idle_seconds: int = 180
     hint_turns: int = 3
     # 同一节点连续提示达到该次数后发出 guide.exhausted 诊断信号。
-    guide_replan_threshold: int = 3
+    guide_replan_threshold: int = 10
+    # 提示升级到“耗尽”的展示阈值；重规划仍看 guide_replan_threshold。
+    guide_hint_exhausted_threshold: int = 3
     # 恢复路径节点化：开启后把恢复边物化成 recovery 节点；关闭则回退放宽既有边。
     recovery_enabled: bool = True
     # 单个房间最多物化的 recovery 节点数；达到上限后回退放宽既有边。

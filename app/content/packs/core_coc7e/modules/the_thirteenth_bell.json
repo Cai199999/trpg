@@ -439,6 +439,7 @@
     {
       "id": "ending_forgotten",
       "condition": "outcome:failure",
+      "guaranteed": true,
       "summary": "钟声响起，你听见自己的名字。",
       "epilogue": "第二天，没有人记得你来过盐沼镇。"
     },

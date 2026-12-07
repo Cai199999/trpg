@@ -1346,7 +1346,7 @@ class GameService:
                 snapshots,
                 room_id=room.id,
                 ruleset_mode=config.mode,
-                guide_threshold=settings.guide_replan_threshold,
+                guide_threshold=settings.guide_hint_exhausted_threshold,
             )
 
     def agent_config(self, session_id: int, profile_id: int | None) -> dict:
@@ -2485,7 +2485,7 @@ class GameService:
             return None
 
         attempt_next = attempt + 1
-        exhausted = attempt_next >= settings.guide_replan_threshold
+        exhausted = attempt_next >= settings.guide_hint_exhausted_threshold
         attempts[node_id] = attempt_next
         state["guide_attempts"] = attempts
 

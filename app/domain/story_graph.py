@@ -236,7 +236,11 @@ def select_ending(
         scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return scored[0][2]
 
-    # 没有条件命中时：默认结局 → 无条件结局 → 最后一个结局。
+    # 没有条件命中时：保底结局 → 默认结局 → 无条件结局 → 最后一个结局。
+    # guaranteed 即 irreversible，是“无可挽回”的兜底终点。
+    for ending in endings:
+        if ending.get("guaranteed"):
+            return ending
     for ending in endings:
         if ending.get("default"):
             return ending
