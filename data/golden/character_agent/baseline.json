@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-12-07T17:17:33",
+  "cases": [
+    "archaeologist",
+    "doctor",
+    "photographer",
+    "diver",
+    "ordinary"
+  ],
+  "summary": {
+    "total": 5,
+    "model_rate": 1.0,
+    "signature_2_3_rate": 1.0,
+    "name_valid_rate": 1.0,
+    "occupation_match_rate": 1.0,
+    "avg_latency_ms": 3336.6,
+    "total_tokens": 5371,
+    "estimated_cost_usd": 0.003106,
+    "failures": 0
+  }
+}

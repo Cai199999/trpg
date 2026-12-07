@@ -454,6 +454,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/diagnosis_service.py",
             "app/application/eval_service.py",
             "app/application/flywheel_service.py",
+            "app/application/character_agent_eval.py",
             "app/application/style_metrics.py",
         ],
         "resources": [],

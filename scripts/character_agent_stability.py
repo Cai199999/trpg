@@ -20,6 +20,10 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.application.character_agent_eval import compare_stability  # noqa: E402
+
 DEFAULT_CASES = ROOT / "data" / "golden" / "character_agent" / "cases.json"
 
 
@@ -29,6 +33,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cases", default=str(DEFAULT_CASES))
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--profile", type=int, default=0)
+    parser.add_argument("--case", action="append", default=[])
+    parser.add_argument("--baseline")
+    parser.add_argument("--write-baseline")
     parser.add_argument("--out", default=str(ROOT / "data" / "eval"))
     return parser.parse_args()
 
@@ -48,6 +55,9 @@ def _check_name(name: str) -> bool:
 def main() -> int:
     args = parse_args()
     cases = load_cases(args.cases)
+    if args.case:
+        selected = set(args.case)
+        cases = [case for case in cases if case["id"] in selected]
     with httpx.Client(base_url=args.base_url, timeout=120.0) as client:
         me = client.get("/api/v1/me").json()
         profile_id = args.profile or int(me["active_profile"]["id"])
@@ -173,6 +183,7 @@ def main() -> int:
         "avg_latency_ms": round(sum(row["latency_ms"] for row in rows) / total, 1),
         "total_tokens": sum(row["total_tokens"] for row in rows),
         "estimated_cost_usd": round(sum(row["cost_usd"] for row in rows), 6),
+        "failures": len(failures),
     }
     hard_fail = bool(failures)
     if summary["model_rate"] < 0.7:
@@ -187,6 +198,31 @@ def main() -> int:
         "failures": failures,
         "rows": rows,
     }
+    if args.write_baseline:
+        baseline_path = Path(args.write_baseline)
+        baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        baseline_path.write_text(
+            json.dumps(
+                {
+                    "generated_at": report["generated_at"],
+                    "cases": [case["id"] for case in cases],
+                    "summary": summary,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        print(f"[stability] baseline={baseline_path}")
+
+    if args.baseline:
+        baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+        comparison = compare_stability(summary, baseline)
+        report["comparison"] = comparison
+        report["baseline"] = args.baseline
+        if comparison["regression"]:
+            hard_fail = True
+
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"character_agent_stability_{datetime.now():%Y%m%d_%H%M%S}.json"

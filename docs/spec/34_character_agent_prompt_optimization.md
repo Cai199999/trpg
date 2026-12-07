@@ -42,6 +42,25 @@
 
 失败数：0。
 
+## 基线回归
+
+```bash
+# 固化基线
+.venv/bin/python scripts/character_agent_stability.py --repeats 1 \
+  --write-baseline data/golden/character_agent/baseline.json
+
+# 回归比较
+.venv/bin/python scripts/character_agent_stability.py --repeats 1 \
+  --baseline data/golden/character_agent/baseline.json
+```
+
+阈值：
+
+- model_rate / signature_2_3_rate / name_valid_rate / occupation_match_rate
+  下降不超过 0.05；
+- 平均延迟、成本上升不超过 25%；
+- 失败数不得增加。
+
 ## 说明
 
 - 输入 token 降幅来自 requirements 去目录化与首轮指令收紧；
