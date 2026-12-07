@@ -149,6 +149,7 @@ class DebugSnapshotService:
         choice_illusion: bool = False,
         required_fact_recall: float = 1.0,
         missing_required_facts: list[str] | None = None,
+        narration_validation: dict[str, Any] | None = None,
         final_narrative: str = "",
         key_node_advanced: bool = False,
         secondary_node_logged: bool = False,
@@ -199,6 +200,8 @@ class DebugSnapshotService:
             "choice_illusion": bool(choice_illusion),
             "required_fact_recall": round(float(required_fact_recall or 0.0), 3),
             "missing_required_facts": list(missing_required_facts or [])[:8],
+            # 生成后硬检查：抽取到的断言、矛盾、是否拦截、可选语义审核结果。
+            "narration_validation": narration_validation or {},
             "final_narrative": _clip(final_narrative, 8000),
             "final_narrative_chars": len(final_narrative or ""),
             "key_node_advanced": bool(key_node_advanced),

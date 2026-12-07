@@ -22,13 +22,9 @@ def upgrade() -> None:
     op.create_table(
         "turn_snapshot",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column(
-            "room_id", sa.BigInteger(), sa.ForeignKey("room.id"), nullable=False
-        ),
+        sa.Column("room_id", sa.BigInteger(), sa.ForeignKey("room.id"), nullable=False),
         sa.Column("turn_id", sa.String(length=32), nullable=False, server_default=""),
-        sa.Column(
-            "mode", sa.String(length=16), nullable=False, server_default="ai_gm"
-        ),
+        sa.Column("mode", sa.String(length=16), nullable=False, server_default="ai_gm"),
         sa.Column(
             "ruleset_mode",
             sa.String(length=16),
@@ -46,9 +42,7 @@ def upgrade() -> None:
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.create_index("ix_turn_snapshot_room_id", "turn_snapshot", ["room_id"])
-    op.create_index(
-        "ix_turn_snapshot_created_at", "turn_snapshot", ["created_at"]
-    )
+    op.create_index("ix_turn_snapshot_created_at", "turn_snapshot", ["created_at"])
     op.create_index(
         "ix_turn_snapshot_room_created",
         "turn_snapshot",

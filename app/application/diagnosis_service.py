@@ -97,6 +97,8 @@ def diagnose_snapshots(
     rag_fallback_turns = 0
     required_fact_recalls: list[float] = []
     required_fact_missing = 0
+    validation_blocked: list[str] = []
+    validation_codes: Counter[str] = Counter()
     llm_calls = 0
     prompt_tokens = 0
     completion_tokens = 0
@@ -206,6 +208,19 @@ def diagnose_snapshots(
         if isinstance(missing_facts, list):
             required_fact_missing += len(missing_facts)
 
+        validation = payload.get("narration_validation") or {}
+        if validation.get("blocked"):
+            validation_blocked.append(turn_id)
+        for issue in validation.get("issues") or []:
+            if isinstance(issue, dict):
+                validation_codes[str(issue.get("code") or "narration.validation")] += 1
+        semantic = validation.get("semantic") or {}
+        for issue in semantic.get("issues") or []:
+            if isinstance(issue, dict):
+                validation_codes[
+                    str(issue.get("code") or "semantic.contradiction")
+                ] += 1
+
         guide = extra.get("guide") or {}
         attempt = int(
             payload.get("guide_attempt_count") or guide.get("attempt_count") or 0
@@ -260,6 +275,16 @@ def diagnose_snapshots(
                 "warning",
                 f"{len(flagged)} 个回合的叙事被护栏标记（可能泄露或越界）。",
                 turn_ids=flagged,
+            )
+        )
+    if validation_blocked:
+        findings.append(
+            _finding(
+                "narration.validation_blocked",
+                "warning",
+                f"{len(validation_blocked)} 个回合的叙事与已确立状态矛盾，已被安全文本拦截。",
+                turn_ids=validation_blocked,
+                evidence={"codes": dict(validation_codes)},
             )
         )
 
@@ -548,6 +573,8 @@ def diagnose_snapshots(
             "rag_hit_turns": rag_hit_turns,
             "required_fact_recall_avg": required_fact_recall_avg,
             "required_fact_missing": required_fact_missing,
+            "narration_validation_blocked": len(validation_blocked),
+            "narration_validation_codes": dict(validation_codes),
             "rag_covered_turns": rag_covered_turns,
             "rag_fallback_turns": rag_fallback_turns,
             "ending_reachability": {

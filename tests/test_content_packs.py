@@ -187,9 +187,7 @@ def test_real_custom_lighthouse_pack_loads() -> None:
 def test_coc_module_declares_key_items_schema() -> None:
     pack = ContentPackLoader().get("core_coc7e")
     module = pack.module("the_thirteenth_bell")
-    node = next(
-        item for item in module.data["key_nodes"] if item["id"] == "kn_04"
-    )
+    node = next(item for item in module.data["key_nodes"] if item["id"] == "kn_04")
     assert node["key_items"][0]["name"] == "钟腹刻名拓片"
     schema = pack.run_sheet_schema
     key_items = schema["properties"]["key_nodes"]["items"]["properties"]["key_items"]

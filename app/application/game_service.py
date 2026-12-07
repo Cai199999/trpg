@@ -31,6 +31,8 @@ from app.application.item_settlement_service import ItemSettlementService
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
+from app.application.narration_validator import NarrationValidator
+from app.application.semantic_review_service import SemanticReviewService
 from app.domain.narration_pacing import cap_narration
 from app.application.prompt_metrics import context_sections
 from app.application.replan_service import (
@@ -165,6 +167,8 @@ class GameService:
         content_loader: ContentPackLoader | None = None,
         analytics: AnalyticsService | None = None,
         debug_snapshots: DebugSnapshotService | None = None,
+        narration_validator: NarrationValidator | None = None,
+        semantic_reviewer: SemanticReviewService | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         self.analytics = analytics or AnalyticsService()
@@ -184,6 +188,8 @@ class GameService:
         self.story_generator = StoryGeneratorService()
         self.story_service = StoryService()
         self.narration_guard = NarrationGuard()
+        self.narration_validator = narration_validator or NarrationValidator()
+        self.semantic_reviewer = semantic_reviewer or SemanticReviewService()
         self.item_settlement = ItemSettlementService(self.repo)
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
@@ -749,6 +755,7 @@ class GameService:
             "distinct_targets": 0,
             "illusion": False,
         }
+        validation_payload: dict[str, Any] = {}
 
         # 4) 短事务：组装叙事上下文。
         with db_session() as session:
@@ -930,6 +937,44 @@ class GameService:
                             "low": settings.narration_low_max_chars,
                         },
                     )
+                validation = self.narration_validator.inspect(
+                    narration_text,
+                    sheet=active_sheet(actor_character),
+                    state=state,
+                    run_sheet=room.run_sheet_json,
+                    clock_min=int(state.get("clock_min", 0)),
+                )
+                facts = [
+                    str(item.get("text") or "")
+                    for item in (narrate_context.get("required_facts") or [])
+                    if isinstance(item, dict)
+                ]
+                semantic = self.semantic_reviewer.review(
+                    narration_text, facts=facts, state=state
+                )
+                semantic_issues = (
+                    list(semantic.get("issues") or [])
+                    if semantic.get("status") == "ok"
+                    else []
+                )
+                hard = validation.hard or any(
+                    issue.get("severity") == "error" for issue in semantic_issues
+                )
+                if hard:
+                    narration_text = validation.fallback_text
+                    guard_issues.extend(
+                        issue.get("code", "narration.validation")
+                        for issue in validation.issues
+                    )
+                    guard_issues.extend(
+                        issue.get("code", "semantic.contradiction")
+                        for issue in semantic_issues
+                    )
+                validation_payload = {
+                    **validation.to_payload(),
+                    "semantic": semantic,
+                    "blocked": hard,
+                }
                 state["clock_min"] = int(state.get("clock_min", 0)) + 1
                 if (
                     trailing_hint
@@ -1109,6 +1154,7 @@ class GameService:
                         "required_facts_missing", []
                     )
                 ),
+                narration_validation=validation_payload,
                 final_narrative=narration_text,
                 key_node_advanced=node_resolved,
                 secondary_node_logged=secondary_node_logged,
@@ -1139,7 +1185,11 @@ class GameService:
                     "dm",
                     "system",
                     None,
-                    {"phase": "action", "issues": guard_issues},
+                    {
+                        "phase": "action",
+                        "issues": guard_issues,
+                        "validation": validation_payload,
+                    },
                 )
             if plan_error or narrate_error:
                 self.repo.append_event(

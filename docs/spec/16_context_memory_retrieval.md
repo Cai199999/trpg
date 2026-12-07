@@ -235,8 +235,13 @@ RAG 的职责是检索**关键节点卡、已发生事实、玩家次要节点�
 - **节点一致性断言**：生成叙事前由规则层确认“当前关键节点的前置事实集合”
   完整；RAG 没召回某个必需事实时主动注入，而不是指望模型碰巧想起来。
 
-本项目现状：只有 `NarrationGuard` 做秘密与节点 ID 的字符串替换；
-没有断言抽取、事实校验、时间一致性检查。
+本项目现状（2026-12-07）：
+
+- `NarrationGuard` 负责秘密与节点 ID 的字符串替换；
+- `NarrationValidator` 负责生成后的确定性硬检查：明确数值断言、死亡/永久疯狂、
+  物品清空、时间跳跃；
+- 可选 `SemanticReviewService` 作为第二层语义审核，默认关闭；
+- 硬矛盾会被安全文本拦截，并写入 `narration.flagged` / `TurnSnapshot` / 诊断。
 
 ### 10.5 世界线与废弃分支
 
@@ -309,4 +314,27 @@ RAG 的职责是检索**关键节点卡、已发生事实、玩家次要节点�
 | 诊断 | `rag.required_fact_miss`：3 次以上样本且均值低于 0.8 报警 |
 | 测试 | `tests/test_required_facts.py` |
 
-尚未做：生成后断言抽取、时间一致性、状态矛盾检测；语义一致性审核仍为可选。
+## 12. P0.2 实现：生成后硬检查（2026-12-07）
+
+四项一起落地，把“叙事是否违背已确立事实”变成可拦截检查：
+
+| 检查 | 位置 | 规则 |
+| --- | --- | --- |
+| 断言抽取 | `NarrationValidator.inspect` | 抽取数值、死亡、永久疯狂、物品清空、时间跳跃断言 |
+| 数值矛盾 | 同上 | 明确写出的 HP/MP/SAN/幸运/生命值必须等于当前 `derived`；增减量措辞跳过 |
+| 状态矛盾 | 同上 | HP>0 却声称死亡、SAN>0 却声称永久疯狂、背包非空却声称清空 |
+| 时间一致性 | 同上 | “过了 N 分钟/小时/天”超过剧本时钟，或早于 300 分钟声称天亮/第二天 |
+| 语义一致性 | `SemanticReviewService` | 可选第二模型；默认关闭，显式配置 model + API key 才调用 |
+
+边界与口径：
+
+- 只匹配明确数字或明确终局措辞，不做开放式语义判断，优先控制误报；
+- “损失 5 点理智”“恢复 3 点 HP”等增减量不是绝对值断言；
+- 硬矛盾用 `ValidationResult.fallback_text` 替换整段叙事，不重试生成；
+- 语义审核失败只记录 `status=error`，不阻塞主流程；
+- 拦截结果进入 `narrative.completed.flagged`、`narration.flagged.validation`、
+  `TurnSnapshot.narration_validation`；
+- 诊断输出 `narration_validation_blocked` 与 `narration_validation_codes`；
+- 测试见 `tests/test_narration_validation.py`。
+
+尚未做：生成前禁用词检查、按世界线撤销、时间栏显式输出与解析。

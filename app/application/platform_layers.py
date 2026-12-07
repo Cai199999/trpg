@@ -242,6 +242,8 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/keeper_policy.py",
             "app/application/memory_service.py",
             "app/application/narration_guard.py",
+            "app/application/narration_validator.py",
+            "app/application/semantic_review_service.py",
             "app/application/prompt_metrics.py",
             "app/domain/token_budget.py",
             "app/application/mode_agent.py",

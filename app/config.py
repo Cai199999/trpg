@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     llm_secret_max_tokens: int = 512
     llm_secret_history_messages: int = 6
     llm_secret_history_chars: int = 160
+    # 可选语义一致性审核：独立 check model；未显式配置则关闭。
+    semantic_review_enabled: bool = False
+    semantic_review_model: str = ""
+    semantic_review_max_tokens: int = 512
+    semantic_review_timeout_seconds: float = 20.0
     # 叙事节奏：按 scene_pressure 控制长度；硬截断只在句子边界发生。
     narration_pressure_cap_enabled: bool = True
     narration_high_max_chars: int = 260
