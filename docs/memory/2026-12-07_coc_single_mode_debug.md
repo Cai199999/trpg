@@ -28,12 +28,19 @@
 | 测试 | `tests/test_mode_isolation.py`、`tests/test_item_visibility.py` |
 | 单模式冒烟脚本 | `scripts/coc_smoke.py` |
 | 双人回归脚本 | `scripts/coc_two_player.py` |
+| 真实端口 E2E | `scripts/coc_live_e2e.py` |
+| 浏览器冒烟 | `scripts/coc_browser_smoke.py` |
+| 调试端口 | `127.0.0.1:8901`（已登记） |
 
 ## 冒烟命令
 
 ```bash
 .venv/bin/python scripts/coc_smoke.py
 .venv/bin/python scripts/coc_two_player.py
+
+# 真实端口（先启动 8901）
+.venv/bin/python scripts/coc_live_e2e.py
+.venv/bin/python scripts/coc_browser_smoke.py
 ```
 
 脚本验证：
@@ -49,7 +56,10 @@
 - 重连返回同一房间；
 - 玩家二不能读取房主档案仓库；
 - 冒险次数累计；
-- 其他档案仓库返回 404。
+- 其他档案仓库返回 404；
+- 真实端口 8901：HTTP + WebSocket 双人回归通过；
+- 真实浏览器：登录门 → 单一 CoC 模式卡 → CoC 大厅 → 建房弹窗；
+- 单模式部署隐藏“切换模式”按钮。
 
 ## 结果
 

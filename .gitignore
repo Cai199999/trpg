@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 *.db
 .pytest_cache/
+.coc_debug.pid
 .archify/
 data/*.db
 data/*.log

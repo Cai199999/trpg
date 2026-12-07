@@ -383,6 +383,10 @@ async function loadProfiles() {
   state.activeProfile = body.active_profile || null;
   state.user = body.user || null;
   el.playerName.textContent = body.user?.display_name || "测试玩家";
+  // 单模式部署没有其他模式可切，隐藏“切换模式”。
+  if (el.lobbySwitchMode) {
+    el.lobbySwitchMode.hidden = state.profiles.length <= 1;
+  }
   updateLobbyModeLabel();
   showModeOverlay();
 }
