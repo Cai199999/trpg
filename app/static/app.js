@@ -56,6 +56,9 @@ const state = {
   playClock: { elapsed: 0, at: 0, running: false, started: false, ended: false, targetMin: 0 },
   notebook: [],
   notebookKey: "",
+  backpack: [],
+  backpackBusy: false,
+  backpackTimer: null,
   toastTimer: null,
 };
 
@@ -277,6 +280,10 @@ const el = {
   diceShadow: document.getElementById("dice-shadow"),
   diceCaption: document.getElementById("dice-caption"),
   sideCharacterView: document.getElementById("side-character-view"),
+  sideBackpackView: document.getElementById("side-backpack-view"),
+  backpackPublic: document.getElementById("backpack-public"),
+  backpackPersonal: document.getElementById("backpack-personal"),
+  backpackStatus: document.getElementById("backpack-status"),
   sideNotebookView: document.getElementById("side-notebook-view"),
   notebookInput: document.getElementById("notebook-input"),
   notebookAdd: document.getElementById("notebook-add"),
@@ -756,6 +763,7 @@ async function enterRoom(roomId) {
     resetRoomUi();
     showGame();
     render();
+    loadBackpack();
     loadWaitingCharacters();
     connectWebSocket();
     startPolling();
@@ -786,6 +794,7 @@ async function joinRoom(roomId) {
     resetRoomUi();
     showGame();
     render();
+    loadBackpack();
     loadWaitingCharacters();
     connectWebSocket();
     startPolling();
@@ -802,6 +811,7 @@ async function startRoom() {
       { method: "POST" }
     );
     render();
+    loadBackpack();
     connectWebSocket();
   } catch (error) {
     showError(error.message);
@@ -1334,12 +1344,17 @@ function startPolling() {
 }
 
 async function refresh() {
-  if (!state.sessionId || state.session?.ended) return;
+  if (!state.sessionId) return;
+  if (state.session?.ended) {
+    renderBackpack([]);
+    return;
+  }
   try {
     state.session = await request(
       `/api/v1/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}`
     );
     render();
+    await loadBackpack();
   } catch (error) {
     showError(error.message);
   }
@@ -2211,6 +2226,190 @@ document.addEventListener("mouseup", () => {
     state.pendingSelection = text;
   }
 });
+
+function backpackEffectLabel(effect) {
+  if (!effect || typeof effect !== "object") return "";
+  const labels = {
+    hp: "HP",
+    "derived.hp": "HP",
+    mp: "MP",
+    "derived.mp": "MP",
+    san: "SAN",
+    "derived.san": "SAN",
+    sanity: "理智",
+    luck: "幸运",
+  };
+  const label = labels[effect.path] || effect.path || "属性";
+  const raw = effect.value_expr ?? effect.value;
+  if (raw === undefined || raw === null) return `${label} ${effect.op || ""}`.trim();
+  const amount =
+    typeof raw === "number"
+      ? raw >= 0
+        ? `+${raw}`
+        : `${raw}`
+      : String(raw).startsWith("-")
+        ? String(raw)
+        : `+${raw}`;
+  return `${label} ${amount}`;
+}
+
+function renderBackpackList(target, items, emptyText) {
+  if (!target) return;
+  target.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted backpack-empty";
+    empty.textContent = emptyText;
+    target.appendChild(empty);
+    return;
+  }
+  for (const item of items) {
+    const card = document.createElement("article");
+    card.className = `backpack-item ${item.container}`;
+    card.dataset.itemId = String(item.id);
+    card.title = "双击使用";
+
+    const head = document.createElement("div");
+    head.className = "backpack-item-head";
+    const name = document.createElement("strong");
+    name.textContent = item.name || "未命名道具";
+    const uses = document.createElement("span");
+    uses.className = "muted";
+    uses.textContent =
+      item.uses_remaining === null || item.uses_remaining === undefined
+        ? "无次数限制"
+        : `剩余 ${item.uses_remaining} 次`;
+    head.append(name, uses);
+
+    const desc = document.createElement("p");
+    desc.className = "backpack-desc";
+    desc.textContent = item.description || "";
+
+    const effects = (item.effects || [])
+      .map(backpackEffectLabel)
+      .filter(Boolean);
+    const effectLine = document.createElement("p");
+    effectLine.className = "backpack-effects muted";
+    effectLine.textContent = effects.length ? `效果：${effects.join("；")}` : "";
+
+    const actions = document.createElement("div");
+    actions.className = "backpack-actions";
+    const use = document.createElement("button");
+    use.type = "button";
+    use.className = "primary tiny";
+    use.dataset.action = "use";
+    use.dataset.itemId = String(item.id);
+    use.textContent = "使用";
+    actions.appendChild(use);
+    if (item.container === "personal") {
+      const discard = document.createElement("button");
+      discard.type = "button";
+      discard.className = "ghost tiny";
+      discard.dataset.action = "discard";
+      discard.dataset.itemId = String(item.id);
+      discard.textContent = "丢弃";
+      actions.appendChild(discard);
+    }
+
+    card.append(head, desc, effectLine, actions);
+    target.appendChild(card);
+  }
+}
+
+function renderBackpack(items) {
+  state.backpack = Array.isArray(items) ? items : [];
+  const publicItems = state.backpack.filter(
+    (item) => item.container === "public"
+  );
+  const personalItems = state.backpack.filter(
+    (item) => item.container === "personal"
+  );
+  renderBackpackList(el.backpackPublic, publicItems, "暂无公共道具");
+  renderBackpackList(el.backpackPersonal, personalItems, "背包是空的");
+}
+
+function setBackpackStatus(text) {
+  if (!el.backpackStatus) return;
+  el.backpackStatus.textContent = text || "";
+  if (state.backpackTimer) clearTimeout(state.backpackTimer);
+  if (text) {
+    state.backpackTimer = setTimeout(() => {
+      if (el.backpackStatus) el.backpackStatus.textContent = "";
+    }, 4000);
+  }
+}
+
+async function loadBackpack() {
+  if (!state.sessionId || !state.session || !state.activeProfile) return;
+  if (state.session.status === "lobby") {
+    renderBackpack([]);
+    return;
+  }
+  try {
+    const data = await request(
+      `/api/v1/rooms/${state.sessionId}/items?profile_id=${state.activeProfile.id}`
+    );
+    renderBackpack(data.items || []);
+  } catch (error) {
+    // 未开局或后端暂不可用时保持空背包，不打断主流程。
+    renderBackpack([]);
+  }
+}
+
+async function useBackpackItem(itemId) {
+  if (state.backpackBusy || !state.sessionId) return;
+  state.backpackBusy = true;
+  try {
+    const result = await request(
+      `/api/v1/rooms/${state.sessionId}/items/${itemId}/use?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
+    const applied = result?.effect?.applied?.[0];
+    setBackpackStatus(
+      applied?.display_after ? `使用成功：${applied.display_after}` : "使用成功"
+    );
+    await refresh();
+  } catch (error) {
+    showError(error.message);
+    await loadBackpack();
+  } finally {
+    state.backpackBusy = false;
+  }
+}
+
+async function discardBackpackItem(itemId) {
+  if (!state.sessionId) return;
+  if (!window.confirm("确定丢弃这个道具？丢弃后不可撤销。")) return;
+  try {
+    await request(
+      `/api/v1/rooms/${state.sessionId}/items/${itemId}/discard?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
+    setBackpackStatus("已丢弃");
+    await refresh();
+  } catch (error) {
+    showError(error.message);
+    await loadBackpack();
+  }
+}
+
+function bindBackpackEvents() {
+  const roots = [el.backpackPublic, el.backpackPersonal].filter(Boolean);
+  for (const root of roots) {
+    root.addEventListener("dblclick", (event) => {
+      if (event.target.closest("button")) return;
+      const card = event.target.closest("[data-item-id]");
+      if (card) useBackpackItem(Number(card.dataset.itemId));
+    });
+    root.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) return;
+      const itemId = Number(button.dataset.itemId);
+      if (button.dataset.action === "use") useBackpackItem(itemId);
+      if (button.dataset.action === "discard") discardBackpackItem(itemId);
+    });
+  }
+}
 
 function notebookStorageKey() {
   if (!state.sessionId || !state.activeProfile) return "";
@@ -4022,6 +4221,7 @@ el.cancelRoomBtn.addEventListener("click", () => roomControl("cancel"));
 el.pauseRoomBtn.addEventListener("click", () => roomControl("pause"));
 el.resumeRoomBtn.addEventListener("click", () => roomControl("resume"));
 el.endRoomBtn.addEventListener("click", () => roomControl("end"));
+bindBackpackEvents();
 el.lobbySwitchMode.addEventListener("click", showModeOverlay);
 el.backLobby.addEventListener("click", showLobby);
 el.notebookAdd.addEventListener("click", () => {

@@ -129,6 +129,9 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="character-create-view"' in html
     assert 'id="agent-messages"' in html
     assert 'id="notebook-add-selection"' in html
+    assert 'id="side-backpack-view"' in html
+    assert 'id="backpack-public"' in html
+    assert 'id="backpack-personal"' in html
     assert 'id="create-character-btn"' in html
     assert 'id="import-character-btn"' in html
     assert 'id="room-create-character-btn"' in html
@@ -173,6 +176,9 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "renderGridMap" in script
     assert "modeFromRuleset" in script
     assert "connectWebSocket" in script
+    assert "/items?profile_id=" in script
+    assert "useBackpackItem" in script
+    assert "discardBackpackItem" in script
     assert "toggleReady" in script
     assert "startRoom" in script
     assert "friendsDrawer" in script

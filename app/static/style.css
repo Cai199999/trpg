@@ -816,3 +816,27 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 900px) {
   .custom-skill-row { grid-template-columns: minmax(0, 1fr) 90px auto; }
 }
+
+/* 背包：公共 / 个人道具 */
+.backpack-group { display: flex; flex-direction: column; gap: 8px; }
+.backpack-group h4 {
+  margin: 0; font-size: 11px; color: var(--muted);
+  letter-spacing: .04em; text-transform: uppercase;
+}
+.backpack-list { display: flex; flex-direction: column; gap: 8px; }
+.backpack-item {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--panel-2);
+}
+.backpack-item.public { border-color: #5c4a1b; }
+.backpack-item-head {
+  display: flex; justify-content: space-between;
+  align-items: baseline; gap: 8px;
+}
+.backpack-item-head strong { font-size: 13px; }
+.backpack-desc { margin: 0; font-size: 12px; line-height: 1.4; }
+.backpack-effects { margin: 0; font-size: 11px; }
+.backpack-actions { display: flex; gap: 6px; }
+.backpack-empty { margin: 0; font-size: 12px; }
+.backpack-hint { font-size: 11px; margin: 0; }
