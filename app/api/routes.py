@@ -293,6 +293,14 @@ def character_agent_traces(
     return {"items": character_agent_service.list_traces(profile_id, limit)}
 
 
+@router.get("/me/character-agent-metrics")
+def character_agent_metrics(
+    profile_id: int = Query(..., gt=0),
+    limit: int = Query(default=100, ge=1, le=200),
+) -> dict:
+    return character_agent_service.trace_metrics(profile_id, limit)
+
+
 @router.post("/me/characters/chat")
 def character_agent_chat(payload: CharacterChatRequest) -> dict:
     return character_agent_service.chat(

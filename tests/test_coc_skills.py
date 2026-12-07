@@ -504,3 +504,27 @@ def test_character_agent_trace_records_fallback_fields(
     assert "occupation" in trace["fallback_fields"]
     assert trace["raw_output"]
     assert trace["server_skills"]
+
+
+def test_character_agent_metrics_summarize_traces(client: TestClient) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [{"role": "user", "content": "我想成为一个考古学家"}],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    )
+    metrics = client.get(
+        "/api/v1/me/character-agent-metrics",
+        params={"profile_id": profile_id},
+    ).json()
+    assert metrics["total"] >= 1
+    assert metrics["signature_2_3_rate"] > 0
+    assert "fallback_rate" in metrics

@@ -241,6 +241,42 @@ class CharacterAgentService:
         with db_session() as session:
             return self.repo.list_character_agent_traces(session, profile_id, limit)
 
+    def trace_metrics(self, profile_id: int, limit: int = 100) -> dict[str, Any]:
+        """角色 Agent 生成质量指标：来源、fallback、签名技能数量。"""
+        traces = self.list_traces(profile_id, limit)
+        total = len(traces)
+        sources: dict[str, int] = {}
+        fallback_turns = 0
+        fallback_fields = 0
+        skill_counts: dict[str, int] = {}
+        signature_hits = 0
+        gender_filled = 0
+        for trace in traces:
+            source = str(trace.get("source") or "unknown")
+            sources[source] = sources.get(source, 0) + 1
+            fields = list(trace.get("fallback_fields") or [])
+            if fields:
+                fallback_turns += 1
+                fallback_fields += len(fields)
+            skills = list(trace.get("server_skills") or [])
+            key = str(len(skills))
+            skill_counts[key] = skill_counts.get(key, 0) + 1
+            if 2 <= len(skills) <= 3:
+                signature_hits += 1
+            sheet = trace.get("sheet") or {}
+            if str(sheet.get("gender") or "").strip():
+                gender_filled += 1
+        return {
+            "total": total,
+            "sources": dict(sorted(sources.items())),
+            "fallback_turns": fallback_turns,
+            "fallback_rate": round(fallback_turns / total, 3) if total else 0.0,
+            "fallback_fields_avg": round(fallback_fields / total, 2) if total else 0.0,
+            "signature_skill_counts": dict(sorted(skill_counts.items())),
+            "signature_2_3_rate": round(signature_hits / total, 3) if total else 0.0,
+            "gender_filled_rate": round(gender_filled / total, 3) if total else 0.0,
+        }
+
     def _maybe_generate_avatar(
         self,
         result: dict[str, Any],
