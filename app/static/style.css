@@ -874,6 +874,17 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   max-height: 180px; overflow: auto;
 }
 .warehouse-history-item { margin: 0; font-size: 11px; color: var(--muted); }
+.context-menu {
+  position: fixed; z-index: 2000; min-width: 150px;
+  padding: 4px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); box-shadow: 0 12px 28px rgba(0, 0, 0, .45);
+}
+.context-menu button {
+  width: 100%; padding: 8px 10px; border: none; border-radius: 6px;
+  background: none; color: var(--text); font-size: 13px;
+  text-align: left; cursor: pointer;
+}
+.context-menu button:hover { background: var(--panel-2); }
 .warehouse-empty { margin: 0; font-size: 12px; }
 .backpack-actions { display: flex; gap: 6px; }
 .backpack-empty { margin: 0; font-size: 12px; }

@@ -476,15 +476,18 @@ item_agent.create(
 | 玩家视角 | `GET /rooms/{id}/items?profile_id=`：自己的个人道具 + 公共道具；房主 `all_players=true` 看全队 |
 | 前端背包 | 角色侧栏「背包」：公共/个人分组、双击使用、使用/丢弃按钮、次数与效果；房主可切换「全队」；支持拖拽丢弃 |
 | 公共搜索 | 前端按名称/描述过滤公共背包 |
-| 局外仓库 | `warehouse_item` 表 + `GET /me/warehouse?q=`；抽屉内按名称/描述搜索 |
-| 账号背包 | 同表 `container=backpack`；`GET /me/backpack?q=`；仓库 ↔ 背包转移 |
+| 局外仓库 | `warehouse_item` 表 + `GET /me/warehouse?q=`；抽屉内按名称/描述搜索；双击/右键移入账号背包 |
+| 账号背包 | 同表 `container=backpack`；`GET /me/backpack?q=`；双击/右键移入仓库 |
 | 仓库转移 | 仓库/背包 → 房间个人背包；房间个人道具 → 账号背包；账号来源道具房间结束原样归还，消耗则从账号容器删除 |
 | 删除与审计 | `DELETE /me/warehouse|backpack/{id}` 软删除；`warehouse_event` 记录 move/withdraw/deposit/return/delete；`GET /me/warehouse/history` |
 | 容量 | 个人背包上限 **5**（对应首次演进文档的“带入最多 5”，`ITEM_PERSONAL_CAPACITY` 可配）；公共背包无上限；满时拒绝创建 |
 | 事件 | `a2a.*`、`item.created/used/consumed/expired/discarded`、`effect.*`、`adventure.rollback_triggered` |
 | 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py`、`tests/test_item_settlement.py`、`tests/test_key_item_grant.py`、`tests/test_item_discard.py` |
 
-未做：个人背包搜索/排序、容量按规则集覆盖、转移历史分页/筛选。
+未做：容量按规则集覆盖、转移历史分页/筛选。
+
+交互口径：房间个人背包只有 5 格，不做搜索/排序；
+账号仓库与账号背包用双击或右键互相转移，按钮保留作为无障碍替代。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 

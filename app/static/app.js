@@ -70,6 +70,7 @@ const state = {
   accountBackpackQuery: "",
   accountBackpackTimer: null,
   warehouseHistory: [],
+  pendingTransfer: null,
   toastTimer: null,
 };
 
@@ -321,6 +322,8 @@ const el = {
   accountBackpackStatus: document.getElementById("account-backpack-status"),
   accountBackpackList: document.getElementById("account-backpack-list"),
   warehouseHistory: document.getElementById("warehouse-history"),
+  transferMenu: document.getElementById("transfer-menu"),
+  transferMenuAction: document.getElementById("transfer-menu-action"),
   zoneDetailModal: document.getElementById("zone-detail-modal"),
   zoneDetailTitle: document.getElementById("zone-detail-title"),
   zoneDetailBody: document.getElementById("zone-detail-body"),
@@ -4359,6 +4362,8 @@ function renderWarehouse() {
   for (const item of state.warehouseItems) {
     const card = document.createElement("article");
     card.className = "warehouse-item";
+    card.dataset.accountItemId = String(item.id);
+    card.title = "双击或右键转移";
     const head = document.createElement("div");
     head.className = "warehouse-item-head";
     const name = document.createElement("strong");
@@ -4439,6 +4444,8 @@ function renderAccountBackpack() {
   for (const item of state.accountBackpackItems) {
     const card = document.createElement("article");
     card.className = "warehouse-item";
+    card.dataset.accountItemId = String(item.id);
+    card.title = "双击或右键转移";
     const head = document.createElement("div");
     head.className = "warehouse-item-head";
     const name = document.createElement("strong");
@@ -4563,6 +4570,24 @@ async function deleteAccountItem(itemId, container) {
   } catch (error) {
     showError(error.message);
   }
+}
+
+function hideTransferMenu() {
+  state.pendingTransfer = null;
+  if (el.transferMenu) el.transferMenu.hidden = true;
+}
+
+function showTransferMenu(event, label, action) {
+  if (!el.transferMenu || !el.transferMenuAction) return;
+  event.preventDefault();
+  state.pendingTransfer = action;
+  el.transferMenuAction.textContent = label;
+  el.transferMenu.hidden = false;
+  const menuWidth = 160;
+  const left = Math.min(event.clientX, window.innerWidth - menuWidth - 8);
+  const top = Math.min(event.clientY, window.innerHeight - 56);
+  el.transferMenu.style.left = `${Math.max(8, left)}px`;
+  el.transferMenu.style.top = `${Math.max(8, top)}px`;
 }
 
 function openWarehouseDrawer() {
@@ -4753,6 +4778,52 @@ el.accountBackpackList?.addEventListener("click", (event) => {
   if (withdraw) {
     withdrawWarehouseItem(Number(withdraw.dataset.warehouseId));
   }
+});
+el.warehouseList?.addEventListener("dblclick", (event) => {
+  if (event.target.closest("button")) return;
+  const card = event.target.closest("[data-account-item-id]");
+  if (card) {
+    moveWarehouseToBackpack(Number(card.dataset.accountItemId));
+  }
+});
+el.warehouseList?.addEventListener("contextmenu", (event) => {
+  const card = event.target.closest("[data-account-item-id]");
+  if (!card) return;
+  showTransferMenu(event, "移入背包", () =>
+    moveWarehouseToBackpack(Number(card.dataset.accountItemId))
+  );
+});
+el.accountBackpackList?.addEventListener("dblclick", (event) => {
+  if (event.target.closest("button")) return;
+  const card = event.target.closest("[data-account-item-id]");
+  if (card) {
+    moveBackpackToWarehouse(Number(card.dataset.accountItemId));
+  }
+});
+el.accountBackpackList?.addEventListener("contextmenu", (event) => {
+  const card = event.target.closest("[data-account-item-id]");
+  if (!card) return;
+  showTransferMenu(event, "移入仓库", () =>
+    moveBackpackToWarehouse(Number(card.dataset.accountItemId))
+  );
+});
+el.transferMenuAction?.addEventListener("click", () => {
+  const action = state.pendingTransfer;
+  hideTransferMenu();
+  if (typeof action === "function") action();
+});
+document.addEventListener("click", (event) => {
+  if (
+    el.transferMenu &&
+    !el.transferMenu.hidden &&
+    !el.transferMenu.contains(event.target)
+  ) {
+    hideTransferMenu();
+  }
+});
+document.addEventListener("scroll", hideTransferMenu, true);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") hideTransferMenu();
 });
 el.warehouseSearch?.addEventListener("input", () => {
   if (state.warehouseTimer) clearTimeout(state.warehouseTimer);
