@@ -144,6 +144,7 @@ class DebugSnapshotService:
         tool_calls: list[dict[str, Any]] | None = None,
         effect_chain: list[dict[str, Any]] | None = None,
         a2a_chain: list[dict[str, Any]] | None = None,
+        scene_pressure: str = "",
         final_narrative: str = "",
         key_node_advanced: bool = False,
         secondary_node_logged: bool = False,
@@ -189,7 +190,9 @@ class DebugSnapshotService:
             "effect_chain": list(effect_chain or [])[:20],
             # A2A 链：同步调用的请求/响应/反馈；异步任务看 a2a.* 事件。
             "a2a_chain": list(a2a_chain or [])[:20],
+            "scene_pressure": str(scene_pressure or ""),
             "final_narrative": _clip(final_narrative, 8000),
+            "final_narrative_chars": len(final_narrative or ""),
             "key_node_advanced": bool(key_node_advanced),
             "secondary_node_logged": bool(secondary_node_logged),
             "replan_triggered": bool(replan_triggered),

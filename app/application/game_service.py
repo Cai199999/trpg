@@ -23,6 +23,7 @@ from app.application.item_settlement_service import ItemSettlementService
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
+from app.domain.narration_pacing import cap_narration
 from app.application.prompt_metrics import context_sections
 from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
@@ -843,6 +844,16 @@ class GameService:
                 narration_text, trailing_hint = self._split_trailing_hint(
                     guard.text.strip() or "……"
                 )
+                if settings.narration_pressure_cap_enabled:
+                    narration_text = cap_narration(
+                        narration_text,
+                        narrate_context.get("scene_pressure"),
+                        caps={
+                            "high": settings.narration_high_max_chars,
+                            "normal": settings.narration_normal_max_chars,
+                            "low": settings.narration_low_max_chars,
+                        },
+                    )
                 state["clock_min"] = int(state.get("clock_min", 0)) + 1
                 if (
                     trailing_hint
@@ -1009,6 +1020,7 @@ class GameService:
                 tool_calls=tool_results,
                 effect_chain=self._effect_chain_from_tool_results(tool_results),
                 a2a_chain=self._a2a_chain_from_tool_results(tool_results),
+                scene_pressure=str(narrate_context.get("scene_pressure") or ""),
                 final_narrative=narration_text,
                 key_node_advanced=node_resolved,
                 secondary_node_logged=secondary_node_logged,

@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     llm_secret_max_tokens: int = 512
     llm_secret_history_messages: int = 6
     llm_secret_history_chars: int = 160
+    # 叙事节奏：按 scene_pressure 控制长度；硬截断只在句子边界发生。
+    narration_pressure_cap_enabled: bool = True
+    narration_high_max_chars: int = 260
+    narration_normal_max_chars: int = 700
+    narration_low_max_chars: int = 1300
     llm_temperature: float = 0.7
     llm_timeout_seconds: float = 30.0
     # 传输层重试：仅对超时/连接失败/429/5xx 生效；402/401 不重试。

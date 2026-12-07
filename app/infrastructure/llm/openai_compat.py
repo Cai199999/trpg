@@ -9,6 +9,7 @@ import httpx
 from app.application.prompt_metrics import context_sections
 from app.config import settings
 from app.domain.rulesets.states import STATE_LABELS
+from app.domain.narration_pacing import pressure_instruction
 from app.domain.token_budget import estimate_tokens
 from app.infrastructure.llm.base import LLMResult
 
@@ -244,6 +245,7 @@ def build_system_prompt_with_sections(
             "生成与叙述故事时，把以下标签作为元素与锚点：" + "、".join(story_tags),
         )
     add("phase", _phase_instruction(context))
+    add("scene_pressure", pressure_instruction(context.get("scene_pressure")))
     return "\n\n".join(parts), sections
 
 
@@ -308,6 +310,8 @@ def _user_context(context: dict[str, Any]) -> dict[str, Any]:
     else:
         payload.pop("ruleset", None)
     payload.pop("keeper", None)
+    # 场景压力已渲染进 system prompt，不重复进用户 JSON。
+    payload.pop("scene_pressure", None)
     return payload
 
 

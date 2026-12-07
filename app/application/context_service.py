@@ -14,6 +14,7 @@ from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.coc_skills import social_profile
 from app.domain.content import ContentPack
+from app.domain.narration_pacing import scene_pressure_for
 from app.domain.rulesets.base import RuleSet
 from app.domain.tags import tag_labels
 from app.domain.views import MessageView
@@ -201,6 +202,7 @@ class ContextService:
             "story_source": state.get("story_source", "preset"),
         }
         scene_json = scene.scene_json if scene else {}
+        scene_pressure = scene_pressure_for(current_node, scene_json, state, phase)
         ruleset_info = {
             "id": ruleset.descriptor.id,
             "version": room.ruleset_version or ruleset.descriptor.version,
@@ -259,6 +261,7 @@ class ContextService:
             "secret": secret_context,
             "character": character_context,
             "scene": scene_json,
+            "scene_pressure": scene_pressure,
             "messages": messages,
             # 规则与模组：给 LLM 的规则提示、工具目录与 Mock 脚本。
             "ruleset": ruleset_info,
