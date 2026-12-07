@@ -5,6 +5,9 @@ __pycache__/
 *.db
 .pytest_cache/
 .coc_debug.pid
+.portal_debug.pid
+.dnd_debug.pid
+.custom_debug.pid
 .archify/
 data/*.db
 data/*.log

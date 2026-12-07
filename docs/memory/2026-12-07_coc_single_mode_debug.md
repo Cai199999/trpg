@@ -30,7 +30,9 @@
 | 双人回归脚本 | `scripts/coc_two_player.py` |
 | 真实端口 E2E | `scripts/coc_live_e2e.py` |
 | 浏览器冒烟 | `scripts/coc_browser_smoke.py` |
-| 调试端口 | `127.0.0.1:8901`（已登记） |
+| Portal 浏览器冒烟 | `scripts/portal_browser_smoke.py` |
+| CoC 调试端口 | `127.0.0.1:8901`（已登记） |
+| Portal 调试端口 | `127.0.0.1:8900`（已登记，展示三模式） |
 
 ## 冒烟命令
 
@@ -41,6 +43,7 @@
 # 真实端口（先启动 8901）
 .venv/bin/python scripts/coc_live_e2e.py
 .venv/bin/python scripts/coc_browser_smoke.py
+.venv/bin/python scripts/portal_browser_smoke.py
 ```
 
 脚本验证：
@@ -59,7 +62,10 @@
 - 其他档案仓库返回 404；
 - 真实端口 8901：HTTP + WebSocket 双人回归通过；
 - 真实浏览器：登录门 → 单一 CoC 模式卡 → CoC 大厅 → 建房弹窗；
-- 单模式部署隐藏“切换模式”按钮。
+- 模式隔离靠独立进程/独立库，不靠隐藏入口；
+- Portal 8900 显示 CoC / DnD / 自定义三个入口；
+- 切换模式入口保留，CoC 服务仍独立运行在 8901；
+- Portal 浏览器冒烟：三模式入口可见、CoC 可进入、切换模式仍显示三入口。
 
 ## 结果
 

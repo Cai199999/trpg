@@ -63,7 +63,7 @@ def main() -> None:
         label = driver.find_element(By.ID, "lobby-mode-label").text
         check("CoC" in label, f"大厅标签为 CoC：{label}")
         switch = driver.find_element(By.ID, "lobby-switch-mode")
-        check(not switch.is_displayed(), "单模式部署隐藏切换模式")
+        check(switch.is_displayed(), "保留切换模式入口")
 
         create = wait.until(EC.element_to_be_clickable((By.ID, "create-room-btn")))
         create.click()
