@@ -360,6 +360,11 @@ class CharacterService:
         minimums = requirements["minimums"]
         maximums = requirements["maximums"]
         merged = self._merge_sheet(form["base_sheet"], sheet)
+        # 删除技能是显式移除，不能被基础卡合并回来。
+        merged_skills = dict(merged.get("skills") or {})
+        for skill_id in merged.get("removed_skills") or []:
+            merged_skills.pop(str(skill_id), None)
+        merged["skills"] = merged_skills
         raw_attributes = merged.get(path) or {}
         values: dict[str, int] = {}
         errors: list[str] = []
@@ -476,6 +481,7 @@ class CharacterService:
             base["skills"] = skill_base_values(minimums)
             # 自定义技能的中文名；id -> label。
             base["skill_labels"] = {}
+            base["removed_skills"] = []
             base["occupation"] = ""
             base["age"] = None
             base["luck"] = 0
@@ -594,6 +600,9 @@ class CharacterService:
                     "number",
                     min=base,
                     max=99,
+                    skill_id=skill_id,
+                    base=base,
+                    deletable=True,
                 )
             )
         return fields
@@ -635,6 +644,10 @@ class CharacterService:
             occupation_skills=budget["occupation_skills"],
         )
         errors = list(spending["invalid"])
+        removed = set(sheet.get("removed_skills") or [])
+        for skill_id in sheet.get("skills") or {}:
+            if skill_id in removed:
+                errors.append(f"技能已删除，不能继续分配：{skill_id}")
         labels = sheet.get("skill_labels") or {}
         builtin = set(COC_SKILL_IDS)
         for skill_id, value in (sheet.get("skills") or {}).items():

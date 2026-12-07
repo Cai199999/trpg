@@ -255,7 +255,7 @@ def test_coc_agent_adds_custom_skill_and_keeps_budget(client: TestClient) -> Non
     ]
     assert custom_ids
     assert labels[custom_ids[0]] == "潜水摄影"
-    assert sheet["skills"][custom_ids[0]] > 0
+    assert sheet["skills"][custom_ids[0]] == 1
     assert "自定义技能：潜水摄影" in reply["reply"]
 
     budget = skill_budget(sheet["characteristics"], sheet["occupation"])
@@ -308,3 +308,66 @@ def test_coc_panel_displays_custom_skill_label() -> None:
     labels = {row["id"]: row["label"] for row in skill_rows}
     assert labels["custom_diving_photo"] == "潜水摄影"
     assert labels["spot_hidden"] == "侦查"
+
+
+def test_removed_skill_is_not_checkable_and_unknown_defaults_to_one() -> None:
+    sheet = ContentPackLoader().get("core_coc7e", "1.0.0").pregen("reporter").sheet
+    assert skill_base(sheet, "not_a_real_skill") == 1
+    sheet["removed_skills"] = ["persuade"]
+    assert skill_base(sheet, "persuade") == 0
+
+
+def test_coc_room_character_can_remove_and_restore_skills(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    sheet = form["base_sheet"]
+    sheet["name"] = "删技能调查员"
+    sheet["occupation"] = "记者"
+    sheet["removed_skills"] = ["persuade", "custom_diving_photo"]
+    sheet["skills"].pop("persuade", None)
+    sheet["skills"].pop("custom_diving_photo", None)
+    sheet["skill_labels"] = {"custom_diving_photo": "潜水摄影"}
+
+    saved = client.post(
+        f"/api/v1/rooms/{room_id}/characters",
+        json={"profile_id": profile_id, "sheet": sheet},
+    )
+    assert saved.status_code == 200
+    detail = client.get(
+        f"/api/v1/me/characters/{saved.json()['created_character_id']}",
+        params={"profile_id": profile_id},
+    ).json()
+    assert "persuade" in detail["sheet"]["removed_skills"]
+    assert "custom_diving_photo" in detail["sheet"]["removed_skills"]
+
+
+def test_coc_room_character_ignores_assigning_removed_skill(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    sheet = form["base_sheet"]
+    sheet["name"] = "已删技能调查员"
+    sheet["occupation"] = "记者"
+    sheet["removed_skills"] = ["persuade"]
+    sheet["skills"]["persuade"] = 20
+
+    saved = client.post(
+        f"/api/v1/rooms/{room_id}/characters",
+        json={"profile_id": profile_id, "sheet": sheet},
+    )
+    assert saved.status_code == 200
+    detail = client.get(
+        f"/api/v1/me/characters/{saved.json()['created_character_id']}",
+        params={"profile_id": profile_id},
+    ).json()
+    assert "persuade" not in detail["sheet"]["skills"]
+    assert "persuade" in detail["sheet"]["removed_skills"]

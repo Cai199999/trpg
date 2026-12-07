@@ -182,6 +182,11 @@ def normalize_character(sheet: dict[str, Any]) -> dict[str, Any]:
     if isinstance(character.get("combat"), dict):
         character["combat"]["conditions"] = merged_conditions
     character.setdefault("traits", [])
+    character["removed_skills"] = [
+        str(item)
+        for item in (character.get("removed_skills") or [])
+        if str(item).strip()
+    ]
     return character
 
 

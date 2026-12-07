@@ -769,10 +769,17 @@ class CharacterAgentService:
             slug = hashlib.sha1(label.encode("utf-8")).hexdigest()[:8]
         skill_id = f"custom_{slug}"[:64]
         skills = dict(sheet.get("skills") or {})
-        skills.setdefault(skill_id, 20)
+        # 新创建技能默认值为 1；重复创建不覆盖已有投入。
+        skills.setdefault(skill_id, 1)
         labels[skill_id] = label
         sheet["skills"] = skills
         sheet["skill_labels"] = labels
+        removed = [
+            str(item)
+            for item in (sheet.get("removed_skills") or [])
+            if str(item) != skill_id
+        ]
+        sheet["removed_skills"] = removed
         return sheet
 
     def _suggest_secret(self, sheet: dict[str, Any], text: str) -> None:

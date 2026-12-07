@@ -475,6 +475,11 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
 }
 .form-field { display: flex; flex-direction: column; min-width: 0; }
 .form-field textarea { resize: vertical; min-height: 70px; }
+.skill-remove { align-self: flex-start; margin-top: 4px; padding: 1px 7px; font-size: 10px; }
+.skill-toggle { margin-top: 8px; padding: 2px 9px; font-size: 11px; }
+.removed-skills { margin: 8px 0 4px; }
+.removed-skills h5 { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.removed-skills .chip { cursor: pointer; }
 .form-grid.skills-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) {
   .form-grid.skills-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

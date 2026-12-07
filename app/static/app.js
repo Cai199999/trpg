@@ -16,6 +16,7 @@ const state = {
   tagClicks: {},
   roomCharacters: [],
   characterDetail: null,
+  showBaseSkills: false,
   storyPrepMessages: [],
   storyPrepBrief: null,
   gmAssistMessages: [],
@@ -3633,6 +3634,7 @@ async function openCharacterCreate(returnToRoom = false) {
       : `/api/v1/me/characters/form?profile_id=${state.activeProfile.id}`;
     const data = await request(endpoint);
     state.characterData = data;
+    state.showBaseSkills = false;
     state.avatarOptions = data.avatar_options || [];
     // 房间面板绝不回退到预设卡；大厅兼容旧响应时才用 default_sheet。
     state.characterSheet = JSON.parse(
@@ -3728,7 +3730,20 @@ function renderCharacterForm() {
     const grid = document.createElement("div");
     grid.className = "form-grid";
     if (section.id === "skills") grid.classList.add("skills-grid");
+    const removed = removedSkillIds();
     for (const field of section.fields || []) {
+      if (
+        section.id === "skills" &&
+        field.skill_id &&
+        removed.has(field.skill_id)
+      ) {
+        continue;
+      }
+      if (section.id === "skills" && field.skill_id && !state.showBaseSkills) {
+        const current = getPath(state.characterSheet, field.path);
+        const value = current === undefined || current === "" ? field.base : current;
+        if (Number(value) === Number(field.base)) continue;
+      }
       const wrapper = document.createElement("label");
       wrapper.className = "form-field";
       const label = document.createElement("span");
@@ -3769,12 +3784,101 @@ function renderCharacterForm() {
         updateCharacterPoints();
       });
       wrapper.append(label, input);
+      if (section.id === "skills" && field.deletable) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "ghost skill-remove";
+        remove.textContent = "删除";
+        remove.addEventListener("click", (event) => {
+          event.preventDefault();
+          deleteSkill(field.skill_id || field.id);
+        });
+        wrapper.appendChild(remove);
+      }
       grid.appendChild(wrapper);
     }
     el.characterForm.appendChild(grid);
+    if (section.id === "skills") {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "ghost skill-toggle";
+      toggle.textContent = state.showBaseSkills
+        ? "隐藏基础值技能"
+        : "显示基础值技能";
+      toggle.addEventListener("click", () => {
+        state.showBaseSkills = !state.showBaseSkills;
+        renderCharacterForm();
+      });
+      el.characterForm.appendChild(toggle);
+      renderRemovedSkillRestore();
+    }
   }
   renderCustomSkillEditor();
   updateCharacterPoints();
+}
+
+function removedSkillIds() {
+  return new Set(state.characterSheet?.removed_skills || []);
+}
+
+function skillCatalogEntry(skillId) {
+  const catalog = state.characterData?.requirements?.skill_points?.catalog;
+  return (catalog?.skills || []).find((skill) => skill.id === skillId) || null;
+}
+
+function deleteSkill(skillId) {
+  if (!state.characterSheet || !skillId) return;
+  const skills = state.characterSheet.skills || {};
+  delete skills[skillId];
+  state.characterSheet.skills = skills;
+  const removed = new Set(state.characterSheet.removed_skills || []);
+  removed.add(skillId);
+  state.characterSheet.removed_skills = Array.from(removed);
+  renderCharacterForm();
+  updateCharacterPoints();
+}
+
+function restoreSkill(skillId) {
+  if (!state.characterSheet || !skillId) return;
+  state.characterSheet.removed_skills = (
+    state.characterSheet.removed_skills || []
+  ).filter((item) => item !== skillId);
+  const catalog = skillCatalogEntry(skillId);
+  const labels = state.characterSheet.skill_labels || {};
+  const skills = state.characterSheet.skills || {};
+  // 内置技能回到规则基础值；自定义技能回到默认 1。
+  skills[skillId] = catalog ? Number(catalog.base ?? 1) : 1;
+  if (!catalog && labels[skillId]) {
+    state.characterSheet.skill_labels = labels;
+  }
+  state.characterSheet.skills = skills;
+  renderCharacterForm();
+  updateCharacterPoints();
+}
+
+function renderRemovedSkillRestore() {
+  const removed = state.characterSheet?.removed_skills || [];
+  if (!removed.length) return;
+  const section = document.createElement("div");
+  section.className = "removed-skills";
+  const title = document.createElement("h5");
+  title.textContent = "已删除技能（点击恢复）";
+  section.appendChild(title);
+  const chips = document.createElement("div");
+  chips.className = "chips";
+  const labels = state.characterSheet?.skill_labels || {};
+  for (const skillId of removed) {
+    const catalog = skillCatalogEntry(skillId);
+    const label = catalog?.label || labels[skillId] || skillId;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "chip ghost";
+    button.textContent = `恢复 ${label}`;
+    button.addEventListener("click", () => restoreSkill(skillId));
+    chips.appendChild(button);
+  }
+  section.appendChild(chips);
+  el.characterForm.appendChild(section);
 }
 
 function builtinSkillIds() {
@@ -3853,8 +3957,11 @@ function renderCustomSkillEditor() {
     remove.textContent = "删除";
     remove.addEventListener("click", () => {
       delete skills[skillId];
-      delete labels[skillId];
-      renderCustomSkillEditor();
+      // 保留标签，方便在“已删除技能”里恢复；技能本身从检定列表移除。
+      const removed = new Set(state.characterSheet.removed_skills || []);
+      removed.add(skillId);
+      state.characterSheet.removed_skills = Array.from(removed);
+      renderCharacterForm();
       updateCharacterPoints();
     });
 
@@ -3873,7 +3980,7 @@ function renderCustomSkillEditor() {
   newValue.type = "number";
   newValue.min = "0";
   newValue.max = "99";
-  newValue.value = "20";
+  newValue.value = "1";
   const add = document.createElement("button");
   add.type = "button";
   add.className = "primary";

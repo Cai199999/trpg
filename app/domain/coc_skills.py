@@ -98,12 +98,27 @@ SOCIAL_APPROACH_ORDER: tuple[str, ...] = (
 )
 
 
+def removed_skills(character: dict[str, Any]) -> set[str]:
+    """角色主动移除、不再参与检定的技能。"""
+    return {
+        str(item)
+        for item in (character.get("removed_skills") or [])
+        if str(item).strip()
+    }
+
+
+def is_skill_removed(character: dict[str, Any], skill_id: str) -> bool:
+    return str(skill_id) in removed_skills(character)
+
+
 def skill_base(character: dict[str, Any], skill_id: str) -> int:
     """返回技能的实际检定基础值。
 
     卡面没写不等于没有：静态技能查 CoC 7e 基础值，动态技能按属性推导；
-    未知技能回退 30，保持项目既有行为。卡面显式值始终优先。
+    未知/自建技能回退 1。显式移除的技能由检定入口拒绝，不在这里静默给值。
     """
+    if is_skill_removed(character, skill_id):
+        return 0
     skills = character.get("skills") or {}
     if skill_id in skills:
         try:
@@ -120,7 +135,7 @@ def skill_base(character: dict[str, Any], skill_id: str) -> int:
         return int((character.get("characteristics") or {}).get("dex", 50)) // 2
     if skill_id == "language_english":
         return int((character.get("characteristics") or {}).get("edu", 50))
-    return COC_SKILL_STATIC_BASES.get(skill_id, 30)
+    return COC_SKILL_STATIC_BASES.get(skill_id, 1)
 
 
 def social_profile(character: dict[str, Any]) -> dict[str, Any]:
