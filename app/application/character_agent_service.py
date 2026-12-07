@@ -1038,6 +1038,11 @@ class CharacterAgentService:
             skills.pop(skill_id, None)
             labels.pop(skill_id, None)
             custom_ids.remove(skill_id)
+        # 只保留最多 1 项自建技能，避免模型额外添加导致签名技能超过 3。
+        for extra in list(custom_ids[1:]):
+            skills.pop(extra, None)
+            labels.pop(extra, None)
+            custom_ids.remove(extra)
         custom_spent = sum(skills[skill_id] for skill_id in custom_ids)
         occupation = resolve_occupation(occupation_text)
         occupation_skills = [
@@ -1047,9 +1052,12 @@ class CharacterAgentService:
         ]
         focus = self._skill_focus(text)
         ordered = self._skill_priority(focus)
-        signature = [skill_id for skill_id in ordered if skill_id not in LOCKED_SKILLS][
-            :3
-        ]
+        # 自建技能保持默认 1；它占用一个签名技能名额，但不再分配标准点。
+        signature = [
+            skill_id
+            for skill_id in ordered
+            if skill_id not in LOCKED_SKILLS and skill_id not in custom_ids
+        ][: max(0, 3 - min(1, len(custom_ids)))]
         occupation_ordered = [
             skill_id for skill_id in signature if skill_id in occupation_skills
         ]
@@ -1354,6 +1362,28 @@ class CharacterAgentService:
                 merged[key] = copy.deepcopy(value)
         return merged
 
+    @staticmethod
+    def _prompt_requirements(requirements: dict[str, Any] | None) -> dict[str, Any]:
+        """只给模型规则/预算，不注入完整技能与职业目录。"""
+        if not requirements:
+            return {}
+        skill = requirements.get("skill_points") or {}
+        return {
+            "source": requirements.get("source"),
+            "attribute_path": requirements.get("attribute_path"),
+            "minimums": requirements.get("minimums"),
+            "maximums": requirements.get("maximums"),
+            "points_total": requirements.get("points_total"),
+            "points_semantics": requirements.get("points_semantics"),
+            "skill_points": {
+                "occupation_label": skill.get("occupation_label"),
+                "formula": skill.get("formula"),
+                "occupation_points": skill.get("occupation_points"),
+                "personal_points": skill.get("personal_points"),
+            },
+            "notes": requirements.get("notes"),
+        }
+
     def _build_system_prompt(
         self,
         slot: str,
@@ -1363,13 +1393,12 @@ class CharacterAgentService:
     ) -> str:
         requirement_text = ""
         if requirements:
+            compact = self._prompt_requirements(requirements)
             requirement_text = (
-                "\n本局主 Agent 的硬性要求："
-                f"{json.dumps(requirements, ensure_ascii=False)}\n"
-                "属性不得低于 minimums；points_total 是高于 minimums 的可追加点数，"
-                "不是所有属性数值的总和；追加点数不得超过 points_total，"
-                "但允许剩余点数不为 0。请主动给出属性分配建议，"
-                "并补全背景与可选的 secret_line；返回 warnings。"
+                "\n本局硬性要求："
+                f"{json.dumps(compact, ensure_ascii=False)}\n"
+                "属性不得低于 minimums；points_total 是高于 minimums 的可追加点数。"
+                "请直接给属性/技能/背景建议，不要让玩家从零逐项分配。"
             )
         return (
             "你是跑团角色创建助手。只用中文，只输出 JSON："
@@ -1378,18 +1407,17 @@ class CharacterAgentService:
             f"当前模式：{slot}；规则：{form_data['ruleset']['name']} "
             f"{form_data['ruleset']['version']}。\n"
             "按规则引导玩家补全角色，不编造规则外字段；信息足够时 ready=true。"
-            "必须主动补全 name、age/occupation、background、secret_line；"
-            "如果属性分配超出 points_total，先在 sheet 中自动调低到预算内再返回，"
-            "不要让玩家手动调低。"
-            "secret_line（暗线）是可选的私密信息，只用于你和该玩家及 GM 之间，"
-            "不要在其他场合公开。"
+            "默认直接给出 name、age/occupation、background、secret_line 与属性/技能建议，"
+            "只问 1–2 个真正缺失的关键信息，不要逐项询问八项属性。"
+            "用户没有给姓名时，直接使用常见现代外国全名，不要先问姓名；"
+            "性别不确定时留空，不要追问。"
+            "secret_line（暗线）只用于你和该玩家及 GM 之间，不要公开。"
             f"{self._coc_skill_prompt() if slot == 'coc' else ''}\n"
-            "sheet 只需返回需要修改的字段；标准技能不要整表重复输出。\n"
+            "sheet 只返回需要修改的字段；标准技能不要整表重复输出。\n"
             f"{requirement_text}\n"
             f"角色卡骨架：{json.dumps(self._compact_sheet(default_sheet), ensure_ascii=False)}\n"
             "可编辑顶层字段：name, gender, occupation, age, characteristics, "
             "background, secret_line, skills（仅自定义技能）, skill_labels。"
-            "性别不确定时留空，不要编造。"
         )
 
     def _deepseek_reply(
