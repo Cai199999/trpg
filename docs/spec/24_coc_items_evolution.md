@@ -470,11 +470,12 @@ item_agent.create(
 | 使用工具 | CoC `use_item`：校验归属/次数 → EffectService → 扣次数 |
 | 使用接口 | `POST /rooms/{id}/items/{item_id}/use` |
 | 结算回滚 | 房间结束/取消：回滚 `item_use` 效果、道具 `expired` |
+| 节点伴生 | `resolve_node` 读取 `key_items`，调用道具 Agent 发公共关键道具；失败写 `item.create_failed` |
 | 玩家视角 | `GET /rooms/{id}/items?profile_id=`：自己的个人道具 + 公共道具 |
 | 事件 | `a2a.*`、`item.created/used/consumed/expired`、`effect.*`、`adventure.rollback_triggered` |
-| 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py`、`tests/test_item_settlement.py` |
+| 测试 | `tests/test_item_instances.py`、`tests/test_item_use.py`、`tests/test_item_settlement.py`、`tests/test_key_item_grant.py` |
 
-未做：丢弃确认、节点伴生发放、前端背包 UI。
+未做：丢弃确认、前端背包 UI。
 
 ### 5.9 保底结局与回滚（2026-12-07 已定）
 

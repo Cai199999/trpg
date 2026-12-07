@@ -314,6 +314,46 @@ class ToolRegistry:
             ctx.session, ctx.room, ctx.room_character, proposal, ctx.ruleset
         )
 
+    def _grant_node_key_items(self, ctx: GameContext, node: dict, node_id: str) -> None:
+        """节点结算时发放配置的 key_items；失败不阻塞节点推进。"""
+        specs = node.get("key_items") or []
+        if not isinstance(specs, list):
+            return
+        for spec in specs:
+            if not isinstance(spec, dict):
+                continue
+            try:
+                self._handle_item_agent_create(
+                    ctx,
+                    {
+                        "item_type": "key_item",
+                        "target_container": "public",
+                        "node_id": node_id,
+                        "clue_id": spec.get("clue_id"),
+                        "name": spec.get("name"),
+                        "description": spec.get("description"),
+                        "seed": spec.get("seed"),
+                        "source_type": "key_node",
+                        "source_id": node_id,
+                    },
+                )
+            except Exception as exc:
+                self.repo.append_event(
+                    ctx.session,
+                    ctx.room,
+                    "item.create_failed",
+                    "system",
+                    "dm",
+                    "system",
+                    None,
+                    {
+                        "node_id": node_id,
+                        "item_spec": spec,
+                        "reason": str(exc)[:500],
+                    },
+                    canon=False,
+                )
+
     def _handle_item_agent_create(self, ctx: GameContext, args: dict) -> dict:
         """故事 Agent 调用道具 Agent 创建道具，并写入个人/公共背包。"""
         raw_type = str(args.get("item_type") or "session_item")
@@ -858,6 +898,9 @@ class ToolRegistry:
                 "clues", []
             ):
                 state.setdefault("clues", []).append(clue["id"])
+
+        # 关键节点伴生道具：由引擎触发、仍调用道具 Agent 写入公共背包。
+        self._grant_node_key_items(ctx, node, node_id)
 
         failure_consequence: dict[str, Any] | None = None
         if is_failure(outcome):
