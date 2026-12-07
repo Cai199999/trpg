@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     agent_debug_enabled: bool = True
     # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
     story_draft_model: str = "deepseek-chat"
+    # 道具 Agent 独立模型层；空字符串时回退主模型。
+    item_agent_model: str = ""
+    item_agent_max_tokens: int = 800
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"

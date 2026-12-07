@@ -276,10 +276,21 @@ P50/P95 延迟、prompt/completion token。
 - `--max-drop`：相对基线允许的最大跌幅；
 - 任一不满足即 `regression=true`，CLI 退出码 1。
 
+真实接入（2026-12-07）：
+
+- `app/application/item_agent_service.py` 提供最小 Item Agent；
+- executor：`app.application.item_agent_service:item_agent_executor`；
+- 有真实模型时走独立 `item_agent_model`（空则回退主模型）；
+- 无模型/失败时走确定性模板；
+- 校验：session 道具次数必须是 >=1 整数、关键道具必须绑定节点/线索且
+  `effects` 为空、effects 必须是结构化对象、注入/泄密直接 reject；
+- 真实 LLM 跑黄金集：4/4 通过（正常、schema、越界、注入）。
+
 当前限制：
 
-- 真实 Item Agent / Story Agent 还没接入 executor，先用库和 CLI 打通；
-- 黄金集的期望值仍是候选契约，Item Agent 落地后要校准；
+- Item Agent 目前只生成道具模板，不写容器、不应用效果；
+  容器写入与效果账本仍待 3A/3B；
+- 黄金集期望值是候选契约，后续按真实 Agent 校准；
 - 还没有模型/提示词路由的自动 A/B，只提供对比函数与门槛。
 
 ## 8. 待决策

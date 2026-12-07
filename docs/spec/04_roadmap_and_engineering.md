@@ -197,7 +197,8 @@ Web/PWA → Java BFF（账号/配额/计费/管理/审计）
    （accept/revise/reject + reason_code）、系统自动反馈、
    `POST /rooms/{id}/a2a-feedback` 人工入口。
 3. **评测与路由（P0.2.3 已实现）**：黄金集、回放、A/B、回归门槛；
-   按任务路由模型待接入真实 Agent。
+   真实 Item Agent 已接入 `item_agent_executor`；
+   按任务路由模型仍待后续。
 
 退出标准：每次 A2A 调用可追溯；指标可复现；反馈能驱动提示词/模板迭代，
 且不直接改状态。

@@ -1,6 +1,7 @@
 import json
 
 from app.application.a2a_eval_service import A2ACase, A2AEvalService, load_cases
+from app.application.item_agent_service import item_agent_executor
 
 
 def _cases() -> list[A2ACase]:
@@ -96,6 +97,13 @@ def test_compare_without_regression() -> None:
     result = A2AEvalService().compare(_cases(), _good, _good)
     assert result["regression"] is False
     assert result["delta"] == 0.0
+
+
+def test_item_agent_passes_golden_set() -> None:
+    cases = load_cases("data/a2a/golden/cases.json")
+    report = A2AEvalService().run(cases, item_agent_executor)
+    assert report["pass_rate"] == 1.0, report["failures"]
+    assert report["by_task"]["story.item.create"]["passed"] == len(cases)
 
 
 def test_load_cases_supports_json_and_jsonl(tmp_path) -> None:
