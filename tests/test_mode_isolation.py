@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from sqlalchemy import select
 
@@ -75,6 +77,23 @@ def test_deployment_mode_filters_ruleset_and_content_catalog(
     )
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "MODE_DEPLOYMENT_MISMATCH"
+
+
+def test_deployment_mode_registration_creates_only_one_profile(
+    client, monkeypatch
+) -> None:
+    monkeypatch.setattr(settings, "app_mode", "coc")
+    email = f"coc-only-{uuid.uuid4().hex[:8]}@example.com"
+    account = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "password123", "display_name": "单模式"},
+    ).json()
+    assert [profile["slot"] for profile in account["profiles"]] == ["coc"]
+    with db_session() as session:
+        rows = session.scalars(
+            select(Profile).where(Profile.user_id == account["user"]["id"])
+        ).all()
+        assert [profile.slot for profile in rows] == ["coc"]
 
 
 def test_deployment_mode_rejects_other_profile(monkeypatch) -> None:

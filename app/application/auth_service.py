@@ -148,7 +148,10 @@ class AuthService:
                 )
             )
             session.add(UserPreference(user_id=user.id))
+            mode = deployment_mode()
             for slot, family, label in PROFILE_SLOTS:
+                if mode is not None and slot != mode:
+                    continue
                 session.add(
                     Profile(
                         user_id=user.id,
