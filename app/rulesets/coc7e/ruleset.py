@@ -820,6 +820,33 @@ class CoC7eRuleSet:
                 brief="道具 Agent 创建道具并写入个人/公共背包。",
             ),
             ToolSpec(
+                name="grant_item",
+                description=(
+                    "引擎/故事 Agent 直接发放道具（奖励/事件），不经过生成模型。"
+                    "session_item 进个人背包，key_item 必须绑定节点/线索并进公共背包。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "item_type": {"enum": ["session_item", "key_item"]},
+                        "target_container": {"enum": ["personal", "public"]},
+                        "recipient_profile_id": {"type": "integer"},
+                        "name": {"type": "string"},
+                        "description": {"type": "string"},
+                        "uses": {"type": "integer"},
+                        "node_id": {"type": "string"},
+                        "clue_id": {"type": "string"},
+                        "effects": {"type": "array"},
+                        "source_type": {"type": "string"},
+                        "source_id": {"type": "string"},
+                    },
+                    "required": ["item_type", "name"],
+                    "additionalProperties": True,
+                },
+                handler_key="grant_item",
+                brief="直接发放个人/公共道具，不走生成模型。",
+            ),
+            ToolSpec(
                 name="use_item",
                 description="使用背包中的道具：校验归属/可见性/次数，应用效果并扣次数。",
                 parameters={

@@ -487,6 +487,83 @@ class ToolRegistry:
         }
         return {"item": item_dict, "a2a": a2a}
 
+    def _handle_grant_item(self, ctx: GameContext, args: dict) -> dict:
+        """直接发放道具（奖励/事件），不经过生成模型。"""
+        raw_type = str(args.get("item_type") or "session_item")
+        item_type = "key_item" if raw_type in {"key_item", "key"} else "session_item"
+        name = str(args.get("name") or "").strip()
+        if not name:
+            raise ValueError("缺少道具名")
+        container = str(
+            args.get("target_container")
+            or ("public" if item_type == "key_item" else "personal")
+        )
+        if item_type == "key_item" and container != "public":
+            raise ValueError("关键道具只能进公共背包")
+        if item_type == "session_item" and container != "personal":
+            raise ValueError("普通道具只能进个人背包")
+
+        owner_profile_id: int | None = None
+        if container == "personal":
+            owner_profile_id = int(
+                args.get("recipient_profile_id") or ctx.member.profile_id or 0
+            )
+            if not owner_profile_id:
+                raise ValueError("个人道具缺少获得者")
+
+        node_id = str(args.get("node_id") or "").strip() or None
+        clue_id = str(args.get("clue_id") or "").strip() or None
+        if item_type == "key_item" and not (node_id or clue_id):
+            raise ValueError("关键道具必须绑定节点或线索")
+
+        effects = args.get("effects") or []
+        if not isinstance(effects, list):
+            raise ValueError("effects 必须是数组")
+        for effect in effects:
+            if not isinstance(effect, dict):
+                raise ValueError("effects 必须是结构化对象")
+            if not effect.get("path") or not effect.get("op"):
+                raise ValueError("effect 缺少 path/op")
+            if "value" not in effect and "value_expr" not in effect:
+                raise ValueError("effect 缺少 value/value_expr")
+        if item_type == "key_item" and effects:
+            raise ValueError("关键道具不能带属性")
+
+        uses_remaining = None if item_type == "key_item" else int(args.get("uses") or 1)
+        if uses_remaining is not None and uses_remaining < 1:
+            raise ValueError("uses 必须 >= 1")
+
+        item = self.repo.create_item(
+            ctx.session,
+            ctx.room,
+            owner_profile_id=owner_profile_id,
+            container=container,
+            item_type=item_type,
+            name=name[:80],
+            description=str(args.get("description") or "")[:300],
+            uses_remaining=uses_remaining,
+            effects=effects,
+            visibility="public" if item_type == "key_item" else "personal",
+            node_id=node_id,
+            clue_id=clue_id,
+            source_type=str(args.get("source_type") or "grant"),
+            source_id=str(args.get("source_id") or ""),
+        )
+        item_dict = self.repo.item_to_dict(item)
+        visibility = "table" if container == "public" else f"player:{owner_profile_id}"
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "item.created",
+            "table",
+            visibility,
+            "system" if args.get("source_type") == "engine" else "ai",
+            None,
+            {"item": item_dict, "source": "grant"},
+            canon=True,
+        )
+        return {"item": item_dict}
+
     def _handle_use_item(self, ctx: GameContext, args: dict) -> dict:
         """双击使用道具：校验归属/次数 → 应用效果 → 扣次数 → 写事件。"""
         item_id = int(args.get("item_id") or 0)
