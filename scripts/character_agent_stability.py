@@ -69,20 +69,39 @@ def main() -> int:
         failures: list[dict] = []
         for case in cases:
             for repeat in range(max(1, args.repeats)):
-                response = client.post(
-                    "/api/v1/me/characters/chat",
-                    json={
-                        "profile_id": profile_id,
-                        "messages": [{"role": "user", "content": case["message"]}],
-                        "draft": form["base_sheet"],
-                    },
+                turns = list(
+                    case.get("messages")
+                    or [{"role": "user", "content": case["message"]}]
                 )
-                if response.status_code != 200:
+                response = None
+                history: list[dict[str, str]] = []
+                for message in turns:
+                    history.append(message)
+                    response = client.post(
+                        "/api/v1/me/characters/chat",
+                        json={
+                            "profile_id": profile_id,
+                            "messages": history,
+                            "draft": form["base_sheet"],
+                        },
+                    )
+                    if response.status_code != 200:
+                        break
+                    history.append(
+                        {
+                            "role": "assistant",
+                            "content": response.json().get("reply") or "",
+                        }
+                    )
+                if response is None or response.status_code != 200:
                     failures.append(
                         {
                             "case": case["id"],
                             "repeat": repeat,
-                            "reason": f"chat HTTP {response.status_code}",
+                            "reason": (
+                                "chat HTTP "
+                                f"{response.status_code if response else 'none'}"
+                            ),
                         }
                     )
                     continue

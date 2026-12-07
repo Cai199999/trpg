@@ -34,6 +34,16 @@
       "occupation_contains": "",
       "min_skills": 2,
       "max_skills": 3
+    },
+    {
+      "id": "archaeologist_multiturn",
+      "messages": [
+        {"role": "user", "content": "我想成为一个考古学家"},
+        {"role": "user", "content": "我更想专注遗迹、古物和文献，不要战斗方向"}
+      ],
+      "occupation_contains": "考古",
+      "min_skills": 2,
+      "max_skills": 3
     }
   ]
 }

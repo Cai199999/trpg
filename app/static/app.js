@@ -4317,11 +4317,19 @@ function renderAgentMessages() {
   }
   for (const message of state.agentMessages) {
     const bubble = document.createElement("div");
-    bubble.className = `agent-msg ${message.role}`;
+    bubble.className = `agent-msg ${message.role}${
+      message.pending ? " pending" : ""
+    }`;
     const who = document.createElement("span");
     who.className = "who";
     who.textContent = message.role === "user" ? "你" : "角色 Agent";
     bubble.append(who, document.createTextNode(message.content));
+    if (message.meta) {
+      const meta = document.createElement("div");
+      meta.className = "agent-meta";
+      meta.textContent = message.meta;
+      bubble.appendChild(meta);
+    }
     el.agentMessages.appendChild(bubble);
   }
   el.agentMessages.scrollTop = el.agentMessages.scrollHeight;
@@ -4331,6 +4339,15 @@ async function sendAgentMessage() {
   const text = el.agentInput.value.trim();
   if (!text || !state.activeProfile) return;
   state.agentMessages.push({ role: "user", content: text });
+  const payloadMessages = state.agentMessages.map((message) => ({
+    role: message.role,
+    content: message.content,
+  }));
+  const pendingIndex = state.agentMessages.push({
+    role: "assistant",
+    content: "正在整理角色卡…",
+    pending: true,
+  }) - 1;
   el.agentInput.value = "";
   renderAgentMessages();
   el.agentSend.disabled = true;
@@ -4340,7 +4357,7 @@ async function sendAgentMessage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         profile_id: state.activeProfile.id,
-        messages: state.agentMessages,
+        messages: payloadMessages,
         draft: state.characterSheet,
         room_id: state.returnToCreateRoom ? state.sessionId : undefined,
       }),
@@ -4353,14 +4370,25 @@ async function sendAgentMessage() {
     const warningText = (data.warnings || []).length
       ? `\n\n提示：${data.warnings.join("；")}`
       : "";
-    state.agentMessages.push({
+    const trace = data.trace || null;
+    const meta = trace
+      ? `本次：${trace.source} · ${(trace.latency_ms / 1000).toFixed(1)}s · ` +
+        `${trace.total_tokens} tokens · $${Number(trace.cost_usd || 0).toFixed(6)}`
+      : "";
+    state.agentMessages[pendingIndex] = {
       role: "assistant",
       content: data.reply + warningText,
-    });
+      meta,
+    };
     state.agentSheet = data.sheet || null;
     el.agentApply.hidden = !state.agentSheet;
     renderAgentMessages();
   } catch (error) {
+    state.agentMessages[pendingIndex] = {
+      role: "assistant",
+      content: "生成失败，请重试。",
+    };
+    renderAgentMessages();
     showError(error.message);
   } finally {
     el.agentSend.disabled = false;

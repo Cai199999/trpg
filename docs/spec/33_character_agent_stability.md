@@ -22,8 +22,11 @@
 
 每个用例可声明：
 
+- `message` 或 `messages`（多轮）
 - `occupation_contains`
 - `min_skills` / `max_skills`
+
+多轮用例按 `messages` 顺序逐轮调用，后一轮带上前一轮 assistant 回复。
 
 ## 运行
 

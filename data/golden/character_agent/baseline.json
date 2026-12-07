@@ -1,21 +1,22 @@
 {
-  "generated_at": "2026-12-07T17:17:33",
+  "generated_at": "2026-12-07T17:25:45",
   "cases": [
     "archaeologist",
     "doctor",
     "photographer",
     "diver",
-    "ordinary"
+    "ordinary",
+    "archaeologist_multiturn"
   ],
   "summary": {
-    "total": 5,
+    "total": 6,
     "model_rate": 1.0,
     "signature_2_3_rate": 1.0,
     "name_valid_rate": 1.0,
     "occupation_match_rate": 1.0,
-    "avg_latency_ms": 3336.6,
-    "total_tokens": 5371,
-    "estimated_cost_usd": 0.003106,
+    "avg_latency_ms": 3113.3,
+    "total_tokens": 6649,
+    "estimated_cost_usd": 0.003784,
     "failures": 0
   }
 }

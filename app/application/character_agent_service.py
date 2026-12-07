@@ -175,7 +175,7 @@ class CharacterAgentService:
             prompt_tokens / 1_000_000 * settings.llm_input_price_per_m_tokens
             + completion_tokens / 1_000_000 * settings.llm_output_price_per_m_tokens
         )
-        self._record_trace(
+        trace_summary = self._record_trace(
             profile_id,
             room_id=room_id,
             character_id=character_id,
@@ -188,6 +188,8 @@ class CharacterAgentService:
             total_tokens=total_tokens,
             cost_usd=cost_usd,
         )
+        if trace_summary:
+            final["trace"] = trace_summary
         return final
 
     @staticmethod
@@ -315,7 +317,7 @@ class CharacterAgentService:
         completion_tokens: int = 0,
         total_tokens: int = 0,
         cost_usd: float = 0.0,
-    ) -> None:
+    ) -> dict[str, Any] | None:
         """记录原始输出与 fallback 字段，失败不影响对话本身。"""
         try:
             raw_output = dict(trace.get("raw_output") or {})
@@ -346,8 +348,16 @@ class CharacterAgentService:
                 self.repo.prune_character_agent_traces(
                     session, profile_id, keep=settings.character_trace_limit
                 )
+            return {
+                "source": str(trace.get("source") or "model"),
+                "latency_ms": latency_ms,
+                "total_tokens": total_tokens,
+                "cost_usd": round(cost_usd, 6),
+                "fallback_fields": list(trace.get("fallback_fields") or []),
+                "server_skills": list(trace.get("server_skills") or []),
+            }
         except Exception:
-            return
+            return None
 
     def list_traces(self, profile_id: int, limit: int = 20) -> list[dict[str, Any]]:
         with db_session() as session:
