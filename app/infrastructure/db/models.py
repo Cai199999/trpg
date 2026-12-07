@@ -488,11 +488,21 @@ class WarehouseItem(Base):
             "container",
             "status",
         ),
+        Index(
+            "ix_warehouse_profile_container_status",
+            "profile_id",
+            "container",
+            "status",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey("user.id"), nullable=False, index=True
+    )
+    # 资产按档案隔离；历史数据可能为 NULL，查询时自然不可见。
+    profile_id: Mapped[int | None] = mapped_column(
+        ForeignKey("profile.id"), nullable=True, index=True
     )
     # warehouse：故事外仓库；backpack：账号背包。
     container: Mapped[str] = mapped_column(

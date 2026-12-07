@@ -151,44 +151,65 @@ def set_active_profile(payload: ActiveProfileRequest) -> dict:
 
 
 @router.get("/me/warehouse")
-def list_warehouse(q: str = Query(default="", max_length=100)) -> dict:
-    """故事外仓库：当前账号的持久道具，支持名称/描述搜索。"""
-    return {"items": warehouse_service.list_items(q)}
+def list_warehouse(
+    profile_id: int = Query(..., gt=0),
+    q: str = Query(default="", max_length=100),
+) -> dict:
+    """档案仓库：只返回当前档案的持久道具。"""
+    return {"items": warehouse_service.list_items(profile_id, q)}
 
 
 @router.get("/me/warehouse/history")
-def warehouse_history(limit: int = Query(default=50, ge=1, le=200)) -> dict:
-    return {"items": warehouse_service.history(limit)}
+def warehouse_history(
+    profile_id: int = Query(..., gt=0),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return {"items": warehouse_service.history(profile_id, limit)}
 
 
 @router.delete("/me/warehouse/{warehouse_item_id}")
-def delete_warehouse_item(warehouse_item_id: int) -> dict:
+def delete_warehouse_item(
+    warehouse_item_id: int, profile_id: int = Query(..., gt=0)
+) -> dict:
     return {
-        "item": warehouse_service.delete_item(warehouse_item_id, container="warehouse")
+        "item": warehouse_service.delete_item(
+            warehouse_item_id, container="warehouse", profile_id=profile_id
+        )
     }
 
 
 @router.delete("/me/backpack/{backpack_item_id}")
-def delete_backpack_item(backpack_item_id: int) -> dict:
+def delete_backpack_item(
+    backpack_item_id: int, profile_id: int = Query(..., gt=0)
+) -> dict:
     return {
-        "item": warehouse_service.delete_item(backpack_item_id, container="backpack")
+        "item": warehouse_service.delete_item(
+            backpack_item_id, container="backpack", profile_id=profile_id
+        )
     }
 
 
 @router.get("/me/backpack")
-def list_account_backpack(q: str = Query(default="", max_length=100)) -> dict:
-    """账号背包：仓库与房间之间的中间层。"""
-    return {"items": warehouse_service.list_backpack(q)}
+def list_account_backpack(
+    profile_id: int = Query(..., gt=0),
+    q: str = Query(default="", max_length=100),
+) -> dict:
+    """档案背包：仓库与房间之间的中间层。"""
+    return {"items": warehouse_service.list_backpack(profile_id, q)}
 
 
 @router.post("/me/warehouse/{warehouse_item_id}/to-backpack")
-def move_warehouse_to_backpack(warehouse_item_id: int) -> dict:
-    return {"item": warehouse_service.move_to_backpack(warehouse_item_id)}
+def move_warehouse_to_backpack(
+    warehouse_item_id: int, profile_id: int = Query(..., gt=0)
+) -> dict:
+    return {"item": warehouse_service.move_to_backpack(warehouse_item_id, profile_id)}
 
 
 @router.post("/me/backpack/{backpack_item_id}/to-warehouse")
-def move_backpack_to_warehouse(backpack_item_id: int) -> dict:
-    return {"item": warehouse_service.move_to_warehouse(backpack_item_id)}
+def move_backpack_to_warehouse(
+    backpack_item_id: int, profile_id: int = Query(..., gt=0)
+) -> dict:
+    return {"item": warehouse_service.move_to_warehouse(backpack_item_id, profile_id)}
 
 
 @router.post("/me/warehouse/{warehouse_item_id}/withdraw")

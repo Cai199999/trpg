@@ -135,7 +135,9 @@ class ItemSettlementService:
             # 仓库来源道具：未消耗则原样归还，已消耗则从仓库删除。
             if item.source_type == "warehouse" and item.source_id:
                 warehouse_item = self.repo.get_warehouse_item(
-                    session, int(item.source_id)
+                    session,
+                    int(item.source_id),
+                    profile_id=item.owner_profile_id,
                 )
                 if warehouse_item is not None:
                     if item.status == "consumed":

@@ -24,13 +24,14 @@ def _coc_room() -> tuple[int, dict]:
     return room_id, profile
 
 
-def _warehouse_item(uses: int | None = 2) -> int:
+def _warehouse_item(profile_id: int, uses: int | None = 2) -> int:
     with db_session() as session:
         repo = GameRepository()
         user = repo.get_or_create_demo_user(session)
         item = repo.create_warehouse_item(
             session,
             user.id,
+            profile_id=profile_id,
             name=f"仓库道具-{uuid.uuid4().hex[:6]}",
             description="",
             uses_remaining=uses,
@@ -53,7 +54,7 @@ def test_withdraw_then_deposit_returns_same_warehouse_item() -> None:
     room_id, profile = _coc_room()
     service = GameService()
     service.start(room_id, profile_id=profile["id"])
-    warehouse_id = _warehouse_item()
+    warehouse_id = _warehouse_item(profile["id"])
     warehouse = WarehouseService()
 
     withdrawn = warehouse.withdraw(warehouse_id, room_id, profile["id"])
@@ -74,7 +75,7 @@ def test_room_end_returns_unused_warehouse_item() -> None:
     room_id, profile = _coc_room()
     service = GameService()
     service.start(room_id, profile_id=profile["id"])
-    warehouse_id = _warehouse_item(uses=2)
+    warehouse_id = _warehouse_item(profile["id"], uses=2)
     warehouse = WarehouseService()
 
     withdrawn = warehouse.withdraw(warehouse_id, room_id, profile["id"])
@@ -92,7 +93,7 @@ def test_room_end_deletes_consumed_warehouse_item() -> None:
     room_id, profile = _coc_room()
     service = GameService()
     service.start(room_id, profile_id=profile["id"])
-    warehouse_id = _warehouse_item(uses=1)
+    warehouse_id = _warehouse_item(profile["id"], uses=1)
     warehouse = WarehouseService()
 
     withdrawn = warehouse.withdraw(warehouse_id, room_id, profile["id"])

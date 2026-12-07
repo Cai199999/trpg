@@ -28,13 +28,14 @@ def _coc_room() -> tuple[int, dict]:
     return room_id, profile
 
 
-def _warehouse_item(container: str = "warehouse") -> int:
+def _warehouse_item(profile_id: int, container: str = "warehouse") -> int:
     with db_session() as session:
         repo = GameRepository()
         user = repo.get_or_create_demo_user(session)
         item = repo.create_warehouse_item(
             session,
             user.id,
+            profile_id=profile_id,
             name=f"账号道具-{uuid.uuid4().hex[:6]}",
             description="",
             uses_remaining=1,
@@ -46,40 +47,46 @@ def _warehouse_item(container: str = "warehouse") -> int:
 
 
 def test_move_between_warehouse_and_account_backpack(monkeypatch) -> None:
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
+    )
     monkeypatch.setattr(settings, "item_account_backpack_capacity", 1)
     service = WarehouseService()
-    first = _warehouse_item()
-    second = _warehouse_item()
+    first = _warehouse_item(profile["id"])
+    second = _warehouse_item(profile["id"])
 
-    moved = service.move_to_backpack(first)
+    moved = service.move_to_backpack(first, profile["id"])
     assert moved["container"] == "backpack"
-    assert any(item["id"] == first for item in service.list_backpack())
-    assert all(item["id"] != first for item in service.list_items())
+    assert any(item["id"] == first for item in service.list_backpack(profile["id"]))
+    assert all(item["id"] != first for item in service.list_items(profile["id"]))
 
     with pytest.raises(GameError) as exc:
-        service.move_to_backpack(second)
+        service.move_to_backpack(second, profile["id"])
     assert "账号背包已满" in str(exc.value)
 
-    back = service.move_to_warehouse(first)
+    back = service.move_to_warehouse(first, profile["id"])
     assert back["container"] == "warehouse"
-    assert any(item["id"] == first for item in service.list_items())
+    assert any(item["id"] == first for item in service.list_items(profile["id"]))
 
 
 def test_delete_and_history() -> None:
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
+    )
     service = WarehouseService()
-    item_id = _warehouse_item()
-    service.move_to_backpack(item_id)
+    item_id = _warehouse_item(profile["id"])
+    service.move_to_backpack(item_id, profile["id"])
     assert any(
         event["action"] == "move_to_backpack" and event["item_id"] == item_id
-        for event in service.history()
+        for event in service.history(profile["id"])
     )
 
-    deleted = service.delete_item(item_id, "backpack")
+    deleted = service.delete_item(item_id, "backpack", profile["id"])
     assert deleted["status"] == "deleted"
-    assert all(item["id"] != item_id for item in service.list_backpack())
+    assert all(item["id"] != item_id for item in service.list_backpack(profile["id"]))
     assert any(
         event["action"] == "delete" and event["item_id"] == item_id
-        for event in service.history()
+        for event in service.history(profile["id"])
     )
 
 

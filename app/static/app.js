@@ -4374,11 +4374,14 @@ function saveSettings() {
 }
 
 async function loadWarehouse(query = state.warehouseQuery) {
+  if (!state.activeProfile) return;
   state.warehouseQuery = query || "";
   if (el.warehouseStatus) el.warehouseStatus.textContent = "加载中…";
   try {
     const data = await request(
-      `/api/v1/me/warehouse?q=${encodeURIComponent(state.warehouseQuery)}`
+      `/api/v1/me/warehouse?profile_id=${state.activeProfile.id}&q=${encodeURIComponent(
+        state.warehouseQuery
+      )}`
     );
     state.warehouseItems = data.items || [];
     renderWarehouse();
@@ -4452,13 +4455,16 @@ function renderWarehouse() {
 }
 
 async function loadAccountBackpack(query = state.accountBackpackQuery) {
+  if (!state.activeProfile) return;
   state.accountBackpackQuery = query || "";
   if (el.accountBackpackStatus) {
     el.accountBackpackStatus.textContent = "加载中…";
   }
   try {
     const data = await request(
-      `/api/v1/me/backpack?q=${encodeURIComponent(state.accountBackpackQuery)}`
+      `/api/v1/me/backpack?profile_id=${state.activeProfile.id}&q=${encodeURIComponent(
+        state.accountBackpackQuery
+      )}`
     );
     state.accountBackpackItems = data.items || [];
     renderAccountBackpack();
@@ -4534,10 +4540,12 @@ function renderAccountBackpack() {
 }
 
 async function moveWarehouseToBackpack(itemId) {
+  if (!state.activeProfile) return;
   try {
-    await request(`/api/v1/me/warehouse/${itemId}/to-backpack`, {
-      method: "POST",
-    });
+    await request(
+      `/api/v1/me/warehouse/${itemId}/to-backpack?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
     await loadWarehouse();
     await loadAccountBackpack();
     await loadWarehouseHistory();
@@ -4547,10 +4555,12 @@ async function moveWarehouseToBackpack(itemId) {
 }
 
 async function moveBackpackToWarehouse(itemId) {
+  if (!state.activeProfile) return;
   try {
-    await request(`/api/v1/me/backpack/${itemId}/to-warehouse`, {
-      method: "POST",
-    });
+    await request(
+      `/api/v1/me/backpack/${itemId}/to-warehouse?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
     await loadAccountBackpack();
     await loadWarehouse();
     await loadWarehouseHistory();
@@ -4560,8 +4570,11 @@ async function moveBackpackToWarehouse(itemId) {
 }
 
 async function loadWarehouseHistory() {
+  if (!state.activeProfile) return;
   try {
-    const data = await request("/api/v1/me/warehouse/history?limit=20");
+    const data = await request(
+      `/api/v1/me/warehouse/history?profile_id=${state.activeProfile.id}&limit=20`
+    );
     state.warehouseHistory = data.items || [];
     renderWarehouseHistory();
   } catch (error) {
@@ -4602,11 +4615,12 @@ function renderWarehouseHistory() {
 }
 
 async function deleteAccountItem(itemId, container) {
+  if (!state.activeProfile) return;
   if (!window.confirm("确定删除这个道具？删除后不可撤销。")) return;
   const path =
     container === "warehouse"
-      ? `/api/v1/me/warehouse/${itemId}`
-      : `/api/v1/me/backpack/${itemId}`;
+      ? `/api/v1/me/warehouse/${itemId}?profile_id=${state.activeProfile.id}`
+      : `/api/v1/me/backpack/${itemId}?profile_id=${state.activeProfile.id}`;
   try {
     await request(path, { method: "DELETE" });
     showToast("已删除");

@@ -449,6 +449,7 @@ class GameRepository:
         session: Session,
         user_id: int,
         *,
+        profile_id: int | None = None,
         name: str,
         description: str = "",
         item_type: str = "persistent_item",
@@ -459,6 +460,7 @@ class GameRepository:
     ) -> WarehouseItem:
         item = WarehouseItem(
             user_id=user_id,
+            profile_id=profile_id,
             container=container,
             name=name,
             description=description,
@@ -478,12 +480,14 @@ class GameRepository:
         self,
         session: Session,
         user_id: int,
+        profile_id: int,
         query: str = "",
         *,
         container: str = "warehouse",
     ) -> list[WarehouseItem]:
         statement = select(WarehouseItem).where(
             WarehouseItem.user_id == user_id,
+            WarehouseItem.profile_id == profile_id,
             WarehouseItem.container == container,
             WarehouseItem.status == "active",
         )
@@ -499,11 +503,17 @@ class GameRepository:
         return list(session.scalars(statement.order_by(WarehouseItem.id.desc())).all())
 
     def get_warehouse_item(
-        self, session: Session, item_id: int, user_id: int | None = None
+        self,
+        session: Session,
+        item_id: int,
+        user_id: int | None = None,
+        profile_id: int | None = None,
     ) -> WarehouseItem | None:
         statement = select(WarehouseItem).where(WarehouseItem.id == item_id)
         if user_id is not None:
             statement = statement.where(WarehouseItem.user_id == user_id)
+        if profile_id is not None:
+            statement = statement.where(WarehouseItem.profile_id == profile_id)
         return session.scalar(statement)
 
     def update_warehouse_item(
@@ -545,12 +555,19 @@ class GameRepository:
         return event
 
     def list_warehouse_events(
-        self, session: Session, user_id: int, limit: int = 50
+        self,
+        session: Session,
+        user_id: int,
+        profile_id: int,
+        limit: int = 50,
     ) -> list[WarehouseEvent]:
         return list(
             session.scalars(
                 select(WarehouseEvent)
-                .where(WarehouseEvent.user_id == user_id)
+                .where(
+                    WarehouseEvent.user_id == user_id,
+                    WarehouseEvent.profile_id == profile_id,
+                )
                 .order_by(WarehouseEvent.id.desc())
                 .limit(max(1, min(200, int(limit))))
             ).all()
@@ -574,6 +591,7 @@ class GameRepository:
     def warehouse_item_to_dict(item: WarehouseItem) -> dict[str, Any]:
         return {
             "id": item.id,
+            "profile_id": item.profile_id,
             "container": item.container,
             "name": item.name,
             "description": item.description,

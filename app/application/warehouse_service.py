@@ -23,33 +23,48 @@ class WarehouseService:
     def __init__(self, repo: GameRepository | None = None) -> None:
         self.repo = repo or GameRepository()
 
-    def list_items(self, query: str = "") -> list[dict[str, Any]]:
+    def _require_profile(self, session, user_id: int, profile_id: int):
+        """资产按档案隔离：拒绝访问其他账号或其他档案的道具。"""
+        profile = self.repo.get_profile(session, profile_id)
+        if profile is None or profile.user_id != user_id:
+            raise GameError("PROFILE_NOT_FOUND", "档案不存在", 404)
+        return profile
+
+    def list_items(self, profile_id: int, query: str = "") -> list[dict[str, Any]]:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
+            self._require_profile(session, user.id, profile_id)
             items = self.repo.list_warehouse_items(
-                session, user.id, query, container="warehouse"
+                session, user.id, profile_id, query, container="warehouse"
             )
             return [self.repo.warehouse_item_to_dict(item) for item in items]
 
-    def list_backpack(self, query: str = "") -> list[dict[str, Any]]:
+    def list_backpack(self, profile_id: int, query: str = "") -> list[dict[str, Any]]:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
+            self._require_profile(session, user.id, profile_id)
             items = self.repo.list_warehouse_items(
-                session, user.id, query, container="backpack"
+                session, user.id, profile_id, query, container="backpack"
             )
             return [self.repo.warehouse_item_to_dict(item) for item in items]
 
-    def history(self, limit: int = 50) -> list[dict[str, Any]]:
+    def history(self, profile_id: int, limit: int = 50) -> list[dict[str, Any]]:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
-            events = self.repo.list_warehouse_events(session, user.id, limit)
+            self._require_profile(session, user.id, profile_id)
+            events = self.repo.list_warehouse_events(
+                session, user.id, profile_id, limit
+            )
             return [self.repo.warehouse_event_to_dict(event) for event in events]
 
-    def delete_item(self, item_id: int, container: str) -> dict[str, Any]:
+    def delete_item(
+        self, item_id: int, container: str, profile_id: int
+    ) -> dict[str, Any]:
         """删除仓库/账号背包道具；不可撤销，保留审计事件。"""
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
-            item = self.repo.get_warehouse_item(session, item_id, user.id)
+            self._require_profile(session, user.id, profile_id)
+            item = self.repo.get_warehouse_item(session, item_id, user.id, profile_id)
             if item is None or item.status != "active" or item.container != container:
                 raise GameError("ACCOUNT_ITEM_NOT_FOUND", "道具不存在", 404)
             self.repo.update_warehouse_item(session, item, status="deleted")
@@ -59,18 +74,20 @@ class WarehouseService:
                 "delete",
                 item_id=item.id,
                 from_container=item.container,
+                profile_id=profile_id,
                 payload={"name": item.name},
             )
             return self.repo.warehouse_item_to_dict(item)
 
-    def move_to_backpack(self, item_id: int) -> dict[str, Any]:
+    def move_to_backpack(self, item_id: int, profile_id: int) -> dict[str, Any]:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
-            item = self.repo.get_warehouse_item(session, item_id, user.id)
+            self._require_profile(session, user.id, profile_id)
+            item = self.repo.get_warehouse_item(session, item_id, user.id, profile_id)
             if item is None or item.status != "active" or item.container != "warehouse":
                 raise GameError("WAREHOUSE_ITEM_NOT_FOUND", "仓库道具不存在", 404)
             current = self.repo.list_warehouse_items(
-                session, user.id, container="backpack"
+                session, user.id, profile_id, container="backpack"
             )
             if len(current) >= settings.item_account_backpack_capacity:
                 raise GameError(
@@ -86,18 +103,20 @@ class WarehouseService:
                 item_id=item.id,
                 from_container="warehouse",
                 to_container="backpack",
+                profile_id=profile_id,
                 payload={"name": item.name},
             )
             return self.repo.warehouse_item_to_dict(item)
 
-    def move_to_warehouse(self, item_id: int) -> dict[str, Any]:
+    def move_to_warehouse(self, item_id: int, profile_id: int) -> dict[str, Any]:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
-            item = self.repo.get_warehouse_item(session, item_id, user.id)
+            self._require_profile(session, user.id, profile_id)
+            item = self.repo.get_warehouse_item(session, item_id, user.id, profile_id)
             if item is None or item.status != "active" or item.container != "backpack":
                 raise GameError("BACKPACK_ITEM_NOT_FOUND", "账号背包道具不存在", 404)
             current = self.repo.list_warehouse_items(
-                session, user.id, container="warehouse"
+                session, user.id, profile_id, container="warehouse"
             )
             if len(current) >= settings.item_warehouse_capacity:
                 raise GameError(
@@ -113,6 +132,7 @@ class WarehouseService:
                 item_id=item.id,
                 from_container="backpack",
                 to_container="warehouse",
+                profile_id=profile_id,
                 payload={"name": item.name},
             )
             return self.repo.warehouse_item_to_dict(item)
@@ -123,8 +143,9 @@ class WarehouseService:
         """仓库道具带入当前房间的个人背包。"""
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
+            self._require_profile(session, user.id, profile_id)
             warehouse_item = self.repo.get_warehouse_item(
-                session, warehouse_item_id, user.id
+                session, warehouse_item_id, user.id, profile_id
             )
             if warehouse_item is None or warehouse_item.status != "active":
                 raise GameError("WAREHOUSE_ITEM_NOT_FOUND", "仓库道具不存在", 404)
@@ -198,6 +219,7 @@ class WarehouseService:
         """房间个人背包 → 仓库；仓库来源道具优先原样归还。"""
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
+            self._require_profile(session, user.id, profile_id)
             room = self.repo.get_room(session, room_id)
             if room is None:
                 raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
@@ -212,7 +234,7 @@ class WarehouseService:
 
             if item.source_type == "warehouse" and item.source_id:
                 warehouse_item = self.repo.get_warehouse_item(
-                    session, int(item.source_id), user.id
+                    session, int(item.source_id), user.id, profile_id
                 )
                 if warehouse_item is not None:
                     self.repo.update_warehouse_item(
@@ -255,7 +277,7 @@ class WarehouseService:
                     }
 
             current = self.repo.list_warehouse_items(
-                session, user.id, container="backpack"
+                session, user.id, profile_id, container="backpack"
             )
             if len(current) >= settings.item_account_backpack_capacity:
                 raise GameError(
@@ -266,6 +288,7 @@ class WarehouseService:
             warehouse_item = self.repo.create_warehouse_item(
                 session,
                 user.id,
+                profile_id=profile_id,
                 name=item.name,
                 description=item.description,
                 item_type="persistent_item",
