@@ -368,7 +368,7 @@ Narrativespace 的技能设计给出可操作参考：按 `scene_pressure`
 | 动作观测 | `hint.offered.guide_action / npc_id`；快照 `extra.guide.action / npc_id` |
 | 沉浸保护 | `is_meta_probe` 检测系统提示/隐藏节点/规则代码/API 等追问；不调用模型，用 NPC 或环境软拒绝拉回场景 |
 | 软拒绝观测 | `narration.soft_refused`、`snapshot.entry_kind=soft_refusal`、`intent=meta_probe` |
-| 玩家拒绝 | 第一次触发局部替代路线（物化 recovery 节点，保留原目标）；连续第二次进入 guaranteed 结局并结算；写 `player.refused` |
+| 玩家拒绝 | 第一次触发局部替代路线；**只有房主/GM** 连续第二次拒绝才进入 guaranteed 结局并结算；非房主拒绝只走替代路线或留在原地 |
 | 拒绝观测 | `player.refused`、`snapshot.entry_kind=player_refusal`、`intent=refusal` |
 | 保底覆盖 | 生成式与预设 run sheet 都必须包含 guaranteed 结局 |
 | 测试 | `tests/test_guaranteed_ending.py`、`tests/test_deviation_guide.py`、`tests/test_scene_pressure.py`、`tests/test_choice_options.py` |

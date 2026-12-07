@@ -2649,8 +2649,10 @@ class GameService:
         text_out = refusal_text()
         ended = False
         replan: dict[str, Any] | None = None
+        # 只有房主/GM 有能力结束房间；其他玩家拒绝不改变房间状态。
+        can_end = member.role in {"host", "gm"}
 
-        if refusal_count < 2:
+        if refusal_count < 2 or not can_end:
             replan = self._refusal_replan(session, room, state, text, turn_id)
             if replan:
                 text_out = (
@@ -2658,7 +2660,7 @@ class GameService:
                     "方向不变，但会多花一些时间。"
                 )
 
-        if refusal_count >= 2:
+        if refusal_count >= 2 and can_end:
             run_sheet = room.run_sheet_json or {}
             ending = next(
                 (
@@ -2692,6 +2694,7 @@ class GameService:
                 "count": refusal_count,
                 "turn_id": turn_id,
                 "ending_id": state.get("ending_id"),
+                "can_end": can_end,
                 "replan": replan or {},
             },
             canon=False,
@@ -2790,6 +2793,7 @@ class GameService:
             extra={
                 "refusal_count": refusal_count,
                 "ended": ended,
+                "can_end": can_end,
                 "ending_id": state.get("ending_id"),
                 "replan": replan or {},
                 "guide": guide_fields["extra"],

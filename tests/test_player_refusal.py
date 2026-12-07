@@ -1,7 +1,11 @@
+from sqlalchemy import select
+
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.domain.immersion_guard import is_explicit_refusal
+from app.infrastructure.db.models import RoomMember
+from app.infrastructure.db.session import db_session
 
 
 def _coc_room() -> tuple[int, dict]:
@@ -24,6 +28,32 @@ def test_explicit_refusal_detection() -> None:
     assert is_explicit_refusal("我不玩了")
     assert is_explicit_refusal("不想继续了")
     assert not is_explicit_refusal("我继续调查")
+
+
+def test_non_host_refusal_never_ends_room() -> None:
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+    with db_session() as session:
+        member = session.scalar(
+            select(RoomMember).where(
+                RoomMember.room_id == room_id,
+                RoomMember.profile_id == profile["id"],
+            )
+        )
+        assert member is not None
+        member.role = "player"
+
+    first = service.act(room_id, "我不玩了", profile_id=profile["id"])
+    second = service.act(room_id, "我不想继续了", profile_id=profile["id"])
+    assert first.ended is False
+    assert second.ended is False
+
+    events = service.get_events(room_id)
+    assert not any(event["type"] == "ending.guaranteed_entered" for event in events)
+    refused = [event for event in events if event["type"] == "player.refused"]
+    assert refused
+    assert refused[-1]["payload"]["can_end"] is False
 
 
 def test_first_refusal_stays_second_enters_guaranteed_ending() -> None:

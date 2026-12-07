@@ -29,13 +29,20 @@
 - 写 `player.refused(count=1)`、`recovery.node.created(reason=player_refused)`；
 - 如果无法物化（无可用 link / 关闭 recovery / 已在 recovery），则留在原地。
 
-连续第二次拒绝：
+连续第二次拒绝（仅房主/GM）：
 
 - 不再物化新的替代路线；
 - 选 guaranteed 结局（没有则回退 `select_ending`）；
 - 写 `ending.guaranteed_entered(reason=player_refused)`；
 - 调 `ItemSettlementService` 回滚道具效果并清理；
 - 房间结束，快照 `ended=true`。
+
+非房主玩家拒绝：
+
+- 永远不能结束房间；
+- 只尝试替代路线，无法物化时留在原地；
+- `player.refused.can_end=false`；
+- 结束游戏仍只能由房主通过结束房间接口触发。
 
 ## 拒绝短语
 
