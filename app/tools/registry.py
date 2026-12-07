@@ -24,6 +24,7 @@ from app.application.item_settlement_service import ItemSettlementService
 from app.application.secret_thread_service import SecretThreadService
 from app.application.trait_service import TraitRejected, TraitService
 from app.config import settings
+from app.domain.coc_intents import validate_coc_check
 from app.domain.coc_skills import (
     SOCIAL_APPROACH_SKILLS,
     best_social_approach,
@@ -155,6 +156,10 @@ class ToolRegistry:
         if str(args.get("kind") or "skill") != "characteristic" and skill_id:
             if is_skill_removed(sheet, skill_id):
                 raise ValueError(f"技能已删除：{skill_id}")
+        if ctx.ruleset.descriptor.id == "coc7e":
+            rejection = validate_coc_check(sheet, args, ctx.action)
+            if rejection:
+                raise ValueError(rejection)
         outcome = CheckService(ctx.ruleset, ctx.pack, settings.dice_seed).resolve(
             sheet, args
         )

@@ -1,0 +1,135 @@
+from typing import Any
+
+from app.application.game_service import GameService
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
+from app.domain.coc_intents import validate_coc_check
+from app.infrastructure.content.loader import ContentPackLoader
+from app.infrastructure.db.session import db_session
+
+
+def _sheet() -> dict:
+    return ContentPackLoader().get("core_coc7e", "1.0.0").pregen("reporter").sheet
+
+
+def test_strength_cannot_decipher_occult_text() -> None:
+    reason = validate_coc_check(
+        _sheet(),
+        {"kind": "characteristic", "skill": "str"},
+        "我用力量去解读这个符文",
+    )
+    assert reason is not None
+    assert "int" in reason and "edu" in reason
+
+    assert (
+        validate_coc_check(
+            _sheet(),
+            {"kind": "characteristic", "skill": "int"},
+            "我用力量去解读这个符文",
+        )
+        is None
+    )
+
+
+def test_explicit_intent_rejects_wrong_skill_and_attribute() -> None:
+    sheet = _sheet()
+    assert (
+        validate_coc_check(
+            sheet,
+            {"kind": "skill", "skill": "fighting_brawl", "intent": "decipher_occult"},
+        )
+        is not None
+    )
+    assert (
+        validate_coc_check(
+            sheet,
+            {"kind": "characteristic", "skill": "str", "intent": "decipher_occult"},
+        )
+        is not None
+    )
+    assert (
+        validate_coc_check(
+            sheet,
+            {"kind": "skill", "skill": "occult", "intent": "decipher_occult"},
+        )
+        is None
+    )
+
+
+def test_unknown_or_removed_skill_is_rejected() -> None:
+    sheet = _sheet()
+    assert validate_coc_check(sheet, {"kind": "skill", "skill": "not_a_skill"})
+    sheet["removed_skills"] = ["persuade"]
+    assert "已删除" in str(
+        validate_coc_check(sheet, {"kind": "skill", "skill": "persuade"})
+    )
+
+
+def test_custom_skill_is_allowed() -> None:
+    sheet = _sheet()
+    sheet["skills"]["custom_diving_photo"] = 1
+    sheet["skill_labels"] = {"custom_diving_photo": "潜水摄影"}
+    assert (
+        validate_coc_check(sheet, {"kind": "skill", "skill": "custom_diving_photo"})
+        is None
+    )
+
+
+def _run_tool(
+    service: GameService, session_id: int, tool: str, args: dict[str, Any]
+) -> dict:
+    with db_session() as db:
+        room = service.repo.get_room(db, session_id)
+        assert room is not None
+        member = service.repo.get_member(db, room.id)
+        assert member is not None
+        ruleset, pack = service._resolve_room_ruleset(db, room)
+        ctx = service._tool_context(db, room, member, ruleset, pack)
+        return service.tools.execute(ctx, tool, args)
+
+
+def _coc_room() -> tuple[int, dict]:
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="coc7e",
+            content_pack_id="core_coc7e",
+            module_id="the_thirteenth_bell",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    return room_id, profile
+
+
+def test_engine_rejects_strength_occult_check() -> None:
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+
+    rejected = _run_tool(
+        service,
+        room_id,
+        "coc_check",
+        {
+            "kind": "characteristic",
+            "skill": "str",
+            "intent": "decipher_occult",
+        },
+    )
+    assert rejected["ok"] is False
+    assert "只能使用属性" in rejected["error"]
+
+    accepted = _run_tool(
+        service,
+        room_id,
+        "coc_check",
+        {
+            "kind": "characteristic",
+            "skill": "int",
+            "intent": "decipher_occult",
+        },
+    )
+    assert accepted["ok"] is True

@@ -1,0 +1,134 @@
+"""CoC 检定合法性：意图 → 技能候选 → 允许属性。
+
+边界：
+- 玩家只描述行动；LLM 只能提议检定参数，最终由引擎校验；
+- 规则包没有声明的“技能-属性”组合直接拒绝；
+- 未登记技能直接拒绝，不再回退到某个固定目标值；
+- 这里只做纯校验，不掷骰、不改状态。
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.domain.coc_skills import (
+    COC_SKILL_IDS,
+    is_skill_removed,
+    removed_skills,
+)
+
+CHARACTERISTIC_KEYS = {"str", "con", "siz", "dex", "app", "int", "pow", "edu"}
+
+INTENTS: dict[str, dict[str, Any]] = {
+    "decipher_occult": {
+        "label": "解读神秘文本/符文",
+        "skills": ("occult", "library_use"),
+        "attributes": ("int", "edu"),
+        "keywords": ("符文", "解读", "仪式", "咒文", "铭文", "神秘", "古书", "刻字"),
+    },
+    "investigate_scene": {
+        "label": "调查现场",
+        "skills": ("spot_hidden", "listen", "track"),
+        "attributes": ("int", "dex"),
+        "keywords": ("调查", "观察", "搜查", "查看", "痕迹", "抓痕", "线索"),
+    },
+    "climb": {
+        "label": "攀爬",
+        "skills": ("climb",),
+        "attributes": ("str", "dex"),
+        "keywords": ("攀", "爬", "翻越", "爬上"),
+    },
+    "stealth": {
+        "label": "潜行",
+        "skills": ("stealth",),
+        "attributes": ("dex",),
+        "keywords": ("潜行", "躲藏", "悄悄", "潜入"),
+    },
+    "social": {
+        "label": "社交交涉",
+        "skills": ("persuade", "fast_talk", "charm", "intimidate"),
+        "attributes": ("app",),
+        "keywords": ("说服", "交涉", "谈判", "恐吓", "打听", "询问"),
+    },
+    "fight": {
+        "label": "战斗",
+        "skills": ("fighting_brawl",),
+        "attributes": ("str", "dex"),
+        "keywords": ("攻击", "格斗", "搏斗", "拳", "打"),
+    },
+    "first_aid": {
+        "label": "急救",
+        "skills": ("first_aid", "medicine"),
+        "attributes": ("int", "dex"),
+        "keywords": ("急救", "治疗", "包扎", "伤口"),
+    },
+}
+
+
+def infer_intent(text: str) -> str | None:
+    """从玩家行动文本推断检定意图；只用于属性检定的合法性兜底。"""
+    lowered = str(text or "")
+    for intent_id, spec in INTENTS.items():
+        if any(keyword in lowered for keyword in spec["keywords"]):
+            return intent_id
+    return None
+
+
+def _target(args: dict[str, Any]) -> str:
+    return str(
+        args.get("skill")
+        or args.get("target_key")
+        or args.get("attack")
+        or args.get("spell")
+        or args.get("ability")
+        or ""
+    ).strip()
+
+
+def validate_coc_check(
+    sheet: dict[str, Any], args: dict[str, Any], action: str = ""
+) -> str | None:
+    """返回拒绝原因；None 表示合法。"""
+    kind = str(args.get("kind") or "skill")
+    if kind not in {"skill", "characteristic", "opposed", "attack"}:
+        return None
+    target = _target(args)
+    if not target:
+        return "缺少检定技能/属性"
+
+    if is_skill_removed(sheet, target):
+        return f"技能已删除：{target}"
+
+    requested_intent = str(args.get("intent") or "").strip()
+    intent_id = requested_intent or (
+        infer_intent(action) if kind == "characteristic" else None
+    )
+    intent = INTENTS.get(intent_id) if intent_id else None
+    if intent_id and intent is None:
+        return f"未知检定意图：{intent_id}"
+
+    if kind == "skill":
+        custom = target in (sheet.get("skill_labels") or {}) or target in (
+            sheet.get("skills") or {}
+        )
+        if target not in COC_SKILL_IDS and not custom:
+            return f"未登记技能：{target}"
+        if intent is not None and target not in intent["skills"]:
+            labels = "、".join(intent["skills"])
+            return f"「{intent['label']}」只能使用：{labels}"
+        return None
+
+    if kind == "characteristic":
+        if target not in CHARACTERISTIC_KEYS:
+            return f"未知属性：{target}"
+        if intent is not None and target not in intent["attributes"]:
+            labels = "、".join(intent["attributes"])
+            return f"「{intent['label']}」只能使用属性：{labels}"
+        return None
+
+    return None
+
+
+def removed_skill_ids(sheet: dict[str, Any]) -> set[str]:
+    """暴露给测试/审计的已删除技能集合。"""
+    return removed_skills(sheet)

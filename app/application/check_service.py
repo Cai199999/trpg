@@ -29,6 +29,7 @@ _EXTRA_KEYS = (
     "ac",
     "slot_level",
     "ability",
+    "intent",
 )
 
 

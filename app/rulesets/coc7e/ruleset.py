@@ -746,6 +746,10 @@ class CoC7eRuleSet:
                     "properties": {
                         "kind": {"enum": ["skill", "characteristic"]},
                         "skill": {"type": "string"},
+                        "intent": {
+                            "type": "string",
+                            "description": "检定意图；服务端按规则映射校验技能/属性",
+                        },
                         "difficulty": difficulty,
                         "bonus_dice": {"type": "integer"},
                         "penalty_dice": {"type": "integer"},
@@ -778,6 +782,7 @@ class CoC7eRuleSet:
                     "properties": {
                         "kind": {"const": "opposed"},
                         "skill": {"type": "string"},
+                        "intent": {"type": "string"},
                         "opponent_target": {"type": "integer"},
                     },
                     "additionalProperties": True,
