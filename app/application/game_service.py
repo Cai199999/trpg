@@ -27,6 +27,7 @@ from app.application.guide_policy import (
 )
 from app.application.intent_classifier import classify_intent
 from app.config import settings
+from app.application.adventure_settlement_service import AdventureSettlementService
 from app.application.item_settlement_service import ItemSettlementService
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
@@ -191,6 +192,7 @@ class GameService:
         self.narration_validator = narration_validator or NarrationValidator()
         self.semantic_reviewer = semantic_reviewer or SemanticReviewService()
         self.item_settlement = ItemSettlementService(self.repo)
+        self.adventure_settlement = AdventureSettlementService(self.repo)
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
 
@@ -1246,6 +1248,8 @@ class GameService:
             if target in {"ended", "cancelled"}:
                 ruleset, _pack = self._resolve_room_ruleset(session, room)
                 self.item_settlement.settle(session, room, ruleset)
+                if target == "ended":
+                    self.adventure_settlement.settle(session, room, ruleset)
             previous = room.status
             room.status = target
             if target == "ended":

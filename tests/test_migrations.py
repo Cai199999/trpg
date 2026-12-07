@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 
 BASELINE = "0001_baseline"
-HEAD = "0019_warehouse_events"
+HEAD = "0020_character_adventure_count"
 
 
 def _config(url: str) -> Config:

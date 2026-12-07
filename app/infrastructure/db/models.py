@@ -354,6 +354,10 @@ class Character(Base):
         Boolean, default=False, nullable=False, server_default="0"
     )
     status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    # 完成过的冒险次数；绑定角色，不挂档案。开局不改，冒险结束 +1。
+    adventure_count: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False, server_default="0"
+    )
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow

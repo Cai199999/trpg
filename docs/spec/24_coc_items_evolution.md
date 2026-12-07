@@ -1,7 +1,7 @@
 # CoC 平台道具与效果演进（设计草案）
 
 > 版本：v0.2（2026-12-07）  
-> 状态：设计固化，未实现；**CoC 先行，账号资产后置**；含归属/可见性/永久性/迁移口径修订  
+> 状态：3A/3B/3C 主要能力已落地；3D 账号资产部分落地；**CoC 先行**；含归属/可见性/永久性/迁移口径修订  
 > 定位：把局内道具、关键道具、条件与效果账本落到当前 CoC 平台。  
 > 相关：`20_items_backpack_effects.md`、`21_state_effects_ledger.md`、
 > `22_story_generation_and_guidance.md`、`16_context_memory_retrieval.md`、
@@ -222,7 +222,7 @@
 
 > 当前实现：`use_item` 已落地（校验归属/次数、应用效果、次数 -1、
 > `item.used`/`item.consumed`）；房间结束/取消已按账本回滚 `item_use`
-> 效果并把道具置为 `expired`；拖出丢弃待做。
+> 效果并把道具置为 `expired`；拖出丢弃、仓库/账号背包已落地。
 
 #### 生命周期与永久性
 
@@ -294,7 +294,10 @@ DiceFrame 的做法是把“死亡 / 永久疯狂”做成引擎硬状态，而�
 
 ### 5.7 特质层现状与缺口（2026-12-07 核实）
 
-目前**没有统一的特质层**，只有零散字段：
+> 2026-12-07 已补齐统一特质层：`app/domain/traits.py` +
+> `app/application/trait_service.py`；下表保留为当时的缺口清单，便于回溯。
+
+此前**没有统一的特质层**，只有零散字段：
 
 | 规则集 | 现状 | 缺口 |
 | --- | --- | --- |
@@ -563,6 +566,33 @@ DiceFrame 的原则是“骰点先发生，结果再被叙述”，且由服务�
 - 终局档案写入后不可修改；
 - 回放使用记录中的掷值，不重新掷骰；
 - 客户端只负责动画，不生成随机数、不改结果。
+
+### 5.10 3B 实现：特质、条件与硬核生命周期（2026-12-07）
+
+| 能力 | 位置 |
+| --- | --- |
+| 统一特质 schema | `app/domain/traits.py`：`trait_id/name/scope/effects/stacking/visibility` |
+| 生命周期 | `permanent` / `adventures:N` / `until_event:<id>` |
+| 特质服务 | `app/application/trait_service.py`：获取、叠加、移除、按事件/冒险过期 |
+| 效果共存亡 | 特质效果走 `EffectService`，移除时按 `applied_effects` 整体回滚 |
+| 工具 | CoC `trait_grant` / `trait_remove` / `trait_expire` / `coc_condition` |
+| 条件归一 | CoC `conditions` 与 `combat.conditions` 合并到顶层 |
+| 生命状态 | `coc_lifecycle`：死亡要求 HP=0，永久疯狂要求 SAN=0 或触发标记 |
+| 冒险结算 | `app/application/adventure_settlement_service.py` |
+| 硬核死亡 | 回滚属性到开局快照、保留特质、清空背包、角色进墓地 |
+| 永久疯狂 | 角色状态写 `permanent_madness`，不能进入新冒险 |
+| 冒险次数 | `character.adventure_count`，每完成一局 +1；迁移 `0020` |
+| 墓地 | CoC 默认关闭；只有带 `dead` 标签的硬核死亡角色显示 |
+| 面板 | CoC 角色面板新增“特质与状态”区 |
+| 测试 | `tests/test_traits.py` |
+
+口径：
+
+- 永久且携带属性的特质只允许 `difficulty=hardcore`；
+- 同 `trait_id` 不重复，`stacking` 支持 `ignore/replace/stack/max`；
+- 非硬核死亡回滚到开局快照，不写永久属性残留；
+- 死亡/永久疯狂只能由引擎工具裁决，AI 叙事不能直接改写；
+- 死亡/永久疯狂角色不能进入新冒险。
 
 ## 6. 走完这些链路能给平台带来什么
 

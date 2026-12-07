@@ -756,6 +756,12 @@ class RoomService:
                 raise GameError(
                     "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
                 )
+            if character.status in {"dead", "permanent_madness", "retired"}:
+                raise GameError(
+                    "CHARACTER_UNAVAILABLE",
+                    f"角色状态为 {character.status}，不能进入新冒险",
+                    409,
+                )
             # “不允许自带卡”只禁止从角色库带入外部角色；
             # 房间内新建（origin=room）仍然允许。
             if not allow_custom and character.origin != "room":

@@ -86,15 +86,20 @@ class LobbyService:
             panel = ruleset.build_panel(sheet, state={})
 
             characters = self.profile_repo.list_characters(session, profile.id)
-            graveyard = (
-                [
-                    self._character_dict(character)
-                    for character in characters
-                    if character.status == "dead"
-                ]
-                if config["graveyard"]
-                else []
-            )
+            dead_characters = [
+                self._character_dict(character)
+                for character in characters
+                if character.status == "dead"
+            ]
+            # CoC 默认关闭墓地；只有硬核死亡（带 dead 标签）才按需显示。
+            hardcore_dead = [
+                self._character_dict(character)
+                for character in characters
+                if character.status == "dead"
+                and "dead" in set(character.tags_json or [])
+            ]
+            graveyard_enabled = bool(config["graveyard"] or hardcore_dead)
+            graveyard = dead_characters if config["graveyard"] else hardcore_dead
             rooms = self.lobby_repo.list_open_rooms(
                 session, config["ruleset_id"], profile_id=profile.id
             )
@@ -123,7 +128,7 @@ class LobbyService:
                     "features": {
                         "friends": True,
                         "characters": True,
-                        "graveyard": bool(config["graveyard"]),
+                        "graveyard": graveyard_enabled,
                     },
                     "official_presets": official_presets,
                     "tag_catalog": catalog_payload(profile.slot),
@@ -256,5 +261,6 @@ class LobbyService:
             "ruleset_version": character.ruleset_version,
             "schema_version": character.schema_version,
             "status": character.status,
+            "adventure_count": int(character.adventure_count or 0),
             "version": character.version,
         }

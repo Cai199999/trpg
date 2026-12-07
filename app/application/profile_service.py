@@ -251,6 +251,7 @@ class ProfileService:
             "content_pack_id": character.content_pack_id,
             "content_pack_version": character.content_pack_version,
             "status": character.status,
+            "adventure_count": int(character.adventure_count or 0),
             "version": character.version,
             "origin": character.origin or "lobby",
             "tags": list(character.tags_json or []),

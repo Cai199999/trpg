@@ -152,6 +152,7 @@
         "app/domain/rulesets/*.py",
         "app/domain/coc_skills.py",
         "app/domain/character_labels.py",
+        "app/domain/traits.py",
         "app/application/check_service.py",
         "app/application/ruleset_registry.py",
         "app/tools/dice.py"
@@ -261,6 +262,8 @@
         "app/application/a2a_feedback_service.py",
         "app/application/item_agent_service.py",
         "app/application/item_settlement_service.py",
+        "app/application/adventure_settlement_service.py",
+        "app/application/trait_service.py",
         "app/application/effect_service.py",
         "app/domain/effects.py",
         "app/application/context_service.py",

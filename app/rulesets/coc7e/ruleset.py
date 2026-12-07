@@ -23,6 +23,7 @@ from app.domain.rulesets.models import (
 )
 from app.domain.rulesets.panels import FieldSpec, PanelSpec, SectionSpec
 from app.domain.rulesets.tools import ToolSpec
+from app.domain.traits import scope_label
 from app.rulesets.coc7e.checks import (
     degree_label,
     is_success,
@@ -173,6 +174,14 @@ def normalize_character(sheet: dict[str, Any]) -> dict[str, Any]:
     character.setdefault("inventory", [])
     character.setdefault("background", {})
     character.setdefault("mythos", {"cthulhu_mythos": mythos})
+    # conditions 归一到顶层；旧数据可能只写在 combat.conditions。
+    top_conditions = list(character.get("conditions") or [])
+    combat_conditions = list((character.get("combat") or {}).get("conditions") or [])
+    merged_conditions = list(dict.fromkeys(top_conditions + combat_conditions))
+    character["conditions"] = merged_conditions
+    if isinstance(character.get("combat"), dict):
+        character["combat"]["conditions"] = merged_conditions
+    character.setdefault("traits", [])
     return character
 
 
@@ -592,6 +601,29 @@ class CoC7eRuleSet:
             f"{derived.get('san', 0)}/{derived.get('max_san', 0)}",
             sections=(
                 SectionSpec(id="vitals", title="状态", fields=vitals),
+                SectionSpec(
+                    id="traits",
+                    title="特质与状态",
+                    fields=(
+                        FieldSpec(
+                            id="conditions",
+                            label="当前状态",
+                            kind="tags",
+                            value=list(character.get("conditions") or []),
+                        ),
+                        FieldSpec(
+                            id="traits",
+                            label="特质",
+                            kind="list",
+                            value=[
+                                f"{trait.get('name') or trait.get('trait_id')}"
+                                f"（{scope_label(str(trait.get('scope') or ''))}）"
+                                for trait in (character.get("traits") or [])
+                                if isinstance(trait, dict)
+                            ],
+                        ),
+                    ),
+                ),
                 SectionSpec(id="characteristics", title="属性", fields=characteristics),
                 SectionSpec(id="skills", title="技能", kind="table", rows=skills),
                 SectionSpec(
@@ -857,6 +889,93 @@ class CoC7eRuleSet:
                 },
                 handler_key="use_item",
                 brief="使用个人或公共道具；扣次数并应用效果。",
+            ),
+            ToolSpec(
+                name="trait_grant",
+                description=(
+                    "给角色添加特质；特质可携带属性效果，效果与特质共存亡。"
+                    "永久且带属性的特质只允许硬核房间。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "trait_id": {"type": "string"},
+                        "name": {"type": "string"},
+                        "scope": {"type": "string"},
+                        "adventures": {"type": "integer"},
+                        "until_event": {"type": "string"},
+                        "effects": {"type": "array"},
+                        "visibility": {"enum": ["owner", "table"]},
+                        "stacking": {"enum": ["ignore", "replace", "stack", "max"]},
+                        "max_stacks": {"type": "integer"},
+                        "source_type": {"type": "string"},
+                        "source_id": {"type": "string"},
+                    },
+                    "required": ["name"],
+                    "additionalProperties": True,
+                },
+                handler_key="trait_grant",
+                brief="添加角色特质；可带属性效果，永久带属性仅硬核。",
+            ),
+            ToolSpec(
+                name="trait_remove",
+                description="移除角色特质，并按账本整体回滚它携带的属性效果。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "trait_id": {"type": "string"},
+                        "reason": {"type": "string"},
+                    },
+                    "required": ["trait_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="trait_remove",
+                brief="移除特质并回滚其属性效果。",
+            ),
+            ToolSpec(
+                name="trait_expire",
+                description="触发事件时移除 until_event:<id> 特质。",
+                parameters={
+                    "type": "object",
+                    "properties": {"event_id": {"type": "string"}},
+                    "required": ["event_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="trait_expire",
+                brief="按事件解除 until_event 特质。",
+            ),
+            ToolSpec(
+                name="coc_lifecycle",
+                description=(
+                    "引擎裁决死亡/永久疯狂。AI 只能提议，不能直接写状态；"
+                    "死亡要求 HP=0，永久疯狂要求 SAN=0 或已标记触发。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "event": {"enum": ["death", "permanent_madness"]},
+                        "reason": {"type": "string"},
+                    },
+                    "required": ["event"],
+                    "additionalProperties": True,
+                },
+                handler_key="lifecycle",
+                brief="提议死亡/永久疯狂，由引擎裁决。",
+            ),
+            ToolSpec(
+                name="coc_condition",
+                description="添加/移除角色状态（如临时疯狂、恐惧症）；写入统一 conditions。",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "condition": {"type": "string"},
+                        "add": {"type": "boolean"},
+                    },
+                    "required": ["condition"],
+                    "additionalProperties": True,
+                },
+                handler_key="condition",
+                brief="添加/移除临时状态；写入 conditions。",
             ),
             ToolSpec(
                 name="move_token",

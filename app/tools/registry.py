@@ -22,6 +22,7 @@ from app.application.effect_service import EffectService, new_proposal_id
 from app.application.item_agent_service import ItemAgentService
 from app.application.item_settlement_service import ItemSettlementService
 from app.application.secret_thread_service import SecretThreadService
+from app.application.trait_service import TraitRejected, TraitService
 from app.config import settings
 from app.domain.coc_skills import SOCIAL_APPROACH_SKILLS, best_social_approach
 from app.domain.content import ContentPack
@@ -85,6 +86,7 @@ class ToolRegistry:
         self.analytics = analytics or AnalyticsService()
         self.secret_threads = SecretThreadService(repo, analytics=self.analytics)
         self.effects = EffectService(repo)
+        self.traits = TraitService(repo)
 
     def execute(
         self, ctx: GameContext, tool: str, args: dict[str, Any]
@@ -699,6 +701,10 @@ class ToolRegistry:
         elif not add and condition in conditions:
             conditions.remove(condition)
         sheet["conditions"] = conditions
+        # CoC 旧数据读 combat.conditions；写入时保持两处一致。
+        combat = sheet.get("combat")
+        if isinstance(combat, dict):
+            combat["conditions"] = list(conditions)
         self.repo.update_character(ctx.session, ctx.room_character, sheet)
         self.repo.append_event(
             ctx.session,
@@ -716,6 +722,118 @@ class ToolRegistry:
             },
         )
         return {"conditions": conditions}
+
+    def _handle_trait_grant(self, ctx: GameContext, args: dict) -> dict:
+        try:
+            return self.traits.grant(
+                ctx.session,
+                ctx.room,
+                ctx.room_character,
+                args,
+                ctx.ruleset,
+                profile_id=ctx.member.profile_id,
+                turn_id=ctx.turn_id,
+                source_type=str(args.get("source_type") or "story_event"),
+                source_id=str(args.get("source_id") or ""),
+            )
+        except TraitRejected as exc:
+            raise ValueError(str(exc)) from exc
+
+    def _handle_trait_remove(self, ctx: GameContext, args: dict) -> dict:
+        trait_id = str(args.get("trait_id") or "").strip()
+        if not trait_id:
+            raise ValueError("缺少 trait_id")
+        try:
+            return self.traits.remove(
+                ctx.session,
+                ctx.room,
+                ctx.room_character,
+                trait_id,
+                ctx.ruleset,
+                profile_id=ctx.member.profile_id,
+                turn_id=ctx.turn_id,
+                reason=str(args.get("reason") or ""),
+            )
+        except TraitRejected as exc:
+            raise ValueError(str(exc)) from exc
+
+    def _handle_trait_expire(self, ctx: GameContext, args: dict) -> dict:
+        event_id = str(args.get("event_id") or "").strip()
+        if not event_id:
+            raise ValueError("缺少 event_id")
+        removed = self.traits.expire_for_event(
+            ctx.session,
+            ctx.room,
+            ctx.room_character,
+            event_id,
+            ctx.ruleset,
+            profile_id=ctx.member.profile_id,
+            turn_id=ctx.turn_id,
+        )
+        return {"expired": removed}
+
+    def _handle_lifecycle(self, ctx: GameContext, args: dict) -> dict:
+        """引擎裁决死亡/永久疯狂；叙事只能提议，不能直接写状态。"""
+        event = str(args.get("event") or "").strip()
+        sheet = active_sheet(ctx.room_character)
+        derived = sheet.get("derived") or {}
+        hp = int(derived.get("hp", sheet.get("hp", 0)) or 0)
+        san = int(derived.get("san", sheet.get("sanity", 0)) or 0)
+        state = dict(ctx.room.state_json or {})
+        current = dict(state.get("lifecycle") or {})
+        if current.get("status") in {"dead", "permanent_madness"}:
+            return {"status": current.get("status"), "idempotent": True}
+
+        flags = {str(flag) for flag in (state.get("flags") or [])}
+        if event == "death":
+            if hp > 0:
+                raise ValueError(f"HP={hp}，引擎拒绝判定死亡")
+            status = "dead"
+            event_type = "character.died"
+            flags.add("character_dead")
+        elif event == "permanent_madness":
+            if san > 0 and "permanent_madness_trigger" not in flags:
+                raise ValueError(
+                    f"SAN={san} 且没有永久疯狂触发标记，引擎拒绝判定永久疯狂"
+                )
+            status = "permanent_madness"
+            event_type = "character.madness_permanent"
+            flags.add("permanent_madness")
+        else:
+            raise ValueError("event 必须是 death 或 permanent_madness")
+
+        state["lifecycle"] = {
+            "status": status,
+            "profile_id": ctx.member.profile_id,
+            "member_id": ctx.member.id,
+            "reason": str(args.get("reason") or ""),
+            "turn_id": ctx.turn_id,
+        }
+        state["flags"] = sorted(flags)
+        self.repo.update_state(ctx.session, ctx.room, state)
+        sheet["lifecycle_status"] = status
+        self.repo.update_character(ctx.session, ctx.room_character, sheet)
+        payload = {
+            "status": status,
+            "profile_id": ctx.member.profile_id,
+            "member_id": ctx.member.id,
+            "hp": hp,
+            "san": san,
+            "reason": str(args.get("reason") or ""),
+            "turn_id": ctx.turn_id,
+        }
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            event_type,
+            "table",
+            "table",
+            "system",
+            None,
+            payload,
+            canon=True,
+        )
+        return {"status": status, "idempotent": False, **payload}
 
     def _handle_rest(self, ctx: GameContext, args: dict) -> dict:
         rest_type = str(args.get("rest_type", "long_rest"))
@@ -995,6 +1113,20 @@ class ToolRegistry:
 
         # 关键节点伴生道具：由引擎触发、仍调用道具 Agent 写入公共背包。
         self._grant_node_key_items(ctx, node, node_id)
+        # 节点事件解除 until_event:<node_id> 特质；失败不回滚节点推进。
+        expired_traits: list[dict[str, Any]] = []
+        try:
+            expired_traits = self.traits.expire_for_event(
+                ctx.session,
+                ctx.room,
+                ctx.room_character,
+                node_id,
+                ctx.ruleset,
+                profile_id=ctx.member.profile_id,
+                turn_id=ctx.turn_id,
+            )
+        except TraitRejected:
+            expired_traits = []
 
         failure_consequence: dict[str, Any] | None = None
         if is_failure(outcome):
@@ -1243,6 +1375,7 @@ class ToolRegistry:
                 "auto": bool(args.get("auto", False)),
                 "link_kind": link.get("kind") if link else None,
                 "ending_id": ending.get("id") if ending else None,
+                "expired_traits": expired_traits,
                 "turn_id": ctx.turn_id,
             },
             canon=True,
@@ -1309,4 +1442,5 @@ class ToolRegistry:
             "resolved": state.get("resolved_nodes", []),
             "replan": replan,
             "failure_consequence": failure_consequence,
+            "expired_traits": expired_traits,
         }

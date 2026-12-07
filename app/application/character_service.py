@@ -28,6 +28,7 @@ from app.domain.coc_skills import (
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.rulesets.base import RuleSet
+from app.domain.traits import get_traits
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import (
     Character,
@@ -866,6 +867,24 @@ class CharacterService:
             sheet = copy.deepcopy(
                 room_character.state_json or room_character.snapshot_json or {}
             )
+            state = dict(room.state_json or {})
+            lifecycle = dict(state.get("lifecycle") or {})
+            hardcore_death = (
+                room.difficulty == "hardcore"
+                and str(lifecycle.get("status") or "") == "dead"
+            )
+            permanent_madness = (
+                str(lifecycle.get("status") or "") == "permanent_madness"
+            )
+            if hardcore_death:
+                sheet = copy.deepcopy(
+                    room_character.snapshot_json or room_character.state_json or {}
+                )
+                sheet["traits"] = get_traits(room_character.state_json or sheet)
+                sheet["inventory"] = []
+                sheet["lifecycle_status"] = "dead"
+            elif permanent_madness:
+                sheet["lifecycle_status"] = "permanent_madness"
             name = str(sheet.get("name") or "保留角色")
             character = (
                 session.get(Character, room_character.character_id)
@@ -891,8 +910,15 @@ class CharacterService:
                     name=name,
                     sheet_json=sheet,
                     origin="retained",
-                    tags_json=["retained"],
-                    status="active",
+                    tags_json=(
+                        ["retained", "dead"] if hardcore_death else ["retained"]
+                    ),
+                    status=(
+                        "dead"
+                        if hardcore_death
+                        else "permanent_madness" if permanent_madness else "active"
+                    ),
+                    adventure_count=1,
                     version=1,
                     updated_at=utcnow(),
                 )
@@ -910,6 +936,14 @@ class CharacterService:
                     )
                 )
             else:
+                sheet["adventure_count"] = int(character.adventure_count or 0)
+                if hardcore_death:
+                    character.status = "dead"
+                    character.tags_json = sorted(
+                        set(character.tags_json or []) | {"dead"}
+                    )
+                elif permanent_madness:
+                    character.status = "permanent_madness"
                 already_retained = (
                     "retained" in set(character.tags_json or [])
                     and character.sheet_json == sheet
@@ -1336,6 +1370,7 @@ class CharacterService:
             "content_pack_id": character.content_pack_id,
             "content_pack_version": character.content_pack_version,
             "status": character.status,
+            "adventure_count": int(character.adventure_count or 0),
             "version": character.version,
             "origin": character.origin or "lobby",
             "tags": list(character.tags_json or []),
