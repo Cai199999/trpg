@@ -394,17 +394,27 @@ class CharacterAgentService:
             name = {"coc": "无名调查员", "dnd": "无名冒险者"}.get(slot, "无名旅人")
         sheet["name"] = name
         occupation = str(sheet.get("occupation") or "").strip()
-        if not occupation:
-            if "打手" in text:
-                occupation = "地下打手"
-            elif "记者" in text:
-                occupation = "记者"
-            elif "医生" in text or "护士" in text:
-                occupation = "医生"
-            elif "侦探" in text:
-                occupation = "侦探"
-            else:
-                occupation = {"coc": "调查员", "dnd": "冒险者"}.get(slot, "旅人")
+        inferred = ""
+        if "考古" in text:
+            inferred = "考古学家"
+        elif "打手" in text:
+            inferred = "地下打手"
+        elif "记者" in text:
+            inferred = "记者"
+        elif "医生" in text or "护士" in text:
+            inferred = "医生"
+        elif "侦探" in text:
+            inferred = "侦探"
+        elif any(word in text for word in ("教授", "学者", "研究员", "历史学家")):
+            inferred = "学者"
+        elif "作家" in text or "小说家" in text:
+            inferred = "作家"
+        # 默认记者/调查员不是用户选择；有明确描述时允许覆盖。
+        if not occupation or (occupation in {"调查员", "地方记者"} and inferred):
+            occupation = inferred or {
+                "coc": "调查员",
+                "dnd": "冒险者",
+            }.get(slot, "旅人")
         if slot == "coc":
             sheet["occupation"] = occupation
             if not sheet.get("age"):
@@ -419,9 +429,23 @@ class CharacterAgentService:
                 background["personal_description"] = (
                     text[:160] or "一个带着秘密来到此地的人。"
                 )
-            if not str(background.get("ideology") or "").strip():
-                background["ideology"] = (
-                    "钱要赚，命也要保住。" if "打手" in text else "真相必须被记录下来。"
+            beliefs = {
+                "考古学家": "过去埋着的真相，比现在更值得相信。",
+                "学者": "知识必须被验证，而不是被信仰。",
+                "医生": "先救人，再追问。",
+                "记者": "真相必须被记录下来。",
+                "侦探": "每个细节都会留下答案。",
+                "地下打手": "钱要赚，命也要保住。",
+                "作家": "故事必须有人写下来。",
+            }
+            current_belief = str(background.get("ideology") or "").strip()
+            default_belief = current_belief in {
+                "",
+                "真相必须被记录下来。",
+            } and occupation not in {"记者", "侦探", "调查员"}
+            if not current_belief or default_belief:
+                background["ideology"] = beliefs.get(
+                    occupation, "我想知道自己为什么会在这里。"
                 )
             sheet["background"] = background
             sheet = self._apply_custom_skill_request(sheet, text)
@@ -790,6 +814,8 @@ class CharacterAgentService:
             sheet["secret_line"] = "我以前替人做过一件不能见光的事，这次可能被认出来。"
         elif any(word in lowered for word in ("记者", "调查", "侦探")):
             sheet["secret_line"] = "我隐瞒了自己与失踪者的私人关系。"
+        elif "考古" in lowered:
+            sheet["secret_line"] = "我隐瞒了上一次发掘中真正被带走的东西。"
         else:
             sheet["secret_line"] = "我隐瞒了一段与这件事有关的过去。"
 
@@ -866,7 +892,7 @@ class CharacterAgentService:
             background = sheet.setdefault("background", {})
             if isinstance(background, dict):
                 background["personal_description"] = text
-            sheet.setdefault("occupation", "调查员")
+            # 职业留给 _fill_basic_fields 按用户描述推断，不能在这里提前写死“调查员”。
         elif slot == "dnd":
             sheet["background"] = text
         else:

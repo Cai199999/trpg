@@ -73,3 +73,23 @@ def test_unknown_module_returns_404(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "MODULE_NOT_FOUND"
+
+
+def test_preset_room_ignores_user_tags(client: TestClient) -> None:
+    coc = _profile(client, "coc")
+    response = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": coc["id"],
+            "ruleset_id": "coc7e",
+            "content_pack_id": "core_coc7e",
+            "module_id": "the_thirteenth_bell",
+            "character": {"source": "pregen", "id": "reporter"},
+            "tags": ["宇宙恐怖", "调查"],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()["state"]
+    # 预设局保留标签用于匹配/筛选，但不进入故事上下文。
+    assert body["tags"] == ["宇宙恐怖", "调查"]
+    assert body["story_tags"] == []

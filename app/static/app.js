@@ -170,6 +170,7 @@ const el = {
   roomDifficulty: document.getElementById("room-difficulty"),
   roomDmMode: document.getElementById("room-dm-mode"),
   createTags: document.getElementById("create-tags"),
+  createTagsSection: document.getElementById("create-tags-section"),
   cancelCreateRoom: document.getElementById("cancel-create-room"),
   confirmCreateRoom: document.getElementById("confirm-create-room"),
   // 匹配偏好
@@ -1000,23 +1001,44 @@ async function openCreateRoom() {
   el.roomAllowCustom.checked = true;
   el.roomDifficulty.value = "standard";
   el.roomDmMode.value = "ai";
+  resetCreateTags();
+  applyCreateTagVisibility(el.roomStorySource.value);
+  openDrawer(el.createRoomModal);
+}
+
+function resetCreateTags() {
+  const lobby = state.lobbyData?.lobby;
   state.createTags = new Set();
-  const tagCatalog = lobby.tag_catalog?.catalog || {};
+  const tagCatalog = lobby?.tag_catalog?.catalog || {};
   const allTags = [
     ...(tagCatalog.element || []),
     ...(tagCatalog.style || []),
     ...(tagCatalog.mechanic || []),
   ];
-  const defaultLabels =
-    MODE_META[state.activeProfile?.slot]?.defaultTags || [];
+  const defaultLabels = MODE_META[state.activeProfile?.slot]?.defaultTags || [];
   for (const tag of allTags) {
     if (defaultLabels.includes(tag.label)) state.createTags.add(tag.id);
   }
   if (!state.createTags.size && allTags.length) {
     state.createTags.add(allTags[0].id);
   }
-  renderTagCatalog(el.createTags, lobby.tag_catalog, state.createTags);
-  openDrawer(el.createRoomModal);
+  renderTagCatalog(el.createTags, lobby?.tag_catalog, state.createTags);
+}
+
+function applyCreateTagVisibility(source) {
+  const preset = source === "preset";
+  if (el.createTagsSection) el.createTagsSection.hidden = preset;
+  if (preset) {
+    // 预设是静态内容包，不复用用户手选标签。
+    state.createTags = new Set();
+    renderTagCatalog(
+      el.createTags,
+      state.lobbyData?.lobby?.tag_catalog,
+      state.createTags
+    );
+  } else if (!state.createTags.size) {
+    resetCreateTags();
+  }
 }
 
 function renderTagCatalog(container, payload, selectedSet) {
@@ -1112,7 +1134,7 @@ async function createRoomFromModal() {
     showToast("没有可用的官方预设");
     return;
   }
-  const tags = Array.from(state.createTags);
+  const tags = source === "preset" ? [] : Array.from(state.createTags);
   if (source === "generated" && tags.length === 0) {
     showToast("按标签生成时，请至少选择一个故事标签");
     return;
@@ -4797,7 +4819,9 @@ function openAccountDrawer() {
 el.quickMatch.addEventListener("click", openMatchModal);
 el.createRoom.addEventListener("click", openCreateRoom);
 el.roomStorySource.addEventListener("change", () => {
-  el.presetSection.hidden = el.roomStorySource.value !== "preset";
+  const source = el.roomStorySource.value;
+  el.presetSection.hidden = source !== "preset";
+  applyCreateTagVisibility(source);
 });
 el.cancelCreateRoom.addEventListener("click", () =>
   closeDrawer(el.createRoomModal)

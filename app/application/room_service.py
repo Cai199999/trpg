@@ -831,7 +831,9 @@ class RoomService:
         title = spec.title or module.title
         state = ruleset.initial_state(story_data)
         state["story_instance_id"] = story_data["instance"]["id"]
+        # tags 保留给大厅匹配/筛选；story_tags 才进入预设或生成故事的上下文。
         state["tags"] = list(spec.tags)
+        state["story_tags"] = [] if story_source == "preset" else list(spec.tags)
         state["story_source"] = story_source
         state["story_stage"] = "draft" if story_source == "generated" else "final"
         state["gm_mode"] = bool(spec.dm_mode)

@@ -371,3 +371,25 @@ def test_coc_room_character_ignores_assigning_removed_skill(
     ).json()
     assert "persuade" not in detail["sheet"]["skills"]
     assert "persuade" in detail["sheet"]["removed_skills"]
+
+
+def test_coc_agent_infers_archaeologist_instead_of_detective_template(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [{"role": "user", "content": "我想成为一个考古学家"}],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    ).json()
+    sheet = reply["sheet"]
+    assert "考古" in sheet["occupation"]
+    assert sheet["background"]["ideology"] != "真相必须被记录下来。"

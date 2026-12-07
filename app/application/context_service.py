@@ -269,7 +269,9 @@ class ContextService:
                 if settings.llm_provider == "mock"
                 else None
             ),
-            "story_tags": tag_labels(state.get("tags", [])),
+            "story_tags": tag_labels(
+                state["story_tags"] if "story_tags" in state else state.get("tags", [])
+            ),
             "story_source": state.get("story_source", "preset"),
         }
         scene_json = scene.scene_json if scene else {}
