@@ -36,8 +36,8 @@ class Settings(BaseSettings):
     # 道具 Agent 独立模型层；空字符串时回退主模型。
     item_agent_model: str = ""
     item_agent_max_tokens: int = 800
-    # 个人局内背包容量；公共背包无上限。
-    item_personal_capacity: int = 10
+    # 个人局内背包容量；对应首次演进文档的“带入最多 5”，公共背包无上限。
+    item_personal_capacity: int = 5
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     deepseek_model: str = "deepseek-chat"

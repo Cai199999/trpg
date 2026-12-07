@@ -11,11 +11,11 @@
 
 | 能力 | 位置 |
 | --- | --- |
-| 配置 | `ITEM_PERSONAL_CAPACITY`，默认 10 |
+| 配置 | `ITEM_PERSONAL_CAPACITY`，默认 5（对应首次演进文档“带入最多 5”） |
 | 校验 | `item_agent_create` / `grant_item` 创建个人道具前检查 |
 | 公共背包 | 无上限，不受个人容量影响 |
 | 容量返回 | `items_payload.capacity`：`personal_used/personal_limit/public_limit=null` |
-| 前端 | 背包显示 `个人 x/10 · 公共无上限`；全队视图显示每人上限 |
+| 前端 | 背包显示 `个人 x/5 · 公共无上限`；全队视图显示每人上限 |
 | 测试 | `tests/test_item_capacity.py` |
 
 ## 规则

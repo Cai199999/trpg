@@ -45,6 +45,10 @@ def _grant(service: GameService, room_id: int, name: str) -> dict:
     )
 
 
+def test_default_personal_capacity_is_five() -> None:
+    assert settings.item_personal_capacity == 5
+
+
 def test_personal_capacity_and_public_unlimited(monkeypatch) -> None:
     monkeypatch.setattr(settings, "item_personal_capacity", 2)
     room_id, profile = _coc_room()
