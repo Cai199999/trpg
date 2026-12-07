@@ -364,9 +364,11 @@ Narrativespace 的技能设计给出可操作参考：按 `scene_pressure`
 | 节奏观测 | `TurnSnapshot.scene_pressure`、`final_narrative_chars` |
 | 幻象选择 | 从 eligible links 生成可达选项；目标必须存在；同目标标记 illusion；只输出文本，不暴露节点 ID |
 | 选择观测 | `TurnSnapshot.choice_options`、`choice_illusion` |
+| 引导动作 | `standard/story → info`、`spotlight → NPC`、`escalate → consequence`；NPC 选信任最高者 |
+| 动作观测 | `hint.offered.guide_action / npc_id`；快照 `extra.guide.action / npc_id` |
 | 测试 | `tests/test_guaranteed_ending.py`、`tests/test_deviation_guide.py`、`tests/test_scene_pressure.py`、`tests/test_choice_options.py` |
 
-尚未做：NPC 主动介入与世界后果的独立策略路由、生成式故事保底覆盖测试。
+尚未做：硬性拒绝策略、生成式故事保底覆盖测试、玩家明确拒绝后的独立流程。
 
 ## 12. 一句话总结
 

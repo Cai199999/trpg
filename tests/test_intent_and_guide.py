@@ -1,4 +1,11 @@
-from app.application.guide_policy import choose_guide_strategy, hint_text_for
+from app.application.guide_policy import (
+    choose_guidance_action,
+    choose_guide_strategy,
+    consequence_available,
+    hint_text_for,
+    pick_guidance_npc,
+    render_guidance_action,
+)
 from app.application.intent_classifier import classify_intent
 
 
@@ -81,3 +88,43 @@ def test_guide_hint_text_uses_existing_content() -> None:
     assert (
         hint_text_for(node, "nudge", pending_text="你可以先找撬棍") == "你可以先找撬棍"
     )
+
+
+def test_guidance_action_routing_follows_info_npc_consequence() -> None:
+    assert choose_guidance_action("standard", npc_available=True) == "info"
+    assert choose_guidance_action("spotlight", npc_available=True) == "npc"
+    assert choose_guidance_action("spotlight", npc_available=False) == "info"
+    assert (
+        choose_guidance_action(
+            "escalate", npc_available=True, consequence_available=True
+        )
+        == "consequence"
+    )
+    assert (
+        choose_guidance_action(
+            "escalate", npc_available=True, consequence_available=False
+        )
+        == "npc"
+    )
+
+
+def test_pick_npc_prefers_highest_trust() -> None:
+    run_sheet = {
+        "npcs": [
+            {"id": "a", "name": "守塔人"},
+            {"id": "b", "name": "市长"},
+        ]
+    }
+    assert pick_guidance_npc(run_sheet, {})["id"] == "a"
+    assert pick_guidance_npc(run_sheet, {"npc_trust": {"b": 3}})["id"] == "b"
+    assert pick_guidance_npc({}, {}) is None
+
+
+def test_render_guidance_action() -> None:
+    node = {"guidance": {"hardcore": "钟声会带走你的名字"}}
+    npc = {"id": "keeper", "name": "守塔人"}
+    assert render_guidance_action("info", "去仓库找撬棍").startswith("（提示）")
+    assert "守塔人" in render_guidance_action("npc", "去仓库找撬棍", npc=npc)
+    assert "钟声会带走" in render_guidance_action("consequence", "whatever", node=node)
+    assert consequence_available(node) is True
+    assert consequence_available({"guidance": {}}) is False

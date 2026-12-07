@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Any
 
 GUIDE_STRATEGIES = ("none", "nudge", "standard", "story", "spotlight", "escalate")
+GUIDE_ACTIONS = ("info", "npc", "consequence", "deny")
 
 GUIDE_LABELS = {
     "none": "无提示",
@@ -52,6 +53,76 @@ def _first_text(guidance: dict[str, Any], keys: tuple[str, ...]) -> str:
         if text:
             return text
     return ""
+
+
+def choose_guidance_action(
+    strategy: str,
+    *,
+    npc_available: bool = False,
+    consequence_available: bool = False,
+) -> str:
+    """把五级提示映射到 SENNA 的引导动作：信息 → NPC → 后果。"""
+    if strategy in {"none", "nudge", "standard", "story"}:
+        return "info"
+    if strategy == "spotlight":
+        return "npc" if npc_available else "info"
+    if strategy == "escalate":
+        if consequence_available:
+            return "consequence"
+        if npc_available:
+            return "npc"
+        return "info"
+    return "info"
+
+
+def pick_guidance_npc(
+    run_sheet: dict[str, Any] | None, state: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """选一个当前信任最高的 NPC；没有信任记录时取第一个 NPC。"""
+    npcs = [
+        item
+        for item in (run_sheet or {}).get("npcs", [])
+        if isinstance(item, dict) and str(item.get("name") or "").strip()
+    ]
+    if not npcs:
+        return None
+    trust_map = (state or {}).get("npc_trust") or {}
+    if not isinstance(trust_map, dict):
+        trust_map = {}
+    return max(
+        npcs,
+        key=lambda item: int(trust_map.get(str(item.get("id") or ""), 0)),
+    )
+
+
+def consequence_available(node: dict[str, Any] | None) -> bool:
+    guidance = _guidance(node)
+    return bool(
+        guidance.get("hardcore")
+        or (node or {}).get("failure_effects")
+        or (node or {}).get("death_risk")
+        or (node or {}).get("combat")
+    )
+
+
+def render_guidance_action(
+    action: str,
+    hint_text: str,
+    *,
+    node: dict[str, Any] | None = None,
+    npc: dict[str, Any] | None = None,
+) -> str:
+    """把引导动作渲染成玩家可见文本；不新增事实，只换叙述入口。"""
+    text = str(hint_text or "").strip()
+    if action == "npc" and npc is not None:
+        name = str(npc.get("name") or "NPC").strip()
+        return f"「{name}」提醒你：{text}" if text else ""
+    if action == "consequence":
+        hard = str(_guidance(node).get("hardcore") or "").strip()
+        return f"（世界后果）{hard or '危险正在靠近，时间不多了。'}"
+    if action == "deny":
+        return f"（世界阻止）{text}" if text else ""
+    return f"（提示）{text}" if text else ""
 
 
 def hint_text_for(

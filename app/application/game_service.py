@@ -16,7 +16,14 @@ from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
 from app.application.debug_snapshot import DebugSnapshotService, graph_snapshot
 from app.application.diagnosis_service import diagnose_snapshots
-from app.application.guide_policy import choose_guide_strategy, hint_text_for
+from app.application.guide_policy import (
+    choose_guidance_action,
+    choose_guide_strategy,
+    consequence_available,
+    hint_text_for,
+    pick_guidance_npc,
+    render_guidance_action,
+)
 from app.application.intent_classifier import classify_intent
 from app.config import settings
 from app.application.item_settlement_service import ItemSettlementService
@@ -2530,6 +2537,15 @@ class GameService:
         hint_text = hint_text_for(node, strategy, pending_text=pending_text)
         if not hint_text:
             return None
+        npc = pick_guidance_npc(room.run_sheet_json, state)
+        action = choose_guidance_action(
+            strategy,
+            npc_available=bool(npc),
+            consequence_available=consequence_available(node),
+        )
+        rendered = render_guidance_action(action, hint_text, node=node, npc=npc)
+        if not rendered:
+            return None
 
         attempt_next = attempt + 1
         exhausted = attempt_next >= settings.guide_hint_exhausted_threshold
@@ -2541,6 +2557,8 @@ class GameService:
             guide_last = {}
         guide_last[node_id] = {
             "strategy": strategy,
+            "action": action,
+            "npc_id": str(npc.get("id") or "") if npc and action == "npc" else "",
             "attempt": attempt_next,
             "at": now,
             "exhausted": exhausted,
@@ -2557,12 +2575,14 @@ class GameService:
             "system",
             None,
             {
-                "text": f"（提示）{hint_text}",
+                "text": rendered,
                 "turns_since_progress": turns,
                 "idle_seconds": round(idle_seconds, 1),
                 "reason": trigger,
                 "guide_trigger": trigger,
                 "guide_strategy": strategy,
+                "guide_action": action,
+                "npc_id": (str(npc.get("id") or "") if npc and action == "npc" else ""),
                 "guide_attempt": attempt_next,
             },
         )
@@ -2597,10 +2617,12 @@ class GameService:
         return {
             "node_id": node_id,
             "strategy": strategy,
+            "action": action,
+            "npc_id": (str(npc.get("id") or "") if npc and action == "npc" else ""),
             "attempt": attempt_next,
             "exhausted": exhausted,
             "trigger": trigger,
-            "text": hint_text,
+            "text": rendered,
         }
 
     @staticmethod
@@ -2624,6 +2646,8 @@ class GameService:
             "attempt_count": attempt_count,
             "extra": {
                 "strategy": str(info.get("strategy") or ""),
+                "action": str(info.get("action") or ""),
+                "npc_id": str(info.get("npc_id") or ""),
                 "attempt_count": attempt_count,
                 "exhausted": bool(info.get("exhausted")),
                 "trigger": str(info.get("trigger") or ""),

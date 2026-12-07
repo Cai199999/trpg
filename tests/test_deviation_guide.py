@@ -35,6 +35,7 @@ def test_deviation_triggers_hint_without_waiting_for_turns(monkeypatch) -> None:
     assert hints
     assert hints[-1]["payload"]["guide_trigger"] == "deviation"
     assert hints[-1]["payload"]["guide_strategy"] == "standard"
+    assert hints[-1]["payload"]["guide_action"] == "info"
 
     snapshots = service.list_turn_snapshots(room_id, profile["id"])
     action = next(
