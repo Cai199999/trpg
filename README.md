@@ -14,6 +14,7 @@
 故事生成与 AIGM 引导（设计草案）：[`docs/spec/22_story_generation_and_guidance.md`](docs/spec/22_story_generation_and_guidance.md)  
 沉浸式前端与 3D 表现（设计草案）：[`docs/spec/23_immersive_frontend_3d.md`](docs/spec/23_immersive_frontend_3d.md)  
 CoC 平台道具与效果演进（设计草案）：[`docs/spec/24_coc_items_evolution.md`](docs/spec/24_coc_items_evolution.md)  
+A2A 反馈与评测（设计草案）：[`docs/spec/25_a2a_feedback_eval.md`](docs/spec/25_a2a_feedback_eval.md)  
 今日工作固化：[`docs/memory/2026-12-03_daily_summary.md`](docs/memory/2026-12-03_daily_summary.md)
 
 ## 本地运行
