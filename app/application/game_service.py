@@ -41,8 +41,14 @@ from app.application.story_service import StoryService
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
-from app.domain.immersion_guard import is_meta_probe, soft_refusal_text
+from app.domain.immersion_guard import (
+    is_explicit_refusal,
+    is_meta_probe,
+    refusal_text,
+    soft_refusal_text,
+)
 from app.domain.room_state import assert_transition
+from app.domain.story_graph import select_ending
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.states import aggregate_states
 from app.domain.story_graph import link_eligible
@@ -497,6 +503,22 @@ class GameService:
                     "turn_id": turn_id,
                 },
             )
+            if is_explicit_refusal(text):
+                return self._handle_explicit_refusal(
+                    session,
+                    room,
+                    member,
+                    profile,
+                    text,
+                    turn_id,
+                    normalized_input,
+                    selected_option,
+                    selected_index,
+                    client_elapsed_ms,
+                    edit_count,
+                    started_perf,
+                    previous_node_id,
+                )
             if is_meta_probe(text):
                 return self._soft_refuse(
                     session,
@@ -2496,6 +2518,167 @@ class GameService:
                 int(state.get("turns_since_progress", 0)) + 1
             )
         self.repo.update_state(session, room, state)
+
+    def _handle_explicit_refusal(
+        self,
+        session: Session,
+        room: Room,
+        member,
+        profile,
+        text: str,
+        turn_id: str,
+        normalized_input: str,
+        selected_option: str | None,
+        selected_index: int | None,
+        client_elapsed_ms: int | None,
+        edit_count: int,
+        started_perf: float,
+        previous_node_id: str | None,
+    ) -> SessionView:
+        """玩家明确拒绝继续：第一次留在原地；连续两次进入保底结局。"""
+        state = dict(room.state_json or {})
+        refusal_count = int(state.get("refusal_count", 0) or 0) + 1
+        state["refusal_count"] = refusal_count
+        state["last_refusal_at"] = time.time()
+        text_out = refusal_text()
+        ended = False
+
+        if refusal_count >= 2:
+            run_sheet = room.run_sheet_json or {}
+            ending = next(
+                (
+                    item
+                    for item in run_sheet.get("endings", [])
+                    if item.get("guaranteed")
+                ),
+                None,
+            ) or select_ending(run_sheet, state, "auto", text)
+            if ending is not None:
+                ended = True
+                state["ending"] = ending.get("summary", "")
+                state["ending_id"] = ending.get("id")
+                state["ending_epilogue"] = ending.get("epilogue", "")
+                state["ending_outcome"] = "refused"
+                text_out = f"你决定在这里停下。{state['ending']}".strip()
+                room.status = "ended"
+                room.ended_at = utcnow()
+
+        self.repo.update_state(session, room, state)
+        self._track_progress(session, room, previous_node_id)
+        self.repo.append_event(
+            session,
+            room,
+            "player.refused",
+            "table",
+            "table",
+            "player",
+            member.id,
+            {
+                "count": refusal_count,
+                "turn_id": turn_id,
+                "ending_id": state.get("ending_id"),
+            },
+            canon=False,
+        )
+        self.repo.append_event(
+            session,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {
+                "text": text_out,
+                "flagged": ["player_refusal"],
+                "proposed": True,
+                "turn_id": turn_id,
+                "progress": {
+                    "status": "flavor",
+                    "label": "玩家暂停" if not ended else "保底结局",
+                    "node_advanced": False,
+                    "clues_gained": [],
+                    "npc_trust_delta": 0,
+                    "check_state": None,
+                    "fallback": False,
+                },
+            },
+            canon=False,
+        )
+        if ended:
+            self.repo.append_event(
+                session,
+                room,
+                "ending.guaranteed_entered",
+                "system",
+                "dm",
+                "system",
+                None,
+                {
+                    "ending_id": state.get("ending_id"),
+                    "summary": state.get("ending", ""),
+                    "outcome": "refused",
+                    "reason": "player_refused",
+                    "turn_id": turn_id,
+                },
+                canon=True,
+            )
+            self.item_settlement.settle(
+                session, room, self._ruleset_for_room(session, room)
+            )
+        self.analytics.record_interaction(
+            session,
+            room,
+            profile_id=member.profile_id,
+            input_type=normalized_input,
+            action_text=text,
+            selected_option=selected_option,
+            selected_index=selected_index,
+            node_id=previous_node_id,
+            decision_ms=client_elapsed_ms,
+            client_decision_ms=client_elapsed_ms,
+            edit_count=edit_count,
+            response_ms=(time.perf_counter() - started_perf) * 1000,
+            node_resolved=False,
+            turn_id=turn_id,
+        )
+        guide_fields = self._guide_fields(state, previous_node_id)
+        self.debug_snapshots.record(
+            session,
+            room,
+            turn_id=turn_id,
+            player_input=text,
+            entry_kind="player_refusal",
+            intent_label="refusal",
+            intent_confidence=1.0,
+            intent_signals=["explicit_refusal"],
+            current_node=previous_node_id,
+            routing_decision={
+                "next": None,
+                "source": "player_refusal",
+                "ended": ended,
+            },
+            routing_reason="player_refused",
+            guide_strategy=guide_fields["strategy"],
+            guide_attempt_count=guide_fields["attempt_count"],
+            final_narrative=text_out,
+            ending_reachability=graph_snapshot(
+                room.run_sheet_json, previous_node_id, state
+            ),
+            extra={
+                "refusal_count": refusal_count,
+                "ended": ended,
+                "ending_id": state.get("ending_id"),
+                "guide": guide_fields["extra"],
+            },
+        )
+        return self._build_view(
+            session, room, profile_id=profile.id if profile else None
+        )
+
+    def _ruleset_for_room(self, session: Session, room: Room):
+        ruleset, _pack = self._resolve_room_ruleset(session, room)
+        return ruleset
 
     def _soft_refuse(
         self,

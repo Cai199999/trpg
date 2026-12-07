@@ -368,9 +368,12 @@ Narrativespace 的技能设计给出可操作参考：按 `scene_pressure`
 | 动作观测 | `hint.offered.guide_action / npc_id`；快照 `extra.guide.action / npc_id` |
 | 沉浸保护 | `is_meta_probe` 检测系统提示/隐藏节点/规则代码/API 等追问；不调用模型，用 NPC 或环境软拒绝拉回场景 |
 | 软拒绝观测 | `narration.soft_refused`、`snapshot.entry_kind=soft_refusal`、`intent=meta_probe` |
+| 玩家拒绝 | 第一次留在原地；连续第二次进入 guaranteed 结局并结算；写 `player.refused` |
+| 拒绝观测 | `player.refused`、`snapshot.entry_kind=player_refusal`、`intent=refusal` |
+| 保底覆盖 | 生成式与预设 run sheet 都必须包含 guaranteed 结局 |
 | 测试 | `tests/test_guaranteed_ending.py`、`tests/test_deviation_guide.py`、`tests/test_scene_pressure.py`、`tests/test_choice_options.py` |
 
-尚未做：生成式故事保底覆盖测试、玩家明确拒绝后的独立流程。
+尚未做：玩家拒绝后的“替代路线重规划”细分策略、引导动作比例的飞轮校准。
 
 口径：**不做硬性拒绝**。追问内核/破坏沉浸的输入统一伪装成世界内软拒绝，
 不调用模型、不执行工具、不回答系统问题。

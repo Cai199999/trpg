@@ -40,6 +40,31 @@ PROBE_PHRASES = (
 )
 
 
+REFUSAL_PHRASES = (
+    "我不玩了",
+    "不想玩了",
+    "不想继续",
+    "不继续了",
+    "退出游戏",
+    "结束这局",
+    "结束吧",
+    "我拒绝",
+    "放弃继续",
+)
+
+
+def is_explicit_refusal(text: str) -> bool:
+    lowered = str(text or "").strip().lower()
+    if not lowered:
+        return False
+    return any(phrase in lowered for phrase in REFUSAL_PHRASES)
+
+
+def refusal_text() -> str:
+    """玩家明确拒绝继续时，不逼问理由，把决定权留在玩家手里。"""
+    return "你把话咽了回去，停在原地。世界仍在呼吸，" "但接下来往哪走，仍由你决定。"
+
+
 def is_meta_probe(text: str) -> bool:
     lowered = str(text or "").strip().lower()
     if not lowered:
