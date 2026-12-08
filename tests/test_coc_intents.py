@@ -3,7 +3,7 @@ from typing import Any
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
-from app.domain.coc_intents import validate_coc_check
+from app.domain.coc_intents import INTENTS, validate_coc_check
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.session import db_session
 
@@ -56,6 +56,58 @@ def test_explicit_intent_rejects_wrong_skill_and_attribute() -> None:
     )
 
 
+def test_free_text_intent_infers_instead_of_rejecting() -> None:
+    sheet = _sheet()
+    # 真实模型常把玩家行动原句填进 intent；按关键词回退到合法意图。
+    assert (
+        validate_coc_check(
+            sheet,
+            {
+                "kind": "skill",
+                "skill": "spot_hidden",
+                "intent": "调查钟楼门上的抓痕",
+            },
+        )
+        is None
+    )
+    # 回退后的意图仍会约束技能组合。
+    assert "只能使用" in str(
+        validate_coc_check(
+            sheet,
+            {
+                "kind": "skill",
+                "skill": "fighting_brawl",
+                "intent": "调查钟楼门上的抓痕",
+            },
+        )
+    )
+
+
+def test_uppercase_characteristic_is_normalized() -> None:
+    # 真实模型常写 DEX/STR；引擎键是小写，必须归一后再校验与掷骰。
+    assert (
+        validate_coc_check(_sheet(), {"kind": "characteristic", "skill": "DEX"}) is None
+    )
+
+
+def test_id_like_unknown_intent_is_still_rejected() -> None:
+    assert "未知检定意图" in str(
+        validate_coc_check(
+            _sheet(),
+            {"kind": "skill", "skill": "spot_hidden", "intent": "mystery_intent"},
+        )
+    )
+
+
+def test_coc_check_schema_enumerates_intent_ids() -> None:
+    from app.rulesets.coc7e.ruleset import CoC7eRuleSet
+
+    spec = next(
+        item for item in CoC7eRuleSet().tool_specs() if item.name == "coc_check"
+    )
+    assert set(spec.parameters["properties"]["intent"]["enum"]) == set(INTENTS)
+
+
 def test_unknown_or_removed_skill_is_rejected() -> None:
     sheet = _sheet()
     assert validate_coc_check(sheet, {"kind": "skill", "skill": "not_a_skill"})
@@ -102,6 +154,22 @@ def _coc_room() -> tuple[int, dict]:
         )
     )
     return room_id, profile
+
+
+def test_engine_accepts_uppercase_characteristic() -> None:
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+
+    result = _run_tool(
+        service,
+        room_id,
+        "coc_check",
+        {"kind": "characteristic", "skill": "DEX"},
+    )
+
+    assert result["ok"] is True
+    assert result["result"]["skill"] == "dex"
 
 
 def test_engine_rejects_strength_occult_check() -> None:

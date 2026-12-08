@@ -11,7 +11,7 @@ from app.config import settings
 from app.domain.rulesets.states import STATE_LABELS
 from app.domain.narration_pacing import pressure_instruction
 from app.domain.token_budget import estimate_tokens
-from app.infrastructure.llm.base import LLMResult
+from app.infrastructure.llm.base import LLMResult, reasoning_effort_param
 
 SYSTEM_PROMPT = """你是 AI 跑团 GM。用中文叙事，规则、骰子、状态由工具执行，你只负责叙事和建议。
 只输出 JSON，不要 Markdown：
@@ -413,6 +413,7 @@ class OpenAICompatibleClient:
             "temperature": temperature,
             "max_tokens": max_tokens,
             "messages": messages,
+            **reasoning_effort_param(),
         }
         headers = {
             "Authorization": f"Bearer {self.api_key}",

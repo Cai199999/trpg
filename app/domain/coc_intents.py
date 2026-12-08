@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.domain.coc_skills import (
@@ -74,6 +75,21 @@ def infer_intent(text: str) -> str | None:
     return None
 
 
+def normalize_check_args(args: dict[str, Any]) -> dict[str, Any]:
+    """把模型常见写法归一为引擎 id。
+
+    真实模型经常把属性写成 ``DEX``/``STR``，而引擎键是 ``dex``/``str``；
+    不归一不仅会被判定“未知属性”，就算放过也会按默认 50 计算。
+    """
+    normalized = dict(args)
+    if str(normalized.get("kind") or "skill") == "characteristic":
+        for key in ("skill", "target_key", "ability"):
+            value = str(normalized.get(key) or "").strip()
+            if value:
+                normalized[key] = value.lower()
+    return normalized
+
+
 def _target(args: dict[str, Any]) -> str:
     return str(
         args.get("skill")
@@ -89,6 +105,7 @@ def validate_coc_check(
     sheet: dict[str, Any], args: dict[str, Any], action: str = ""
 ) -> str | None:
     """返回拒绝原因；None 表示合法。"""
+    args = normalize_check_args(args)
     kind = str(args.get("kind") or "skill")
     if kind not in {"skill", "characteristic", "opposed", "attack"}:
         return None
@@ -100,12 +117,17 @@ def validate_coc_check(
         return f"技能已删除：{target}"
 
     requested_intent = str(args.get("intent") or "").strip()
-    intent_id = requested_intent or (
-        infer_intent(action) if kind == "characteristic" else None
-    )
+    intent_id = requested_intent if requested_intent in INTENTS else ""
+    if requested_intent and not intent_id:
+        # 模型可能把玩家行动原句直接填进 intent；先按关键词回退，
+        # 只有“看起来像意图 id”的未知值才拒绝（如 mystery_intent）。
+        intent_id = infer_intent(requested_intent) or ""
+        if not intent_id and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_]*", requested_intent):
+            return f"未知检定意图：{requested_intent}"
+    if not intent_id and kind == "characteristic":
+        # 属性检定继续保留旧的行动文本兜底，防止力量解读符文之类的组合。
+        intent_id = infer_intent(action) or ""
     intent = INTENTS.get(intent_id) if intent_id else None
-    if intent_id and intent is None:
-        return f"未知检定意图：{intent_id}"
 
     if kind == "skill":
         custom = target in (sheet.get("skill_labels") or {}) or target in (

@@ -110,7 +110,8 @@ def test_secret_private_history_is_trimmed() -> None:
 
 
 def test_small_agent_output_budgets_are_tight() -> None:
-    # 故事 draft 只输出四个短字段，2048 的输出预算会放大延迟与成本。
-    assert settings.llm_story_draft_max_tokens <= 512
+    # 故事 draft 只输出四个短字段；非推理模型 512 足够，v4 推理需要给思维链留预算。
+    budget_cap = 2048 if settings.llm_reasoning_effort else 512
+    assert settings.llm_story_draft_max_tokens <= budget_cap
     assert settings.llm_character_history_messages <= 6
     assert settings.llm_secret_history_messages <= 6

@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.infrastructure.llm.base import reasoning_effort_param
 
 
 def _extract_json(text: str) -> dict[str, Any]:
@@ -71,6 +72,7 @@ class SemanticReviewService:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
+            **reasoning_effort_param(),
         }
         headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key}",

@@ -3,8 +3,10 @@ import json
 from fastapi.testclient import TestClient
 
 from app.api import routes
+from app.application.character_agent_service import CharacterAgentService
 from app.config import settings
-from app.infrastructure.llm.json_stream import partial_string
+from app.infrastructure.llm.base import reasoning_effort_param
+from app.infrastructure.llm.json_stream import iter_openai_deltas, partial_string
 
 
 def _events(text: str) -> list[tuple[str, dict]]:
@@ -48,6 +50,49 @@ def test_partial_string_tolerates_split_escapes() -> None:
 def test_partial_string_ignores_missing_or_other_keys() -> None:
     assert partial_string('{"sheet": {"name": "A"}}', "reply") == ""
     assert partial_string('{"reply": "ok", "sheet": {}}', "sheet") == ""
+
+
+def test_iter_openai_deltas_marks_reasoning_and_keeps_content() -> None:
+    lines = [
+        'data: {"choices":[{"delta":{"reasoning_content":"思考中"}}]}',
+        "",
+        'data: {"choices":[{"delta":{"content":"你"}}]}',
+        'data: {"choices":[{"delta":{"content":"好"}}]}',
+        'data: {"choices":[],"usage":{"total_tokens":3}}',
+        "data: [DONE]",
+    ]
+
+    events = list(iter_openai_deltas(lines))
+
+    assert {"reasoning": True} in events
+    assert "".join(item.get("text", "") for item in events) == "你好"
+    assert events[-1] == {"usage": {"total_tokens": 3}}
+
+
+def test_reasoning_effort_param_only_accepts_supported_levels(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "llm_reasoning_effort", "low")
+    assert reasoning_effort_param() == {"reasoning_effort": "low"}
+    monkeypatch.setattr(settings, "llm_reasoning_effort", "MAX")
+    assert reasoning_effort_param() == {"reasoning_effort": "max"}
+    monkeypatch.setattr(settings, "llm_reasoning_effort", "medium")
+    assert reasoning_effort_param() == {}
+    monkeypatch.setattr(settings, "llm_reasoning_effort", "")
+    assert reasoning_effort_param() == {}
+
+
+def test_character_request_includes_reasoning_effort(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "llm_reasoning_effort", "high")
+    service = CharacterAgentService()
+
+    payload, _, _ = service._build_deepseek_request(
+        "coc",
+        [{"role": "user", "content": "我想扮演一个记者"}],
+        {},
+        {"ruleset": {"name": "CoC", "version": "7"}, "mode": "coc"},
+        None,
+    )
+
+    assert payload["reasoning_effort"] == "high"
 
 
 def test_stream_endpoint_mock_returns_delta_and_done(client: TestClient) -> None:
@@ -95,7 +140,8 @@ def test_stream_endpoint_model_streams_reply_and_sheet(
         "ready": False,
     }
     text = json.dumps(model_payload, ensure_ascii=False)
-    chunks = [{"text": text[index : index + 5]} for index in range(0, len(text), 5)]
+    chunks = [{"reasoning": True}]
+    chunks += [{"text": text[index : index + 5]} for index in range(0, len(text), 5)]
     chunks.append(
         {"usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}}
     )
@@ -115,6 +161,8 @@ def test_stream_endpoint_model_streams_reply_and_sheet(
 
     assert response.status_code == 200
     events = _events(response.text)
+    statuses = [data.get("stage") for kind, data in events if kind == "status"]
+    assert "reasoning" in statuses
     delta_text = "".join(
         data.get("text", "") for kind, data in events if kind == "delta"
     )

@@ -34,7 +34,8 @@ from app.domain.token_budget import estimate_tokens
 from app.infrastructure.db.models import Character
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
-from app.infrastructure.llm.json_stream import partial_string
+from app.infrastructure.llm.base import reasoning_effort_param
+from app.infrastructure.llm.json_stream import iter_openai_deltas, partial_string
 from app.infrastructure.llm.openai_compat import _extract_json
 
 
@@ -192,6 +193,7 @@ class CharacterAgentService:
         """
         yield _sse_event("status", {"stage": "thinking", "label": "正在理解你的设定…"})
         emitted = 0
+        reasoning_started = False
         try:
             if self._use_mock_llm():
                 result = self._mock_from_ctx(ctx)
@@ -201,6 +203,14 @@ class CharacterAgentService:
                 for chunk in self._iter_model_stream(ctx):
                     if chunk.get("usage"):
                         usage = chunk["usage"]
+                        continue
+                    if chunk.get("reasoning"):
+                        if not reasoning_started:
+                            reasoning_started = True
+                            yield _sse_event(
+                                "status",
+                                {"stage": "reasoning", "label": "模型正在推理…"},
+                            )
                         continue
                     text = str(chunk.get("text") or "")
                     if not text:
@@ -1558,6 +1568,7 @@ class CharacterAgentService:
             "temperature": 0.5,
             "max_tokens": settings.llm_character_max_tokens,
             "messages": [{"role": "system", "content": system}, *slim_messages],
+            **reasoning_effort_param(),
         }
         return payload, system, slim_messages
 
@@ -1626,25 +1637,8 @@ class CharacterAgentService:
                     raise RuntimeError(
                         f"LLM 流式请求失败：{response.status_code} {detail}"
                     )
-                for line in response.iter_lines():
-                    line = line.strip()
-                    if not line.startswith("data:"):
-                        continue
-                    data = line[5:].strip()
-                    if not data:
-                        continue
-                    if data == "[DONE]":
-                        break
-                    try:
-                        chunk = json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-                    if chunk.get("usage"):
-                        yield {"usage": chunk["usage"]}
-                    for choice in chunk.get("choices") or []:
-                        text = (choice.get("delta") or {}).get("content")
-                        if text:
-                            yield {"text": text}
+                # 解析逻辑保持纯函数，便于单测覆盖 reasoning_content 与 usage。
+                yield from iter_openai_deltas(response.iter_lines())
 
     def _postprocess_model_output(
         self,

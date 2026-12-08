@@ -211,6 +211,18 @@ def summarize_room(
         "errors": 1 if room_report.get("error") else 0,
         "llm_errors": int(room_report.get("llm_errors") or 0),
         "llm_fallbacks": int(room_report.get("fallbacks") or 0),
+        # 成本/延迟与质量同一张报表：真实模型跑飞轮时可直接比较。
+        "llm_calls": int(room_report.get("llm_calls") or 0),
+        "prompt_tokens": int(room_report.get("prompt_tokens") or 0),
+        "completion_tokens": int(room_report.get("completion_tokens") or 0),
+        "total_tokens": int(room_report.get("total_tokens") or 0),
+        "llm_latency_ms": float(room_report.get("llm_latency_ms") or 0),
+        "duration_ms": float(room_report.get("duration_ms") or 0),
+        "avg_action_latency_ms": round(
+            sum(room_report.get("action_latencies_ms") or [])
+            / max(1, len(room_report.get("action_latencies_ms") or [])),
+            1,
+        ),
         "required_fact_recall_avg": (
             round(sum(recalls) / len(recalls), 3) if recalls else 1.0
         ),
@@ -264,6 +276,28 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "errors": sum(room["errors"] for room in rooms),
         "llm_errors": sum(room["llm_errors"] for room in rooms),
         "llm_fallbacks": sum(room["llm_fallbacks"] for room in rooms),
+        "llm_calls": sum(int(room.get("llm_calls") or 0) for room in rooms),
+        "prompt_tokens": sum(int(room.get("prompt_tokens") or 0) for room in rooms),
+        "completion_tokens": sum(
+            int(room.get("completion_tokens") or 0) for room in rooms
+        ),
+        "total_tokens": sum(int(room.get("total_tokens") or 0) for room in rooms),
+        "llm_latency_ms_total": round(
+            sum(float(room.get("llm_latency_ms") or 0) for room in rooms), 1
+        ),
+        "llm_latency_ms_avg": round(
+            sum(float(room.get("llm_latency_ms") or 0) for room in rooms)
+            / max(1, sum(int(room.get("llm_calls") or 0) for room in rooms)),
+            1,
+        ),
+        "duration_ms_avg": round(
+            sum(float(room.get("duration_ms") or 0) for room in rooms) / total, 1
+        ),
+        "avg_action_latency_ms": round(
+            sum(float(room.get("avg_action_latency_ms") or 0) for room in rooms)
+            / total,
+            1,
+        ),
         "required_fact_recall_avg": (
             round(sum(recalls) / len(recalls), 3) if recalls else 1.0
         ),
@@ -377,7 +411,8 @@ def report_markdown(report: dict[str, Any]) -> str:
         "# 飞轮基线报告",
         "",
         f"- 场景：{', '.join(report.get('scenarios') or []) or '全部'}",
-        f"- Provider：`{report.get('provider')}` / `{report.get('model')}`",
+        f"- Provider：`{report.get('provider')}` / `{report.get('model')}`"
+        + (f" / effort=`{report['effort']}`" if report.get("effort") else ""),
         f"- 房间数：{summary['rooms']}，重复局：{summary['replay_samples']}",
         "",
         "| 指标 | 值 |",
@@ -394,6 +429,11 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| 无事件效果 | {summary['unlinked_effects']} |",
         f"| 回放一致 | {summary['replay_consistent']} |",
         f"| 泄露总数 | {report['leaks']} |",
+        f"| LLM 调用 | {summary.get('llm_calls', 0)} |",
+        f"| Total tokens | {summary.get('total_tokens', 0)} |",
+        f"| LLM 延迟 | {summary.get('llm_latency_ms_total', 0)} ms"
+        f"（平均 {summary.get('llm_latency_ms_avg', 0)} ms/次） |",
+        f"| 行动延迟均值 | {summary.get('avg_action_latency_ms', 0)} ms |",
     ]
     comparison = report.get("comparison")
     if comparison:

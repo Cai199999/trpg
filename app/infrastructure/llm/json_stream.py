@@ -14,7 +14,10 @@
 
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Iterable, Iterator
+from typing import Any
 
 _SIMPLE_ESCAPES = {
     '"': '"',
@@ -95,3 +98,36 @@ def partial_string(text: str, key: str) -> str:
         output.append(char)
         index += 1
     return "".join(output)
+
+
+def iter_openai_deltas(lines: Iterable[str]) -> Iterator[dict[str, Any]]:
+    """解析 OpenAI 兼容的 SSE 行，产出统一增量事件。
+
+    - ``{"reasoning": True}``：模型在输出思维链（v4 推理模型）；
+    - ``{"text": "..."}``：可见正文增量；
+    - ``{"usage": {...}}``：流末尾的 token 用量（需 include_usage）。
+
+    思维链内容本身不向上层透出，只标记“正在推理”，避免泄漏与污染正文。
+    """
+    for line in lines:
+        line = line.strip()
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if not data:
+            continue
+        if data == "[DONE]":
+            break
+        try:
+            chunk = json.loads(data)
+        except json.JSONDecodeError:
+            continue
+        if chunk.get("usage"):
+            yield {"usage": chunk["usage"]}
+        for choice in chunk.get("choices") or []:
+            delta = choice.get("delta") or {}
+            if delta.get("reasoning_content"):
+                yield {"reasoning": True}
+            text = delta.get("content")
+            if text:
+                yield {"text": text}

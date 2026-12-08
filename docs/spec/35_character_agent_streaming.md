@@ -36,7 +36,7 @@ data: {"agent": "character_agent", "reply": "...", "sheet": {...}, "trace": {...
 
 | 事件 | 触发 | 语义 |
 | --- | --- | --- |
-| `status` | thinking / fallback / finalizing | 仅用于更新等待文案，不承载业务数据 |
+| `status` | thinking / reasoning / fallback / finalizing | 仅用于更新等待文案，不承载业务数据 |
 | `delta` | 流式模型每块 | reply 字段已能安全解码的增量；可能为空串 |
 | `done` | 收尾完成 | 最终结果，结构与非流式接口一致 |
 | `error` | 流内不可恢复错误 | 当前降级路径不触发，前端预留 |
@@ -44,6 +44,8 @@ data: {"agent": "character_agent", "reply": "...", "sheet": {...}, "trace": {...
 约束：
 
 - `delta` 只包含 `reply` 字段，不推送原始 JSON、sheet 或隐藏字段；
+- v4 推理模型的 `reasoning_content` 只触发一次 `status(reasoning)`，
+  思维链正文不会进入事件流；
 - 模型返回的 JSON 尚未闭合时，只输出已经完整的转义序列；
 - 代理对（emoji）必须高位与低位同时到达才输出，避免非法 UTF-8；
 - `done.reply` 可能比 delta 拼接略长：服务端会追加技能点说明等派生文本，

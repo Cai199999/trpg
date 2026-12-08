@@ -6,6 +6,11 @@
 
     .venv/bin/python scripts/flywheel_baseline.py --scenario coc --repeats 2 \
         --baseline data/golden/flywheel/coc_baseline.json
+
+    # 真实模型（读取 .env；--model/--effort 可覆盖）
+    .venv/bin/python scripts/flywheel_baseline.py --scenario coc --repeats 1 \
+        --real --model deepseek-v4-pro --effort low \
+        --out data/golden/flywheel/coc_v4_pro_baseline.json
 """
 
 from __future__ import annotations
@@ -30,6 +35,19 @@ def parse_args() -> argparse.Namespace:
         help="只跑指定场景；默认 coc",
     )
     parser.add_argument("--repeats", type=int, default=2, help="重复局数，默认 2")
+    parser.add_argument(
+        "--real",
+        action="store_true",
+        help="使用 .env 的真实模型配置；默认强制 Mock，保证基线可复现",
+    )
+    parser.add_argument("--provider", default="", help="覆盖 LLM_PROVIDER")
+    parser.add_argument("--model", default="", help="覆盖 DEEPSEEK_MODEL")
+    parser.add_argument(
+        "--effort",
+        choices=["low", "high", "max"],
+        default="",
+        help="覆盖 LLM_REASONING_EFFORT（仅 v4 推理模型）",
+    )
     parser.add_argument("--baseline", help="基线 JSON；提供后做回归比较")
     parser.add_argument(
         "--out",
@@ -45,7 +63,16 @@ def main() -> int:
     db_dir = ROOT / "data" / "eval"
     db_dir.mkdir(parents=True, exist_ok=True)
     os.environ["DATABASE_URL"] = f"sqlite:///{db_dir / f'flywheel_{timestamp}.db'}"
-    os.environ["LLM_PROVIDER"] = "mock"
+    if args.real:
+        # 真实模型：保留 .env 的 provider/key；命令行可再覆盖模型与努力级别。
+        if args.provider:
+            os.environ["LLM_PROVIDER"] = args.provider
+        if args.model:
+            os.environ["DEEPSEEK_MODEL"] = args.model
+        if args.effort:
+            os.environ["LLM_REASONING_EFFORT"] = args.effort
+    else:
+        os.environ["LLM_PROVIDER"] = "mock"
     os.environ["DICE_SEED"] = "7"
     os.environ["AGENT_WORKER_ENABLED"] = "false"
     os.environ["ANALYTICS_ENABLED"] = "false"
@@ -135,6 +162,7 @@ def main() -> int:
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "provider": settings.llm_provider,
         "model": settings.deepseek_model,
+        "effort": settings.llm_reasoning_effort,
         "scenarios": [row["key"] for row in scenario_rows],
         "summary": summary,
         "leaks": leaks,

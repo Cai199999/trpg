@@ -10,6 +10,7 @@ import copy
 from typing import Any, Sequence
 
 from app.domain.character_labels import COC_CHARACTERISTIC_LABELS
+from app.domain.coc_intents import INTENTS
 from app.domain.coc_skills import COC_SKILL_LABELS, skill_base
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
@@ -754,7 +755,11 @@ class CoC7eRuleSet:
                         "skill": {"type": "string"},
                         "intent": {
                             "type": "string",
-                            "description": "检定意图；服务端按规则映射校验技能/属性",
+                            "enum": sorted(INTENTS),
+                            "description": (
+                                "检定意图 id；服务端按规则映射校验技能/属性。"
+                                "只能填枚举值，不要填玩家行动原句。"
+                            ),
                         },
                         "difficulty": difficulty,
                         "bonus_dice": {"type": "integer"},

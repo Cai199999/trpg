@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.infrastructure.llm.base import reasoning_effort_param
 
 _ALLOWED_TYPES = frozenset({"ordinary", "session_item", "key", "key_item"})
 _KEY_TYPES = frozenset({"key", "key_item"})
@@ -170,6 +171,7 @@ class ItemAgentService:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
+            **reasoning_effort_param(),
         }
         headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key}",

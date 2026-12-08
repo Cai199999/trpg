@@ -24,7 +24,7 @@ from app.application.item_settlement_service import ItemSettlementService
 from app.application.secret_thread_service import SecretThreadService
 from app.application.trait_service import TraitRejected, TraitService
 from app.config import settings
-from app.domain.coc_intents import validate_coc_check
+from app.domain.coc_intents import normalize_check_args, validate_coc_check
 from app.domain.coc_skills import (
     SOCIAL_APPROACH_SKILLS,
     best_social_approach,
@@ -144,6 +144,8 @@ class ToolRegistry:
         }
 
     def _handle_check(self, ctx: GameContext, args: dict) -> dict:
+        # 属性大小写等模型写法先归一，校验与掷骰共用同一份参数。
+        args = normalize_check_args(args)
         sheet = active_sheet(ctx.room_character)
         skill_id = str(
             args.get("skill")

@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     narration_normal_max_chars: int = 700
     narration_low_max_chars: int = 1300
     llm_temperature: float = 0.7
+    # v4 推理模型的努力级别（low/high/max）；空字符串表示用服务端默认。
+    # 仅对支持 reasoning_effort 的模型生效，旧模型请保持为空。
+    llm_reasoning_effort: str = ""
     llm_timeout_seconds: float = 30.0
     # 传输层重试：仅对超时/连接失败/429/5xx 生效；402/401 不重试。
     llm_max_retries: int = 2

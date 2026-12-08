@@ -14,6 +14,7 @@ import httpx
 
 from app.config import settings
 from app.domain.tags import TAG_LOOKUP, tag_labels, tags_by_category
+from app.infrastructure.llm.base import reasoning_effort_param
 
 _TITLE_PLACES = {
     "cosmic_horror": ["雾港", "黑水镇", "旧钟楼", "沉没的教堂", "月蚀湾"],
@@ -376,6 +377,7 @@ class StoryGeneratorService:
                     ),
                 },
             ],
+            **reasoning_effort_param(),
         }
         headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key}",

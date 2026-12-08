@@ -22,6 +22,7 @@ from app.domain.errors import GameError
 from app.infrastructure.db.models import Room, RoomMember, SecretThread, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
+from app.infrastructure.llm.base import reasoning_effort_param
 from app.rulesets.custom_d100.common import active_sheet
 
 
@@ -567,6 +568,7 @@ class SecretThreadService:
                     "content": json.dumps(payload_data, ensure_ascii=False),
                 },
             ],
+            **reasoning_effort_param(),
         }
         headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key}",
