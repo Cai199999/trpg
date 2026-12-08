@@ -383,6 +383,7 @@ LAYERS: list[dict[str, Any]] = [
         "module_patterns": [
             "app/application/intent_classifier.py",
             "app/application/intent_classifier_llm.py",
+            "app/application/intent_cluster_service.py",
             "app/application/guide_policy.py",
             "app/application/replan_service.py",
             "app/domain/narration_pacing.py",
