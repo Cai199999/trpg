@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 from app.application.intent_classifier import all_intent_labels
-from app.application.intent_registry import load_categories
+from app.application.intent_registry import active_tool_hints, load_categories
 from app.application.prompt_metrics import context_sections
 from app.config import settings
 from app.domain.rulesets.states import STATE_LABELS
@@ -125,7 +125,10 @@ def _catalog_intent(context: dict[str, Any]) -> str:
         confidence = float(intent.get("confidence") or 0)
     except (TypeError, ValueError):
         confidence = 0.0
-    if label not in _INTENT_TOOL_MARKERS or confidence < _MIN_INTENT_CONFIDENCE:
+    registry_hints = active_tool_hints(label)
+    if label not in _INTENT_TOOL_MARKERS and registry_hints is None:
+        return ""
+    if confidence < _MIN_INTENT_CONFIDENCE:
         return ""
     return label
 
@@ -133,7 +136,11 @@ def _catalog_intent(context: dict[str, Any]) -> str:
 def _tool_in_intent_scope(name: str, label: str) -> bool:
     if name in _UNIVERSAL_TOOLS:
         return True
-    return any(marker in name for marker in _INTENT_TOOL_MARKERS[label])
+    # active 类别优先用注册表 tool_hints；shadow/candidate 不裁剪。
+    hints = active_tool_hints(label)
+    if hints is not None:
+        return any(hint in name for hint in hints)
+    return any(marker in name for marker in _INTENT_TOOL_MARKERS.get(label, ()))
 
 
 def _render_tool_catalog(context: dict[str, Any]) -> str:

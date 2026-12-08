@@ -3,7 +3,7 @@ from typing import Any
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
-from app.domain.coc_intents import INTENTS, validate_coc_check
+from app.domain.coc_intents import validate_coc_check
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.session import db_session
 
@@ -96,10 +96,11 @@ def test_skill_intent_mismatch_falls_back_to_action_intent() -> None:
         )
         is None
     )
-    # 没有行动依据时仍保持严格拒绝。
+    # 高层 label（social）按“未指定 CoC 意图”处理；真正的 CoC 意图
+    # 与技能不匹配时仍然严格拒绝。
     assert "只能使用" in str(
         validate_coc_check(
-            sheet, {"kind": "skill", "skill": "listen", "intent": "social"}
+            sheet, {"kind": "skill", "skill": "listen", "intent": "decipher_occult"}
         )
     )
 
@@ -112,6 +113,24 @@ def test_characteristic_intent_mismatch_falls_back_to_action_intent() -> None:
             sheet,
             {"kind": "characteristic", "skill": "dex", "intent": "social"},
             "我攀上钟楼",
+        )
+        is None
+    )
+
+
+def test_high_level_intent_label_is_ignored() -> None:
+    # 模型可能把高层类别标签填进 coc_check.intent；不应按未知 id 拒绝。
+    assert (
+        validate_coc_check(
+            _sheet(),
+            {"kind": "characteristic", "skill": "dex", "intent": "skill"},
+        )
+        is None
+    )
+    assert (
+        validate_coc_check(
+            _sheet(),
+            {"kind": "skill", "skill": "spot_hidden", "intent": "combat"},
         )
         is None
     )
@@ -142,13 +161,15 @@ def test_id_like_unknown_intent_is_still_rejected() -> None:
     )
 
 
-def test_coc_check_schema_enumerates_intent_ids() -> None:
+def test_coc_check_schema_allows_optional_intent() -> None:
     from app.rulesets.coc7e.ruleset import CoC7eRuleSet
 
     spec = next(
         item for item in CoC7eRuleSet().tool_specs() if item.name == "coc_check"
     )
-    assert set(spec.parameters["properties"]["intent"]["enum"]) == set(INTENTS)
+    intent = spec.parameters["properties"]["intent"]
+    assert "enum" not in intent
+    assert "可选" in intent["description"]
 
 
 def test_unknown_or_removed_skill_is_rejected() -> None:

@@ -6,7 +6,7 @@ from app.application.intent_classifier import (
 )
 from app.application.intent_registry import category_ids, load_categories
 from app.infrastructure.llm.base import LLMResult
-from app.infrastructure.llm.openai_compat import _catalog_intent, _phase_instruction
+from app.infrastructure.llm.openai_compat import _phase_instruction
 
 
 def test_registry_contains_shadow_candidates() -> None:
@@ -30,13 +30,38 @@ def test_plan_prompt_lists_shadow_labels() -> None:
     assert "元游戏剧透请求" in instruction
 
 
-def test_shadow_label_keeps_full_tool_catalog() -> None:
+def test_shadow_label_keeps_full_tool_catalog(monkeypatch) -> None:
+    import app.infrastructure.llm.openai_compat as compat
+
+    monkeypatch.setattr(compat, "active_tool_hints", lambda label: None)
+
     assert (
-        _catalog_intent(
+        compat._catalog_intent(
             {"player_intent": {"label": "ritual_sabotage", "confidence": 0.9}}
         )
         == ""
     )
+
+
+def test_active_category_uses_registry_tool_hints(monkeypatch) -> None:
+    import app.infrastructure.llm.openai_compat as compat
+
+    def fake_hints(label: str):
+        if label == "ritual_sabotage":
+            return ("check", "attack", "resolve_node")
+        return None
+
+    monkeypatch.setattr(compat, "active_tool_hints", fake_hints)
+
+    assert (
+        compat._catalog_intent(
+            {"player_intent": {"label": "ritual_sabotage", "confidence": 0.9}}
+        )
+        == "ritual_sabotage"
+    )
+    assert compat._tool_in_intent_scope("coc_check", "ritual_sabotage") is True
+    assert compat._tool_in_intent_scope("resolve_node", "ritual_sabotage") is True
+    assert compat._tool_in_intent_scope("npc_talk", "ritual_sabotage") is False
 
 
 def test_resolve_intent_hint_accepts_shadow_label() -> None:

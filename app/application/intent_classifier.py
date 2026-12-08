@@ -17,6 +17,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
+from app.domain.intent_labels import INTENT_LABELS, UNCLASSIFIED_LABEL
+
 # 关键词 → 权重。多字词权重高，单字只做弱信号，避免“打听/打破/打开”互相误伤。
 _KEYWORDS: dict[str, dict[str, int]] = {
     "combat": {
@@ -166,19 +168,6 @@ _COMBAT_SKILL_MARKERS = (
     "闪避",
     "战斗",
 )
-
-INTENT_LABELS = (
-    "combat",
-    "investigate",
-    "social",
-    "move",
-    "skill",
-    "item",
-    "rest",
-    "unclassified",
-)
-
-UNCLASSIFIED_LABEL = "unclassified"
 
 
 def normalize_intent_label(label: str) -> str:

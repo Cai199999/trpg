@@ -74,6 +74,21 @@ def is_known_intent_label(label: str, base_labels: tuple[str, ...]) -> bool:
     return bool(text) and text in extended_intent_labels(base_labels)
 
 
+def category(label: str) -> dict[str, Any] | None:
+    for item in load_categories():
+        if item["id"] == str(label or "").strip():
+            return item
+    return None
+
+
+def active_tool_hints(label: str) -> tuple[str, ...] | None:
+    """仅 active 类别返回工具提示；shadow/candidate 返回 None（不裁剪）。"""
+    item = category(label)
+    if item is None or item["status"] != "active":
+        return None
+    return tuple(item["tool_hints"])
+
+
 def registry_payload() -> dict[str, Any]:
     return {
         "path": str(_REGISTRY_PATH),

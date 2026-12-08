@@ -385,6 +385,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/intent_classifier_llm.py",
             "app/application/intent_cluster_service.py",
             "app/application/intent_registry.py",
+            "app/domain/intent_labels.py",
             "app/application/guide_policy.py",
             "app/application/replan_service.py",
             "app/domain/narration_pacing.py",

@@ -12,7 +12,11 @@
         "抓住钟锤让它停住",
         "把某个名字还给钟，让它沉默"
       ],
-      "tool_hints": ["check", "attack", "resolve_node"],
+      "tool_hints": [
+        "check",
+        "attack",
+        "resolve_node"
+      ],
       "source": "data/golden/intent_clusters/2026-12-08.json"
     },
     {

@@ -17,6 +17,7 @@ from app.domain.coc_skills import (
     is_skill_removed,
     removed_skills,
 )
+from app.domain.intent_labels import INTENT_LABELS
 
 CHARACTERISTIC_KEYS = {"str", "con", "siz", "dex", "app", "int", "pow", "edu"}
 
@@ -160,6 +161,10 @@ def validate_coc_check(
         return f"技能已删除：{target}"
 
     requested_intent = str(args.get("intent") or "").strip()
+    if requested_intent in INTENT_LABELS:
+        # 模型可能把高层类别标签（skill/combat/...）填进检定 intent；
+        # 这不是 CoC 检定意图，按“未指定意图”处理，不硬拒。
+        requested_intent = ""
     intent_id = requested_intent if requested_intent in INTENTS else ""
     if requested_intent and not intent_id:
         # 模型可能把玩家行动原句直接填进 intent；先按关键词回退，
