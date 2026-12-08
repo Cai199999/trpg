@@ -1157,6 +1157,12 @@ class GameService:
                         "required_facts_missing", []
                     )
                 ),
+                required_fact_sources=dict(
+                    (narrate_context.get("context_meta") or {}).get(
+                        "required_fact_sources"
+                    )
+                    or {}
+                ),
                 narration_validation=validation_payload,
                 final_narrative=narration_text,
                 key_node_advanced=node_resolved,

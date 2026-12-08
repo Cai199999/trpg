@@ -66,19 +66,29 @@ P1 第一批只动 GM 的上下文与检索层，不接新模型、不引入向�
 
 1. **来源命中**：`rag_sources` 记录本回合各来源的命中条数
    （即使随后被最近消息去重也算命中）；
-2. **真正使用**：`rag_used_count` / `rag_used_seqs` / `rag_used_sources`
+2. **真正注入**：`rag_injected_count` 是去重后进入 prompt 的条数；
+   `rag_deduped_count` 是被最近消息覆盖的条数；
+3. **真正使用**：`rag_used_count` / `rag_used_seqs` / `rag_used_sources`
    用“去掉玩家行动已有 bigram 后，与最终叙事共享至少 2 个 bigram”
    做粗略归因。
+
+三者一起看才能区分：
+
+- 命中高、注入 0：检索内容都在最近消息窗口里，RAG 只是重复；
+- 注入高、使用 0：内容进了 prompt 但模型没采用；
+- 注入高、使用高：检索真正贡献了叙事。
 
 必需事实也做分源归因：
 
 - `required_facts[i].sources`：`messages / retrieval / node`；
-- `context_meta.required_fact_sources`：各来源贡献的事实条数。
+- `context_meta.required_fact_sources`：各来源贡献的事实条数；
+- `turn_snapshot.required_fact_sources` 与飞轮汇总同步归档，
+  可按局查看“事实到底由哪一路提供”。
 
 飞轮报表新增：
 
 ```text
-| RAG 命中 / 使用 | 24 / 3（13%） |
+| RAG 命中 / 注入 / 使用 | 24 / 6 / 3（13%） |
 | RAG 来源 | {'keyword': 20, 'recent': 4} |
 ```
 

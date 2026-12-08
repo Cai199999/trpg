@@ -176,9 +176,12 @@ def test_summarize_room_collects_rag_contribution() -> None:
         snapshots=[
             {
                 "rag_hit_count": 3,
+                "rag_injected_count": 2,
+                "rag_deduped_count": 1,
                 "rag_used_count": 2,
                 "rag_sources": {"bm25": 2, "recent": 1},
                 "rag_used_sources": {"bm25": 1, "recent": 1},
+                "required_fact_sources": {"messages": 2, "retrieval": 1},
             }
         ],
         events=[],
@@ -187,10 +190,13 @@ def test_summarize_room_collects_rag_contribution() -> None:
     )
 
     assert room["rag_hits"] == 3
+    assert room["rag_injected"] == 2
+    assert room["rag_deduped"] == 1
     assert room["rag_used"] == 2
     assert room["rag_used_rate"] == 0.667
     assert room["rag_sources"] == {"bm25": 2, "recent": 1}
     assert room["rag_used_sources"] == {"bm25": 1, "recent": 1}
+    assert room["required_fact_sources"] == {"messages": 2, "retrieval": 1}
 
 
 def test_compare_to_baseline_can_skip_replay_for_real_models() -> None:

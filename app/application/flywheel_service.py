@@ -162,9 +162,12 @@ def summarize_room(
     intents: Counter[str] = Counter()
     tool_failures = 0
     rag_hits = 0
+    rag_injected = 0
+    rag_deduped = 0
     rag_used = 0
     rag_sources: Counter[str] = Counter()
     rag_used_sources: Counter[str] = Counter()
+    required_fact_sources: Counter[str] = Counter()
     for payload in snapshots:
         validation = payload.get("narration_validation") or {}
         issues = list(validation.get("issues") or [])
@@ -192,9 +195,17 @@ def summarize_room(
             if isinstance(call, dict) and call.get("ok") is False:
                 tool_failures += 1
         rag_hits += int(payload.get("rag_hit_count") or 0)
+        rag_injected += int(
+            payload.get(
+                "rag_injected_count", len(payload.get("rag_recalled_items") or [])
+            )
+            or 0
+        )
+        rag_deduped += int(payload.get("rag_deduped_count") or 0)
         rag_used += int(payload.get("rag_used_count") or 0)
         rag_sources.update(payload.get("rag_sources") or {})
         rag_used_sources.update(payload.get("rag_used_sources") or {})
+        required_fact_sources.update(payload.get("required_fact_sources") or {})
 
     all_key_nodes = [
         str(node.get("id") or "")
@@ -237,6 +248,7 @@ def summarize_room(
         ),
         "required_fact_samples": len(recalls),
         "missing_required_facts": missing_facts,
+        "required_fact_sources": dict(required_fact_sources),
         "contradictions": contradictions,
         "validation_blocked": blocked,
         "flagged_turns": flagged,
@@ -248,6 +260,8 @@ def summarize_room(
         "routing_sources": dict(routing_sources),
         "intents": dict(intents),
         "rag_hits": rag_hits,
+        "rag_injected": rag_injected,
+        "rag_deduped": rag_deduped,
         "rag_used": rag_used,
         "rag_used_rate": round(rag_used / rag_hits, 3) if rag_hits else 0.0,
         "rag_sources": dict(rag_sources),
@@ -306,6 +320,8 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             1,
         ),
         "rag_hits": sum(int(room.get("rag_hits") or 0) for room in rooms),
+        "rag_injected": sum(int(room.get("rag_injected") or 0) for room in rooms),
+        "rag_deduped": sum(int(room.get("rag_deduped") or 0) for room in rooms),
         "rag_used": sum(int(room.get("rag_used") or 0) for room in rooms),
         "rag_used_rate": (
             round(
@@ -333,6 +349,9 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "required_fact_samples": sum(room["required_fact_samples"] for room in rooms),
         "missing_required_facts": sum(room["missing_required_facts"] for room in rooms),
+        "required_fact_sources": _merge_counters(
+            room.get("required_fact_sources") for room in rooms
+        ),
         "contradictions": sum(room["contradictions"] for room in rooms),
         "validation_blocked": sum(room["validation_blocked"] for room in rooms),
         "flagged_turns": sum(room["flagged_turns"] for room in rooms),
@@ -473,10 +492,11 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| LLM 延迟 | {summary.get('llm_latency_ms_total', 0)} ms"
         f"（平均 {summary.get('llm_latency_ms_avg', 0)} ms/次） |",
         f"| 行动延迟均值 | {summary.get('avg_action_latency_ms', 0)} ms |",
-        f"| RAG 命中 / 使用 | {summary.get('rag_hits', 0)} / "
-        f"{summary.get('rag_used', 0)}"
+        f"| RAG 命中 / 注入 / 使用 | {summary.get('rag_hits', 0)} / "
+        f"{summary.get('rag_injected', 0)} / {summary.get('rag_used', 0)}"
         f"（{float(summary.get('rag_used_rate') or 0):.0%}） |",
         f"| RAG 来源 | {summary.get('rag_sources') or {}} |",
+        f"| 事实来源 | {summary.get('required_fact_sources') or {}} |",
     ]
     character = report.get("character_agent")
     if character:

@@ -177,6 +177,7 @@ class DebugSnapshotService:
         choice_illusion: bool = False,
         required_fact_recall: float = 1.0,
         missing_required_facts: list[str] | None = None,
+        required_fact_sources: dict[str, int] | None = None,
         narration_validation: dict[str, Any] | None = None,
         final_narrative: str = "",
         key_node_advanced: bool = False,
@@ -226,6 +227,8 @@ class DebugSnapshotService:
                 (rag_retrieval or {}).get("redacted")
                 or sum(1 for item in rag_items if item.get("redacted"))
             ),
+            "rag_injected_count": len(rag_items),
+            "rag_deduped_count": int((rag_retrieval or {}).get("deduped") or 0),
             "rag_used_count": len(rag_used),
             "rag_used_seqs": [item.get("seq") for item in rag_used],
             "rag_used_sources": dict(
@@ -244,6 +247,7 @@ class DebugSnapshotService:
             "choice_illusion": bool(choice_illusion),
             "required_fact_recall": round(float(required_fact_recall or 0.0), 3),
             "missing_required_facts": list(missing_required_facts or [])[:8],
+            "required_fact_sources": dict(required_fact_sources or {}),
             # 生成后硬检查：抽取到的断言、矛盾、是否拦截、可选语义审核结果。
             "narration_validation": narration_validation or {},
             "final_narrative": _clip(final_narrative, 8000),
