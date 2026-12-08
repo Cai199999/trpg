@@ -133,6 +133,9 @@ class Settings(BaseSettings):
     intent_preclassify_min_confidence: float = 0.6
     intent_preclassify_max_tokens: int = 160
     intent_preclassify_timeout_seconds: float = 10.0
+    # 同类别历史提示缓存：上一轮 LLM hint 与本轮规则标签一致时，
+    # 用缓存置信度补强提示裁剪；不额外调用模型。
+    intent_cache_ttl_seconds: float = 600.0
     test_room_limit: int = 10
     # 结构化交互埋点与赛后反馈；关闭后不写 interaction_event，反馈接口返回 409。
     analytics_enabled: bool = True

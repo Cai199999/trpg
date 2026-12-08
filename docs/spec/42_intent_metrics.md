@@ -95,6 +95,22 @@ A/B（flash，各 1 局）：
 结论：成本略降、延迟变差，默认保持关闭。下一步改用“上一轮 hint
 缓存下一轮提示”，不再额外调用。
 
+## 2.3 同类别历史 hint 缓存
+
+不额外调用模型，用上一轮 LLM hint 补强本轮弱规则标签：
+
+- 本轮规则 label 与缓存一致、规则置信度 < 0.5、缓存未过期；或
+- 规则标签为 `unclassified`，但本轮行动与上一轮 bigram 相似度 ≥0.3；
+- 缓存置信度取两者较高值，信号加 `llm_cache`；
+- 只影响规划提示的工具描述裁剪，不限制工具；
+- 标签不一致、规则已足够自信、缓存过期 → 不使用；
+- 缓存只存在进程内，按房间隔离，TTL 600s；
+- 快照 `extra.intent_cache` 记录 `used / source / label / confidence`；
+- 诊断/飞轮统计缓存使用率。
+
+A/B 设计：默认开启（无额外调用），观察 `intent_cache_used_rate`
+与工具失败/完成率；若缓存命中时工具失败上升，再关闭。
+
 ## 3. unclassified 的契约
 
 - `classify_intent` 空输入/无关键词命中 → `unclassified`；

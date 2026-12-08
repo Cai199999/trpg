@@ -1,3 +1,5 @@
+import time
+
 from sqlalchemy import select
 
 from app.application.game_service import GameService
@@ -210,3 +212,111 @@ def test_preclassifier_source_is_recorded_in_snapshot(monkeypatch) -> None:
     assert payload["intent_label"] == "social"
     assert payload["intent_source"] == "llm_pre"
     assert (payload.get("extra") or {}).get("intent_pre", {}).get("used") is True
+
+
+def test_second_turn_uses_cached_llm_hint() -> None:
+    room_id, profile = _coc_room()
+    service = GameService(
+        llm=HintLLM(
+            {
+                "label": "investigate",
+                "confidence": 0.9,
+                "novelty": False,
+                "rationale": "调查",
+            }
+        )
+    )
+    service.start(room_id, profile_id=profile["id"])
+    service.act(room_id, "我调查四周", profile_id=profile["id"])
+
+    service.act(room_id, "我看", profile_id=profile["id"])
+
+    with db_session() as db:
+        snapshot = db.scalars(
+            select(TurnSnapshot)
+            .where(TurnSnapshot.room_id == room_id)
+            .order_by(TurnSnapshot.id.desc())
+        ).first()
+    assert snapshot is not None
+    payload = dict(snapshot.payload_json or {})
+    cache = (payload.get("extra") or {}).get("intent_cache") or {}
+    assert cache.get("used") is True
+    assert cache.get("source") == "llm_cache"
+
+
+def test_intent_cache_boosts_weak_rule_label() -> None:
+    service = GameService()
+    service._intent_cache[1] = {
+        "label": "investigate",
+        "confidence": 0.9,
+        "at": time.monotonic(),
+    }
+
+    payload, meta = service._cached_plan_intent(
+        1, IntentResult(label="investigate", confidence=0.45)
+    )
+
+    assert payload["confidence"] == 0.9
+    assert "llm_cache" in payload["signals"]
+    assert meta["used"] is True
+
+
+def test_intent_cache_ignores_mismatch_and_confident_rule() -> None:
+    service = GameService()
+    service._intent_cache[1] = {
+        "label": "social",
+        "confidence": 0.9,
+        "at": time.monotonic(),
+    }
+    payload, meta = service._cached_plan_intent(
+        1, IntentResult(label="investigate", confidence=0.3)
+    )
+    assert payload["label"] == "investigate"
+    assert meta["used"] is False
+    assert meta["source"] == "label_mismatch"
+
+    service._intent_cache[1] = {
+        "label": "investigate",
+        "confidence": 0.9,
+        "at": time.monotonic(),
+    }
+    _, meta = service._cached_plan_intent(
+        1, IntentResult(label="investigate", confidence=0.6)
+    )
+    assert meta["used"] is False
+    assert meta["source"] == "rule_confident"
+
+
+def test_intent_cache_uses_similar_unclassified_action() -> None:
+    service = GameService()
+    service._intent_cache[1] = {
+        "label": "investigate",
+        "confidence": 0.9,
+        "text": "我调查钟楼门上的抓痕",
+        "at": time.monotonic(),
+    }
+    rule = IntentResult(label="unclassified", confidence=0.2)
+
+    payload, meta = service._cached_plan_intent(1, rule, "我再看看钟楼门上的抓痕")
+    assert payload["label"] == "investigate"
+    assert meta["used"] is True
+
+    _, meta = service._cached_plan_intent(1, rule, "我向老板点了一杯酒")
+    assert meta["used"] is False
+    assert meta["source"] == "low_similarity"
+
+
+def test_intent_cache_expires() -> None:
+    service = GameService()
+    service._intent_cache[1] = {
+        "label": "investigate",
+        "confidence": 0.9,
+        "at": time.monotonic() - 9999,
+    }
+
+    _, meta = service._cached_plan_intent(
+        1, IntentResult(label="investigate", confidence=0.3)
+    )
+
+    assert meta["used"] is False
+    assert meta["source"] == "expired"

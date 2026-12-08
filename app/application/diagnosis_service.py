@@ -77,6 +77,9 @@ def diagnose_snapshots(
     intent_pre_used = 0
     intent_pre_latency_ms = 0.0
     intent_pre_tokens = 0
+    intent_cache_sources: Counter[str] = Counter()
+    intent_cache_used = 0
+    intent_cache_turns = 0
     intent_tokens: Counter[str] = Counter()
     intent_tool_failures: Counter[str] = Counter()
     intent_productive: Counter[str] = Counter()
@@ -134,6 +137,12 @@ def diagnose_snapshots(
                 intent_pre_used += 1
             intent_pre_latency_ms += float(pre.get("latency_ms") or 0.0)
             intent_pre_tokens += int(pre.get("total_tokens") or 0)
+        cache = extra.get("intent_cache") or {}
+        if isinstance(cache, dict) and cache:
+            intent_cache_turns += 1
+            intent_cache_sources[str(cache.get("source") or "unknown")] += 1
+            if cache.get("used"):
+                intent_cache_used += 1
         usage = extra.get("usage") or {}
         if isinstance(usage, dict):
             llm_calls += int(usage.get("calls") or 0)
@@ -564,6 +573,12 @@ def diagnose_snapshots(
                 ),
                 "total_tokens": intent_pre_tokens,
                 "sources": dict(intent_pre_sources),
+            },
+            "intent_cache": {
+                "used": intent_cache_used,
+                "turns": intent_cache_turns,
+                "used_rate": round(intent_cache_used / max(1, intent_cache_turns), 3),
+                "sources": dict(intent_cache_sources),
             },
             "llm_intent_rate": round(intent_sources.get("llm", 0) / intent_total, 3),
             "unclassified_rate": unclassified_rate,

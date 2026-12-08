@@ -175,6 +175,8 @@ def summarize_room(
     intent_pre_turns = 0
     intent_pre_tokens = 0
     intent_pre_latency = 0.0
+    intent_cache_used = 0
+    intent_cache_turns = 0
     for payload in snapshots:
         validation = payload.get("narration_validation") or {}
         issues = list(validation.get("issues") or [])
@@ -194,6 +196,11 @@ def summarize_room(
                 intent_pre_used += 1
             intent_pre_tokens += int(pre.get("total_tokens") or 0)
             intent_pre_latency += float(pre.get("latency_ms") or 0.0)
+        cache = extra.get("intent_cache") or {}
+        if isinstance(cache, dict) and cache:
+            intent_cache_turns += 1
+            if cache.get("used"):
+                intent_cache_used += 1
         attempt = int(
             payload.get("guide_attempt_count")
             or (extra.get("guide") or {}).get("attempt_count")
@@ -288,6 +295,13 @@ def summarize_room(
         "intent_pre_tokens": intent_pre_tokens,
         "intent_pre_latency_ms_avg": round(
             intent_pre_latency / max(1, intent_pre_turns), 1
+        ),
+        "intent_cache_used": intent_cache_used,
+        "intent_cache_turns": intent_cache_turns,
+        "intent_cache_used_rate": (
+            round(intent_cache_used / max(1, intent_cache_turns), 3)
+            if intent_cache_turns
+            else 0.0
         ),
         "tool_failures": tool_failures,
         "checks_missing_state": checks_missing,
@@ -406,6 +420,24 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             )
             / max(1, sum(int(room.get("intent_pre_turns") or 0) for room in rooms)),
             1,
+        ),
+        "intent_cache_used": sum(
+            int(room.get("intent_cache_used") or 0) for room in rooms
+        ),
+        "intent_cache_turns": sum(
+            int(room.get("intent_cache_turns") or 0) for room in rooms
+        ),
+        "intent_cache_used_rate": (
+            round(
+                sum(int(room.get("intent_cache_used") or 0) for room in rooms)
+                / max(
+                    1,
+                    sum(int(room.get("intent_cache_turns") or 0) for room in rooms),
+                ),
+                3,
+            )
+            if sum(int(room.get("intent_cache_turns") or 0) for room in rooms)
+            else 0.0
         ),
         "checks_missing_state": sum(room["checks_missing_state"] for room in rooms),
         "unlinked_effects": sum(room["unlinked_effects"] for room in rooms),
@@ -532,6 +564,9 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"（{float(summary.get('intent_pre_used_rate') or 0):.0%}）"
         f" · {summary.get('intent_pre_latency_ms_avg', 0)} ms"
         f" · {summary.get('intent_pre_tokens', 0)} tokens |",
+        f"| 意图缓存 | {summary.get('intent_cache_used', 0)} / "
+        f"{summary.get('intent_cache_turns', 0)}"
+        f"（{float(summary.get('intent_cache_used_rate') or 0):.0%}） |",
         f"| 自适应收尾回合 | {summary.get('extra_turns', 0)} |",
         f"| 无事件效果 | {summary['unlinked_effects']} |",
         f"| 回放一致 | {summary['replay_consistent']}"

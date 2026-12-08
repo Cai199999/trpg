@@ -201,6 +201,8 @@ class GameService:
         self.narration_validator = narration_validator or NarrationValidator()
         self.semantic_reviewer = semantic_reviewer or SemanticReviewService()
         self.intent_preclassifier = intent_preclassifier or LlmIntentClassifier()
+        # 房间级软缓存：上一轮 LLM hint，仅用于补强提示裁剪，不落库。
+        self._intent_cache: dict[int, dict[str, Any]] = {}
         self.item_settlement = ItemSettlementService(self.repo)
         self.adventure_settlement = AdventureSettlementService(self.repo)
         self.ruleset_registry = ruleset_registry or default_registry()
@@ -666,6 +668,13 @@ class GameService:
 
         # LLM 预分类不占数据库事务；未启用时直接使用规则结果。
         plan_intent, intent_pre = self._preclassify_intent(text, rule_plan_intent)
+        if intent_pre.get("used"):
+            intent_cache = {"used": False, "source": "preclassifier"}
+        else:
+            # 没有预分类时，用上一轮 LLM hint 补强弱规则标签（不调模型）。
+            plan_intent, intent_cache = self._cached_plan_intent(
+                session_id, rule_plan_intent, text
+            )
         plan_context["player_intent"] = plan_intent
 
         # 2) LLM 规划工具，不占数据库事务。
@@ -1037,6 +1046,7 @@ class GameService:
                     signals=["llm_pre"],
                 )
                 intent_source = "llm_pre"
+            self._remember_intent(session_id, intent, intent_source, text)
             # 提示与快照同事务：先发提示，快照才能记下本次引导策略与次数。
             # 叙事降级的回合没有真实剧情输入，不再追加卡关提示。
             if not narrate_failed:
@@ -1143,6 +1153,7 @@ class GameService:
                     "fallback": bool(plan_error or narrate_error),
                     "plan_retry": plan_retry,
                     "intent_pre": intent_pre,
+                    "intent_cache": intent_cache,
                     "usage": usage,
                     "guard_issues": guard_issues,
                     "progress": progress,
@@ -2192,6 +2203,88 @@ class GameService:
         "技能已删除",
         "当前规则不允许工具",
     )
+
+    @staticmethod
+    def _text_similarity(left: str, right: str) -> float:
+        def grams(text: str) -> set[str]:
+            chars = [char for char in str(text or "").lower() if char.isalnum()]
+            return {
+                "".join(chars[index : index + 2]) for index in range(len(chars) - 1)
+            }
+
+        first = grams(left)
+        second = grams(right)
+        if not first or not second:
+            return 0.0
+        return len(first & second) / min(len(first), len(second))
+
+    def _cached_plan_intent(
+        self, room_id: int, rule_intent: IntentResult, text: str = ""
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """用上一轮 LLM hint 补强本轮规则标签，不额外调用模型。
+
+        生效条件（只影响提示裁剪，不影响工具可用性）：
+        - 缓存未过期；
+        - 规则标签与缓存一致且规则置信度不足；或
+        - 规则标签为 unclassified，但本轮行动与上一轮高度相似。
+        """
+        rule_payload = rule_intent.to_payload()
+        cached = self._intent_cache.get(room_id)
+        if not cached:
+            return rule_payload, {"used": False, "source": "empty"}
+        if time.monotonic() - float(cached.get("at") or 0.0) > float(
+            settings.intent_cache_ttl_seconds
+        ):
+            self._intent_cache.pop(room_id, None)
+            return rule_payload, {"used": False, "source": "expired"}
+        if rule_intent.confidence >= 0.5 and rule_intent.label != "unclassified":
+            return rule_payload, {"used": False, "source": "rule_confident"}
+        cached_label = str(cached.get("label") or "")
+        if cached_label != rule_intent.label:
+            if rule_intent.label != "unclassified":
+                return rule_payload, {"used": False, "source": "label_mismatch"}
+            similarity = self._text_similarity(text, str(cached.get("text") or ""))
+            if similarity < 0.3:
+                return rule_payload, {
+                    "used": False,
+                    "source": "low_similarity",
+                    "similarity": round(similarity, 2),
+                }
+        if cached_label not in INTENT_LABELS:
+            return rule_payload, {"used": False, "source": "invalid_cache"}
+        confidence = max(
+            float(rule_intent.confidence),
+            float(cached.get("confidence") or 0.0),
+        )
+        return (
+            {
+                "label": cached_label,
+                "confidence": round(confidence, 2),
+                "signals": [*rule_intent.signals, "llm_cache"],
+                "alternatives": rule_intent.alternatives,
+            },
+            {
+                "used": True,
+                "source": "llm_cache",
+                "label": cached_label,
+                "confidence": round(confidence, 2),
+            },
+        )
+
+    def _remember_intent(
+        self, room_id: int, intent: IntentResult, source: str, text: str = ""
+    ) -> None:
+        if source not in {"llm", "llm_pre"}:
+            return
+        if intent.label not in INTENT_LABELS:
+            return
+        self._intent_cache[room_id] = {
+            "label": intent.label,
+            "confidence": float(intent.confidence),
+            "source": source,
+            "text": str(text or ""),
+            "at": time.monotonic(),
+        }
 
     def _preclassify_intent(
         self, text: str, rule_intent: IntentResult
