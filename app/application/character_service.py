@@ -531,7 +531,7 @@ class CharacterService:
         if slot == "coc":
             meta = [
                 _field("name", "姓名", "name"),
-                _field("gender", "性别", "gender"),
+                _field("gender", "性别（可选）", "gender", placeholder="可留空"),
                 _field("occupation", "职业", "occupation"),
                 _field("age", "年龄", "age", "number", min=1, max=120),
             ]
@@ -1200,7 +1200,9 @@ class CharacterService:
                         "title": "基本信息",
                         "fields": [
                             _field("name", "姓名", "name"),
-                            _field("gender", "性别", "gender"),
+                            _field(
+                                "gender", "性别（可选）", "gender", placeholder="可留空"
+                            ),
                             _field("occupation", "职业", "occupation"),
                             _field("age", "年龄", "age", "number", min=1, max=120),
                         ],

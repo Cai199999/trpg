@@ -3746,7 +3746,20 @@ function renderCharacterForm() {
   if (!state.characterData) return;
   for (const section of state.characterData.form.sections || []) {
     const heading = document.createElement("h4");
-    heading.textContent = section.title;
+    const headingText = document.createElement("span");
+    headingText.textContent = section.title;
+    heading.appendChild(headingText);
+    if (
+      ["attributes", "characteristics", "abilities", "skills"].includes(
+        section.id
+      )
+    ) {
+      const counter = document.createElement("span");
+      counter.className = "section-points";
+      counter.dataset.section = section.id;
+      counter.hidden = true;
+      heading.appendChild(counter);
+    }
     el.characterForm.appendChild(heading);
 
     const grid = document.createElement("div");
@@ -3797,6 +3810,7 @@ function renderCharacterForm() {
         if (field.max !== undefined) input.max = field.max;
         input.value = value ?? "";
       }
+      if (field.placeholder) input.placeholder = field.placeholder;
       input.addEventListener("input", () => {
         let next = input.value;
         if (field.kind === "number") {
@@ -4042,8 +4056,10 @@ function cocSkillState(requirements, attributes) {
   if (!info || !state.characterSheet) return null;
   const catalog = info.catalog || {};
   const occupations = catalog.occupations || [];
-  const text = String(state.characterSheet.occupation || "").trim().toLowerCase();
-  const occupation =
+  const locked = new Set(catalog.locked || []);
+  const rawOccupation = String(state.characterSheet.occupation || "").trim();
+  const text = rawOccupation.toLowerCase();
+  const matched =
     occupations.find(
       (item) =>
         item.key.toLowerCase() === text ||
@@ -4051,9 +4067,21 @@ function cocSkillState(requirements, attributes) {
         (item.aliases || []).some(
           (alias) => String(alias).toLowerCase() === text
         )
-    ) ||
-    occupations.find((item) => item.key === "investigator") ||
-    occupations[0];
+    ) || null;
+  // 未登记职业按 freeform 处理：保留真实职业名，所有技能都可投职业点，
+  // 不能回退成“调查员”，否则头像下方的职业文字会错。
+  const occupation =
+    matched ||
+    {
+      key: "freeform",
+      label: rawOccupation || "未填写",
+      formula: "edu4",
+      skills: (catalog.skills || [])
+        .map((skill) => skill.id)
+        .filter((skillId) => !locked.has(skillId)),
+      // 未登记职业没有信用评级约束，避免误报 0-0 警告。
+      credit: [0, 99],
+    };
   if (!occupation) return null;
 
   const dynamic = catalog.dynamic_bases || {};
@@ -4080,7 +4108,6 @@ function cocSkillState(requirements, attributes) {
   // 信用评级是每个职业都要处理的特殊技能，按职业点统计。
   occupationSkills.add("credit_rating");
   const skills = state.characterSheet.skills || {};
-  const locked = new Set(catalog.locked || []);
   let occupationSpent = 0;
   let interestSpent = 0;
   const warnings = [];
@@ -4132,12 +4159,28 @@ function cocSkillState(requirements, attributes) {
   };
 }
 
+function setSectionPoints(sectionIds, text, over = false) {
+  for (const id of sectionIds) {
+    const node = el.characterForm.querySelector(
+      `.section-points[data-section="${id}"]`
+    );
+    if (!node) continue;
+    node.textContent = text || "";
+    node.hidden = !text;
+    node.classList.toggle("over", Boolean(over));
+  }
+}
+
 function updateCharacterPoints() {
   const requirements = state.characterData?.requirements;
   if (!requirements || !state.characterSheet) {
     el.characterPoints.hidden = true;
     el.characterWarnings.hidden = true;
     el.characterSave.disabled = false;
+    setSectionPoints(
+      ["attributes", "characteristics", "abilities", "skills"],
+      ""
+    );
     return;
   }
   const attributes =
@@ -4165,6 +4208,11 @@ function updateCharacterPoints() {
   }
   const total = Number(requirements.points_total || 0);
   const remaining = total - spent;
+  setSectionPoints(
+    ["attributes", "characteristics", "abilities"],
+    total > 0 ? `剩余点数 ${remaining}/${total}` : "",
+    remaining < 0
+  );
   let pointsText =
     `可追加属性点（在最低值之上）：已用 ${spent} / ${total}，剩余 ${remaining}；` +
     "不要求全部用完。最低要求：" +
@@ -4175,6 +4223,12 @@ function updateCharacterPoints() {
 
   const skillState = cocSkillState(requirements, attributes);
   if (skillState) {
+    const skillRemaining = skillState.totalBudget - skillState.totalSpent;
+    setSectionPoints(
+      ["skills"],
+      `剩余点数 ${skillRemaining}/${skillState.totalBudget}`,
+      skillRemaining < 0
+    );
     pointsText +=
       `\n技能：${skillState.occupation.label}；` +
       `职业点 ${skillState.occupationSpent}/${skillState.occupationBudget}，` +
@@ -4196,6 +4250,8 @@ function updateCharacterPoints() {
         " 注意：兴趣技能投入超过兴趣点，建议降低非职业技能或把相关技能纳入职业列表。";
     }
     warnings.push(...skillState.warnings);
+  } else {
+    setSectionPoints(["skills"], "");
   }
   el.characterPoints.hidden = false;
   el.characterPoints.textContent = pointsText;

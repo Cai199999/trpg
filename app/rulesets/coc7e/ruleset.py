@@ -701,7 +701,7 @@ class CoC7eRuleSet:
                         ),
                         FieldSpec(
                             id="gender",
-                            label="性别",
+                            label="性别（可选）",
                             kind="text",
                             value=character.get("gender", ""),
                         ),

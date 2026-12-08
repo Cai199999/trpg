@@ -256,3 +256,26 @@ def test_character_agent_multi_turn_returns_sheet(client: TestClient) -> None:
     assert second["ready"] is True
     assert "调查" in second["sheet"]["background"]["personal_description"]
     assert second["ruleset"]["id"] == "coc7e"
+
+
+def test_coc_gender_field_is_optional(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _form(client, profiles["coc"])
+    meta = next(
+        section for section in coc["form"]["sections"] if section["id"] == "meta"
+    )
+    gender = next(field for field in meta["fields"] if field["id"] == "gender")
+
+    assert "可选" in gender["label"]
+    assert gender["placeholder"] == "可留空"
+
+
+def test_freeform_occupation_keeps_real_label() -> None:
+    from app.domain.coc_skills import resolve_occupation
+
+    occupation = resolve_occupation("牧羊人")
+
+    assert occupation["key"] == "freeform"
+    assert occupation["label"] == "牧羊人"
+    assert occupation["formula"] == "edu4"
+    assert "spot_hidden" in occupation["skills"]
