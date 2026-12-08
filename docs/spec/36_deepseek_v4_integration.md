@@ -11,8 +11,8 @@
 
 | 模型 id | 名称 | 定位 | 备注 |
 | --- | --- | --- | --- |
-| `deepseek-v4-pro` | DeepSeek-V4-Pro | 主 GM、叙事、裁决、角色 Agent | 文本 |
-| `deepseek-flash` | DeepSeek-V4.1-Flash | 故事草稿、道具、语义审核、辅助任务 | 文本 + 图片 |
+| `deepseek-flash` | DeepSeek-V4.1-Flash | **默认运行时：全部 Agent** | 文本 + 图片 |
+| `deepseek-v4-pro` | DeepSeek-V4-Pro | 可选实验档：离线评测/关键单局 | 文本 |
 | `deepseek-chat` | 旧别名 | 兼容旧配置 | 实测会被路由到 flash |
 
 两个 v4 模型都是**推理模型**：响应包含 `reasoning_content`（思维链）与
