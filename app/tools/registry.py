@@ -166,6 +166,10 @@ class ToolRegistry:
             sheet, args
         )
         payload = outcome.to_payload()
+        intent_id = str(args.get("intent") or "").strip()
+        if intent_id:
+            # 供节点相关性判断使用：属性检定也能通过 intent 对应到技能族。
+            payload["intent"] = intent_id
         # 记录本回合四态，resolve_node 用它决定分支与结局。
         state_value = payload.get("state")
         if state_value:

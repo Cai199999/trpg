@@ -48,6 +48,7 @@ from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_prep_service import StoryPrepService
 from app.application.story_service import StoryService
 from app.domain.choice_options import build_choice_options, public_options
+from app.domain.coc_intents import INTENTS
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.item_visibility import public_item_visible
@@ -3378,7 +3379,11 @@ class GameService:
             if kind == "sanity":
                 return True
             # 终局节点没有后续链接：任何检定都应推进到结局，避免卡在最后一步。
-            if not node.get("links") and kind in {"skill", "attack"}:
+            if not node.get("links") and kind in {
+                "skill",
+                "attack",
+                "characteristic",
+            }:
                 return True
             # 战斗只在终局节点或显式标记 combat 的节点推进剧情；
             # 社交/调查节点里的攻击不推进剧情。
@@ -3386,6 +3391,19 @@ class GameService:
                 if node.get("combat") or not node.get("links"):
                     return True
                 continue
+            # 战斗节点接受 STR/DEX 属性检定（割绳、攀爬、硬闯），
+            # 避免模型用“力量割绳”时因为不在技能列表里被卡住。
+            if (
+                kind == "characteristic"
+                and node.get("combat")
+                and str(skill or "") in {"str", "dex"}
+            ):
+                return True
+            # 属性检定可通过 intent 对应到推荐技能族（如 fight → fighting_brawl）。
+            intent_id = str(result.get("intent") or "")
+            intent_skills = set((INTENTS.get(intent_id) or {}).get("skills") or ())
+            if intent_skills & skills:
+                return True
             if skill and str(skill) in skills:
                 return True
         return False

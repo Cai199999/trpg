@@ -56,6 +56,23 @@ python scripts/character_agent_stability.py --repeats 1 \
 - `--character-baseline`：角色 Agent 基线，提供后做回归比较；
 - `--real`：读取 `.env` 真实模型；默认强制 Mock 保证可复现。
 
+### 长局场景
+
+`coc_long` 是同一模组的 13 动作长局（约 12 回合），用于：
+
+- 让历史超出最近消息窗口，验证 RAG 真正注入；
+- 观察 flash 在长局中的稳定性与工具调用质量；
+- 生成 Mock 基线 `data/golden/flywheel/coc_long_baseline.json`。
+
+```bash
+python scripts/flywheel_baseline.py --scenario coc_long --repeats 2 \
+  --out data/golden/flywheel/coc_long_baseline.json
+```
+
+真实 flash 验证（1 局）：修复节点相关性后完成率从 0% → 100%，
+RAG 17 命中 / 3 注入 / 2 使用，9 回合完成。详见
+`40_node_relevance.md`。
+
 ### 自适应收尾
 
 固定 6 条动作是“预期主路径”。真实模型可能先处理旁支或换了顺序，

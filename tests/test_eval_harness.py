@@ -1,4 +1,9 @@
-from app.application.eval_service import EvalRunner, SCENARIOS_BY_KEY, report_markdown
+from app.application.eval_service import (
+    SCENARIOS,
+    SCENARIOS_BY_KEY,
+    EvalRunner,
+    report_markdown,
+)
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.infrastructure.llm.base import LLMResult
@@ -34,7 +39,7 @@ class UsageLLM:
 def test_eval_harness_runs_all_mock_scenarios() -> None:
     report = EvalRunner(llm_factory=MockLLMClient).run(repeats=1)
 
-    assert report["summary"]["rooms"] == 3
+    assert report["summary"]["rooms"] == len(SCENARIOS)
     assert report["summary"]["completion_rate"] == 1.0
     assert report["summary"]["errors"] == 0
     assert report["summary"]["llm_errors"] == 0
