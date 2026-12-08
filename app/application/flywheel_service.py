@@ -161,6 +161,10 @@ def summarize_room(
     routing_sources: Counter[str] = Counter()
     intents: Counter[str] = Counter()
     tool_failures = 0
+    rag_hits = 0
+    rag_used = 0
+    rag_sources: Counter[str] = Counter()
+    rag_used_sources: Counter[str] = Counter()
     for payload in snapshots:
         validation = payload.get("narration_validation") or {}
         issues = list(validation.get("issues") or [])
@@ -187,6 +191,10 @@ def summarize_room(
         for call in payload.get("tool_calls") or []:
             if isinstance(call, dict) and call.get("ok") is False:
                 tool_failures += 1
+        rag_hits += int(payload.get("rag_hit_count") or 0)
+        rag_used += int(payload.get("rag_used_count") or 0)
+        rag_sources.update(payload.get("rag_sources") or {})
+        rag_used_sources.update(payload.get("rag_used_sources") or {})
 
     all_key_nodes = [
         str(node.get("id") or "")
@@ -239,6 +247,11 @@ def summarize_room(
         "replan_turns": replans,
         "routing_sources": dict(routing_sources),
         "intents": dict(intents),
+        "rag_hits": rag_hits,
+        "rag_used": rag_used,
+        "rag_used_rate": round(rag_used / rag_hits, 3) if rag_hits else 0.0,
+        "rag_sources": dict(rag_sources),
+        "rag_used_sources": dict(rag_used_sources),
         "tool_failures": tool_failures,
         "checks_missing_state": checks_missing,
         "unlinked_effects": _unlinked_effects(events),
@@ -291,6 +304,21 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             sum(float(room.get("llm_latency_ms") or 0) for room in rooms)
             / max(1, sum(int(room.get("llm_calls") or 0) for room in rooms)),
             1,
+        ),
+        "rag_hits": sum(int(room.get("rag_hits") or 0) for room in rooms),
+        "rag_used": sum(int(room.get("rag_used") or 0) for room in rooms),
+        "rag_used_rate": (
+            round(
+                sum(int(room.get("rag_used") or 0) for room in rooms)
+                / max(1, sum(int(room.get("rag_hits") or 0) for room in rooms)),
+                3,
+            )
+            if sum(int(room.get("rag_hits") or 0) for room in rooms)
+            else 0.0
+        ),
+        "rag_sources": _merge_counters(room.get("rag_sources") for room in rooms),
+        "rag_used_sources": _merge_counters(
+            room.get("rag_used_sources") for room in rooms
         ),
         "duration_ms_avg": round(
             sum(float(room.get("duration_ms") or 0) for room in rooms) / total, 1
@@ -445,6 +473,10 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| LLM 延迟 | {summary.get('llm_latency_ms_total', 0)} ms"
         f"（平均 {summary.get('llm_latency_ms_avg', 0)} ms/次） |",
         f"| 行动延迟均值 | {summary.get('avg_action_latency_ms', 0)} ms |",
+        f"| RAG 命中 / 使用 | {summary.get('rag_hits', 0)} / "
+        f"{summary.get('rag_used', 0)}"
+        f"（{float(summary.get('rag_used_rate') or 0):.0%}） |",
+        f"| RAG 来源 | {summary.get('rag_sources') or {}} |",
     ]
     character = report.get("character_agent")
     if character:

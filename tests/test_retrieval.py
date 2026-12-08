@@ -169,3 +169,44 @@ def test_retrieval_tags_recent_source_for_reference_query() -> None:
 
     assert result["sources"].get("recent", 0) >= 1
     assert any(item["source"] == "recent" for item in result["items"])
+
+
+class _FakeVector:
+    def __init__(self, seq: int) -> None:
+        self.seq = seq
+        self.calls = 0
+
+    def search(self, session, room, query, scope, top_k):
+        self.calls += 1
+        return [{"seq": self.seq, "score": 9.0}]
+
+
+def test_vector_retriever_is_opt_in_and_quota_bound(monkeypatch) -> None:
+    service, session_id = _played_session()
+    repo = GameRepository()
+    with db_session() as db:
+        room = repo.get_room(db, session_id)
+        assert room is not None
+        event = repo.append_event(
+            db,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {"text": "墙角的铜钟刻着陌生符号。"},
+        )
+        fake = _FakeVector(event.seq)
+        retriever = RetrievalService(repo, vector_retriever=fake)
+
+        disabled = retriever.retrieve(db, room, "日志", scope="gm")
+        assert fake.calls == 0
+        assert "vector" not in disabled["sources"]
+
+        monkeypatch.setattr(settings, "retrieval_vector_enabled", True)
+        enabled = retriever.retrieve(db, room, "日志", scope="gm")
+
+    assert fake.calls == 1
+    assert enabled["sources"].get("vector", 0) == 1
+    assert any(item["source"] == "vector" for item in enabled["items"])

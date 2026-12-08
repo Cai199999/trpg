@@ -132,6 +132,38 @@ def test_retrieval_dedupes_text_already_in_recent_messages() -> None:
     assert deduped["items"][0]["seq"] == 2
 
 
+def test_trim_memory_keeps_newest_within_budget() -> None:
+    items = [
+        {"seq": 1, "text": "旧" * 100},
+        {"seq": 2, "text": "中" * 100},
+        {"seq": 3, "text": "新" * 100},
+    ]
+
+    kept, meta = ContextService._trim_memory(items, 260)
+
+    assert kept[-1] == items[-1]
+    assert len(kept) <= len(items)
+    assert meta["trimmed"] >= 1
+    assert meta["chars"] > 0
+
+
+def test_context_meta_reports_required_fact_sources() -> None:
+    service = GameService()
+    session = service.create_session()
+    service.start(session.session_id)
+    service.act(session.session_id, "我撬开地下室铁门")
+    repo = GameRepository()
+    with db_session() as db:
+        room = repo.get_room(db, session.session_id)
+        context = ContextService(repo).build(db, room, "action", "继续")
+
+    sources = context["context_meta"]["required_fact_sources"]
+    assert set(sources) == {"messages", "retrieval", "node"}
+    assert all(isinstance(value, int) for value in sources.values())
+    if context["required_facts"]:
+        assert isinstance(context["required_facts"][0]["sources"], list)
+
+
 def test_redact_retrieval_replaces_private_terms() -> None:
     secret = "我曾在灯塔下埋了一个人"
     retrieval = {

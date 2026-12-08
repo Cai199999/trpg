@@ -120,6 +120,13 @@ class Settings(BaseSettings):
     # 指代查询最多补几条最近对话，避免 recent 挤掉 BM25 命中。
     retrieval_recent_quota: int = 2
     retrieval_context_budget: int = 700
+    # 分源配额：摘要/亮点/世界书线索各自限额，避免单一来源吃满上下文。
+    memory_summary_context_budget: int = 600
+    memory_highlight_context_budget: int = 400
+    world_clue_context_limit: int = 8
+    # 向量检索接口保留但默认关闭；接入后单独配额，不挤占 BM25。
+    retrieval_vector_enabled: bool = False
+    retrieval_vector_quota: int = 2
     test_room_limit: int = 10
     # 结构化交互埋点与赛后反馈；关闭后不写 interaction_event，反馈接口返回 409。
     analytics_enabled: bool = True

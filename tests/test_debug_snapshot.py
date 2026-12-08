@@ -1,4 +1,4 @@
-from app.application.debug_snapshot import graph_snapshot
+from app.application.debug_snapshot import _rag_used_items, graph_snapshot
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
@@ -133,3 +133,14 @@ def test_graph_snapshot_detects_cycle_and_unreachable_node() -> None:
     assert check["unreachable_nodes"] == ["c"]
     assert check["cycles"]
     assert check["ending_count"] == 1
+
+
+def test_rag_used_items_requires_distinctive_overlap() -> None:
+    items = [
+        {"seq": 1, "text": "钟楼门上有抓痕", "source": "keyword"},
+        {"seq": 2, "text": "远处传来雨声", "source": "bm25"},
+    ]
+
+    used = _rag_used_items(items, "你注意到钟楼门上的抓痕。", "我看看门")
+
+    assert [item["seq"] for item in used] == [1]

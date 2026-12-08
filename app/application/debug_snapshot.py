@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from typing import Any
 
 from sqlalchemy import select
@@ -38,10 +39,37 @@ def _rag_items(retrieval: dict[str, Any] | None) -> list[dict[str, Any]]:
                 "type": item.get("type"),
                 "role": item.get("role"),
                 "score": item.get("score"),
+                "source": item.get("source") or "unknown",
+                "redacted": bool(item.get("redacted")),
                 "text": _clip(item.get("text"), 300),
             }
         )
     return items
+
+
+def _bigrams(text: str) -> set[str]:
+    chars = [char for char in str(text or "").lower() if char.isalnum()]
+    return {"".join(chars[index : index + 2]) for index in range(len(chars) - 1)}
+
+
+def _rag_used_items(
+    items: list[dict[str, Any]], narrative: str, action: str
+) -> list[dict[str, Any]]:
+    """粗略判断哪些检索项真正进入了叙事。
+
+    去掉行动里已有的 bigram，避免“你/我/门”这类公共词把命中虚高；
+    与叙事共享至少两个新 bigram 才算被使用。
+    """
+    narrative_grams = _bigrams(narrative)
+    if not narrative_grams:
+        return []
+    action_grams = _bigrams(action)
+    used: list[dict[str, Any]] = []
+    for item in items:
+        grams = _bigrams(item.get("text") or "") - action_grams
+        if len(grams & narrative_grams) >= 2:
+            used.append(item)
+    return used
 
 
 def graph_snapshot(
@@ -164,6 +192,7 @@ class DebugSnapshotService:
     ) -> TurnSnapshot:
         config = agent_config_for_room(room)
         rag_items = _rag_items(rag_retrieval)
+        rag_used = _rag_used_items(rag_items, final_narrative, player_input)
         payload = {
             "schema_version": 4,
             "turn_id": turn_id,
@@ -187,6 +216,21 @@ class DebugSnapshotService:
             "rag_deduped": int((rag_retrieval or {}).get("deduped") or 0),
             "rag_fallback": bool((rag_retrieval or {}).get("fallback")),
             "rag_recalled_items": rag_items,
+            # 分源与贡献：哪一路命中、哪一条真正进入叙事。
+            # 来源分布取检索阶段计数：即使条目随后被最近消息去重，也算命中。
+            "rag_sources": dict(
+                (rag_retrieval or {}).get("sources")
+                or Counter(item.get("source") or "unknown" for item in rag_items)
+            ),
+            "rag_redacted": int(
+                (rag_retrieval or {}).get("redacted")
+                or sum(1 for item in rag_items if item.get("redacted"))
+            ),
+            "rag_used_count": len(rag_used),
+            "rag_used_seqs": [item.get("seq") for item in rag_used],
+            "rag_used_sources": dict(
+                Counter(item.get("source") or "unknown" for item in rag_used)
+            ),
             "raw_llm_output": {
                 key: _clip(value, 6000) for key, value in (raw_llm_output or {}).items()
             },

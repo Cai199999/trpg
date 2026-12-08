@@ -1,3 +1,4 @@
+import json
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -106,6 +107,13 @@ class ContextService:
         highlights = self.repo.list_memory_highlights(
             session, room.id, limit=settings.memory_highlight_limit
         )
+        # 分源配额：摘要与亮点各自限额，超出的旧条目先丢弃。
+        summaries, summary_meta = self._trim_memory(
+            summaries, settings.memory_summary_context_budget
+        )
+        highlights, highlight_meta = self._trim_memory(
+            highlights, settings.memory_highlight_context_budget
+        )
         decisions = self.repo.list_decisions(session, room.id, limit=5)
         state = dict(room.state_json or {})
         # NPC 信任在下面会被从 LLM 可见 state 中移除，但生成 NPC 视图仍需要它。
@@ -139,11 +147,15 @@ class ContextService:
             if not is_recovery_node(node)
         ]
         all_node_ids = [node["id"] for node in plot_nodes]
-        discovered_clues = [
+        all_discovered_clues = [
             clue
             for clue in run_sheet.get("clues", [])
             if clue.get("id") in state.get("clues", [])
         ]
+        # 世界书分源配额：线索太多时保留最近发现的部分。
+        clue_limit = max(1, int(settings.world_clue_context_limit))
+        discovered_clues = all_discovered_clues[-clue_limit:]
+        world_clues_trimmed = max(0, len(all_discovered_clues) - len(discovered_clues))
         node_titles = {node.get("id"): node.get("title", "") for node in plot_nodes}
         objective = ""
         if current_node:
@@ -206,23 +218,35 @@ class ContextService:
                 if isinstance(clue, dict)
             ],
         ]
-        recalled_text = "\n".join(
-            [
-                str(message.get("text") or "")
-                for message in messages
-                if isinstance(message, dict)
-            ]
-            + [
-                str(item.get("text") or "")
-                for item in retrieval.get("items") or []
-                if isinstance(item, dict)
-            ]
-            + node_evidence
+        message_evidence = "\n".join(
+            str(message.get("text") or "")
+            for message in messages
+            if isinstance(message, dict)
         )
-        required_fact_items = [
-            {"text": fact, "recalled": _fact_available(fact, recalled_text)}
-            for fact in required_facts
-        ]
+        retrieval_evidence = "\n".join(
+            str(item.get("text") or "")
+            for item in retrieval.get("items") or []
+            if isinstance(item, dict)
+        )
+        node_text = "\n".join(node_evidence)
+        required_fact_items = []
+        required_fact_sources = {"messages": 0, "retrieval": 0, "node": 0}
+        for fact in required_facts:
+            # 分源归因：哪个来源真正提供了这条必需事实。
+            sources = [
+                name
+                for name, evidence in (
+                    ("messages", message_evidence),
+                    ("retrieval", retrieval_evidence),
+                    ("node", node_text),
+                )
+                if _fact_available(fact, evidence)
+            ]
+            for name in sources:
+                required_fact_sources[name] += 1
+            required_fact_items.append(
+                {"text": fact, "recalled": bool(sources), "sources": sources}
+            )
         missing_required_facts = [
             item["text"] for item in required_fact_items if not item["recalled"]
         ]
@@ -359,6 +383,11 @@ class ContextService:
                 **message_meta,
                 "summary_count": len(summaries),
                 "highlight_count": len(highlights),
+                "summary_chars": summary_meta["chars"],
+                "summary_trimmed": summary_meta["trimmed"],
+                "highlight_chars": highlight_meta["chars"],
+                "highlight_trimmed": highlight_meta["trimmed"],
+                "world_clues_trimmed": world_clues_trimmed,
                 "retrieved_count": retrieval["count"],
                 "retrieval_is_reference": retrieval["is_reference"],
                 "retrieval_top_k": retrieval.get("top_k", 0),
@@ -371,6 +400,7 @@ class ContextService:
                 - len(missing_required_facts),
                 "required_facts_missing": missing_required_facts,
                 "required_fact_recall": required_fact_recall,
+                "required_fact_sources": required_fact_sources,
                 "ruleset_id": ruleset_info["id"],
                 "ruleset_version": ruleset_info["version"],
             },
@@ -543,6 +573,24 @@ class ContextService:
         result["items"] = cleaned
         result["redacted"] = redacted
         return result
+
+    @staticmethod
+    def _trim_memory(
+        items: list[dict[str, Any]], budget: int
+    ) -> tuple[list[dict[str, Any]], dict[str, int]]:
+        """按字符预算保留最近的摘要/亮点；至少保留最新一条。"""
+        kept: list[dict[str, Any]] = []
+        used = 0
+        trimmed = 0
+        for item in reversed(items):
+            size = len(json.dumps(item, ensure_ascii=False))
+            if kept and used + size > max(0, budget):
+                trimmed += 1
+                continue
+            kept.append(item)
+            used += size
+        kept.reverse()
+        return kept, {"chars": used, "trimmed": trimmed}
 
     def _fit_messages(self, messages: list[MessageView]) -> tuple[list[dict], dict]:
         """最近 N 条保留全文，更早窗口内消息压成短摘要；保留时间顺序。"""

@@ -170,6 +170,29 @@ def test_compare_to_baseline_flags_regressions() -> None:
     assert len(result["reasons"]) >= 6
 
 
+def test_summarize_room_collects_rag_contribution() -> None:
+    room = summarize_room(
+        {"room_id": 1, "completed": True, "turns": 1},
+        snapshots=[
+            {
+                "rag_hit_count": 3,
+                "rag_used_count": 2,
+                "rag_sources": {"bm25": 2, "recent": 1},
+                "rag_used_sources": {"bm25": 1, "recent": 1},
+            }
+        ],
+        events=[],
+        state={},
+        run_sheet={},
+    )
+
+    assert room["rag_hits"] == 3
+    assert room["rag_used"] == 2
+    assert room["rag_used_rate"] == 0.667
+    assert room["rag_sources"] == {"bm25": 2, "recent": 1}
+    assert room["rag_used_sources"] == {"bm25": 1, "recent": 1}
+
+
 def test_compare_to_baseline_can_skip_replay_for_real_models() -> None:
     baseline = {
         "completion_rate": 1.0,

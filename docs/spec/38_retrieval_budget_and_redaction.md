@@ -47,6 +47,48 @@ P1 第一批只动 GM 的上下文与检索层，不接新模型、不引入向�
   剩余名额留给 BM25 命中；
 - `single_char` 仍受 top_k 限制，不额外扩张。
 
+### 3.1 摘要、亮点与世界书配额
+
+| 来源 | 配置 | 口径 |
+| --- | --- | --- |
+| 长期摘要 | `MEMORY_SUMMARY_CONTEXT_BUDGET=600` | 按 JSON 字符预算保留最近条目 |
+| 记忆亮点 | `MEMORY_HIGHLIGHT_CONTEXT_BUDGET=400` | 同上 |
+| 世界书线索 | `WORLD_CLUE_CONTEXT_LIMIT=8` | 已发现线索过多时保留最近 8 条 |
+
+- 预算内至少保留最新一条；
+- `context_meta` 新增 `summary_chars / summary_trimmed /
+  highlight_chars / highlight_trimmed / world_clues_trimmed`；
+- 不裁剪节点图、NPC 信任层等结构性数据，避免改变规则行为。
+
+### 3.2 检索贡献指标
+
+两件事分开看：
+
+1. **来源命中**：`rag_sources` 记录本回合各来源的命中条数
+   （即使随后被最近消息去重也算命中）；
+2. **真正使用**：`rag_used_count` / `rag_used_seqs` / `rag_used_sources`
+   用“去掉玩家行动已有 bigram 后，与最终叙事共享至少 2 个 bigram”
+   做粗略归因。
+
+必需事实也做分源归因：
+
+- `required_facts[i].sources`：`messages / retrieval / node`；
+- `context_meta.required_fact_sources`：各来源贡献的事实条数。
+
+飞轮报表新增：
+
+```text
+| RAG 命中 / 使用 | 24 / 3（13%） |
+| RAG 来源 | {'keyword': 20, 'recent': 4} |
+```
+
+### 3.3 向量接口
+
+- `VectorRetriever` Protocol 已定义，候选必须带事件 `seq`；
+- `RETRIEVAL_VECTOR_ENABLED=false` 默认关闭；
+- 启用后按 `RETRIEVAL_VECTOR_QUOTA` 单独限额，不挤占 BM25；
+- 当前没有默认实现，保持零外部 embedding 依赖。
+
 ## 4. 生成前脱敏
 
 在组装 prompt 前：
@@ -75,15 +117,20 @@ P1 第一批只动 GM 的上下文与检索层，不接新模型、不引入向�
   - 显式 top_k 覆盖动态值；
   - 指代查询 `source=recent`；
   - 消息与检索证据都替换暗线原文；
-  - 脱敏后仍能去重。
+  - 脱敏后仍能去重；
+  - 摘要预算保留最新条目；
+  - 必需事实分源归因；
+  - RAG 使用判定要求至少 2 个新 bigram；
+  - 向量接口默认关闭、启用后受配额限制。
 - Mock 飞轮：2 局完成率 100%、锚点 100%、事实召回 0.857、
-  `regression=false`。
-- 全量测试：`442 passed`。
+  `regression=false`；RAG 来源显示 `{'keyword': 24}`。
+- 全量测试：`447 passed`。
 
 ## 6. 取舍与缺口
 
 - 脱敏按精确字符串匹配；模型改写的秘密不会被命中，
   仍依赖生成后 Guard；
 - 角色主动公开暗线时也会被脱敏，可能损失少量上下文；
-- 向量检索仍不默认接入，先保证零外部依赖；
-- 分源目前只有 BM25/关键词/最近对话，没有摘要/世界书分源。
+- 向量接口只有 Protocol，没有默认实现；
+- 世界书配额目前只裁剪“已发现线索”，不裁剪节点/NPC 结构；
+- `rag_used` 是 bigram 启发式，长叙事可能误判，仅作趋势指标。

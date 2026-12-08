@@ -10,7 +10,7 @@ MVP 采用“中文 bigram 关键词 + 元数据过滤”，不引入 FTS/Kiwi/�
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -210,6 +210,19 @@ def _single_char_terms(text: str) -> set[str]:
     }
 
 
+class VectorRetriever(Protocol):
+    """向量检索接口占位：默认不接入，候选必须带事件 seq。"""
+
+    def search(
+        self,
+        session: Session,
+        room: Room,
+        query: str,
+        scope: str,
+        top_k: int,
+    ) -> list[dict[str, Any]]: ...
+
+
 class RetrievalService:
     """按房间检索过去事件；scope 控制可见性隔离。"""
 
@@ -218,6 +231,7 @@ class RetrievalService:
         repo: GameRepository,
         top_k: int | None = None,
         char_budget: int | None = None,
+        vector_retriever: VectorRetriever | None = None,
     ) -> None:
         self.repo = repo
         # 显式传入 top_k 时固定；否则按查询词量在 base±1 内动态调整。
@@ -225,6 +239,7 @@ class RetrievalService:
         self.base_top_k = settings.retrieval_top_k
         self.dynamic_top_k = bool(settings.retrieval_dynamic_top_k) and top_k is None
         self.char_budget = char_budget or settings.retrieval_context_budget
+        self.vector_retriever = vector_retriever
 
     def _resolve_top_k(self, terms: set[str], is_reference: bool) -> int:
         """动态 top_k：短查询少召回，长查询多召回，指代查询不额外扩张。"""
@@ -329,6 +344,31 @@ class RetrievalService:
                     for _, event in selected:
                         sources[event.seq] = "single_char"
                     fallback = True
+
+        # 向量接口：默认关闭；启用后单独配额，只接受带事件 seq 的候选。
+        if settings.retrieval_vector_enabled and self.vector_retriever:
+            quota = max(0, int(settings.retrieval_vector_quota))
+            if quota:
+                try:
+                    candidates = self.vector_retriever.search(
+                        session, room, query, scope=scope, top_k=quota
+                    )
+                except Exception:
+                    candidates = []
+                by_seq = {event.seq: event for event in events}
+                chosen = {event.seq for _, event in selected}
+                added = 0
+                for candidate in candidates:
+                    if added >= quota:
+                        break
+                    seq = candidate.get("seq")
+                    event = by_seq.get(seq)
+                    if event is None or seq in chosen:
+                        continue
+                    selected.append((float(candidate.get("score") or 0.0), event))
+                    sources[seq] = "vector"
+                    chosen.add(seq)
+                    added += 1
 
         if is_reference:
             selected = self._merge_recent(selected, events, top_k, sources)
