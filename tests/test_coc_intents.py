@@ -83,6 +83,40 @@ def test_free_text_intent_infers_instead_of_rejecting() -> None:
     )
 
 
+def test_skill_intent_mismatch_falls_back_to_action_intent() -> None:
+    sheet = _sheet()
+    action = "我请旅店里的客人喝一杯，听他们闲聊"
+
+    # 模型标成 social，但 listen 属于调查；按行动文本回退后放行。
+    assert (
+        validate_coc_check(
+            sheet,
+            {"kind": "skill", "skill": "listen", "intent": "social"},
+            action,
+        )
+        is None
+    )
+    # 没有行动依据时仍保持严格拒绝。
+    assert "只能使用" in str(
+        validate_coc_check(
+            sheet, {"kind": "skill", "skill": "listen", "intent": "social"}
+        )
+    )
+
+
+def test_characteristic_intent_mismatch_falls_back_to_action_intent() -> None:
+    sheet = _sheet()
+
+    assert (
+        validate_coc_check(
+            sheet,
+            {"kind": "characteristic", "skill": "dex", "intent": "social"},
+            "我攀上钟楼",
+        )
+        is None
+    )
+
+
 def test_uppercase_characteristic_is_normalized() -> None:
     # 真实模型常写 DEX/STR；引擎键是小写，必须归一后再校验与掷骰。
     assert (

@@ -7,6 +7,7 @@ from app.application.keeper_policy import keeper_contract
 from app.config import settings
 from app.domain.token_budget import estimate_tokens
 from app.infrastructure.llm.openai_compat import (
+    _phase_instruction,
     _phase_max_tokens,
     _render_tool_catalog,
     _user_context,
@@ -263,3 +264,10 @@ def test_summarize_snapshots_aggregates_prompt_sections() -> None:
     assert summary["phases"]["plan"]["avg_estimated_total"] == 60
     assert summary["phases"]["plan"]["avg_sections"]["system.base"] == 10
     assert summary["phases"]["narrate"]["avg_sections"]["context.messages"] == 50
+
+
+def test_narrate_instruction_includes_clock_constraint() -> None:
+    instruction = _phase_instruction({"phase": "narrate", "state": {"clock_min": 5}})
+
+    assert "5 分钟" in instruction
+    assert "时间跳跃" in instruction

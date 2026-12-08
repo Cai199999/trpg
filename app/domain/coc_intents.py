@@ -31,7 +31,21 @@ INTENTS: dict[str, dict[str, Any]] = {
         "label": "调查现场",
         "skills": ("spot_hidden", "listen", "track"),
         "attributes": ("int", "dex"),
-        "keywords": ("调查", "观察", "搜查", "查看", "痕迹", "抓痕", "线索"),
+        "keywords": (
+            "调查",
+            "观察",
+            "搜查",
+            "查看",
+            "痕迹",
+            "抓痕",
+            "线索",
+            "听他们",
+            "旁听",
+            "倾听",
+            "偷听",
+            "听钟",
+            "听声",
+        ),
     },
     "climb": {
         "label": "攀爬",
@@ -88,6 +102,15 @@ def normalize_check_args(args: dict[str, Any]) -> dict[str, Any]:
             if value:
                 normalized[key] = value.lower()
     return normalized
+
+
+def _intent_for_action(action: str, target: str, field: str) -> dict[str, Any] | None:
+    """按玩家行动文本推断意图；目标必须属于该意图的对应字段。"""
+    inferred_id = infer_intent(action)
+    spec = INTENTS.get(inferred_id) if inferred_id else None
+    if spec and target in spec[field]:
+        return spec
+    return None
 
 
 def _target(args: dict[str, Any]) -> str:
@@ -156,16 +179,24 @@ def validate_coc_check(
         if target not in COC_SKILL_IDS and not custom:
             return f"未登记技能：{target}"
         if intent is not None and target not in intent["skills"]:
-            labels = "、".join(intent["skills"])
-            return f"「{intent['label']}」只能使用：{labels}"
+            # 模型可能把 intent 标错（如听人闲聊标成 social）；
+            # 先按行动文本推断，若该技能属于推断意图则放行。
+            fallback = _intent_for_action(action, target, "skills")
+            if fallback is None:
+                labels = "、".join(intent["skills"])
+                return f"「{intent['label']}」只能使用：{labels}"
+            intent = fallback
         return None
 
     if kind == "characteristic":
         if target not in CHARACTERISTIC_KEYS:
             return f"未知属性：{target}"
         if intent is not None and target not in intent["attributes"]:
-            labels = "、".join(intent["attributes"])
-            return f"「{intent['label']}」只能使用属性：{labels}"
+            fallback = _intent_for_action(action, target, "attributes")
+            if fallback is None:
+                labels = "、".join(intent["attributes"])
+                return f"「{intent['label']}」只能使用属性：{labels}"
+            intent = fallback
         return None
 
     return None

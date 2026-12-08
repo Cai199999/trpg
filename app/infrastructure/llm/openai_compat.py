@@ -203,6 +203,13 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "不要在叙事末尾列出可执行选项、明显答案或分支清单。"
             '只输出 JSON {"narration": "公开叙事"}，不要输出 tool_calls。'
         )
+        clock = (context.get("state") or {}).get("clock_min")
+        if clock is not None:
+            # 生成前时钟约束：只有工具结算才能推进时间。
+            instruction += (
+                f" 当前剧情时钟是 {clock} 分钟；除非本轮工具已推进时间，"
+                "不要写天亮、第二天、过了很久或任何时间跳跃。"
+            )
         consequence = context.get("keeper_consequence")
         if isinstance(consequence, dict) and consequence:
             hint = str(consequence.get("narrative_hint") or "").strip()

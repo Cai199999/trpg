@@ -31,7 +31,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--scenario",
         action="append",
-        choices=["coc", "coc_long", "dnd", "custom"],
+        choices=["coc", "coc_long", "coc_adversarial", "dnd", "custom"],
         help="只跑指定场景；默认 coc",
     )
     parser.add_argument("--repeats", type=int, default=2, help="重复局数，默认 2")
