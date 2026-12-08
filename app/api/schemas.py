@@ -193,6 +193,12 @@ class CharacterCreateRequest(BaseModel):
     origin: Literal["lobby", "room"] = "lobby"
 
 
+class CharacterUpdateRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    name: str | None = Field(default=None, max_length=64)
+    sheet: dict[str, Any]
+
+
 class CharacterFavoriteRequest(BaseModel):
     profile_id: int = Field(gt=0)
     favorite: bool = True

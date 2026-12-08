@@ -818,6 +818,89 @@ class CharacterService:
             )
             return self._character_dict(character)
 
+    def update_character(
+        self,
+        profile_id: int,
+        character_id: int,
+        sheet: dict[str, Any],
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        """编辑角色库里的已有角色：校验后原地更新并留一版修订。"""
+        with db_session() as session:
+            character = session.get(Character, character_id)
+            if (
+                character is None
+                or character.profile_id != profile_id
+                or character.status == "deleted"
+            ):
+                raise GameError(
+                    "CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", 404
+                )
+            if character.origin == "retained" or "retained" in set(
+                character.tags_json or []
+            ):
+                raise GameError(
+                    "CHARACTER_RETAINED_LOCKED",
+                    "保留角色不能再编辑",
+                    409,
+                )
+            (
+                _user,
+                profile,
+                config,
+                version,
+                ruleset,
+                pack,
+                _pregen,
+            ) = self._resolve(session, profile_id)
+            if character.ruleset_id != config["ruleset_id"]:
+                raise GameError(
+                    "CHARACTER_RULESET_MISMATCH",
+                    "角色规则集与当前档案不一致",
+                    409,
+                )
+            report = ruleset.validate_character(sheet, pack=pack)
+            if not report.ok:
+                raise GameError(
+                    "CHARACTER_SCHEMA_INVALID",
+                    "; ".join(issue.message for issue in report.issues),
+                    422,
+                )
+            normalized = report.normalized or copy.deepcopy(sheet)
+            if profile.slot == "coc":
+                skill_errors = self._validate_coc_skills(normalized)
+                if skill_errors:
+                    raise GameError(
+                        "CHARACTER_POINTS_INVALID",
+                        "；".join(skill_errors),
+                        422,
+                    )
+            character_name = (
+                name
+                or str(normalized.get("name") or "").strip()
+                or character.name
+                or "未命名角色"
+            )
+            if character.sheet_json == normalized and character.name == character_name:
+                return self._character_dict(character)
+            character.name = character_name
+            character.sheet_json = normalized
+            character.version = int(character.version or 1) + 1
+            character.updated_at = utcnow()
+            session.add(
+                CharacterRevision(
+                    character_id=character.id,
+                    version=character.version,
+                    sheet_json=normalized,
+                    ruleset_id=character.ruleset_id or config["ruleset_id"],
+                    ruleset_version=character.ruleset_version or version,
+                    schema_version=character.schema_version
+                    or ruleset.descriptor.character_schema_version,
+                    change_note="updated",
+                )
+            )
+            return self._character_dict(character)
+
     def import_character(self, profile_id: int, data: dict[str, Any]) -> dict[str, Any]:
         with db_session() as session:
             (

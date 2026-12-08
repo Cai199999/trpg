@@ -180,7 +180,8 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "renderCharacterList" in script
     assert "renderTagCatalog" in script
     assert "importCharacterFile" in script
-    assert "useWaitingCharacter" in script
+    assert "handleWaitingCharacterAction" in script
+    assert "editingCharacterId" in script
     assert "openZoneDetail" in script
     assert "renderGridMap" in script
     assert "modeFromRuleset" in script

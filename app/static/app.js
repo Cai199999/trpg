@@ -37,6 +37,7 @@ const state = {
   agentMessages: [],
   agentSheet: null,
   returnToCreateRoom: false,
+  editingCharacterId: null,
   polling: null,
   ws: null,
   wsRetry: null,
@@ -861,6 +862,10 @@ async function loadWaitingCharacters() {
   }
   const pregen = state.lobbyData?.lobby?.pregen;
   el.waitingCharacterSelect.replaceChildren();
+  const fresh = document.createElement("option");
+  fresh.value = "new";
+  fresh.textContent = "＋ 新角色";
+  el.waitingCharacterSelect.appendChild(fresh);
   if (pregen) {
     const option = document.createElement("option");
     option.value = "pregen";
@@ -873,6 +878,13 @@ async function loadWaitingCharacters() {
     option.textContent = `${character.name} · ${character.ruleset_id}`;
     el.waitingCharacterSelect.appendChild(option);
   }
+  updateWaitingCharacterActionLabel();
+}
+
+function updateWaitingCharacterActionLabel() {
+  const value = el.waitingCharacterSelect.value;
+  el.roomCreateCharacter.textContent =
+    value === "new" ? "创建角色" : value === "pregen" ? "使用预制卡" : "编辑角色";
 }
 
 async function setRoomCharacter(character) {
@@ -895,24 +907,29 @@ async function setRoomCharacter(character) {
   }
 }
 
-function useWaitingCharacter() {
-  const value = el.waitingCharacterSelect.value;
-  if (!value) return;
-  if (value === "pregen") {
-    const pregen = state.lobbyData?.lobby?.pregen;
-    setRoomCharacter({
-      source: "pregen",
-      id: pregen?.id,
-    });
+async function handleWaitingCharacterAction() {
+  if (!state.activeProfile) return;
+  const value = el.waitingCharacterSelect.value || "new";
+  if (value === "new") {
+    openCharacterCreate(true);
     return;
   }
-  setRoomCharacter({
-    source: "library",
-    character_id: Number(value.replace("char-", "")),
-  });
+  if (value === "pregen") {
+    // 预制卡是内容包模板，不可原地修改；这里直接作为本局角色使用。
+    const pregen = state.lobbyData?.lobby?.pregen;
+    await setRoomCharacter({ source: "pregen", id: pregen?.id });
+    return;
+  }
+  const characterId = Number(value.replace("char-", ""));
+  try {
+    const detail = await request(
+      `/api/v1/me/characters/${characterId}?profile_id=${state.activeProfile.id}`
+    );
+    await openCharacterCreate(true, characterId, detail.sheet);
+  } catch (error) {
+    showError(error.message);
+  }
 }
-
-
 
 async function toggleReady() {
   if (!state.sessionId) return;
@@ -3646,9 +3663,14 @@ function deepMerge(target, source) {
   return source;
 }
 
-async function openCharacterCreate(returnToRoom = false) {
+async function openCharacterCreate(
+  returnToRoom = false,
+  editCharacterId = null,
+  prefillSheet = null
+) {
   if (!state.activeProfile) return;
   state.returnToCreateRoom = returnToRoom;
+  state.editingCharacterId = editCharacterId;
   try {
     const useRoomForm = returnToRoom && state.sessionId;
     const endpoint = useRoomForm
@@ -3658,19 +3680,25 @@ async function openCharacterCreate(returnToRoom = false) {
     state.characterData = data;
     state.showBaseSkills = false;
     state.avatarOptions = data.avatar_options || [];
-    // 房间面板绝不回退到预设卡；大厅兼容旧响应时才用 default_sheet。
-    state.characterSheet = JSON.parse(
-      JSON.stringify(
-        data.base_sheet || (useRoomForm ? {} : data.default_sheet || {})
-      )
-    );
+    // 已有角色/预制卡编辑时优先使用传入的角色卡；否则用房间/大厅默认卡。
+    const seed =
+      prefillSheet ||
+      data.base_sheet ||
+      (useRoomForm ? {} : data.default_sheet || {});
+    state.characterSheet = JSON.parse(JSON.stringify(seed));
     if (!state.characterSheet.skill_labels) {
       state.characterSheet.skill_labels = {};
     }
     state.agentMessages = [];
     state.agentSheet = null;
     el.characterModeLabel.textContent = `${data.ruleset.name} ${data.ruleset.version}`;
-    el.characterSave.textContent = useRoomForm ? "保存当前角色" : "保存角色";
+    const title = el.characterCreateView.querySelector("h3");
+    if (title) title.textContent = editCharacterId ? "编辑角色" : "创建角色";
+    el.characterSave.textContent = editCharacterId
+      ? "保存修改"
+      : useRoomForm
+      ? "保存当前角色"
+      : "保存角色";
     const requirementSource =
       data.requirements?.source === "ai_gm"
         ? "本局故事要求"
@@ -4268,6 +4296,37 @@ async function saveCharacter() {
   if (!state.activeProfile || !state.characterSheet) return;
   el.characterSave.disabled = true;
   try {
+    if (state.editingCharacterId) {
+      const editingId = state.editingCharacterId;
+      const updated = await request(`/api/v1/me/characters/${editingId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          name: state.characterSheet.name,
+          sheet: state.characterSheet,
+        }),
+      });
+      state.editingCharacterId = null;
+      const returnToRoom = state.returnToCreateRoom;
+      closeDrawer(el.characterCreateView);
+      if (returnToRoom && state.sessionId) {
+        state.returnToCreateRoom = false;
+        await setRoomCharacter({
+          source: "library",
+          character_id: updated.id,
+        });
+        await loadWaitingCharacters();
+        el.waitingCharacterSelect.value = `char-${updated.id}`;
+        updateWaitingCharacterActionLabel();
+        connectWebSocket();
+      } else {
+        await showLobby();
+        openDrawer(el.charactersDrawer);
+        await loadCharactersDrawer();
+      }
+      return;
+    }
     if (state.returnToCreateRoom && state.sessionId) {
       state.session = await request(
         `/api/v1/rooms/${state.sessionId}/characters`,
@@ -5017,10 +5076,14 @@ el.gmAssistForm.addEventListener("submit", (event) => {
   el.gmAssistInput.value = "";
   sendGmAssist(text);
 });
-el.roomCreateCharacter.addEventListener("click", () =>
-  openCharacterCreate(true)
+el.roomCreateCharacter.addEventListener(
+  "click",
+  handleWaitingCharacterAction
 );
-el.waitingCharacterSelect.addEventListener("change", useWaitingCharacter);
+el.waitingCharacterSelect.addEventListener(
+  "change",
+  updateWaitingCharacterActionLabel
+);
 el.characterFavoriteBtn.addEventListener("click", toggleCharacterFavorite);
 el.characterDeleteBtn.addEventListener("click", deleteCharacter);
 el.createCharacterBtn.addEventListener("click", () =>

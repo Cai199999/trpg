@@ -17,6 +17,7 @@ from app.api.schemas import (
     GMMessageRequest,
     CharacterCreateRequest,
     CharacterImportRequest,
+    CharacterUpdateRequest,
     GMAssistRequest,
     GMAssistSendRequest,
     FeedbackRequest,
@@ -262,6 +263,13 @@ def create_character(payload: CharacterCreateRequest) -> dict:
 @router.get("/me/characters/{character_id}")
 def get_character_detail(character_id: int, profile_id: int = Query(..., gt=0)) -> dict:
     return character_service.get_character_detail(profile_id, character_id)
+
+
+@router.put("/me/characters/{character_id}")
+def update_character(character_id: int, payload: CharacterUpdateRequest) -> dict:
+    return character_service.update_character(
+        payload.profile_id, character_id, payload.sheet, payload.name
+    )
 
 
 @router.put("/me/characters/{character_id}/favorite")

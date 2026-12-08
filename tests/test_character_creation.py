@@ -1,3 +1,5 @@
+import copy
+
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -279,3 +281,43 @@ def test_freeform_occupation_keeps_real_label() -> None:
     assert occupation["label"] == "牧羊人"
     assert occupation["formula"] == "edu4"
     assert "spot_hidden" in occupation["skills"]
+
+
+def test_update_character_in_place(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _form(client, profiles["coc"])
+    sheet = copy.deepcopy(coc["default_sheet"])
+    sheet["name"] = "旧名"
+    sheet["occupation"] = "牧羊人"
+    created = client.post(
+        "/api/v1/me/characters",
+        json={
+            "profile_id": profiles["coc"]["id"],
+            "name": "旧名",
+            "sheet": sheet,
+        },
+    ).json()
+
+    updated = copy.deepcopy(sheet)
+    updated["name"] = "新名"
+    updated["background"] = {"personal_description": "更新后的背景。"}
+    response = client.put(
+        f"/api/v1/me/characters/{created['id']}",
+        json={
+            "profile_id": profiles["coc"]["id"],
+            "name": "新名",
+            "sheet": updated,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["name"] == "新名"
+    assert body["version"] == 2
+
+    detail = client.get(
+        f"/api/v1/me/characters/{created['id']}",
+        params={"profile_id": profiles["coc"]["id"]},
+    ).json()
+    assert detail["sheet"]["name"] == "新名"
+    assert detail["sheet"]["background"]["personal_description"] == "更新后的背景。"
