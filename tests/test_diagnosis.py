@@ -250,6 +250,7 @@ def test_diagnose_reports_intent_stats_and_unclassified_rate() -> None:
                     "turn_id": "t1",
                     "entry_kind": "action",
                     "intent_label": "investigate",
+                    "intent_source": "llm",
                     "tool_calls": [],
                     "routing_decision": {"source": "llm"},
                     "extra": {
@@ -263,6 +264,7 @@ def test_diagnose_reports_intent_stats_and_unclassified_rate() -> None:
                     "turn_id": "t2",
                     "entry_kind": "action",
                     "intent_label": "unclassified",
+                    "intent_source": "rule",
                     "tool_calls": [{"tool": "x", "ok": False}],
                     "routing_decision": {"source": "llm"},
                     "extra": {
@@ -281,6 +283,8 @@ def test_diagnose_reports_intent_stats_and_unclassified_rate() -> None:
     assert stats["investigate"]["productive_turns"] == 1
     assert stats["unclassified"]["tool_failures"] == 1
     assert report["metrics"]["unclassified_rate"] == 0.5
+    assert report["metrics"]["intent_sources"] == {"llm": 1, "rule": 1}
+    assert report["metrics"]["llm_intent_rate"] == 0.5
 
 
 def test_intent_metrics_endpoint(client) -> None:

@@ -182,8 +182,14 @@ def _phase_instruction(context: dict[str, Any]) -> str:
     if phase == "plan":
         return (
             "这是工具规划阶段：只输出 JSON "
-            '{"tool_calls": [{"tool": "工具名", "args": {}}]}，不要输出叙事。'
+            '{"tool_calls": [{"tool": "工具名", "args": {}}], '
+            '"intent_hint": {"label": "...", "confidence": 0.0, '
+            '"novelty": false, "rationale": "..."}}，不要输出叙事。'
             "不需要工具时输出空数组。"
+            "intent_hint 可用标签：combat / investigate / social / move / "
+            "skill / item / rest / session_start / meta_probe / unclassified。"
+            "没有合适类别时必须填 unclassified，禁止选“最接近”的类别；"
+            "intent_hint 只用于统计与提示，不限制可用工具。"
             "当玩家行动正面处理 world.current_node 时，除检定/战斗工具外，"
             "还必须同时规划 resolve_node，参数使用 "
             '{"node_id": world.current_node.id, "outcome": "pending"}；'
@@ -484,6 +490,9 @@ class OpenAICompatibleClient:
         try:
             parsed = _extract_json(text)
             if phase == "plan":
+                hint = parsed.get("intent_hint")
+                if isinstance(hint, dict):
+                    meta["intent_hint"] = hint
                 return LLMResult(
                     narration="",
                     tool_calls=list(parsed.get("tool_calls", [])),
@@ -524,6 +533,9 @@ class OpenAICompatibleClient:
                 usage = self._merge_usage(usage, retry_usage)
                 parsed = _extract_json(retry_text)
                 if phase == "plan":
+                    hint = parsed.get("intent_hint")
+                    if isinstance(hint, dict):
+                        meta["intent_hint"] = hint
                     return LLMResult(
                         narration="",
                         tool_calls=list(parsed.get("tool_calls", [])),

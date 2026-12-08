@@ -25,7 +25,11 @@ from app.application.guide_policy import (
     pick_guidance_npc,
     render_guidance_action,
 )
-from app.application.intent_classifier import classify_intent
+from app.application.intent_classifier import (
+    INTENT_LABELS,
+    IntentResult,
+    classify_intent,
+)
 from app.config import settings
 from app.application.adventure_settlement_service import AdventureSettlementService
 from app.application.item_settlement_service import ItemSettlementService
@@ -405,6 +409,7 @@ class GameService:
                 player_input="",
                 entry_kind="session_start",
                 intent_label="session_start",
+                intent_source="system",
                 current_node=current_node,
                 rag_retrieval=start_context.get("retrieval"),
                 raw_llm_output={"start": result.narration},
@@ -614,6 +619,7 @@ class GameService:
                     player_input=text,
                     entry_kind="repeated_action",
                     intent_label=intent.label,
+                    intent_source="rule",
                     intent_confidence=intent.confidence,
                     intent_signals=intent.signals,
                     intent_alternatives=intent.alternatives,
@@ -1010,17 +1016,19 @@ class GameService:
             node_resolved = bool(
                 previous_node_id and state.get("current_node_id") != previous_node_id
             )
-            intent = classify_intent(
+            rule_intent = classify_intent(
                 text,
                 input_type=normalized_input,
                 planned_tools=plan.tool_calls,
                 tool_results=tool_results,
             )
+            intent, intent_source = self._resolve_intent_hint(rule_intent, plan)
             # 提示与快照同事务：先发提示，快照才能记下本次引导策略与次数。
             # 叙事降级的回合没有真实剧情输入，不再追加卡关提示。
             if not narrate_failed:
+                # 引导仍用规则标签，避免 LLM 自报标签改变行为。
                 deviation = self._is_deviation(
-                    room, state, text, intent.label, node_resolved
+                    room, state, text, rule_intent.label, node_resolved
                 )
                 self._maybe_offer_hint(session, room, deviation=deviation)
             guide_fields = self._guide_fields(
@@ -1050,6 +1058,7 @@ class GameService:
                 player_input=text,
                 entry_kind="action",
                 intent_label=intent.label,
+                intent_source=intent_source,
                 intent_confidence=intent.confidence,
                 intent_signals=intent.signals,
                 intent_alternatives=intent.alternatives,
@@ -1345,6 +1354,7 @@ class GameService:
                 player_input=answer,
                 entry_kind="question_answer",
                 intent_label=intent.label,
+                intent_source="rule",
                 intent_confidence=intent.confidence,
                 intent_signals=intent.signals,
                 intent_alternatives=intent.alternatives,
@@ -2168,6 +2178,40 @@ class GameService:
         "当前规则不允许工具",
     )
 
+    @staticmethod
+    def _resolve_intent_hint(
+        rule_intent: IntentResult, plan: LLMResult | None
+    ) -> tuple[IntentResult, str]:
+        """优先使用 LLM 自报的 intent_hint；缺失时回退规则分类。
+
+        hint 只用于快照/统计与后续提示，不限制工具或路由；
+        未知标签一律归入 unclassified，避免把想象力操作强行塞进已有类别。
+        """
+        hint = (plan.meta or {}).get("intent_hint") if plan else None
+        if not isinstance(hint, dict):
+            return rule_intent, "rule"
+        label = str(hint.get("label") or "").strip()
+        if not label:
+            return rule_intent, "rule"
+        if label != "unclassified" and label not in INTENT_LABELS:
+            label = "unclassified"
+        try:
+            confidence = float(hint.get("confidence") or 0.0)
+        except (TypeError, ValueError):
+            confidence = 0.0
+        confidence = max(0.0, min(1.0, confidence))
+        signals = [f"llm:{label}"]
+        if hint.get("novelty"):
+            signals.append("llm:novelty")
+        return (
+            IntentResult(
+                label=label,
+                confidence=round(confidence, 2),
+                signals=signals,
+            ),
+            "llm",
+        )
+
     def _should_retry_plan(self, tool_results: list[dict[str, Any]]) -> bool:
         """全轮工具都失败且属于可修复的参数/规则错误时，允许重规划一次。"""
         if not tool_results or any(result.get("ok") for result in tool_results):
@@ -2940,6 +2984,7 @@ class GameService:
             player_input=text,
             entry_kind="player_refusal",
             intent_label="refusal",
+            intent_source="system",
             intent_confidence=1.0,
             intent_signals=["explicit_refusal"],
             current_node=state.get("current_node_id") or previous_node_id,
@@ -3061,6 +3106,7 @@ class GameService:
             player_input=text,
             entry_kind="soft_refusal",
             intent_label="meta_probe",
+            intent_source="system",
             intent_confidence=1.0,
             intent_signals=["meta_probe"],
             current_node=previous_node_id,

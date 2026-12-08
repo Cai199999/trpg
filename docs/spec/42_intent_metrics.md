@@ -44,6 +44,33 @@ GET /api/v1/rooms/{room_id}/intent-metrics
 
 同一份数据也进入 `/rooms/{id}/diagnosis` 的 `metrics.intent_stats`。
 
+## 2.1 LLM intent_hint
+
+规划阶段现在要求主模型同时输出：
+
+```json
+{
+  "tool_calls": [],
+  "intent_hint": {
+    "label": "social | investigate | ... | unclassified",
+    "confidence": 0.0,
+    "novelty": false,
+    "rationale": "一句话"
+  }
+}
+```
+
+- 没有合适类别时必须 `unclassified`，禁止选最近类别；
+- 解析进入 `LLMResult.meta.intent_hint`；
+- 快照记录 `intent_label` 与 `intent_source`：
+  - `llm`：来自 LLM hint；
+  - `rule`：hint 缺失，回退规则分类；
+  - `system`：开局/拒绝/元探测；
+- 未知标签一律归 `unclassified`；
+- **引导策略仍用规则标签**，避免 LLM 自报标签改变行为；
+- 诊断新增 `intent_sources` 与 `llm_intent_rate`；
+- `intent_hint` 不限制工具，当前回合的工具目录仍由规则软提示裁剪。
+
 ## 3. unclassified 的契约
 
 - `classify_intent` 空输入/无关键词命中 → `unclassified`；
@@ -78,6 +105,16 @@ GET /api/v1/rooms/{room_id}/intent-metrics
 | session_start | 1 | 6.3% | 3,215 |
 
 恶意/跳跃输入大量落入 `unclassified`，符合“不能强行归类”的目标。
+
+### 4.1 LLM hint 实测
+
+一局正常 CoC（flash）：
+
+- `intent_source`：`llm=6`、`system=1`，`llm_intent_rate=0.857`；
+- 标签：investigate 3、skill 2、social 1、session_start 1；
+- `unclassified=0%`（正常行动都能归类）；
+- 完成率 100%、泄露 0、工具失败 0；
+- 仍有 1 次 `time.jump` 生成后拦截。
 
 ## 5. 边界
 

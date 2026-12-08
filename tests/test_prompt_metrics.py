@@ -266,6 +266,14 @@ def test_summarize_snapshots_aggregates_prompt_sections() -> None:
     assert summary["phases"]["narrate"]["avg_sections"]["context.messages"] == 50
 
 
+def test_plan_instruction_requests_intent_hint_with_unclassified() -> None:
+    instruction = _phase_instruction({"phase": "plan"})
+
+    assert "intent_hint" in instruction
+    assert "unclassified" in instruction
+    assert "不限制可用工具" in instruction
+
+
 def test_narrate_instruction_includes_clock_constraint() -> None:
     instruction = _phase_instruction({"phase": "narrate", "state": {"clock_min": 5}})
 

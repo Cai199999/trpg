@@ -72,6 +72,7 @@ def diagnose_snapshots(
 
     entry_counts: Counter[str] = Counter()
     intent_counts: Counter[str] = Counter()
+    intent_sources: Counter[str] = Counter()
     intent_tokens: Counter[str] = Counter()
     intent_tool_failures: Counter[str] = Counter()
     intent_productive: Counter[str] = Counter()
@@ -118,6 +119,7 @@ def diagnose_snapshots(
         entry_counts[entry] += 1
         intent_label = normalize_intent_label(payload.get("intent_label"))
         intent_counts[intent_label] += 1
+        intent_sources[str(payload.get("intent_source") or "unknown")] += 1
         turn_id = str(payload.get("turn_id") or "")
         latest_turn_id = turn_id or latest_turn_id
         extra = payload.get("extra") or {}
@@ -541,6 +543,8 @@ def diagnose_snapshots(
             "entry_kinds": dict(entry_counts),
             "intents": dict(intent_counts),
             "intent_stats": intent_stats,
+            "intent_sources": dict(intent_sources),
+            "llm_intent_rate": round(intent_sources.get("llm", 0) / intent_total, 3),
             "unclassified_rate": unclassified_rate,
             "routing_sources": dict(routing_counts),
             "action_turns": action_total,
