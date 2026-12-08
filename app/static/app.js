@@ -4335,6 +4335,92 @@ function renderAgentMessages() {
   el.agentMessages.scrollTop = el.agentMessages.scrollHeight;
 }
 
+function parseSseFrame(frame) {
+  let event = "message";
+  const dataLines = [];
+  for (const rawLine of frame.split("\n")) {
+    const line = rawLine.trimEnd();
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) dataLines.push(line.slice(5).replace(/^ /, ""));
+  }
+  if (!dataLines.length) return null;
+  try {
+    return { event, data: JSON.parse(dataLines.join("\n")) };
+  } catch (error) {
+    return null;
+  }
+}
+
+async function streamCharacterChat(payload, handlers = {}) {
+  const token = authToken();
+  const mode = state.activeProfile?.slot;
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (mode) headers["X-Mode"] = mode;
+  const response = await fetch("/api/v1/me/characters/chat/stream", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok || !response.body) {
+    throw new Error(`流式请求失败：${response.status}`);
+  }
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("text/event-stream")) {
+    throw new Error("服务端未返回流式响应");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalPayload = null;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    // 某些代理会把换行改写成 CRLF；统一后再按空行切帧。
+    buffer += decoder.decode(value, { stream: true });
+    buffer = buffer.replace(/\r\n/g, "\n");
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const frame = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const parsed = parseSseFrame(frame);
+      if (parsed?.event === "delta") handlers.onDelta?.(parsed.data.text || "");
+      else if (parsed?.event === "status") handlers.onStatus?.(parsed.data.label || "");
+      else if (parsed?.event === "done") finalPayload = parsed.data;
+      else if (parsed?.event === "error") {
+        throw new Error(parsed.data.message || "生成失败");
+      }
+      boundary = buffer.indexOf("\n\n");
+    }
+  }
+  if (!finalPayload) throw new Error("流式响应提前结束");
+  return finalPayload;
+}
+
+function applyAgentResponse(data, pendingIndex) {
+  // 头像工具的结果立即预览；其他字段仍由“应用 Agent 建议”确认。
+  if (data.sheet?.avatar && data.sheet.avatar !== state.characterSheet.avatar) {
+    state.characterSheet.avatar = data.sheet.avatar;
+    renderCharacterAvatar();
+  }
+  const warningText = (data.warnings || []).length
+    ? `\n\n提示：${data.warnings.join("；")}`
+    : "";
+  const trace = data.trace || null;
+  const meta = trace
+    ? `本次：${trace.source} · ${(trace.latency_ms / 1000).toFixed(1)}s · ` +
+      `${trace.total_tokens} tokens · $${Number(trace.cost_usd || 0).toFixed(6)}`
+    : "";
+  state.agentMessages[pendingIndex] = {
+    role: "assistant",
+    content: data.reply + warningText,
+    meta,
+  };
+  state.agentSheet = data.sheet || null;
+  el.agentApply.hidden = !state.agentSheet;
+  renderAgentMessages();
+}
+
 async function sendAgentMessage() {
   const text = el.agentInput.value.trim();
   if (!text || !state.activeProfile) return;
@@ -4343,46 +4429,52 @@ async function sendAgentMessage() {
     role: message.role,
     content: message.content,
   }));
+  const payload = {
+    profile_id: state.activeProfile.id,
+    messages: payloadMessages,
+    draft: state.characterSheet,
+    room_id: state.returnToCreateRoom ? state.sessionId : undefined,
+  };
   const pendingIndex = state.agentMessages.push({
     role: "assistant",
-    content: "正在整理角色卡…",
+    content: "正在理解你的设定…",
     pending: true,
   }) - 1;
   el.agentInput.value = "";
   renderAgentMessages();
   el.agentSend.disabled = true;
   try {
-    const data = await request("/api/v1/me/characters/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        profile_id: state.activeProfile.id,
-        messages: payloadMessages,
-        draft: state.characterSheet,
-        room_id: state.returnToCreateRoom ? state.sessionId : undefined,
-      }),
-    });
-    // 头像工具的结果立即预览；其他字段仍由“应用 Agent 建议”确认。
-    if (data.sheet?.avatar && data.sheet.avatar !== state.characterSheet.avatar) {
-      state.characterSheet.avatar = data.sheet.avatar;
-      renderCharacterAvatar();
+    let data;
+    try {
+      data = await streamCharacterChat(payload, {
+        onStatus: (label) => {
+          const message = state.agentMessages[pendingIndex];
+          if (!message || !message.pending || !label) return;
+          message.content = label;
+          renderAgentMessages();
+        },
+        onDelta: (delta) => {
+          const message = state.agentMessages[pendingIndex];
+          if (!message || !delta) return;
+          if (message.pending) {
+            message.pending = false;
+            message.content = "";
+          }
+          message.content += delta;
+          renderAgentMessages();
+        },
+      });
+    } catch (streamError) {
+      // 流式不可用时退回整包接口，旧浏览器或反向代理仍能完成创建。
+      const message = state.agentMessages[pendingIndex];
+      if (message) message.pending = true;
+      data = await request("/api/v1/me/characters/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
     }
-    const warningText = (data.warnings || []).length
-      ? `\n\n提示：${data.warnings.join("；")}`
-      : "";
-    const trace = data.trace || null;
-    const meta = trace
-      ? `本次：${trace.source} · ${(trace.latency_ms / 1000).toFixed(1)}s · ` +
-        `${trace.total_tokens} tokens · $${Number(trace.cost_usd || 0).toFixed(6)}`
-      : "";
-    state.agentMessages[pendingIndex] = {
-      role: "assistant",
-      content: data.reply + warningText,
-      meta,
-    };
-    state.agentSheet = data.sheet || null;
-    el.agentApply.hidden = !state.agentSheet;
-    renderAgentMessages();
+    applyAgentResponse(data, pendingIndex);
   } catch (error) {
     state.agentMessages[pendingIndex] = {
       role: "assistant",

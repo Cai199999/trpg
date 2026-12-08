@@ -172,6 +172,40 @@ def test_portal_demo_returns_shared_token_and_profiles() -> None:
         assert me.json()["user"]["public_id"] == "DEMO0001"
 
 
+def test_portal_proxies_event_stream() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/me/characters/chat/stream":
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                content=(
+                    b'event: delta\ndata: {"text": "hi"}\n\n'
+                    b'event: done\ndata: {"reply": "hi"}\n\n'
+                ),
+            )
+        return _transport().handle_request(request)
+
+    app = create_portal_app(
+        service_urls=SERVICE_URLS, transport=httpx.MockTransport(handler)
+    )
+    with TestClient(app) as client:
+        account, _ = _register(client)
+        headers = {
+            "Authorization": f"Bearer {account['token']}",
+            "X-Mode": "coc",
+        }
+        response = client.post(
+            "/api/v1/me/characters/chat/stream",
+            headers=headers,
+            json={"profile_id": 100, "messages": []},
+        )
+
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert "event: delta" in response.text
+        assert response.text.endswith("\n\n")
+
+
 def test_portal_mode_summaries_include_characters_and_last_adventure() -> None:
     with _client() as client:
         account, _ = _register(client)

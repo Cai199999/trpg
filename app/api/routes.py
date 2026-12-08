@@ -1,6 +1,7 @@
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 
 from app.api.deps import profile_header
 from app.api.schemas import (
@@ -306,6 +307,28 @@ def character_agent_metrics_all(
     limit: int = Query(default=500, ge=1, le=2000),
 ) -> dict:
     return character_agent_service.trace_metrics_all(limit)
+
+
+@router.post("/me/characters/chat/stream")
+def character_agent_chat_stream(payload: CharacterChatRequest) -> StreamingResponse:
+    """角色 Agent 流式对话：先推 reply 文本，再推送最终角色卡。"""
+    events = character_agent_service.open_stream(
+        payload.profile_id,
+        [message.model_dump() for message in payload.messages],
+        payload.draft,
+        character_id=payload.character_id,
+        room_id=payload.room_id,
+    )
+    return StreamingResponse(
+        events,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            # 关闭 Nginx 等反向代理的缓冲，保证逐字到达浏览器。
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/me/characters/chat")

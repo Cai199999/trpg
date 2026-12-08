@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -33,7 +34,14 @@ from app.domain.token_budget import estimate_tokens
 from app.infrastructure.db.models import Character
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
+from app.infrastructure.llm.json_stream import partial_string
 from app.infrastructure.llm.openai_compat import _extract_json
+
+
+def _sse_event(event: str, data: dict[str, Any]) -> str:
+    """把事件编码成标准 SSE 帧；前端按空行切分。"""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
 
 # 角色卡骨架只发送模型需要修改的字段；标准技能由服务端重算，不再整表上送。
 _DEFAULT_COC_NAMES = (
@@ -83,6 +91,46 @@ class CharacterAgentService:
         character_id: int | None = None,
         room_id: int | None = None,
     ) -> dict[str, Any]:
+        ctx = self._prepare_chat(profile_id, messages, draft, character_id, room_id)
+        if self._use_mock_llm():
+            result = self._mock_from_ctx(ctx)
+        else:
+            try:
+                result = self._model_from_ctx(ctx)
+            except Exception as exc:
+                model_error = str(exc)[:300]
+                result = self._mock_from_ctx(ctx)
+                trace = result.setdefault("_trace", {})
+                trace["source"] = "fallback_to_mock"
+                trace["error"] = model_error
+        return self._finalize_chat(ctx, result)
+
+    def open_stream(
+        self,
+        profile_id: int,
+        messages: list[dict[str, str]],
+        draft: dict[str, Any] | None = None,
+        character_id: int | None = None,
+        room_id: int | None = None,
+    ) -> Iterator[str]:
+        """返回角色 Agent 的 SSE 事件流。
+
+        ``_prepare_chat`` 在调用方（HTTP 请求上下文）内同步执行：档案不存在、
+        保留角色不可编辑等校验失败时仍返回普通 JSON 错误，而不是先建立
+        200 的流再在流里报错。
+        """
+        ctx = self._prepare_chat(profile_id, messages, draft, character_id, room_id)
+        return self._stream_events(ctx)
+
+    def _prepare_chat(
+        self,
+        profile_id: int,
+        messages: list[dict[str, str]],
+        draft: dict[str, Any] | None,
+        character_id: int | None,
+        room_id: int | None,
+    ) -> dict[str, Any]:
+        """集中完成档案/表单准备；同步版与流式版共用同一套规则。"""
         if character_id is not None:
             self._assert_agent_editable(profile_id, character_id)
         if room_id is not None:
@@ -95,40 +143,104 @@ class CharacterAgentService:
         # 大厅也允许 Agent 基于背景给出属性建议；规则集最低值与点数池仍然有效。
         slot = form_data["mode"]
         base = copy.deepcopy(draft or default_sheet)
-        started_perf = time.perf_counter()
-        model_error = ""
-        if settings.llm_provider == "mock" or not settings.deepseek_api_key:
-            result = self._mock_reply(
-                slot,
-                messages,
-                base,
-                default_sheet,
-                form_data,
-                requirements=requirements,
+        return {
+            "profile_id": profile_id,
+            "messages": messages,
+            "draft": draft or {},
+            "character_id": character_id,
+            "room_id": room_id,
+            "form_data": form_data,
+            "default_sheet": default_sheet,
+            "requirements": requirements,
+            "slot": slot,
+            "sheet": base,
+            "started_perf": time.perf_counter(),
+        }
+
+    @staticmethod
+    def _use_mock_llm() -> bool:
+        return settings.llm_provider == "mock" or not settings.deepseek_api_key
+
+    def _mock_from_ctx(self, ctx: dict[str, Any]) -> dict[str, Any]:
+        return self._mock_reply(
+            ctx["slot"],
+            ctx["messages"],
+            ctx["sheet"],
+            ctx["default_sheet"],
+            ctx["form_data"],
+            requirements=ctx["requirements"],
+        )
+
+    def _model_from_ctx(self, ctx: dict[str, Any]) -> dict[str, Any]:
+        return self._deepseek_reply(
+            ctx["slot"],
+            ctx["messages"],
+            ctx["sheet"],
+            ctx["default_sheet"],
+            ctx["form_data"],
+            requirements=ctx["requirements"],
+        )
+
+    def _stream_events(self, ctx: dict[str, Any]) -> Iterator[str]:
+        """流式生成：先推送 reply 文本增量，再推送最终角色卡。
+
+        事件协议：
+        - ``status``：阶段提示（thinking / fallback / finalizing）；
+        - ``delta``：已经能确定的 reply 文本增量；
+        - ``done``：与非流式 ``/me/characters/chat`` 完全一致的最终结果；
+        - ``error``：流内不可恢复错误（当前降级路径不触发）。
+        """
+        yield _sse_event("status", {"stage": "thinking", "label": "正在理解你的设定…"})
+        emitted = 0
+        try:
+            if self._use_mock_llm():
+                result = self._mock_from_ctx(ctx)
+            else:
+                parts: list[str] = []
+                usage: dict[str, Any] | None = None
+                for chunk in self._iter_model_stream(ctx):
+                    if chunk.get("usage"):
+                        usage = chunk["usage"]
+                        continue
+                    text = str(chunk.get("text") or "")
+                    if not text:
+                        continue
+                    parts.append(text)
+                    # JSON 可能尚未闭合；只推送 reply 字段已经确定的部分。
+                    reply = partial_string("".join(parts), "reply")
+                    if len(reply) > emitted:
+                        yield _sse_event("delta", {"text": reply[emitted:]})
+                        emitted = len(reply)
+                result = self._postprocess_model_output("".join(parts), usage, ctx)
+        except Exception as exc:
+            model_error = str(exc)[:300]
+            result = self._mock_from_ctx(ctx)
+            trace = result.setdefault("_trace", {})
+            trace["source"] = "fallback_to_mock"
+            trace["error"] = model_error
+            yield _sse_event(
+                "status",
+                {"stage": "fallback", "label": "模型暂时不可用，已切换本地建议。"},
             )
-        else:
-            try:
-                result = self._deepseek_reply(
-                    slot,
-                    messages,
-                    base,
-                    default_sheet,
-                    form_data,
-                    requirements=requirements,
-                )
-            except Exception as exc:
-                model_error = str(exc)[:300]
-                result = self._mock_reply(
-                    slot,
-                    messages,
-                    base,
-                    default_sheet,
-                    form_data,
-                    requirements=requirements,
-                )
-                trace = result.setdefault("_trace", {})
-                trace["source"] = "fallback_to_mock"
-                trace["error"] = model_error
+        yield _sse_event("status", {"stage": "finalizing", "label": "正在整理角色卡…"})
+        final = self._finalize_chat(ctx, result)
+        if emitted == 0:
+            # Mock/降级/模型未按格式输出时没有 token 增量，用一次 delta 补齐正文。
+            yield _sse_event("delta", {"text": str(final.get("reply") or "")})
+        yield _sse_event("done", final)
+
+    def _finalize_chat(
+        self, ctx: dict[str, Any], result: dict[str, Any]
+    ) -> dict[str, Any]:
+        """统一收尾：头像工具、姓名兜底、trace 字段与成本记录。"""
+        profile_id = ctx["profile_id"]
+        messages = ctx["messages"]
+        draft = ctx["draft"]
+        room_id = ctx["room_id"]
+        character_id = ctx["character_id"]
+        slot = ctx["slot"]
+        base = ctx["sheet"]
+        started_perf = ctx["started_perf"]
         trace = result.pop("_trace", {})
         if not trace:
             trace = {
@@ -1430,6 +1542,32 @@ class CharacterAgentService:
             "background, secret_line, skills（仅自定义技能）, skill_labels。"
         )
 
+    def _build_deepseek_request(
+        self,
+        slot: str,
+        messages: list[dict[str, str]],
+        default_sheet: dict[str, Any],
+        form_data: dict[str, Any],
+        requirements: dict[str, Any] | None = None,
+    ) -> tuple[dict[str, Any], str, list[dict[str, str]]]:
+        """构造角色 Agent 请求；同步与流式共用同一份 prompt 与参数。"""
+        system = self._build_system_prompt(slot, default_sheet, form_data, requirements)
+        slim_messages = self._slim_messages(messages)
+        payload = {
+            "model": settings.deepseek_model,
+            "temperature": 0.5,
+            "max_tokens": settings.llm_character_max_tokens,
+            "messages": [{"role": "system", "content": system}, *slim_messages],
+        }
+        return payload, system, slim_messages
+
+    @staticmethod
+    def _deepseek_headers() -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {settings.deepseek_api_key}",
+            "Content-Type": "application/json",
+        }
+
     def _deepseek_reply(
         self,
         slot: str,
@@ -1439,27 +1577,87 @@ class CharacterAgentService:
         form_data: dict[str, Any],
         requirements: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        system = self._build_system_prompt(slot, default_sheet, form_data, requirements)
-        slim_messages = self._slim_messages(messages)
-        payload = {
-            "model": settings.deepseek_model,
-            "temperature": 0.5,
-            "max_tokens": settings.llm_character_max_tokens,
-            "messages": [{"role": "system", "content": system}, *slim_messages],
-        }
-        headers = {
-            "Authorization": f"Bearer {settings.deepseek_api_key}",
-            "Content-Type": "application/json",
-        }
+        payload, system, slim_messages = self._build_deepseek_request(
+            slot, messages, default_sheet, form_data, requirements
+        )
         with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
             response = client.post(
                 f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
                 json=payload,
-                headers=headers,
+                headers=self._deepseek_headers(),
             )
             response.raise_for_status()
             data = response.json()
         text = data["choices"][0]["message"]["content"]
+        ctx = {
+            "slot": slot,
+            "messages": messages,
+            "sheet": sheet,
+            "default_sheet": default_sheet,
+            "form_data": form_data,
+            "requirements": requirements,
+            "system": system,
+            "slim_messages": slim_messages,
+        }
+        return self._postprocess_model_output(text, data.get("usage"), ctx)
+
+    def _iter_model_stream(self, ctx: dict[str, Any]) -> Iterator[dict[str, Any]]:
+        """逐块读取 OpenAI 兼容流；产出 ``{"text": ...}`` 与 ``{"usage": ...}``。"""
+        payload, system, slim_messages = self._build_deepseek_request(
+            ctx["slot"],
+            ctx["messages"],
+            ctx["default_sheet"],
+            ctx["form_data"],
+            ctx["requirements"],
+        )
+        ctx["system"] = system
+        ctx["slim_messages"] = slim_messages
+        payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}
+        with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
+            with client.stream(
+                "POST",
+                f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+                json=payload,
+                headers=self._deepseek_headers(),
+            ) as response:
+                if response.status_code >= 400:
+                    detail = response.read().decode("utf-8", "replace")[:300]
+                    raise RuntimeError(
+                        f"LLM 流式请求失败：{response.status_code} {detail}"
+                    )
+                for line in response.iter_lines():
+                    line = line.strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if not data:
+                        continue
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    if chunk.get("usage"):
+                        yield {"usage": chunk["usage"]}
+                    for choice in chunk.get("choices") or []:
+                        text = (choice.get("delta") or {}).get("content")
+                        if text:
+                            yield {"text": text}
+
+    def _postprocess_model_output(
+        self,
+        text: str,
+        usage: dict[str, Any] | None,
+        ctx: dict[str, Any],
+    ) -> dict[str, Any]:
+        """把模型输出统一成最终结果；同步与流式走同一条后处理链。"""
+        slot = ctx["slot"]
+        messages = ctx["messages"]
+        sheet = ctx["sheet"]
+        form_data = ctx["form_data"]
+        requirements = ctx["requirements"]
         parsed = _extract_json(text)
         reply = str(parsed.get("reply", "")).strip() or "继续告诉我你的想法。"
         candidate = parsed.get("sheet")
@@ -1503,7 +1701,22 @@ class CharacterAgentService:
             points=points,
             requirements=requirements,
         )
-        result["usage"] = data.get("usage")
+        system = str(ctx.get("system") or "")
+        slim_messages = ctx.get("slim_messages") or []
+        if usage:
+            result["usage"] = usage
+        else:
+            # 部分兼容实现不回传 usage：用同一套估算口径补齐，避免 trace 缺数。
+            prompt_tokens = estimate_tokens(system) + estimate_tokens(
+                json.dumps(slim_messages, ensure_ascii=False)
+            )
+            completion_tokens = estimate_tokens(text)
+            result["usage"] = {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": prompt_tokens + completion_tokens,
+                "estimated": True,
+            }
         result["meta"] = {
             "prompt_sections": {
                 "system": estimate_tokens(system),

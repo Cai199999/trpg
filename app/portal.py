@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -16,7 +17,7 @@ from urllib.parse import urlencode
 import httpx
 import websockets
 from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -236,16 +237,18 @@ class PortalService:
             if key != "mode"
         ]
         body = await request.body()
+        client = self.client()
         try:
-            async with self.client() as client:
-                response = await client.request(
-                    request.method,
-                    url,
-                    headers=headers,
-                    params=params,
-                    content=body,
-                )
+            upstream_request = client.build_request(
+                request.method,
+                url,
+                headers=headers,
+                params=params,
+                content=body,
+            )
+            response = await client.send(upstream_request, stream=True)
         except Exception as exc:
+            await client.aclose()
             return JSONResponse(
                 status_code=502,
                 content={
@@ -255,10 +258,42 @@ class PortalService:
                     }
                 },
             )
+        content_type = response.headers.get("content-type", "application/json")
+        if "text/event-stream" in content_type:
+            # SSE 必须边收边转，否则 Portal 缓冲会把逐字输出重新变成一次性返回。
+            return self._stream_response(response, client)
+        try:
+            content = await response.aread()
+            status_code = response.status_code
+        finally:
+            await response.aclose()
+            await client.aclose()
         return Response(
-            content=response.content,
+            content=content,
+            status_code=status_code,
+            media_type=content_type,
+        )
+
+    @staticmethod
+    def _stream_response(
+        response: httpx.Response, client: httpx.AsyncClient
+    ) -> StreamingResponse:
+        async def body() -> AsyncIterator[bytes]:
+            try:
+                async for chunk in response.aiter_bytes():
+                    yield chunk
+            finally:
+                await response.aclose()
+                await client.aclose()
+
+        return StreamingResponse(
+            body(),
             status_code=response.status_code,
-            media_type=response.headers.get("content-type", "application/json"),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
         )
 
 
