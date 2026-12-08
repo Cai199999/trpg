@@ -13,10 +13,12 @@ from typing import Any
 import httpx
 
 from app.application.intent_classifier import (
-    INTENT_LABELS,
     UNCLASSIFIED_LABEL,
+    all_intent_labels,
+    is_known_intent_label,
     normalize_intent_label,
 )
+from app.application.intent_registry import load_categories
 from app.config import settings
 from app.infrastructure.llm.openai_compat import _extract_json
 
@@ -46,9 +48,10 @@ class LlmIntentClassifier:
         text = str(action or "").strip()
         if not text or settings.llm_provider == "mock" or not settings.deepseek_api_key:
             return None
+        registry = {item["id"]: item["description"] for item in load_categories()}
         categories = {
-            label: _CATEGORY_HINTS.get(label, "")
-            for label in (*INTENT_LABELS, UNCLASSIFIED_LABEL)
+            label: _CATEGORY_HINTS.get(label) or registry.get(label, "")
+            for label in all_intent_labels()
         }
         system = (
             "你是跑团意图分类器。只输出 JSON："
@@ -89,7 +92,7 @@ class LlmIntentClassifier:
         except Exception:
             return None
         label = normalize_intent_label(parsed.get("label"))
-        if label not in INTENT_LABELS:
+        if not is_known_intent_label(label):
             label = UNCLASSIFIED_LABEL
         try:
             confidence = float(parsed.get("confidence") or 0.0)

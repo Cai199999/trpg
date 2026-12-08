@@ -333,3 +333,18 @@ def classify_intent(
         signals=list(best["signals"]) + tool_signals,
         alternatives=alternatives,
     )
+
+
+def all_intent_labels() -> tuple[str, ...]:
+    """基础标签 + 注册表里的影子/启用类别。"""
+    from app.application.intent_registry import extended_intent_labels
+
+    return extended_intent_labels(INTENT_LABELS)
+
+
+def is_known_intent_label(label: str) -> bool:
+    from app.application.intent_registry import (
+        is_known_intent_label as _is_known_intent_label,
+    )
+
+    return _is_known_intent_label(label, INTENT_LABELS)

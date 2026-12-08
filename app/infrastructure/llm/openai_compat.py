@@ -6,6 +6,8 @@ from typing import Any
 
 import httpx
 
+from app.application.intent_classifier import all_intent_labels
+from app.application.intent_registry import load_categories
 from app.application.prompt_metrics import context_sections
 from app.config import settings
 from app.domain.rulesets.states import STATE_LABELS
@@ -180,14 +182,25 @@ def _render_keeper_contract(keeper: dict[str, Any] | None) -> str:
 def _phase_instruction(context: dict[str, Any]) -> str:
     phase = context.get("phase")
     if phase == "plan":
+        labels = " / ".join(all_intent_labels())
+        shadow_notes = [
+            f"{item['id']}={item['name']}：{item['description'][:80]}"
+            for item in load_categories()
+            if item["status"] in {"shadow", "active"}
+        ]
+        shadow_text = (
+            "影子/启用类别说明：" + "；".join(shadow_notes) + "。"
+            if shadow_notes
+            else ""
+        )
         return (
             "这是工具规划阶段：只输出 JSON "
             '{"tool_calls": [{"tool": "工具名", "args": {}}], '
             '"intent_hint": {"label": "...", "confidence": 0.0, '
             '"novelty": false, "rationale": "..."}}，不要输出叙事。'
             "不需要工具时输出空数组。"
-            "intent_hint 可用标签：combat / investigate / social / move / "
-            "skill / item / rest / session_start / meta_probe / unclassified。"
+            f"intent_hint 可用标签：{labels}。"
+            f"{shadow_text}"
             "没有合适类别时必须填 unclassified，禁止选“最接近”的类别；"
             "intent_hint 只用于统计与提示，不限制可用工具。"
             "当玩家行动正面处理 world.current_node 时，除检定/战斗工具外，"

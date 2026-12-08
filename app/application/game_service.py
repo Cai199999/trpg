@@ -26,9 +26,9 @@ from app.application.guide_policy import (
     render_guidance_action,
 )
 from app.application.intent_classifier import (
-    INTENT_LABELS,
     IntentResult,
     classify_intent,
+    is_known_intent_label,
     normalize_intent_label,
 )
 from app.application.intent_classifier_llm import LlmIntentClassifier
@@ -2250,7 +2250,7 @@ class GameService:
                     "source": "low_similarity",
                     "similarity": round(similarity, 2),
                 }
-        if cached_label not in INTENT_LABELS:
+        if not is_known_intent_label(cached_label):
             return rule_payload, {"used": False, "source": "invalid_cache"}
         confidence = max(
             float(rule_intent.confidence),
@@ -2276,7 +2276,7 @@ class GameService:
     ) -> None:
         if source not in {"llm", "llm_pre"}:
             return
-        if intent.label not in INTENT_LABELS:
+        if not is_known_intent_label(intent.label):
             return
         self._intent_cache[room_id] = {
             "label": intent.label,
@@ -2302,7 +2302,7 @@ class GameService:
                 "source": "unavailable",
             }
         label = normalize_intent_label(hint.get("label"))
-        if label not in INTENT_LABELS:
+        if not is_known_intent_label(label):
             label = "unclassified"
         try:
             confidence = float(hint.get("confidence") or 0.0)
@@ -2346,7 +2346,7 @@ class GameService:
         label = str(hint.get("label") or "").strip()
         if not label:
             return rule_intent, "rule"
-        if label != "unclassified" and label not in INTENT_LABELS:
+        if not is_known_intent_label(label):
             label = "unclassified"
         try:
             confidence = float(hint.get("confidence") or 0.0)
