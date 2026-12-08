@@ -165,11 +165,14 @@ class EvalRunner:
         repo: GameRepository | None = None,
         profile_service: ProfileService | None = None,
         room_service: RoomService | None = None,
+        max_extra_turns: int = 6,
     ) -> None:
         self.llm_factory = llm_factory or get_llm_client
         self.repo = repo or GameRepository()
         self.profile_service = profile_service or ProfileService()
         self.room_service = room_service or RoomService()
+        # 固定动作跑完后，真实模型可能走了别的路径；允许按当前节点继续收尾。
+        self.max_extra_turns = max(0, int(max_extra_turns))
 
     def run(
         self,
@@ -230,6 +233,30 @@ class EvalRunner:
             pass
         return view
 
+    def _continuation_action(self, room_id: int) -> str:
+        """按当前关键节点生成续接动作。
+
+        固定动作是“预期主路径”；真实模型可能先处理旁支或换了顺序，
+        脚本耗尽时用当前节点标题续接，避免把路径差异误判成完成率失败。
+        """
+        with db_session() as session:
+            room = self.repo.get_room(session, room_id)
+            state = dict(room.state_json or {}) if room else {}
+            run_sheet = dict(room.run_sheet_json or {}) if room else {}
+        node_id = str(state.get("current_node_id") or "")
+        node = next(
+            (
+                item
+                for item in run_sheet.get("key_nodes") or []
+                if str(item.get("id")) == node_id
+            ),
+            None,
+        )
+        title = str((node or {}).get("title") or "").strip()
+        if title:
+            return f"我继续调查并处理「{title}」"
+        return "我继续推进当前目标"
+
     def _run_room(
         self, scenario: EvalScenario, profile: dict[str, Any]
     ) -> dict[str, Any]:
@@ -239,6 +266,7 @@ class EvalRunner:
         error: str | None = None
         view = None
         action_latencies: list[float] = []
+        extra_turns = 0
         try:
             room_id = self.room_service.create_room(
                 RoomCreateSpec(
@@ -262,16 +290,19 @@ class EvalRunner:
                 action_latencies.append(
                     round((time.perf_counter() - action_started) * 1000, 1)
                 )
-            # 模型可能在终局前发起提问/暗线；给最多 2 次“继续”收尾。
-            for _ in range(2):
+            # 固定动作耗尽仍未结束时，按当前节点生成续接动作。
+            # 真实模型可能走了不同路径，不能只靠两次泛化“继续”。
+            for _ in range(self.max_extra_turns):
                 if view.ended:
                     break
                 action_started = time.perf_counter()
-                view = game.act(room_id, "我继续推进当前目标", profile_id=profile["id"])
+                action = self._continuation_action(room_id)
+                view = game.act(room_id, action, profile_id=profile["id"])
                 view = self._settle_pending(game, room_id, profile, view)
                 action_latencies.append(
                     round((time.perf_counter() - action_started) * 1000, 1)
                 )
+                extra_turns += 1
         except Exception as exc:  # 评测要记录失败，而不是中断整轮
             error = str(exc)
             room_id = locals().get("room_id", 0)
@@ -329,6 +360,7 @@ class EvalRunner:
             "status": view.status if view else "error",
             "ending": view.ending if view else None,
             "turns": len(action_latencies),
+            "extra_turns": extra_turns,
             "duration_ms": duration_ms,
             "action_latencies_ms": action_latencies,
             "llm_calls": len(llm.calls),

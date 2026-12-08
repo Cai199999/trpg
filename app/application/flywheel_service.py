@@ -208,6 +208,7 @@ def summarize_room(
         "completed": bool(room_report.get("completed")),
         "ending_reached": bool(state.get("ending_id")),
         "turns": int(room_report.get("turns") or 0),
+        "extra_turns": int(room_report.get("extra_turns") or 0),
         "errors": 1 if room_report.get("error") else 0,
         "llm_errors": int(room_report.get("llm_errors") or 0),
         "llm_fallbacks": int(room_report.get("fallbacks") or 0),
@@ -274,6 +275,7 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             sum(1 for room in rooms if room["ending_reached"]) / total, 3
         ),
         "errors": sum(room["errors"] for room in rooms),
+        "extra_turns": sum(int(room.get("extra_turns") or 0) for room in rooms),
         "llm_errors": sum(room["llm_errors"] for room in rooms),
         "llm_fallbacks": sum(room["llm_fallbacks"] for room in rooms),
         "llm_calls": sum(int(room.get("llm_calls") or 0) for room in rooms),
@@ -428,6 +430,7 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| 引导耗尽回合 | {summary['guide_stuck_turns']} |",
         f"| 重规划回合 | {summary['replan_turns']} |",
         f"| 工具失败 | {summary['tool_failures']} |",
+        f"| 自适应收尾回合 | {summary.get('extra_turns', 0)} |",
         f"| 无事件效果 | {summary['unlinked_effects']} |",
         f"| 回放一致 | {summary['replay_consistent']}"
         + (

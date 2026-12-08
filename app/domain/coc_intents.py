@@ -101,11 +101,31 @@ def _target(args: dict[str, Any]) -> str:
     ).strip()
 
 
+def prepare_check_args(args: dict[str, Any]) -> dict[str, Any]:
+    """归一参数，并在意图唯一对应一个技能时补齐缺失的 skill。
+
+    真实模型有时只给 ``{"kind": "skill", "intent": "climb"}``；
+    意图到技能是一对一时可以安全补全，多技能意图仍要求模型明确指定。
+    """
+    prepared = normalize_check_args(args)
+    if str(prepared.get("kind") or "skill") != "skill" or _target(prepared):
+        return prepared
+    requested = str(prepared.get("intent") or "").strip()
+    intent_id = requested if requested in INTENTS else ""
+    if not intent_id and requested:
+        intent_id = infer_intent(requested) or ""
+    spec = INTENTS.get(intent_id) if intent_id else None
+    skills = list((spec or {}).get("skills") or [])
+    if len(skills) == 1:
+        prepared["skill"] = skills[0]
+    return prepared
+
+
 def validate_coc_check(
     sheet: dict[str, Any], args: dict[str, Any], action: str = ""
 ) -> str | None:
     """返回拒绝原因；None 表示合法。"""
-    args = normalize_check_args(args)
+    args = prepare_check_args(args)
     kind = str(args.get("kind") or "skill")
     if kind not in {"skill", "characteristic", "opposed", "attack"}:
         return None

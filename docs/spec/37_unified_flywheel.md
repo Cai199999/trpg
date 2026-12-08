@@ -51,9 +51,22 @@ python scripts/character_agent_stability.py --repeats 1 \
 参数：
 
 - `--repeats`：房间局数；真实模型建议 3；
+- `--max-extra-turns`：固定动作耗尽后的续接上限，默认 6；
 - `--character-repeats`：角色用例重复次数，默认 1，避免与房间重复相乘；
 - `--character-baseline`：角色 Agent 基线，提供后做回归比较；
 - `--real`：读取 `.env` 真实模型；默认强制 Mock 保证可复现。
+
+### 自适应收尾
+
+固定 6 条动作是“预期主路径”。真实模型可能先处理旁支或换了顺序，
+动作耗尽时不再只发两次泛化“继续”，而是：
+
+1. 读取房间 `current_node_id`；
+2. 从 run sheet 找到该节点标题；
+3. 发送“我继续调查并处理「节点标题」”；
+4. 最多重复 `--max-extra-turns` 次，直到结局或上限。
+
+房间报告新增 `extra_turns`，飞轮汇总展示“自适应收尾回合”。
 
 ## 4. 指标口径
 
@@ -68,6 +81,7 @@ python scripts/character_agent_stability.py --repeats 1 \
 | `llm_latency_ms_total` | LLM 调用总耗时 |
 | `llm_latency_ms_avg` | 单次 LLM 平均耗时 |
 | `avg_action_latency_ms` | 玩家行动平均耗时 |
+| `extra_turns` | 固定动作耗尽后的自适应续接回合数 |
 
 ### 角色 Agent
 
@@ -139,7 +153,7 @@ LLM_NARRATE_REASONING_EFFORT=high  # 叙事求质
 
 ## 9. 缺口
 
-- 房间行为固定 6 条动作，模型选择不同路径时可能提前耗尽回合；
+- 主循环仍是固定 6 条动作；自适应只发生在动作耗尽后的收尾阶段；
 - 辅助 Agent 尚未按任务分阶段配置 effort；
 - 真实基线为房间 3 局 + 角色 1 轮，跨模型升级需重新生成；
 - 角色用例的职业兜底是关键词表，新职业需补模板或关键词。

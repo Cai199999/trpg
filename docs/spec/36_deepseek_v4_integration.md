@@ -133,7 +133,7 @@ completion_tokens / total_tokens / llm_latency / action_latency`，
 结论：402 是账号/上游状态，不是协议错误；平台的降级链路正常，
 但真实模型评测必须检查 `llm_fallbacks=0` 才可作为质量基线。
 
-## 6. 真实模型暴露的三个规则缺口（已修）
+## 6. 真实模型暴露的四个规则缺口（已修）
 
 1. **自由文本 intent**
    - v4 会把玩家行动原句填进 `coc_check.intent`；
@@ -150,6 +150,10 @@ completion_tokens / total_tokens / llm_latency / action_latency`，
    - 服务端 `_fill_basic_fields` 增加摄影/潜水/水手等关键词兜底，
      用户原话优先于模型的默认职业；
    - 复测 6 条角色用例：职业匹配 100%，平均 6.9s（flash）。
+4. **只给 intent 不给 skill**
+   - 模型会发 `{"kind":"skill","intent":"climb"}`，旧逻辑判缺少目标；
+   - `prepare_check_args()` 在意图唯一对应一个技能时补齐 `skill`；
+   - 多技能意图仍要求模型明确指定，不替它猜。
 
 ## 7. 验证清单
 

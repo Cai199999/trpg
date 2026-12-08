@@ -1,4 +1,6 @@
 from app.application.eval_service import EvalRunner, SCENARIOS_BY_KEY, report_markdown
+from app.application.profile_service import ProfileService
+from app.application.room_service import RoomCreateSpec, RoomService
 from app.infrastructure.llm.base import LLMResult
 from app.infrastructure.llm.mock import MockLLMClient
 
@@ -49,6 +51,7 @@ def test_eval_harness_runs_all_mock_scenarios() -> None:
         assert room["llm_errors"] == 0
         # 三个场景都应按 5 个实际节点推进，不因 LLM 提前结算而跳关。
         assert room["turns"] >= 6
+        assert room["extra_turns"] == 0
 
     markdown = report_markdown(report)
     assert "真实 E2E 评测报告" in markdown
@@ -95,3 +98,24 @@ def test_eval_harness_collects_usage() -> None:
     assert instrumented.prompt_tokens == 3
     assert instrumented.completion_tokens == 4
     assert instrumented.calls[0]["tool_calls"] == 0
+
+
+def test_continuation_action_targets_current_node() -> None:
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="coc7e",
+            content_pack_id="core_coc7e",
+            module_id="the_thirteenth_bell",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+
+    action = EvalRunner()._continuation_action(room_id)
+
+    # 固定动作耗尽后应回到“当前节点”继续，而不是反复泛化推进。
+    assert "钟楼外的抓痕" in action
+    assert EvalRunner()._continuation_action(999999) == "我继续推进当前目标"

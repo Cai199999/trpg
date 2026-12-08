@@ -90,6 +90,15 @@ def test_uppercase_characteristic_is_normalized() -> None:
     )
 
 
+def test_single_skill_intent_fills_missing_skill() -> None:
+    # 真实模型有时只给 {"kind":"skill","intent":"climb"}。
+    assert validate_coc_check(_sheet(), {"kind": "skill", "intent": "climb"}) is None
+    # 多技能意图仍要求模型明确指定，不能替它猜。
+    assert "缺少" in str(
+        validate_coc_check(_sheet(), {"kind": "skill", "intent": "investigate_scene"})
+    )
+
+
 def test_id_like_unknown_intent_is_still_rejected() -> None:
     assert "未知检定意图" in str(
         validate_coc_check(
@@ -154,6 +163,22 @@ def _coc_room() -> tuple[int, dict]:
         )
     )
     return room_id, profile
+
+
+def test_engine_fills_skill_from_single_intent() -> None:
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+
+    result = _run_tool(
+        service,
+        room_id,
+        "coc_check",
+        {"kind": "skill", "intent": "climb"},
+    )
+
+    assert result["ok"] is True
+    assert result["result"]["skill"] == "climb"
 
 
 def test_engine_accepts_uppercase_characteristic() -> None:

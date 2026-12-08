@@ -36,6 +36,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--repeats", type=int, default=2, help="重复局数，默认 2")
     parser.add_argument(
+        "--max-extra-turns",
+        type=int,
+        default=6,
+        help="固定动作耗尽后按当前节点续接的上限；真实模型建议保留 4–6",
+    )
+    parser.add_argument(
         "--real",
         action="store_true",
         help="使用 .env 的真实模型配置；默认强制 Mock，保证基线可复现",
@@ -116,7 +122,7 @@ def main() -> int:
     init_db()
     selected_keys = args.scenario or ["coc"]
     selected = [scenario for scenario in SCENARIOS if scenario.key in selected_keys]
-    runner = EvalRunner()
+    runner = EvalRunner(max_extra_turns=max(0, args.max_extra_turns))
     eval_report = runner.run(selected, repeats=max(1, args.repeats))
     repo = GameRepository()
     all_rooms: list[dict] = []
