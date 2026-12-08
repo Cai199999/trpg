@@ -4,6 +4,7 @@
   "sheet": {
     "name": "托马斯·格雷",
     "occupation": "乡村医生",
+    "avatar": "/static/images/avatar-medic.svg",
     "age": 41,
     "luck": 45,
     "characteristics": {

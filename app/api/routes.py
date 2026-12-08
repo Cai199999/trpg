@@ -448,6 +448,7 @@ def create_room(payload: RoomCreateRequest) -> dict:
             difficulty=payload.difficulty,
             dm_mode=payload.dm_mode,
             title=payload.title,
+            adventure=payload.adventure or "",
             character=character,
             tags=payload.tags,
             story_source=payload.story_source,

@@ -175,6 +175,7 @@ const el = {
   presetSection: document.getElementById("preset-section"),
   presetOptions: document.getElementById("preset-options"),
   roomTitleInput: document.getElementById("room-title-input"),
+  roomAdventureInput: document.getElementById("room-adventure-input"),
   roomTimeTarget: document.getElementById("room-time-target"),
   roomVisibility: document.getElementById("room-visibility"),
   roomAllowLate: document.getElementById("room-allow-late"),
@@ -881,7 +882,7 @@ async function loadWaitingCharacters() {
   if (pregen) {
     const option = document.createElement("option");
     option.value = "pregen";
-    option.textContent = `预制卡：${pregen.name}`;
+    option.textContent = `${pregen.name}（预设）`;
     el.waitingCharacterSelect.appendChild(option);
   }
   for (const character of state.roomCharacters) {
@@ -912,7 +913,7 @@ function updateWaitingCharacterPreview() {
     const pregen = state.lobbyData?.lobby?.pregen;
     if (pregen) {
       preview = {
-        name: `预制卡：${pregen.name}`,
+        name: `${pregen.name}（预设）`,
         story: pregen.background || pregen.occupation || "预制角色卡",
         avatar: pregen.avatar || "",
       };
@@ -1063,6 +1064,7 @@ async function openCreateRoom() {
   el.roomStorySource.value = "generated";
   el.presetSection.hidden = true;
   el.roomTitleInput.value = "";
+  el.roomAdventureInput.value = "";
   el.roomTimeTarget.value = "30";
   el.roomVisibility.value = "public";
   el.roomAllowLate.checked = false;
@@ -1213,6 +1215,7 @@ async function createRoomFromModal() {
     difficulty: el.roomDifficulty.value,
     dm_mode: dmMode,
     title: el.roomTitleInput.value.trim() || undefined,
+    adventure: el.roomAdventureInput.value.trim() || undefined,
     character,
     tags,
     time_target_min: Number(el.roomTimeTarget.value),
@@ -4289,7 +4292,7 @@ function updateCharacterPoints() {
   const remaining = total - spent;
   setSectionPoints(
     ["attributes", "characteristics", "abilities"],
-    total > 0 ? `剩余点数 ${remaining}/${total}` : "",
+    total > 0 ? `已用 ${spent}/${total} · 剩余 ${remaining}` : "",
     remaining < 0
   );
   let pointsText =
@@ -4305,7 +4308,7 @@ function updateCharacterPoints() {
     const skillRemaining = skillState.totalBudget - skillState.totalSpent;
     setSectionPoints(
       ["skills"],
-      `剩余点数 ${skillRemaining}/${skillState.totalBudget}`,
+      `已用 ${skillState.totalSpent}/${skillState.totalBudget} · 剩余 ${skillRemaining}`,
       skillRemaining < 0
     );
     pointsText +=

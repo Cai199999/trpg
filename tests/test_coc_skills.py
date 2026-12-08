@@ -650,3 +650,80 @@ def test_character_agent_trace_is_pruned(client: TestClient, monkeypatch) -> Non
         params={"profile_id": profile_id, "limit": 10},
     ).json()["items"]
     assert len(traces) == 1
+
+
+def test_witch_maps_to_standard_occultist_occupation() -> None:
+    from app.domain.coc_skills import resolve_occupation
+
+    occupation = resolve_occupation("女巫")
+    assert occupation["key"] == "occultist"
+    assert occupation["label"] == "神秘学家"
+    assert "occult" in occupation["skills"]
+    assert occupation["formula"] == "edu4"
+
+
+def test_agent_witch_uses_occult_skills_not_investigator_template(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": "我想成为一名女巫，熟悉符咒、仪式和古老传说。",
+                }
+            ],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    ).json()
+    sheet = reply["sheet"]
+    assert sheet["occupation"] == "女巫"
+    bases = skill_budget(sheet["characteristics"], sheet["occupation"])["bases"]
+    raised = [
+        skill_id
+        for skill_id, value in (sheet.get("skills") or {}).items()
+        if int(value) > int(bases.get(skill_id, 0))
+    ]
+    assert "occult" in raised
+    assert any(
+        skill_id in raised
+        for skill_id in ("library_use", "history", "anthropology", "language_other")
+    )
+
+
+def test_agent_suggested_skills_never_overspend_either_budget(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [
+                {"role": "user", "content": "我想成为一名医生，在诊所工作了很多年。"}
+            ],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    ).json()
+    sheet = reply["sheet"]
+    budget = skill_budget(sheet["characteristics"], sheet["occupation"])
+    spending = skill_spending(
+        sheet.get("skills") or {},
+        bases=budget["bases"],
+        occupation_skills=budget["occupation_skills"],
+    )
+    assert spending["occupation_spent"] <= budget["occupation_points"]
+    assert spending["interest_spent"] <= budget["personal_points"]

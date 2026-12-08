@@ -51,3 +51,18 @@ def test_instantiate_preserves_guaranteed_ending() -> None:
     )
     instance = StoryService().instantiate(sheet, seed=7)
     assert any(ending.get("guaranteed") for ending in instance["endings"])
+
+
+def test_generate_puts_player_adventure_before_tags() -> None:
+    sheet = StoryGeneratorService().generate(
+        ruleset_id="coc7e",
+        ruleset_version="1.0",
+        character_schema_version="1.0",
+        tags=["灯塔", "海雾"],
+        difficulty="standard",
+        duration_min=30,
+        seed=7,
+        adventure="我想在雨夜的灯塔里寻找失踪的守塔人",
+    )
+    assert "玩家的冒险设想：我想在雨夜的灯塔里寻找失踪的守塔人" in sheet["premise"]
+    assert "在此前提下" in sheet["premise"]

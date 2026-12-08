@@ -58,6 +58,7 @@ class RoomCreateSpec:
     difficulty: str = "standard"
     dm_mode: bool = False
     title: str | None = None
+    adventure: str = ""
     character: dict[str, Any] | None = None
     tags: list[str] = field(default_factory=list)
     story_source: str = "preset"
@@ -147,6 +148,7 @@ class RoomService:
                     difficulty=spec.difficulty,
                     duration_min=spec.time_target_min or 30,
                     title=spec.title,
+                    adventure=spec.adventure,
                 )
                 module = ModuleData(
                     id=generated["id"],
@@ -835,6 +837,8 @@ class RoomService:
         state["tags"] = list(spec.tags)
         state["story_tags"] = [] if story_source == "preset" else list(spec.tags)
         state["story_source"] = story_source
+        # 玩家冒险设想进入 GM 上下文；标签只作参考，文字优先级更高。
+        state["adventure_prompt"] = str(spec.adventure or "").strip()[:1000]
         state["story_stage"] = "draft" if story_source == "generated" else "final"
         state["gm_mode"] = bool(spec.dm_mode)
         # GM 房间先私有，完成故事确认后再按原设置发布。

@@ -72,3 +72,26 @@ def test_agent_uses_saved_template(client: TestClient) -> None:
     assert sheet["occupation"] == "摄影师"
     assert sheet["background"]["ideology"] == "画面会记住人刻意忘掉的东西。"
     assert sheet["secret_line"].startswith("我隐瞒了一张")
+
+
+def test_agent_does_not_inject_builtin_template_belief(client: TestClient) -> None:
+    from app.application.character_template_service import BUILTIN_TEMPLATE_BELIEFS
+
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    reply = client.post(
+        "/api/v1/me/characters/chat",
+        json={
+            "profile_id": profile_id,
+            "messages": [
+                {"role": "user", "content": "我想成为一名医生，见过太多救不回来的人。"}
+            ],
+            "draft": form["base_sheet"],
+            "room_id": room_id,
+        },
+    ).json()
+    belief = str(reply["sheet"]["background"].get("ideology") or "")
+    assert belief not in BUILTIN_TEMPLATE_BELIEFS

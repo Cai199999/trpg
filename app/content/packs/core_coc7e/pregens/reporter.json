@@ -4,6 +4,7 @@
   "sheet": {
     "name": "艾琳·布莱克",
     "occupation": "地方记者",
+    "avatar": "/static/images/avatar-detective.svg",
     "age": 29,
     "luck": 55,
     "characteristics": {

@@ -3740,6 +3740,9 @@ class GameService:
             difficulty=room.difficulty,
             duration_min=int(room.time_target_min or 30),
             title=run_sheet.get("title"),
+            # 开始游戏会重生成正式故事；必须再次带上玩家冒险设想，
+            # 否则 draft 阶段的文字会在 final 阶段丢失。
+            adventure=str(state.get("adventure_prompt") or ""),
             character=primary_character,
             story_brief=state.get("story_brief") or {},
         )
@@ -3753,6 +3756,7 @@ class GameService:
             "published",
             "target_visibility",
             "story_brief",
+            "adventure_prompt",
         ):
             if key in state:
                 new_state[key] = state[key]

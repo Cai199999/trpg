@@ -53,6 +53,8 @@ class RoomCreateRequest(BaseModel):
     difficulty: str = Field(default="standard", max_length=16)
     dm_mode: bool = False
     title: str | None = Field(default=None, max_length=80)
+    # 玩家“今天想开始什么冒险”的自由描述；生成故事时优先于标签。
+    adventure: str | None = Field(default=None, max_length=1000)
     character: RoomCharacterSpec | None = None
     tags: list[str] = Field(default_factory=list, max_length=20)
     story_source: Literal["preset", "generated"] = "preset"

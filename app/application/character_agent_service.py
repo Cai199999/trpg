@@ -18,7 +18,10 @@ from typing import Any
 import httpx
 
 from app.application.character_service import CharacterService
-from app.application.character_template_service import CharacterTemplateService
+from app.application.character_template_service import (
+    BUILTIN_TEMPLATE_BELIEFS,
+    CharacterTemplateService,
+)
 from app.domain.coc_skills import (
     COC_SKILL_IDS,
     COC_SKILL_LABELS,
@@ -872,6 +875,12 @@ class CharacterAgentService:
     def _infer_occupation_keywords(text: str) -> str:
         """按用户原话推断职业；新职业优先于泛“学者”。"""
         content = str(text or "")
+        # 女巫/巫师是标准职业“神秘学家”的常见写法，保留玩家用词。
+        for word in ("女巫", "巫师"):
+            if word in content:
+                return word
+        if "巫术" in content:
+            return "巫师"
         if any(word in content for word in ("神秘学", "禁忌", "仪式", "符文")):
             return "神秘学学者"
         if "考古" in content:
@@ -888,7 +897,9 @@ class CharacterAgentService:
             return "地下打手"
         if "记者" in content:
             return "记者"
-        if "医生" in content or "护士" in content:
+        if "护士" in content:
+            return "护士"
+        if "医生" in content:
             return "医生"
         if "侦探" in content:
             return "侦探"
@@ -961,16 +972,19 @@ class CharacterAgentService:
                     latest_text[:160] or "一个带着秘密来到此地的人。"
                 )
             current_belief = str(background.get("ideology") or "").strip()
-            default_belief = current_belief in {
-                "",
-                "真相必须被记录下来。",
-            } and occupation not in {"记者", "侦探", "调查员"}
-            if not current_belief or default_belief:
-                background["ideology"] = (
-                    str(template.get("belief") or "")
-                    if template
-                    else "我想知道自己为什么会在这里。"
-                )
+            # 内置模板的信念是历史默认文案，不再注入；只有用户自建模板才沿用。
+            custom_belief = ""
+            if template and str(template.get("source") or "") != "builtin":
+                custom_belief = str(template.get("belief") or "").strip()
+            if custom_belief and (
+                not current_belief or current_belief in BUILTIN_TEMPLATE_BELIEFS
+            ):
+                background["ideology"] = custom_belief
+            elif current_belief in BUILTIN_TEMPLATE_BELIEFS:
+                # 清掉旧模板句，让模型或玩家用一句自己的描述填写。
+                background["ideology"] = ""
+            # 信念允许为空：这是自由描述，不再用模板句占位。
+            background.setdefault("ideology", "")
             sheet["background"] = background
             sheet = self._apply_custom_skill_request(sheet, latest_text or text)
         elif slot == "dnd":
@@ -1062,6 +1076,9 @@ class CharacterAgentService:
                 "符文",
                 "咒文",
                 "古神",
+                "女巫",
+                "巫师",
+                "巫术",
                 "occult",
             )
         ):
@@ -1279,16 +1296,24 @@ class CharacterAgentService:
         focus = self._skill_focus(text)
         ordered = self._skill_priority(focus)
         # 自建技能保持默认 1；它占用一个签名技能名额，但不再分配标准点。
+        signature_limit = max(0, 3 - min(1, len(custom_ids)))
+        # 优先把签名技能落在职业技能上：否则职业点会被闲置，
+        # 回复里出现“职业点 70/260”这种明显没按预算分配的结果。
         signature = [
             skill_id
             for skill_id in ordered
-            if skill_id not in LOCKED_SKILLS and skill_id not in custom_ids
-        ][: max(0, 3 - min(1, len(custom_ids)))]
+            if skill_id in occupation_skills and skill_id not in custom_ids
+        ][:signature_limit]
+        if len(signature) < signature_limit:
+            signature += [
+                skill_id
+                for skill_id in ordered
+                if skill_id not in LOCKED_SKILLS
+                and skill_id not in custom_ids
+                and skill_id not in signature
+            ][: signature_limit - len(signature)]
         occupation_ordered = [
             skill_id for skill_id in signature if skill_id in occupation_skills
-        ]
-        occupation_ordered += [
-            skill_id for skill_id in signature if skill_id not in occupation_ordered
         ]
 
         occupation_budget = int(budget["occupation_points"])
@@ -1312,14 +1337,45 @@ class CharacterAgentService:
             int(personal_budget * 0.9),
             cap=80,
         )
-        # 兜底：确保总花费不超过职业点 + 兴趣点。
-        spending = skill_spending(
-            skills,
-            bases=bases,
-            occupation_skills=budget["occupation_skills"],
-        )
+
+        def current_spending() -> dict[str, Any]:
+            return skill_spending(
+                skills,
+                bases=bases,
+                occupation_skills=budget["occupation_skills"],
+            )
+
+        def trim(kind: str, limit: int) -> None:
+            """按预算类别回收超出的点数，避免职业点/兴趣点互相挤占。"""
+            spent_key = f"{kind}_spent"
+            while True:
+                spending = current_spending()
+                if spending[spent_key] <= limit:
+                    return
+                candidates = [
+                    skill_id
+                    for skill_id, value in skills.items()
+                    if int(value) > int(bases.get(skill_id, 0))
+                    and (
+                        (kind == "occupation")
+                        == (skill_id in budget["occupation_skills"])
+                    )
+                ]
+                if not candidates:
+                    return
+                skill_id = max(
+                    candidates,
+                    key=lambda item: skills[item] - int(bases.get(item, 0)),
+                )
+                skills[skill_id] -= 1
+
+        # CoC 中职业点只能用于职业技能、兴趣点可用于任意技能；
+        # 分别回收超支，保证回复里的“已用/剩余”不会出现负数。
+        trim("occupation", int(budget["occupation_points"]))
+        trim("interest", int(budget["personal_points"]))
+        # 再兜底一次总花费（两类点数之和）。
         total_budget = int(budget["occupation_points"]) + int(budget["personal_points"])
-        overflow = spending["total_spent"] - total_budget
+        overflow = current_spending()["total_spent"] - total_budget
         while overflow > 0:
             candidates = [
                 skill_id
@@ -1771,6 +1827,12 @@ class CharacterAgentService:
             sheet, fitted = self._fit_room_points(sheet, requirements)
             if fitted:
                 warnings.insert(0, "属性点原方案超支，已自动压到预算内。")
+            points = self.character_service.attribute_points(sheet, requirements)
+            # 让 AI 回复也带上点数账本，玩家不用只盯着左侧表单猜。
+            reply += (
+                f"\n属性点：已用 {points['spent']}/{points['total']}，"
+                f"剩余 {points['remaining']}（在最低值之上，不要求全部用完）。"
+            )
         if slot == "coc":
             sheet = self._suggest_skills(
                 sheet, requirements, self._latest_user_text(messages)
@@ -1778,7 +1840,6 @@ class CharacterAgentService:
             if sheet.get("skills"):
                 reply += "\n" + self._skill_points_text(sheet, requirements)
         if requirements:
-            points = self.character_service.attribute_points(sheet, requirements)
             warnings.extend(self._room_warnings(sheet, requirements, points))
         result = self._result(
             reply,

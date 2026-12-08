@@ -88,6 +88,9 @@ BUILTIN_TEMPLATES: tuple[dict[str, Any], ...] = (
         "description": "默认调查职业，适配未明确指定职业的角色。",
     },
 )
+# 内置模板的信念只是历史默认文案，不再自动写进新角色卡，
+# 以免所有角色都得到“XX 应当被 XX”这类模板句。
+BUILTIN_TEMPLATE_BELIEFS = frozenset(item["belief"] for item in BUILTIN_TEMPLATES)
 
 
 class CharacterTemplateService:

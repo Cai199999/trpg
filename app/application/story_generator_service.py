@@ -30,7 +30,20 @@ _TITLE_PLACES = {
     "castle": ["山间古堡", "旧宅邸", "家族墓室"],
     "dungeon": ["地下遗迹", "废弃矿坑", "石砌回廊"],
     "fantasy": ["灰石村", "边境驿站", "古老森林"],
-    "default": ["雾中的小镇", "旧车站", "边缘地带"],
+    "default": [
+        "雾中的小镇",
+        "旧车站",
+        "边缘地带",
+        "盐碱滩",
+        "空港旅馆",
+        "废弃剧院",
+        "山腰疗养院",
+        "北岸防波堤",
+        "旧矿区",
+        "无名渡口",
+        "断电的街区",
+        "深处的研究站",
+    ],
 }
 
 _TITLE_THINGS = {
@@ -44,7 +57,20 @@ _TITLE_THINGS = {
     "horror": ["尖叫", "低语", "阴影"],
     "sanity": ["幻听", "噩梦", "镜中人"],
     "resource": ["账本", "库存", "欠条"],
-    "default": ["记录", "回声", "秘密"],
+    "default": [
+        "记录",
+        "回声",
+        "秘密",
+        "名单",
+        "灯塔",
+        "最后一班船",
+        "未接来电",
+        "旧照片",
+        "失踪者",
+        "地下室",
+        "潮汐表",
+        "无名信",
+    ],
 }
 
 _TITLE_ADJECTIVES = {
@@ -55,7 +81,16 @@ _TITLE_ADJECTIVES = {
     "slow": ["漫长的", "缓慢的"],
     "character_driven": ["未寄出的", "私人的"],
     "sandbox": ["无名的", "多岔路的"],
-    "default": ["未完成的", "沉默的"],
+    "default": [
+        "未完成的",
+        "沉默的",
+        "雨夜的",
+        "无人认领的",
+        "没有回音的",
+        "被遗忘的",
+        "凌晨的",
+        "潮湿的",
+    ],
 }
 
 _TITLE_TEMPLATES = (
@@ -64,6 +99,13 @@ _TITLE_TEMPLATES = (
     "{adj}{place}",
     "在{place}醒来",
     "最后一封{thing}",
+    "{thing}之后",
+    "没有人记得的{thing}",
+    "{place}，{thing}之前",
+    "写给{thing}的{adj}信",
+    "{adj}的{thing}",
+    "{place}没有{thing}",
+    "当{thing}再次响起",
 )
 
 
@@ -78,6 +120,7 @@ class StoryGeneratorService:
         difficulty: str,
         duration_min: int,
         title: str | None = None,
+        adventure: str = "",
         character: dict[str, Any] | None = None,
         story_brief: dict[str, Any] | None = None,
         seed: int | None = None,
@@ -122,6 +165,12 @@ class StoryGeneratorService:
             f"核心玩法围绕{mechanic_label}展开（{mechanic_prompt}），"
             f"整体基调{style_label}。"
         )
+        adventure_text = str(adventure or "").strip()
+        if adventure_text:
+            # 玩家文字优先于标签：先写入冒险设想，再补充标签方向。
+            premise = (
+                f"玩家的冒险设想：{adventure_text[:300]}。" f"在此前提下，{premise}"
+            )
         if character_name:
             premise += f" 本局故事与角色「{character_name}」的过去有关。"
         if character_background:
@@ -252,6 +301,7 @@ class StoryGeneratorService:
         difficulty: str,
         duration_min: int,
         title: str | None = None,
+        adventure: str = "",
         seed: int | None = None,
     ) -> dict[str, Any]:
         """生成故事 draft：只给方向、梗概与候选节拍，不含完整判定图。
@@ -268,6 +318,7 @@ class StoryGeneratorService:
             difficulty=difficulty,
             duration_min=duration_min,
             title=title,
+            adventure=adventure,
             character=None,
             seed=seed,
         )
@@ -296,6 +347,7 @@ class StoryGeneratorService:
                     ruleset_id=ruleset_id,
                     tags=draft["tags"],
                     duration_min=duration_min,
+                    adventure=adventure,
                     base=draft,
                 )
                 draft.update(
@@ -349,12 +401,14 @@ class StoryGeneratorService:
         ruleset_id: str,
         tags: list[str],
         duration_min: int,
+        adventure: str = "",
         base: dict[str, Any],
     ) -> dict[str, Any]:
         system = (
             "你是跑团故事策划。只输出 JSON："
             '{"title":"标题","premise":"一句话梗概","opening":"开场白",'
             '"beats":["候选节拍1","候选节拍2","候选节拍3"]}。'
+            "玩家冒险设想优先于标签：先满足玩家的具体想法，再用标签补足氛围。"
             "不要输出完整规则节点、骰子或结局。"
         )
         payload = {
@@ -368,6 +422,7 @@ class StoryGeneratorService:
                     "content": json.dumps(
                         {
                             "ruleset_id": ruleset_id,
+                            "player_adventure": str(adventure or "")[:500],
                             "tags": tags,
                             "duration_min": duration_min,
                             "fallback_title": base.get("title", ""),
