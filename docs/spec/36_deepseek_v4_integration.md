@@ -19,13 +19,30 @@
 `content`（可见正文），思维链 token 计入 `completion_tokens`。
 平台只读取 `content`，思维链不落库、不透传给玩家。
 
-## 2. 本地配置
+## 2. 运行策略
 
-`.env` 推荐分层：
+**默认运行时保持 `deepseek-chat`，不把全链路切到 v4。**
+
+- 稳定、非推理、延迟低；
+- 角色、故事、道具、审核默认继承主模型；
+- v4 只作为显式实验档：离线评测、单模式灰度或关键单局。
+
+### 2.1 默认档
 
 ```dotenv
 LLM_PROVIDER=openai_compatible
 DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
+DEEPSEEK_MODEL=deepseek-chat
+CHARACTER_AGENT_MODEL=
+STORY_DRAFT_MODEL=deepseek-chat
+ITEM_AGENT_MODEL=
+SEMANTIC_REVIEW_MODEL=
+LLM_REASONING_EFFORT=
+```
+
+### 2.2 v4 实验档
+
+```dotenv
 DEEPSEEK_MODEL=deepseek-v4-pro
 # 交互式角色建卡用 flash：v4-pro 单次推理可达 20–60s
 CHARACTER_AGENT_MODEL=deepseek-flash
@@ -42,13 +59,17 @@ SEMANTIC_REVIEW_MODEL=deepseek-flash
 - `high`：主线叙事/复杂裁决质量优先；
 - `max`：离线评测或关键单局使用。
 
-旧模型（`deepseek-chat` 之前的非推理模型）请把该值留空，避免发送
-不支持的参数。
+默认档必须留空，避免给非推理模型发送不支持的参数。
 
 ## 3. 预算与超时
 
-推理 token 与正文共享 `max_tokens`，按旧的 1024 预算很容易只输出思维链、
-正文为空。推荐值：
+仅 v4 实验档需要调高预算：
+
+- 推理 token 与正文共享 `max_tokens`；
+- 旧的 1024 预算在 v4 下很容易只输出思维链、正文为空；
+- 默认档保持 1024/512，避免放松输出上限。
+
+v4 实验档推荐值：
 
 ```dotenv
 LLM_PLAN_MAX_TOKENS=2048
