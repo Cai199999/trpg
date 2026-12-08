@@ -139,6 +139,8 @@ def test_rag_used_items_requires_distinctive_overlap() -> None:
     items = [
         {"seq": 1, "text": "钟楼门上有抓痕", "source": "keyword"},
         {"seq": 2, "text": "远处传来雨声", "source": "bm25"},
+        # 只有“的门”这种公共 bigram，没有短语级复用，不算使用。
+        {"seq": 3, "text": "钟楼的门开着", "source": "bm25"},
     ]
 
     used = _rag_used_items(items, "你注意到钟楼门上的抓痕。", "我看看门")

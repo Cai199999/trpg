@@ -21,36 +21,31 @@
 
 ## 2. 运行策略
 
-**默认运行时保持 `deepseek-chat`，不把全链路切到 v4。**
+**默认运行时统一 `deepseek-flash`（V4.1-Flash），不使用 `deepseek-v4-pro`。**
 
-- 稳定、非推理、延迟低；
-- 角色、故事、道具、审核默认继承主模型；
-- v4 只作为显式实验档：离线评测、单模式灰度或关键单局。
+- 所有 Agent 显式配置 flash；
+- flash 是推理模型：`reasoning_effort=low`，预算覆盖思维链 + 正文；
+- v4-pro 只作为可选实验档：离线评测、关键单局，不默认上线。
 
 ### 2.1 默认档
 
 ```dotenv
 LLM_PROVIDER=openai_compatible
 DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
-DEEPSEEK_MODEL=deepseek-chat
-CHARACTER_AGENT_MODEL=
-STORY_DRAFT_MODEL=deepseek-chat
-ITEM_AGENT_MODEL=
-SEMANTIC_REVIEW_MODEL=
-LLM_REASONING_EFFORT=
-```
-
-### 2.2 v4 实验档
-
-```dotenv
-DEEPSEEK_MODEL=deepseek-v4-pro
-# 交互式角色建卡用 flash：v4-pro 单次推理可达 20–60s
+DEEPSEEK_MODEL=deepseek-flash
 CHARACTER_AGENT_MODEL=deepseek-flash
-LLM_REASONING_EFFORT=low
-
 STORY_DRAFT_MODEL=deepseek-flash
 ITEM_AGENT_MODEL=deepseek-flash
 SEMANTIC_REVIEW_MODEL=deepseek-flash
+LLM_REASONING_EFFORT=low
+```
+
+### 2.2 v4-pro 实验档（可选）
+
+```dotenv
+DEEPSEEK_MODEL=deepseek-v4-pro
+CHARACTER_AGENT_MODEL=deepseek-flash
+LLM_NARRATE_REASONING_EFFORT=high
 ```
 
 `LLM_REASONING_EFFORT` 支持 `low / high / max`：
@@ -59,17 +54,17 @@ SEMANTIC_REVIEW_MODEL=deepseek-flash
 - `high`：主线叙事/复杂裁决质量优先；
 - `max`：离线评测或关键单局使用。
 
-默认档必须留空，避免给非推理模型发送不支持的参数。
+flash 与 v4-pro 都支持该参数；非推理模型才需要留空。
 
 ## 3. 预算与超时
 
-仅 v4 实验档需要调高预算：
+默认档（flash）就是推理模型，预算必须覆盖思维链：
 
 - 推理 token 与正文共享 `max_tokens`；
-- 旧的 1024 预算在 v4 下很容易只输出思维链、正文为空；
-- 默认档保持 1024/512，避免放松输出上限。
+- 旧的 1024/512 预算在 flash 下可能只输出思维链、正文为空；
+- 因此默认档直接使用下列预算，v4-pro 实验时沿用。
 
-v4 实验档推荐值：
+推荐值：
 
 ```dotenv
 LLM_PLAN_MAX_TOKENS=2048

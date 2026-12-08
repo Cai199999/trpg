@@ -47,9 +47,11 @@ def _rag_items(retrieval: dict[str, Any] | None) -> list[dict[str, Any]]:
     return items
 
 
-def _bigrams(text: str) -> set[str]:
+def _ngrams(text: str, size: int) -> set[str]:
     chars = [char for char in str(text or "").lower() if char.isalnum()]
-    return {"".join(chars[index : index + 2]) for index in range(len(chars) - 1)}
+    return {
+        "".join(chars[index : index + size]) for index in range(len(chars) - size + 1)
+    }
 
 
 def _rag_used_items(
@@ -57,17 +59,22 @@ def _rag_used_items(
 ) -> list[dict[str, Any]]:
     """粗略判断哪些检索项真正进入了叙事。
 
-    去掉行动里已有的 bigram，避免“你/我/门”这类公共词把命中虚高；
-    与叙事共享至少两个新 bigram 才算被使用。
+    去掉行动里已有的 n-gram，避免“你/我/门”这类公共词把命中虚高；
+    需要同时满足：至少两个新 bigram + 一个共享 trigram，
+    即出现短语级复用，而不是零散常用字。
     """
-    narrative_grams = _bigrams(narrative)
-    if not narrative_grams:
+    narrative_bi = _ngrams(narrative, 2)
+    if not narrative_bi:
         return []
-    action_grams = _bigrams(action)
+    narrative_tri = _ngrams(narrative, 3)
+    action_bi = _ngrams(action, 2)
+    action_tri = _ngrams(action, 3)
     used: list[dict[str, Any]] = []
     for item in items:
-        grams = _bigrams(item.get("text") or "") - action_grams
-        if len(grams & narrative_grams) >= 2:
+        text = item.get("text") or ""
+        bi = _ngrams(text, 2) - action_bi
+        tri = _ngrams(text, 3) - action_tri
+        if len(bi & narrative_bi) >= 2 and (tri & narrative_tri):
             used.append(item)
     return used
 

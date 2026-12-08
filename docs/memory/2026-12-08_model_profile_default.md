@@ -1,48 +1,36 @@
-# 运行模型默认档：回到 deepseek-chat（2026-12-08）
+# 运行时模型档：全部 deepseek-flash（2026-12-08）
 
-## 决定
+## 当前决定
 
-默认运行时**不**全链路接 v4：
+平台运行时**全部使用 `deepseek-flash`（V4.1-Flash）**，不使用 `deepseek-v4-pro`：
 
-- `DEEPSEEK_MODEL=deepseek-chat`
-- `CHARACTER_AGENT_MODEL=`（回退主模型）
-- `STORY_DRAFT_MODEL=deepseek-chat`
-- `ITEM_AGENT_MODEL=` / `SEMANTIC_REVIEW_MODEL=`（回退主模型）
-- `LLM_REASONING_EFFORT=`（不发送 effort）
-- 预算回到 1024/512 档，超时 30s / Portal 60s
+- `DEEPSEEK_MODEL=deepseek-flash`
+- `CHARACTER_AGENT_MODEL=deepseek-flash`
+- `STORY_DRAFT_MODEL=deepseek-flash`
+- `ITEM_AGENT_MODEL=deepseek-flash`
+- `SEMANTIC_REVIEW_MODEL=deepseek-flash`
+- `LLM_REASONING_EFFORT=low`
+- 推理预算：plan 2048 / narrate 4096 / character 4096 / 草稿·道具·暗线 2048
+- 超时：LLM 90s / 语义审核 60s / Portal 120s
 
-v4 仅作为显式实验档，需要时整组启用：
-
-```dotenv
-DEEPSEEK_MODEL=deepseek-v4-pro
-CHARACTER_AGENT_MODEL=deepseek-flash
-LLM_REASONING_EFFORT=low
-LLM_PLAN_MAX_TOKENS=2048
-LLM_NARRATE_MAX_TOKENS=4096
-LLM_START_MAX_TOKENS=4096
-LLM_CHARACTER_MAX_TOKENS=4096
-LLM_STORY_DRAFT_MAX_TOKENS=2048
-LLM_SECRET_MAX_TOKENS=2048
-ITEM_AGENT_MAX_TOKENS=2048
-LLM_TIMEOUT_SECONDS=90
-```
+实测 flash（low、512 tokens）返回正常 JSON，约 1.5s，含约 64 个思维链 token。
 
 ## 为什么
 
-- v4-pro 实测单次 12–25s，角色建卡 20–60s；
-- 连续请求偶发限流/降级；
-- 思维链 token 让成本与延迟都高于预期；
-- 当前玩法验证阶段，交互延迟比“更强模型”更影响体验。
+- v4-pro 单次 12–60s，交互等待过长，且连续请求偶发降级；
+- flash 明显更快，质量在角色/叙事采样中满足要求；
+- 统一 flash 比“主模型 pro + 辅助 flash”更容易预测延迟与成本；
+- v4-pro 仅保留为可选实验档，用于离线评测或关键单局。
 
-## 仍然保留的能力
+## 仍保留的能力
 
-- 所有 OpenAI 兼容请求支持 `reasoning_effort`（空值不发送）；
-- 角色 Agent 可用 `CHARACTER_AGENT_MODEL` 单独选模型；
-- 飞轮可随时用 `--real --model deepseek-v4-pro --effort low` 做实验；
-- v4 基线仍保存在 `data/golden/flywheel/coc_v4_pro_baseline.json`。
+- `CHARACTER_AGENT_MODEL` 可为角色 Agent 单独选模型；
+- `LLM_REASONING_EFFORT` 与分阶段覆盖仍然有效；
+- 飞轮可随时用 `--real --model deepseek-v4-pro` 做实验；
+- v4-pro 基线仍保存在 `data/golden/flywheel/coc_v4_pro_baseline.json`。
 
-## 口径
+## 历史
 
-- `deepseek-chat` 在当前 provider 下实测为非推理、约 2s 的稳定档；
-- provider 的 `/models` 只列出 v4 id，但旧 id 仍可调用；
-- 未来若 v4 价格/延迟改善，按实验档整组切换，不要只改主模型。
+- 2026-12-08 早些时候曾默认 `deepseek-chat`；
+- 按用户要求，现统一为 `deepseek-flash`；
+- `deepseek-chat` 在当前 provider 下仍可调用，但不再是平台默认。

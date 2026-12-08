@@ -162,6 +162,30 @@ def test_explicit_top_k_overrides_dynamic() -> None:
     assert result["count"] <= 2
 
 
+def test_long_query_filters_single_common_bigram() -> None:
+    service, session_id = _played_session()
+    repo = GameRepository()
+    with db_session() as db:
+        room = repo.get_room(db, session_id)
+        assert room is not None
+        repo.append_event(
+            db,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {"text": "最后，雨停了。"},
+        )
+        result = RetrievalService(repo).retrieve(
+            db, room, "我割断最后一根钟绳", scope="gm"
+        )
+
+    # 只共享“最后”一个公共 bigram 的旧事件不应被注入。
+    assert all("雨停了" not in item["text"] for item in result["items"])
+
+
 def test_retrieval_tags_recent_source_for_reference_query() -> None:
     service, session_id = _played_session()
 

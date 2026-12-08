@@ -296,17 +296,26 @@ class RetrievalService:
         bm25 = self._bm25_scores(events, terms)
         scored: list[tuple[float, Event]] = []
         sources: dict[int, str] = {}
+        weak_filtered = False
         for event in events:
             text = _event_text(event)
             if not text:
                 continue
             lowered = text.lower()
-            keyword_score = 0.0
-            for term in terms:
-                if term in lowered:
-                    # 词越长信息量越大：bigram 记 2 分，英文词按长度加分。
-                    keyword_score += len(term)
-            if len(phrase) >= 2 and phrase.lower() in lowered:
+            matched = [term for term in terms if term in lowered]
+            phrase_hit = len(phrase) >= 2 and phrase.lower() in lowered
+            # 长查询至少命中两个词项，避免“最后/不是”这类公共 bigram
+            # 把无关旧事件带进上下文；单/双词短查询允许一个精确命中。
+            enough = (
+                (len(terms) <= 2 and bool(matched)) or len(matched) >= 2 or phrase_hit
+            )
+            if not enough:
+                if matched:
+                    weak_filtered = True
+                continue
+            # 词越长信息量越大：bigram 记 2 分，英文词按长度加分。
+            keyword_score = float(sum(len(term) for term in matched))
+            if phrase_hit:
                 keyword_score += 5.0
             # 关键词保底 + BM25 词频/文档频率加权，兼顾精确命中与长文档。
             score = keyword_score + bm25.get(event.seq, 0.0)
@@ -320,7 +329,7 @@ class RetrievalService:
 
         # bigram 零命中时退到单字兜底；只救“共享至少两个信息字”的事件。
         fallback = False
-        if not selected:
+        if not selected and not weak_filtered:
             single_terms = _single_char_terms(query)
             if single_terms:
                 single_bm25 = self._bm25_scores(events, single_terms)
