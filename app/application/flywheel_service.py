@@ -344,6 +344,7 @@ def compare_to_baseline(
     max_anchor_drop: float = 0.05,
     max_contradiction_increase: int = 1,
     max_tool_failure_increase: int = 0,
+    require_replay: bool = True,
 ) -> dict[str, Any]:
     reasons: list[str] = []
     for key in (
@@ -361,7 +362,8 @@ def compare_to_baseline(
         reasons.append("check 缺少 state")
     if int(current.get("unlinked_effects") or 0) > 0:
         reasons.append("存在没有 state.changed 的效果应用")
-    if not current.get("replay_consistent", True):
+    if require_replay and not current.get("replay_consistent", True):
+        # 真实模型非确定性：多局基线不把它当回归，仍可在报表里查看。
         reasons.append("重复局回放签名不一致")
     if (
         float(current.get("completion_rate") or 0)
@@ -427,7 +429,13 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| 重规划回合 | {summary['replan_turns']} |",
         f"| 工具失败 | {summary['tool_failures']} |",
         f"| 无事件效果 | {summary['unlinked_effects']} |",
-        f"| 回放一致 | {summary['replay_consistent']} |",
+        f"| 回放一致 | {summary['replay_consistent']}"
+        + (
+            "（真实模型仅作参考）"
+            if report.get("provider") not in (None, "mock")
+            else ""
+        )
+        + " |",
         f"| 泄露总数 | {report['leaks']} |",
         f"| LLM 调用 | {summary.get('llm_calls', 0)} |",
         f"| Total tokens | {summary.get('total_tokens', 0)} |",
@@ -435,6 +443,35 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"（平均 {summary.get('llm_latency_ms_avg', 0)} ms/次） |",
         f"| 行动延迟均值 | {summary.get('avg_action_latency_ms', 0)} ms |",
     ]
+    character = report.get("character_agent")
+    if character:
+        stats = character["summary"]
+        lines.extend(
+            [
+                "",
+                "## 角色 Agent 稳定性",
+                "",
+                "| 指标 | 值 |",
+                "| --- | --- |",
+                f"| 样本数 | {stats.get('total', 0)} |",
+                f"| model 占比 | {float(stats.get('model_rate') or 0):.0%} |",
+                f"| 2–3 签名技能 | {float(stats.get('signature_2_3_rate') or 0):.0%} |",
+                f"| 姓名有效 | {float(stats.get('name_valid_rate') or 0):.0%} |",
+                f"| 职业匹配 | {float(stats.get('occupation_match_rate') or 0):.0%} |",
+                f"| 平均延迟 | {stats.get('avg_latency_ms', 0)} ms |",
+                f"| Total tokens | {stats.get('total_tokens', 0)} |",
+                f"| 失败数 | {stats.get('failures', 0)} |",
+            ]
+        )
+        character_comparison = character.get("comparison")
+        if character_comparison:
+            lines.extend(
+                [
+                    "",
+                    f"- 角色 Agent regression：`{character_comparison['regression']}`",
+                    *[f"- {reason}" for reason in character_comparison["reasons"]],
+                ]
+            )
     comparison = report.get("comparison")
     if comparison:
         lines.extend(

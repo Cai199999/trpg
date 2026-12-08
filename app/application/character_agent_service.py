@@ -871,20 +871,28 @@ class CharacterAgentService:
         occupation = str(sheet.get("occupation") or "").strip()
         template = self.templates.match(text) if slot == "coc" else None
         inferred = str(template.get("label") or "") if template else ""
-        if not inferred and "考古" in text:
-            inferred = "考古学家"
-        elif "打手" in text:
-            inferred = "地下打手"
-        elif "记者" in text:
-            inferred = "记者"
-        elif "医生" in text or "护士" in text:
-            inferred = "医生"
-        elif "侦探" in text:
-            inferred = "侦探"
-        elif any(word in text for word in ("教授", "学者", "研究员", "历史学家")):
-            inferred = "学者"
-        elif "作家" in text or "小说家" in text:
-            inferred = "作家"
+        if not inferred:
+            # 模板未命中时按用户原话兜底；模型偶发回落到“调查员”也能纠正。
+            if "考古" in text:
+                inferred = "考古学家"
+            elif "摄影" in text:
+                inferred = "摄影师"
+            elif "潜水" in text:
+                inferred = "潜水员"
+            elif "水手" in text:
+                inferred = "水手"
+            elif "打手" in text:
+                inferred = "地下打手"
+            elif "记者" in text:
+                inferred = "记者"
+            elif "医生" in text or "护士" in text:
+                inferred = "医生"
+            elif "侦探" in text:
+                inferred = "侦探"
+            elif any(word in text for word in ("教授", "学者", "研究员", "历史学家")):
+                inferred = "学者"
+            elif "作家" in text or "小说家" in text:
+                inferred = "作家"
         # 默认记者/调查员不是用户选择；有明确描述时允许覆盖。
         if not occupation or (occupation in {"调查员", "地方记者"} and inferred):
             occupation = inferred or {
@@ -1541,6 +1549,8 @@ class CharacterAgentService:
             "按规则引导玩家补全角色，不编造规则外字段；信息足够时 ready=true。"
             "默认直接给出 name、age/occupation、background、secret_line 与属性/技能建议，"
             "只问 1–2 个真正缺失的关键信息，不要逐项询问八项属性。"
+            "用户明确给出职业时，occupation 必须直接使用该职业，"
+            "不要改写成“调查员”等默认职业。"
             "用户没有给姓名时，直接使用常见现代外国全名，不要先问姓名；"
             "性别不确定时留空，不要追问。"
             "secret_line（暗线）只用于你和该玩家及 GM 之间，不要公开。"
@@ -1564,7 +1574,7 @@ class CharacterAgentService:
         system = self._build_system_prompt(slot, default_sheet, form_data, requirements)
         slim_messages = self._slim_messages(messages)
         payload = {
-            "model": settings.deepseek_model,
+            "model": settings.character_agent_model or settings.deepseek_model,
             "temperature": 0.5,
             "max_tokens": settings.llm_character_max_tokens,
             "messages": [{"role": "system", "content": system}, *slim_messages],
@@ -1722,7 +1732,7 @@ class CharacterAgentService:
         }
         result["_trace"] = {
             "source": "model",
-            "model": settings.deepseek_model,
+            "model": settings.character_agent_model or settings.deepseek_model,
             "raw_output": parsed,
             "fallback_fields": [],
         }

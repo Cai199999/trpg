@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # draft 只输出标题/梗概/开场/节拍，512 足够；原来 2048 会放大延迟与成本。
     llm_story_draft_max_tokens: int = 512
     llm_character_max_tokens: int = 1024
+    # 角色 Agent 可独立选模型；空字符串回退主模型。
+    # v4-pro 推理较慢，交互式建卡可切到 flash。
+    character_agent_model: str = ""
     # 角色 Agent 多轮历史与暗线私聊历史上限，避免长会话 prompt 线性膨胀。
     llm_character_history_messages: int = 6
     llm_character_history_chars: int = 300
@@ -73,6 +76,9 @@ class Settings(BaseSettings):
     # v4 推理模型的努力级别（low/high/max）；空字符串表示用服务端默认。
     # 仅对支持 reasoning_effort 的模型生效，旧模型请保持为空。
     llm_reasoning_effort: str = ""
+    # GM 分阶段覆盖：规划求快、叙事求质；空值继承全局。
+    llm_plan_reasoning_effort: str = ""
+    llm_narrate_reasoning_effort: str = ""
     llm_timeout_seconds: float = 30.0
     # 传输层重试：仅对超时/连接失败/429/5xx 生效；402/401 不重试。
     llm_max_retries: int = 2

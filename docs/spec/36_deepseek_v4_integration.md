@@ -27,6 +27,8 @@
 LLM_PROVIDER=openai_compatible
 DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
 DEEPSEEK_MODEL=deepseek-v4-pro
+# 交互式角色建卡用 flash：v4-pro 单次推理可达 20–60s
+CHARACTER_AGENT_MODEL=deepseek-flash
 LLM_REASONING_EFFORT=low
 
 STORY_DRAFT_MODEL=deepseek-flash
@@ -131,7 +133,7 @@ completion_tokens / total_tokens / llm_latency / action_latency`，
 结论：402 是账号/上游状态，不是协议错误；平台的降级链路正常，
 但真实模型评测必须检查 `llm_fallbacks=0` 才可作为质量基线。
 
-## 6. 真实模型暴露的两个规则缺口（已修）
+## 6. 真实模型暴露的三个规则缺口（已修）
 
 1. **自由文本 intent**
    - v4 会把玩家行动原句填进 `coc_check.intent`；
@@ -143,6 +145,11 @@ completion_tokens / total_tokens / llm_latency / action_latency`，
    - v4 常写 `DEX`/`STR`，引擎键是小写；
    - 旧逻辑判“未知属性”，且即使放过也会按默认 50 计算；
    - 现在校验与掷骰前统一 `normalize_check_args()` 归一。
+3. **职业回落到调查员**
+   - 模型偶发把“摄影师”等无模板职业写成“调查员”；
+   - 服务端 `_fill_basic_fields` 增加摄影/潜水/水手等关键词兜底，
+     用户原话优先于模型的默认职业；
+   - 复测 6 条角色用例：职业匹配 100%，平均 6.9s（flash）。
 
 ## 7. 验证清单
 

@@ -41,7 +41,9 @@ def test_registry_payload_exposes_model_and_budget() -> None:
     payload = registry_payload()
     by_id = {item["id"]: item for item in payload["items"]}
     assert payload["count"] == len(AGENT_REGISTRY)
-    assert by_id["character"]["model"] == settings.deepseek_model
+    assert by_id["character"]["model"] == (
+        settings.character_agent_model or settings.deepseek_model
+    )
     assert by_id["character"]["max_tokens"]["llm_character_max_tokens"] == (
         settings.llm_character_max_tokens
     )

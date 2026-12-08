@@ -407,13 +407,14 @@ class OpenAICompatibleClient:
         *,
         max_tokens: int,
         temperature: float,
+        phase: str = "",
     ) -> tuple[str, dict | None]:
         payload = {
             "model": self.model,
             "temperature": temperature,
             "max_tokens": max_tokens,
             "messages": messages,
-            **reasoning_effort_param(),
+            **reasoning_effort_param(phase),
         }
         headers = {
             "Authorization": f"Bearer {self.api_key}",
@@ -468,7 +469,10 @@ class OpenAICompatibleClient:
         meta = {"prompt_sections": prompt_sections}
 
         text, usage = self._request(
-            messages, max_tokens=max_tokens, temperature=temperature
+            messages,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            phase=str(phase or ""),
         )
         try:
             parsed = _extract_json(text)

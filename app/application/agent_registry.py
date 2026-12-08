@@ -39,8 +39,11 @@ class AgentSpec:
     notes: str = ""
 
     def to_dict(self) -> dict[str, Any]:
+        # 独立模型配置为空时回退主模型，调试页显示“实际会用到的模型”。
         model = (
-            getattr(settings, self.model_setting, None) if self.model_setting else None
+            getattr(settings, self.model_setting, None) or settings.deepseek_model
+            if self.model_setting
+            else None
         )
         budgets = {
             name: getattr(settings, name, None) for name in self.max_tokens_settings
@@ -105,7 +108,7 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         service="app.application.character_agent_service:CharacterAgentService",
         entrypoints=("POST /api/v1/me/characters/chat",),
         debug_endpoints=("response.usage / response.meta",),
-        model_setting="deepseek_model",
+        model_setting="character_agent_model",
         max_tokens_settings=("llm_character_max_tokens",),
         prompt_builder="CharacterAgentService._build_system_prompt",
         notes="A2A 多轮；服务端按职业与预算重算技能，模型只给增量建议。",

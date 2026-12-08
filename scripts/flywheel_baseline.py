@@ -50,6 +50,27 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--baseline", help="基线 JSON；提供后做回归比较")
     parser.add_argument(
+        "--character-agent",
+        action="store_true",
+        help="同时跑角色 Agent 稳定性采样（建议与 --real 一起用）",
+    )
+    parser.add_argument(
+        "--character-cases",
+        default=str(ROOT / "data" / "golden" / "character_agent" / "cases.json"),
+        help="角色 Agent 稳定性用例 JSON",
+    )
+    parser.add_argument(
+        "--character-repeats",
+        type=int,
+        default=1,
+        help="角色 Agent 用例重复次数；默认 1，避免与房间重复数相乘放大成本",
+    )
+    parser.add_argument(
+        "--character-baseline",
+        default="",
+        help="角色 Agent 基线；提供后做回归比较",
+    )
+    parser.add_argument(
         "--out",
         default="",
         help="当前报告输出路径；默认只打印",
@@ -158,6 +179,14 @@ def main() -> int:
             "dm_leaks",
         )
     )
+    character_report = None
+    if args.character_agent:
+        character_report = _run_character_agent(
+            cases_path=args.character_cases,
+            repeats=max(1, args.character_repeats),
+            baseline_path=args.character_baseline,
+        )
+
     report = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "provider": settings.llm_provider,
@@ -168,11 +197,17 @@ def main() -> int:
         "leaks": leaks,
         "details": scenario_rows,
     }
+    if character_report is not None:
+        report["character_agent"] = character_report
 
     if args.baseline:
         baseline_path = Path(args.baseline)
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-        comparison = compare_to_baseline(summary, baseline.get("summary") or {})
+        comparison = compare_to_baseline(
+            summary,
+            baseline.get("summary") or {},
+            require_replay=not args.real,
+        )
         report["comparison"] = comparison
         report["baseline"] = str(baseline_path)
 
@@ -187,7 +222,55 @@ def main() -> int:
         print(f"[flywheel] JSON: {out_path}")
     if report.get("comparison", {}).get("regression"):
         return 1
+    if character_report:
+        if int(character_report["summary"].get("failures") or 0) > 0:
+            return 1
+        if character_report.get("comparison", {}).get("regression"):
+            return 1
     return 0
+
+
+def _run_character_agent(
+    cases_path: str, repeats: int, baseline_path: str = ""
+) -> dict:
+    """进程内跑角色 Agent 稳定性采样，与独立脚本共用同一套指标。"""
+    from app.application.character_agent_eval import compare_stability, sample_cases
+    from app.application.character_agent_service import CharacterAgentService
+    from app.application.profile_service import ProfileService
+
+    data = json.loads(Path(cases_path).read_text(encoding="utf-8"))
+    cases = list(data.get("cases") or [])
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
+    )
+    agent = CharacterAgentService()
+    form = agent.character_service.get_form(profile["id"])
+
+    def ask(case: dict, history: list[dict[str, str]]) -> dict:
+        result = agent.chat(profile["id"], history, draft=form["base_sheet"])
+        trace = result.get("trace") or {}
+        return {
+            "reply": result.get("reply") or "",
+            "sheet": result.get("sheet") or {},
+            "source": trace.get("source") or "unknown",
+            "server_skills": trace.get("server_skills") or [],
+            "fallback_fields": trace.get("fallback_fields") or [],
+            "latency_ms": trace.get("latency_ms") or 0,
+            "total_tokens": trace.get("total_tokens") or 0,
+            "cost_usd": trace.get("cost_usd") or 0.0,
+        }
+
+    sampled = sample_cases(cases, repeats, ask)
+    report = {
+        "summary": sampled["summary"],
+        "failures": sampled["failures"],
+        "rows": sampled["rows"],
+    }
+    if baseline_path:
+        baseline = json.loads(Path(baseline_path).read_text(encoding="utf-8"))
+        report["comparison"] = compare_stability(sampled["summary"], baseline)
+        report["baseline"] = baseline_path
+    return report
 
 
 if __name__ == "__main__":

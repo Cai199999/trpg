@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T09:30:23",
+  "generated_at": "2026-12-08T10:12:59",
   "provider": "openai_compatible",
   "model": "deepseek-v4-pro",
   "effort": "low",
@@ -7,23 +7,23 @@
     "coc"
   ],
   "summary": {
-    "rooms": 1,
+    "rooms": 3,
     "completion_rate": 1.0,
     "ending_rate": 1.0,
     "errors": 0,
     "llm_errors": 0,
     "llm_fallbacks": 0,
-    "llm_calls": 13,
-    "prompt_tokens": 54097,
-    "completion_tokens": 7943,
-    "total_tokens": 62040,
-    "llm_latency_ms_total": 112581.7,
-    "llm_latency_ms_avg": 8660.1,
-    "duration_ms_avg": 114248.7,
-    "avg_action_latency_ms": 17739.2,
-    "required_fact_recall_avg": 0.857,
-    "required_fact_samples": 7,
-    "missing_required_facts": 1,
+    "llm_calls": 39,
+    "prompt_tokens": 162744,
+    "completion_tokens": 28806,
+    "total_tokens": 191550,
+    "llm_latency_ms_total": 475837.9,
+    "llm_latency_ms_avg": 12201.0,
+    "duration_ms_avg": 162372.1,
+    "avg_action_latency_ms": 24295.2,
+    "required_fact_recall_avg": 0.863,
+    "required_fact_samples": 22,
+    "missing_required_facts": 3,
     "contradictions": 0,
     "validation_blocked": 0,
     "flagged_turns": 0,
@@ -39,21 +39,23 @@
     "ending_leaks": 0,
     "dm_leaks": 0,
     "guide_attempts": {
-      "0": 7
+      "0": 22
     },
     "routing_sources": {
-      "llm": 5,
-      "no_resolution": 1,
-      "unknown": 1
+      "llm": 15,
+      "no_resolution": 3,
+      "question_answer": 1,
+      "unknown": 3
     },
     "intents": {
-      "investigate": 3,
-      "move": 1,
-      "other": 2,
-      "session_start": 1
+      "combat": 1,
+      "investigate": 10,
+      "move": 2,
+      "other": 6,
+      "session_start": 3
     },
-    "replay_consistent": true,
-    "replay_samples": 1
+    "replay_consistent": false,
+    "replay_samples": 3
   },
   "leaks": 0,
   "details": [
@@ -61,23 +63,23 @@
       "key": "coc",
       "title": "CoC · 第十三声钟",
       "summary": {
-        "rooms": 1,
+        "rooms": 3,
         "completion_rate": 1.0,
         "ending_rate": 1.0,
         "errors": 0,
         "llm_errors": 0,
         "llm_fallbacks": 0,
-        "llm_calls": 13,
-        "prompt_tokens": 54097,
-        "completion_tokens": 7943,
-        "total_tokens": 62040,
-        "llm_latency_ms_total": 112581.7,
-        "llm_latency_ms_avg": 8660.1,
-        "duration_ms_avg": 114248.7,
-        "avg_action_latency_ms": 17739.2,
-        "required_fact_recall_avg": 0.857,
-        "required_fact_samples": 7,
-        "missing_required_facts": 1,
+        "llm_calls": 39,
+        "prompt_tokens": 162744,
+        "completion_tokens": 28806,
+        "total_tokens": 191550,
+        "llm_latency_ms_total": 475837.9,
+        "llm_latency_ms_avg": 12201.0,
+        "duration_ms_avg": 162372.1,
+        "avg_action_latency_ms": 24295.2,
+        "required_fact_recall_avg": 0.863,
+        "required_fact_samples": 22,
+        "missing_required_facts": 3,
         "contradictions": 0,
         "validation_blocked": 0,
         "flagged_turns": 0,
@@ -93,21 +95,23 @@
         "ending_leaks": 0,
         "dm_leaks": 0,
         "guide_attempts": {
-          "0": 7
+          "0": 22
         },
         "routing_sources": {
-          "llm": 5,
-          "no_resolution": 1,
-          "unknown": 1
+          "llm": 15,
+          "no_resolution": 3,
+          "question_answer": 1,
+          "unknown": 3
         },
         "intents": {
-          "investigate": 3,
-          "move": 1,
-          "other": 2,
-          "session_start": 1
+          "combat": 1,
+          "investigate": 10,
+          "move": 2,
+          "other": 6,
+          "session_start": 3
         },
-        "replay_consistent": true,
-        "replay_samples": 1
+        "replay_consistent": false,
+        "replay_samples": 3
       },
       "rooms": [
         {
@@ -119,12 +123,12 @@
           "llm_errors": 0,
           "llm_fallbacks": 0,
           "llm_calls": 13,
-          "prompt_tokens": 54097,
-          "completion_tokens": 7943,
-          "total_tokens": 62040,
-          "llm_latency_ms": 112581.7,
-          "duration_ms": 114248.7,
-          "avg_action_latency_ms": 17739.2,
+          "prompt_tokens": 53936,
+          "completion_tokens": 10655,
+          "total_tokens": 64591,
+          "llm_latency_ms": 170906.7,
+          "duration_ms": 172775.9,
+          "avg_action_latency_ms": 27054.9,
           "required_fact_recall_avg": 0.857,
           "required_fact_samples": 7,
           "missing_required_facts": 1,
@@ -296,8 +300,498 @@
               }
             ]
           }
+        },
+        {
+          "room_id": 2,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 6,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 13,
+          "prompt_tokens": 54586,
+          "completion_tokens": 8441,
+          "total_tokens": 63027,
+          "llm_latency_ms": 141202.7,
+          "duration_ms": 147452.7,
+          "avg_action_latency_ms": 22550.6,
+          "required_fact_recall_avg": 0.857,
+          "required_fact_samples": 7,
+          "missing_required_facts": 1,
+          "contradictions": 0,
+          "validation_blocked": 0,
+          "flagged_turns": 0,
+          "guide_attempts": {
+            "0": 7
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "no_resolution": 1,
+            "llm": 5
+          },
+          "intents": {
+            "session_start": 1,
+            "investigate": 4,
+            "other": 2
+          },
+          "tool_failures": 0,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 0,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "bell_echo",
+                "cut_rope",
+                "made_choice",
+                "paid_price",
+                "saw_ritual",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_silence",
+              "clock_min": 26,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "failure",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "failure",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "failure",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
+        },
+        {
+          "room_id": 3,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 6,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 13,
+          "prompt_tokens": 54222,
+          "completion_tokens": 9710,
+          "total_tokens": 63932,
+          "llm_latency_ms": 163728.5,
+          "duration_ms": 166887.6,
+          "avg_action_latency_ms": 23280.1,
+          "required_fact_recall_avg": 0.875,
+          "required_fact_samples": 8,
+          "missing_required_facts": 1,
+          "contradictions": 0,
+          "validation_blocked": 0,
+          "flagged_turns": 0,
+          "guide_attempts": {
+            "0": 8
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "no_resolution": 1,
+            "llm": 5,
+            "question_answer": 1
+          },
+          "intents": {
+            "session_start": 1,
+            "investigate": 3,
+            "move": 1,
+            "other": 2,
+            "combat": 1
+          },
+          "tool_failures": 0,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 0,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "cut_rope",
+                "made_choice",
+                "paid_price",
+                "saw_ritual",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_silence",
+              "clock_min": 16,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "auto",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "failure",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "failure",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
         }
       ]
     }
-  ]
+  ],
+  "character_agent": {
+    "summary": {
+      "total": 6,
+      "model_rate": 1.0,
+      "signature_2_3_rate": 1.0,
+      "name_valid_rate": 1.0,
+      "occupation_match_rate": 1.0,
+      "avg_latency_ms": 7778.5,
+      "total_tokens": 11655,
+      "estimated_cost_usd": 0.009043,
+      "failures": 0
+    },
+    "failures": [],
+    "rows": [
+      {
+        "case": "archaeologist",
+        "repeat": 0,
+        "source": "model",
+        "occupation": "考古学家",
+        "name": "詹姆斯·卡特",
+        "gender": "",
+        "skills": [
+          "archaeology",
+          "history",
+          "library_use"
+        ],
+        "fallback_fields": [],
+        "latency_ms": 12286,
+        "total_tokens": 2550,
+        "cost_usd": 0.002202,
+        "occupation_expected": "考古"
+      },
+      {
+        "case": "doctor",
+        "repeat": 0,
+        "source": "model",
+        "occupation": "医生",
+        "name": "艾琳·布莱克",
+        "gender": "",
+        "skills": [
+          "charm",
+          "fast_talk",
+          "persuade"
+        ],
+        "fallback_fields": [],
+        "latency_ms": 7622,
+        "total_tokens": 1916,
+        "cost_usd": 0.001504,
+        "occupation_expected": "医生"
+      },
+      {
+        "case": "photographer",
+        "repeat": 0,
+        "source": "model",
+        "occupation": "摄影师",
+        "name": "艾米莉·沃森",
+        "gender": "",
+        "skills": [
+          "photography",
+          "spot_hidden",
+          "stealth"
+        ],
+        "fallback_fields": [],
+        "latency_ms": 6005,
+        "total_tokens": 1640,
+        "cost_usd": 0.001201,
+        "occupation_expected": "摄影"
+      },
+      {
+        "case": "diver",
+        "repeat": 0,
+        "source": "model",
+        "occupation": "潜水员",
+        "name": "卢卡斯·格雷",
+        "gender": "",
+        "skills": [
+          "spot_hidden",
+          "swim",
+          "custom_diving"
+        ],
+        "fallback_fields": [],
+        "latency_ms": 7729,
+        "total_tokens": 2043,
+        "cost_usd": 0.001645,
+        "occupation_expected": "潜水"
+      },
+      {
+        "case": "ordinary",
+        "repeat": 0,
+        "source": "model",
+        "occupation": "普通人",
+        "name": "詹姆斯·卡特",
+        "gender": "",
+        "skills": [
+          "library_use",
+          "psychology",
+          "spot_hidden"
+        ],
+        "fallback_fields": [],
+        "latency_ms": 7464,
+        "total_tokens": 1821,
+        "cost_usd": 0.001401,
+        "occupation_expected": ""
+      },
+      {
+        "case": "archaeologist_multiturn",
+        "repeat": 0,
+        "source": "model",
+        "occupation": "考古学家",
+        "name": "亨利·莫里斯",
+        "gender": "",
+        "skills": [
+          "archaeology",
+          "history",
+          "library_use"
+        ],
+        "fallback_fields": [],
+        "latency_ms": 5565,
+        "total_tokens": 1685,
+        "cost_usd": 0.00109,
+        "occupation_expected": "考古"
+      }
+    ]
+  }
 }

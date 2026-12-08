@@ -56,8 +56,18 @@
 模型返回 `待定/未定/未知/无名/TBD` 时视为未提供姓名，
 由服务端选择常见现代外国全名。
 
+## 与飞轮统一（2026-12-08）
+
+采样循环已抽到 `app/application/character_agent_eval.sample_cases`：
+
+- HTTP 版：`scripts/character_agent_stability.py`；
+- 进程内版：`scripts/flywheel_baseline.py --character-agent`。
+
+两条路径共用 `_sample_row / summarize_rows`，指标口径一致；
+飞轮报告新增“角色 Agent 稳定性”分区，与房间质量、成本延迟同表输出。
+详见 `37_unified_flywheel.md`。
+
 ## 未做
 
 - 自动根据失败原因改 prompt；
-- 多轮追问稳定性；
 - 跨 provider 对比。

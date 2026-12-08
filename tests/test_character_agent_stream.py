@@ -80,6 +80,19 @@ def test_reasoning_effort_param_only_accepts_supported_levels(monkeypatch) -> No
     assert reasoning_effort_param() == {}
 
 
+def test_reasoning_effort_phase_override(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "llm_reasoning_effort", "low")
+    monkeypatch.setattr(settings, "llm_plan_reasoning_effort", "max")
+    monkeypatch.setattr(settings, "llm_narrate_reasoning_effort", "")
+
+    assert reasoning_effort_param("plan") == {"reasoning_effort": "max"}
+    assert reasoning_effort_param("narrate") == {"reasoning_effort": "low"}
+
+    # 非法阶段值回退全局，而不是把 effort 整个丢掉。
+    monkeypatch.setattr(settings, "llm_narrate_reasoning_effort", "medium")
+    assert reasoning_effort_param("narrate") == {"reasoning_effort": "low"}
+
+
 def test_character_request_includes_reasoning_effort(monkeypatch) -> None:
     monkeypatch.setattr(settings, "llm_reasoning_effort", "high")
     service = CharacterAgentService()

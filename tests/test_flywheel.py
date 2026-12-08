@@ -170,6 +170,23 @@ def test_compare_to_baseline_flags_regressions() -> None:
     assert len(result["reasons"]) >= 6
 
 
+def test_compare_to_baseline_can_skip_replay_for_real_models() -> None:
+    baseline = {
+        "completion_rate": 1.0,
+        "required_fact_recall_avg": 1.0,
+        "anchor_hit_rate": 1.0,
+        "contradictions": 0,
+        "tool_failures": 0,
+    }
+    current = {**baseline, "replay_consistent": False}
+
+    strict = compare_to_baseline(current, baseline)
+    real = compare_to_baseline(current, baseline, require_replay=False)
+
+    assert any("回放" in reason for reason in strict["reasons"])
+    assert not any("回放" in reason for reason in real["reasons"])
+
+
 def test_compare_to_baseline_passes_clean_report() -> None:
     baseline = {
         "completion_rate": 1.0,

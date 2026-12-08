@@ -22,7 +22,10 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.application.character_agent_eval import compare_stability  # noqa: E402
+from app.application.character_agent_eval import (  # noqa: E402
+    compare_stability,
+    sample_cases,
+)
 
 DEFAULT_CASES = ROOT / "data" / "golden" / "character_agent" / "cases.json"
 
@@ -45,13 +48,6 @@ def load_cases(path: str) -> list[dict]:
     return list(data.get("cases") or [])
 
 
-def _check_name(name: str) -> bool:
-    name = str(name or "").strip()
-    if not name or name in {"待定", "未定", "未知", "无名", "TBD"}:
-        return False
-    return "·" in name
-
-
 def main() -> int:
     args = parse_args()
     cases = load_cases(args.cases)
@@ -65,145 +61,42 @@ def main() -> int:
             "/api/v1/me/characters/form", params={"profile_id": profile_id}
         ).json()
 
-        rows: list[dict] = []
-        failures: list[dict] = []
-        for case in cases:
-            for repeat in range(max(1, args.repeats)):
-                turns = list(
-                    case.get("messages")
-                    or [{"role": "user", "content": case["message"]}]
-                )
-                response = None
-                history: list[dict[str, str]] = []
-                for message in turns:
-                    history.append(message)
-                    response = client.post(
-                        "/api/v1/me/characters/chat",
-                        json={
-                            "profile_id": profile_id,
-                            "messages": history,
-                            "draft": form["base_sheet"],
-                        },
-                    )
-                    if response.status_code != 200:
-                        break
-                    history.append(
-                        {
-                            "role": "assistant",
-                            "content": response.json().get("reply") or "",
-                        }
-                    )
-                if response is None or response.status_code != 200:
-                    failures.append(
-                        {
-                            "case": case["id"],
-                            "repeat": repeat,
-                            "reason": (
-                                "chat HTTP "
-                                f"{response.status_code if response else 'none'}"
-                            ),
-                        }
-                    )
-                    continue
-                traces = client.get(
-                    "/api/v1/me/character-agent-traces",
-                    params={"profile_id": profile_id, "limit": 1},
-                ).json()["items"]
-                if not traces:
-                    failures.append(
-                        {
-                            "case": case["id"],
-                            "repeat": repeat,
-                            "reason": "trace missing",
-                        }
-                    )
-                    continue
-                trace = traces[0]
-                sheet = trace.get("sheet") or {}
-                occupation = str(sheet.get("occupation") or "")
-                skills = list(trace.get("server_skills") or [])
-                name = str(sheet.get("name") or "")
-                source = str(trace.get("source") or "unknown")
-                row = {
-                    "case": case["id"],
-                    "repeat": repeat,
-                    "source": source,
-                    "occupation": occupation,
-                    "name": name,
-                    "gender": sheet.get("gender") or "",
-                    "skills": skills,
-                    "fallback_fields": trace.get("fallback_fields") or [],
-                    "latency_ms": trace.get("latency_ms") or 0,
-                    "total_tokens": trace.get("total_tokens") or 0,
-                    "cost_usd": trace.get("cost_usd") or 0.0,
-                }
-                rows.append(row)
-                if source != "model":
-                    failures.append(
-                        {
-                            "case": case["id"],
-                            "repeat": repeat,
-                            "reason": f"source={source}",
-                        }
-                    )
-                expected = str(case.get("occupation_contains") or "")
-                if expected and expected not in occupation:
-                    failures.append(
-                        {
-                            "case": case["id"],
-                            "repeat": repeat,
-                            "reason": f"occupation={occupation} 不含 {expected}",
-                        }
-                    )
-                minimum = int(case.get("min_skills") or 2)
-                maximum = int(case.get("max_skills") or 3)
-                if not minimum <= len(skills) <= maximum:
-                    failures.append(
-                        {
-                            "case": case["id"],
-                            "repeat": repeat,
-                            "reason": f"skills={len(skills)} 不在 {minimum}-{maximum}",
-                        }
-                    )
-                if not _check_name(name):
-                    failures.append(
-                        {
-                            "case": case["id"],
-                            "repeat": repeat,
-                            "reason": f"name={name!r} 不是常见外国全名",
-                        }
-                    )
-
-    total = len(rows) or 1
-    summary = {
-        "total": len(rows),
-        "model_rate": round(
-            sum(1 for row in rows if row["source"] == "model") / total, 3
-        ),
-        "signature_2_3_rate": round(
-            sum(1 for row in rows if 2 <= len(row["skills"]) <= 3) / total, 3
-        ),
-        "name_valid_rate": round(
-            sum(1 for row in rows if _check_name(row["name"])) / total, 3
-        ),
-        "occupation_match_rate": round(
-            sum(
-                1
-                for row in rows
-                if not any(
-                    failure["case"] == row["case"]
-                    and "occupation=" in failure["reason"]
-                    for failure in failures
-                )
+        def ask(case: dict, history: list[dict[str, str]]) -> dict:
+            """一次 chat + 最新 trace；失败抛错交给 sample_cases 记录。"""
+            response = client.post(
+                "/api/v1/me/characters/chat",
+                json={
+                    "profile_id": profile_id,
+                    "messages": history,
+                    "draft": form["base_sheet"],
+                },
             )
-            / total,
-            3,
-        ),
-        "avg_latency_ms": round(sum(row["latency_ms"] for row in rows) / total, 1),
-        "total_tokens": sum(row["total_tokens"] for row in rows),
-        "estimated_cost_usd": round(sum(row["cost_usd"] for row in rows), 6),
-        "failures": len(failures),
-    }
+            if response.status_code != 200:
+                raise RuntimeError(f"chat HTTP {response.status_code}")
+            body = response.json()
+            traces = client.get(
+                "/api/v1/me/character-agent-traces",
+                params={"profile_id": profile_id, "limit": 1},
+            ).json()["items"]
+            if not traces:
+                raise RuntimeError("trace missing")
+            trace = traces[0]
+            return {
+                "reply": body.get("reply") or "",
+                "sheet": trace.get("sheet") or {},
+                "source": trace.get("source") or "unknown",
+                "server_skills": trace.get("server_skills") or [],
+                "fallback_fields": trace.get("fallback_fields") or [],
+                "latency_ms": trace.get("latency_ms") or 0,
+                "total_tokens": trace.get("total_tokens") or 0,
+                "cost_usd": trace.get("cost_usd") or 0.0,
+            }
+
+        sampled = sample_cases(cases, args.repeats, ask)
+
+    summary = sampled["summary"]
+    rows = sampled["rows"]
+    failures = sampled["failures"]
     hard_fail = bool(failures)
     if summary["model_rate"] < 0.7:
         hard_fail = True
