@@ -474,6 +474,9 @@ class ContextService:
                     "required_facts": list(node.get("required_facts") or []),
                     "links": node.get("links", []),
                     "guidance": node.get("guidance", {}),
+                    # 节奏推导需要显式压力与战斗标记；漏掉会让所有节点都退回 normal。
+                    "pressure": node.get("pressure"),
+                    "combat": bool(node.get("combat")),
                 }
         return None
 

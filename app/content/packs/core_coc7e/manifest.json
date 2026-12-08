@@ -35,7 +35,7 @@
       "id": "the_sleepless_castle",
       "path": "modules/the_sleepless_castle.json",
       "schema_version": "1.0",
-      "title": "失眠者的古堡",
+      "title": "黑鸦堡的第七个梦",
       "duration_min": 45,
       "players": { "min": 1, "recommended": 4, "max": 4 },
       "content_rating": "mature",

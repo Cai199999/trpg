@@ -202,6 +202,8 @@ button.disabled { opacity: .35; cursor: not-allowed; }
 .player { display: flex; gap: 8px; align-items: center; }
 .player[hidden],
 .waiting-character[hidden],
+/* 额外玩家（含 AI）与真实玩家在同一行水平排列。 */
+.players-extra { display: contents; }
 .players-extra[hidden] { display: none !important; }
 .avatar {
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
@@ -391,6 +393,9 @@ body.reduce-motion * { animation-duration: .01ms !important; transition-duration
   justify-content: flex-end;
 }
 button.tiny { padding: 4px 8px; font-size: 11px; }
+.ai-role-select {
+  max-width: 190px; padding: 4px 6px; font-size: 11px;
+}
 .room-tag-filter {
   display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px;
   width: 100%; max-height: none; overflow: visible; margin-bottom: 10px;

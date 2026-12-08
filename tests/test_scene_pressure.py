@@ -60,3 +60,25 @@ def test_snapshot_records_scene_pressure() -> None:
     )
     assert action["scene_pressure"] in {"low", "normal", "high"}
     assert isinstance(action["final_narrative_chars"], int)
+
+
+def test_context_current_node_preserves_pressure_and_combat() -> None:
+    from app.application.context_service import ContextService
+    from app.infrastructure.db.repository import GameRepository
+
+    node = ContextService(GameRepository())._current_node(
+        {
+            "key_nodes": [
+                {
+                    "id": "kn_x",
+                    "title": "高压节点",
+                    "pressure": "high",
+                    "combat": True,
+                }
+            ]
+        },
+        {"current_node_id": "kn_x"},
+    )
+    assert node is not None
+    assert node["pressure"] == "high"
+    assert node["combat"] is True

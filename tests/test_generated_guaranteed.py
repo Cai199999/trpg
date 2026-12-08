@@ -66,3 +66,17 @@ def test_generate_puts_player_adventure_before_tags() -> None:
     )
     assert "玩家的冒险设想：我想在雨夜的灯塔里寻找失踪的守塔人" in sheet["premise"]
     assert "在此前提下" in sheet["premise"]
+
+
+def test_generated_story_nodes_declare_pacing_pressure() -> None:
+    sheet = StoryGeneratorService().generate(
+        ruleset_id="coc7e",
+        ruleset_version="1.0",
+        character_schema_version="1.0",
+        tags=["灯塔", "海雾"],
+        difficulty="standard",
+        duration_min=30,
+        seed=7,
+    )
+    pressures = {node.get("pressure") for node in sheet["key_nodes"]}
+    assert {"low", "normal", "high"} <= pressures

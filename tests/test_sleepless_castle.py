@@ -137,3 +137,62 @@ def test_story_instance_keeps_question_at_end() -> None:
     )
     assert instance["opening"].endswith("？")
     assert "本局细节" in instance["opening"]
+
+
+def test_sleepless_castle_nodes_have_pacing_pressure() -> None:
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    module = (
+        ContentPackLoader().get("core_coc7e", "1.0.0").module("the_sleepless_castle")
+    )
+    pressures = {node.get("pressure") for node in module.data["key_nodes"]}
+    assert {"low", "normal", "high"} <= pressures
+
+
+def test_host_can_change_ai_role_and_capacity_is_enforced(
+    client: TestClient,
+) -> None:
+    created = _create_room(
+        client,
+        character={"source": "pregen", "id": "william_harper"},
+        visibility="private",
+    )
+    room_id = created["session_id"]
+    profile = _coc_profile(client)
+
+    added = client.post(
+        f"/api/v1/rooms/{room_id}/ai-members",
+        json={
+            "profile_id": profile["id"],
+            "character": {"source": "pregen", "id": "ada_morrow"},
+        },
+    )
+    assert added.status_code == 200, added.text
+    ai_member = next(m for m in added.json()["members"] if m["is_ai"])
+    assert ai_member["display_name"] == "艾达·莫罗"
+
+    updated = client.put(
+        f"/api/v1/rooms/{room_id}/ai-members/{ai_member['member_id']}/character",
+        json={
+            "profile_id": profile["id"],
+            "character": {"source": "pregen", "id": "lucas_fenn"},
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    ai_member = next(m for m in updated.json()["members"] if m["is_ai"])
+    assert ai_member["display_name"] == "卢卡斯·费恩"
+
+    # 房间上限 4：已有房主 + 1 AI，还能加 2 个；第 4 个 AI 必须被拒绝。
+    for _ in range(2):
+        response = client.post(
+            f"/api/v1/rooms/{room_id}/ai-members",
+            json={"profile_id": profile["id"]},
+        )
+        assert response.status_code == 200, response.text
+    full = client.post(
+        f"/api/v1/rooms/{room_id}/ai-members",
+        json={"profile_id": profile["id"]},
+    )
+    assert full.status_code == 409
+    assert full.json()["error"]["code"] == "ROOM_FULL"
+    assert updated.json()["max_players"] == 4

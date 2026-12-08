@@ -275,7 +275,7 @@ app/content/packs/<pack_id>/
 
 | 包 | 规则 | 内容 |
 | --- | --- | --- |
-| `core_coc7e` | `coc7e@1.0` | 原创《第十三声钟》《失眠者的古堡》（四人预设） |
+| `core_coc7e` | `coc7e@1.0` | 原创《第十三声钟》《黑鸦堡的第七个梦》（四人预设） |
 | `core_dnd5e_srd` | `dnd5e_srd@5.1` | 原创《灰石誓约》 |
 | `custom_lighthouse` | `custom_d100@1.0/2.0` | 经典《灯塔最后一夜》 |
 

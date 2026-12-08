@@ -1751,6 +1751,11 @@ function render() {
   el.readyBtn.hidden = !isLobby || isGm;
   el.readyBtn.textContent = currentMember?.ready ? "取消准备" : "我已准备";
   el.addAiBtn.hidden = !(isLobby && isHost);
+  const roomMax = Number(session.max_players || 4);
+  const rosterCount = members.length;
+  el.addAiBtn.disabled = rosterCount >= roomMax;
+  el.addAiBtn.textContent =
+    rosterCount >= roomMax ? `人数已满（${roomMax}）` : "添加 AI 玩家";
   el.startRoomBtn.hidden = !(isLobby && isHost);
   if (isLobby && isGm) {
     const players = members.filter((member) => member.role !== "gm");
@@ -2011,6 +2016,26 @@ function renderWaitingMembers(
       }
     }
     if (member.is_ai && isHost) {
+      const pregens = roomPregens();
+      if (pregens.length) {
+        // 预设故事里房主可以给 AI 玩家换一个本模组的预设角色。
+        const roleSelect = document.createElement("select");
+        roleSelect.className = "modal-input tiny ai-role-select";
+        roleSelect.title = "AI 玩家扮演的角色";
+        for (const pregen of pregens) {
+          const option = document.createElement("option");
+          option.value = pregen.id;
+          option.textContent = `${pregen.name}${
+            pregen.occupation ? ` · ${pregen.occupation}` : ""
+          }`;
+          if (pregen.name === member.character_name) option.selected = true;
+          roleSelect.appendChild(option);
+        }
+        roleSelect.addEventListener("change", () => {
+          updateAiMemberCharacter(member.member_id, roleSelect.value);
+        });
+        card.appendChild(roleSelect);
+      }
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "ghost tiny";
@@ -2129,6 +2154,26 @@ async function addAiMember() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ profile_id: state.activeProfile.id }),
+      }
+    );
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function updateAiMemberCharacter(memberId, pregenId) {
+  if (!state.sessionId || !state.activeProfile || !pregenId) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/ai-members/${memberId}/character`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          character: { source: "pregen", id: pregenId },
+        }),
       }
     );
     render();
@@ -2970,9 +3015,12 @@ async function animateDiceMessage(message, epoch) {
   el.diceCaption.replaceChildren();
   const title = document.createElement("span");
   title.className = "dice-title";
+  const targetValue = Number(payload.target);
   title.textContent = `${isD20 ? "D20" : "D100 · 2×D10"} · ${kindLabel}${
-    outcome.label ? ` · ${outcome.label}` : ""
-  }`;
+    Number.isFinite(targetValue)
+      ? ` · 掷出 ${finalValue} / 目标 ${targetValue}`
+      : ""
+  }${outcome.label ? ` · ${outcome.label}` : ""}`;
   const body = document.createElement("span");
   body.textContent = message.text || "检定完成";
   el.diceCaption.append(title, body);

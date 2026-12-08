@@ -747,7 +747,10 @@ class CoC7eRuleSet:
             ),
             ToolSpec(
                 name="coc_check",
-                description="CoC 技能/属性检定：d100 掷出 ≤ 目标为成功。",
+                description=(
+                    "CoC 技能/属性检定：d100 掷出 ≤ 目标为成功。"
+                    "目标由你选择的技能/属性与难度计算，骰子结果不会改变目标。"
+                ),
                 parameters={
                     "type": "object",
                     "properties": {

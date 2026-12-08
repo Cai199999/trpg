@@ -513,6 +513,7 @@ class StoryGeneratorService:
                 "move_zone": "clue",
                 "skill_index": 0,
                 "guidance": f"先确认{element_label}留下的第一处痕迹。",
+                "pressure": "normal",
             }
         ]
         skill_index = 1
@@ -577,6 +578,13 @@ class StoryGeneratorService:
                             else f"沿着{element_label}的线索继续追查。"
                         ),
                     }
+                    # 节奏：终局前最后一步收紧；人物线允许更长的关系互动。
+                    if is_last:
+                        spec["pressure"] = "high"
+                    elif step_index == 1 and branch == 1:
+                        spec["pressure"] = "low"
+                    else:
+                        spec["pressure"] = "normal"
                     if step_index == 1 and branch == 1:
                         spec["flags_by_outcome"] = {
                             "success": ["route_ally"],
@@ -609,6 +617,7 @@ class StoryGeneratorService:
                         "zone_name": zone_name,
                         "skill_index": skill_index,
                         "guidance": f"两条线索在这里汇合，{element_label}的轮廓开始清晰。",
+                        "pressure": "high" if is_last else "normal",
                     }
                 )
                 skill_index += 1
@@ -623,6 +632,7 @@ class StoryGeneratorService:
                 "zone_name": "终局",
                 "skill_index": skill_index,
                 "guidance": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+                "pressure": "high",
             }
         )
 
@@ -683,6 +693,7 @@ class StoryGeneratorService:
                     "failure_effects": self._failure_effects(
                         ruleset_id, spec["id"] == finale_id
                     ),
+                    "pressure": spec.get("pressure", "normal"),
                     "guidance": {
                         "story": spec["guidance"],
                         "standard": f"需要{mechanic_label}或调查能力推进。",

@@ -410,11 +410,49 @@ class RoomService:
             )
             return {"member_id": member.id, "ready": member.ready}
 
+    def _ai_pregen_sheet(
+        self,
+        room: Room,
+        pack: ContentPack,
+        character: dict[str, Any] | None,
+    ) -> tuple[dict[str, Any], bool]:
+        """解析 AI 玩家要扮演的预设角色；返回 (角色卡, 是否显式指定)。"""
+        spec = dict(character or {})
+        source = str(spec.get("source") or "pregen")
+        if source != "pregen":
+            raise GameError(
+                "CHARACTER_SOURCE_INVALID",
+                "AI 玩家只能使用当前故事提供的预设角色",
+                422,
+            )
+        pregen_id = str(spec.get("id") or "").strip()
+        explicit = bool(pregen_id)
+        if not pregen_id:
+            pregen_id = next(
+                (
+                    key
+                    for key, item in pack.pregens.items()
+                    if not room.module_id or room.module_id in item.module_ids
+                ),
+                next(iter(pack.pregens), ""),
+            )
+        pregen = pack.pregens.get(pregen_id) if pregen_id else None
+        if pregen is None:
+            raise GameError("CHARACTER_NOT_FOUND", f"预制卡不存在：{pregen_id}", 404)
+        if (
+            room.module_id
+            and pregen.module_ids
+            and room.module_id not in pregen.module_ids
+        ):
+            raise GameError("CHARACTER_NOT_FOUND", "这张预制卡不属于当前故事", 404)
+        return copy.deepcopy(pregen.sheet), explicit
+
     def add_ai_member(
         self,
         room_id: int,
         profile_id: int,
         name: str | None = None,
+        character: dict[str, Any] | None = None,
     ) -> int:
         """房主在准备环节添加一个 AI 玩家座位。
 
@@ -446,18 +484,16 @@ class RoomService:
             pack = self.content_loader.get(
                 room.content_pack_id, room.content_pack_version
             )
-            pregen = next(iter(pack.pregens.values()), None)
-            sheet = (
-                copy.deepcopy(pregen.sheet)
-                if pregen is not None
-                else ruleset.initial_character(pack=pack)
-            )
+            sheet, explicit_pregen = self._ai_pregen_sheet(room, pack, character)
             default_names = {
                 "coc7e": "AI 调查员",
                 "dnd5e_srd": "AI 冒险者",
             }
-            # 未指定名字时使用明确的 AI 称呼，而不是预制卡本名。
-            sheet["name"] = name or default_names.get(room.ruleset_id, "AI 同伴")
+            # 显式选了预设角色就保留角色本名；否则用明确的 AI 称呼。
+            if name:
+                sheet["name"] = name
+            elif not explicit_pregen:
+                sheet["name"] = default_names.get(room.ruleset_id, "AI 同伴")
 
             seat_no = max((member.seat_no for member in members), default=0) + 1
             member = RoomMember(
@@ -527,6 +563,82 @@ class RoomService:
                 },
             )
             return member.id
+
+    def update_ai_member_character(
+        self,
+        room_id: int,
+        profile_id: int,
+        member_id: int,
+        character: dict[str, Any],
+    ) -> None:
+        """房主在准备阶段更换 AI 玩家扮演的预设角色。"""
+        with db_session() as session:
+            room = session.get(Room, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            if room.host_profile_id != profile_id:
+                raise GameError("NOT_HOST", "只有房主可以修改 AI 玩家的角色", 403)
+            if room.status != "lobby":
+                raise GameError(
+                    "ROOM_STATE_INVALID",
+                    f"房间当前状态为 {room.status}，不能修改 AI 玩家角色",
+                    409,
+                )
+            member = session.get(RoomMember, member_id)
+            if member is None or member.room_id != room.id or not member.is_ai:
+                raise GameError("MEMBER_NOT_FOUND", "找不到该 AI 玩家", 404)
+            pack = self.content_loader.get(
+                room.content_pack_id, room.content_pack_version
+            )
+            sheet, _explicit = self._ai_pregen_sheet(room, pack, character)
+            version = room.ruleset_version or "0.1.0"
+            ruleset = self.ruleset_registry.resolve(room.ruleset_id, version)
+            report = ruleset.validate_character(sheet, pack=pack)
+            if not report.ok:
+                raise GameError(
+                    "CHARACTER_SCHEMA_INVALID",
+                    "; ".join(issue.message for issue in report.issues),
+                    422,
+                )
+            sheet = report.normalized or sheet
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room.id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if room_character is None:
+                raise GameError("ROOM_STATE_INVALID", "AI 玩家缺少角色卡", 409)
+            room_character.snapshot_json = copy.deepcopy(sheet)
+            room_character.state_json = copy.deepcopy(sheet)
+            room_character.snapshot_locked_at = utcnow()
+            room_character.approval_status = "approved"
+            # 地图 token 跟着角色名更新，避免场上还显示旧名字。
+            scene = session.scalar(
+                select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
+            )
+            if scene is not None:
+                scene_json = dict(scene.scene_json)
+                tokens = list(scene_json.get("tokens", []))
+                for token in tokens:
+                    if token.get("id") == f"player_{member.id}":
+                        token["name"] = str(sheet.get("name") or "AI")
+                scene_json["tokens"] = tokens
+                self.repo.update_scene(session, scene, scene_json)
+            self.repo.append_event(
+                session,
+                room,
+                "member.character_changed",
+                "system",
+                "table",
+                "system",
+                None,
+                {
+                    "member_id": member.id,
+                    "is_ai": True,
+                    "name": str(sheet.get("name") or "AI"),
+                },
+            )
 
     def remove_ai_member(self, room_id: int, profile_id: int, member_id: int) -> None:
         with db_session() as session:

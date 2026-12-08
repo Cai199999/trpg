@@ -8,6 +8,7 @@ from app.api.schemas import (
     A2AFeedbackRequest,
     ActionRequest,
     ActiveProfileRequest,
+    AICharacterRequest,
     AddAIMemberRequest,
     AnswerQuestionRequest,
     AuthLoginRequest,
@@ -764,7 +765,28 @@ def retain_character(room_id: int, payload: RetainCharacterRequest) -> dict:
 @router.post("/rooms/{room_id}/ai-members")
 def add_ai_member(room_id: int, payload: AddAIMemberRequest) -> dict:
     """房主在准备环节添加 AI 玩家（先创建座位，后续再接 Agent）。"""
-    room_service.add_ai_member(room_id, payload.profile_id, payload.name)
+    room_service.add_ai_member(
+        room_id,
+        payload.profile_id,
+        payload.name,
+        payload.character,
+    )
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.put("/rooms/{room_id}/ai-members/{member_id}/character")
+def update_ai_member_character(
+    room_id: int,
+    member_id: int,
+    payload: AICharacterRequest,
+) -> dict:
+    """房主更换 AI 玩家在当前预设故事里扮演的角色。"""
+    room_service.update_ai_member_character(
+        room_id,
+        payload.profile_id,
+        member_id,
+        payload.character.model_dump(),
+    )
     return asdict(service.get_session(room_id, profile_id=payload.profile_id))
 
 

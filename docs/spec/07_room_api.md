@@ -55,6 +55,9 @@ Base：`/api/v1`。
 | DELETE | `/rooms/{room_id}/members/me` | 成员 | — | 204 |
 | POST | `/rooms/{room_id}/members/{member_id}/kick` | 房主 | `{reason?}` | 204 |
 | POST | `/rooms/{room_id}/members/me/ready` | 成员 | `{ready: boolean}` | 204 |
+| POST | `/rooms/{room_id}/ai-members` | 房主 + lobby | `{profile_id, name?, character?}` | 200 `{room view}` |
+| PUT | `/rooms/{room_id}/ai-members/{member_id}/character` | 房主 + lobby | `{profile_id, character:{source:"pregen", id}}` | 200 `{room view}` |
+| DELETE | `/rooms/{room_id}/ai-members/{member_id}` | 房主 + lobby | `{profile_id}` | 200 `{room view}` |
 
 标签存储：`tags` 写入 `room_tag`，统一小写、去空格；搜索按标签索引查。  
 限制：

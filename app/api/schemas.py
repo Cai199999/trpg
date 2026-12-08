@@ -238,3 +238,10 @@ class RetainCharacterRequest(BaseModel):
 class AddAIMemberRequest(BaseModel):
     profile_id: int = Field(gt=0)
     name: str | None = Field(default=None, max_length=32)
+    # 可选：房主指定 AI 玩家扮演当前模组的哪张预设角色。
+    character: RoomCharacterSpec | None = None
+
+
+class AICharacterRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    character: RoomCharacterSpec
