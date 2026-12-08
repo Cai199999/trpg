@@ -15,6 +15,7 @@ from app.application.mode_agent import ensure_profile_mode
 from app.application.mode_config import MODE_CONFIG
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.application.ruleset_registry import RuleSetRegistry
+from app.domain.character_visibility import visible_characters
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.tags import catalog_payload
@@ -85,7 +86,9 @@ class LobbyService:
             )
             panel = ruleset.build_panel(sheet, state={})
 
-            characters = self.profile_repo.list_characters(session, profile.id)
+            characters = visible_characters(
+                self.profile_repo.list_characters(session, profile.id)
+            )
             dead_characters = [
                 self._character_dict(character)
                 for character in characters

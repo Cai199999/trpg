@@ -244,8 +244,11 @@ def deposit_warehouse_item(payload: WarehouseDepositRequest) -> dict:
 
 
 @router.get("/me/characters")
-def list_my_characters(profile_id: int = Query(..., gt=0)) -> dict:
-    return {"items": profile_service.list_characters(profile_id)}
+def list_my_characters(
+    profile_id: int = Query(..., gt=0),
+    room_id: int | None = Query(default=None, gt=0),
+) -> dict:
+    return {"items": profile_service.list_characters(profile_id, room_id=room_id)}
 
 
 @router.get("/me/characters/form")

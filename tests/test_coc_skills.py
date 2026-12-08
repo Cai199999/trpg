@@ -1,3 +1,4 @@
+import copy
 import json
 from pathlib import Path
 
@@ -162,6 +163,36 @@ def test_coc_room_character_accepts_base_skill_values(client: TestClient) -> Non
     assert saved.status_code == 200
     assert saved.json()["character"]["name"] == "基础技能调查员"
     assert saved.json()["created_character_id"]
+
+
+def test_room_created_character_only_visible_in_its_room(
+    client: TestClient,
+) -> None:
+    room_id, profile_id = _coc_room(client)
+    form = client.get(
+        f"/api/v1/rooms/{room_id}/character-form",
+        params={"profile_id": profile_id},
+    ).json()
+    sheet = copy.deepcopy(form["base_sheet"])
+    sheet["name"] = "临时牧羊人"
+    sheet["occupation"] = "牧羊人"
+    saved = client.post(
+        f"/api/v1/rooms/{room_id}/characters",
+        json={"profile_id": profile_id, "sheet": sheet},
+    ).json()
+    created_id = saved["created_character_id"]
+
+    library = client.get(
+        "/api/v1/me/characters", params={"profile_id": profile_id}
+    ).json()["items"]
+    # 未保留的 room-origin 角色不进入账号角色库。
+    assert all(item["id"] != created_id for item in library)
+
+    in_room = client.get(
+        "/api/v1/me/characters",
+        params={"profile_id": profile_id, "room_id": room_id},
+    ).json()["items"]
+    assert any(item["id"] == created_id for item in in_room)
 
 
 def test_coc_agent_allocates_skills_within_budget(client: TestClient) -> None:

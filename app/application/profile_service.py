@@ -12,11 +12,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.mode_agent import deployment_mode, ensure_profile_mode
+from app.domain.character_visibility import visible_characters
 from app.domain.errors import GameError
 from app.infrastructure.db.models import (
     Profile,
     Room,
     RoomCharacter,
+    RoomMember,
     User,
     utcnow,
 )
@@ -96,11 +98,33 @@ class ProfileService:
             )
             return self._to_dict(profile)
 
-    def list_characters(self, profile_id: int) -> list[dict[str, Any]]:
+    def list_characters(
+        self, profile_id: int, room_id: int | None = None
+    ) -> list[dict[str, Any]]:
         with db_session() as session:
             user = self.game_repo.get_or_create_demo_user(session)
             profile = self._require_owned_profile(session, user, profile_id)
             characters = self.repo.list_characters(session, profile.id)
+            linked: set[int] = set()
+            if room_id:
+                member = session.scalar(
+                    select(RoomMember).where(
+                        RoomMember.room_id == room_id,
+                        RoomMember.profile_id == profile.id,
+                    )
+                )
+                if member is not None:
+                    linked = {
+                        int(character_id)
+                        for character_id in session.scalars(
+                            select(RoomCharacter.character_id).where(
+                                RoomCharacter.room_id == room_id,
+                                RoomCharacter.character_id.is_not(None),
+                            )
+                        ).all()
+                        if character_id
+                    }
+            characters = visible_characters(characters, linked)
             return [
                 self._character_dict(character, session=session)
                 for character in characters

@@ -854,7 +854,8 @@ async function loadWaitingCharacters() {
   if (!state.activeProfile || state.session?.status !== "lobby") return;
   try {
     const data = await request(
-      `/api/v1/me/characters?profile_id=${state.activeProfile.id}`
+      `/api/v1/me/characters?profile_id=${state.activeProfile.id}` +
+        `&room_id=${state.sessionId}`
     );
     state.roomCharacters = data.items || [];
   } catch (error) {
