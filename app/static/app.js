@@ -1688,9 +1688,10 @@ function applyComposerNote(session, status, canAct, isGm, isLobby) {
     if (status === "ended") {
       const summary = session.ending || session.state?.ending || "";
       const epilogue = session.state?.ending_epilogue || "";
-      note = `本局已结束${summary ? `：${summary}` : "。"}${
-        epilogue ? ` ${epilogue}` : ""
-      } 发送已关闭；可在下方提交反馈，或返回大厅保留角色。`;
+      // 明确这是“本局结局”，不是整个模组唯一的结局。
+      note = `本局结局（本故事有多个结局）${
+        summary ? `：${summary}` : "。"
+      }${epilogue ? ` ${epilogue}` : ""} 发送已关闭；可在下方提交反馈，或返回大厅保留角色。`;
       tone = "ended";
     } else if (status === "cancelled") {
       note = "房间已取消，无法继续行动。";

@@ -359,9 +359,19 @@ class GameService:
                     str(active_sheet(actor_character).get("secret_line") or "")
                 ],
             )
-            opening_text = self.narration_guard.ensure_question(
-                guard.text.strip() or fallback
-            )
+            opening_text = guard.text.strip() or fallback
+            if settings.narration_pressure_cap_enabled:
+                # 开场同样按节奏截断，避免每局开场都是一大段描写。
+                opening_text = cap_narration(
+                    opening_text,
+                    start_context.get("scene_pressure"),
+                    caps={
+                        "high": settings.narration_high_max_chars,
+                        "normal": settings.narration_normal_max_chars,
+                        "low": settings.narration_low_max_chars,
+                    },
+                )
+            opening_text = self.narration_guard.ensure_question(opening_text)
             start_event = self.repo.append_event(
                 session,
                 room,

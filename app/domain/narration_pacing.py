@@ -13,23 +13,23 @@ from typing import Any
 PRESSURES = ("low", "normal", "high")
 
 DEFAULT_CAPS = {
-    "high": 260,
-    "normal": 700,
-    "low": 1300,
+    "high": 120,
+    "normal": 220,
+    "low": 360,
 }
 
 INSTRUCTIONS = {
     "high": (
-        "场景压力：高。叙事控制在 100–200 字，尽快收在决策点；"
-        "只写最必要的动作、危险与反应，不铺陈环境。"
+        "场景压力：高。叙事控制在 50–100 字，只写 1–2 段；"
+        "只保留最必要的动作、危险与反应，不铺陈环境。"
     ),
     "normal": (
-        "场景压力：常规。叙事控制在 300–600 字，完成一个决策循环；"
-        "保留必要的环境与线索，但不要拖长。"
+        "场景压力：常规。叙事控制在 100–200 字，只写 2–3 段；"
+        "完成一个决策循环即可，不要每轮都展开环境与心理。"
     ),
     "low": (
-        "场景压力：过渡/休整。叙事可到 800–1200 字，允许沉浸式描写与"
-        "关系互动，但仍以一个需要回应的情境收束。"
+        "场景压力：过渡/休整。叙事控制在 200–320 字；"
+        "允许少量沉浸式描写与关系互动，但仍以一个需要回应的情境收束。"
     ),
 }
 
@@ -76,7 +76,7 @@ def cap_narration(
 ) -> str:
     """可选硬截断：优先切在句子边界，避免截断半个句子。"""
     content = str(text or "")
-    cap = int((caps or DEFAULT_CAPS).get(_valid(pressure) or "normal", 700))
+    cap = int((caps or DEFAULT_CAPS).get(_valid(pressure) or "normal", 220))
     if len(content) <= cap:
         return content
     window = content[: cap + 1]

@@ -22,9 +22,9 @@ def test_scene_pressure_derivation() -> None:
 
 
 def test_pressure_instruction_and_prompt() -> None:
-    assert "100–200" in pressure_instruction("high")
-    assert "300–600" in pressure_instruction("normal")
-    assert "800–1200" in pressure_instruction("low")
+    assert "50–100" in pressure_instruction("high")
+    assert "100–200" in pressure_instruction("normal")
+    assert "200–320" in pressure_instruction("low")
     prompt = build_system_prompt({"scene_pressure": "high"})
     assert "场景压力：高" in prompt
 
@@ -82,3 +82,10 @@ def test_context_current_node_preserves_pressure_and_combat() -> None:
     assert node is not None
     assert node["pressure"] == "high"
     assert node["combat"] is True
+
+
+def test_default_caps_keep_normal_narration_short() -> None:
+    text = "雨声压低了走廊的灯。" * 80
+    capped = cap_narration(text, "normal")
+    assert len(capped) <= 221
+    assert capped.endswith("。") or capped.endswith("……")

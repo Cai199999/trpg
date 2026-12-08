@@ -69,9 +69,9 @@ class Settings(BaseSettings):
     semantic_review_timeout_seconds: float = 20.0
     # 叙事节奏：按 scene_pressure 控制长度；硬截断只在句子边界发生。
     narration_pressure_cap_enabled: bool = True
-    narration_high_max_chars: int = 260
-    narration_normal_max_chars: int = 700
-    narration_low_max_chars: int = 1300
+    narration_high_max_chars: int = 120
+    narration_normal_max_chars: int = 220
+    narration_low_max_chars: int = 360
     llm_temperature: float = 0.7
     # v4 推理模型的努力级别（low/high/max）；空字符串表示用服务端默认。
     # 仅对支持 reasoning_effort 的模型生效，旧模型请保持为空。
