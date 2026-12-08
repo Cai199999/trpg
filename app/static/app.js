@@ -4253,8 +4253,9 @@ function updateCharacterPoints() {
   } else {
     setSectionPoints(["skills"], "");
   }
-  el.characterPoints.hidden = false;
-  el.characterPoints.textContent = pointsText;
+  // 蓝色汇总块不再展示；剩余点数只在属性/技能标题右侧显示。
+  el.characterPoints.hidden = true;
+  el.characterPoints.textContent = "";
   if (!String(state.characterSheet.name || "").trim()) {
     warnings.push("还需要一个角色名");
   }
