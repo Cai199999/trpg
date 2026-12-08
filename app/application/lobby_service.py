@@ -120,27 +120,13 @@ class LobbyService:
                 }
                 for item in pack.modules.values()
             ]
-            pregen_sheet = dict((pregen.sheet or {})) if pregen else {}
-            pregen_background = pregen_sheet.get("background")
-            if isinstance(pregen_background, dict):
-                pregen_background = pregen_background.get("personal_description") or ""
-            pregen_payload = (
-                {
-                    "id": pregen.id,
-                    "name": pregen.name,
-                    "avatar": str(pregen_sheet.get("avatar") or ""),
-                    "occupation": str(
-                        pregen_sheet.get("occupation")
-                        or pregen_sheet.get("class")
-                        or ""
-                    ),
-                    "background": str(
-                        pregen_background or pregen_sheet.get("story") or ""
-                    ),
-                }
-                if pregen
-                else None
-            )
+            pregen_payload = self._pregen_payload(pregen) if pregen else None
+            for preset in official_presets:
+                preset["pregens"] = [
+                    self._pregen_payload(candidate)
+                    for candidate in pack.pregens.values()
+                    if preset["id"] in candidate.module_ids or not candidate.module_ids
+                ]
 
             return {
                 "profile": self._profile_dict(profile),
@@ -265,6 +251,21 @@ class LobbyService:
             if pack.id == config["content_pack_hint"]:
                 return pack
         return candidates[0]
+
+    @staticmethod
+    def _pregen_payload(pregen) -> dict[str, Any]:
+        """预制卡在大厅/预设列表里的展示信息。"""
+        sheet = dict(pregen.sheet or {})
+        background = sheet.get("background")
+        if isinstance(background, dict):
+            background = background.get("personal_description") or ""
+        return {
+            "id": pregen.id,
+            "name": pregen.name,
+            "avatar": str(sheet.get("avatar") or ""),
+            "occupation": str(sheet.get("occupation") or sheet.get("class") or ""),
+            "background": str(background or sheet.get("story") or ""),
+        }
 
     def _profile_dict(self, profile: Profile) -> dict[str, Any]:
         return {

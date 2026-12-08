@@ -1,0 +1,51 @@
+{
+  "id": "ada_morrow",
+  "name": "艾达·莫罗",
+  "sheet": {
+    "name": "艾达·莫罗",
+    "occupation": "精神科医生",
+    "avatar": "/static/images/avatar-medic.svg",
+    "age": 44,
+    "luck": 45,
+    "characteristics": {
+      "str": 45,
+      "con": 50,
+      "siz": 55,
+      "dex": 50,
+      "app": 55,
+      "int": 75,
+      "pow": 65,
+      "edu": 70
+    },
+    "skills": {
+      "psychoanalysis": 62,
+      "psychology": 70,
+      "medicine": 45,
+      "first_aid": 40,
+      "library_use": 55,
+      "listen": 45,
+      "persuade": 40,
+      "spot_hidden": 35,
+      "occult": 10
+    },
+    "combat": {
+      "weapons": [],
+      "armor": 0,
+      "conditions": []
+    },
+    "mythos": {
+      "cthulhu_mythos": 0,
+      "sanity_effects": []
+    },
+    "inventory": [
+      "病例本",
+      "镇静剂",
+      "手电"
+    ],
+    "background": {
+      "personal_description": "把每一次失眠都当作可记录的病例，说话轻声，却习惯替别人下结论。",
+      "ideology": "异常行为背后总有可被理解的机制。"
+    },
+    "secret_line": "为了让威廉继续留在观察项目里，我修改过他的一页睡眠记录。"
+  }
+}

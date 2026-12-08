@@ -30,6 +30,16 @@
       "players": { "min": 1, "recommended": 1, "max": 4 },
       "content_rating": "mature",
       "mock_script": "mock/the_thirteenth_bell.json"
+    },
+    {
+      "id": "the_sleepless_castle",
+      "path": "modules/the_sleepless_castle.json",
+      "schema_version": "1.0",
+      "title": "失眠者的古堡",
+      "duration_min": 45,
+      "players": { "min": 1, "recommended": 4, "max": 4 },
+      "content_rating": "mature",
+      "mock_script": "mock/the_sleepless_castle.json"
     }
   ],
   "character_schema": { "path": "schemas/character.schema.json" },
@@ -49,6 +59,26 @@
       "id": "doctor",
       "path": "pregens/doctor.json",
       "module_ids": ["the_thirteenth_bell"]
+    },
+    {
+      "id": "william_harper",
+      "path": "pregens/william_harper.json",
+      "module_ids": ["the_sleepless_castle"]
+    },
+    {
+      "id": "ada_morrow",
+      "path": "pregens/ada_morrow.json",
+      "module_ids": ["the_sleepless_castle"]
+    },
+    {
+      "id": "lucas_fenn",
+      "path": "pregens/lucas_fenn.json",
+      "module_ids": ["the_sleepless_castle"]
+    },
+    {
+      "id": "mara_voss",
+      "path": "pregens/mara_voss.json",
+      "module_ids": ["the_sleepless_castle"]
     }
   ],
   "tools": {

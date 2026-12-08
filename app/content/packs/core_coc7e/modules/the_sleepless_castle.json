@@ -1,0 +1,462 @@
+{
+  "schema_version": "1.0",
+  "id": "the_sleepless_castle",
+  "title": "失眠者的古堡",
+  "genre": "cosmic_horror",
+  "tone": "阴冷、悬疑、心理压迫",
+  "content_rating": "mature",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "coc7e",
+    "version": "1.0",
+    "character_schema_version": "1.0"
+  },
+  "duration": {
+    "target_min": 45,
+    "hard_max_min": 60,
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 10
+      },
+      {
+        "id": "act2",
+        "budget_min": 20
+      },
+      {
+        "id": "act3",
+        "budget_min": 15
+      }
+    ]
+  },
+  "players": {
+    "min": 1,
+    "recommended": 4,
+    "max": 4
+  },
+  "premise": "黑鸦堡连续七夜出现异响：家具移位、湿脚印、午夜钟声。受邀前来的四人发现，所有痕迹都指向一个每晚失去数小时记忆的私家侦探。",
+  "opening": "黑鸦堡的门在雨里敞着。门厅地毯上有一串湿脚印，从大门一直延伸到塔楼，却没有回程。你们低头看表：凌晨四点十七分。你们中的一人记得自己十分钟前才上床。你们下一步做什么？",
+  "character_requirements": {
+    "minimums": {
+      "str": 40,
+      "con": 40,
+      "siz": 40,
+      "dex": 40,
+      "app": 40,
+      "int": 45,
+      "pow": 45,
+      "edu": 40
+    },
+    "recommended": {
+      "str": 45,
+      "con": 45,
+      "siz": 45,
+      "dex": 45,
+      "app": 45,
+      "int": 55,
+      "pow": 50,
+      "edu": 50
+    },
+    "party": [
+      {
+        "attribute": "pow",
+        "min": 50,
+        "at_least": 1
+      },
+      {
+        "attribute": "int",
+        "min": 50,
+        "at_least": 1
+      }
+    ],
+    "notes": "队伍中至少 1 人 POW ≥ 50，至少 1 人 INT ≥ 50；四人预设角色满足条件。"
+  },
+  "npcs": [
+    {
+      "id": "mrs_vale",
+      "name": "维尔太太",
+      "role": "黑鸦堡管家",
+      "knowledge": [
+        "黑鸦堡的旧主人在二十年前举行过一次招魂仪式",
+        "塔楼的门锁早就坏了，是她故意没有修",
+        "失踪者都是仪式名单上的名字"
+      ],
+      "secret": "她每晚打开塔楼的门，是因为她认出附在威廉身上的东西是她失踪的弟弟艾德蒙。",
+      "reply": "维尔太太把茶盘放得很轻：这座堡里没有鬼，只有不肯走的人。你们要是听见楼上有人走动，别喊他的名字。",
+      "goal": "让附在威廉身上的艾德蒙完成仪式，哪怕代价是威廉的记忆。",
+      "attitude": "礼貌、克制，回避所有关于旧主人的问题。"
+    }
+  ],
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "门厅里的湿脚印",
+      "scene_id": "hall",
+      "required_facts": [
+        "门厅的湿脚印从大门延伸到塔楼，没有回程。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "spot_hidden",
+              "gte": 45
+            },
+            {
+              "skill": "track",
+              "gte": 35
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_02",
+          "kind": "clue",
+          "bridge": "脚印绕过镜厅，却没有照出人影",
+          "condition": "kn_01_resolved"
+        },
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "泥水从门厅一路滴到地窖",
+          "condition": "kn_01_resolved",
+          "keywords": [
+            "地窖",
+            "地下室",
+            "泥",
+            "脚印"
+          ]
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "saw_wet_tracks"
+        ],
+        "critical_success": [
+          "saw_wet_tracks",
+          "knows_tower_route"
+        ]
+      },
+      "guidance": {
+        "story": "门厅地毯上有一串湿脚印，通向塔楼。",
+        "standard": "需要侦查或追踪判断脚印的新旧。",
+        "hardcore": "停留太久，楼上传来了脚步声。"
+      }
+    },
+    {
+      "id": "kn_02",
+      "title": "镜厅里慢半拍的倒影",
+      "scene_id": "mirror_gallery",
+      "required_facts": [
+        "镜厅里只有一面镜子没有翻过去，镜中的威廉比他本人慢半拍。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "psychology",
+              "gte": 50
+            },
+            {
+              "skill": "spot_hidden",
+              "gte": 50
+            },
+            {
+              "skill": "occult",
+              "gte": 35
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_04",
+          "kind": "clue",
+          "bridge": "镜框背后刻着塔楼卧室的号码",
+          "condition": "kn_02_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "saw_mirror_lag"
+        ],
+        "failure": [
+          "saw_mirror_lag",
+          "shaken"
+        ]
+      },
+      "guidance": {
+        "story": "镜中的倒影没有跟上威廉的动作。",
+        "standard": "需要心理学、侦查或神秘学判断。",
+        "hardcore": "直视倒影会失去 1 点理智。"
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "地窖里的第二双靴子",
+      "scene_id": "cellar",
+      "required_facts": [
+        "地窖泥地上的靴印与威廉的鞋底完全吻合。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "track",
+              "gte": 40
+            },
+            {
+              "skill": "spot_hidden",
+              "gte": 45
+            },
+            {
+              "skill": "library_use",
+              "gte": 40
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_04",
+          "kind": "clue",
+          "bridge": "地窖的旧日记提到塔楼卧室的录音机",
+          "condition": "kn_03_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "matched_boots"
+        ],
+        "critical_success": [
+          "matched_boots",
+          "found_diary_page"
+        ]
+      },
+      "guidance": {
+        "story": "地窖泥地上有两双脚印，其中一双和威廉的靴子吻合。",
+        "standard": "需要追踪、侦查或查档。",
+        "hardcore": "地窖深处有人在用威廉的声音数数。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "title": "塔楼卧室的录音带",
+      "scene_id": "tower_room",
+      "required_facts": [
+        "录音带录下了威廉在睡眠中与另一个声音对话。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "listen",
+              "gte": 45
+            },
+            {
+              "skill": "psychology",
+              "gte": 50
+            },
+            {
+              "skill": "medicine",
+              "gte": 35
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_05",
+          "kind": "clue",
+          "bridge": "录音里的声音要求把名字还给钟",
+          "condition": "kn_04_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "heard_recording"
+        ],
+        "failure": [
+          "heard_recording",
+          "shaken"
+        ]
+      },
+      "guidance": {
+        "story": "录音机里的声音一半是威廉，一半不是。",
+        "standard": "需要聆听、心理学或医学判断。",
+        "hardcore": "听完整段录音会损失理智。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "title": "钟楼里的名字",
+      "scene_id": "chapel",
+      "required_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "occult",
+              "gte": 40
+            },
+            {
+              "skill": "pow",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "links": [],
+      "flags_by_outcome": {
+        "success": [
+          "made_choice"
+        ],
+        "failure": [
+          "made_choice",
+          "paid_price"
+        ]
+      },
+      "guidance": {
+        "story": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。",
+        "standard": "封印、唤醒威廉，还是离开古堡。",
+        "hardcore": "失败会让威廉成为名单上的下一个名字。"
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "门厅的湿脚印从大门延伸到塔楼，没有回程。",
+      "node_id": "kn_01"
+    },
+    {
+      "id": "clue_02",
+      "text": "镜厅里只有一面镜子没有翻过去，镜中的威廉慢半拍。",
+      "node_id": "kn_02"
+    },
+    {
+      "id": "clue_03",
+      "text": "地窖泥地上的靴印与威廉的鞋底完全吻合。",
+      "node_id": "kn_03"
+    },
+    {
+      "id": "clue_04",
+      "text": "录音带里，威廉在睡眠中用另一个声音说出“把名字还给我”。",
+      "node_id": "kn_04"
+    },
+    {
+      "id": "clue_05",
+      "text": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。",
+      "node_id": "kn_05"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_seal",
+      "keywords": [
+        "封印",
+        "仪式",
+        "名字",
+        "钟",
+        "艾德蒙"
+      ],
+      "summary": "你们把艾德蒙的名字刻回钟腹，古堡的夜恢复了安静。",
+      "epilogue": "威廉醒来时，只记得自己做了一个很长的梦。"
+    },
+    {
+      "id": "ending_wake",
+      "keywords": [
+        "唤醒",
+        "面对",
+        "真相",
+        "威廉",
+        "叫醒"
+      ],
+      "summary": "你们在钟楼叫醒威廉，让他亲眼看见自己夜间做过的事。",
+      "epilogue": "他删掉了所有失眠记录，却开始每晚检查自己的鞋底。"
+    },
+    {
+      "id": "ending_escape",
+      "keywords": [
+        "逃",
+        "离开",
+        "撤",
+        "放弃",
+        "上车"
+      ],
+      "summary": "你们离开黑鸦堡，把钟声留在身后的雨里。",
+      "epilogue": "很多年后，威廉仍会在凌晨四点十七分准时醒来。"
+    },
+    {
+      "id": "ending_lost",
+      "condition": "outcome:failure",
+      "guaranteed": true,
+      "summary": "仪式完成，威廉的名字被刻进钟腹。",
+      "epilogue": "第二天，黑鸦堡多了一位从不睡觉的住客。"
+    },
+    {
+      "id": "ending_cost",
+      "condition": "outcome:success",
+      "default": true,
+      "summary": "你们暂时打断了仪式，但艾德蒙的名字还留在墙上。",
+      "epilogue": "维尔太太站在门口，像是早就知道你们会回来。"
+    }
+  ],
+  "scene": {
+    "id": "blackrook",
+    "name": "黑鸦堡",
+    "map_mode": "zone",
+    "zones": [
+      {
+        "id": "gate",
+        "name": "堡门",
+        "kind": "town",
+        "visible": true
+      },
+      {
+        "id": "hall",
+        "name": "门厅",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "mirror_gallery",
+        "name": "镜厅",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "cellar",
+        "name": "地窖",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "tower_room",
+        "name": "塔楼卧室",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "chapel",
+        "name": "钟楼",
+        "kind": "event",
+        "visible": false
+      }
+    ],
+    "tokens": [
+      {
+        "id": "player",
+        "name": "你们",
+        "position": "gate",
+        "visible": true
+      },
+      {
+        "id": "mrs_vale",
+        "name": "维尔太太",
+        "position": "hall",
+        "visible": false
+      }
+    ]
+  }
+}

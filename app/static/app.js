@@ -7,6 +7,7 @@ const state = {
   user: null,
   roomFilter: "",
   selectedPresetId: null,
+  selectedPresetPregenId: null,
   matchTags: new Set(),
   createTags: new Set(),
   roomTagFilter: new Set(),
@@ -174,6 +175,7 @@ const el = {
   roomStorySource: document.getElementById("room-story-source"),
   presetSection: document.getElementById("preset-section"),
   presetOptions: document.getElementById("preset-options"),
+  presetPregenSelect: document.getElementById("preset-pregen-select"),
   roomTitleInput: document.getElementById("room-title-input"),
   roomAdventureInput: document.getElementById("room-adventure-input"),
   roomTimeTarget: document.getElementById("room-time-target"),
@@ -821,16 +823,13 @@ async function joinRoom(roomId) {
     showToast("请先登录并选择档案");
     return;
   }
-  const lobby = state.lobbyData?.lobby;
   try {
     const view = await request(`/api/v1/rooms/${roomId}/join`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         profile_id: state.activeProfile.id,
-        character: lobby?.pregen
-          ? { source: "pregen", id: lobby.pregen.id }
-          : undefined,
+        // 不指定预制卡：服务端按房间所属模组选择该故事的预设角色。
       }),
     });
     state.sessionId = roomId;
@@ -873,15 +872,15 @@ async function loadWaitingCharacters() {
   } catch (error) {
     state.roomCharacters = [];
   }
-  const pregen = state.lobbyData?.lobby?.pregen;
+  const pregens = roomPregens();
   el.waitingCharacterSelect.replaceChildren();
   const fresh = document.createElement("option");
   fresh.value = "new";
   fresh.textContent = "＋ 新角色";
   el.waitingCharacterSelect.appendChild(fresh);
-  if (pregen) {
+  for (const pregen of pregens) {
     const option = document.createElement("option");
-    option.value = "pregen";
+    option.value = `pregen:${pregen.id}`;
     option.textContent = `${pregen.name}（预设）`;
     el.waitingCharacterSelect.appendChild(option);
   }
@@ -897,7 +896,11 @@ async function loadWaitingCharacters() {
 function updateWaitingCharacterActionLabel() {
   const value = el.waitingCharacterSelect.value;
   el.roomCreateCharacter.textContent =
-    value === "new" ? "创建角色" : value === "pregen" ? "使用预制卡" : "编辑角色";
+    value === "new"
+      ? "创建角色"
+      : value.startsWith("pregen:")
+        ? "使用预设角色"
+        : "编辑角色";
 }
 
 function updateWaitingCharacterPreview() {
@@ -909,8 +912,9 @@ function updateWaitingCharacterPreview() {
       story: "点击“创建角色”设计一个新角色。",
       avatar: "",
     };
-  } else if (value === "pregen") {
-    const pregen = state.lobbyData?.lobby?.pregen;
+  } else if (value.startsWith("pregen:")) {
+    const pregenId = value.slice("pregen:".length);
+    const pregen = roomPregens().find((item) => item.id === pregenId);
     if (pregen) {
       preview = {
         name: `${pregen.name}（预设）`,
@@ -965,11 +969,11 @@ async function handleWaitingCharacterAction() {
     openCharacterCreate(true);
     return;
   }
-  if (value === "pregen") {
+  if (value.startsWith("pregen:")) {
     // 预制卡是内容包模板，不可原地修改；这里直接作为本局角色使用。
-    const pregen = state.lobbyData?.lobby?.pregen;
+    const pregenId = value.slice("pregen:".length);
     state.waitingPreview = null;
-    await setRoomCharacter({ source: "pregen", id: pregen?.id });
+    await setRoomCharacter({ source: "pregen", id: pregenId });
     return;
   }
   const characterId = Number(value.replace("char-", ""));
@@ -1025,6 +1029,44 @@ async function roomControl(action) {
   }
 }
 
+function renderPresetPregens(preset) {
+  const pregens = preset?.pregens || [];
+  el.presetPregenSelect.replaceChildren();
+  for (const pregen of pregens) {
+    const option = document.createElement("option");
+    option.value = pregen.id;
+    option.textContent = `${pregen.name}${
+      pregen.occupation ? ` · ${pregen.occupation}` : ""
+    }`;
+    el.presetPregenSelect.appendChild(option);
+  }
+  state.selectedPresetPregenId = pregens[0]?.id || null;
+  if (!pregens.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "该预设没有专用角色";
+    option.disabled = true;
+    el.presetPregenSelect.appendChild(option);
+  }
+  el.presetPregenSelect.onchange = () => {
+    state.selectedPresetPregenId = el.presetPregenSelect.value || null;
+  };
+}
+
+function roomPreset(moduleId) {
+  const presets = state.lobbyData?.lobby?.official_presets || [];
+  return presets.find((preset) => preset.id === moduleId) || null;
+}
+
+function roomPregens() {
+  const moduleId = state.session?.module?.id;
+  const preset = roomPreset(moduleId);
+  if (preset) return preset.pregens || [];
+  // 生成式房间没有专属预设角色时，沿用内容包默认预制卡。
+  const fallback = state.lobbyData?.lobby?.pregen;
+  return fallback ? [fallback] : [];
+}
+
 async function openCreateRoom() {
   const lobby = state.lobbyData?.lobby;
   if (!lobby) {
@@ -1057,10 +1099,12 @@ async function openCreateRoom() {
       for (const child of el.presetOptions.children) {
         child.classList.toggle("selected", child === option);
       }
-      el.roomTitleInput.value = preset.title;
+      // 房间标题不再自动填成预设名；留空时由服务端使用模组标题。
+      renderPresetPregens(preset);
     });
     el.presetOptions.appendChild(option);
   }
+  renderPresetPregens(presets[0] || null);
   el.roomStorySource.value = "generated";
   el.presetSection.hidden = true;
   el.roomTitleInput.value = "";
@@ -1200,11 +1244,16 @@ async function createRoomFromModal() {
   const pack = lobby.content_pack || {};
   const dmMode = el.roomDmMode.value === "host_dm";
   // GM 不需要自己的角色：GM 模式不注入任何预制卡/角色信息。
-  const character = dmMode
-    ? undefined
-    : lobby.pregen
-      ? { source: "pregen", id: lobby.pregen.id }
-      : undefined;
+  let character;
+  if (!dmMode) {
+    const pregenId =
+      source === "preset"
+        ? state.selectedPresetPregenId ||
+          preset?.pregens?.[0]?.id ||
+          lobby.pregen?.id
+        : lobby.pregen?.id;
+    character = pregenId ? { source: "pregen", id: pregenId } : undefined;
+  }
   const options = {
     ruleset_id: lobby.ruleset.id,
     ruleset_version: lobby.ruleset.version,
@@ -3893,7 +3942,18 @@ function renderCharacterForm() {
         input.value = value ?? "";
       }
       if (field.placeholder) input.placeholder = field.placeholder;
+      const attributeLimits = attributeInputLimits(field.path);
+      if (attributeLimits) {
+        input.min = attributeLimits.minimum;
+        input.max = attributeLimits.maximum;
+        input.step = 1;
+      }
       input.addEventListener("input", () => {
+        if (attributeLimits) {
+          applyAttributeInput(field.path, input, false);
+          updateCharacterPoints();
+          return;
+        }
         let next = input.value;
         if (field.kind === "number") {
           next = next === "" ? 0 : Number(next);
@@ -3901,6 +3961,13 @@ function renderCharacterForm() {
         setPath(state.characterSheet, field.path, next);
         updateCharacterPoints();
       });
+      if (attributeLimits) {
+        // 失焦时再夹紧到合法范围，避免玩家输入过程中被逐字符改写。
+        input.addEventListener("change", () => {
+          applyAttributeInput(field.path, input, true);
+          updateCharacterPoints();
+        });
+      }
       wrapper.append(label, input);
       if (section.id === "skills" && field.deletable) {
         const remove = document.createElement("button");
@@ -4253,6 +4320,87 @@ function setSectionPoints(sectionIds, text, over = false) {
   }
 }
 
+function attributeInputLimits(fieldPath) {
+  const requirements = state.characterData?.requirements;
+  if (!requirements || !fieldPath) return null;
+  const path = String(fieldPath);
+  const attributePath = String(requirements.attribute_path || "");
+  if (!attributePath || !path.startsWith(`${attributePath}.`)) return null;
+  const key = path.slice(attributePath.length + 1);
+  const minimums = requirements.minimums || {};
+  const maximums = requirements.maximums || {};
+  if (!(key in minimums)) return null;
+  return {
+    key,
+    minimum: Number(minimums[key]),
+    maximum: Number(maximums[key] ?? 99),
+  };
+}
+
+function attributeSpent(attributes, requirements) {
+  const minimums = requirements.minimums || {};
+  const maximums = requirements.maximums || {};
+  const costMap = requirements.cost_map;
+  let spent = 0;
+  for (const [key, minimum] of Object.entries(minimums)) {
+    const value = Number(attributes[key] ?? minimum);
+    if (!Number.isFinite(value) || value < Number(minimum)) continue;
+    if (maximums[key] !== undefined && value > Number(maximums[key])) continue;
+    if (costMap) {
+      spent +=
+        Number(costMap[String(value)] ?? 0) -
+        Number(costMap[String(minimum)] ?? 0);
+    } else {
+      spent += Math.max(0, value - Number(minimum));
+    }
+  }
+  return spent;
+}
+
+function applyAttributeInput(fieldPath, input, commit) {
+  const limits = attributeInputLimits(fieldPath);
+  const requirements = state.characterData?.requirements;
+  if (!limits || !requirements || !state.characterSheet) return;
+  const current = Number(getPath(state.characterSheet, fieldPath));
+  const raw = input.value === "" ? Number.NaN : Number(input.value);
+  if (!Number.isFinite(raw)) {
+    if (commit) {
+      const fallback = Number.isFinite(current)
+        ? current
+        : Number(limits.minimum);
+      input.value = fallback;
+      setPath(state.characterSheet, fieldPath, fallback);
+    }
+    return;
+  }
+  let value = Math.round(raw);
+  if (commit) {
+    value = Math.max(limits.minimum, Math.min(limits.maximum, value));
+  }
+  if (value < limits.minimum || value > limits.maximum) {
+    // 输入过程中先不写入状态；失焦时再夹紧，避免出现非法属性值。
+    if (commit) input.value = current;
+    return;
+  }
+  const total = Number(requirements.points_total || 0);
+  const attributes = getPath(state.characterSheet, requirements.attribute_path) || {};
+  const currentSpent = attributeSpent(attributes, requirements);
+  setPath(state.characterSheet, fieldPath, value);
+  const nextSpent = attributeSpent(attributes, requirements);
+  // 只阻止“继续增加”的点数超支；已经超支的旧卡仍可以通过降低属性修复。
+  if (nextSpent > total && nextSpent >= currentSpent) {
+    // 点数不足时回退，绝不把剩余点数显示成负数。
+    const fallback = Number.isFinite(current) ? current : limits.minimum;
+    setPath(state.characterSheet, fieldPath, fallback);
+    if (commit) {
+      input.value = fallback;
+      showToast("属性点不足，已还原为调整前的数值");
+    }
+    return;
+  }
+  if (commit) input.value = value;
+}
+
 function updateCharacterPoints() {
   const requirements = state.characterData?.requirements;
   if (!requirements || !state.characterSheet) {
@@ -4292,11 +4440,14 @@ function updateCharacterPoints() {
   const remaining = total - spent;
   setSectionPoints(
     ["attributes", "characteristics", "abilities"],
-    total > 0 ? `已用 ${spent}/${total} · 剩余 ${remaining}` : "",
+    total > 0
+      ? `已用 ${spent}/${total} · 剩余 ${Math.max(0, remaining)}`
+      : "",
     remaining < 0
   );
   let pointsText =
-    `可追加属性点（在最低值之上）：已用 ${spent} / ${total}，剩余 ${remaining}；` +
+    `可追加属性点（在最低值之上）：已用 ${spent} / ${total}，` +
+    `剩余 ${Math.max(0, remaining)}；` +
     "不要求全部用完。最低要求：" +
     Object.entries(minimums)
       .map(([key, value]) => `${key.toUpperCase()} ${value}`)
@@ -4308,7 +4459,10 @@ function updateCharacterPoints() {
     const skillRemaining = skillState.totalBudget - skillState.totalSpent;
     setSectionPoints(
       ["skills"],
-      `已用 ${skillState.totalSpent}/${skillState.totalBudget} · 剩余 ${skillRemaining}`,
+      `已用 ${skillState.totalSpent}/${skillState.totalBudget} · 剩余 ${Math.max(
+        0,
+        skillRemaining
+      )}`,
       skillRemaining < 0
     );
     pointsText +=

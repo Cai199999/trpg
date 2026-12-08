@@ -207,6 +207,12 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert "playClockLabel" in script
     assert "applyComposerNote" in script
     assert "message-badge" in script
+    # 属性点输入不能越界，剩余点数不允许出现负数。
+    assert "attributeInputLimits" in script
+    assert "applyAttributeInput" in script
+    # 预设故事允许选择该模组自己的预制角色。
+    assert "renderPresetPregens" in script
+    assert 'id="preset-pregen-select"' in html
 
     for name in ("coc", "dnd", "custom", "avatar-detective"):
         image = client.get(f"/static/images/{name}.svg")

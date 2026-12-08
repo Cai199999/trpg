@@ -174,7 +174,8 @@ manifest 必填：
 - d100 roll-under、困难/极难、奖励/惩罚骰、成功等级；
 - 理智检定与损失、单次 ≥5 临时疯狂提示；
 - 对抗、最小攻击/伤害、急救；
-- 原创《第十三声钟》。
+- 原创《第十三声钟》；
+- 原创四人预设《失眠者的古堡》（含玩家设计的私家侦探威廉·哈珀，仅在该模组出现）。
 
 ### D&D 5e SRD 5.1
 
@@ -231,7 +232,7 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
 
 - `background` / `tags`：三套大厅各自的视觉风格与标签；
 - `ruleset` / `module` / `pregen`：当前规则、入门模组与预制卡；
-- `official_presets`：官方预设模组列表；
+- `official_presets`：官方预设模组列表，每项带该模组自己的 `pregens`；预制卡按 `module_ids` 隔离；
 - `rooms`：同一规则系统下的开放房间（含 `mine`、人数、房主）；
 - `character_panel`：按规则引擎生成的属性预览（CoC/DnD/自定义各不相同）；
 - `characters`：当前档案角色库；
@@ -293,7 +294,8 @@ WS   /ws/rooms/{id}?last_seq=&profile_id=
 
 房间不再强制官方预设与标题：
 
-- `story_source=preset`：使用内容包官方预设；
+- `story_source=preset`：使用内容包官方预设；房间标题留空时使用该模组标题，选择预设不再自动把标题填成模组名；
+- 预设角色按模组隔离：选择预设故事时可从该模组的 `pregens` 中选一个，跨模组调用会被服务端拒绝；
 - `story_source=generated`：用元素 / 风格 / 机制标签生成 3 节点短局；
 - 标题可选，留空由标题生成器产出自然标题（地点 + 物/形容词组合，不再拼接“标签·标签”）；
 - 创建房间不选角色；角色在进入房间后的等待区选择/创建。

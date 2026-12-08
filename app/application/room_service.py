@@ -133,6 +133,7 @@ class RoomService:
                     version,
                     requested_ruleset_id=spec.ruleset_id,
                     allow_custom=spec.allow_custom_character,
+                    module_id=spec.module_id,
                 )
             if spec.module_id:
                 module = self._module(pack, spec.module_id)
@@ -282,6 +283,7 @@ class RoomService:
                     version,
                     requested_ruleset_id=room.ruleset_id,
                     allow_custom=room.allow_custom_character,
+                    module_id=room.module_id,
                 )
                 report = ruleset.validate_character(sheet, pack=pack)
                 if not report.ok:
@@ -621,6 +623,7 @@ class RoomService:
                 version,
                 requested_ruleset_id=room.ruleset_id,
                 allow_custom=room.allow_custom_character,
+                module_id=room.module_id,
             )
             report = ruleset.validate_character(sheet, pack=pack)
             if not report.ok:
@@ -733,6 +736,7 @@ class RoomService:
         *,
         requested_ruleset_id: str,
         allow_custom: bool = True,
+        module_id: str | None = None,
     ) -> tuple[dict[str, Any], int | None]:
         spec = dict(character_spec or {})
         source = str(spec.get("source") or "pregen")
@@ -740,12 +744,27 @@ class RoomService:
         if source == "pregen":
             pregen_id = spec.get("id")
             if not pregen_id:
-                pregen_id = next(iter(pack.pregens), None)
+                # 未指定时选当前模组的预制卡，而不是内容包里的第一张。
+                pregen_id = next(
+                    (
+                        key
+                        for key, item in pack.pregens.items()
+                        if not module_id or module_id in item.module_ids
+                    ),
+                    next(iter(pack.pregens), None),
+                )
             if not pregen_id or pregen_id not in pack.pregens:
                 raise GameError(
                     "CHARACTER_NOT_FOUND", f"预制卡不存在：{pregen_id}", 404
                 )
-            return copy.deepcopy(pack.pregens[pregen_id].sheet), None
+            pregen = pack.pregens[pregen_id]
+            if module_id and pregen.module_ids and module_id not in pregen.module_ids:
+                raise GameError(
+                    "CHARACTER_NOT_FOUND",
+                    "这张预制卡不属于当前故事",
+                    404,
+                )
+            return copy.deepcopy(pregen.sheet), None
 
         if source == "library":
             character_id = spec.get("character_id")

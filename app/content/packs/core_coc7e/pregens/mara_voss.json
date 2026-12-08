@@ -1,0 +1,58 @@
+{
+  "id": "mara_voss",
+  "name": "玛拉·沃斯",
+  "sheet": {
+    "name": "玛拉·沃斯",
+    "occupation": "城堡看守",
+    "avatar": "/static/images/avatar-ranger.svg",
+    "age": 38,
+    "luck": 55,
+    "characteristics": {
+      "str": 65,
+      "con": 60,
+      "siz": 60,
+      "dex": 55,
+      "app": 45,
+      "int": 50,
+      "pow": 60,
+      "edu": 45
+    },
+    "skills": {
+      "listen": 50,
+      "spot_hidden": 50,
+      "mechanical_repair": 40,
+      "fighting_brawl": 50,
+      "track": 35,
+      "survival": 40,
+      "first_aid": 30,
+      "intimidate": 15,
+      "stealth": 35
+    },
+    "combat": {
+      "weapons": [
+        {
+          "id": "flashlight",
+          "name": "铁皮手电",
+          "skill": "fighting_brawl",
+          "damage": "1d6"
+        }
+      ],
+      "armor": 0,
+      "conditions": []
+    },
+    "mythos": {
+      "cthulhu_mythos": 0,
+      "sanity_effects": []
+    },
+    "inventory": [
+      "铁皮手电",
+      "钥匙串",
+      "雨衣"
+    ],
+    "background": {
+      "personal_description": "在黑鸦堡守了十二年，熟悉每一道门轴的声音，对陌生人保持距离。",
+      "ideology": "活人比鬼可怕，锁好门最要紧。"
+    },
+    "secret_line": "最近几夜，我看见威廉在雨里走向塔楼，却没有叫住他；我怕说出来，别人会认定是他干的。"
+  }
+}

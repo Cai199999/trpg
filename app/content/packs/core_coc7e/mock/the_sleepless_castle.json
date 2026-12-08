@@ -1,0 +1,233 @@
+{
+  "stages": [
+    {
+      "id": "start",
+      "when": {
+        "mode": "start"
+      },
+      "narration": "黑鸦堡的门在雨里敞着。门厅地毯上有一串湿脚印，从大门一直延伸到塔楼，却没有回程。你们低头看表：凌晨四点十七分。你们中的一人记得自己十分钟前才上床。你们下一步做什么？"
+    },
+    {
+      "id": "kn_01",
+      "when": {
+        "current_node_id": "kn_01",
+        "keywords": [
+          "脚印",
+          "门厅",
+          "湿",
+          "调查",
+          "查看",
+          "追踪"
+        ]
+      },
+      "narration": "你们蹲下看那串湿脚印。泥水还没有干，鞋跟的纹路很深，像是有人走得很慢。脚印绕过镜厅，往塔楼的方向去了。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "spot_hidden",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "hall"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_01",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你们蹲下看那串湿脚印。泥水还没有干，鞋跟的纹路很深，像是有人走得很慢。脚印绕过镜厅，往塔楼的方向去了。",
+        "failure": "雨声太大，你们几乎看不清脚印的新旧。直到手电扫过地毯边缘，才发现泥水一直延伸到塔楼。",
+        "critical_success": "你们不仅看清了脚印，还发现其中一双鞋跟磨损的形状和威廉的靴子一模一样。",
+        "critical_failure": "你们靠得太近，楼上的脚步声突然停了。湿脚印在灯下像刚被踩出来。"
+      }
+    },
+    {
+      "id": "kn_02",
+      "when": {
+        "current_node_id": "kn_02",
+        "keywords": [
+          "镜厅",
+          "镜子",
+          "倒影",
+          "镜像",
+          "看"
+        ]
+      },
+      "narration": "镜厅里所有镜子都翻了过去，只有正中央那一面还亮着。镜中的威廉抬起手，比他自己慢了半拍。",
+      "tool_calls": [
+        {
+          "tool": "coc_sanity_check",
+          "args": {
+            "kind": "sanity",
+            "success_loss": 1,
+            "failure_loss": 3
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "mirror_gallery"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_02",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "镜厅里所有镜子都翻了过去，只有正中央那一面还亮着。镜中的威廉抬起手，比他自己慢了半拍。",
+        "failure": "你们推开门，镜厅里空无一人。可当威廉转身时，镜子里的人还站在原地。",
+        "critical_success": "你们一眼看出倒影的延迟不是错觉。镜框背后刻着一行小字：塔楼卧室，四点十七分。",
+        "critical_failure": "镜中的威廉对你们笑了一下，而站在你们身边的威廉没有。"
+      }
+    },
+    {
+      "id": "kn_03",
+      "when": {
+        "current_node_id": "kn_03",
+        "keywords": [
+          "地窖",
+          "地下室",
+          "靴子",
+          "泥",
+          "档案"
+        ]
+      },
+      "narration": "地窖泥地上有两双脚印。其中一双和威廉的靴底完全吻合。角落里压着一本被撕掉一页的旧日记。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "track",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "cellar"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_03",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "地窖泥地上有两双脚印。其中一双和威廉的靴底完全吻合。角落里压着一本被撕掉一页的旧日记。",
+        "failure": "地窖太暗，你们只看见墙上渗下的泥水。退出来时，威廉发现自己的鞋底全是湿泥。",
+        "critical_success": "你们找到那页被撕掉的日记：招魂仪式需要一个“愿意在夜里行走的人”。",
+        "critical_failure": "你们在地窖里停留太久。身后的铁门自己合上，门缝里传来维尔太太的声音：别叫他的名字。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "when": {
+        "current_node_id": "kn_04",
+        "keywords": [
+          "录音",
+          "录音带",
+          "塔楼",
+          "卧室",
+          "听"
+        ]
+      },
+      "narration": "塔楼卧室的录音机还在转。磁带里，威廉在睡眠中用另一个声音说：把名字还给我。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "listen",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "tower_room"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_04",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "塔楼卧室的录音机还在转。磁带里，威廉在睡眠中用另一个声音说：把名字还给我。",
+        "failure": "录音带沙沙作响，你们只听见自己的呼吸。可当威廉靠近时，录音机突然清晰地叫出了他的名字。",
+        "critical_success": "你们听出录音里的第二个声音属于一个叫艾德蒙·维尔的人，而维尔太太正是他的姐姐。",
+        "critical_failure": "你们听完整段录音。最后一秒，那个声音说：下一个就是你。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "when": {
+        "current_node_id": "kn_05",
+        "keywords": [
+          "钟楼",
+          "名字",
+          "仪式",
+          "封印",
+          "唤醒",
+          "离开"
+        ]
+      },
+      "narration": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。钟锤悬在半空，像在等有人替它落下。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "occult",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "chapel"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_05",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。钟锤悬在半空，像在等有人替它落下。",
+        "failure": "你们冲上钟楼。钟锤已经落下，名字的最后一笔在石墙上自己延长。",
+        "critical_success": "你们看清了仪式的完整步骤：把名字刻回钟腹，或者叫醒那个替它行走的人。",
+        "critical_failure": "钟声响起。你们听见威廉的名字被刻进石头，而威廉本人安静地站在一旁。"
+      }
+    }
+  ]
+}
