@@ -38,6 +38,7 @@ const state = {
   agentSheet: null,
   returnToCreateRoom: false,
   editingCharacterId: null,
+  waitingPreview: null,
   polling: null,
   ws: null,
   wsRetry: null,
@@ -888,6 +889,46 @@ function updateWaitingCharacterActionLabel() {
     value === "new" ? "创建角色" : value === "pregen" ? "使用预制卡" : "编辑角色";
 }
 
+function updateWaitingCharacterPreview() {
+  const value = el.waitingCharacterSelect.value || "new";
+  const mode = state.activeProfile?.slot || state.characterData?.mode;
+  const fallback = MODE_META[mode]?.avatar || MODE_META.custom.avatar;
+  let preview = null;
+  if (value === "new") {
+    preview = {
+      name: "新角色",
+      story: "点击“创建角色”设计一个新角色。",
+      avatar: "",
+    };
+  } else if (value === "pregen") {
+    const pregen = state.lobbyData?.lobby?.pregen;
+    if (pregen) {
+      preview = {
+        name: `预制卡：${pregen.name}`,
+        story: pregen.background || pregen.occupation || "预制角色卡",
+        avatar: pregen.avatar || "",
+      };
+    }
+  } else {
+    const characterId = Number(value.replace("char-", ""));
+    const item = (state.roomCharacters || []).find(
+      (character) => character.id === characterId
+    );
+    if (item) {
+      preview = {
+        name: item.name,
+        story: item.background || item.occupation || "已有角色",
+        avatar: item.avatar || "",
+      };
+    }
+  }
+  state.waitingPreview = preview;
+  if (!preview) return;
+  el.waitingCharacterTitle.textContent = preview.name;
+  el.waitingCharacterBg.textContent = preview.story;
+  el.waitingCharacterAvatar.src = preview.avatar || fallback;
+}
+
 async function setRoomCharacter(character) {
   if (!state.sessionId || !state.activeProfile) return;
   try {
@@ -918,6 +959,7 @@ async function handleWaitingCharacterAction() {
   if (value === "pregen") {
     // 预制卡是内容包模板，不可原地修改；这里直接作为本局角色使用。
     const pregen = state.lobbyData?.lobby?.pregen;
+    state.waitingPreview = null;
     await setRoomCharacter({ source: "pregen", id: pregen?.id });
     return;
   }
@@ -1734,14 +1776,12 @@ function render() {
 
   if (isLobby) {
     el.waitingStatus.textContent = `${members.length} 人已加入`;
-    el.waitingCharacterTitle.textContent =
-      session.character?.name || "未选择角色";
+    const preview = state.waitingPreview || session.character;
+    el.waitingCharacterTitle.textContent = preview?.name || "未选择角色";
     el.waitingCharacterBg.textContent =
-      session.character?.story || "进入等待区后选择或创建角色。";
+      preview?.story || "进入等待区后选择或创建角色。";
     el.waitingCharacterAvatar.src =
-      session.character?.avatar ||
-      MODE_META[mode]?.avatar ||
-      MODE_META.custom.avatar;
+      preview?.avatar || MODE_META[mode]?.avatar || MODE_META.custom.avatar;
     renderWaitingMembers(members, session.current_member_id, isHost, isGm);
     renderWaitingChat(session.messages);
   }
@@ -4313,6 +4353,7 @@ async function saveCharacter() {
       closeDrawer(el.characterCreateView);
       if (returnToRoom && state.sessionId) {
         state.returnToCreateRoom = false;
+        state.waitingPreview = null;
         await setRoomCharacter({
           source: "library",
           character_id: updated.id,
@@ -4342,6 +4383,7 @@ async function saveCharacter() {
       );
       const createdId = state.session.created_character_id;
       state.returnToCreateRoom = false;
+      state.waitingPreview = null;
       closeDrawer(el.characterCreateView);
       render();
       await loadWaitingCharacters();
@@ -5081,10 +5123,10 @@ el.roomCreateCharacter.addEventListener(
   "click",
   handleWaitingCharacterAction
 );
-el.waitingCharacterSelect.addEventListener(
-  "change",
-  updateWaitingCharacterActionLabel
-);
+el.waitingCharacterSelect.addEventListener("change", () => {
+  updateWaitingCharacterActionLabel();
+  updateWaitingCharacterPreview();
+});
 el.characterFavoriteBtn.addEventListener("click", toggleCharacterFavorite);
 el.characterDeleteBtn.addEventListener("click", deleteCharacter);
 el.createCharacterBtn.addEventListener("click", () =>

@@ -17,6 +17,18 @@ def _lobby(client: TestClient, profile: dict) -> dict:
     return response.json()
 
 
+def test_lobby_pregen_has_preview_fields(client: TestClient) -> None:
+    profiles = _profiles(client)
+    coc = _lobby(client, profiles["coc"])["lobby"]
+
+    pregen = coc["pregen"]
+    assert pregen is not None
+    assert pregen["id"] and pregen["name"]
+    assert "avatar" in pregen
+    assert "occupation" in pregen
+    assert "background" in pregen
+
+
 def test_three_lobbies_have_distinct_style_tags_and_panel(
     client: TestClient,
 ) -> None:

@@ -120,6 +120,27 @@ class LobbyService:
                 }
                 for item in pack.modules.values()
             ]
+            pregen_sheet = dict((pregen.sheet or {})) if pregen else {}
+            pregen_background = pregen_sheet.get("background")
+            if isinstance(pregen_background, dict):
+                pregen_background = pregen_background.get("personal_description") or ""
+            pregen_payload = (
+                {
+                    "id": pregen.id,
+                    "name": pregen.name,
+                    "avatar": str(pregen_sheet.get("avatar") or ""),
+                    "occupation": str(
+                        pregen_sheet.get("occupation")
+                        or pregen_sheet.get("class")
+                        or ""
+                    ),
+                    "background": str(
+                        pregen_background or pregen_sheet.get("story") or ""
+                    ),
+                }
+                if pregen
+                else None
+            )
 
             return {
                 "profile": self._profile_dict(profile),
@@ -153,9 +174,7 @@ class LobbyService:
                         "duration_min": module.duration_min,
                         "players": module.players,
                     },
-                    "pregen": (
-                        {"id": pregen.id, "name": pregen.name} if pregen else None
-                    ),
+                    "pregen": pregen_payload,
                     "character_panel": asdict(panel),
                     "characters": [
                         self._character_dict(character) for character in characters
