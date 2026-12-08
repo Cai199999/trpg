@@ -8,6 +8,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+# 模型偶尔会用句号收尾；这里补一个开放问句，保证每轮都有行动入口。
+DEFAULT_GUIDANCE_QUESTION = "接下来，你们准备怎么做？"
+_CLOSING_CHARS = "\"'”’」』）)】] "
+
 
 @dataclass(frozen=True)
 class GuardResult:
@@ -16,6 +20,17 @@ class GuardResult:
 
 
 class NarrationGuard:
+    @staticmethod
+    def ensure_question(text: str, question: str = DEFAULT_GUIDANCE_QUESTION) -> str:
+        """保证公开叙事最后一句是问句；没有则补一句开放引导。"""
+        cleaned = str(text or "").rstrip()
+        if not cleaned:
+            return question
+        tail = cleaned.rstrip(_CLOSING_CHARS)
+        if tail.endswith(("？", "?")):
+            return cleaned
+        return f"{cleaned}\n\n{question}"
+
     def inspect(
         self,
         text: str,
@@ -32,6 +47,11 @@ class NarrationGuard:
             if term and term in sanitized:
                 sanitized = sanitized.replace(term, "……")
                 issues.append("character_secret_line")
+
+        truth = str(run_sheet.get("gm_truth") or "").strip()
+        if truth and truth in sanitized:
+            sanitized = sanitized.replace(truth, "……")
+            issues.append("gm_truth")
 
         for npc in run_sheet.get("npcs", []):
             secret = str(npc.get("secret", "") or "").strip()

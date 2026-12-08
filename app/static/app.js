@@ -1053,6 +1053,19 @@ function renderPresetPregens(preset) {
   };
 }
 
+function applyPresetDuration(preset) {
+  const minutes = Number(preset?.duration_min);
+  if (!Number.isFinite(minutes) || minutes <= 0) return;
+  const value = String(minutes);
+  if (!Array.from(el.roomTimeTarget.options).some((item) => item.value === value)) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = `${minutes} 分钟`;
+    el.roomTimeTarget.appendChild(option);
+  }
+  el.roomTimeTarget.value = value;
+}
+
 function roomPreset(moduleId) {
   const presets = state.lobbyData?.lobby?.official_presets || [];
   return presets.find((preset) => preset.id === moduleId) || null;
@@ -1101,6 +1114,7 @@ async function openCreateRoom() {
       }
       // 房间标题不再自动填成预设名；留空时由服务端使用模组标题。
       renderPresetPregens(preset);
+      applyPresetDuration(preset);
     });
     el.presetOptions.appendChild(option);
   }
@@ -5268,6 +5282,15 @@ el.roomStorySource.addEventListener("change", () => {
   const source = el.roomStorySource.value;
   el.presetSection.hidden = source !== "preset";
   applyCreateTagVisibility(source);
+  if (source === "preset") {
+    const preset =
+      roomPreset(state.selectedPresetId) ||
+      state.lobbyData?.lobby?.official_presets?.[0];
+    if (preset) {
+      renderPresetPregens(preset);
+      applyPresetDuration(preset);
+    }
+  }
 });
 el.cancelCreateRoom.addEventListener("click", () =>
   closeDrawer(el.createRoomModal)

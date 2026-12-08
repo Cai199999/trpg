@@ -98,3 +98,42 @@ def test_pregen_cannot_cross_module(client: TestClient) -> None:
     )
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "CHARACTER_NOT_FOUND"
+
+
+def test_sleepless_castle_public_premise_does_not_spoil_detective() -> None:
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    pack = ContentPackLoader().get("core_coc7e", "1.0.0")
+    module = pack.module("the_sleepless_castle").data
+    premise = module["premise"]
+    assert "威廉" not in premise
+    assert "私家侦探" not in premise
+    assert "源头" in module["gm_truth"]
+    william = pack.pregens["william_harper"].sheet
+    assert "卢卡斯" in william["background"]["personal_description"]
+    assert "恶灵" not in william["secret_line"]
+    assert "源头" not in william["secret_line"]
+
+
+def test_sleepless_castle_pregens_are_connected() -> None:
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    pack = ContentPackLoader().get("core_coc7e", "1.0.0")
+    backgrounds = {
+        pid: pack.pregens[pid].sheet["background"]["personal_description"]
+        for pid in ("william_harper", "ada_morrow", "lucas_fenn", "mara_voss")
+    }
+    assert "卢卡斯" in backgrounds["william_harper"]
+    assert "威廉" in backgrounds["ada_morrow"]
+    assert "维尔太太" in backgrounds["lucas_fenn"]
+    assert "维尔太太" in backgrounds["mara_voss"]
+
+
+def test_story_instance_keeps_question_at_end() -> None:
+    from app.application.story_service import StoryService
+
+    instance = StoryService().instantiate(
+        {"id": "demo", "opening": "门开着。你们准备先查哪里？"}, seed=3
+    )
+    assert instance["opening"].endswith("？")
+    assert "本局细节" in instance["opening"]

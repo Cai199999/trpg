@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import copy
+import re
 import secrets
 from dataclasses import dataclass
 from typing import Any
@@ -44,5 +45,13 @@ class StoryService:
         }
         opening = data.get("opening")
         if opening:
-            data["opening"] = f"{opening}（本局细节：{detail}）"
+            suffix = f"（本局细节：{detail}）"
+            # 开场以问句收尾时，把本局细节插在问句前，保持“最后一句是问句”。
+            tail = re.search(r"([^。！？\n]*[？?])\s*$", str(opening))
+            if tail:
+                data["opening"] = (
+                    f"{str(opening)[: tail.start()]}{suffix}{tail.group(1)}"
+                )
+            else:
+                data["opening"] = f"{opening}{suffix}"
         return data

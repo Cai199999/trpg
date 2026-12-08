@@ -107,3 +107,34 @@ def test_idle_hint_is_a_separate_message(monkeypatch) -> None:
     assert hints[-1].text.startswith("（提示）")
     assert "kn_" not in hints[-1].text
     assert "pending_hint" not in view.state
+
+
+def test_start_and_action_narration_end_with_question() -> None:
+    room_id = _create_room(
+        "coc",
+        ruleset_id="coc7e",
+        content_pack_id="core_coc7e",
+        module_id="the_thirteenth_bell",
+        character={"source": "pregen", "id": "reporter"},
+    )
+    service = GameService(llm=PsychologyLLM())
+    view = service.start(room_id)
+    assert view.messages[0].text.rstrip().endswith(("？", "?"))
+
+    view = service.act(room_id, "我向旅店老板打听钟声和失踪的人")
+    assert view.messages[-1].text.rstrip().endswith(("？", "?"))
+
+
+def test_narration_guard_keeps_existing_question_and_adds_missing_one() -> None:
+    from app.application.narration_guard import (
+        DEFAULT_GUIDANCE_QUESTION,
+        NarrationGuard,
+    )
+
+    guard = NarrationGuard()
+    assert guard.ensure_question("雨停了。你要先看门，还是先上楼？") == (
+        "雨停了。你要先看门，还是先上楼？"
+    )
+    appended = guard.ensure_question("雨停了。")
+    assert appended.endswith(DEFAULT_GUIDANCE_QUESTION)
+    assert appended.startswith("雨停了。")

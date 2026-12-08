@@ -359,7 +359,9 @@ class GameService:
                     str(active_sheet(actor_character).get("secret_line") or "")
                 ],
             )
-            opening_text = guard.text.strip() or fallback
+            opening_text = self.narration_guard.ensure_question(
+                guard.text.strip() or fallback
+            )
             start_event = self.repo.append_event(
                 session,
                 room,
@@ -943,6 +945,19 @@ class GameService:
                     "semantic": semantic,
                     "blocked": hard,
                 }
+                # 用户要求每轮公开叙事最后一句都是问句：
+                # 如果模型把问句写在末尾并被拆成 pending_hint，这里把它放回正文，
+                # 避免玩家看到的最后一句话是陈述句。
+                hint_tail = str(trailing_hint or "").rstrip("\"'”’」』）)】] ")
+                if hint_tail.endswith(("？", "?")):
+                    narration_text = self.narration_guard.ensure_question(
+                        f"{narration_text}\n\n{trailing_hint}"
+                    )
+                    trailing_hint = None
+                else:
+                    narration_text = self.narration_guard.ensure_question(
+                        narration_text
+                    )
                 state["clock_min"] = int(state.get("clock_min", 0)) + 1
                 if (
                     trailing_hint

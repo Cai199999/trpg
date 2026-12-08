@@ -154,7 +154,9 @@ def test_hard_validation_blocks_narration_and_writes_snapshot() -> None:
     narrative = next(
         event for event in reversed(events) if event["type"] == "narrative.completed"
     )
-    assert narrative["payload"]["text"] == "你停顿了一下，周围的动静仍在继续。"
+    assert narrative["payload"]["text"].startswith("你停顿了一下，周围的动静仍在继续。")
+    # 每轮公开叙事最后一句必须是问句。
+    assert narrative["payload"]["text"].rstrip().endswith(("？", "?"))
     assert "state.number_mismatch" in narrative["payload"]["flagged"]
 
     flagged = next(
@@ -167,7 +169,8 @@ def test_hard_validation_blocks_narration_and_writes_snapshot() -> None:
     assert validation["blocked"] is True
     assert validation["hard"] is True
     assert validation["semantic"]["status"] == "disabled"
-    assert payload["final_narrative"] == "你停顿了一下，周围的动静仍在继续。"
+    assert payload["final_narrative"].startswith("你停顿了一下，周围的动静仍在继续。")
+    assert payload["final_narrative"].rstrip().endswith(("？", "?"))
 
     report = service.diagnose_room(room_id, profile["id"])
     assert report["metrics"]["narration_validation_blocked"] == 1
@@ -185,7 +188,8 @@ def test_semantic_reviewer_can_block_when_explicitly_injected() -> None:
     assert validation["blocked"] is True
     assert validation["hard"] is False
     assert validation["semantic"]["status"] == "ok"
-    assert payload["final_narrative"] == "你停顿了一下，周围的动静仍在继续。"
+    assert payload["final_narrative"].startswith("你停顿了一下，周围的动静仍在继续。")
+    assert payload["final_narrative"].rstrip().endswith(("？", "?"))
 
 
 def test_semantic_review_defaults_to_disabled() -> None:

@@ -180,6 +180,10 @@ class ContextService:
             ],
             "key_flags": list(state.get("flags") or []),
         }
+        # 模组作者写给 GM 的真相：只进入 GM 上下文，不向玩家展示。
+        gm_truth = str(run_sheet.get("gm_truth") or "").strip()
+        if gm_truth:
+            story_bible["gm_truth"] = gm_truth
         story_brief = state.get("story_brief") or {}
         if isinstance(story_brief, dict) and story_brief.get("synopsis"):
             story_bible["gm_agreed_synopsis"] = story_brief.get("synopsis", "")
@@ -515,6 +519,9 @@ class ContextService:
             select(RoomCharacter).where(RoomCharacter.room_id == room.id)
         ).all()
         terms: list[str] = []
+        truth = str((room.run_sheet_json or {}).get("gm_truth") or "").strip()
+        if len(truth) >= 4:
+            terms.append(truth)
         for row in rows:
             secret = str((row.state_json or {}).get("secret_line") or "").strip()
             if len(secret) >= 4 and secret not in terms:
