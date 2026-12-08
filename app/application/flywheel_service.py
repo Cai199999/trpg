@@ -13,6 +13,8 @@ import json
 from collections import Counter
 from typing import Any
 
+from app.application.intent_classifier import normalize_intent_label
+
 # 参与回放签名的状态字段；排除待回答问题、提示等易变字段。
 _REPLAY_STATE_KEYS = (
     "current_node_id",
@@ -193,7 +195,7 @@ def summarize_room(
             replans += 1
         routing = payload.get("routing_decision") or {}
         routing_sources[str(routing.get("source") or "unknown")] += 1
-        intents[str(payload.get("intent_label") or "unclassified")] += 1
+        intents[normalize_intent_label(payload.get("intent_label"))] += 1
         for call in payload.get("tool_calls") or []:
             if isinstance(call, dict) and call.get("ok") is False:
                 tool_failures += 1

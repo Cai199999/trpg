@@ -242,6 +242,62 @@ def test_diagnosis_counts_deduped_retrieval_as_hit() -> None:
     assert report["metrics"]["rag_covered_turns"] == 1
 
 
+def test_diagnose_reports_intent_stats_and_unclassified_rate() -> None:
+    report = diagnose_snapshots(
+        [
+            {
+                "payload": {
+                    "turn_id": "t1",
+                    "entry_kind": "action",
+                    "intent_label": "investigate",
+                    "tool_calls": [],
+                    "routing_decision": {"source": "llm"},
+                    "extra": {
+                        "usage": {"total_tokens": 100},
+                        "progress": {"status": "node"},
+                    },
+                }
+            },
+            {
+                "payload": {
+                    "turn_id": "t2",
+                    "entry_kind": "action",
+                    "intent_label": "unclassified",
+                    "tool_calls": [{"tool": "x", "ok": False}],
+                    "routing_decision": {"source": "llm"},
+                    "extra": {
+                        "usage": {"total_tokens": 50},
+                        "progress": {"status": "flavor"},
+                    },
+                }
+            },
+        ],
+        room_id=1,
+    )
+
+    stats = report["metrics"]["intent_stats"]
+    assert stats["investigate"]["calls"] == 1
+    assert stats["investigate"]["share"] == 0.5
+    assert stats["investigate"]["productive_turns"] == 1
+    assert stats["unclassified"]["tool_failures"] == 1
+    assert report["metrics"]["unclassified_rate"] == 0.5
+
+
+def test_intent_metrics_endpoint(client) -> None:
+    created = client.post("/api/v1/demo/sessions").json()
+    session_id = created["session_id"]
+    client.post(f"/api/v1/sessions/{session_id}/start")
+    client.post(f"/api/v1/sessions/{session_id}/actions", json={"text": "我调查四周"})
+
+    response = client.get(f"/api/v1/rooms/{session_id}/intent-metrics")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["snapshot_count"] >= 1
+    assert "intent_stats" in body
+    assert 0.0 <= body["unclassified_rate"] <= 1.0
+
+
 def test_diagnose_empty_snapshots_is_ok() -> None:
     report = diagnose_snapshots([], room_id=1, ruleset_mode="dnd")
     assert report["status"] == "ok"

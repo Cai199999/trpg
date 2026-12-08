@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from app.application.intent_classifier import normalize_intent_label
 from app.config import settings
 
 _ACTION_ENTRIES = {"action", "repeated_action"}
@@ -71,6 +72,9 @@ def diagnose_snapshots(
 
     entry_counts: Counter[str] = Counter()
     intent_counts: Counter[str] = Counter()
+    intent_tokens: Counter[str] = Counter()
+    intent_tool_failures: Counter[str] = Counter()
+    intent_productive: Counter[str] = Counter()
     routing_counts: Counter[str] = Counter()
 
     no_resolution: list[str] = []
@@ -112,7 +116,8 @@ def diagnose_snapshots(
     for payload in payloads:
         entry = _entry_kind(payload)
         entry_counts[entry] += 1
-        intent_counts[str(payload.get("intent_label") or "other")] += 1
+        intent_label = normalize_intent_label(payload.get("intent_label"))
+        intent_counts[intent_label] += 1
         turn_id = str(payload.get("turn_id") or "")
         latest_turn_id = turn_id or latest_turn_id
         extra = payload.get("extra") or {}
@@ -122,12 +127,18 @@ def diagnose_snapshots(
             prompt_tokens += int(usage.get("prompt_tokens") or 0)
             completion_tokens += int(usage.get("completion_tokens") or 0)
             total_tokens += int(usage.get("total_tokens") or 0)
+            intent_tokens[intent_label] += int(usage.get("total_tokens") or 0)
+        for call in payload.get("tool_calls") or []:
+            if isinstance(call, dict) and call.get("ok") is False:
+                intent_tool_failures[intent_label] += 1
 
         # 新快照把进度写在 extra.progress；兼容旧快照的顶层字段。
         progress = payload.get("progress") or extra.get("progress") or {}
         progress_status = str(progress.get("status") or "")
         if progress_status:
             progress_counts[progress_status] += 1
+            if progress_status in {"node", "ending"}:
+                intent_productive[intent_label] += 1
 
         routing = payload.get("routing_decision") or {}
         source = str(
@@ -502,6 +513,21 @@ def diagnose_snapshots(
         prompt_tokens / 1_000_000 * settings.llm_input_price_per_m_tokens
         + completion_tokens / 1_000_000 * settings.llm_output_price_per_m_tokens
     )
+    intent_total = sum(intent_counts.values()) or 1
+    intent_stats = {
+        label: {
+            "calls": count,
+            "share": round(count / intent_total, 3),
+            "total_tokens": int(intent_tokens[label]),
+            "avg_tokens": (round(intent_tokens[label] / count, 1) if count else 0.0),
+            "tool_failures": int(intent_tool_failures[label]),
+            "productive_turns": int(intent_productive[label]),
+        }
+        for label, count in sorted(
+            intent_counts.items(), key=lambda item: (-item[1], item[0])
+        )
+    }
+    unclassified_rate = round(intent_counts.get("unclassified", 0) / intent_total, 3)
 
     return {
         "room_id": room_id,
@@ -514,6 +540,8 @@ def diagnose_snapshots(
             "turns": len(payloads),
             "entry_kinds": dict(entry_counts),
             "intents": dict(intent_counts),
+            "intent_stats": intent_stats,
+            "unclassified_rate": unclassified_rate,
             "routing_sources": dict(routing_counts),
             "action_turns": action_total,
             "no_resolution_turns": len(no_resolution),

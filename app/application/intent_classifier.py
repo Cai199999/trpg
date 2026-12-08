@@ -6,7 +6,10 @@
 - 输出标签、置信度、命中的信号词与备选标签，方便诊断 Agent 复核。
 
 标签是粗粒度的，跨规则集通用，不追求语言学上的精确：
-combat / investigate / social / move / skill / item / rest / other。
+combat / investigate / social / move / skill / item / rest / unclassified。
+
+`unclassified` 是一等类别：想象力/无法归类的操作永远走完整工具目录，
+分类结果只用于调试、工具目录裁剪与飞轮统计，不参与路由或拒绝判定。
 """
 
 from __future__ import annotations
@@ -172,8 +175,16 @@ INTENT_LABELS = (
     "skill",
     "item",
     "rest",
-    "other",
+    "unclassified",
 )
+
+UNCLASSIFIED_LABEL = "unclassified"
+
+
+def normalize_intent_label(label: str) -> str:
+    """历史快照的 ``other`` 与新标签 ``unclassified`` 合并统计。"""
+    text = str(label or "").strip()
+    return UNCLASSIFIED_LABEL if text in {"", "other"} else text
 
 
 @dataclass(frozen=True)
@@ -275,7 +286,7 @@ def classify_intent(
     """规则分类；同一个输入永远得到同一个结果，便于回归。"""
     normalized = (text or "").strip()
     if not normalized:
-        return IntentResult(label="other", confidence=0.0)
+        return IntentResult(label=UNCLASSIFIED_LABEL, confidence=0.0)
 
     keyword_scores = _match_keywords(normalized)
     tool_scores, tool_signals = _tool_scores(planned_tools, tool_results)
@@ -294,7 +305,7 @@ def classify_intent(
         entry["score"] += score
 
     if not combined:
-        return IntentResult(label="other", confidence=0.2)
+        return IntentResult(label=UNCLASSIFIED_LABEL, confidence=0.2)
 
     # 主排序看总分；同分时看关键词出现得更早的标签，再按固定顺序稳定输出。
     order = {label: index for index, label in enumerate(INTENT_LABELS)}

@@ -51,13 +51,13 @@ def test_intent_classifier_ignores_failed_tool_signal() -> None:
         ],
         tool_results=[{"tool": "check", "ok": False, "error": "非法参数"}],
     )
-    assert result.label == "other"
+    assert result.label == "unclassified"
     assert result.signals == []
 
 
 def test_intent_classifier_empty_input() -> None:
     result = classify_intent("   ")
-    assert result.label == "other"
+    assert result.label == "unclassified"
     assert result.confidence == 0.0
 
 
@@ -128,3 +128,15 @@ def test_render_guidance_action() -> None:
     assert "钟声会带走" in render_guidance_action("consequence", "whatever", node=node)
     assert consequence_available(node) is True
     assert consequence_available({"guidance": {}}) is False
+
+
+def test_unclassified_intent_keeps_full_tool_catalog() -> None:
+    from app.infrastructure.llm.openai_compat import _catalog_intent
+
+    # unclassified 是一等类别：不裁剪工具，不参与路由限制。
+    assert (
+        _catalog_intent(
+            {"player_intent": {"label": "unclassified", "confidence": 0.95}}
+        )
+        == ""
+    )

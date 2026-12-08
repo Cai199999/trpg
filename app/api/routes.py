@@ -833,6 +833,23 @@ def room_feedback(
     return {"items": service.list_feedback(room_id, profile_id)}
 
 
+@router.get("/rooms/{room_id}/intent-metrics")
+def room_intent_metrics(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=500),
+) -> dict:
+    """房主只读：每类意图的调用频率、token 与工具失败。"""
+    report = service.diagnose_room(room_id, profile_id, limit=limit)
+    metrics = report.get("metrics") or {}
+    return {
+        "room_id": room_id,
+        "snapshot_count": report.get("snapshot_count", 0),
+        "unclassified_rate": metrics.get("unclassified_rate", 0.0),
+        "intent_stats": metrics.get("intent_stats", {}),
+    }
+
+
 @router.get("/rooms/{room_id}/diagnosis")
 def room_diagnosis(
     room_id: int,
