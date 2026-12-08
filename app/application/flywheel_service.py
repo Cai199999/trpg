@@ -168,6 +168,7 @@ def summarize_room(
     rag_sources: Counter[str] = Counter()
     rag_used_sources: Counter[str] = Counter()
     required_fact_sources: Counter[str] = Counter()
+    plan_retries = 0
     for payload in snapshots:
         validation = payload.get("narration_validation") or {}
         issues = list(validation.get("issues") or [])
@@ -178,6 +179,8 @@ def summarize_room(
         extra = payload.get("extra") or {}
         if extra.get("guard_issues"):
             flagged += 1
+        if extra.get("plan_retry"):
+            plan_retries += 1
         attempt = int(
             payload.get("guide_attempt_count")
             or (extra.get("guide") or {}).get("attempt_count")
@@ -266,6 +269,7 @@ def summarize_room(
         "rag_used_rate": round(rag_used / rag_hits, 3) if rag_hits else 0.0,
         "rag_sources": dict(rag_sources),
         "rag_used_sources": dict(rag_used_sources),
+        "plan_retries": plan_retries,
         "tool_failures": tool_failures,
         "checks_missing_state": checks_missing,
         "unlinked_effects": _unlinked_effects(events),
@@ -358,6 +362,7 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "guide_stuck_turns": sum(room["guide_stuck_turns"] for room in rooms),
         "replan_turns": sum(room["replan_turns"] for room in rooms),
         "tool_failures": sum(room["tool_failures"] for room in rooms),
+        "plan_retries": sum(int(room.get("plan_retries") or 0) for room in rooms),
         "checks_missing_state": sum(room["checks_missing_state"] for room in rooms),
         "unlinked_effects": sum(room["unlinked_effects"] for room in rooms),
         "anchor_hit_rate": round(
@@ -477,6 +482,7 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| 引导耗尽回合 | {summary['guide_stuck_turns']} |",
         f"| 重规划回合 | {summary['replan_turns']} |",
         f"| 工具失败 | {summary['tool_failures']} |",
+        f"| 规划重试回合 | {summary.get('plan_retries', 0)} |",
         f"| 自适应收尾回合 | {summary.get('extra_turns', 0)} |",
         f"| 无事件效果 | {summary['unlinked_effects']} |",
         f"| 回放一致 | {summary['replay_consistent']}"

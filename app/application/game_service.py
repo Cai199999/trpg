@@ -659,97 +659,40 @@ class GameService:
         plan, plan_error = self._safe_respond(plan_context, "")
 
         # 3) 短事务：执行工具并落事件。
-        tool_results: list[dict] = []
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            member = self._select_member(session, room, profile_id)
-            actor_character = self._member_character(session, room, member)
-            ruleset, pack = self._resolve_room_ruleset(session, room)
-            ctx = self._tool_context(
-                session,
-                room,
-                member,
-                ruleset,
-                pack,
-                actor_character,
-                action=text,
-                turn_id=turn_id,
-            )
-            deferred_resolves: list[dict] = []
-            for call in plan.tool_calls:
-                tool = str(call.get("tool", ""))
-                args = call.get("args", {}) or {}
-                if tool == "resolve_node":
-                    # 节点结算要等其他检定结果出来后再校验，避免 LLM 提前推进。
-                    deferred_resolves.append(args)
-                    continue
-                tool_result = self.tools.execute(ctx, tool, args)
-                tool_results.append(
-                    {
-                        "tool": tool,
-                        "ok": bool(tool_result.get("ok")),
-                        "result": tool_result.get("result"),
-                        "error": tool_result.get("error"),
-                    }
+        # 第一次全部失败且可重试时回滚，避免把失败提示写进玩家时间线。
+        tool_results, _ = self._execute_planned_tools(
+            session_id,
+            profile_id,
+            plan,
+            text,
+            turn_id,
+            rollback_on_all_failed=True,
+        )
+        plan_retry: dict[str, Any] | None = None
+        if self._should_retry_plan(tool_results) and not plan_error:
+            retry_errors = [
+                str(result.get("error") or "")
+                for result in tool_results
+                if not result.get("ok")
+            ]
+            plan_context["retry_hint"] = self._plan_retry_hint(tool_results)
+            retry_plan, retry_error = self._safe_respond(plan_context, "")
+            plan_context.pop("retry_hint", None)
+            if retry_error:
+                # 重试规划失败：用原计划重新执行（第一次已回滚）。
+                tool_results, _ = self._execute_planned_tools(
+                    session_id, profile_id, plan, text, turn_id
                 )
-                self._trace_tool_call(
-                    session,
-                    room,
-                    tool,
-                    args,
-                    tool_result,
-                    phase="execute",
-                    turn_id=turn_id,
+            else:
+                plan = retry_plan
+                plan_error = retry_error
+                tool_results, _ = self._execute_planned_tools(
+                    session_id, profile_id, plan, text, turn_id
                 )
-                if not tool_result.get("ok"):
-                    self.repo.append_event(
-                        session,
-                        room,
-                        "system.message",
-                        "system",
-                        "table",
-                        "system",
-                        None,
-                        {
-                            "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}"
-                        },
-                    )
-            for args in deferred_resolves:
-                node_id = str(args.get("node_id", ""))
-                if not self._can_resolve_node(ctx, node_id, tool_results, text):
-                    continue
-                tool_result = self.tools.execute(ctx, "resolve_node", args)
-                tool_results.append(
-                    {
-                        "tool": "resolve_node",
-                        "ok": bool(tool_result.get("ok")),
-                        "result": tool_result.get("result"),
-                        "error": tool_result.get("error"),
-                    }
-                )
-                self._trace_tool_call(
-                    session,
-                    room,
-                    "resolve_node",
-                    args,
-                    tool_result,
-                    phase="deferred",
-                    turn_id=turn_id,
-                )
-                if not tool_result.get("ok"):
-                    self.repo.append_event(
-                        session,
-                        room,
-                        "system.message",
-                        "system",
-                        "table",
-                        "system",
-                        None,
-                        {
-                            "text": "工具 resolve_node 失败："
-                            f"{tool_result.get('error', '未知错误')}"
-                        },
-                    )
+                plan_retry = {
+                    "reason": retry_errors[:5],
+                    "retry_tool_calls": len(retry_plan.tool_calls),
+                }
 
         check_state, check_detail = self._extract_check_state(tool_results)
         choice_meta: dict[str, Any] = {
@@ -1174,6 +1117,7 @@ class GameService:
                     "check_state": check_state,
                     "check_detail": check_detail,
                     "fallback": bool(plan_error or narrate_error),
+                    "plan_retry": plan_retry,
                     "usage": usage,
                     "guard_issues": guard_issues,
                     "progress": progress,
@@ -2211,6 +2155,151 @@ class GameService:
         return (
             f"{reason}，本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
         )
+
+    _RETRYABLE_TOOL_ERROR_MARKERS = (
+        "工具参数非法",
+        "缺少检定技能",
+        "未知属性",
+        "未知检定意图",
+        "只能使用",
+        "未登记技能",
+        "技能已删除",
+        "当前规则不允许工具",
+    )
+
+    def _should_retry_plan(self, tool_results: list[dict[str, Any]]) -> bool:
+        """全轮工具都失败且属于可修复的参数/规则错误时，允许重规划一次。"""
+        if not tool_results or any(result.get("ok") for result in tool_results):
+            return False
+        for result in tool_results:
+            error = str(result.get("error") or "")
+            if any(marker in error for marker in self._RETRYABLE_TOOL_ERROR_MARKERS):
+                return True
+        return False
+
+    @staticmethod
+    def _plan_retry_hint(tool_results: list[dict[str, Any]]) -> str:
+        lines = ["上一轮工具调用全部失败："]
+        for result in tool_results[:5]:
+            lines.append(f"- {result.get('tool')}: {result.get('error') or '未知错误'}")
+        lines.append(
+            "请重新给出本回合的工具调用；若无需工具则输出空数组。"
+            "必须遵守工具 schema：ask_player 需要 question，"
+            "coc_check 需要 skill（或唯一 intent）与合法参数。"
+        )
+        return "\n".join(lines)
+
+    def _execute_planned_tools(
+        self,
+        session_id: int,
+        profile_id: int | None,
+        plan: LLMResult,
+        text: str,
+        turn_id: str,
+        *,
+        rollback_on_all_failed: bool = False,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """执行一轮规划的工具；可选在全部失败时回滚，供规划重试使用。"""
+        tool_results: list[dict] = []
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            member = self._select_member(session, room, profile_id)
+            actor_character = self._member_character(session, room, member)
+            ruleset, pack = self._resolve_room_ruleset(session, room)
+            ctx = self._tool_context(
+                session,
+                room,
+                member,
+                ruleset,
+                pack,
+                actor_character,
+                action=text,
+                turn_id=turn_id,
+            )
+            deferred_resolves: list[dict] = []
+            for call in plan.tool_calls:
+                tool = str(call.get("tool", ""))
+                args = call.get("args", {}) or {}
+                if tool == "resolve_node":
+                    # 节点结算要等其他检定结果出来后再校验，避免 LLM 提前推进。
+                    deferred_resolves.append(args)
+                    continue
+                tool_result = self.tools.execute(ctx, tool, args)
+                tool_results.append(
+                    {
+                        "tool": tool,
+                        "ok": bool(tool_result.get("ok")),
+                        "result": tool_result.get("result"),
+                        "error": tool_result.get("error"),
+                    }
+                )
+                self._trace_tool_call(
+                    session,
+                    room,
+                    tool,
+                    args,
+                    tool_result,
+                    phase="execute",
+                    turn_id=turn_id,
+                )
+                if not tool_result.get("ok"):
+                    self.repo.append_event(
+                        session,
+                        room,
+                        "system.message",
+                        "system",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}"
+                        },
+                    )
+            for args in deferred_resolves:
+                node_id = str(args.get("node_id", ""))
+                if not self._can_resolve_node(ctx, node_id, tool_results, text):
+                    continue
+                tool_result = self.tools.execute(ctx, "resolve_node", args)
+                tool_results.append(
+                    {
+                        "tool": "resolve_node",
+                        "ok": bool(tool_result.get("ok")),
+                        "result": tool_result.get("result"),
+                        "error": tool_result.get("error"),
+                    }
+                )
+                self._trace_tool_call(
+                    session,
+                    room,
+                    "resolve_node",
+                    args,
+                    tool_result,
+                    phase="deferred",
+                    turn_id=turn_id,
+                )
+                if not tool_result.get("ok"):
+                    self.repo.append_event(
+                        session,
+                        room,
+                        "system.message",
+                        "system",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "text": "工具 resolve_node 失败："
+                            f"{tool_result.get('error', '未知错误')}"
+                        },
+                    )
+            rolled_back = False
+            if (
+                rollback_on_all_failed
+                and tool_results
+                and not any(result.get("ok") for result in tool_results)
+            ):
+                session.rollback()
+                rolled_back = True
+        return tool_results, rolled_back
 
     def _safe_respond(
         self, context: dict, fallback: str
