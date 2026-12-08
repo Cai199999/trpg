@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 from app.application.game_service import GameService
 from app.application.retrieval_service import RetrievalService
+from app.config import settings
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
@@ -135,3 +136,36 @@ def test_bm25_prefers_repeated_term_and_long_document() -> None:
 
     assert scores[1] > scores[2]
     assert 3 not in scores
+
+
+def test_dynamic_top_k_scales_with_query_length() -> None:
+    service, session_id = _played_session()
+
+    short = service.recall(session_id, "日志")
+    long = service.recall(
+        session_id, "我调查钟楼门上的抓痕，上楼查看钟室里的影子，再割断钟绳"
+    )
+
+    assert short["top_k"] == settings.retrieval_top_k - 1
+    assert long["top_k"] == settings.retrieval_top_k + 1
+
+
+def test_explicit_top_k_overrides_dynamic() -> None:
+    service, session_id = _played_session()
+    repo = GameRepository()
+    with db_session() as db:
+        room = repo.get_room(db, session_id)
+        assert room is not None
+        result = RetrievalService(repo, top_k=2).retrieve(db, room, "日志", scope="gm")
+
+    assert result["top_k"] == 2
+    assert result["count"] <= 2
+
+
+def test_retrieval_tags_recent_source_for_reference_query() -> None:
+    service, session_id = _played_session()
+
+    result = service.recall(session_id, "刚才你说什么")
+
+    assert result["sources"].get("recent", 0) >= 1
+    assert any(item["source"] == "recent" for item in result["items"])

@@ -115,6 +115,10 @@ class Settings(BaseSettings):
     memory_summary_every: int = 8
     memory_highlight_limit: int = 8
     retrieval_top_k: int = 4
+    # 动态 top_k：按查询词量在 base±1 内调整，避免短查询浪费上下文。
+    retrieval_dynamic_top_k: bool = True
+    # 指代查询最多补几条最近对话，避免 recent 挤掉 BM25 命中。
+    retrieval_recent_quota: int = 2
     retrieval_context_budget: int = 700
     test_room_limit: int = 10
     # 结构化交互埋点与赛后反馈；关闭后不写 interaction_event，反馈接口返回 409。

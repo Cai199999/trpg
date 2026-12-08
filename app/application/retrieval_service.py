@@ -220,8 +220,23 @@ class RetrievalService:
         char_budget: int | None = None,
     ) -> None:
         self.repo = repo
-        self.top_k = top_k or settings.retrieval_top_k
+        # 显式传入 top_k 时固定；否则按查询词量在 base±1 内动态调整。
+        self.top_k = top_k
+        self.base_top_k = settings.retrieval_top_k
+        self.dynamic_top_k = bool(settings.retrieval_dynamic_top_k) and top_k is None
         self.char_budget = char_budget or settings.retrieval_context_budget
+
+    def _resolve_top_k(self, terms: set[str], is_reference: bool) -> int:
+        """动态 top_k：短查询少召回，长查询多召回，指代查询不额外扩张。"""
+        if self.top_k:
+            return int(self.top_k)
+        if not self.dynamic_top_k:
+            return int(self.base_top_k)
+        signal = len(terms)
+        delta = -1 if signal <= 2 else (1 if signal >= 6 else 0)
+        if is_reference:
+            delta = min(delta, 0)
+        return max(1, min(self.base_top_k + 1, self.base_top_k + delta))
 
     def is_reference(self, query: str) -> bool:
         """查询是否在回指过去对话（“刚才/之前/你说过”）。"""
@@ -245,9 +260,10 @@ class RetrievalService:
         is_reference = self.is_reference(query)
         terms = _tokenize(query)
         phrase = _strip_reference(query)
+        top_k = self._resolve_top_k(terms, is_reference)
 
         if not query:
-            return self._empty(query, scope, is_reference)
+            return self._empty(query, scope, is_reference, top_k)
 
         statement = select(Event).where(
             Event.room_id == room.id, Event.type.in_(DIALOGUE_EVENT_TYPES)
@@ -264,6 +280,7 @@ class RetrievalService:
 
         bm25 = self._bm25_scores(events, terms)
         scored: list[tuple[float, Event]] = []
+        sources: dict[int, str] = {}
         for event in events:
             text = _event_text(event)
             if not text:
@@ -280,10 +297,11 @@ class RetrievalService:
             score = keyword_score + bm25.get(event.seq, 0.0)
             if score > 0:
                 scored.append((score, event))
+                sources[event.seq] = "keyword" if keyword_score > 0 else "bm25"
 
         # 高分优先；同分时越新越靠前。
         scored.sort(key=lambda item: (item[0], item[1].seq), reverse=True)
-        selected = scored[: self.top_k]
+        selected = scored[:top_k]
 
         # bigram 零命中时退到单字兜底；只救“共享至少两个信息字”的事件。
         fallback = False
@@ -307,19 +325,27 @@ class RetrievalService:
                     fallback_hits.sort(
                         key=lambda item: (item[0], item[1].seq), reverse=True
                     )
-                    selected = fallback_hits[: self.top_k]
+                    selected = fallback_hits[:top_k]
+                    for _, event in selected:
+                        sources[event.seq] = "single_char"
                     fallback = True
 
         if is_reference:
-            selected = self._merge_recent(selected, events)
+            selected = self._merge_recent(selected, events, top_k, sources)
 
-        items = self._fit_items(selected)
+        items = self._fit_items(selected, sources)
+        source_counts: dict[str, int] = {}
+        for item in items:
+            key = str(item.get("source") or "unknown")
+            source_counts[key] = source_counts.get(key, 0) + 1
         return {
             "query": query,
             "scope": scope,
             "is_reference": is_reference,
             "terms": sorted(terms),
             "fallback": fallback,
+            "top_k": top_k,
+            "sources": source_counts,
             "count": len(items),
             "items": items,
         }
@@ -363,30 +389,41 @@ class RetrievalService:
         return scores
 
     def _merge_recent(
-        self, selected: list[tuple[float, Event]], events: list[Event]
+        self,
+        selected: list[tuple[float, Event]],
+        events: list[Event],
+        top_k: int,
+        sources: dict[int, str],
     ) -> list[tuple[float, Event]]:
         """指代查询补足最近对话：避免“刚才你说什么”这种无信息词查不到东西。
 
         优先补叙事、行动和 NPC 台词；检定/系统行只在数量不足时兜底。
+        最近对话单独限额，避免把 BM25 命中挤出上下文。
         """
         chosen_ids = {id(event) for _, event in selected}
         merged = list(selected)
+        recent_quota = max(0, int(settings.retrieval_recent_quota))
+        added = 0
         preferred_types = ("narrative.completed", "action.declared", "npc.response")
         recent = [event for event in reversed(events) if _event_text(event)]
         ordered = [event for event in recent if event.type in preferred_types] + [
             event for event in recent if event.type not in preferred_types
         ]
-        # 从最新往前补，最多补到 top_k，保证“刚才”能回看到最近一轮。
+        # 从最新往前补，最多补到 top_k，且 recent 不超过配额。
         for event in ordered:
-            if len(merged) >= self.top_k:
+            if len(merged) >= top_k or added >= recent_quota:
                 break
             if id(event) in chosen_ids:
                 continue
             merged.append((0.0, event))
+            sources[event.seq] = "recent"
             chosen_ids.add(id(event))
+            added += 1
         return merged
 
-    def _fit_items(self, hits: list[tuple[float, Event]]) -> list[dict[str, Any]]:
+    def _fit_items(
+        self, hits: list[tuple[float, Event]], sources: dict[int, str]
+    ) -> list[dict[str, Any]]:
         """按字符预算裁剪，再按时间顺序输出，方便模型理解先后关系。"""
         items: list[dict[str, Any]] = []
         used = 0
@@ -403,19 +440,24 @@ class RetrievalService:
                     "role": _event_role(event),
                     "text": text,
                     "score": round(score, 2),
+                    "source": sources.get(event.seq, "unknown"),
                 }
             )
             used += len(text)
         items.sort(key=lambda item: item["seq"])
         return items
 
-    def _empty(self, query: str, scope: str, is_reference: bool) -> dict[str, Any]:
+    def _empty(
+        self, query: str, scope: str, is_reference: bool, top_k: int = 0
+    ) -> dict[str, Any]:
         return {
             "query": query,
             "scope": scope,
             "is_reference": is_reference,
             "terms": [],
             "fallback": False,
+            "top_k": top_k,
+            "sources": {},
             "count": 0,
             "items": [],
         }

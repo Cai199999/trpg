@@ -1,6 +1,7 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.keeper_policy import (
@@ -18,7 +19,7 @@ from app.domain.narration_pacing import scene_pressure_for
 from app.domain.rulesets.base import RuleSet
 from app.domain.tags import tag_labels
 from app.domain.views import MessageView
-from app.infrastructure.db.models import Room
+from app.infrastructure.db.models import Room, RoomCharacter
 from app.infrastructure.db.repository import GameRepository
 from app.rulesets.custom_d100.common import active_sheet
 from app.rulesets.custom_d100.v1 import CustomD100V1
@@ -92,6 +93,9 @@ class ContextService:
             include_player_gm=False,
         )
         recent = all_messages[-self.recent_limit :]
+        # 生成前秘密预检：暗线原文不得进入本回合 prompt（消息与检索证据都脱敏）。
+        private_terms = self._private_terms(session, room)
+        recent, messages_redacted = self._redact_messages(recent, private_terms)
         messages, message_meta = self._fit_messages(recent)
 
         room_character = actor_character or self.repo.get_room_character(
@@ -178,6 +182,8 @@ class ContextService:
             scope="gm",
             exclude_seq=room.last_event_seq if mode == "action" else None,
         )
+        # 先脱敏再去重：消息与检索证据使用同一份“……”文本，去重仍然有效。
+        retrieval = self._redact_retrieval(retrieval, private_terms)
         # 检索结果与最近消息去重，避免同一段文本既进 messages 又进 retrieval。
         retrieval = self._dedupe_retrieval(retrieval, recent)
 
@@ -355,6 +361,11 @@ class ContextService:
                 "highlight_count": len(highlights),
                 "retrieved_count": retrieval["count"],
                 "retrieval_is_reference": retrieval["is_reference"],
+                "retrieval_top_k": retrieval.get("top_k", 0),
+                "retrieval_sources": retrieval.get("sources") or {},
+                "retrieval_redacted": int(retrieval.get("redacted") or 0),
+                "private_terms_count": len(private_terms),
+                "messages_redacted": messages_redacted,
                 "required_facts_count": len(required_facts),
                 "required_facts_recalled": len(required_facts)
                 - len(missing_required_facts),
@@ -465,6 +476,72 @@ class ContextService:
         result["items"] = kept
         result["count"] = len(kept)
         result["deduped"] = removed
+        return result
+
+    @staticmethod
+    def _private_terms(session: Session, room: Room) -> list[str]:
+        """所有房间角色的暗线原文；用于检索证据的生成前脱敏。"""
+        rows = session.scalars(
+            select(RoomCharacter).where(RoomCharacter.room_id == room.id)
+        ).all()
+        terms: list[str] = []
+        for row in rows:
+            secret = str((row.state_json or {}).get("secret_line") or "").strip()
+            if len(secret) >= 4 and secret not in terms:
+                terms.append(secret)
+        return terms
+
+    @staticmethod
+    def _redact_text(text: str, terms: list[str]) -> str:
+        for term in terms:
+            if term in text:
+                text = text.replace(term, "……")
+        return text
+
+    @classmethod
+    def _redact_messages(
+        cls, messages: list[MessageView], terms: list[str]
+    ) -> tuple[list[MessageView], int]:
+        """最近消息里出现暗线原文时同样先脱敏，再进入 prompt。"""
+        if not messages or not terms:
+            return messages, 0
+        redacted = 0
+        cleaned: list[MessageView] = []
+        for message in messages:
+            text = str(message.text or "")
+            new_text = cls._redact_text(text, terms)
+            if new_text != text:
+                redacted += 1
+                message = replace(message, text=new_text)
+            cleaned.append(message)
+        return cleaned, redacted
+
+    @classmethod
+    def _redact_retrieval(
+        cls, retrieval: dict[str, Any], terms: list[str]
+    ) -> dict[str, Any]:
+        """检索证据中出现暗线原文时替换为省略号。
+
+        这是生成前的第一道护栏；生成后的 NarrationGuard 仍然保留，
+        两层都防止秘密原文被公开叙事复述。
+        """
+        items = list(retrieval.get("items") or [])
+        if not items or not terms:
+            return retrieval
+        redacted = 0
+        cleaned: list[dict[str, Any]] = []
+        for item in items:
+            text = str(item.get("text") or "")
+            new_text = cls._redact_text(text, terms)
+            if new_text != text:
+                redacted += 1
+                item = {**item, "text": new_text, "redacted": True}
+            cleaned.append(item)
+        if not redacted:
+            return retrieval
+        result = dict(retrieval)
+        result["items"] = cleaned
+        result["redacted"] = redacted
         return result
 
     def _fit_messages(self, messages: list[MessageView]) -> tuple[list[dict], dict]:

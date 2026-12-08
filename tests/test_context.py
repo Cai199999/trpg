@@ -1,6 +1,9 @@
+from sqlalchemy import select
+
 from app.application.context_service import ContextService
 from app.application.game_service import GameService
 from app.domain.views import MessageView
+from app.infrastructure.db.models import RoomCharacter
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
@@ -127,3 +130,73 @@ def test_retrieval_dedupes_text_already_in_recent_messages() -> None:
     assert deduped["count"] == 1
     assert deduped["deduped"] == 1
     assert deduped["items"][0]["seq"] == 2
+
+
+def test_redact_retrieval_replaces_private_terms() -> None:
+    secret = "我曾在灯塔下埋了一个人"
+    retrieval = {
+        "count": 1,
+        "items": [{"seq": 1, "text": f"有人低声说：{secret}"}],
+    }
+
+    result = ContextService._redact_retrieval(retrieval, [secret])
+
+    assert result["redacted"] == 1
+    assert secret not in result["items"][0]["text"]
+    assert result["items"][0]["redacted"] is True
+    assert "……" in result["items"][0]["text"]
+
+
+def test_context_redacts_character_secret_before_generation() -> None:
+    service = GameService()
+    created = service.create_session()
+    service.start(created.session_id)
+    repo = GameRepository()
+    secret = "我曾在灯塔下埋了一个人"
+
+    with db_session() as db:
+        room = repo.get_room(db, created.session_id)
+        assert room is not None
+        member = db.scalars(
+            select(RoomCharacter).where(RoomCharacter.room_id == room.id)
+        ).first()
+        assert member is not None
+        state = dict(member.state_json or {})
+        state["secret_line"] = secret
+        member.state_json = state
+        repo.append_event(
+            db,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {"text": f"有人低声说：{secret}，随后离开。"},
+        )
+        # 追加一条更新的公开事件，模拟“秘密台词已经发生，不是当前行动”。
+        repo.append_event(
+            db,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {"text": "雨声更密了，远处的钟楼没有亮灯。"},
+        )
+
+    with db_session() as db:
+        room = repo.get_room(db, created.session_id)
+        context = ContextService(repo).build(db, room, "action", "有人低声说了什么")
+
+    items = context["retrieval"]["items"]
+    assert context["retrieval"]["redacted"] >= 1
+    assert all(secret not in item["text"] for item in items)
+    assert context["context_meta"]["retrieval_redacted"] >= 1
+    # 最近消息同样先脱敏；事件与消息去重后，检索项可能为空。
+    assert context["context_meta"]["messages_redacted"] >= 1
+    assert context["context_meta"]["private_terms_count"] >= 1
+    assert all(
+        secret not in str(message.get("text") or "") for message in context["messages"]
+    )
