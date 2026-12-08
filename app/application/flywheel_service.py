@@ -171,6 +171,10 @@ def summarize_room(
     rag_used_sources: Counter[str] = Counter()
     required_fact_sources: Counter[str] = Counter()
     plan_retries = 0
+    intent_pre_used = 0
+    intent_pre_turns = 0
+    intent_pre_tokens = 0
+    intent_pre_latency = 0.0
     for payload in snapshots:
         validation = payload.get("narration_validation") or {}
         issues = list(validation.get("issues") or [])
@@ -183,6 +187,13 @@ def summarize_room(
             flagged += 1
         if extra.get("plan_retry"):
             plan_retries += 1
+        pre = extra.get("intent_pre") or {}
+        if isinstance(pre, dict) and pre:
+            intent_pre_turns += 1
+            if pre.get("used"):
+                intent_pre_used += 1
+            intent_pre_tokens += int(pre.get("total_tokens") or 0)
+            intent_pre_latency += float(pre.get("latency_ms") or 0.0)
         attempt = int(
             payload.get("guide_attempt_count")
             or (extra.get("guide") or {}).get("attempt_count")
@@ -272,6 +283,12 @@ def summarize_room(
         "rag_sources": dict(rag_sources),
         "rag_used_sources": dict(rag_used_sources),
         "plan_retries": plan_retries,
+        "intent_pre_used": intent_pre_used,
+        "intent_pre_turns": intent_pre_turns,
+        "intent_pre_tokens": intent_pre_tokens,
+        "intent_pre_latency_ms_avg": round(
+            intent_pre_latency / max(1, intent_pre_turns), 1
+        ),
         "tool_failures": tool_failures,
         "checks_missing_state": checks_missing,
         "unlinked_effects": _unlinked_effects(events),
@@ -365,6 +382,31 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "replan_turns": sum(room["replan_turns"] for room in rooms),
         "tool_failures": sum(room["tool_failures"] for room in rooms),
         "plan_retries": sum(int(room.get("plan_retries") or 0) for room in rooms),
+        "intent_pre_used": sum(int(room.get("intent_pre_used") or 0) for room in rooms),
+        "intent_pre_turns": sum(
+            int(room.get("intent_pre_turns") or 0) for room in rooms
+        ),
+        "intent_pre_tokens": sum(
+            int(room.get("intent_pre_tokens") or 0) for room in rooms
+        ),
+        "intent_pre_used_rate": (
+            round(
+                sum(int(room.get("intent_pre_used") or 0) for room in rooms)
+                / max(1, sum(int(room.get("intent_pre_turns") or 0) for room in rooms)),
+                3,
+            )
+            if sum(int(room.get("intent_pre_turns") or 0) for room in rooms)
+            else 0.0
+        ),
+        "intent_pre_latency_ms_avg": round(
+            sum(
+                float(room.get("intent_pre_latency_ms_avg") or 0)
+                * int(room.get("intent_pre_turns") or 0)
+                for room in rooms
+            )
+            / max(1, sum(int(room.get("intent_pre_turns") or 0) for room in rooms)),
+            1,
+        ),
         "checks_missing_state": sum(room["checks_missing_state"] for room in rooms),
         "unlinked_effects": sum(room["unlinked_effects"] for room in rooms),
         "anchor_hit_rate": round(
@@ -485,6 +527,11 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| 重规划回合 | {summary['replan_turns']} |",
         f"| 工具失败 | {summary['tool_failures']} |",
         f"| 规划重试回合 | {summary.get('plan_retries', 0)} |",
+        f"| 意图预分类 | {summary.get('intent_pre_used', 0)} / "
+        f"{summary.get('intent_pre_turns', 0)}"
+        f"（{float(summary.get('intent_pre_used_rate') or 0):.0%}）"
+        f" · {summary.get('intent_pre_latency_ms_avg', 0)} ms"
+        f" · {summary.get('intent_pre_tokens', 0)} tokens |",
         f"| 自适应收尾回合 | {summary.get('extra_turns', 0)} |",
         f"| 无事件效果 | {summary['unlinked_effects']} |",
         f"| 回放一致 | {summary['replay_consistent']}"

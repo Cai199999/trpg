@@ -256,6 +256,12 @@ def test_diagnose_reports_intent_stats_and_unclassified_rate() -> None:
                     "extra": {
                         "usage": {"total_tokens": 100},
                         "progress": {"status": "node"},
+                        "intent_pre": {
+                            "used": True,
+                            "source": "llm_pre",
+                            "latency_ms": 20.0,
+                            "total_tokens": 30,
+                        },
                     },
                 }
             },
@@ -285,6 +291,8 @@ def test_diagnose_reports_intent_stats_and_unclassified_rate() -> None:
     assert report["metrics"]["unclassified_rate"] == 0.5
     assert report["metrics"]["intent_sources"] == {"llm": 1, "rule": 1}
     assert report["metrics"]["llm_intent_rate"] == 0.5
+    assert report["metrics"]["intent_pre"]["used"] == 1
+    assert report["metrics"]["intent_pre"]["total_tokens"] == 30
 
 
 def test_intent_metrics_endpoint(client) -> None:

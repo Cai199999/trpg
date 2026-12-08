@@ -127,6 +127,12 @@ class Settings(BaseSettings):
     # 向量检索接口保留但默认关闭；接入后单独配额，不挤占 BM25。
     retrieval_vector_enabled: bool = False
     retrieval_vector_quota: int = 2
+    # LLM 意图预分类：默认关闭；开启后多一次小调用，换取更短的规划提示。
+    intent_preclassify_enabled: bool = False
+    intent_preclassify_model: str = ""
+    intent_preclassify_min_confidence: float = 0.6
+    intent_preclassify_max_tokens: int = 160
+    intent_preclassify_timeout_seconds: float = 10.0
     test_room_limit: int = 10
     # 结构化交互埋点与赛后反馈；关闭后不写 interaction_event，反馈接口返回 409。
     analytics_enabled: bool = True

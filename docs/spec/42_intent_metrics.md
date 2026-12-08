@@ -71,6 +71,30 @@ GET /api/v1/rooms/{room_id}/intent-metrics
 - 诊断新增 `intent_sources` 与 `llm_intent_rate`；
 - `intent_hint` 不限制工具，当前回合的工具目录仍由规则软提示裁剪。
 
+## 2.2 LLM 预分类（可选，默认关闭）
+
+`INTENT_PRECLASSIFY_ENABLED=true` 时，规划前多一次小调用：
+
+- 只输入行动文本与类别说明，输出 `{label, confidence, novelty}`；
+- 置信度低于 `INTENT_PRECLASSIFY_MIN_CONFIDENCE` 时回退规则；
+- 未知标签归 `unclassified`；
+- 结果只用于**裁剪规划提示里的工具描述**，不限制工具可用性；
+- 未启用/调用失败/低置信度 → 规则分类；
+- 快照 `extra.intent_pre` 记录：`used / source / latency_ms / total_tokens`；
+- 诊断与飞轮汇总 `intent_pre_used_rate / latency / tokens`。
+
+默认关闭：多一次调用的收益需要 A/B 证明，未命中类别时反而增加延迟。
+
+A/B（flash，各 1 局）：
+
+- 主流程 tokens：69,457 → 63,188；
+- 预分类 tokens：+983；总 tokens -7.6%；
+- 玩家行动平均延迟：5.97s → 6.93s（+16%）；
+- 完成率与召回不变；预分类使用率 50%。
+
+结论：成本略降、延迟变差，默认保持关闭。下一步改用“上一轮 hint
+缓存下一轮提示”，不再额外调用。
+
 ## 3. unclassified 的契约
 
 - `classify_intent` 空输入/无关键词命中 → `unclassified`；

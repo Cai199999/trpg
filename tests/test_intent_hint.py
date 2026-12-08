@@ -4,10 +4,21 @@ from app.application.game_service import GameService
 from app.application.intent_classifier import IntentResult
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
+from app.config import settings
 from app.infrastructure.db.models import TurnSnapshot
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
+
+
+class FakePreclassifier:
+    def __init__(self, hint: dict | None) -> None:
+        self.hint = hint
+        self.calls = 0
+
+    def classify(self, action: str) -> dict | None:
+        self.calls += 1
+        return self.hint
 
 
 class HintLLM:
@@ -21,6 +32,13 @@ class HintLLM:
                 tool_calls=[],
                 meta={"intent_hint": self.hint},
             )
+        return LLMResult(narration="你听见钟楼里传来一声闷响。")
+
+
+class NoHintLLM:
+    def respond(self, context: dict) -> LLMResult:
+        if context.get("phase") == "plan":
+            return LLMResult(narration="", tool_calls=[])
         return LLMResult(narration="你听见钟楼里传来一声闷响。")
 
 
@@ -95,3 +113,100 @@ def test_missing_intent_hint_falls_back_to_rule() -> None:
 
     assert resolved is rule
     assert source == "rule"
+
+
+def test_preclassifier_disabled_uses_rule(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "intent_preclassify_enabled", False)
+    rule = IntentResult(label="investigate", confidence=0.6)
+    service = GameService(
+        intent_preclassifier=FakePreclassifier({"label": "social", "confidence": 0.9})
+    )
+
+    payload, meta = service._preclassify_intent("我观察四周", rule)
+
+    assert payload["label"] == "investigate"
+    assert meta["used"] is False
+    assert meta["source"] == "disabled"
+
+
+def test_preclassifier_known_label_is_used(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "intent_preclassify_enabled", True)
+    rule = IntentResult(label="unclassified", confidence=0.2)
+    service = GameService(
+        intent_preclassifier=FakePreclassifier(
+            {
+                "label": "social",
+                "confidence": 0.9,
+                "latency_ms": 12.5,
+                "usage": {"total_tokens": 30},
+            }
+        )
+    )
+
+    payload, meta = service._preclassify_intent("我和老板聊天", rule)
+
+    assert payload["label"] == "social"
+    assert meta["used"] is True
+    assert meta["source"] == "llm_pre"
+    assert meta["latency_ms"] == 12.5
+    assert meta["total_tokens"] == 30
+
+
+def test_preclassifier_low_confidence_falls_back(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "intent_preclassify_enabled", True)
+    rule = IntentResult(label="investigate", confidence=0.6)
+    service = GameService(
+        intent_preclassifier=FakePreclassifier({"label": "social", "confidence": 0.3})
+    )
+
+    payload, meta = service._preclassify_intent("我观察四周", rule)
+
+    assert payload["label"] == "investigate"
+    assert meta["used"] is False
+    assert meta["source"] == "low_confidence"
+
+
+def test_preclassifier_unknown_label_becomes_unclassified(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "intent_preclassify_enabled", True)
+    rule = IntentResult(label="investigate", confidence=0.6)
+    service = GameService(
+        intent_preclassifier=FakePreclassifier(
+            {"label": "imagination", "confidence": 0.9}
+        )
+    )
+
+    payload, meta = service._preclassify_intent("我做一件没人想过的事", rule)
+
+    assert payload["label"] == "unclassified"
+    assert meta["used"] is True
+
+
+def test_preclassifier_source_is_recorded_in_snapshot(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "intent_preclassify_enabled", True)
+    room_id, profile = _coc_room()
+    service = GameService(
+        llm=NoHintLLM(),
+        intent_preclassifier=FakePreclassifier(
+            {
+                "label": "social",
+                "confidence": 0.9,
+                "latency_ms": 5.0,
+                "usage": {"total_tokens": 10},
+            }
+        ),
+    )
+    service.start(room_id, profile_id=profile["id"])
+
+    service.act(room_id, "我观察四周", profile_id=profile["id"])
+
+    with db_session() as db:
+        snapshot = db.scalars(
+            select(TurnSnapshot)
+            .where(TurnSnapshot.room_id == room_id)
+            .order_by(TurnSnapshot.id.desc())
+        ).first()
+    assert snapshot is not None
+    payload = dict(snapshot.payload_json or {})
+    assert payload["intent_label"] == "social"
+    assert payload["intent_source"] == "llm_pre"
+    assert (payload.get("extra") or {}).get("intent_pre", {}).get("used") is True

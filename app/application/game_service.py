@@ -29,7 +29,9 @@ from app.application.intent_classifier import (
     INTENT_LABELS,
     IntentResult,
     classify_intent,
+    normalize_intent_label,
 )
+from app.application.intent_classifier_llm import LlmIntentClassifier
 from app.config import settings
 from app.application.adventure_settlement_service import AdventureSettlementService
 from app.application.item_settlement_service import ItemSettlementService
@@ -176,6 +178,7 @@ class GameService:
         debug_snapshots: DebugSnapshotService | None = None,
         narration_validator: NarrationValidator | None = None,
         semantic_reviewer: SemanticReviewService | None = None,
+        intent_preclassifier: LlmIntentClassifier | None = None,
     ) -> None:
         self.repo = repo or GameRepository()
         self.analytics = analytics or AnalyticsService()
@@ -197,6 +200,7 @@ class GameService:
         self.narration_guard = NarrationGuard()
         self.narration_validator = narration_validator or NarrationValidator()
         self.semantic_reviewer = semantic_reviewer or SemanticReviewService()
+        self.intent_preclassifier = intent_preclassifier or LlmIntentClassifier()
         self.item_settlement = ItemSettlementService(self.repo)
         self.adventure_settlement = AdventureSettlementService(self.repo)
         self.ruleset_registry = ruleset_registry or default_registry()
@@ -658,9 +662,11 @@ class GameService:
             )
             # 规划前先按玩家原文做一次确定性意图判断，仅用于裁剪工具描述；
             # 回合结束后仍会用实际工具结果重算一次，写入快照供诊断。
-            plan_context["player_intent"] = classify_intent(
-                text, input_type=normalized_input
-            ).to_payload()
+            rule_plan_intent = classify_intent(text, input_type=normalized_input)
+
+        # LLM 预分类不占数据库事务；未启用时直接使用规则结果。
+        plan_intent, intent_pre = self._preclassify_intent(text, rule_plan_intent)
+        plan_context["player_intent"] = plan_intent
 
         # 2) LLM 规划工具，不占数据库事务。
         plan, plan_error = self._safe_respond(plan_context, "")
@@ -1023,6 +1029,14 @@ class GameService:
                 tool_results=tool_results,
             )
             intent, intent_source = self._resolve_intent_hint(rule_intent, plan)
+            if intent_source == "rule" and intent_pre.get("used"):
+                # 规划没有自报 hint 时，沿用预分类结果；仍不改变工具可用性。
+                intent = IntentResult(
+                    label=str(intent_pre.get("label") or "unclassified"),
+                    confidence=float(intent_pre.get("confidence") or 0.0),
+                    signals=["llm_pre"],
+                )
+                intent_source = "llm_pre"
             # 提示与快照同事务：先发提示，快照才能记下本次引导策略与次数。
             # 叙事降级的回合没有真实剧情输入，不再追加卡关提示。
             if not narrate_failed:
@@ -1128,6 +1142,7 @@ class GameService:
                     "check_detail": check_detail,
                     "fallback": bool(plan_error or narrate_error),
                     "plan_retry": plan_retry,
+                    "intent_pre": intent_pre,
                     "usage": usage,
                     "guard_issues": guard_issues,
                     "progress": progress,
@@ -2177,6 +2192,51 @@ class GameService:
         "技能已删除",
         "当前规则不允许工具",
     )
+
+    def _preclassify_intent(
+        self, text: str, rule_intent: IntentResult
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """LLM 预分类；关闭/失败/低置信度时回退规则结果。
+
+        预分类只影响规划提示中的工具描述裁剪，不限制可用工具。
+        """
+        if not settings.intent_preclassify_enabled:
+            return rule_intent.to_payload(), {"used": False, "source": "disabled"}
+        hint = self.intent_preclassifier.classify(text)
+        if not isinstance(hint, dict):
+            return rule_intent.to_payload(), {
+                "used": False,
+                "source": "unavailable",
+            }
+        label = normalize_intent_label(hint.get("label"))
+        if label not in INTENT_LABELS:
+            label = "unclassified"
+        try:
+            confidence = float(hint.get("confidence") or 0.0)
+        except (TypeError, ValueError):
+            confidence = 0.0
+        confidence = max(0.0, min(1.0, confidence))
+        meta = {
+            "used": False,
+            "source": "low_confidence",
+            "label": label,
+            "confidence": round(confidence, 2),
+            "latency_ms": float(hint.get("latency_ms") or 0.0),
+            "total_tokens": int((hint.get("usage") or {}).get("total_tokens") or 0),
+        }
+        if confidence < settings.intent_preclassify_min_confidence:
+            return rule_intent.to_payload(), meta
+        meta["used"] = True
+        meta["source"] = "llm_pre"
+        return (
+            {
+                "label": label,
+                "confidence": round(confidence, 2),
+                "signals": ["llm_pre"],
+                "alternatives": [],
+            },
+            meta,
+        )
 
     @staticmethod
     def _resolve_intent_hint(

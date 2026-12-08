@@ -73,6 +73,10 @@ def diagnose_snapshots(
     entry_counts: Counter[str] = Counter()
     intent_counts: Counter[str] = Counter()
     intent_sources: Counter[str] = Counter()
+    intent_pre_sources: Counter[str] = Counter()
+    intent_pre_used = 0
+    intent_pre_latency_ms = 0.0
+    intent_pre_tokens = 0
     intent_tokens: Counter[str] = Counter()
     intent_tool_failures: Counter[str] = Counter()
     intent_productive: Counter[str] = Counter()
@@ -123,6 +127,13 @@ def diagnose_snapshots(
         turn_id = str(payload.get("turn_id") or "")
         latest_turn_id = turn_id or latest_turn_id
         extra = payload.get("extra") or {}
+        pre = extra.get("intent_pre") or {}
+        if isinstance(pre, dict) and pre:
+            intent_pre_sources[str(pre.get("source") or "unknown")] += 1
+            if pre.get("used"):
+                intent_pre_used += 1
+            intent_pre_latency_ms += float(pre.get("latency_ms") or 0.0)
+            intent_pre_tokens += int(pre.get("total_tokens") or 0)
         usage = extra.get("usage") or {}
         if isinstance(usage, dict):
             llm_calls += int(usage.get("calls") or 0)
@@ -544,6 +555,16 @@ def diagnose_snapshots(
             "intents": dict(intent_counts),
             "intent_stats": intent_stats,
             "intent_sources": dict(intent_sources),
+            "intent_pre": {
+                "used": intent_pre_used,
+                "used_rate": round(intent_pre_used / intent_total, 3),
+                "latency_ms_avg": round(
+                    intent_pre_latency_ms / max(1, sum(intent_pre_sources.values())),
+                    1,
+                ),
+                "total_tokens": intent_pre_tokens,
+                "sources": dict(intent_pre_sources),
+            },
             "llm_intent_rate": round(intent_sources.get("llm", 0) / intent_total, 3),
             "unclassified_rate": unclassified_rate,
             "routing_sources": dict(routing_counts),

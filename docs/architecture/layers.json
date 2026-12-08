@@ -439,6 +439,7 @@
       "purpose": "规则意图分类、五级引导、卡关耗尽信号、条件阻塞后的恢复路径节点化（recovery node，带确定代价）",
       "module_patterns": [
         "app/application/intent_classifier.py",
+        "app/application/intent_classifier_llm.py",
         "app/application/guide_policy.py",
         "app/application/replan_service.py",
         "app/domain/narration_pacing.py",
