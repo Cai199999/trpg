@@ -315,6 +315,16 @@ class CharacterAgentService:
         return final
 
     @staticmethod
+    def _latest_user_text(messages: list[dict[str, str]]) -> str:
+        for message in reversed(messages):
+            if str(message.get("role") or "") != "user":
+                continue
+            text = str(message.get("content") or "").strip()
+            if text:
+                return text
+        return ""
+
+    @staticmethod
     def _explicit_name(messages: list[dict[str, str]]) -> bool:
         text = " ".join(
             str(message.get("content") or "")
@@ -680,6 +690,7 @@ class CharacterAgentService:
 
         first = user_messages[0]
         last = user_messages[-1]
+        sheet = self._reset_concept_fields(sheet, messages)
         name_match = re.search(r"叫([^\s，。,.!?]{1,12})", first)
         if name_match:
             sheet["name"] = name_match.group(1)
@@ -691,7 +702,7 @@ class CharacterAgentService:
         if requirements:
             sheet, fitted = self._fit_room_points(sheet, requirements)
         if slot == "coc":
-            sheet = self._suggest_skills(sheet, requirements, first)
+            sheet = self._suggest_skills(sheet, requirements, last)
 
         turn = len(user_messages)
         if turn == 1:
@@ -842,6 +853,51 @@ class CharacterAgentService:
         sheet[path] = values
         return sheet
 
+    @classmethod
+    def _reset_concept_fields(
+        cls, sheet: dict[str, Any], messages: list[dict[str, str]]
+    ) -> dict[str, Any]:
+        """用户明确换了职业时，丢弃旧稿的背景/信念/暗线，避免套用上一个模板。"""
+        latest = cls._latest_user_text(messages)
+        explicit = cls._infer_occupation_keywords(latest)
+        current = str(sheet.get("occupation") or "").strip()
+        if not explicit or explicit == current:
+            return sheet
+        result = copy.deepcopy(sheet)
+        result["background"] = {}
+        result["secret_line"] = ""
+        return result
+
+    @staticmethod
+    def _infer_occupation_keywords(text: str) -> str:
+        """按用户原话推断职业；新职业优先于泛“学者”。"""
+        content = str(text or "")
+        if any(word in content for word in ("神秘学", "禁忌", "仪式", "符文")):
+            return "神秘学学者"
+        if "考古" in content:
+            return "考古学家"
+        if "摄影" in content:
+            return "摄影师"
+        if "潜水" in content:
+            return "潜水员"
+        if "牧羊" in content or "牧场" in content:
+            return "牧羊人"
+        if "水手" in content:
+            return "水手"
+        if "打手" in content:
+            return "地下打手"
+        if "记者" in content:
+            return "记者"
+        if "医生" in content or "护士" in content:
+            return "医生"
+        if "侦探" in content:
+            return "侦探"
+        if any(word in content for word in ("教授", "学者", "研究员", "历史学家")):
+            return "学者"
+        if "作家" in content or "小说家" in content:
+            return "作家"
+        return ""
+
     def _fill_basic_fields(
         self,
         sheet: dict[str, Any],
@@ -850,11 +906,14 @@ class CharacterAgentService:
     ) -> dict[str, Any]:
         """补全姓名、年龄、职业、背景、信念与暗线，保证应用建议后有完整卡片。"""
         sheet = copy.deepcopy(sheet)
-        text = " ".join(
-            str(message.get("content") or "")
+        user_texts = [
+            str(message.get("content") or "").strip()
             for message in messages
             if message.get("role") == "user"
-        ).strip()
+            and str(message.get("content") or "").strip()
+        ]
+        text = " ".join(user_texts).strip()
+        latest_text = user_texts[-1] if user_texts else text
         name = str(sheet.get("name") or "").strip()
         if not name:
             match = re.search(r"叫([^\s，。,.!?]{1,12})", text)
@@ -869,32 +928,20 @@ class CharacterAgentService:
                 name = {"dnd": "无名冒险者"}.get(slot, "无名旅人")
         sheet["name"] = name
         occupation = str(sheet.get("occupation") or "").strip()
-        template = self.templates.match(text) if slot == "coc" else None
-        inferred = str(template.get("label") or "") if template else ""
-        if not inferred:
-            # 模板未命中时按用户原话兜底；模型偶发回落到“调查员”也能纠正。
-            if "考古" in text:
-                inferred = "考古学家"
-            elif "摄影" in text:
-                inferred = "摄影师"
-            elif "潜水" in text:
-                inferred = "潜水员"
-            elif "水手" in text:
-                inferred = "水手"
-            elif "打手" in text:
-                inferred = "地下打手"
-            elif "记者" in text:
-                inferred = "记者"
-            elif "医生" in text or "护士" in text:
-                inferred = "医生"
-            elif "侦探" in text:
-                inferred = "侦探"
-            elif any(word in text for word in ("教授", "学者", "研究员", "历史学家")):
-                inferred = "学者"
-            elif "作家" in text or "小说家" in text:
-                inferred = "作家"
-        # 默认记者/调查员不是用户选择；有明确描述时允许覆盖。
-        if not occupation or (occupation in {"调查员", "地方记者"} and inferred):
+        template = None
+        if slot == "coc":
+            # 多轮改设定时以最后一条用户消息为准，避免第一条“侦探”一直生效。
+            template = self.templates.match(latest_text) or self.templates.match(text)
+        explicit = self._infer_occupation_keywords(latest_text)
+        inferred = (
+            explicit
+            or (str(template.get("label") or "") if template else "")
+            or self._infer_occupation_keywords(text)
+        )
+        # 最新消息明确给出职业时，直接覆盖模型/旧稿的职业。
+        if explicit:
+            occupation = explicit
+        elif not occupation or (occupation in {"调查员", "地方记者"} and inferred):
             occupation = inferred or {
                 "coc": "调查员",
                 "dnd": "冒险者",
@@ -911,7 +958,7 @@ class CharacterAgentService:
                 }
             if not str(background.get("personal_description") or "").strip():
                 background["personal_description"] = (
-                    text[:160] or "一个带着秘密来到此地的人。"
+                    latest_text[:160] or "一个带着秘密来到此地的人。"
                 )
             current_belief = str(background.get("ideology") or "").strip()
             default_belief = current_belief in {
@@ -925,19 +972,19 @@ class CharacterAgentService:
                     else "我想知道自己为什么会在这里。"
                 )
             sheet["background"] = background
-            sheet = self._apply_custom_skill_request(sheet, text)
+            sheet = self._apply_custom_skill_request(sheet, latest_text or text)
         elif slot == "dnd":
             sheet.setdefault("race", "人类")
             sheet.setdefault("class", occupation)
             if not sheet.get("level"):
                 sheet["level"] = 1
             if not str(sheet.get("background") or "").strip():
-                sheet["background"] = text[:160] or "边境来的冒险者。"
+                sheet["background"] = latest_text[:160] or "边境来的冒险者。"
         else:
             sheet["occupation"] = occupation
             if not str(sheet.get("story") or "").strip():
-                sheet["story"] = text[:160] or "一个带着秘密的旅人。"
-        self._suggest_secret(sheet, text, slot)
+                sheet["story"] = latest_text[:160] or "一个带着秘密的旅人。"
+        self._suggest_secret(sheet, latest_text or text, slot)
         return sheet
 
     def _describe_basic(self, sheet: dict[str, Any], slot: str) -> str:
@@ -1004,12 +1051,32 @@ class CharacterAgentService:
 
     def _skill_focus(self, text: str) -> str:
         lowered = text or ""
+        # 神秘学/禁忌知识优先于泛“学者”，避免被调查模板吃掉。
+        if any(
+            word in lowered
+            for word in (
+                "神秘学",
+                "神秘",
+                "禁忌",
+                "仪式",
+                "符文",
+                "咒文",
+                "古神",
+                "occult",
+            )
+        ):
+            return "occult"
         if any(word in lowered for word in ("考古", "遗迹", "古物", "历史", "文献")):
             return "archaeology"
         if any(word in lowered for word in ("摄影", "照片", "拍照")):
             return "photography"
         if any(word in lowered for word in ("潜水", "水下", "搜救")):
             return "diving"
+        if any(
+            word in lowered
+            for word in ("牧羊", "牧场", "羊群", "动物", "野外", "生存", "猎人")
+        ):
+            return "outdoors"
         if any(
             word in lowered
             for word in ("战斗", "打手", "保镖", "枪", "格斗", "剑", "兵")
@@ -1087,6 +1154,25 @@ class CharacterAgentService:
                 "first_aid",
                 "mechanical_repair",
                 "stealth",
+            ],
+            "occult": [
+                "occult",
+                "library_use",
+                "history",
+                "language_other",
+                "anthropology",
+                "spot_hidden",
+                "psychology",
+            ],
+            "outdoors": [
+                "natural_world",
+                "survival",
+                "track",
+                "listen",
+                "spot_hidden",
+                "navigate",
+                "first_aid",
+                "climb",
             ],
         }
         ordered = list(priorities.get(focus, priorities["investigation"]))
@@ -1551,6 +1637,8 @@ class CharacterAgentService:
             "只问 1–2 个真正缺失的关键信息，不要逐项询问八项属性。"
             "用户明确给出职业时，occupation 必须直接使用该职业，"
             "不要改写成“调查员”等默认职业。"
+            "多轮修改设定时，以最后一条用户消息为当前角色设定，"
+            "早期消息只作补充，不要沿用旧职业或旧暗线。"
             "用户没有给姓名时，直接使用常见现代外国全名，不要先问姓名；"
             "性别不确定时留空，不要追问。"
             "secret_line（暗线）只用于你和该玩家及 GM 之间，不要公开。"
@@ -1664,6 +1752,8 @@ class CharacterAgentService:
         requirements = ctx["requirements"]
         parsed = _extract_json(text)
         reply = str(parsed.get("reply", "")).strip() or "继续告诉我你的想法。"
+        # 明确换职业时先丢掉旧背景/暗线，再合并模型的新增量。
+        sheet = self._reset_concept_fields(sheet, messages)
         candidate = parsed.get("sheet")
         if isinstance(candidate, dict):
             # 允许模型只返回增量字段；缺省字段沿用默认卡，避免卡片被清空。
@@ -1683,13 +1773,7 @@ class CharacterAgentService:
                 warnings.insert(0, "属性点原方案超支，已自动压到预算内。")
         if slot == "coc":
             sheet = self._suggest_skills(
-                sheet,
-                requirements,
-                " ".join(
-                    str(message.get("content") or "")
-                    for message in messages
-                    if message.get("role") == "user"
-                ),
+                sheet, requirements, self._latest_user_text(messages)
             )
             if sheet.get("skills"):
                 reply += "\n" + self._skill_points_text(sheet, requirements)

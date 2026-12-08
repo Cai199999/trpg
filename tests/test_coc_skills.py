@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.application.character_agent_service import CharacterAgentService
 from app.domain.coc_skills import (
     best_social_approach,
     skill_base,
@@ -37,6 +38,61 @@ def _coc_room(client: TestClient) -> tuple[int, int]:
         },
     ).json()
     return created["session_id"], profile["id"]
+
+
+def test_skill_focus_recognizes_occult_and_outdoors() -> None:
+    service = CharacterAgentService()
+
+    assert service._skill_focus("我想成为神秘学学者，研究禁忌仪式") == "occult"
+    assert service._skill_priority("occult")[:2] == ["occult", "library_use"]
+    assert service._skill_focus("我是牧羊人，常年在高地牧场") == "outdoors"
+    assert service._skill_priority("outdoors")[:2] == [
+        "natural_world",
+        "survival",
+    ]
+
+
+def test_latest_message_wins_for_occupation_and_secret() -> None:
+    service = CharacterAgentService()
+    sheet = copy.deepcopy(
+        ContentPackLoader().get("core_coc7e", "1.0.0").pregen("reporter").sheet
+    )
+    sheet["occupation"] = "侦探"
+    sheet["secret_line"] = "我隐瞒了一桩没有结案的旧案。"
+    sheet["background"] = {
+        "personal_description": "侦探背景。",
+        "ideology": "每个细节都会留下答案。",
+    }
+    messages = [
+        {"role": "user", "content": "我想扮演一个侦探"},
+        {
+            "role": "user",
+            "content": "改成神秘学学者，研究禁忌仪式和古书",
+        },
+    ]
+
+    cleared = service._reset_concept_fields(sheet, messages)
+    result = service._fill_basic_fields(cleared, "coc", messages)
+
+    assert result["occupation"] == "神秘学学者"
+    assert "旧案" not in str(result["secret_line"])
+    assert "论文" in str(result["secret_line"]) or "仪式" in str(result["secret_line"])
+    assert "侦探背景" not in result["background"]["personal_description"]
+    assert "神秘" in result["background"]["personal_description"]
+
+
+def test_occult_scholar_allocates_occult_skill() -> None:
+    sheet = copy.deepcopy(
+        ContentPackLoader().get("core_coc7e", "1.0.0").pregen("reporter").sheet
+    )
+    sheet["occupation"] = "神秘学学者"
+    before = skill_base(sheet, "occult")
+
+    result = CharacterAgentService()._suggest_skills(
+        sheet, {}, "我想成为神秘学学者，研究禁忌仪式"
+    )
+
+    assert result["skills"]["occult"] > before
 
 
 def test_skill_base_uses_catalog_for_unlisted_skills() -> None:

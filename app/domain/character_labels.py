@@ -29,3 +29,11 @@ CUSTOM_ATTRIBUTE_LABELS = {
     "con": "体质",
     "cha": "魅力",
 }
+
+# 性别是可选项；空值表示不指定。
+GENDER_OPTIONS = (
+    {"value": "", "label": "不指定"},
+    {"value": "男", "label": "男"},
+    {"value": "女", "label": "女"},
+    {"value": "其他", "label": "其他"},
+)

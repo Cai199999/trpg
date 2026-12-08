@@ -77,6 +77,16 @@ const state = {
   toastTimer: null,
 };
 
+// 没有头像时的占位图：加号，避免误用某个默认角色头像。
+const PLUS_AVATAR =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">' +
+      '<rect width="96" height="96" rx="48" fill="#2a3542"/>' +
+      '<path d="M48 28v40M28 48h40" stroke="#8b98a5" stroke-width="6" ' +
+      'stroke-linecap="round"/></svg>'
+  );
+
 // 登录后的模式选择卡片：图片 + 标题 + 一段描述。
 const MODE_META = {
   coc: {
@@ -891,8 +901,6 @@ function updateWaitingCharacterActionLabel() {
 
 function updateWaitingCharacterPreview() {
   const value = el.waitingCharacterSelect.value || "new";
-  const mode = state.activeProfile?.slot || state.characterData?.mode;
-  const fallback = MODE_META[mode]?.avatar || MODE_META.custom.avatar;
   let preview = null;
   if (value === "new") {
     preview = {
@@ -926,7 +934,7 @@ function updateWaitingCharacterPreview() {
   if (!preview) return;
   el.waitingCharacterTitle.textContent = preview.name;
   el.waitingCharacterBg.textContent = preview.story;
-  el.waitingCharacterAvatar.src = preview.avatar || fallback;
+  el.waitingCharacterAvatar.src = preview.avatar || PLUS_AVATAR;
 }
 
 async function setRoomCharacter(character) {
@@ -1068,20 +1076,8 @@ async function openCreateRoom() {
 
 function resetCreateTags() {
   const lobby = state.lobbyData?.lobby;
+  // 标签由用户主动选择，不再预选默认三项。
   state.createTags = new Set();
-  const tagCatalog = lobby?.tag_catalog?.catalog || {};
-  const allTags = [
-    ...(tagCatalog.element || []),
-    ...(tagCatalog.style || []),
-    ...(tagCatalog.mechanic || []),
-  ];
-  const defaultLabels = MODE_META[state.activeProfile?.slot]?.defaultTags || [];
-  for (const tag of allTags) {
-    if (defaultLabels.includes(tag.label)) state.createTags.add(tag.id);
-  }
-  if (!state.createTags.size && allTags.length) {
-    state.createTags.add(allTags[0].id);
-  }
   renderTagCatalog(el.createTags, lobby?.tag_catalog, state.createTags);
 }
 
@@ -1780,8 +1776,7 @@ function render() {
     el.waitingCharacterTitle.textContent = preview?.name || "未选择角色";
     el.waitingCharacterBg.textContent =
       preview?.story || "进入等待区后选择或创建角色。";
-    el.waitingCharacterAvatar.src =
-      preview?.avatar || MODE_META[mode]?.avatar || MODE_META.custom.avatar;
+    el.waitingCharacterAvatar.src = preview?.avatar || PLUS_AVATAR;
     renderWaitingMembers(members, session.current_member_id, isHost, isGm);
     renderWaitingChat(session.messages);
   }
@@ -3870,6 +3865,21 @@ function renderCharacterForm() {
           item.textContent = option.label;
           if (option.value === value) item.selected = true;
           input.appendChild(item);
+        }
+        // 旧角色可能保存了自定义性别；保留为额外选项。
+        if (
+          value !== undefined &&
+          value !== null &&
+          value !== "" &&
+          !Array.from(input.options).some(
+            (item) => item.value === String(value)
+          )
+        ) {
+          const custom = document.createElement("option");
+          custom.value = String(value);
+          custom.textContent = String(value);
+          custom.selected = true;
+          input.appendChild(custom);
         }
       } else {
         input = document.createElement("input");

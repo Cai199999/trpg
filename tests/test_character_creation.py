@@ -269,7 +269,8 @@ def test_coc_gender_field_is_optional(client: TestClient) -> None:
     gender = next(field for field in meta["fields"] if field["id"] == "gender")
 
     assert "可选" in gender["label"]
-    assert gender["placeholder"] == "可留空"
+    assert gender["kind"] == "select"
+    assert any(option["value"] == "" for option in gender["options"])
 
 
 def test_freeform_occupation_keeps_real_label() -> None:

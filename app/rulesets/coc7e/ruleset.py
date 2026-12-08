@@ -9,7 +9,7 @@ from __future__ import annotations
 import copy
 from typing import Any, Sequence
 
-from app.domain.character_labels import COC_CHARACTERISTIC_LABELS
+from app.domain.character_labels import COC_CHARACTERISTIC_LABELS, GENDER_OPTIONS
 from app.domain.coc_skills import COC_SKILL_LABELS, skill_base
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
@@ -702,8 +702,9 @@ class CoC7eRuleSet:
                         FieldSpec(
                             id="gender",
                             label="性别（可选）",
-                            kind="text",
+                            kind="select",
                             value=character.get("gender", ""),
+                            options=GENDER_OPTIONS,
                         ),
                         FieldSpec(
                             id="description",

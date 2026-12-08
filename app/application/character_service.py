@@ -16,6 +16,7 @@ from app.domain.character_labels import (
     COC_CHARACTERISTIC_LABELS,
     CUSTOM_ATTRIBUTE_LABELS,
     DND_ABILITY_LABELS,
+    GENDER_OPTIONS,
 )
 from app.domain.coc_skills import (
     COC_SKILL_CATALOG,
@@ -531,7 +532,13 @@ class CharacterService:
         if slot == "coc":
             meta = [
                 _field("name", "姓名", "name"),
-                _field("gender", "性别（可选）", "gender", placeholder="可留空"),
+                _field(
+                    "gender",
+                    "性别（可选）",
+                    "gender",
+                    "select",
+                    options=list(GENDER_OPTIONS),
+                ),
                 _field("occupation", "职业", "occupation"),
                 _field("age", "年龄", "age", "number", min=1, max=120),
             ]
@@ -1284,7 +1291,11 @@ class CharacterService:
                         "fields": [
                             _field("name", "姓名", "name"),
                             _field(
-                                "gender", "性别（可选）", "gender", placeholder="可留空"
+                                "gender",
+                                "性别（可选）",
+                                "gender",
+                                "select",
+                                options=list(GENDER_OPTIONS),
                             ),
                             _field("occupation", "职业", "occupation"),
                             _field("age", "年龄", "age", "number", min=1, max=120),
