@@ -21,7 +21,7 @@ class MemoryService:
         if turn_count % self.every != 0:
             return None
 
-        recent = self.repo.list_messages(session, room.id)[-(self.every * 2) :]
+        recent = self.repo.list_messages(session, room.id, include_chat=False)[-(self.every * 2) :]
         text = self._build_summary(room, state, recent)
         payload = {
             "text": text,

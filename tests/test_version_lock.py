@@ -28,7 +28,8 @@ def _create_custom_room(
             ruleset_id="custom_d100",
             ruleset_version=version,
             content_pack_id="custom_lighthouse",
-            module_id="lighthouse_30",
+            story_source="generated",
+            tags=["urban_legend", "investigation", "dark"],
             character=character or {"source": "pregen", "id": "reporter"},
         )
     )
@@ -40,7 +41,7 @@ def test_new_custom_room_defaults_to_v2() -> None:
 
     assert view.ruleset["version"] == "2.0"
     assert view.ruleset["engine_key"] == "custom_d100_v2"
-    assert view.state["current_node_id"] == "kn_01"
+    assert view.state["current_node_id"] == "kn_draft"
 
 
 def test_old_custom_room_stays_on_v1() -> None:

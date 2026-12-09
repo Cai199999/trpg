@@ -218,3 +218,23 @@ def test_npc_talk_is_not_exposed_to_other_rulesets() -> None:
     )
     assert result["ok"] is False
     assert "不允许" in result["error"]
+
+
+def test_trust_decay_requires_content_policy() -> None:
+    room_id = _create_room(
+        slot="coc",
+        ruleset_id="coc7e",
+        content_pack_id="core_coc7e",
+        module_id="the_thirteenth_bell",
+        character_id="reporter",
+    )
+    service = GameService()
+    with db_session() as db:
+        room = service.repo.get_room(db, room_id)
+        state = dict(room.state_json or {})
+        state["npc_trust"] = {"sexton": 2}
+        state["npc_trust_last"] = {"sexton": 0}
+        state["world_clock_min"] = 999
+        fired = service._process_npc_trust_decay(db, room, state)
+    assert fired == []
+    assert state["npc_trust"]["sexton"] == 2

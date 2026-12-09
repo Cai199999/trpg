@@ -180,6 +180,11 @@ class ContentPackLoader:
             modules=modules,
             pregens=pregens,
             manifest=manifest,
+            item_policy=(
+                manifest.get("item_policy")
+                if isinstance(manifest.get("item_policy"), dict)
+                else {}
+            ),
         )
 
     def _check_license(

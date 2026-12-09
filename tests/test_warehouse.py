@@ -74,6 +74,27 @@ def test_warehouse_api_search(client: TestClient) -> None:
     assert any(item["name"] == key_name for item in items)
 
 
+def test_history_pagination_and_action_filter() -> None:
+    profile = _profile()
+    first_name, second_name = _seed(profile["id"])
+    service = WarehouseService()
+    items = {item["name"]: item["id"] for item in service.list_items(profile["id"])}
+    service.move_to_backpack(items[first_name], profile["id"])
+    service.move_to_backpack(items[second_name], profile["id"])
+
+    page_one = service.history(profile["id"], limit=1, offset=0)
+    page_two = service.history(profile["id"], limit=1, offset=1)
+    assert len(page_one) == 1
+    assert len(page_two) == 1
+    assert page_one[0]["id"] != page_two[0]["id"]
+
+    filtered = service.history(
+        profile["id"], limit=10, action="move_to_backpack"
+    )
+    assert filtered
+    assert all(item["action"] == "move_to_backpack" for item in filtered)
+
+
 def test_warehouse_is_isolated_by_profile() -> None:
     coc = _profile("coc")
     dnd = _profile("dnd")
@@ -87,3 +108,26 @@ def test_warehouse_is_isolated_by_profile() -> None:
     assert all(item["name"] != dnd_name for item in coc_items)
     assert any(item["name"] == dnd_name for item in dnd_items)
     assert all(item["name"] != coc_name for item in dnd_items)
+
+
+def test_warehouse_history_api_pagination(client: TestClient) -> None:
+    profile = _profile()
+    first_name, second_name = _seed(profile["id"])
+    service = WarehouseService()
+    items = {item["name"]: item["id"] for item in service.list_items(profile["id"])}
+    service.move_to_backpack(items[first_name], profile["id"])
+    service.move_to_backpack(items[second_name], profile["id"])
+
+    response = client.get(
+        "/api/v1/me/warehouse/history",
+        params={
+            "profile_id": profile["id"],
+            "limit": 1,
+            "offset": 1,
+            "action": "move_to_backpack",
+        },
+    )
+    assert response.status_code == 200
+    events = response.json()["items"]
+    assert len(events) == 1
+    assert events[0]["action"] == "move_to_backpack"

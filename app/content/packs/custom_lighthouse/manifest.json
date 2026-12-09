@@ -5,6 +5,11 @@
   "kind": "sample",
   "title": "灯塔最后一夜",
   "description": "自定义 d100 的 30 分钟入门模组，支持旧版与新版规则并存。",
+  "item_policy": {
+    "personal_capacity": 8,
+    "warehouse_capacity": 100,
+    "account_capacity": 100
+  },
   "ruleset": {
     "id": "custom_d100",
     "supported_versions": ["1.0", "2.0"],

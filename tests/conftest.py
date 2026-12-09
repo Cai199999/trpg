@@ -8,6 +8,9 @@ os.environ.pop("MODE_DATABASE_URL", None)
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["DICE_SEED"] = "7"
 os.environ["AGENT_WORKER_ENABLED"] = "false"
+os.environ["AI_AUTOPLAY_ENABLED"] = "false"
+os.environ["TURN_TIMEOUT_ENABLED"] = "false"
+os.environ["WORLD_CLOCK_ENABLED"] = "false"
 
 Path("data/test_trpg.db").unlink(missing_ok=True)
 

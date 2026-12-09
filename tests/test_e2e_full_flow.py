@@ -82,3 +82,15 @@ def test_full_flow_register_room_play_retain(client: TestClient) -> None:
 
     events = client.get(f"/api/v1/rooms/{room_id}/events", headers=headers).json()
     assert any(event["type"] == "ending.reached" for event in events)
+    # 结局必须有一段明确的叙事，而不是只有底部红框摘要；
+    # 结局叙事是收束，不再补“下一步做什么”的问句。
+    ending_narrations = [
+        event
+        for event in events
+        if event["type"] == "narrative.completed"
+        and event["payload"].get("ending")
+    ]
+    assert ending_narrations
+    ending_text = ending_narrations[-1]["payload"]["text"]
+    assert ending_text.strip()
+    assert not ending_text.rstrip().endswith(("？", "?"))

@@ -64,6 +64,15 @@ def test_generator_builds_valid_tagged_run_sheet() -> None:
     assert any(node.get("links") for node in generated["key_nodes"])
     assert len(generated["endings"]) >= 4
     assert generated["mock_script"]["stages"]
+    # 每局至少有一件现场关键道具和一件能影响属性的消耗品。
+    assert any(node.get("key_items") for node in generated["key_nodes"])
+    session_items = [
+        item
+        for node in generated["key_nodes"]
+        for item in (node.get("session_items") or [])
+    ]
+    assert session_items
+    assert any(item.get("effects") for item in session_items)
     requirements = generated["character_requirements"]
     assert requirements["minimums"]
     assert requirements["recommended"]
@@ -166,15 +175,21 @@ def test_create_generated_room_with_settings_and_play(
         ]
 
     client.post(f"/api/v1/rooms/{room_id}/start")
-    for action in [
+    # 多拍场景：45 分钟故事由 10–12 个节点组成，每个节点 2–3 拍，
+    # 单次检定不再直接推进整幕。
+    actions = [
         "我调查现场",
         "我继续追查",
         "我检查下一处痕迹",
         "我深入调查",
-        "我继续追查",
-        "我继续深入",
+        "我翻看旧档案",
+        "我询问知情者",
+        "我沿着线索继续走",
         "我面对真相",
-    ]:
+    ]
+    view = {}
+    for index in range(40):
+        action = f"{actions[index % len(actions)]}（第 {index + 1} 次）"
         view = client.post(
             f"/api/v1/rooms/{room_id}/actions", json={"text": action}
         ).json()

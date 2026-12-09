@@ -44,6 +44,27 @@ class MapService:
                 raise GameError("ZONE_NOT_FOUND", "区域不存在", 404)
 
             state = dict(room.state_json or {})
+            # 分头场景使用自己的地图与场景状态。
+            membership = dict(state.get("scene_membership") or {})
+            scene_id = (
+                membership.get(str(profile_id)) if profile_id is not None else None
+            )
+            if scene_id:
+                scene_entity = (state.get("scene_states") or {}).get(scene_id) or {}
+                scene_state = dict(scene_entity.get("state") or {})
+                state = {**state, **scene_state}
+                if isinstance(scene_entity.get("map"), dict):
+                    scene_json = scene_entity["map"]
+                    zone = next(
+                        (
+                            item
+                            for item in scene_json.get("zones", [])
+                            if item.get("id") == zone_id
+                        ),
+                        None,
+                    )
+                    if zone is None:
+                        raise GameError("ZONE_NOT_FOUND", "区域不存在", 404)
             run_sheet = room.run_sheet_json or {}
             visible = bool(zone.get("visible", True))
             if not visible:

@@ -9,6 +9,7 @@ from app.api.schemas import (
     ActionRequest,
     ActiveProfileRequest,
     AICharacterRequest,
+    AIChatRequest,
     AddAIMemberRequest,
     AnswerQuestionRequest,
     AuthLoginRequest,
@@ -33,6 +34,7 @@ from app.api.schemas import (
     RoomCharacterCreateRequest,
     RoomChatRequest,
     RoomCreateRequest,
+    RoomSettingsRequest,
     SecretReplyRequest,
     StoryChatRequest,
     SetRoomCharacterRequest,
@@ -177,8 +179,14 @@ def list_warehouse(
 def warehouse_history(
     profile_id: int = Query(..., gt=0),
     limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    action: str | None = Query(default=None, max_length=32),
 ) -> dict:
-    return {"items": warehouse_service.history(profile_id, limit)}
+    return {
+        "items": warehouse_service.history(
+            profile_id, limit, offset=offset, action=action
+        )
+    }
 
 
 @router.delete("/me/warehouse/{warehouse_item_id}")
@@ -680,6 +688,13 @@ def publish_room(room_id: int, payload: PublishRoomRequest) -> dict:
     return asdict(service.publish_gm_room(room_id, payload.profile_id, payload.brief))
 
 
+@router.post("/rooms/{room_id}/ai-chat")
+def ai_chat(room_id: int, payload: AIChatRequest) -> dict:
+    return asdict(
+        service.ai_chat(room_id, payload.profile_id, payload.member_id, payload.text)
+    )
+
+
 @router.post("/rooms/{room_id}/chat")
 def room_chat(room_id: int, payload: RoomChatRequest) -> dict:
     return asdict(service.room_chat(room_id, payload.profile_id, payload.text))
@@ -816,8 +831,86 @@ def room_action(
             selected_index=payload.selected_index,
             client_elapsed_ms=payload.client_elapsed_ms,
             edit_count=payload.edit_count,
+            visibility=payload.visibility,
+            scene_id=payload.scene_id,
         )
     )
+
+
+@router.post("/rooms/{room_id}/ai-actions")
+def ai_player_action(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+    member_id: int | None = Query(default=None, gt=0),
+) -> dict:
+    """房主让一个 AI 玩家基于当前公开场景行动一次。"""
+    return service.ai_player_action(room_id, profile_id, member_id=member_id)
+
+
+@router.get("/rooms/{room_id}/scenes")
+def list_scenes(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> list[dict]:
+    """当前活跃的分头场景。"""
+    return service.list_scenes(room_id, profile_id)
+
+
+@router.post("/rooms/{room_id}/scenes/{scene_id}/join")
+def join_scene(
+    room_id: int,
+    scene_id: str,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """加入一个分头场景。"""
+    return asdict(service.join_scene(room_id, profile_id, scene_id))
+
+
+@router.post("/rooms/{room_id}/ai-proposals/{proposal_id}/accept")
+def accept_ai_proposal(
+    room_id: int,
+    proposal_id: str,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """房主采纳 AI 提议并执行。"""
+    return asdict(service.accept_ai_proposal(room_id, profile_id, proposal_id))
+
+
+@router.post("/rooms/{room_id}/ai-proposals/{proposal_id}/reject")
+def reject_ai_proposal(
+    room_id: int,
+    proposal_id: str,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """房主跳过 AI 提议并推进回合。"""
+    return asdict(service.reject_ai_proposal(room_id, profile_id, proposal_id))
+
+
+@router.get("/rooms/{room_id}/settings")
+def get_room_settings(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    return service.room_settings(room_id, profile_id)
+
+
+@router.put("/rooms/{room_id}/settings")
+def update_room_settings(
+    room_id: int,
+    payload: RoomSettingsRequest,
+) -> dict:
+    values = payload.model_dump(exclude_none=True)
+    values.pop("profile_id", None)
+    return service.update_room_settings(room_id, payload.profile_id, values)
+
+
+@router.post("/rooms/{room_id}/rejoin")
+def rejoin_party(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """结束单独行动，回到队伍共享场景。"""
+    return asdict(service.rejoin_party(room_id, profile_id))
 
 
 @router.post("/rooms/{room_id}/feedback")

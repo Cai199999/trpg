@@ -5,6 +5,11 @@
   "kind": "sample",
   "title": "灰石誓约",
   "description": "D&D 5e SRD 5.1 的 30 分钟原创入门模组，含社交、调查与战斗。",
+  "item_policy": {
+    "personal_capacity": 10,
+    "warehouse_capacity": 100,
+    "account_capacity": 100
+  },
   "ruleset": {
     "id": "dnd5e_srd",
     "supported_versions": ["5.1"],

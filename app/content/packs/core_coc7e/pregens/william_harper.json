@@ -84,6 +84,10 @@
     "secret_line": "我反复梦见自己在黑鸦堡的走廊里行走，梦里有人用我的声音念一个名字；醒来时疲惫得像没睡过，却记不清梦的结尾。这些梦我从没告诉过别人。",
     "avatar": "/static/images/avatar-detective.svg",
     "skill_labels": {},
-    "gender": ""
+    "gender": "",
+    "key_connections": "卢卡斯·费恩——委托人；艾达·莫罗——睡眠医生",
+    "important_person": "艾达·莫罗",
+    "meaningful_place": "黑鸦堡塔楼",
+    "precious_item": "父亲留下的怀表"
   }
 }

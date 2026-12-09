@@ -149,6 +149,22 @@ def test_sleepless_castle_nodes_have_pacing_pressure() -> None:
     assert {"low", "normal", "high"} <= pressures
 
 
+def test_sleepless_castle_name_and_items_stay_natural() -> None:
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    module = (
+        ContentPackLoader().get("core_coc7e", "1.0.0").module("the_sleepless_castle")
+    )
+    assert module.title == "黑鸦堡的雨夜"
+    assert "第" not in module.title
+    nodes = {node["id"]: node for node in module.data["key_nodes"]}
+    assert any(node.get("key_items") for node in nodes.values())
+    assert any(node.get("session_items") for node in nodes.values())
+    session = next(node["session_items"][0] for node in nodes.values() if node.get("session_items"))
+    assert session["effects"]
+    assert any(node.get("failure_effects") for node in nodes.values())
+
+
 def test_host_can_change_ai_role_and_capacity_is_enforced(
     client: TestClient,
 ) -> None:

@@ -33,7 +33,8 @@ def _coc_room(client: TestClient) -> tuple[int, int]:
             "profile_id": profile["id"],
             "ruleset_id": "coc7e",
             "content_pack_id": "core_coc7e",
-            "module_id": "the_thirteenth_bell",
+            "story_source": "generated",
+            "tags": ["cosmic_horror", "dark", "investigation"],
             "character": {"source": "pregen", "id": "reporter"},
         },
     ).json()

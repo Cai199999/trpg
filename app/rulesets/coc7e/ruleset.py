@@ -34,6 +34,22 @@ from app.rulesets.coc7e.checks import (
 
 CHARACTERISTIC_KEYS = ("str", "con", "siz", "dex", "app", "int", "pow", "edu")
 
+# 角色面板只负责展示文案，不参与规则裁决。
+HOOK_FIELD_LABELS = {
+    "key_connections": "关键连接",
+    "important_person": "重要之人",
+    "meaningful_place": "意义深长之地",
+    "precious_item": "珍贵之物",
+}
+HOOK_STATUS_LABELS = {
+    "active": "已触发",
+    "escalated": "已升级",
+    "rescued": "已救出",
+    "protected": "已保护",
+    "abandoned": "已放弃",
+    "investigated": "已调查",
+}
+
 DEFAULT_COC_CHARACTER: dict[str, Any] = {
     "name": "艾琳·布莱克",
     "occupation": "地方记者",
@@ -75,6 +91,10 @@ DEFAULT_COC_CHARACTER: dict[str, Any] = {
     },
     "mythos": {"cthulhu_mythos": 0, "sanity_effects": []},
     "inventory": ["笔记本", "手电", "左轮手枪"],
+    "key_connections": "",
+    "important_person": "",
+    "meaningful_place": "",
+    "precious_item": "",
     "background": {
         "personal_description": "瘦削、警觉，习惯把听到的每句话都记下来。",
         "ideology": "真相必须被记录下来。",
@@ -173,6 +193,8 @@ def normalize_character(sheet: dict[str, Any]) -> dict[str, Any]:
     character.setdefault("combat", {"weapons": [], "armor": 0, "conditions": []})
     character.setdefault("inventory", [])
     character.setdefault("background", {})
+    for key in ("key_connections", "important_person", "meaningful_place", "precious_item"):
+        character.setdefault(key, "")
     character.setdefault("mythos", {"cthulhu_mythos": mythos})
     # conditions 归一到顶层；旧数据可能只写在 combat.conditions。
     top_conditions = list(character.get("conditions") or [])
@@ -251,6 +273,11 @@ class CoC7eRuleSet:
                 "combat": {"type": "object"},
                 "mythos": {"type": "object"},
                 "inventory": {"type": "array"},
+                # 背景钩子：用于把角色私人关系写进剧情，不作为硬性必填。
+                "key_connections": {"type": "string"},
+                "important_person": {"type": "string"},
+                "meaningful_place": {"type": "string"},
+                "precious_item": {"type": "string"},
                 "background": {"type": "object"},
             },
         }
@@ -636,6 +663,62 @@ class CoC7eRuleSet:
             weapon.get("name", weapon.get("id", ""))
             for weapon in (character.get("combat") or {}).get("weapons", [])
         ]
+        hook_fields = tuple(
+            FieldSpec(
+                id=key,
+                label=label,
+                kind="text",
+                value=str(character.get(key) or ""),
+            )
+            for key, label in (
+                ("key_connections", "关键连接"),
+                ("important_person", "重要之人"),
+                ("meaningful_place", "意义深长之地"),
+                ("precious_item", "珍贵之物"),
+            )
+            if str(character.get(key) or "").strip()
+        )
+        hook_sections = (
+            (
+                SectionSpec(
+                    id="character_hooks",
+                    title="背景钩子",
+                    fields=hook_fields,
+                ),
+            )
+            if hook_fields
+            else ()
+        )
+        hook_meta = state.get("hook_meta") or {}
+        hook_status = state.get("hook_status") or {}
+        hook_status_fields = tuple(
+            FieldSpec(
+                id=str(event_id),
+                label=HOOK_FIELD_LABELS.get(
+                    str((meta or {}).get("field") or ""),
+                    str((meta or {}).get("field") or "钩子"),
+                ),
+                kind="text",
+                value=(
+                    f"{(meta or {}).get('value') or ''} · "
+                    f"{HOOK_STATUS_LABELS.get(str(status), str(status))}"
+                ),
+            )
+            for event_id, meta in hook_meta.items()
+            for status in (hook_status.get(event_id),)
+            if status and isinstance(meta, dict)
+        )
+        hook_status_sections = (
+            (
+                SectionSpec(
+                    id="character_hook_status",
+                    title="钩子状态",
+                    fields=hook_status_fields,
+                ),
+            )
+            if hook_status_fields
+            else ()
+        )
         return PanelSpec(
             template="coc7e.v1",
             title=f"{character.get('name', '调查员')} · HP "
@@ -655,6 +738,8 @@ class CoC7eRuleSet:
                         ),
                     ),
                 ),
+                *hook_sections,
+                *hook_status_sections,
                 SectionSpec(
                     id="traits",
                     title="特质",
@@ -774,6 +859,34 @@ class CoC7eRuleSet:
                 brief="技能/属性检定；d100 ≤ 目标成功。",
             ),
             ToolSpec(
+                name="coc_hidden_check",
+                description=(
+                    "暗骰：守秘人静默进行技能/属性检定，掷出值与结果只进入 GM 上下文，"
+                    "玩家看不到骰子或数值。用于被动察觉、隐藏对抗、NPC 暗中行动、"
+                    "玩家不该知道自己正在被检定的场合。叙事只呈现可感知的后果。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "kind": {"enum": ["skill", "characteristic"]},
+                        "skill": {"type": "string"},
+                        "intent": {
+                            "type": "string",
+                            "description": (
+                                "可选：CoC 检定意图 id（如 climb / fight）；"
+                                "不确定可留空，服务端会按行动文本兜底。"
+                            ),
+                        },
+                        "difficulty": difficulty,
+                        "bonus_dice": {"type": "integer"},
+                        "penalty_dice": {"type": "integer"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="coc_hidden_check",
+                brief="暗骰检定；结果仅 GM 可见。",
+            ),
+            ToolSpec(
                 name="coc_sanity_check",
                 description="理智检定；按成功/失败损失 SAN，单次 ≥5 触发临时疯狂。",
                 parameters={
@@ -845,6 +958,38 @@ class CoC7eRuleSet:
                 brief="急救恢复 HP。",
             ),
             ToolSpec(
+                name="coc_death_save",
+                description=(
+                    "濒死角色的 CON 死亡豁免；成功稳定，失败死亡。"
+                    "仅在角色带有“濒死”状态时使用。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {"difficulty": {"type": "string"}},
+                    "additionalProperties": True,
+                },
+                handler_key="coc_death_save",
+                brief="濒死 CON 豁免，决定稳定或死亡。",
+            ),
+            ToolSpec(
+                name="coc_mythos_gain",
+                description=(
+                    "获得神话知识；神话值每增加 1，SAN 上限下降 1。"
+                    "阅读禁忌文本、目睹神话存在或完成仪式时使用。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "amount": {"type": "integer"},
+                        "source": {"type": "string"},
+                    },
+                    "required": ["amount"],
+                    "additionalProperties": True,
+                },
+                handler_key="coc_mythos_gain",
+                brief="获得神话知识并降低 SAN 上限。",
+            ),
+            ToolSpec(
                 name="propose_effect",
                 description=(
                     "提议修改角色资源；LLM 只提议，引擎裁决并写 effect.* 账本。"
@@ -888,6 +1033,97 @@ class CoC7eRuleSet:
                 },
                 handler_key="propose_effect",
                 brief="提议 HP/MP/SAN/幸运变化；引擎裁决并记账。",
+            ),
+            ToolSpec(
+                name="npc_repair",
+                description=(
+                    "玩家用道歉、赔偿或帮忙修复与 NPC 的关系。approach 必须来自 "
+                    "run_sheet.npc_trust_policy.repair_actions；赔偿需要 item_id。"
+                    "修复会写穿共享世界，并可能解除 npc_betrayed。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "npc_id": {"type": "string"},
+                        "approach": {
+                            "enum": ["apologize", "compensate", "favor"]
+                        },
+                        "item_id": {"type": "integer"},
+                        "note": {"type": "string"},
+                    },
+                    "required": ["npc_id", "approach"],
+                    "additionalProperties": True,
+                },
+                handler_key="npc_repair",
+                brief="道歉/赔偿/帮忙，修复 NPC 关系。",
+            ),
+            ToolSpec(
+                name="hook_action",
+                description=(
+                    "玩家明确决定处理某个背景钩子时调用：救出/保护重要之人、"
+                    "珍贵之物或意义之地，或放弃/调查它。event_id 必须来自 "
+                    "world.hook_events；这是结局判定依据，不要只在叙事里描述。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "event_id": {"type": "string"},
+                        "approach": {
+                            "enum": [
+                                "rescue",
+                                "protect",
+                                "abandon",
+                                "investigate",
+                            ]
+                        },
+                        "note": {"type": "string"},
+                    },
+                    "required": ["event_id", "approach"],
+                    "additionalProperties": True,
+                },
+                handler_key="hook_action",
+                brief="记录玩家对背景钩子的救援/保护/放弃选择。",
+            ),
+            ToolSpec(
+                name="discover_clue",
+                description=(
+                    "玩家通过调查发现一条线索；clue_id 必须来自 "
+                    "world.current_node.clue_ids。核心线索会兜底，奖励线索需要主动发现。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "clue_id": {"type": "string"},
+                        "source": {"type": "string"},
+                    },
+                    "required": ["clue_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="discover_clue",
+                brief="发现一条线索并写入已知线索。",
+            ),
+            ToolSpec(
+                name="form_conclusion",
+                description=(
+                    "玩家主动推理后提交结论；evidence_clue_ids 必须是已发现的线索 id。"
+                    "引擎校验证据数量与独立来源，通过后解锁路径/结局；"
+                    "证据不足时返回缺失信息，不直接给答案。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "conclusion_id": {"type": "string"},
+                        "evidence_clue_ids": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "reasoning": {"type": "string"},
+                    },
+                    "required": ["conclusion_id", "evidence_clue_ids"],
+                    "additionalProperties": True,
+                },
+                handler_key="form_conclusion",
+                brief="提交玩家推理并校验证据。",
             ),
             ToolSpec(
                 name="item_agent_create",

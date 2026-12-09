@@ -49,23 +49,24 @@ def test_default_personal_capacity_is_five() -> None:
     assert settings.item_personal_capacity == 5
 
 
-def test_personal_capacity_and_public_unlimited(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "item_personal_capacity", 2)
+def test_personal_capacity_and_public_unlimited() -> None:
     room_id, profile = _coc_room()
     service = GameService()
     service.start(room_id, profile_id=profile["id"])
 
-    first = _grant(service, room_id, "道具一")
-    second = _grant(service, room_id, "道具二")
-    assert first["ok"] is True
-    assert second["ok"] is True
+    first = None
+    for index in range(5):
+        granted = _grant(service, room_id, f"道具{index + 1}")
+        assert granted["ok"] is True
+        if first is None:
+            first = granted
 
     payload = service.items_payload(room_id, profile["id"])
-    assert payload["capacity"]["personal_used"] == 2
-    assert payload["capacity"]["personal_limit"] == 2
+    assert payload["capacity"]["personal_used"] == 5
+    assert payload["capacity"]["personal_limit"] == 5
     assert payload["capacity"]["public_limit"] is None
 
-    third = _grant(service, room_id, "道具三")
+    third = _grant(service, room_id, "道具六")
     assert third["ok"] is False
     assert "个人背包已满" in third["error"]
 
@@ -84,3 +85,12 @@ def test_personal_capacity_and_public_unlimited(monkeypatch) -> None:
     service.discard_item(room_id, profile["id"], first["result"]["item"]["id"])
     after_discard = _grant(service, room_id, "道具三")
     assert after_discard["ok"] is True
+
+
+def test_item_policy_is_defined_by_content_pack() -> None:
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    loader = ContentPackLoader()
+    assert loader.get("core_coc7e").item_policy["personal_capacity"] == 5
+    assert loader.get("core_dnd5e_srd").item_policy["personal_capacity"] == 10
+    assert loader.get("custom_lighthouse").item_policy["personal_capacity"] == 8

@@ -10,6 +10,7 @@
 - `kn_01_failed` / `failed:kn_01`：节点以失败结算；
 - `outcome:success` / `outcome:failure`：本回合检定四态；
 - `clue:clue_02`：已获得指定线索；
+- `conclusion:concl_x`：已形成指定结论；
 - `clues>=3`：已获得线索数量；
 - `flag:saved_keeper`：节点结算时写入的标记。
 
@@ -101,8 +102,30 @@ def condition_matches(
         return text.split(":", 1)[1] in failed
     if text.startswith("clue:"):
         return text.split(":", 1)[1] in clues
+    if text.startswith("conclusion:"):
+        conclusions = state.get("conclusions") or {}
+        return text.split(":", 1)[1] in conclusions
     if text.startswith("flag:"):
         return text.split(":", 1)[1] in flags
+    if text.startswith("trust:"):
+        # NPC 信任条件：trust:<npc_id>>=2 / trust:<npc_id><1 / trust:<npc_id>
+        match = re.fullmatch(
+            r"trust:([^<>=!\s]+)\s*(>=|<=|==|>|<|=)?\s*(-?\d+)?", text
+        )
+        if not match:
+            return False
+        npc_id, operator, raw = match.groups()
+        current = int((state.get("npc_trust") or {}).get(npc_id) or 0)
+        target = int(raw) if raw is not None else 1
+        operator = operator or ">="
+        return {
+            ">=": current >= target,
+            "<=": current <= target,
+            ">": current > target,
+            "<": current < target,
+            "=": current == target,
+            "==": current == target,
+        }[operator]
     if text.startswith("outcome:"):
         expected = text.split(":", 1)[1]
         if expected == "success":

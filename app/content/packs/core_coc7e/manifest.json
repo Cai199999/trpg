@@ -5,6 +5,11 @@
   "kind": "sample",
   "title": "第十三声钟",
   "description": "CoC 7e 兼容规则的 30 分钟原创入门模组，含一次理智检定与一次战斗。",
+  "item_policy": {
+    "personal_capacity": 5,
+    "warehouse_capacity": 100,
+    "account_capacity": 100
+  },
   "ruleset": {
     "id": "coc7e",
     "supported_versions": ["1.0"],
@@ -35,7 +40,7 @@
       "id": "the_sleepless_castle",
       "path": "modules/the_sleepless_castle.json",
       "schema_version": "1.0",
-      "title": "黑鸦堡的第七个梦",
+      "title": "黑鸦堡的雨夜",
       "duration_min": 45,
       "players": { "min": 1, "recommended": 4, "max": 4 },
       "content_rating": "mature",

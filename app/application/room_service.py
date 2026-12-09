@@ -150,6 +150,7 @@ class RoomService:
                     duration_min=spec.time_target_min or 30,
                     title=spec.title,
                     adventure=spec.adventure,
+                    character=sheet,
                 )
                 module = ModuleData(
                     id=generated["id"],
@@ -362,6 +363,91 @@ class RoomService:
             )
             return room.id
 
+    def _room_characters(self, session, room: Room) -> list[tuple[Any, dict[str, Any]]]:
+        rows = list(
+            session.scalars(
+                select(RoomCharacter).where(RoomCharacter.room_id == room.id)
+            ).all()
+        )
+        return [
+            (row, dict(row.state_json or row.snapshot_json or {}))
+            for row in rows
+        ]
+
+    def _assert_name_available(
+        self, session, room: Room, name: str, *, exclude_member_id: int | None = None
+    ) -> None:
+        target = str(name or "").strip()
+        if not target:
+            return
+        for row, sheet in self._room_characters(session, room):
+            if exclude_member_id is not None and row.member_id == exclude_member_id:
+                continue
+            if str(sheet.get("name") or "").strip() == target:
+                raise GameError(
+                    "CHARACTER_DUPLICATED",
+                    f"角色「{target}」已经被其他玩家选择，请更换角色",
+                    409,
+                )
+
+    def _validate_room_composition(
+        self,
+        session,
+        room: Room,
+        *,
+        include_member_id: int | None = None,
+    ) -> None:
+        """准备前校验：预设只允许本模组角色；非预设只查准备者姓名重复。"""
+        members = list(
+            session.scalars(
+                select(RoomMember).where(RoomMember.room_id == room.id)
+            ).all()
+        )
+        ready_ids = {member.id for member in members if member.ready}
+        if include_member_id is not None:
+            ready_ids.add(include_member_id)
+        characters = self._room_characters(session, room)
+        story_source = str((room.state_json or {}).get("story_source") or "")
+        preset_room = bool(
+            room.module_id
+            and not str(room.module_id).startswith("generated_")
+            and story_source != "generated"
+        )
+        seen: dict[str, int] = {}
+        for row, sheet in characters:
+            # 预设房间检查全体；非预设只检查已经准备/正在准备的玩家。
+            if not preset_room and row.member_id not in ready_ids:
+                continue
+            name = str(sheet.get("name") or "").strip()
+            if not name:
+                continue
+            if name in seen:
+                raise GameError(
+                    "CHARACTER_DUPLICATED",
+                    f"角色重复：「{name}」被多名玩家选择，请更换角色后再准备",
+                    409,
+                )
+            seen[name] = row.member_id
+        if not preset_room:
+            return
+        pack = self.content_loader.get(
+            room.content_pack_id, room.content_pack_version
+        )
+        module_pregens = {
+            str(key)
+            for key, item in pack.pregens.items()
+            if not item.module_ids or room.module_id in item.module_ids
+        }
+        for row, sheet in characters:
+            pregen_id = str(sheet.get("_pregen_id") or "")
+            if pregen_id not in module_pregens:
+                name = str(sheet.get("name") or "未知角色")
+                raise GameError(
+                    "PRESET_CHARACTER_REQUIRED",
+                    f"预设故事只能使用本故事的预设角色；「{name}」不是合法预设角色",
+                    409,
+                )
+
     def set_ready(self, room_id: int, profile_id: int, ready: bool) -> dict[str, Any]:
         with db_session() as session:
             room = session.get(Room, room_id)
@@ -381,6 +467,10 @@ class RoomService:
             )
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            if ready:
+                self._validate_room_composition(
+                    session, room, include_member_id=member.id
+                )
             if room.dm_mode and ready:
                 room_character = session.scalar(
                     select(RoomCharacter).where(
@@ -415,6 +505,8 @@ class RoomService:
         room: Room,
         pack: ContentPack,
         character: dict[str, Any] | None,
+        used_names: set[str] | None = None,
+        allow_duplicate: bool = False,
     ) -> tuple[dict[str, Any], bool]:
         """解析 AI 玩家要扮演的预设角色；返回 (角色卡, 是否显式指定)。"""
         spec = dict(character or {})
@@ -425,27 +517,51 @@ class RoomService:
                 "AI 玩家只能使用当前故事提供的预设角色",
                 422,
             )
+        used = {str(item) for item in (used_names or set())}
+        candidates = [
+            (key, item)
+            for key, item in pack.pregens.items()
+            if not room.module_id or room.module_id in item.module_ids
+        ] or list(pack.pregens.items())
         pregen_id = str(spec.get("id") or "").strip()
         explicit = bool(pregen_id)
         if not pregen_id:
             pregen_id = next(
                 (
                     key
-                    for key, item in pack.pregens.items()
-                    if not room.module_id or room.module_id in item.module_ids
+                    for key, item in candidates
+                    if str(item.sheet.get("name") or "") not in used
                 ),
-                next(iter(pack.pregens), ""),
+                "",
             )
+            if not pregen_id and allow_duplicate and candidates:
+                pregen_id = candidates[0][0]
+            if not pregen_id:
+                raise GameError(
+                    "CHARACTER_ALREADY_TAKEN",
+                    "当前故事没有可用的预设角色；请先移除或更换已有角色",
+                    409,
+                )
         pregen = pack.pregens.get(pregen_id) if pregen_id else None
         if pregen is None:
             raise GameError("CHARACTER_NOT_FOUND", f"预制卡不存在：{pregen_id}", 404)
         if (
             room.module_id
+            and not str(room.module_id).startswith("generated_")
             and pregen.module_ids
             and room.module_id not in pregen.module_ids
         ):
             raise GameError("CHARACTER_NOT_FOUND", "这张预制卡不属于当前故事", 404)
-        return copy.deepcopy(pregen.sheet), explicit
+        name = str(pregen.sheet.get("name") or "")
+        if name and name in used and not allow_duplicate:
+            raise GameError(
+                "CHARACTER_ALREADY_TAKEN",
+                f"「{name}」已经在队伍里，预设角色不能重复",
+                409,
+            )
+        sheet = copy.deepcopy(pregen.sheet)
+        sheet["_pregen_id"] = pregen_id
+        return sheet, explicit
 
     def add_ai_member(
         self,
@@ -484,16 +600,27 @@ class RoomService:
             pack = self.content_loader.get(
                 room.content_pack_id, room.content_pack_version
             )
-            sheet, explicit_pregen = self._ai_pregen_sheet(room, pack, character)
-            default_names = {
-                "coc7e": "AI 调查员",
-                "dnd5e_srd": "AI 冒险者",
+            # 预设房间禁止重复角色：收集当前所有角色名。
+            existing_characters = list(
+                session.scalars(
+                    select(RoomCharacter).where(RoomCharacter.room_id == room.id)
+                ).all()
+            )
+            used_names = {
+                str((item.state_json or {}).get("name") or "")
+                for item in existing_characters
             }
-            # 显式选了预设角色就保留角色本名；否则用明确的 AI 称呼。
+            used_names.discard("")
+            sheet, explicit_pregen = self._ai_pregen_sheet(
+                room,
+                pack,
+                character,
+                used_names=used_names,
+                allow_duplicate=bool(name),
+            )
+            # 始终使用角色本名；不再生成“AI 调查员”之类破坏氛围的称呼。
             if name:
                 sheet["name"] = name
-            elif not explicit_pregen:
-                sheet["name"] = default_names.get(room.ruleset_id, "AI 同伴")
 
             seat_no = max((member.seat_no for member in members), default=0) + 1
             member = RoomMember(
@@ -562,6 +689,10 @@ class RoomService:
                     "name": sheet["name"],
                 },
             )
+            # 加入 AI 座位即开启该房间的自主轮转；旧房间不会默认被 worker 扫到。
+            state = dict(room.state_json or {})
+            state["ai_autoplay"] = True
+            self.repo.update_state(session, room, state)
             return member.id
 
     def update_ai_member_character(
@@ -590,7 +721,20 @@ class RoomService:
             pack = self.content_loader.get(
                 room.content_pack_id, room.content_pack_version
             )
-            sheet, _explicit = self._ai_pregen_sheet(room, pack, character)
+            existing_characters = list(
+                session.scalars(
+                    select(RoomCharacter).where(RoomCharacter.room_id == room.id)
+                ).all()
+            )
+            used_names = {
+                str((item.state_json or {}).get("name") or "")
+                for item in existing_characters
+                if item.member_id != member.id
+            }
+            used_names.discard("")
+            sheet, _explicit = self._ai_pregen_sheet(
+                room, pack, character, used_names=used_names
+            )
             version = room.ruleset_version or "0.1.0"
             ruleset = self.ruleset_registry.resolve(room.ruleset_id, version)
             report = ruleset.validate_character(sheet, pack=pack)
@@ -852,6 +996,12 @@ class RoomService:
     ) -> tuple[dict[str, Any], int | None]:
         spec = dict(character_spec or {})
         source = str(spec.get("source") or "pregen")
+        if module_id and not str(module_id).startswith("generated_") and source != "pregen":
+            raise GameError(
+                "PRESET_CHARACTER_REQUIRED",
+                "预设故事只能使用本故事的预设角色，不能新建或带入其他角色",
+                409,
+            )
 
         if source == "pregen":
             pregen_id = spec.get("id")
@@ -870,13 +1020,20 @@ class RoomService:
                     "CHARACTER_NOT_FOUND", f"预制卡不存在：{pregen_id}", 404
                 )
             pregen = pack.pregens[pregen_id]
-            if module_id and pregen.module_ids and module_id not in pregen.module_ids:
+            if (
+                module_id
+                and not str(module_id).startswith("generated_")
+                and pregen.module_ids
+                and module_id not in pregen.module_ids
+            ):
                 raise GameError(
                     "CHARACTER_NOT_FOUND",
                     "这张预制卡不属于当前故事",
                     404,
                 )
-            return copy.deepcopy(pregen.sheet), None
+            sheet = copy.deepcopy(pregen.sheet)
+            sheet["_pregen_id"] = str(pregen_id)
+            return sheet, None
 
         if source == "library":
             character_id = spec.get("character_id")

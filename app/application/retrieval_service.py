@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any, Protocol
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -264,6 +264,7 @@ class RetrievalService:
         query: str,
         scope: str = "gm",
         exclude_seq: int | None = None,
+        viewer_profile_id: int | None = None,
     ) -> dict[str, Any]:
         """返回与 query 相关的过去事件。
 
@@ -291,6 +292,21 @@ class RetrievalService:
                 Event.channel != "dm",
                 Event.visibility.in_(("table", "public")),
             )
+        elif viewer_profile_id is not None:
+            # GM 视角也要隔离别人的单独行动/分头场景：保留 table/public/dm，
+            # 但排除其他玩家的 player:<id> 与 scene:<id> 可见事件。
+            membership = dict(
+                ((room.state_json or {}).get("scene_membership") or {})
+            )
+            scene_id = membership.get(str(viewer_profile_id))
+            allowed = [
+                Event.visibility.not_like("player:%"),
+                Event.visibility == f"player:{viewer_profile_id}",
+            ]
+            allowed.append(Event.visibility.not_like("scene:%"))
+            if scene_id:
+                allowed.append(Event.visibility == f"scene:{scene_id}")
+            statement = statement.where(or_(*allowed))
         events = list(session.scalars(statement.order_by(Event.seq)).all())
 
         bm25 = self._bm25_scores(events, terms)

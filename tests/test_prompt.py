@@ -1,4 +1,5 @@
 from app.application.game_service import GameService
+from app.domain.narration_pacing import ENDING_INSTRUCTION
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.openai_compat import SYSTEM_PROMPT, build_system_prompt
 
@@ -37,6 +38,20 @@ def test_system_prompt_injects_mode_background_and_safety() -> None:
     assert "英雄奇幻冒险" in prompt
     assert "必须是虚构" in SYSTEM_PROMPT
     assert "不得提供现实伤害" in SYSTEM_PROMPT
+
+
+def test_ending_phase_uses_closing_instruction_without_question_pressure() -> None:
+    prompt = build_system_prompt(
+        {
+            "phase": "ending",
+            "ending": {"summary": "你们把名字还给了钟。", "epilogue": "雨停了。"},
+            "scene_pressure": "high",
+            "ruleset": {"tool_catalog": []},
+        }
+    )
+    assert ENDING_INSTRUCTION in prompt
+    assert "你们把名字还给了钟" in prompt
+    assert "场景压力：高" not in prompt
 
 
 def test_context_contains_ruleset_and_mock_script() -> None:

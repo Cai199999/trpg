@@ -52,6 +52,8 @@ class ContentPack:
     modules: dict[str, ModuleData]
     pregens: dict[str, PregenData]
     manifest: dict[str, Any]
+    # 规则集/内容包级道具策略：容量等；缺省时回退全局 settings。
+    item_policy: dict[str, Any] = field(default_factory=dict)
 
     def module(self, module_id: str) -> ModuleData:
         try:

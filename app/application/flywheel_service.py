@@ -245,6 +245,42 @@ def summarize_room(
         if event.get("type") == "check.resolved"
         and "state" not in (event.get("payload") or {})
     )
+    # 认知图指标：核心线索获取、结论形成、证据独立性与推理命中。
+    clues = {str(item) for item in (state.get("clues") or [])}
+    core_clues = [
+        str(clue.get("id"))
+        for clue in (run_sheet.get("clues") or [])
+        if isinstance(clue, dict)
+        and str(clue.get("tier") or "core") == "core"
+        and clue.get("id")
+    ]
+    core_found = sum(1 for clue_id in core_clues if clue_id in clues)
+    conclusions = {
+        str(item.get("id")): item
+        for item in (run_sheet.get("conclusions") or [])
+        if isinstance(item, dict) and item.get("id")
+    }
+    formed = dict(state.get("conclusions") or {})
+    source_groups = {
+        str(clue.get("id")): str(clue.get("source_group") or "")
+        for clue in (run_sheet.get("clues") or [])
+        if isinstance(clue, dict) and clue.get("id")
+    }
+    independence_scores: list[float] = []
+    for conclusion_id, record in formed.items():
+        evidence = list((record or {}).get("evidence") or [])
+        if not evidence:
+            continue
+        groups = {
+            source_groups.get(str(clue_id), str(clue_id))
+            for clue_id in evidence
+        }
+        independence_scores.append(len(groups) / max(1, len(evidence)))
+    formed_events = sum(1 for event in events if event.get("type") == "conclusion.formed")
+    rejected_events = sum(
+        1 for event in events if event.get("type") == "conclusion.rejected"
+    )
+    reasoning_attempts = formed_events + rejected_events
     return {
         "room_id": room_report.get("room_id"),
         "completed": bool(room_report.get("completed")),
@@ -307,6 +343,27 @@ def summarize_room(
         "checks_missing_state": checks_missing,
         "unlinked_effects": _unlinked_effects(events),
         "anchor_hit_rate": anchor_hit_rate,
+        "core_clue_acquisition_rate": (
+            round(core_found / len(core_clues), 3) if core_clues else 1.0
+        ),
+        "core_clues_found": core_found,
+        "core_clues_total": len(core_clues),
+        "conclusion_formation_rate": (
+            round(len(formed) / len(conclusions), 3) if conclusions else 1.0
+        ),
+        "conclusions_formed": len(formed),
+        "conclusions_total": len(conclusions),
+        "evidence_independence_rate": (
+            round(sum(independence_scores) / len(independence_scores), 3)
+            if independence_scores
+            else 1.0
+        ),
+        "reasoning_hit_rate": (
+            round(formed_events / reasoning_attempts, 3)
+            if reasoning_attempts
+            else (1.0 if formed else 0.0)
+        ),
+        "ending_id": str(state.get("ending_id") or ""),
         "key_nodes": len(path_nodes),
         "total_key_nodes": len(all_key_nodes),
         "resolved_nodes": anchor_hits,
@@ -330,6 +387,14 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         json.dumps(room["signature"], ensure_ascii=False, sort_keys=True)
         for room in rooms
     }
+    ending_distribution: Counter[str] = Counter(
+        room.get("ending_id") or "none" for room in rooms
+    )
+
+    def avg_rate(key: str) -> float:
+        values = [float(room.get(key) or 0) for room in rooms]
+        return round(sum(values) / len(values), 3) if values else 0.0
+
     return {
         "rooms": len(rooms),
         "completion_rate": round(
@@ -381,6 +446,15 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             / total,
             1,
         ),
+        "core_clue_acquisition_rate": avg_rate("core_clue_acquisition_rate"),
+        "conclusion_formation_rate": avg_rate("conclusion_formation_rate"),
+        "evidence_independence_rate": avg_rate("evidence_independence_rate"),
+        "reasoning_hit_rate": avg_rate("reasoning_hit_rate"),
+        "deadlock_rate": round(
+            1 - sum(1 for room in rooms if room["ending_reached"]) / total,
+            3,
+        ),
+        "ending_distribution": dict(ending_distribution),
         "required_fact_recall_avg": (
             round(sum(recalls) / len(recalls), 3) if recalls else 1.0
         ),
@@ -553,6 +627,12 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| 结局率 | {summary['ending_rate']:.0%} |",
         f"| 锚点命中率 | {summary['anchor_hit_rate']:.0%} |",
         f"| 必需事实召回率 | {summary['required_fact_recall_avg']:.3f} |",
+        f"| 核心线索获取率 | {float(summary.get('core_clue_acquisition_rate') or 0):.0%} |",
+        f"| 结论形成率 | {float(summary.get('conclusion_formation_rate') or 0):.0%} |",
+        f"| 证据独立性 | {float(summary.get('evidence_independence_rate') or 0):.3f} |",
+        f"| 推理命中率 | {float(summary.get('reasoning_hit_rate') or 0):.0%} |",
+        f"| 结局分布 | {summary.get('ending_distribution') or {}} |",
+        f"| 卡死率 | {float(summary.get('deadlock_rate') or 0):.0%} |",
         f"| 矛盾检出 | {summary['contradictions']} |",
         f"| 叙事拦截 | {summary['validation_blocked']} |",
         f"| 引导耗尽回合 | {summary['guide_stuck_turns']} |",

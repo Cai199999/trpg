@@ -35,6 +35,9 @@ class MapTokenView:
     visible: bool
     x: int | None = None
     y: int | None = None
+    # player / npc；前端据此区分玩家与 NPC 标记。
+    kind: str = "player"
+    avatar_url: str | None = None
 
 
 @dataclass
@@ -51,6 +54,9 @@ class MapView:
     tokens: list[MapTokenView] = field(default_factory=list)
     mode: str = "zone"
     grid: dict[str, Any] | None = None
+    # 分头场景地图：存在时前端使用独立的场景地图渲染器。
+    scene_id: str | None = None
+    scene_name: str | None = None
 
 
 @dataclass

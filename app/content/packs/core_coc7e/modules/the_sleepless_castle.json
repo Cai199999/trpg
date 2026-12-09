@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "the_sleepless_castle",
-  "title": "黑鸦堡的第七个梦",
+  "title": "黑鸦堡的雨夜",
   "genre": "cosmic_horror",
   "tone": "阴冷、悬疑、心理压迫",
   "content_rating": "mature",
@@ -34,8 +34,8 @@
     "recommended": 4,
     "max": 4
   },
-  "premise": "黑鸦堡连续七夜出现异象：家具移位、湿脚印、午夜钟声。四名受邀者前来调查，却发现彼此都与二十年前的一场失踪有关；真正的源头要等第七个梦醒来才会浮出水面。",
-  "opening": "黑鸦堡的邀请信只写了一句话：连续七夜，堡里的东西在动。你们在雨夜抵达，门厅地毯上有一串湿脚印，从大门延伸到塔楼，却没有回程。管家维尔太太说，上一批调查者已经三天没有消息。壁炉里的火忽然低下去，楼上传来一声闷响。你们准备先查哪里？",
+  "premise": "黑鸦堡连续多夜出现异象：家具移位、湿脚印、午夜钟声。四名受邀者前来调查，却发现彼此都与二十年前的一场失踪有关；真正的源头要等梦醒时分才会浮出水面。",
+  "opening": "黑鸦堡的邀请信只写了一句话：连续多夜，堡里的东西在动。你们在雨夜抵达，门厅地毯上有一串湿脚印，从大门延伸到塔楼，却没有回程。管家维尔太太说，上一批调查者已经三天没有消息。壁炉里的火忽然低下去，楼上传来一声闷响。你们准备先查哪里？",
   "character_requirements": {
     "minimums": {
       "str": 40,
@@ -71,11 +71,87 @@
     ],
     "notes": "队伍中至少 1 人 POW ≥ 50，至少 1 人 INT ≥ 50；四人预设角色满足条件。"
   },
+  "npc_events": [
+    {
+      "id": "vale_ally_warning",
+      "npc_id": "mrs_vale",
+      "min_trust": 3,
+      "at_world_minutes": 10,
+      "text": "维尔太太在走廊尽头等你，把塔楼的钥匙塞进你手里。",
+      "flags": [
+        "vale_helped"
+      ],
+      "grant_item": {
+        "item_type": "key_item",
+        "target_container": "public",
+        "name": "塔楼钥匙",
+        "description": "维尔太太交给你的黄铜钥匙，齿口磨得很旧。",
+        "uses": 1
+      },
+      "move_npc": {
+        "zone_id": "tower_room"
+      },
+      "reveal_zones": [
+        "tower_room"
+      ]
+    },
+    {
+      "id": "vale_hostile_lock",
+      "npc_id": "mrs_vale",
+      "max_trust": 0,
+      "at_world_minutes": 15,
+      "condition": "flag:hook_person_endangered",
+      "text": "塔楼的门从里面被锁上了；你听见钥匙转动的声音。",
+      "flags": [
+        "tower_locked"
+      ],
+      "move_npc": {
+        "zone_id": "tower_room"
+      }
+    }
+  ],
+  "npc_trust_policy": {
+    "decay_after_world_minutes": 20,
+    "decay_amount": 1,
+    "repair_trust": 2,
+    "decay_text": "「{npc}」看你的眼神比之前更疏远了一些。",
+    "betrayal": {
+      "on_abandon_hook": true,
+      "on_critical_failure": true,
+      "on_trust_zero": true
+    },
+    "social_modifiers": {
+      "high_trust_at": 3,
+      "bonus_dice": 1,
+      "low_trust_at": 0,
+      "penalty_dice": 1
+    },
+    "behaviors": [
+      {
+        "id": "ally",
+        "min_trust": 3,
+        "text": "「{npc}」开始主动替你留意走廊里的动静。",
+        "flags": ["npc_ally"]
+      },
+      {
+        "id": "cold",
+        "max_trust": 0,
+        "text": "「{npc}」不再主动和你说话。",
+        "flags": ["npc_hostile"]
+      }
+    ],
+    "repair_actions": {
+      "apologize": {"trust_delta": 1, "requires_betrayed": true},
+      "compensate": {"trust_delta": 2, "requires_betrayed": true, "consume_item": true},
+      "favor": {"trust_delta": 1}
+    }
+  },
   "npcs": [
     {
       "id": "mrs_vale",
       "name": "维尔太太",
       "role": "黑鸦堡管家",
+      "avatar": "/static/images/avatar-housekeeper.svg",
       "knowledge": [
         "黑鸦堡的旧主人在二十年前举行过一次招魂仪式",
         "塔楼的门锁早就坏了，是她故意没有修",
@@ -140,11 +216,15 @@
           "knows_tower_route"
         ]
       },
+      "failure_effects": {
+        "sanity": -1
+      },
       "guidance": {
         "story": "门厅地毯上有一串湿脚印，通向塔楼。",
         "standard": "需要侦查或追踪判断脚印的新旧。",
         "hardcore": "停留太久，楼上传来了脚步声。"
       },
+      "beats_required": 2,
       "pressure": "normal"
     },
     {
@@ -189,11 +269,22 @@
           "shaken"
         ]
       },
+      "key_items": [
+        {
+          "name": "镜框背面的铜片",
+          "description": "铜片边缘刻着一串号码，背面还留着旧胶。",
+          "clue_id": "clue_02"
+        }
+      ],
+      "failure_effects": {
+        "sanity": -1
+      },
       "guidance": {
         "story": "镜中的倒影没有跟上威廉的动作。",
         "standard": "需要心理学、侦查或神秘学判断。",
         "hardcore": "直视倒影会失去 1 点理智。"
       },
+      "beats_required": 2,
       "pressure": "low"
     },
     {
@@ -238,11 +329,22 @@
           "found_diary_page"
         ]
       },
+      "key_items": [
+        {
+          "name": "地窖旧日记",
+          "description": "受潮的日记本，夹页里写着一段没写完的仪式记录。",
+          "clue_id": "clue_03"
+        }
+      ],
+      "failure_effects": {
+        "sanity": -1
+      },
       "guidance": {
         "story": "地窖泥地上有两双脚印，其中一双和威廉的靴子吻合。",
         "standard": "需要追踪、侦查或查档。",
         "hardcore": "地窖深处有人在用威廉的声音数数。"
       },
+      "beats_required": 3,
       "pressure": "normal"
     },
     {
@@ -287,11 +389,36 @@
           "shaken"
         ]
       },
+      "key_items": [
+        {
+          "name": "塔楼录音带",
+          "description": "磁带标签写着日期，卷轴处有新近倒带的痕迹。",
+          "clue_id": "clue_04"
+        }
+      ],
+      "session_items": [
+        {
+          "name": "艾达的镇静剂",
+          "description": "药箱里的一支镇静剂，针管上贴着褪色标签。",
+          "uses": 1,
+          "effects": [
+            {
+              "path": "derived.san",
+              "op": "add",
+              "value_expr": "1d3"
+            }
+          ]
+        }
+      ],
+      "failure_effects": {
+        "sanity": -2
+      },
       "guidance": {
         "story": "录音机里的声音一半是威廉，一半不是。",
         "standard": "需要聆听、心理学或医学判断。",
         "hardcore": "听完整段录音会损失理智。"
       },
+      "beats_required": 3,
       "pressure": "high"
     },
     {
@@ -322,11 +449,15 @@
           "paid_price"
         ]
       },
+      "failure_effects": {
+        "sanity": -2
+      },
       "guidance": {
         "story": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。",
         "standard": "封印、唤醒威廉，还是离开古堡。",
         "hardcore": "失败会让威廉成为名单上的下一个名字。"
       },
+      "beats_required": 3,
       "pressure": "high"
     }
   ],
@@ -334,27 +465,76 @@
     {
       "id": "clue_01",
       "text": "门厅的湿脚印从大门延伸到塔楼，没有回程。",
-      "node_id": "kn_01"
+      "node_id": "kn_01",
+      "tier": "core",
+      "source_group": "physical",
+      "conclusion_ids": [
+        "concl_william_source"
+      ]
     },
     {
       "id": "clue_02",
       "text": "镜厅里只有一面镜子没有翻过去，镜中的威廉慢半拍。",
-      "node_id": "kn_02"
+      "node_id": "kn_02",
+      "tier": "core",
+      "source_group": "observation",
+      "conclusion_ids": [
+        "concl_william_source"
+      ]
     },
     {
       "id": "clue_03",
       "text": "地窖泥地上的靴印与威廉的鞋底完全吻合。",
-      "node_id": "kn_03"
+      "node_id": "kn_03",
+      "tier": "core",
+      "source_group": "physical",
+      "conclusion_ids": [
+        "concl_william_source"
+      ]
     },
     {
       "id": "clue_04",
       "text": "录音带里，威廉在睡眠中用另一个声音说出“把名字还给我”。",
-      "node_id": "kn_04"
+      "node_id": "kn_04",
+      "tier": "core",
+      "source_group": "document",
+      "conclusion_ids": [
+        "concl_william_source",
+        "concl_ritual_mechanism"
+      ]
     },
     {
       "id": "clue_05",
       "text": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。",
-      "node_id": "kn_05"
+      "node_id": "kn_05",
+      "tier": "core",
+      "source_group": "physical",
+      "conclusion_ids": [
+        "concl_ritual_mechanism",
+        "concl_vale_complicit"
+      ]
+    },
+    {
+      "id": "clue_06",
+      "text": "玛拉承认最近几夜看见维尔太太亲手打开塔楼的门。",
+      "node_id": "kn_03",
+      "tier": "core",
+      "source_group": "testimony",
+      "conclusion_ids": [
+        "concl_vale_complicit",
+        "concl_william_source"
+      ]
+    },
+    {
+      "id": "clue_07",
+      "text": "地窖旧日记的夹页写着：维尔太太的弟弟艾德蒙在仪式中失踪。",
+      "node_id": "kn_03",
+      "tier": "reward",
+      "source_group": "document",
+      "conclusion_ids": [
+        "concl_vale_complicit",
+        "concl_ritual_mechanism"
+      ]
     }
   ],
   "endings": [
@@ -368,7 +548,47 @@
         "艾德蒙"
       ],
       "summary": "你们把艾德蒙的名字刻回钟腹，古堡的夜恢复了安静。",
-      "epilogue": "威廉醒来时，只记得自己做了一个很长的梦。"
+      "epilogue": "威廉醒来时，只记得自己做了一个很长的梦。",
+      "condition": {
+        "all": [
+          "flag:knows_william_source",
+          "flag:knows_ritual_mechanism"
+        ]
+      }
+    },
+    {
+      "id": "ending_vale_ally",
+      "keywords": [
+        "同盟",
+        "并肩",
+        "一起",
+        "维尔太太"
+      ],
+      "summary": "维尔太太站到你们这边，主动带你们进入钟腹，补上最后一笔。",
+      "epilogue": "钟声停下后，她把塔楼的钥匙留在桌上，第一次没有锁门。",
+      "condition": {
+        "all": [
+          "flag:knows_william_source",
+          "flag:npc_ally:mrs_vale"
+        ]
+      }
+    },
+    {
+      "id": "ending_vale",
+      "keywords": [
+        "维尔太太",
+        "说服",
+        "合作",
+        "一起"
+      ],
+      "summary": "维尔太太终于承认自己每晚打开塔楼的门，并带你们走向钟腹。",
+      "epilogue": "钟声停下时，她第一次没有替任何人整理外衣。",
+      "condition": {
+        "all": [
+          "flag:knows_william_source",
+          "trust:mrs_vale>=2"
+        ]
+      }
     },
     {
       "id": "ending_wake",
@@ -380,7 +600,32 @@
         "叫醒"
       ],
       "summary": "你们在钟楼唤醒威廉，让他亲眼看见自己被利用的真相。",
-      "epilogue": "他不再频繁做那个梦，却开始记录每一个梦的结尾。"
+      "epilogue": "他不再频繁做那个梦，却开始记录每一个梦的结尾。",
+      "condition": {
+        "all": [
+          "flag:knows_william_source",
+          "flag:knows_vale_complicit"
+        ]
+      }
+    },
+    {
+      "id": "ending_bond",
+      "keywords": [
+        "先救",
+        "救出",
+        "带她",
+        "带他",
+        "保护"
+      ],
+      "summary": "你们先把被卷进仪式的人从钟楼带出来，再回头面对仍未散去的钟声。",
+      "epilogue": "那个人后来很少再提起黑鸦堡，但每年雨夜都会给你寄一封信。",
+      "condition": {
+        "all": [
+          "flag:hook_person_endangered",
+          "flag:hook_rescued:important_person",
+          "flag:knows_william_source"
+        ]
+      }
     },
     {
       "id": "ending_escape",
@@ -466,5 +711,172 @@
       }
     ]
   },
-  "gm_truth": "威廉·哈珀夜间被艾德蒙·维尔的灵驱使进入古堡，堡内异象大多是他所为；他本人只知道自己睡不好、常做关于古堡的梦，不知道自己是源头。他的梦是艾德蒙视角的预兆，可用私密频道向他投放梦境片段；不要在公开叙事里反复点破他夜间做了什么。维尔太太知道真相，并故意在塔楼留门，引导威廉完成仪式。四名角色的联系：卢卡斯邀请众人并认识维尔太太；艾达是威廉的睡眠医生；玛拉在黑鸦堡工作十二年，最近几夜见过威廉在雨里走向塔楼但替他隐瞒。"
+  "gm_truth": "威廉·哈珀夜间被艾德蒙·维尔的灵驱使进入古堡，堡内异象大多是他所为；他本人只知道自己睡不好、常做关于古堡的梦，不知道自己是源头。他的梦是艾德蒙视角的预兆，可用私密频道向他投放梦境片段；不要在公开叙事里反复点破他夜间做了什么。维尔太太知道真相，并故意在塔楼留门，引导威廉完成仪式。四名角色的联系：卢卡斯邀请众人并认识维尔太太；艾达是威廉的睡眠医生；玛拉在黑鸦堡工作十二年，最近几夜见过威廉在雨里走向塔楼但替他隐瞒。",
+  "conclusions": [
+    {
+      "id": "concl_william_source",
+      "text": "威廉夜里被艾德蒙的灵驱使，堡内异象大多由他造成。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_01",
+        "clue_02",
+        "clue_03",
+        "clue_04",
+        "clue_06"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_william_source"
+        ],
+        "endings": [
+          "ending_seal",
+          "ending_wake"
+        ]
+      },
+      "hint": "你已经有一些现场痕迹，还缺一个能独立证明这件事的来源。"
+    },
+    {
+      "id": "concl_vale_complicit",
+      "text": "维尔太太知道真相，并故意放维尔太太的弟弟完成仪式。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_05",
+        "clue_06",
+        "clue_07"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_vale_complicit"
+        ],
+        "endings": [
+          "ending_wake"
+        ]
+      },
+      "hint": "关于管家，你已经有物证；还缺一个来自她本人或目击者的来源。"
+    },
+    {
+      "id": "concl_ritual_mechanism",
+      "text": "仪式需要把失踪者的名字刻回钟腹，才能让艾德蒙安息或完成附身。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_04",
+        "clue_05",
+        "clue_07"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_ritual_mechanism"
+        ],
+        "endings": [
+          "ending_seal"
+        ]
+      },
+      "hint": "关于钟和名字，你已经有物证；还缺一份文档或录音来确认仪式含义。"
+    }
+  ],
+  "world_events": [
+    {
+      "id": "we_rain",
+      "at_min": 10,
+      "text": "雨势骤然变大，门厅的水痕开始重新泛光。"
+    },
+    {
+      "id": "we_door",
+      "at_min": 20,
+      "text": "塔楼的门在风里自己开了一条缝，楼上传来很轻的脚步声。"
+    },
+    {
+      "id": "we_bell_11",
+      "at_min": 30,
+      "text": "钟楼敲过十一下，脚步声忽然停了。"
+    },
+    {
+      "id": "we_reverse",
+      "at_min": 40,
+      "text": "钟声开始倒着响，仪式接近完成。"
+    }
+  ],
+  "hook_events": [
+    {
+      "id": "hook_ada_recording",
+      "node_id": "kn_04",
+      "field": "important_person",
+      "text": "录音里，你听见自己用另一个声音叫出「{value}」的名字。",
+      "flags": [
+        "hook_person_endangered"
+      ],
+      "san_loss": "1",
+      "followup": {
+        "after_turns": 3,
+        "text": "走廊尽头有人叫你的名字，用的是「{value}」的声音；你回头，那里只有雨。",
+        "san_loss": "1d2",
+        "flags": [
+          "hook_person_in_danger"
+        ]
+      }
+    },
+    {
+      "id": "hook_watch",
+      "node_id": "kn_04",
+      "field": "precious_item",
+      "text": "塔楼卧室的灰尘里，你看见与「{value}」相似的轮廓。",
+      "flags": [
+        "hook_item_at_risk"
+      ],
+      "san_loss": "1",
+      "followup": {
+        "after_world_minutes": 2,
+        "text": "怀表的秒针停在四点十七分；你记得它昨晚还在走。",
+        "san_loss": "1",
+        "flags": [
+          "hook_item_countdown"
+        ]
+      }
+    },
+    {
+      "id": "hook_place",
+      "node_id": "kn_05",
+      "field": "meaningful_place",
+      "text": "钟楼的阴影里，你熟悉的那处「{value}」被刻进了仪式。",
+      "flags": [
+        "hook_place_claimed"
+      ],
+      "san_loss": "1d2",
+      "followup": {
+        "after_turns": 2,
+        "text": "钟楼在没有人的时候敲了一下；你数得很清楚，只有一下。",
+        "san_loss": "1",
+        "flags": [
+          "hook_place_countdown"
+        ]
+      }
+    },
+    {
+      "id": "hook_bonds",
+      "node_id": "kn_05",
+      "field": "key_connections",
+      "text": "钟腹的名字旁，你认出「{value}」中的一段。",
+      "flags": [
+        "hook_bonds_tested"
+      ],
+      "npc_id": "mrs_vale",
+      "npc_trust_delta": 1,
+      "trust_text": [
+        {
+          "min_trust": 2,
+          "text": "你说出那串名字时，维尔太太没有再看钟楼；她第一次正眼看你，像是在确认你会不会记得。"
+        },
+        {
+          "min_trust": 3,
+          "text": "维尔太太低声补上了那个名字的后半段，随即后悔自己开了口。"
+        }
+      ]
+    }
+  ]
 }

@@ -7,7 +7,10 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes import router
 from app.api.ws import router as ws_router
 from app.application.agent_job_service import AgentJobWorker
+from app.application.ai_player_service import AIPlayerWorker, TurnTimeoutWorker
+from app.application.world_clock_service import WorldClockWorker
 from app.application.auth_service import verify_token
+from app.application.game_service import refresh_room_content_views
 from app.config import settings
 from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
@@ -17,16 +20,33 @@ from app.infrastructure.db.session import init_db
 def create_app() -> FastAPI:
     app = FastAPI(title="trpg-agent MVP", version="0.1.0")
     init_db()
+    # 内容包只影响展示的字段回填旧房间；失败不阻断启动。
+    try:
+        refresh_room_content_views()
+    except Exception:
+        pass
     worker = AgentJobWorker()
+    ai_worker = AIPlayerWorker()
+    timeout_worker = TurnTimeoutWorker()
+    world_clock_worker = WorldClockWorker()
 
     @app.on_event("startup")
     def start_agent_worker() -> None:
         if settings.agent_worker_enabled:
             worker.start()
+        if settings.ai_autoplay_enabled:
+            ai_worker.start()
+        if settings.turn_timeout_enabled:
+            timeout_worker.start()
+        if settings.world_clock_enabled:
+            world_clock_worker.start()
 
     @app.on_event("shutdown")
     def stop_agent_worker() -> None:
         worker.stop()
+        ai_worker.stop()
+        timeout_worker.stop()
+        world_clock_worker.stop()
 
     app.include_router(router)
     app.include_router(ws_router)

@@ -50,8 +50,14 @@ def test_move_between_warehouse_and_account_backpack(monkeypatch) -> None:
     profile = next(
         item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
     )
-    monkeypatch.setattr(settings, "item_account_backpack_capacity", 1)
     service = WarehouseService()
+    monkeypatch.setattr(
+        service,
+        "_capacity",
+        lambda profile, key, default: (
+            1 if key == "account_capacity" else default
+        ),
+    )
     first = _warehouse_item(profile["id"])
     second = _warehouse_item(profile["id"])
 

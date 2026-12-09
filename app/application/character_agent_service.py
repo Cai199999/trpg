@@ -67,6 +67,10 @@ _CHARACTER_SHEET_KEYS = (
     "characteristics",
     "luck",
     "background",
+    "key_connections",
+    "important_person",
+    "meaningful_place",
+    "precious_item",
     "secret_line",
     "attributes",
     "abilities",
@@ -363,6 +367,10 @@ class CharacterAgentService:
             "age",
             "background.personal_description",
             "background.ideology",
+            "key_connections",
+            "important_person",
+            "meaningful_place",
+            "precious_item",
             "secret_line",
         )
 
@@ -397,6 +405,10 @@ class CharacterAgentService:
             "age",
             "background.personal_description",
             "background.ideology",
+            "key_connections",
+            "important_person",
+            "meaningful_place",
+            "precious_item",
             "secret_line",
             "characteristics",
             "skills",
@@ -1703,7 +1715,10 @@ class CharacterAgentService:
             f"{requirement_text}\n"
             f"角色卡骨架：{json.dumps(self._compact_sheet(default_sheet), ensure_ascii=False)}\n"
             "可编辑顶层字段：name, gender, occupation, age, characteristics, "
-            "background, secret_line, skills（仅自定义技能）, skill_labels。"
+            "background, key_connections, important_person, meaningful_place, "
+            "precious_item, secret_line, skills（仅自定义技能）, skill_labels。"
+            "key_connections/important_person/meaningful_place/precious_item 是剧情钩子，"
+            "只在玩家提供或自然需要时填写，不要编造。"
         )
 
     def _build_deepseek_request(

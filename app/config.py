@@ -54,6 +54,29 @@ class Settings(BaseSettings):
     # 角色 Agent 可独立选模型；空字符串回退主模型。
     # v4-pro 推理较慢，交互式建卡可切到 flash。
     character_agent_model: str = ""
+    # AI 玩家行动 Agent 模型；空字符串回退主模型。
+    ai_player_model: str = ""
+    # deepseek-flash 会先消耗 reasoning token；输出预算要留足。
+    ai_player_max_tokens: int = 1200
+    ai_player_action_max_tokens: int = 600
+    ai_player_vote_max_tokens: int = 400
+    # AI 玩家自主轮转：服务端后台按间隔让 AI 座位依次行动。
+    ai_autoplay_enabled: bool = False
+    ai_autoplay_interval_seconds: float = 12.0
+    ai_autoplay_tick_seconds: float = 2.0
+    # 多个 AI 时，每个 AI 独立发言/投票；投票人数封顶，成本不随 AI 数量线性增长。
+    ai_negotiation_enabled: bool = True
+    ai_negotiation_max_voters: int = 2
+    # 严格轮转的超时自动跳过；进程后台检查。
+    turn_timeout_enabled: bool = False
+    turn_timeout_seconds: float = 75.0
+    # 第一次超时只提醒并延长，第二次才跳过。
+    turn_timeout_extend_seconds: float = 45.0
+    turn_timeout_tick_seconds: float = 2.0
+    # 世界进程独立推进：不依赖玩家行动，按真实时间推进世界时钟。
+    world_clock_enabled: bool = False
+    world_clock_tick_seconds: float = 60.0
+    world_clock_minutes_per_tick: int = 1
     # 角色 Agent 多轮历史与暗线私聊历史上限，避免长会话 prompt 线性膨胀。
     llm_character_history_messages: int = 6
     llm_character_history_chars: int = 300
@@ -72,6 +95,10 @@ class Settings(BaseSettings):
     narration_high_max_chars: int = 120
     narration_normal_max_chars: int = 220
     narration_low_max_chars: int = 360
+    # 结局叙事需要收束场景与代价，允许比常规回合略长。
+    narration_ending_max_chars: int = 320
+    # 注入 GM 上下文的道具上限；只放当前角色可见的公共道具与个人道具。
+    inventory_context_limit: int = 12
     llm_temperature: float = 0.7
     # v4 推理模型的努力级别（low/high/max）；空字符串表示用服务端默认。
     # 仅对支持 reasoning_effort 的模型生效，旧模型请保持为空。
@@ -85,8 +112,9 @@ class Settings(BaseSettings):
     llm_retry_base_seconds: float = 0.8
     llm_retry_max_seconds: float = 8.0
     # 成本估算用（美元/百万 token），仅用于报表，不参与调用决策。
-    llm_input_price_per_m_tokens: float = 0.27
-    llm_output_price_per_m_tokens: float = 1.10
+    # deepseek-flash 估算单价（美元 / 百万 token）；可用环境变量覆盖。
+    llm_input_price_per_m_tokens: float = 0.28
+    llm_output_price_per_m_tokens: float = 0.42
     # 工具目录用紧凑签名代替完整 JSON Schema，降低 plan 阶段 prompt。
     llm_compact_tool_catalog: bool = True
     # 0 表示每次检定使用系统随机源；正整数仅用于测试/回放。

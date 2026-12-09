@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import secrets
 from typing import Any
 
@@ -93,6 +94,9 @@ _TITLE_ADJECTIVES = {
     ],
 }
 
+# 序号式标题（第X个梦/第X声钟/第X夜）不像真实跑团模组的常见命名。
+_SEQUENCE_TITLE_RE = re.compile(r"第\s*[0-9一二三四五六七八九十百]+\s*[个声夜次天封场季回]")
+
 _TITLE_TEMPLATES = (
     "{place}的{thing}",
     "关于{thing}的{adj}记录",
@@ -160,6 +164,18 @@ class StoryGeneratorService:
                 character.get("story", "") or ""
             )
 
+        # 角色背景钩子：让重要之人/地点/物品进入故事，而不是只当车卡装饰。
+        hook_parts = []
+        for key, label in (
+            ("important_person", "重要之人"),
+            ("meaningful_place", "意义深长之地"),
+            ("precious_item", "珍贵之物"),
+            ("key_connections", "关键连接"),
+        ):
+            value = str((character or {}).get(key) or "").strip()
+            if value:
+                hook_parts.append(f"{label}：{value[:80]}")
+        character_hooks = "；".join(hook_parts)
         premise = (
             f"一场{element_label}风格的故事：{element_prompt}。"
             f"核心玩法围绕{mechanic_label}展开（{mechanic_prompt}），"
@@ -175,6 +191,8 @@ class StoryGeneratorService:
             premise += f" 本局故事与角色「{character_name}」的过去有关。"
         if character_background:
             premise += f" 角色背景：{character_background[:120]}"
+        if character_hooks:
+            premise += f" 角色剧情钩子：{character_hooks}"
         if isinstance(story_brief, dict):
             synopsis = str(story_brief.get("synopsis") or "").strip()
             notes = [
@@ -202,6 +220,8 @@ class StoryGeneratorService:
         node_specs = graph["nodes"]
         key_nodes = graph["key_nodes"]
         clues = graph["clues"]
+        conclusions = graph.get("conclusions") or []
+        hook_events = graph.get("hook_events") or []
         endings = graph["endings"]
         character_requirements = self._character_requirements(ruleset_id, node_specs)
         scene = {
@@ -260,11 +280,70 @@ class StoryGeneratorService:
             "players": {"min": 1, "recommended": 2, "max": 4},
             "premise": premise,
             "opening": opening,
+            "npc_events": [
+                {
+                    "id": "informant_ally_help",
+                    "npc_id": "informant",
+                    "min_trust": 3,
+                    "at_world_minutes": 15,
+                    "text": "知情者在拐角等你，塞给你一张写着地址的纸条。",
+                    "flags": ["informant_helped"],
+                    "grant_item": {
+                        "item_type": "session_item",
+                        "target_container": "personal",
+                        "name": "地址纸条",
+                        "description": "知情者塞给你的纸条，上面写着一个地址。",
+                        "uses": 1,
+                    },
+                    "reveal_zones": ["start"],
+                }
+            ],
+            "npc_trust_policy": {
+                "decay_after_world_minutes": 20,
+                "decay_amount": 1,
+                "repair_trust": 2,
+                "decay_text": "「{npc}」对你的态度比之前冷淡了一些。",
+                "betrayal": {
+                    "on_abandon_hook": True,
+                    "on_critical_failure": True,
+                    "on_trust_zero": True,
+                },
+                "social_modifiers": {
+                    "high_trust_at": 3,
+                    "bonus_dice": 1,
+                    "low_trust_at": 0,
+                    "penalty_dice": 1,
+                },
+                "behaviors": [
+                    {
+                        "id": "ally",
+                        "min_trust": 3,
+                        "text": "「{npc}」开始主动替你留意四周。",
+                        "flags": ["npc_ally"],
+                    },
+                    {
+                        "id": "cold",
+                        "max_trust": 0,
+                        "text": "「{npc}」不再主动和你说话。",
+                        "flags": ["npc_hostile"],
+                    },
+                ],
+                "repair_actions": {
+                    "apologize": {"trust_delta": 1, "requires_betrayed": True},
+                    "compensate": {
+                        "trust_delta": 2,
+                        "requires_betrayed": True,
+                        "consume_item": True,
+                    },
+                    "favor": {"trust_delta": 1},
+                },
+            },
             "npcs": [
                 {
                     "id": "informant",
                     "name": "知情者",
                     "role": f"了解{element_label}内情的人",
+                    "avatar": "/static/images/avatar-informant.svg",
                     "goal": f"保护{element_label}的秘密，同时试探调查者是否可信。",
                     "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。",
                     "knowledge": [
@@ -283,6 +362,26 @@ class StoryGeneratorService:
             ],
             "key_nodes": key_nodes,
             "clues": clues,
+            "conclusions": conclusions,
+            "hook_events": hook_events,
+            # 世界独立推进：不依赖玩家行动的时间节点。
+            "world_events": [
+                {
+                    "id": "we_1",
+                    "at_min": max(5, duration_min // 3),
+                    "text": f"天色进一步暗下去，{element_label}的迹象变得更明显。",
+                },
+                {
+                    "id": "we_2",
+                    "at_min": max(10, (duration_min * 2) // 3),
+                    "text": f"你听见远处传来与{element_label}有关的动静，时间不多了。",
+                },
+                {
+                    "id": "we_3",
+                    "at_min": max(15, duration_min - 5),
+                    "text": f"{element_label}的源头开始收拢，局势即将失控。",
+                },
+            ],
             "endings": endings,
             "character_requirements": character_requirements,
             "scene": scene,
@@ -302,6 +401,7 @@ class StoryGeneratorService:
         duration_min: int,
         title: str | None = None,
         adventure: str = "",
+        character: dict[str, Any] | None = None,
         seed: int | None = None,
     ) -> dict[str, Any]:
         """生成故事 draft：只给方向、梗概与候选节拍，不含完整判定图。
@@ -319,7 +419,7 @@ class StoryGeneratorService:
             duration_min=duration_min,
             title=title,
             adventure=adventure,
-            character=None,
+            character=character,
             seed=seed,
         )
         draft = {
@@ -359,6 +459,9 @@ class StoryGeneratorService:
                 )
             except Exception:
                 pass
+        hook_text = self._character_hook_text(character)
+        if hook_text and hook_text not in str(draft.get("premise") or ""):
+            draft["premise"] = f"{draft.get('premise') or ''} {hook_text}".strip()
         scene = full.get("scene") or {}
         zones = scene.get("zones") or [{"id": "start", "name": "入口"}]
         scene = {
@@ -395,6 +498,22 @@ class StoryGeneratorService:
         }
         return draft
 
+    @staticmethod
+    def _character_hook_text(character: dict[str, Any] | None) -> str:
+        if not character:
+            return ""
+        parts = []
+        for key, label in (
+            ("important_person", "重要之人"),
+            ("meaningful_place", "意义深长之地"),
+            ("precious_item", "珍贵之物"),
+            ("key_connections", "关键连接"),
+        ):
+            value = str(character.get(key) or "").strip()
+            if value:
+                parts.append(f"{label}：{value[:80]}")
+        return "角色剧情钩子：" + "；".join(parts) if parts else ""
+
     def _draft_with_llm(
         self,
         *,
@@ -409,6 +528,9 @@ class StoryGeneratorService:
             '{"title":"标题","premise":"一句话梗概","opening":"开场白",'
             '"beats":["候选节拍1","候选节拍2","候选节拍3"]}。'
             "玩家冒险设想优先于标签：先满足玩家的具体想法，再用标签补足氛围。"
+            "标题像真实跑团模组：用具体地点、物件或人物加一个简短氛围短语，"
+            "例如《死光》《黑水溪》《雾中灯塔》《最后一封信》；"
+            "不要用“第X个/第X声/第X夜”这类序号式命名，也不要堆砌数字。"
             "不要输出完整规则节点、骰子或结局。"
         )
         payload = {
@@ -452,8 +574,13 @@ class StoryGeneratorService:
             return {}
         parsed = json.loads(content[start : end + 1])
         beats = [str(item) for item in parsed.get("beats") or [] if str(item).strip()]
+        title = str(parsed.get("title") or "").strip()
+        # 用户要求标题少用序号式数字；模型仍写出“第X个/第X声”时丢弃，
+        # 回退到模板标题，避免整局标题变成系列编号。
+        if _SEQUENCE_TITLE_RE.search(title):
+            title = ""
         return {
-            "title": str(parsed.get("title") or "").strip(),
+            "title": title,
             "premise": str(parsed.get("premise") or "").strip(),
             "opening": str(parsed.get("opening") or "").strip(),
             "beats": beats[:6],
@@ -672,9 +799,55 @@ class StoryGeneratorService:
                 "id": f"clue_{spec['id'][3:]}",
                 "text": f"在「{spec['title']}」，你找到了与{element_label}有关的线索。",
                 "node_id": spec["id"],
+                "tier": "core",
+                "source_group": (
+                    "physical",
+                    "observation",
+                    "document",
+                    "testimony",
+                )[index % 4],
             }
-            for spec in specs
+            for index, spec in enumerate(specs)
         ]
+        conclusions = []
+        if len(clues) >= 3:
+            source_ids = [
+                clue["id"] for clue in clues[:3]
+            ]
+            for clue in clues:
+                if clue["id"] in source_ids:
+                    clue["conclusion_ids"] = ["concl_generated_source"]
+            conclusions.append(
+                {
+                    "id": "concl_generated_source",
+                    "text": f"你确认了{element_label}事件背后的源头。",
+                    "core": True,
+                    "min_evidence": 2,
+                    "independent_groups": 2,
+                    "evidence_pool": source_ids,
+                    "unlocks": {"flags": ["knows_generated_source"]},
+                    "hint": "你还缺一个来自不同来源的线索。",
+                }
+            )
+        if len(clues) >= 6:
+            accomplice_ids = [
+                clue["id"] for clue in clues[3:6]
+            ]
+            for clue in clues:
+                if clue["id"] in accomplice_ids:
+                    clue["conclusion_ids"] = ["concl_generated_accomplice"]
+            conclusions.append(
+                {
+                    "id": "concl_generated_accomplice",
+                    "text": f"你确认了有人在暗中协助{element_label}事件。",
+                    "core": True,
+                    "min_evidence": 2,
+                    "independent_groups": 2,
+                    "evidence_pool": accomplice_ids,
+                    "unlocks": {"flags": ["knows_generated_accomplice"]},
+                    "hint": "你还缺一个能独立指向协助者的来源。",
+                }
+            )
         key_nodes = []
         for spec in specs:
             node_skill, threshold = self._node_skill(
@@ -692,6 +865,21 @@ class StoryGeneratorService:
                     "flags_by_outcome": spec.get("flags_by_outcome", {}),
                     "failure_effects": self._failure_effects(
                         ruleset_id, spec["id"] == finale_id
+                    ),
+                    # 剧情道具与可消耗品：让每局自然出现能拿、能用的物件，
+                    # 而不是只靠模型临场发挥。关键道具绑定本节点线索。
+                    "key_items": self._node_key_items(
+                        spec, clue_id=f"clue_{spec['id'][3:]}"
+                    ),
+                    "session_items": self._node_session_items(
+                        ruleset_id, spec, is_finale=spec["id"] == finale_id
+                    ),
+                    # 多拍场景：终局/高压节点 3 拍，其余 2 拍，避免一检定结束一幕。
+                    "beats_required": (
+                        3
+                        if spec["id"] == finale_id
+                        or spec.get("pressure") == "high"
+                        else 2
                     ),
                     "pressure": spec.get("pressure", "normal"),
                     "guidance": {
@@ -721,9 +909,34 @@ class StoryGeneratorService:
             },
             {
                 "id": "ending_ally",
-                "condition": {"all": ["outcome:success", "flag:route_ally"]},
+                "condition": {
+                    "any": [
+                        {"all": ["outcome:success", "flag:route_ally"]},
+                        {"all": ["outcome:success", "trust:informant>=2"]},
+                        {
+                            "all": [
+                                "outcome:success",
+                                "flag:npc_ally:informant",
+                            ]
+                        },
+                    ]
+                },
+                "keywords": ["一起", "合作", "帮手"],
                 "summary": f"在知情者的帮助下，你控制住了{element_label}。",
                 "epilogue": "你们一起走出阴影，但都清楚代价还在。",
+            },
+            {
+                "id": "ending_bond",
+                "condition": {
+                    "all": [
+                        "outcome:success",
+                        "flag:hook_person_endangered",
+                        "flag:hook_rescued:important_person",
+                    ]
+                },
+                "keywords": ["先救", "救出", "带她", "带他", "保护"],
+                "summary": f"你先把被卷进{element_label}的人带离，再回头处理留下的东西。",
+                "epilogue": "那个人活了下来；有些代价，你们都没有再提。",
             },
             {
                 "id": "ending_true",
@@ -773,14 +986,106 @@ class StoryGeneratorService:
                 }
             )
 
+        hook_events = []
+        if len(specs) >= 3:
+            hook_events = [
+                {
+                    "id": "hook_generated_person",
+                    "node_id": specs[len(specs) // 2]["id"],
+                    "field": "important_person",
+                    "text": f"你在现场看见与「{{value}}」有关的痕迹，对方似乎也在这里。",
+                    "flags": ["hook_person_endangered"],
+                    "san_loss": "1",
+                    "npc_id": "informant",
+                    "npc_trust_delta": 1,
+                    "trust_text": [
+                        {
+                            "min_trust": 2,
+                            "text": (
+                                "知情者看见你盯着那处痕迹，沉默了一会儿，"
+                                "主动说出了与「{value}」有关的一个名字。"
+                            ),
+                        }
+                    ],
+                    "followup": {
+                        "after_world_minutes": 3,
+                        "text": (
+                            "你听见「{value}」的声音从背后传来；"
+                            "回头时，那里只有你自己的脚印。"
+                        ),
+                        "san_loss": "1d2",
+                        "flags": ["hook_person_in_danger"],
+                    },
+                },
+                {
+                    "id": "hook_generated_item",
+                    "node_id": specs[-2]["id"],
+                    "field": "precious_item",
+                    "text": f"你发现「{{value}}」被动过，留下了一个不该出现的缺口。",
+                    "flags": ["hook_item_at_risk"],
+                },
+                {
+                    "id": "hook_generated_place",
+                    "node_id": specs[-1]["id"],
+                    "field": "meaningful_place",
+                    "text": f"终局所在的「{{value}}」与{element_label}的源头重合了。",
+                    "flags": ["hook_place_claimed"],
+                },
+            ]
         return {
             "nodes": specs,
             "key_nodes": key_nodes,
             "clues": clues,
+            "conclusions": conclusions,
+            "hook_events": hook_events,
             "endings": endings,
             "zones": zones,
             "playthrough_length": playthrough_length,
         }
+
+    def _node_key_items(
+        self, spec: dict[str, Any], *, clue_id: str
+    ) -> list[dict[str, Any]]:
+        """引子节点给一件与现场有关的公共关键道具，后续可以拿来追问。"""
+        if spec["id"] != "kn_01":
+            return []
+        return [
+            {
+                "name": "现场的物证",
+                "description": (
+                    f"在「{spec['title']}」里找到的物件，也许能拿给知情者看。"
+                ),
+                "clue_id": clue_id,
+            }
+        ]
+
+    def _node_session_items(
+        self, ruleset_id: str, spec: dict[str, Any], *, is_finale: bool
+    ) -> list[dict[str, Any]]:
+        """进入终局前的最后一个普通节点给一件可消耗的救急道具。"""
+        if spec.get("pressure") != "high" or is_finale:
+            return []
+        if ruleset_id == "dnd5e_srd":
+            return [
+                {
+                    "name": "治疗药水",
+                    "description": "一瓶还带着药草味的红色液体，能在危急时稳住伤口。",
+                    "uses": 1,
+                    "effects": [
+                        {"path": "derived.hp", "op": "add", "value_expr": "1d4+1"}
+                    ],
+                }
+            ]
+        return [
+            {
+                "name": "镇静剂",
+                "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+                "uses": 1,
+                "effects": [
+                    {"path": "derived.san", "op": "add", "value_expr": "1d3"}
+                ],
+            }
+        ]
 
     def _failure_effects(self, ruleset_id: str, is_finale: bool) -> dict[str, int]:
         """失败前进的代价：不卡剧情，但消耗资源。"""

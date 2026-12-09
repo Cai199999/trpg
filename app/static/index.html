@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>trpg-agent · CoC / DnD / 自定义</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261208-1" />
+    <link rel="stylesheet" href="/static/style.css?v=20261209-18" />
   </head>
   <body>
     <div id="auth-gate" class="mode-overlay" hidden>
@@ -150,6 +150,24 @@
             <span id="room-meta" class="muted"></span>
           </div>
           <div class="top-actions">
+            <button
+              id="room-settings-btn"
+              class="ghost"
+              type="button"
+              title="房间设置"
+              aria-label="房间设置"
+            >
+              ⚙
+            </button>
+            <button
+              id="mic-btn"
+              class="ghost mic-btn"
+              type="button"
+              title="开麦：持续语音输入桌聊（再点一次关闭）"
+              aria-pressed="false"
+            >
+              🎙
+            </button>
             <span id="clock" class="pill">--:--</span>
             <button id="pause-room-btn" class="ghost" hidden>暂停</button>
             <button id="resume-room-btn" class="ghost" hidden>继续</button>
@@ -209,6 +227,26 @@
 
         <main id="game-main" class="main">
           <section class="chat-panel">
+            <div id="room-mode-tabs" class="room-mode-tabs" role="tablist">
+              <button
+                id="tab-action"
+                class="room-mode-tab active"
+                type="button"
+                role="tab"
+                aria-selected="true"
+              >
+                行动
+              </button>
+              <button
+                id="tab-discussion"
+                class="room-mode-tab"
+                type="button"
+                role="tab"
+                aria-selected="false"
+              >
+                讨论
+              </button>
+            </div>
             <div id="messages" class="messages">
               <div class="empty">点“开始一局”，AI 会给出背景和当前局面。</div>
             </div>
@@ -237,6 +275,14 @@
             </section>
             <p id="composer-note" class="composer-note" hidden></p>
             <form id="composer" class="composer">
+              <button
+                id="action-scope-btn"
+                class="ghost tiny action-scope-btn"
+                type="button"
+                title="切换全队公开 / 单独行动（单独行动只对本人和 GM 可见）"
+              >
+                全队
+              </button>
               <input
                 id="action-input"
                 autocomplete="off"
@@ -244,6 +290,18 @@
                 disabled
               />
               <button id="send-btn" class="primary" disabled>发送</button>
+            </form>
+            <form id="discussion-form" class="composer" hidden>
+              <select id="discussion-target" class="room-search" title="对谁说">
+                <option value="all">全体</option>
+              </select>
+              <input
+                id="discussion-input"
+                autocomplete="off"
+                placeholder="和同伴讨论计划（不会触发 GM 叙事）…"
+                maxlength="2000"
+              />
+              <button id="discussion-send" class="primary" type="submit">发送</button>
             </form>
             <div id="error" class="error" hidden></div>
           </section>
@@ -256,6 +314,14 @@
               <div id="character" class="character">
                 <p class="muted">角色面板由当前规则引擎生成。</p>
               </div>
+            </section>
+
+            <section id="split-scenes-view" class="side-section" hidden>
+              <div class="side-section-head">
+                <h3>分头场景</h3>
+                <span id="split-scenes-status" class="muted"></span>
+              </div>
+              <div id="split-scenes-list"></div>
             </section>
 
             <section id="side-backpack-view" class="side-section backpack">
@@ -409,6 +475,24 @@
     </div>
 
     <!-- 创建房间：官方预设放在这里 -->
+    <div id="room-settings-modal" class="drawer modal" hidden>
+      <div class="modal-panel">
+        <header class="drawer-head">
+          <h3>房间设置</h3>
+          <button class="drawer-close" data-drawer="room-settings-modal">×</button>
+        </header>
+        <div class="check-row">
+          <label>
+            <input id="setting-ai-auto-proposal" type="checkbox" checked />
+            AI 同伴在每次故事输出后自动提议
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button class="primary" data-drawer="room-settings-modal">完成</button>
+        </div>
+      </div>
+    </div>
+
     <div id="create-room-modal" class="drawer modal" hidden>
       <div class="modal-panel">
         <header class="drawer-head">
@@ -680,6 +764,6 @@
       </div>
     </div>
 
-    <script src="/static/app.js?v=20261207-1"></script>
+    <script src="/static/app.js?v=20261209-18"></script>
   </body>
 </html>

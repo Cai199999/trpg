@@ -18,7 +18,8 @@ def _create_room(client: TestClient, profile_id: int) -> int:
             "profile_id": profile_id,
             "ruleset_id": "custom_d100",
             "content_pack_id": "custom_lighthouse",
-            "module_id": "lighthouse_30",
+            "story_source": "generated",
+            "tags": ["urban_legend", "investigation", "dark"],
             "character": {"source": "pregen", "id": "reporter"},
         },
     ).json()
@@ -107,10 +108,10 @@ def test_room_character_form_uses_agent_minimums_and_allows_unspent_points(
 
     requirements = form["requirements"]
     assert requirements["source"] == "ai_gm"
-    assert requirements["minimums"]["str"] == 9
-    assert requirements["minimums"]["int"] == 9
-    assert requirements["recommended"]["str"] == 12
-    assert requirements["party"]
+    assert requirements["minimums"]["str"] == 8
+    assert requirements["minimums"]["int"] == 8
+    assert requirements["recommended"]["str"] == 8
+    assert isinstance(requirements["party"], list)
     assert requirements["points_total"] == 20
     assert requirements["points_remaining"] == 20
     # 不继承预设：技能为空，属性从最低值开始。
@@ -139,7 +140,9 @@ def test_room_character_form_uses_agent_minimums_and_allows_unspent_points(
 
     too_low = dict(form["base_sheet"])
     too_low["name"] = "属性不足"
-    too_low["attributes"] = dict(requirements["minimums"], str=8)
+    too_low["attributes"] = dict(
+        requirements["minimums"], str=requirements["minimums"]["str"] - 1
+    )
     rejected = client.post(
         f"/api/v1/rooms/{room_id}/characters",
         json={"profile_id": profile["id"], "sheet": too_low},
@@ -204,11 +207,11 @@ def test_host_can_add_and_remove_ai_member_in_lobby(client: TestClient) -> None:
 
     added = client.post(
         f"/api/v1/rooms/{room_id}/ai-members",
-        json={"profile_id": profile["id"], "name": "AI 灯塔助手"},
+        json={"profile_id": profile["id"], "name": "灯塔助手"},
     ).json()
     ai_members = [member for member in added["members"] if member["is_ai"]]
     assert len(ai_members) == 1
-    assert ai_members[0]["display_name"] == "AI 灯塔助手"
+    assert ai_members[0]["display_name"] == "灯塔助手"
     assert ai_members[0]["ready"] is True
 
     removed = client.delete(

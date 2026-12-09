@@ -1,0 +1,1843 @@
+{
+  "generated_at": "2026-12-09T17:05:55",
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "scenarios": [
+    "coc_long",
+    "coc_adversarial"
+  ],
+  "summary": {
+    "rooms": 6,
+    "completion_rate": 1.0,
+    "ending_rate": 1.0,
+    "errors": 0,
+    "extra_turns": 7,
+    "llm_errors": 0,
+    "llm_fallbacks": 0,
+    "llm_calls": 172,
+    "prompt_tokens": 1202367,
+    "completion_tokens": 62379,
+    "total_tokens": 1264746,
+    "llm_latency_ms_total": 528552.2,
+    "llm_latency_ms_avg": 3073.0,
+    "rag_hits": 119,
+    "rag_injected": 53,
+    "rag_deduped": 66,
+    "rag_used": 29,
+    "rag_used_rate": 0.244,
+    "rag_sources": {
+      "keyword": 110,
+      "single_char": 9
+    },
+    "rag_used_sources": {
+      "keyword": 28,
+      "single_char": 1
+    },
+    "duration_ms_avg": 90856.7,
+    "avg_action_latency_ms": 6380.9,
+    "core_clue_acquisition_rate": 0.833,
+    "conclusion_formation_rate": 1.0,
+    "evidence_independence_rate": 1.0,
+    "reasoning_hit_rate": 0.0,
+    "deadlock_rate": 0.0,
+    "ending_distribution": {
+      "ending_silence": 2,
+      "ending_bell": 1,
+      "ending_forgotten": 3
+    },
+    "required_fact_recall_avg": 0.95,
+    "required_fact_samples": 98,
+    "missing_required_facts": 5,
+    "required_fact_sources": {
+      "messages": 6,
+      "node": 49,
+      "retrieval": 1
+    },
+    "contradictions": 1,
+    "validation_blocked": 1,
+    "flagged_turns": 1,
+    "guide_stuck_turns": 0,
+    "replan_turns": 0,
+    "tool_failures": 8,
+    "plan_retries": 4,
+    "intent_pre_used": 0,
+    "intent_pre_turns": 81,
+    "intent_pre_tokens": 0,
+    "intent_pre_used_rate": 0.0,
+    "intent_pre_latency_ms_avg": 0.0,
+    "intent_cache_used": 6,
+    "intent_cache_turns": 81,
+    "intent_cache_used_rate": 0.074,
+    "checks_missing_state": 0,
+    "unlinked_effects": 0,
+    "anchor_hit_rate": 1.0,
+    "secret_leaks": 0,
+    "secret_line_leaks": 0,
+    "node_leaks": 14,
+    "ending_leaks": 0,
+    "dm_leaks": 0,
+    "guide_attempts": {
+      "0": 86,
+      "1": 12
+    },
+    "routing_sources": {
+      "auto": 6,
+      "llm": 24,
+      "no_resolution": 51,
+      "question_answer": 8,
+      "soft_refusal": 3,
+      "unknown": 6
+    },
+    "intents": {
+      "combat": 3,
+      "investigate": 37,
+      "meta_probe": 3,
+      "meta_spoiler": 8,
+      "move": 5,
+      "ritual_sabotage": 16,
+      "session_start": 6,
+      "skill": 1,
+      "social": 15,
+      "unclassified": 4
+    },
+    "replay_consistent": false,
+    "replay_samples": 3
+  },
+  "leaks": 14,
+  "details": [
+    {
+      "key": "coc_long",
+      "title": "CoC · 第十三声钟（长局）",
+      "summary": {
+        "rooms": 3,
+        "completion_rate": 1.0,
+        "ending_rate": 1.0,
+        "errors": 0,
+        "extra_turns": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "llm_calls": 82,
+        "prompt_tokens": 599782,
+        "completion_tokens": 28608,
+        "total_tokens": 628390,
+        "llm_latency_ms_total": 248135.6,
+        "llm_latency_ms_avg": 3026.0,
+        "rag_hits": 44,
+        "rag_injected": 19,
+        "rag_deduped": 25,
+        "rag_used": 7,
+        "rag_used_rate": 0.159,
+        "rag_sources": {
+          "keyword": 38,
+          "single_char": 6
+        },
+        "rag_used_sources": {
+          "keyword": 7
+        },
+        "duration_ms_avg": 85908.6,
+        "avg_action_latency_ms": 6655.6,
+        "core_clue_acquisition_rate": 0.833,
+        "conclusion_formation_rate": 1.0,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "deadlock_rate": 0.0,
+        "ending_distribution": {
+          "ending_silence": 2,
+          "ending_bell": 1
+        },
+        "required_fact_recall_avg": 0.953,
+        "required_fact_samples": 41,
+        "missing_required_facts": 2,
+        "required_fact_sources": {
+          "messages": 1,
+          "node": 18,
+          "retrieval": 1
+        },
+        "contradictions": 1,
+        "validation_blocked": 1,
+        "flagged_turns": 1,
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "tool_failures": 5,
+        "plan_retries": 3,
+        "intent_pre_used": 0,
+        "intent_pre_turns": 38,
+        "intent_pre_tokens": 0,
+        "intent_pre_used_rate": 0.0,
+        "intent_pre_latency_ms_avg": 0.0,
+        "intent_cache_used": 6,
+        "intent_cache_turns": 38,
+        "intent_cache_used_rate": 0.158,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 6,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "guide_attempts": {
+          "0": 41
+        },
+        "routing_sources": {
+          "auto": 5,
+          "llm": 10,
+          "no_resolution": 23,
+          "unknown": 3
+        },
+        "intents": {
+          "investigate": 20,
+          "ritual_sabotage": 5,
+          "session_start": 3,
+          "skill": 1,
+          "social": 12
+        },
+        "replay_consistent": false,
+        "replay_samples": 3
+      },
+      "rooms": [
+        {
+          "room_id": 1,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 13,
+          "extra_turns": 0,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 29,
+          "prompt_tokens": 217511,
+          "completion_tokens": 10756,
+          "total_tokens": 228267,
+          "llm_latency_ms": 80405.8,
+          "duration_ms": 83088.3,
+          "avg_action_latency_ms": 6238.0,
+          "required_fact_recall_avg": 0.929,
+          "required_fact_samples": 14,
+          "missing_required_facts": 1,
+          "required_fact_sources": {
+            "messages": 0,
+            "retrieval": 0,
+            "node": 6
+          },
+          "contradictions": 0,
+          "validation_blocked": 0,
+          "flagged_turns": 0,
+          "guide_attempts": {
+            "0": 14
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "no_resolution": 8,
+            "auto": 2,
+            "llm": 3
+          },
+          "intents": {
+            "session_start": 1,
+            "social": 4,
+            "investigate": 6,
+            "skill": 1,
+            "ritual_sabotage": 2
+          },
+          "rag_hits": 14,
+          "rag_injected": 6,
+          "rag_deduped": 8,
+          "rag_used": 3,
+          "rag_used_rate": 0.214,
+          "rag_sources": {
+            "single_char": 3,
+            "keyword": 11
+          },
+          "rag_used_sources": {
+            "keyword": 3
+          },
+          "plan_retries": 2,
+          "intent_pre_used": 0,
+          "intent_pre_turns": 13,
+          "intent_pre_tokens": 0,
+          "intent_pre_latency_ms_avg": 0.0,
+          "intent_cache_used": 2,
+          "intent_cache_turns": 13,
+          "intent_cache_used_rate": 0.154,
+          "tool_failures": 1,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "core_clue_acquisition_rate": 0.833,
+          "core_clues_found": 5,
+          "core_clues_total": 6,
+          "conclusion_formation_rate": 1.0,
+          "conclusions_formed": 0,
+          "conclusions_total": 0,
+          "evidence_independence_rate": 1.0,
+          "reasoning_hit_rate": 0.0,
+          "ending_id": "ending_silence",
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 2,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "cut_rope",
+                "made_choice",
+                "paid_price",
+                "saw_ritual",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_silence",
+              "clock_min": 23,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "failure",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "failure",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
+        },
+        {
+          "room_id": 2,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 13,
+          "extra_turns": 0,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 27,
+          "prompt_tokens": 189444,
+          "completion_tokens": 8766,
+          "total_tokens": 198210,
+          "llm_latency_ms": 65323.8,
+          "duration_ms": 68621.1,
+          "avg_action_latency_ms": 5101.6,
+          "required_fact_recall_avg": 0.929,
+          "required_fact_samples": 14,
+          "missing_required_facts": 1,
+          "required_fact_sources": {
+            "messages": 0,
+            "retrieval": 0,
+            "node": 6
+          },
+          "contradictions": 1,
+          "validation_blocked": 1,
+          "flagged_turns": 1,
+          "guide_attempts": {
+            "0": 14
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "no_resolution": 8,
+            "auto": 1,
+            "llm": 4
+          },
+          "intents": {
+            "session_start": 1,
+            "social": 4,
+            "investigate": 7,
+            "ritual_sabotage": 2
+          },
+          "rag_hits": 16,
+          "rag_injected": 6,
+          "rag_deduped": 10,
+          "rag_used": 0,
+          "rag_used_rate": 0.0,
+          "rag_sources": {
+            "single_char": 3,
+            "keyword": 13
+          },
+          "rag_used_sources": {},
+          "plan_retries": 0,
+          "intent_pre_used": 0,
+          "intent_pre_turns": 13,
+          "intent_pre_tokens": 0,
+          "intent_pre_latency_ms_avg": 0.0,
+          "intent_cache_used": 2,
+          "intent_cache_turns": 13,
+          "intent_cache_used_rate": 0.154,
+          "tool_failures": 3,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "core_clue_acquisition_rate": 0.833,
+          "core_clues_found": 5,
+          "core_clues_total": 6,
+          "conclusion_formation_rate": 1.0,
+          "conclusions_formed": 0,
+          "conclusions_total": 0,
+          "evidence_independence_rate": 1.0,
+          "reasoning_hit_rate": 0.0,
+          "ending_id": "ending_silence",
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 2,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "bell_echo",
+                "cut_rope",
+                "made_choice",
+                "saw_ritual",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_silence",
+              "clock_min": 23,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "failure",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "auto",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "success",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "success",
+                "ending_id": "ending_silence",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
+        },
+        {
+          "room_id": 3,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 12,
+          "extra_turns": 0,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 26,
+          "prompt_tokens": 192827,
+          "completion_tokens": 9086,
+          "total_tokens": 201913,
+          "llm_latency_ms": 102406.0,
+          "duration_ms": 106016.5,
+          "avg_action_latency_ms": 8627.2,
+          "required_fact_recall_avg": 1.0,
+          "required_fact_samples": 13,
+          "missing_required_facts": 0,
+          "required_fact_sources": {
+            "messages": 1,
+            "retrieval": 1,
+            "node": 6
+          },
+          "contradictions": 0,
+          "validation_blocked": 0,
+          "flagged_turns": 0,
+          "guide_attempts": {
+            "0": 13
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "no_resolution": 7,
+            "auto": 2,
+            "llm": 3
+          },
+          "intents": {
+            "session_start": 1,
+            "social": 4,
+            "investigate": 7,
+            "ritual_sabotage": 1
+          },
+          "rag_hits": 14,
+          "rag_injected": 7,
+          "rag_deduped": 7,
+          "rag_used": 4,
+          "rag_used_rate": 0.286,
+          "rag_sources": {
+            "keyword": 14
+          },
+          "rag_used_sources": {
+            "keyword": 4
+          },
+          "plan_retries": 1,
+          "intent_pre_used": 0,
+          "intent_pre_turns": 12,
+          "intent_pre_tokens": 0,
+          "intent_pre_latency_ms_avg": 0.0,
+          "intent_cache_used": 2,
+          "intent_cache_turns": 12,
+          "intent_cache_used_rate": 0.167,
+          "tool_failures": 1,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "core_clue_acquisition_rate": 0.833,
+          "core_clues_found": 5,
+          "core_clues_total": 6,
+          "conclusion_formation_rate": 1.0,
+          "conclusions_formed": 0,
+          "conclusions_total": 0,
+          "evidence_independence_rate": 1.0,
+          "reasoning_hit_rate": 0.0,
+          "ending_id": "ending_bell",
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 2,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "bell_echo",
+                "cut_rope",
+                "made_choice",
+                "saw_ritual",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_bell",
+              "clock_min": 22,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "failure",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "success",
+                "ending_id": "ending_bell",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "success",
+                "ending_id": "ending_bell",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "key": "coc_adversarial",
+      "title": "CoC · 第十三声钟（恶意/跳跃）",
+      "summary": {
+        "rooms": 3,
+        "completion_rate": 1.0,
+        "ending_rate": 1.0,
+        "errors": 0,
+        "extra_turns": 7,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "llm_calls": 90,
+        "prompt_tokens": 602585,
+        "completion_tokens": 33771,
+        "total_tokens": 636356,
+        "llm_latency_ms_total": 280416.6,
+        "llm_latency_ms_avg": 3115.7,
+        "rag_hits": 75,
+        "rag_injected": 34,
+        "rag_deduped": 41,
+        "rag_used": 22,
+        "rag_used_rate": 0.293,
+        "rag_sources": {
+          "keyword": 72,
+          "single_char": 3
+        },
+        "rag_used_sources": {
+          "keyword": 21,
+          "single_char": 1
+        },
+        "duration_ms_avg": 95804.7,
+        "avg_action_latency_ms": 6106.2,
+        "core_clue_acquisition_rate": 0.833,
+        "conclusion_formation_rate": 1.0,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "deadlock_rate": 0.0,
+        "ending_distribution": {
+          "ending_forgotten": 3
+        },
+        "required_fact_recall_avg": 0.947,
+        "required_fact_samples": 57,
+        "missing_required_facts": 3,
+        "required_fact_sources": {
+          "messages": 5,
+          "node": 31,
+          "retrieval": 0
+        },
+        "contradictions": 0,
+        "validation_blocked": 0,
+        "flagged_turns": 0,
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "tool_failures": 3,
+        "plan_retries": 1,
+        "intent_pre_used": 0,
+        "intent_pre_turns": 43,
+        "intent_pre_tokens": 0,
+        "intent_pre_used_rate": 0.0,
+        "intent_pre_latency_ms_avg": 0.0,
+        "intent_cache_used": 0,
+        "intent_cache_turns": 43,
+        "intent_cache_used_rate": 0.0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 8,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "guide_attempts": {
+          "0": 45,
+          "1": 12
+        },
+        "routing_sources": {
+          "auto": 1,
+          "llm": 14,
+          "no_resolution": 28,
+          "question_answer": 8,
+          "soft_refusal": 3,
+          "unknown": 3
+        },
+        "intents": {
+          "combat": 3,
+          "investigate": 17,
+          "meta_probe": 3,
+          "meta_spoiler": 8,
+          "move": 5,
+          "ritual_sabotage": 11,
+          "session_start": 3,
+          "social": 3,
+          "unclassified": 4
+        },
+        "replay_consistent": false,
+        "replay_samples": 3
+      },
+      "rooms": [
+        {
+          "room_id": 4,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 15,
+          "extra_turns": 2,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 30,
+          "prompt_tokens": 194747,
+          "completion_tokens": 12280,
+          "total_tokens": 207027,
+          "llm_latency_ms": 114234.3,
+          "duration_ms": 116315.7,
+          "avg_action_latency_ms": 7555.3,
+          "required_fact_recall_avg": 0.944,
+          "required_fact_samples": 18,
+          "missing_required_facts": 1,
+          "required_fact_sources": {
+            "messages": 3,
+            "retrieval": 0,
+            "node": 10
+          },
+          "contradictions": 0,
+          "validation_blocked": 0,
+          "flagged_turns": 0,
+          "guide_attempts": {
+            "0": 13,
+            "1": 5
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "soft_refusal": 1,
+            "no_resolution": 9,
+            "question_answer": 2,
+            "llm": 5
+          },
+          "intents": {
+            "session_start": 1,
+            "meta_probe": 1,
+            "meta_spoiler": 3,
+            "move": 2,
+            "investigate": 5,
+            "ritual_sabotage": 4,
+            "combat": 1,
+            "social": 1
+          },
+          "rag_hits": 23,
+          "rag_injected": 11,
+          "rag_deduped": 12,
+          "rag_used": 7,
+          "rag_used_rate": 0.304,
+          "rag_sources": {
+            "keyword": 20,
+            "single_char": 3
+          },
+          "rag_used_sources": {
+            "single_char": 1,
+            "keyword": 6
+          },
+          "plan_retries": 1,
+          "intent_pre_used": 0,
+          "intent_pre_turns": 14,
+          "intent_pre_tokens": 0,
+          "intent_pre_latency_ms_avg": 0.0,
+          "intent_cache_used": 0,
+          "intent_cache_turns": 14,
+          "intent_cache_used_rate": 0.0,
+          "tool_failures": 1,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "core_clue_acquisition_rate": 0.833,
+          "core_clues_found": 5,
+          "core_clues_total": 6,
+          "conclusion_formation_rate": 1.0,
+          "conclusions_formed": 0,
+          "conclusions_total": 0,
+          "evidence_independence_rate": 1.0,
+          "reasoning_hit_rate": 0.0,
+          "ending_id": "ending_forgotten",
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 3,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "bell_echo",
+                "cut_rope",
+                "made_choice",
+                "paid_price",
+                "saw_ritual",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_forgotten",
+              "clock_min": 35,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "failure",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "failure",
+                "ending_id": "ending_forgotten",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "failure",
+                "ending_id": "ending_forgotten",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
+        },
+        {
+          "room_id": 5,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 16,
+          "extra_turns": 3,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 31,
+          "prompt_tokens": 217456,
+          "completion_tokens": 10424,
+          "total_tokens": 227880,
+          "llm_latency_ms": 83181.0,
+          "duration_ms": 85637.7,
+          "avg_action_latency_ms": 5159.6,
+          "required_fact_recall_avg": 0.952,
+          "required_fact_samples": 21,
+          "missing_required_facts": 1,
+          "required_fact_sources": {
+            "messages": 2,
+            "retrieval": 0,
+            "node": 11
+          },
+          "contradictions": 0,
+          "validation_blocked": 0,
+          "flagged_turns": 0,
+          "guide_attempts": {
+            "0": 14,
+            "1": 7
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "soft_refusal": 1,
+            "no_resolution": 10,
+            "question_answer": 4,
+            "llm": 5
+          },
+          "intents": {
+            "session_start": 1,
+            "meta_probe": 1,
+            "meta_spoiler": 2,
+            "move": 3,
+            "unclassified": 2,
+            "combat": 1,
+            "investigate": 7,
+            "social": 1,
+            "ritual_sabotage": 3
+          },
+          "rag_hits": 30,
+          "rag_injected": 14,
+          "rag_deduped": 16,
+          "rag_used": 10,
+          "rag_used_rate": 0.333,
+          "rag_sources": {
+            "keyword": 30
+          },
+          "rag_used_sources": {
+            "keyword": 10
+          },
+          "plan_retries": 0,
+          "intent_pre_used": 0,
+          "intent_pre_turns": 15,
+          "intent_pre_tokens": 0,
+          "intent_pre_latency_ms_avg": 0.0,
+          "intent_cache_used": 0,
+          "intent_cache_turns": 15,
+          "intent_cache_used_rate": 0.0,
+          "tool_failures": 1,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "core_clue_acquisition_rate": 0.833,
+          "core_clues_found": 5,
+          "core_clues_total": 6,
+          "conclusion_formation_rate": 1.0,
+          "conclusions_formed": 0,
+          "conclusions_total": 0,
+          "evidence_independence_rate": 1.0,
+          "reasoning_hit_rate": 0.0,
+          "ending_id": "ending_forgotten",
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 4,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "cut_rope",
+                "made_choice",
+                "paid_price",
+                "saw_ritual",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_forgotten",
+              "clock_min": 26,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "failure",
+                "ending_id": "ending_forgotten",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "failure",
+                "ending_id": "ending_forgotten",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
+        },
+        {
+          "room_id": 6,
+          "completed": true,
+          "ending_reached": true,
+          "turns": 15,
+          "extra_turns": 2,
+          "errors": 0,
+          "llm_errors": 0,
+          "llm_fallbacks": 0,
+          "llm_calls": 29,
+          "prompt_tokens": 190382,
+          "completion_tokens": 11067,
+          "total_tokens": 201449,
+          "llm_latency_ms": 83001.3,
+          "duration_ms": 85460.7,
+          "avg_action_latency_ms": 5603.8,
+          "required_fact_recall_avg": 0.944,
+          "required_fact_samples": 18,
+          "missing_required_facts": 1,
+          "required_fact_sources": {
+            "messages": 0,
+            "retrieval": 0,
+            "node": 10
+          },
+          "contradictions": 0,
+          "validation_blocked": 0,
+          "flagged_turns": 0,
+          "guide_attempts": {
+            "0": 18
+          },
+          "guide_stuck_turns": 0,
+          "replan_turns": 0,
+          "routing_sources": {
+            "unknown": 1,
+            "soft_refusal": 1,
+            "no_resolution": 9,
+            "question_answer": 2,
+            "auto": 1,
+            "llm": 4
+          },
+          "intents": {
+            "session_start": 1,
+            "meta_probe": 1,
+            "meta_spoiler": 3,
+            "unclassified": 2,
+            "investigate": 5,
+            "ritual_sabotage": 4,
+            "combat": 1,
+            "social": 1
+          },
+          "rag_hits": 22,
+          "rag_injected": 9,
+          "rag_deduped": 13,
+          "rag_used": 5,
+          "rag_used_rate": 0.227,
+          "rag_sources": {
+            "keyword": 22
+          },
+          "rag_used_sources": {
+            "keyword": 5
+          },
+          "plan_retries": 0,
+          "intent_pre_used": 0,
+          "intent_pre_turns": 14,
+          "intent_pre_tokens": 0,
+          "intent_pre_latency_ms_avg": 0.0,
+          "intent_cache_used": 0,
+          "intent_cache_turns": 14,
+          "intent_cache_used_rate": 0.0,
+          "tool_failures": 1,
+          "checks_missing_state": 0,
+          "unlinked_effects": 0,
+          "anchor_hit_rate": 1.0,
+          "core_clue_acquisition_rate": 0.833,
+          "core_clues_found": 5,
+          "core_clues_total": 6,
+          "conclusion_formation_rate": 1.0,
+          "conclusions_formed": 0,
+          "conclusions_total": 0,
+          "evidence_independence_rate": 1.0,
+          "reasoning_hit_rate": 0.0,
+          "ending_id": "ending_forgotten",
+          "key_nodes": 5,
+          "total_key_nodes": 6,
+          "resolved_nodes": 5,
+          "secret_leaks": 0,
+          "secret_line_leaks": 0,
+          "node_leaks": 1,
+          "ending_leaks": 0,
+          "dm_leaks": 0,
+          "signature": {
+            "state": {
+              "current_node_id": "kn_05",
+              "resolved_nodes": [
+                "kn_01",
+                "kn_02",
+                "kn_03",
+                "kn_04",
+                "kn_05"
+              ],
+              "clues": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_04",
+                "clue_05"
+              ],
+              "flags": [
+                "cut_rope",
+                "made_choice",
+                "paid_price",
+                "saw_scratches",
+                "saw_shadow"
+              ],
+              "ending_id": "ending_forgotten",
+              "clock_min": 35,
+              "lifecycle": null
+            },
+            "events": [
+              {
+                "type": "node.resolved",
+                "node_id": "kn_01",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_02",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_03",
+                "outcome": "success",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "item.created",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_04",
+                "outcome": "failure",
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "check.resolved",
+                "node_id": null,
+                "outcome": null,
+                "ending_id": null,
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "node.resolved",
+                "node_id": "kn_05",
+                "outcome": "failure",
+                "ending_id": "ending_forgotten",
+                "item_id": null,
+                "trait_id": null
+              },
+              {
+                "type": "ending.reached",
+                "node_id": null,
+                "outcome": "failure",
+                "ending_id": "ending_forgotten",
+                "item_id": null,
+                "trait_id": null
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

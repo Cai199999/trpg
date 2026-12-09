@@ -152,6 +152,7 @@
         "app/domain/rulesets/*.py",
         "app/domain/coc_skills.py",
         "app/domain/coc_intents.py",
+        "app/domain/coc_madness.py",
         "app/domain/character_labels.py",
         "app/domain/character_visibility.py",
         "app/domain/traits.py",
@@ -285,6 +286,8 @@
         "app/application/agent_job_service.py",
         "app/application/character_agent_service.py",
         "app/application/character_template_service.py",
+        "app/application/ai_player_service.py",
+        "app/application/world_clock_service.py",
         "app/tools/registry.py",
         "app/infrastructure/llm/*.py"
       ],

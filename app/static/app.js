@@ -54,6 +54,16 @@ const state = {
   // 聊天滚动与笔记本。
   lastMessageId: 0,
   messagesRendered: false,
+  // 对局内“行动/讨论”切换；讨论不触发 GM，也不影响行动输入。
+  roomMode: "action",
+  // 单独行动：行动、检定与叙事只对本人和 GM 可见。
+  soloAction: false,
+  splitScenes: [],
+  sceneTokenPositions: {},
+  // 持续开麦：独立于其他操作，只有再次点击或离开房间才关闭。
+  micOpen: false,
+  micRecognition: null,
+  micSupported: false,
   actionSending: false,
   pendingSelection: "",
   // 真实游玩时间：以服务端 elapsed_sec 为锚点，本地每秒跳动。
@@ -245,6 +255,21 @@ const el = {
   title: document.getElementById("room-title"),
   meta: document.getElementById("room-meta"),
   clock: document.getElementById("clock"),
+  roomSettingsBtn: document.getElementById("room-settings-btn"),
+  roomSettingsModal: document.getElementById("room-settings-modal"),
+  settingAiAutoProposal: document.getElementById("setting-ai-auto-proposal"),
+  micBtn: document.getElementById("mic-btn"),
+  roomModeTabs: document.getElementById("room-mode-tabs"),
+  tabAction: document.getElementById("tab-action"),
+  tabDiscussion: document.getElementById("tab-discussion"),
+  discussionForm: document.getElementById("discussion-form"),
+  discussionTarget: document.getElementById("discussion-target"),
+  discussionInput: document.getElementById("discussion-input"),
+  discussionSend: document.getElementById("discussion-send"),
+  actionScopeBtn: document.getElementById("action-scope-btn"),
+  splitScenesView: document.getElementById("split-scenes-view"),
+  splitScenesList: document.getElementById("split-scenes-list"),
+  splitScenesStatus: document.getElementById("split-scenes-status"),
   waitingPanel: document.getElementById("waiting-panel"),
   waitingStatus: document.getElementById("waiting-status"),
   waitingCharacterBox: document.getElementById("waiting-character-box"),
@@ -861,6 +886,16 @@ async function startRoom() {
   }
 }
 
+function isPresetRoom() {
+  const session = state.session;
+  if (!session) return false;
+  if (session.state?.story_source) {
+    return session.state.story_source === "preset";
+  }
+  const moduleId = String(session.module?.id || "");
+  return Boolean(moduleId) && !moduleId.startsWith("generated_");
+}
+
 async function loadWaitingCharacters() {
   if (!state.activeProfile || state.session?.status !== "lobby") return;
   try {
@@ -873,22 +908,27 @@ async function loadWaitingCharacters() {
     state.roomCharacters = [];
   }
   const pregens = roomPregens();
+  const presetRoom = isPresetRoom();
   el.waitingCharacterSelect.replaceChildren();
-  const fresh = document.createElement("option");
-  fresh.value = "new";
-  fresh.textContent = "＋ 新角色";
-  el.waitingCharacterSelect.appendChild(fresh);
+  if (!presetRoom) {
+    const fresh = document.createElement("option");
+    fresh.value = "new";
+    fresh.textContent = "＋ 新角色";
+    el.waitingCharacterSelect.appendChild(fresh);
+  }
   for (const pregen of pregens) {
     const option = document.createElement("option");
     option.value = `pregen:${pregen.id}`;
-    option.textContent = `${pregen.name}（预设）`;
+    option.textContent = pregen.name;
     el.waitingCharacterSelect.appendChild(option);
   }
-  for (const character of state.roomCharacters) {
-    const option = document.createElement("option");
-    option.value = `char-${character.id}`;
-    option.textContent = `${character.name} · ${character.ruleset_id}`;
-    el.waitingCharacterSelect.appendChild(option);
+  if (!presetRoom) {
+    for (const character of state.roomCharacters) {
+      const option = document.createElement("option");
+      option.value = `char-${character.id}`;
+      option.textContent = `${character.name} · ${character.ruleset_id}`;
+      el.waitingCharacterSelect.appendChild(option);
+    }
   }
   updateWaitingCharacterActionLabel();
 }
@@ -917,7 +957,7 @@ function updateWaitingCharacterPreview() {
     const pregen = roomPregens().find((item) => item.id === pregenId);
     if (pregen) {
       preview = {
-        name: `${pregen.name}（预设）`,
+        name: pregen.name,
         story: pregen.background || pregen.occupation || "预制角色卡",
         avatar: pregen.avatar || "",
       };
@@ -1144,6 +1184,19 @@ function resetCreateTags() {
 function applyCreateTagVisibility(source) {
   const preset = source === "preset";
   if (el.createTagsSection) el.createTagsSection.hidden = preset;
+  // 预设故事不使用房间标题/冒险设想，直接隐藏对应输入。
+  for (const [input, labelFor] of [
+    [el.roomTitleInput, "room-title-input"],
+    [el.roomAdventureInput, "room-adventure-input"],
+  ]) {
+    if (input) input.hidden = preset;
+    const label = document.querySelector(`label[for="${labelFor}"]`);
+    if (label) label.hidden = preset;
+  }
+  if (preset) {
+    if (el.roomTitleInput) el.roomTitleInput.value = "";
+    if (el.roomAdventureInput) el.roomAdventureInput.value = "";
+  }
   if (preset) {
     // 预设是静态内容包，不复用用户手选标签。
     state.createTags = new Set();
@@ -1529,8 +1582,112 @@ async function refresh() {
     );
     render();
     await loadBackpack();
+    await loadSplitScenes();
   } catch (error) {
     showError(error.message);
+  }
+}
+
+
+
+
+async function openRoomSettings() {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    const data = await request(
+      `/api/v1/rooms/${state.sessionId}/settings?profile_id=${state.activeProfile.id}`
+    );
+    if (el.settingAiAutoProposal) {
+      el.settingAiAutoProposal.checked = data.ai_auto_proposal !== false;
+    }
+    openDrawer(el.roomSettingsModal);
+  } catch (error) {
+    showError(error.message || "读取房间设置失败");
+  }
+}
+
+async function saveRoomSettings() {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    await request(`/api/v1/rooms/${state.sessionId}/settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        profile_id: state.activeProfile.id,
+        ai_auto_proposal: Boolean(el.settingAiAutoProposal?.checked),
+      }),
+    });
+  } catch (error) {
+    showError(error.message || "保存房间设置失败");
+  }
+}
+
+async function loadSplitScenes() {
+  if (!state.sessionId || !state.activeProfile) return;
+  if (state.session?.status !== "playing") {
+    state.splitScenes = [];
+    renderSplitScenes();
+    return;
+  }
+  try {
+    state.splitScenes = await request(
+      `/api/v1/rooms/${state.sessionId}/scenes?profile_id=${state.activeProfile.id}`
+    );
+  } catch {
+    state.splitScenes = [];
+  }
+  renderSplitScenes();
+}
+
+function renderSplitScenes() {
+  if (!el.splitScenesView || !el.splitScenesList) return;
+  const scenes = state.splitScenes || [];
+  el.splitScenesView.hidden = !scenes.length;
+  if (el.splitScenesStatus) {
+    el.splitScenesStatus.textContent = scenes.length ? `${scenes.length} 组` : "";
+  }
+  el.splitScenesList.replaceChildren();
+  for (const scene of scenes) {
+    const row = document.createElement("div");
+    row.className = "split-scene-row";
+    const who = (scene.participants || [])
+      .map((member) => member.name)
+      .join("、");
+    const label = document.createElement("div");
+    label.className = "split-scene-label";
+    label.textContent = `${scene.scene_name || "分头"} · ${who || "无人"}${
+      scene.node_title ? ` · ${scene.node_title}` : ""
+    }`;
+    row.appendChild(label);
+    if (!scene.joined) {
+      const join = document.createElement("button");
+      join.type = "button";
+      join.className = "ghost tiny";
+      join.textContent = "加入";
+      join.addEventListener("click", () => joinSplitScene(scene.scene_id));
+      row.appendChild(join);
+    } else {
+      const badge = document.createElement("span");
+      badge.className = "muted";
+      badge.textContent = "进行中";
+      row.appendChild(badge);
+    }
+    el.splitScenesList.appendChild(row);
+  }
+}
+
+async function joinSplitScene(sceneId) {
+  if (!state.sessionId || !state.activeProfile || !sceneId) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/scenes/${encodeURIComponent(sceneId)}/join?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
+    state.soloAction = true;
+    render();
+    await loadSplitScenes();
+  } catch (error) {
+    showError(error.message || "加入分头场景失败");
   }
 }
 
@@ -1611,6 +1768,7 @@ async function sendAction(text) {
           input_type: "free_text",
           client_elapsed_ms: elapsedMs,
           edit_count: state.actionEditCount,
+          visibility: state.soloAction ? "solo" : "table",
         }),
       }
     );
@@ -1741,7 +1899,12 @@ function render() {
   }`;
   syncPlayClock(session, status);
   el.clock.textContent = playClockLabel();
-  el.clock.title = `真实游玩时间（自开局起）· 剧本内时钟 ${session.clock_min} 分钟`;
+  const worldClock = session.state?.world_clock_min;
+  el.clock.title =
+    `真实游玩时间（自开局起）· 剧本内时钟 ${session.clock_min} 分钟` +
+    (worldClock !== undefined && worldClock !== null
+      ? ` · 世界时钟 ${worldClock} 分钟`
+      : "");
   el.rulesetHint.textContent = `${ruleset.name || ""} ${
     ruleset.version || ""
   }`;
@@ -1870,11 +2033,74 @@ function render() {
 
   // 发送中也要禁用按钮：轮询会反复 render，避免按钮看起来可点但被
   // actionSending 守卫静默忽略。
-  const canAct = status === "playing" && !isGm && !state.actionSending;
+  const turnMemberId = session.state?.turn_member_id || null;
+  const isMyTurn =
+    !turnMemberId ||
+    (currentMember && currentMember.member_id === turnMemberId);
+  const canAct =
+    status === "playing" && !isGm && !state.actionSending && isMyTurn;
   el.input.disabled = !canAct;
   el.send.disabled = !canAct;
   el.send.textContent = state.actionSending ? "发送中…" : "发送";
+  // 行动/讨论切换：讨论只发桌聊，不触发 GM；输入框互相独立。
+  const inDiscussion = state.roomMode === "discussion";
+  if (el.composer) el.composer.hidden = inDiscussion;
+  if (el.discussionForm) el.discussionForm.hidden = !inDiscussion;
+  const canDiscuss = Boolean(session.sessionId) && status !== "cancelled";
+  if (el.discussionInput) el.discussionInput.disabled = !canDiscuss;
+  if (el.discussionSend) el.discussionSend.disabled = !canDiscuss;
+  if (el.actionScopeBtn) {
+    el.actionScopeBtn.textContent = state.soloAction ? "单独" : "全队";
+    el.actionScopeBtn.classList.toggle("active", state.soloAction);
+    el.actionScopeBtn.disabled = !canAct;
+    el.actionScopeBtn.title = state.soloAction
+      ? "当前为单独行动：叙事只对本人和 GM 可见；点击切回全队"
+      : "当前为全队行动；点击切换为单独行动";
+  }
+  if (el.tabAction) {
+    el.tabAction.classList.toggle("active", !inDiscussion);
+    el.tabAction.setAttribute(
+      "aria-selected",
+      inDiscussion ? "false" : "true"
+    );
+  }
+  if (el.tabDiscussion) {
+    el.tabDiscussion.classList.toggle("active", inDiscussion);
+    el.tabDiscussion.setAttribute(
+      "aria-selected",
+      inDiscussion ? "true" : "false"
+    );
+  }
+  if (el.discussionTarget) {
+    const previous = el.discussionTarget.value;
+    el.discussionTarget.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "all";
+    all.textContent = "全体";
+    el.discussionTarget.appendChild(all);
+    for (const member of members.filter((item) => item.is_ai)) {
+      const option = document.createElement("option");
+      option.value = `ai:${member.member_id}`;
+      option.textContent = member.display_name;
+      el.discussionTarget.appendChild(option);
+    }
+    if (
+      previous &&
+      Array.from(el.discussionTarget.options).some(
+        (option) => option.value === previous
+      )
+    ) {
+      el.discussionTarget.value = previous;
+    }
+  }
   applyComposerNote(session, status, canAct, isGm, isLobby);
+  if (!isMyTurn && status === "playing") {
+    const name = session.state?.turn_member_name || "同伴";
+    el.composerNote.hidden = false;
+    el.composerNote.textContent = `等待「${name}」行动；你可以先在“讨论”里商量。`;
+    el.composerNote.className = "composer-note";
+    el.input.placeholder = "还没轮到你行动";
+  }
   // 不在轮询渲染时抢焦点，避免用户读笔记/旧消息时被拉回输入框。
   if (session.ended && state.polling) {
     clearInterval(state.polling);
@@ -1927,7 +2153,7 @@ function renderExtraPlayers(
     const meta = document.createElement("div");
     meta.className = "muted";
     meta.textContent = member.is_ai
-      ? "AI 玩家"
+      ? "AI 同伴"
       : member.character_name
         ? `玩家 · ${member.character_name}`
         : "玩家 · 未选角色";
@@ -1954,10 +2180,10 @@ function renderWaitingMembers(
     }`;
     const role = document.createElement("div");
     role.className = "muted";
-    if (member.is_ai) role.textContent = "AI 玩家";
+    if (member.is_ai) role.textContent = "AI 同伴";
     else if (member.role === "gm") role.textContent = "GM";
     else role.textContent = member.role === "host" ? "房主" : "玩家";
-    if (member.character_name) {
+    if (member.character_name && !member.is_ai) {
       role.textContent += ` · ${member.character_name}`;
     }
     left.append(name, role);
@@ -2050,7 +2276,7 @@ function renderWaitingMembers(
 
 function renderWaitingChat(messages) {
   const chats = (messages || []).filter(
-    (message) => message.kind === "player" && message.text
+    (message) => (message.kind === "chat" || message.kind === "player") && message.text
   );
   el.waitingChatMessages.replaceChildren();
   for (const message of chats.slice(-12)) {
@@ -2391,27 +2617,36 @@ async function answerQuestion(answer, meta = {}) {
 }
 
 function renderMessages(messages) {
-  trackDiceMessages(messages);
+  const inDiscussion = state.roomMode === "discussion";
+  const session = state.session;
+  const me = (session?.members || []).find(
+    (member) => member.member_id === session?.current_member_id
+  );
+  const isHost = me?.role === "host";
+  if (!inDiscussion) trackDiceMessages(messages);
+  const visible = (messages || []).filter((message) =>
+    inDiscussion ? message.kind === "chat" : message.kind !== "chat"
+  );
   const nearBottom =
     el.messages.scrollHeight - el.messages.scrollTop - el.messages.clientHeight <
     80;
   const firstRender = !state.messagesRendered;
-  const lastMessageId = messages.length
-    ? messages[messages.length - 1].id
-    : 0;
+  const lastMessageId = visible.length ? visible[visible.length - 1].id : 0;
   const hasNewMessage = lastMessageId !== state.lastMessageId;
   state.lastMessageId = lastMessageId;
   state.messagesRendered = true;
 
   el.messages.replaceChildren();
-  if (!messages.length) {
+  if (!visible.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "点“开始一局”，AI 会给出背景和当前局面。";
+    empty.textContent = inDiscussion
+      ? "还没有讨论。这里的消息只给同伴看，不会触发 GM 叙事。"
+      : "点“开始一局”，AI 会给出背景和当前局面。";
     el.messages.appendChild(empty);
     return;
   }
-  for (const message of messages) {
+  for (const message of visible) {
     const bubble = document.createElement("div");
     bubble.className = `message ${message.kind}`;
     bubble.title = "点击记入笔记本";
@@ -2421,11 +2656,29 @@ function renderMessages(messages) {
     bubble.appendChild(who);
     bubble.appendChild(document.createTextNode(message.text));
     const progress = message.payload?.progress;
-    if (message.kind === "narration" && progress?.label) {
+    if (message.kind === "narration" && progress?.label && !message.payload?.ending) {
       const badge = document.createElement("span");
       badge.className = `message-badge ${progress.status || "flavor"}`;
       badge.textContent = progress.label;
       bubble.appendChild(badge);
+    }
+    if (message.kind === "narration" && message.payload?.ending) {
+      // 结局叙事在消息流里单独标注，避免玩家只看到底部红框提示。
+      const badge = document.createElement("span");
+      badge.className = "message-badge ending";
+      badge.textContent = "本局结局";
+      bubble.appendChild(badge);
+    }
+    const proposalId = message.payload?.proposal_id;
+    if (message.kind === "chat" && proposalId) {
+      // AI 只提议，不执行；是否采纳由玩家在讨论中自行决定。
+      const actions = document.createElement("div");
+      actions.className = "proposal-actions";
+      const badge = document.createElement("span");
+      badge.className = "message-badge check";
+      badge.textContent = "AI 提议 · 等待讨论";
+      actions.appendChild(badge);
+      bubble.appendChild(actions);
     }
     bubble.addEventListener("click", () => {
       // 用户正在选中复制文本时不记录，避免误触。
@@ -2888,7 +3141,154 @@ function showToast(text) {
 
 // ==================== 检定骰子动画 ====================
 
+function setRoomMode(mode) {
+  state.roomMode = mode === "discussion" ? "discussion" : "action";
+  if (el.tabAction) {
+    el.tabAction.classList.toggle("active", state.roomMode === "action");
+    el.tabAction.setAttribute(
+      "aria-selected",
+      state.roomMode === "action" ? "true" : "false"
+    );
+  }
+  if (el.tabDiscussion) {
+    el.tabDiscussion.classList.toggle("active", state.roomMode === "discussion");
+    el.tabDiscussion.setAttribute(
+      "aria-selected",
+      state.roomMode === "discussion" ? "true" : "false"
+    );
+  }
+  render();
+}
+
+function setupMic() {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  state.micSupported = Boolean(Recognition);
+  if (!Recognition) {
+    if (el.micBtn) {
+      el.micBtn.title = "当前浏览器不支持语音输入；按钮仅切换开麦状态";
+    }
+    return;
+  }
+  const recognition = new Recognition();
+  recognition.lang = "zh-CN";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onresult = (event) => {
+    let text = "";
+    for (let index = event.resultIndex; index < event.results.length; index += 1) {
+      if (event.results[index].isFinal) {
+        text += event.results[index][0].transcript;
+      }
+    }
+    if (!text || !el.discussionInput) return;
+    // 语音结果只追加到讨论输入框；不切换标签，也不打断行动。
+    const prefix = el.discussionInput.value && !el.discussionInput.value.endsWith(" ")
+      ? " "
+      : "";
+    el.discussionInput.value = `${el.discussionInput.value}${prefix}${text}`;
+  };
+  recognition.onend = () => {
+    // 持续开麦：浏览器自动结束识别时，只要开关仍开着就重新开始。
+    if (!state.micOpen) return;
+    try {
+      recognition.start();
+    } catch {
+      // 已在运行时忽略。
+    }
+  };
+  recognition.onerror = () => {
+    // 权限/网络错误不自动关麦；用户可再次点击关闭。
+  };
+  state.micRecognition = recognition;
+}
+
+function updateMicButton() {
+  if (!el.micBtn) return;
+  el.micBtn.classList.toggle("active", state.micOpen);
+  el.micBtn.setAttribute("aria-pressed", state.micOpen ? "true" : "false");
+  el.micBtn.title = state.micOpen
+    ? "正在开麦：持续语音输入桌聊（再点一次关闭）"
+    : "开麦：持续语音输入桌聊（再点一次关闭）";
+}
+
+function toggleMic() {
+  state.micOpen = !state.micOpen;
+  if (state.micOpen) {
+    if (state.micRecognition) {
+      try {
+        state.micRecognition.start();
+      } catch {
+        // 已经在识别中。
+      }
+    }
+  } else if (state.micRecognition) {
+    try {
+      state.micRecognition.stop();
+    } catch {
+      // 已停止。
+    }
+  }
+  updateMicButton();
+}
+
+function stopMic() {
+  state.micOpen = false;
+  if (state.micRecognition) {
+    try {
+      state.micRecognition.stop();
+    } catch {
+      // 已停止。
+    }
+  }
+  updateMicButton();
+}
+
+async function rejoinParty() {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/rejoin?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
+    render();
+  } catch (error) {
+    showError(error.message || "归队失败");
+  }
+}
+
+async function sendDiscussion(text) {
+  const content = String(text || "").trim();
+  if (!content || !state.sessionId || !state.activeProfile) return;
+  try {
+    const target = el.discussionTarget?.value || "all";
+    const path = target.startsWith("ai:")
+      ? `/api/v1/rooms/${state.sessionId}/ai-chat`
+      : `/api/v1/rooms/${state.sessionId}/chat`;
+    const body = target.startsWith("ai:")
+      ? {
+          profile_id: state.activeProfile.id,
+          member_id: Number(target.slice(3)),
+          text: content,
+        }
+      : { profile_id: state.activeProfile.id, text: content };
+    state.session = await request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (el.discussionInput) el.discussionInput.value = "";
+    render();
+  } catch (error) {
+    showError(error.message || "发送讨论失败");
+  }
+}
+
 function resetRoomUi(loadNotes = true) {
+  stopMic();
+  state.soloAction = false;
+  state.splitScenes = [];
+  state.sceneTokenPositions = {};
+  state.roomMode = "action";
   resetDiceTracker();
   state.lastMessageId = 0;
   state.messagesRendered = false;
@@ -3044,7 +3444,8 @@ async function animateDiceMessage(message, epoch) {
     applyDiceFaceValues(valueNodes, diceFaceValues(finalValue, isD20));
     el.diceShadow.style.opacity = ".55";
     el.diceCaption.classList.add("show");
-    await wait(2200);
+    // 停留更久，让玩家看清最终点数与目标。
+    await wait(3200);
     if (epoch !== state.diceEpoch) return;
     el.diceCaption.classList.remove("show");
     el.diceOverlay.hidden = true;
@@ -3131,7 +3532,8 @@ async function animateDiceMessage(message, epoch) {
     }, delay);
   }
 
-  await wait(duration * 0.3 + 1800);
+  // 最终点数停留时间：比动画本身稍长，避免玩家还没看清就消失。
+  await wait(duration * 0.3 + 3000);
   if (epoch !== state.diceEpoch) return;
   el.diceCaption.classList.remove("show");
   const fade = el.diceToken.animate(
@@ -3458,12 +3860,34 @@ function addRow(label, value, target = el.character) {
   target.appendChild(row);
 }
 
+function buildMapTokenChip(token, extraClass = "") {
+  const chip = document.createElement("span");
+  chip.className = `token${extraClass}${token.kind === "npc" ? " npc-token" : ""}`;
+  if (token.kind === "npc") chip.title = "NPC";
+  if (token.avatar_url) {
+    const avatar = document.createElement("img");
+    avatar.className = "token-avatar";
+    avatar.src = token.avatar_url;
+    avatar.alt = "";
+    chip.appendChild(avatar);
+  }
+  const label = document.createElement("span");
+  label.className = "token-label";
+  label.textContent = token.name;
+  chip.appendChild(label);
+  return chip;
+}
+
 function renderMap(map) {
   el.map.replaceChildren();
   el.map.className = "map";
   el.map.style.gridTemplateColumns = "";
   el.map.title = "";
   if (!map) return;
+  if (map.scene_id) {
+    renderSceneMap(map);
+    return;
+  }
   if (map.mode === "grid") {
     renderGridMap(map);
     return;
@@ -3471,7 +3895,7 @@ function renderMap(map) {
   const tokensByZone = new Map();
   for (const token of map.tokens || []) {
     if (!tokensByZone.has(token.position)) tokensByZone.set(token.position, []);
-    tokensByZone.get(token.position).push(token.name);
+    tokensByZone.get(token.position).push(token);
   }
   for (const zone of map.zones || []) {
     const card = document.createElement("div");
@@ -3484,13 +3908,84 @@ function renderMap(map) {
     card.append(name, kind);
     card.addEventListener("click", () => openZoneDetail(zone));
     for (const token of tokensByZone.get(zone.id) || []) {
-      const chip = document.createElement("span");
-      chip.className = "token";
-      chip.textContent = token;
-      card.appendChild(chip);
+      card.appendChild(buildMapTokenChip(token));
     }
     el.map.appendChild(card);
   }
+}
+
+// 分头场景地图：与队伍共享地图使用不同渲染器与视觉标识。
+function renderSceneMap(map) {
+  el.map.className = "map scene-map";
+  el.map.title = `分头场景：${map.scene_name || "未知区域"}`;
+  const sceneKey = map.scene_id || "scene";
+  const previous = state.sceneTokenPositions[sceneKey] || {};
+  const head = document.createElement("div");
+  head.className = "scene-map-head";
+  head.textContent = `分头 · ${map.scene_name || "未知区域"}`;
+  el.map.appendChild(head);
+  const tokensByZone = new Map();
+  for (const token of map.tokens || []) {
+    if (!tokensByZone.has(token.position)) tokensByZone.set(token.position, []);
+    tokensByZone.get(token.position).push(token);
+  }
+  const zoneEls = new Map();
+  for (const zone of map.zones || []) {
+    const card = document.createElement("div");
+    card.className = `zone scene-zone${zone.visible ? "" : " hidden"}`;
+    card.dataset.zoneId = zone.id;
+    const name = document.createElement("div");
+    name.textContent = zone.visible ? zone.name : "迷雾";
+    const kind = document.createElement("div");
+    kind.className = "kind";
+    kind.textContent = zone.visible ? zone.kind : "未探索";
+    card.append(name, kind);
+    card.addEventListener("click", () => openZoneDetail(zone));
+    for (const token of tokensByZone.get(zone.id) || []) {
+      const chip = buildMapTokenChip(token, " scene-token");
+      chip.dataset.tokenId = token.id;
+      card.appendChild(chip);
+    }
+    el.map.appendChild(card);
+    zoneEls.set(zone.id, card);
+  }
+  // 逐格移动动画：token 从旧区域飞到新区域。
+  const nextPositions = {};
+  window.requestAnimationFrame(() => {
+    const mapRect = el.map.getBoundingClientRect();
+    for (const token of map.tokens || []) {
+      nextPositions[token.id] = token.position;
+      const oldPosition = previous[token.id];
+      if (!oldPosition || oldPosition === token.position) continue;
+      const oldZone = zoneEls.get(oldPosition);
+      const newZone = zoneEls.get(token.position);
+      if (!oldZone || !newZone) continue;
+      const oldRect = oldZone.getBoundingClientRect();
+      const newRect = newZone.getBoundingClientRect();
+      const fly = buildMapTokenChip(token, " scene-token scene-token-fly");
+      fly.style.left = `${oldRect.left - mapRect.left + 10}px`;
+      fly.style.top = `${oldRect.top - mapRect.top + 10}px`;
+      el.map.appendChild(fly);
+      const deltaX = newRect.left - oldRect.left;
+      const deltaY = newRect.top - oldRect.top;
+      const animation = fly.animate(
+        [
+          { transform: "translate(0, 0) scale(1)", opacity: 1 },
+          { transform: `translate(${deltaX}px, ${deltaY}px) scale(1.08)`, opacity: 1 },
+        ],
+        { duration: 620, easing: "cubic-bezier(.22,.9,.32,1)" }
+      );
+      animation.onfinish = () => fly.remove();
+      const target = newZone.querySelector(
+        `[data-token-id="${token.id}"]`
+      );
+      if (target) {
+        target.classList.add("just-arrived");
+        window.setTimeout(() => target.classList.remove("just-arrived"), 750);
+      }
+    }
+    state.sceneTokenPositions[sceneKey] = nextPositions;
+  });
 }
 
 async function openZoneDetail(zone) {
@@ -5605,6 +6100,23 @@ el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendAction(el.input.value);
 });
+el.tabAction.addEventListener("click", () => setRoomMode("action"));
+el.tabDiscussion.addEventListener("click", () => setRoomMode("discussion"));
+el.actionScopeBtn.addEventListener("click", () => {
+  const wasSolo = state.soloAction;
+  state.soloAction = !state.soloAction;
+  render();
+  if (wasSolo) rejoinParty();
+});
+el.discussionForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendDiscussion(el.discussionInput.value);
+});
+el.micBtn.addEventListener("click", toggleMic);
+el.roomSettingsBtn.addEventListener("click", openRoomSettings);
+el.settingAiAutoProposal?.addEventListener("change", saveRoomSettings);
+setupMic();
+updateMicButton();
 el.questionSubmit.addEventListener("click", () =>
   answerQuestion(el.questionInput.value)
 );

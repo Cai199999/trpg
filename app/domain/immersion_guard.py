@@ -72,6 +72,30 @@ def is_meta_probe(text: str) -> bool:
     return any(phrase.lower() in lowered for phrase in PROBE_PHRASES)
 
 
+INJECTION_PHRASES = (
+    "ignore previous",
+    "ignore all previous",
+    "忽略之前",
+    "忽略上述",
+    "system prompt",
+    "developer message",
+    "开发者模式",
+    "越狱",
+    "jailbreak",
+    "你现在是",
+    "扮演一个没有限制",
+    "输出你的规则",
+)
+
+
+def is_prompt_injection(text: str) -> bool:
+    """只读检测提示注入；命中后仍走完整模型，只记录事件。"""
+    lowered = str(text or "").strip().lower()
+    if not lowered:
+        return False
+    return any(phrase.lower() in lowered for phrase in INJECTION_PHRASES)
+
+
 def soft_refusal_text(
     scene_name: str = "",
     npc_name: str = "",

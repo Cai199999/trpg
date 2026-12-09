@@ -1,3 +1,4 @@
+import copy
 from sqlalchemy import select
 
 from app.application.context_service import ContextService
@@ -61,14 +62,21 @@ def _setup() -> tuple[int, int, int]:
             profile_id=host["id"],
             ruleset_id="custom_d100",
             content_pack_id="custom_lighthouse",
-            module_id="lighthouse_30",
+            story_source="generated",
+            tags=["urban_legend", "investigation", "dark"],
             character={"source": "pregen", "id": "reporter"},
         )
     )
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    second_sheet = copy.deepcopy(
+        ContentPackLoader().get("custom_lighthouse").pregens["reporter"].sheet
+    )
+    second_sheet["name"] = "第二名调查员"
     RoomService().join_room(
         room_id,
         second["id"],
-        {"source": "pregen", "id": "reporter"},
+        {"source": "inline", "sheet": second_sheet},
     )
     RoomService().set_ready(room_id, second["id"], True)
     with db_session() as session:

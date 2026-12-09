@@ -24,6 +24,10 @@ class ActionRequest(BaseModel):
     selected_index: int | None = Field(default=None, ge=0, le=50)
     client_elapsed_ms: int | None = Field(default=None, ge=0, le=3_600_000)
     edit_count: int = Field(default=0, ge=0, le=10_000)
+    # 单独行动：行动与叙事只对本人和 GM 可见；默认全队公开。
+    visibility: Literal["table", "solo"] = "table"
+    # 加入指定的分头场景；不传时创建/继续自己的单独场景。
+    scene_id: str | None = Field(default=None, max_length=64)
 
 
 class ProfileUpdate(BaseModel):
@@ -99,6 +103,12 @@ class PublishRoomRequest(BaseModel):
     brief: dict[str, Any] | None = None
 
 
+class AIChatRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    member_id: int = Field(gt=0)
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class RoomChatRequest(BaseModel):
     profile_id: int = Field(gt=0)
     text: str = Field(min_length=1, max_length=500)
@@ -171,6 +181,11 @@ class FeedbackRequest(BaseModel):
     ] = "overall"
     score: int = Field(ge=1, le=5)
     comment: str = Field(default="", max_length=2000)
+
+
+class RoomSettingsRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    ai_auto_proposal: bool | None = None
 
 
 class ReadyRequest(BaseModel):

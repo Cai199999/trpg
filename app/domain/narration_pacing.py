@@ -33,6 +33,13 @@ INSTRUCTIONS = {
     ),
 }
 
+ENDING_INSTRUCTION = (
+    "这是本局结局叙事，优先于基础提示中的问句与场景压力要求。"
+    "用一段完整的收束落到具体场景、人物反应与最后一个画面，"
+    "呼应本局的关键选择与代价；不要提出下一步问题，不要列选项，"
+    "也不要宣布游戏结束或提示点击反馈。"
+)
+
 
 def _valid(value: Any) -> str | None:
     text = str(value or "").strip().lower()
@@ -69,14 +76,10 @@ def pressure_instruction(pressure: str | None) -> str:
     return INSTRUCTIONS.get(_valid(pressure) or "normal", INSTRUCTIONS["normal"])
 
 
-def cap_narration(
-    text: str,
-    pressure: str | None,
-    caps: dict[str, int] | None = None,
-) -> str:
-    """可选硬截断：优先切在句子边界，避免截断半个句子。"""
+def cap_text(text: str, cap: int) -> str:
+    """按字数硬截断：优先切在句子边界，避免截断半个句子。"""
     content = str(text or "")
-    cap = int((caps or DEFAULT_CAPS).get(_valid(pressure) or "normal", 220))
+    cap = max(1, int(cap))
     if len(content) <= cap:
         return content
     window = content[: cap + 1]
@@ -86,3 +89,13 @@ def cap_narration(
     if boundary >= int(cap * 0.55):
         return content[: boundary + 1].rstrip()
     return content[:cap].rstrip() + "……"
+
+
+def cap_narration(
+    text: str,
+    pressure: str | None,
+    caps: dict[str, int] | None = None,
+) -> str:
+    """按场景压力截断；具体上限由调用方配置。"""
+    cap = int((caps or DEFAULT_CAPS).get(_valid(pressure) or "normal", 220))
+    return cap_text(text, cap)

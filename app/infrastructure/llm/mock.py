@@ -46,6 +46,22 @@ class MockLLMClient:
                 narration=opening or self._pick_narration(stage, None, script)
             )
 
+        if phase == "ending":
+            ending = context.get("ending")
+            if isinstance(ending, dict):
+                text = "\n\n".join(
+                    part
+                    for part in (
+                        str(ending.get("summary") or "").strip(),
+                        str(ending.get("epilogue") or "").strip(),
+                    )
+                    if part
+                )
+                if text:
+                    return LLMResult(narration=text)
+            stage = self._find_stage(stages, mode, action, state)
+            return LLMResult(narration=self._pick_narration(stage, None, script))
+
         # phase == "narrate"：优先使用规划阶段选中的 stage。
         planned_id = context.get("planned_stage_id")
         stage = next((item for item in stages if item.get("id") == planned_id), None)

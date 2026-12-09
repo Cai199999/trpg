@@ -20,3 +20,6 @@ data/golden/coc/normalized/
 
 # 视觉验收临时截图与种子数据
 data/visual/
+
+# RAG 窗口评测日志（真实模型输出，保留 JSON 报告）
+data/golden/rag/*.log

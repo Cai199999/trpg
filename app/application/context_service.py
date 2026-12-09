@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.application.keeper_policy import (
+    behavior_for_trust,
     keeper_contract,
     knowledge_for_trust,
     trust_label,
@@ -16,6 +17,7 @@ from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.coc_skills import social_profile
 from app.domain.content import ContentPack
+from app.domain.item_visibility import public_item_visible
 from app.domain.narration_pacing import scene_pressure_for
 from app.domain.rulesets.base import RuleSet
 from app.domain.tags import tag_labels
@@ -84,6 +86,7 @@ class ContextService:
         phase: str = "",
         actor_character: Any = None,
         viewer_profile_id: int | None = None,
+        state_override: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         ruleset = ruleset or CustomD100V1()
         # 只注入当前行动玩家自己的 GM 密语频道；其他玩家的密语不进入本回合上下文。
@@ -92,6 +95,7 @@ class ContextService:
             room.id,
             profile_id=viewer_profile_id,
             include_player_gm=False,
+            include_chat=False,
         )
         recent = all_messages[-self.recent_limit :]
         # 生成前秘密预检：暗线原文不得进入本回合 prompt（消息与检索证据都脱敏）。
@@ -115,7 +119,11 @@ class ContextService:
             highlights, settings.memory_highlight_context_budget
         )
         decisions = self.repo.list_decisions(session, room.id, limit=5)
-        state = dict(room.state_json or {})
+        # 单独行动使用玩家自己的场景状态（当前节点/线索/位置），
+        # 不读取队伍共享节点，避免分头行动时看到别人推进后的场景。
+        state = dict(
+            state_override if state_override is not None else (room.state_json or {})
+        )
         # NPC 信任在下面会被从 LLM 可见 state 中移除，但生成 NPC 视图仍需要它。
         npc_trust = state.get("npc_trust") or {}
         # 内部计时/去重数据不进入 LLM 上下文。
@@ -160,9 +168,11 @@ class ContextService:
         objective = ""
         if current_node:
             guidance = current_node.get("guidance") or {}
+            # 用剧情描述而不是规则提示做目标：后者（“需要侦查…”）进入
+            # 每轮上下文时容易被模型当成必须复述的旁白。
             objective = (
                 f"{current_node.get('title', '')}："
-                f"{guidance.get('standard') or guidance.get('story') or ''}"
+                f"{guidance.get('story') or guidance.get('standard') or ''}"
             ).strip("：")
         # 故事圣经：只放长局容易丢的主线骨架，不重复完整节点图。
         story_bible = {
@@ -197,6 +207,7 @@ class ContextService:
             action,
             scope="gm",
             exclude_seq=room.last_event_seq if mode == "action" else None,
+            viewer_profile_id=viewer_profile_id,
         )
         # 先脱敏再去重：消息与检索证据使用同一份“……”文本，去重仍然有效。
         retrieval = self._redact_retrieval(retrieval, private_terms)
@@ -274,8 +285,31 @@ class ContextService:
             "unresolved_node_ids": [
                 node_id for node_id in all_node_ids if node_id not in resolved
             ],
-            "npcs": self._npcs_for_context(run_sheet, npc_trust, ruleset.descriptor.id),
+            "npcs": self._npcs_for_context(
+                run_sheet,
+                npc_trust,
+                ruleset.descriptor.id,
+                state.get("npc_positions"),
+            ),
+            # 只暴露已经触发过的角色钩子，避免提前泄露未来剧情；
+            # 故事 Agent 需要 event_id 才能调用 hook_action 记录玩家选择。
+            "hook_events": self._triggered_hooks_for_context(
+                run_sheet, room_character, state
+            ),
             "discovered_clues": discovered_clues,
+            "known_conclusions": [
+                {
+                    "id": item.get("id"),
+                    "text": item.get("text", ""),
+                }
+                for item in (run_sheet.get("conclusions") or [])
+                if str(item.get("id")) in (state.get("conclusions") or {})
+            ],
+            # 当前行动者可见的道具：公共关键道具 + 自己的个人道具。
+            # 只用于让叙事自然引用/使用，不暴露未发现的公共道具。
+            "inventory": self._inventory_for_context(
+                session, room, state, viewer_profile_id
+            ),
         }
 
         module_id = room.module_id or run_sheet.get("id")
@@ -410,11 +444,77 @@ class ContextService:
             },
         }
 
+    def _inventory_for_context(
+        self,
+        session: Session,
+        room: Room,
+        state: dict[str, Any],
+        viewer_profile_id: int | None,
+    ) -> list[dict[str, Any]]:
+        """给 GM 的道具视图：只含当前行动者可发现的物品。"""
+        items = self.repo.list_items(
+            session,
+            room.id,
+            profile_id=viewer_profile_id,
+            include_public=True,
+        )
+        visible: list[dict[str, Any]] = []
+        for item in items:
+            if item.container == "public" and not public_item_visible(
+                state, item.node_id, viewer_profile_id, item.clue_id
+            ):
+                continue
+            visible.append(
+                {
+                    "id": item.id,
+                    "name": item.name,
+                    "description": str(item.description or "")[:120],
+                    "container": item.container,
+                    "uses_remaining": item.uses_remaining,
+                    "effects": list(item.effects_json or []),
+                }
+            )
+        limit = max(1, int(settings.inventory_context_limit))
+        return visible[-limit:]
+
+    @staticmethod
+    def _triggered_hooks_for_context(
+        run_sheet: dict,
+        room_character: Any,
+        state: dict,
+    ) -> list[dict[str, Any]]:
+        sheet = active_sheet(room_character) if room_character is not None else {}
+        status = state.get("hook_status") or {}
+        resolutions = state.get("hook_resolutions") or {}
+        result: list[dict[str, Any]] = []
+        for event in run_sheet.get("hook_events") or []:
+            if not isinstance(event, dict):
+                continue
+            event_id = str(event.get("id") or "")
+            field = str(event.get("field") or "")
+            value = str(sheet.get(field) or "").strip()
+            if not event_id or not field or not value or event_id not in status:
+                continue
+            result.append(
+                {
+                    "id": event_id,
+                    "field": field,
+                    "value": value,
+                    "text": str(event.get("text") or "").replace("{value}", value),
+                    "status": status.get(event_id) or "active",
+                    "resolved": (
+                        (resolutions.get(event_id) or {}).get("status") or ""
+                    ),
+                }
+            )
+        return result
+
     def _npcs_for_context(
         self,
         run_sheet: dict,
         trust_map: dict,
         ruleset_id: str,
+        npc_positions: dict | None = None,
     ) -> list[dict[str, Any]]:
         """按模式生成 NPC 上下文。
 
@@ -424,6 +524,12 @@ class ContextService:
         is_coc = ruleset_id == "coc7e"
         if not isinstance(trust_map, dict):
             trust_map = {}
+        positions = npc_positions if isinstance(npc_positions, dict) else {}
+        trust_policy = (
+            run_sheet.get("npc_trust_policy")
+            if isinstance(run_sheet.get("npc_trust_policy"), dict)
+            else {}
+        )
         npcs: list[dict[str, Any]] = []
         for npc in run_sheet.get("npcs", []):
             if not is_coc:
@@ -436,11 +542,18 @@ class ContextService:
                         "attitude": npc.get("attitude", ""),
                         "knowledge": npc.get("knowledge", []),
                         "secret": npc.get("secret", ""),
+                        "position": positions.get(str(npc.get("id") or "")),
                     }
                 )
                 continue
             npc_id = str(npc.get("id") or "")
             trust = int(trust_map.get(npc_id) or 0)
+            behavior = behavior_for_trust(trust, trust_policy)
+            behavior_text = (
+                str((behavior or {}).get("text") or "")
+                .replace("{npc}", str(npc.get("name") or npc_id))
+                .replace("{trust}", trust_label(trust))
+            )
             npcs.append(
                 {
                     "id": npc.get("id"),
@@ -450,6 +563,9 @@ class ContextService:
                     "attitude": npc.get("attitude", ""),
                     "trust": trust,
                     "trust_label": trust_label(trust),
+                    "behavior": (behavior or {}).get("id"),
+                    "behavior_text": behavior_text,
+                    "position": positions.get(npc_id),
                     "knowledge": knowledge_for_trust(npc, trust),
                     # 只告诉模型“有秘密”，不提供原文；防止改写泄露。
                     "has_secret": bool(npc.get("secret")),
@@ -472,8 +588,19 @@ class ContextService:
                         "recommended_capabilities", []
                     ),
                     "required_facts": list(node.get("required_facts") or []),
+                    # 只给当前节点可发现的线索 id，避免模型编造 id。
+                    "clue_ids": [
+                        str(clue.get("id"))
+                        for clue in (run_sheet.get("clues") or [])
+                        if clue.get("node_id") == node.get("id")
+                    ],
                     "links": node.get("links", []),
                     "guidance": node.get("guidance", {}),
+                    # 多拍场景：模型需要知道本节点还要推进几拍，避免一轮写完。
+                    "beats_required": max(1, int(node.get("beats_required") or 1)),
+                    "beats_done": int(
+                        (state.get("node_beats") or {}).get(str(node.get("id")), 0) or 0
+                    ),
                     # 节奏推导需要显式压力与战斗标记；漏掉会让所有节点都退回 normal。
                     "pressure": node.get("pressure"),
                     "combat": bool(node.get("combat")),

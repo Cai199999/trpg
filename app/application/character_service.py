@@ -488,6 +488,10 @@ class CharacterService:
             base["age"] = None
             base["luck"] = 0
             base["background"] = {"personal_description": "", "ideology": ""}
+            base["key_connections"] = ""
+            base["important_person"] = ""
+            base["meaningful_place"] = ""
+            base["precious_item"] = ""
             base["inventory"] = []
             base["combat"] = {"weapons": [], "armor": 0, "conditions": []}
             base["mythos"] = {"cthulhu_mythos": 0, "sanity_effects": []}
@@ -550,6 +554,15 @@ class CharacterService:
                     "textarea",
                 ),
                 _field("ideology", "信念", "background.ideology", "textarea"),
+                _field(
+                    "key_connections",
+                    "关键连接（每行一人或一段关系）",
+                    "key_connections",
+                    "textarea",
+                ),
+                _field("important_person", "重要之人", "important_person"),
+                _field("meaningful_place", "意义深长之地", "meaningful_place"),
+                _field("precious_item", "珍贵之物", "precious_item"),
             ]
         elif slot == "dnd":
             meta = [

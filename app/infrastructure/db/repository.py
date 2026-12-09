@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -400,7 +400,30 @@ class GameRepository:
         if profile_id is not None:
             visibility.append(ItemInstance.owner_profile_id == profile_id)
         if include_public:
-            visibility.append(ItemInstance.container == "public")
+            if profile_id is None:
+                visibility.append(ItemInstance.container == "public")
+            else:
+                # 公共道具也尊重 visibility：单独/分头场景道具只对参与者可见。
+                room = session.get(Room, room_id)
+                membership = dict(
+                    ((room.state_json or {}) if room else {}).get(
+                        "scene_membership"
+                    )
+                    or {}
+                )
+                scene_id = membership.get(str(profile_id))
+                item_vis = [
+                    ItemInstance.visibility.in_(("table", "public")),
+                    ItemInstance.visibility == f"player:{profile_id}",
+                ]
+                if scene_id:
+                    item_vis.append(ItemInstance.visibility == f"scene:{scene_id}")
+                visibility.append(
+                    and_(
+                        ItemInstance.container == "public",
+                        or_(*item_vis),
+                    )
+                )
         if visibility:
             statement = statement.where(or_(*visibility))
         return list(session.scalars(statement.order_by(ItemInstance.id)).all())
@@ -729,15 +752,20 @@ class GameRepository:
         user_id: int,
         profile_id: int,
         limit: int = 50,
+        *,
+        offset: int = 0,
+        action: str | None = None,
     ) -> list[WarehouseEvent]:
+        query = select(WarehouseEvent).where(
+            WarehouseEvent.user_id == user_id,
+            WarehouseEvent.profile_id == profile_id,
+        )
+        if action:
+            query = query.where(WarehouseEvent.action == action)
         return list(
             session.scalars(
-                select(WarehouseEvent)
-                .where(
-                    WarehouseEvent.user_id == user_id,
-                    WarehouseEvent.profile_id == profile_id,
-                )
-                .order_by(WarehouseEvent.id.desc())
+                query.order_by(WarehouseEvent.id.desc())
+                .offset(max(0, int(offset)))
                 .limit(max(1, min(200, int(limit))))
             ).all()
         )
@@ -810,6 +838,7 @@ class GameRepository:
         include_dm: bool = False,
         profile_id: int | None = None,
         include_player_gm: bool = True,
+        include_chat: bool = True,
     ) -> list[MessageView]:
         types = (
             "narrative.completed",
@@ -822,11 +851,23 @@ class GameRepository:
         )
         if include_player_gm:
             types = (*types, "gm.message", "gm.reply")
+        if not include_chat:
+            types = tuple(item for item in types if item != "room.chat")
         statement = select(Event).where(Event.room_id == room_id, Event.type.in_(types))
         if not include_dm:
             visible = [Event.visibility.in_(("table", "public"))]
             if profile_id is not None:
                 visible.append(Event.visibility == f"player:{profile_id}")
+                room = session.get(Room, room_id)
+                membership = dict(
+                    ((room.state_json or {}) if room else {}).get(
+                        "scene_membership"
+                    )
+                    or {}
+                )
+                scene_id = membership.get(str(profile_id))
+                if scene_id:
+                    visible.append(Event.visibility == f"scene:{scene_id}")
             statement = statement.where(Event.channel != "dm", or_(*visible))
         events = session.scalars(statement.order_by(Event.seq)).all()
         messages: list[MessageView] = []
@@ -875,7 +916,8 @@ class GameRepository:
                     MessageView(
                         id=event.id,
                         role=payload.get("author_name") or "玩家",
-                        kind="player",
+                        # 桌聊与行动分开：前端“讨论”标签只读这一类消息。
+                        kind="chat",
                         text=payload.get("text", ""),
                         created_at=(
                             event.created_at.isoformat() if event.created_at else ""
@@ -967,6 +1009,16 @@ class GameRepository:
             visible = [Event.visibility.in_(("table", "public"))]
             if profile_id is not None:
                 visible.append(Event.visibility == f"player:{profile_id}")
+                room = session.get(Room, room_id)
+                membership = dict(
+                    ((room.state_json or {}) if room else {}).get(
+                        "scene_membership"
+                    )
+                    or {}
+                )
+                scene_id = membership.get(str(profile_id))
+                if scene_id:
+                    visible.append(Event.visibility == f"scene:{scene_id}")
             statement = statement.where(Event.channel != "dm", or_(*visible))
         events = session.scalars(statement.order_by(Event.seq)).all()
         return [self._event_dict(event) for event in events]
@@ -1221,27 +1273,201 @@ class GameRepository:
             else {}
         ) or {}
         scene_json = (scene.scene_json if scene else None) or {}
+        viewer_room_state = dict(room.state_json or {})
+        membership = dict(viewer_room_state.get("scene_membership") or {})
+        viewer_scene_id = (
+            membership.get(str(viewer_profile_id))
+            if viewer_profile_id is not None
+            else None
+        )
+        scene_visible_zones: set[str] = set()
+        map_json = scene_json
+        scene_entity: dict[str, Any] = {}
+        map_scene_name: str | None = None
+        if viewer_scene_id:
+            scene_entity = (
+                (viewer_room_state.get("scene_states") or {}).get(viewer_scene_id)
+                or {}
+            )
+            scene_visible_zones = {
+                str(item)
+                for item in ((scene_entity.get("state") or {}).get("visible_zones") or [])
+            }
+            if isinstance(scene_entity.get("map"), dict):
+                map_json = scene_entity["map"]
+            current_zone = str(scene_entity.get("scene_id") or "")
+            map_scene_name = next(
+                (
+                    zone.get("name")
+                    for zone in map_json.get("zones", [])
+                    if zone.get("id") == current_zone
+                ),
+                None,
+            )
+        viewer_state = dict(room.state_json or {})
+        # 迷雾按玩家单独计算：公共 reveal + 该玩家自己走过的区域。
+        player_visible_zones = set(
+            (viewer_state.get("player_visible_zones") or {}).get(
+                str(viewer_profile_id)
+            )
+            or []
+        )
+        shared_visible_zones = {
+            str(item) for item in (viewer_state.get("visible_zones") or [])
+        }
         zones = [
             MapZoneView(
                 id=zone["id"],
                 name=zone["name"],
                 kind=zone.get("kind", "town"),
-                visible=bool(zone.get("visible", True)),
+                visible=bool(zone.get("visible", True))
+                or zone["id"] in scene_visible_zones
+                or zone["id"] in shared_visible_zones
+                or zone["id"] in player_visible_zones,
             )
-            for zone in scene_json.get("zones", [])
+            for zone in map_json.get("zones", [])
         ]
-        tokens = [
-            MapTokenView(
-                id=token["id"],
-                name=token["name"],
-                position=token.get("position", ""),
-                visible=bool(token.get("visible", True)),
-                x=token.get("x"),
-                y=token.get("y"),
-            )
-            for token in scene_json.get("tokens", [])
+        # 地图上渲染所有玩家：主地图隐藏正在单独行动的玩家，分头地图只展示
+        # 同一场景的参与者。
+        solo_positions = viewer_state.get("solo_positions") or {}
+        membership = viewer_state.get("scene_membership") or {}
+        raw_tokens = [
+            token
+            for token in map_json.get("tokens", [])
             if token.get("visible", True)
         ]
+        aggregate_token = next(
+            (
+                token
+                for token in raw_tokens
+                if str(token.get("kind") or "player") == "player"
+            ),
+            None,
+        )
+        main_position = str(
+            (
+                aggregate_token
+                or (raw_tokens[0] if raw_tokens else {})
+            ).get("position")
+            or ""
+        )
+        member_list = [
+            item for item in (members or []) if not item.get("is_gm")
+        ]
+        if viewer_scene_id:
+            participants = {
+                int(item) for item in (scene_entity.get("participants") or [])
+            }
+            member_list = [
+                item
+                for item in member_list
+                if item.get("profile_id") in participants
+            ]
+        else:
+            member_list = [
+                item
+                for item in member_list
+                if str(item.get("profile_id")) not in membership
+            ]
+        # 网格地图用内容包给出的坐标，不按队伍成员拆 token。
+        if map_json.get("grid"):
+            tokens = [
+                MapTokenView(
+                    id=token["id"],
+                    name=token["name"],
+                    position=token.get("position", ""),
+                    visible=bool(token.get("visible", True)),
+                    x=token.get("x"),
+                    y=token.get("y"),
+                    kind=str(token.get("kind") or "player"),
+                    avatar_url=str(sheet.get("avatar") or "") or None
+                    if index == 0
+                    else None,
+                )
+                for index, token in enumerate(raw_tokens)
+            ]
+        else:
+            player_tokens = []
+            for item in member_list:
+                profile_id = item.get("profile_id")
+                position = str(
+                    solo_positions.get(str(profile_id)) or main_position
+                )
+                player_tokens.append(
+                    MapTokenView(
+                        id=f"player_{profile_id or item.get('member_id')}",
+                        name=str(
+                            item.get("character_name")
+                            or item.get("display_name")
+                            or "玩家"
+                        ),
+                        position=position,
+                        visible=True,
+                        kind="player",
+                        avatar_url=str(
+                            item.get("character_avatar")
+                            or item.get("avatar_url")
+                            or ""
+                        )
+                        or None,
+                    )
+                )
+            tokens = player_tokens + [
+                MapTokenView(
+                    id=token["id"],
+                    name=token["name"],
+                    position=token.get("position", ""),
+                    visible=bool(token.get("visible", True)),
+                    x=token.get("x"),
+                    y=token.get("y"),
+                    kind=str(token.get("kind") or "player"),
+                )
+                for token in raw_tokens
+                if token is not aggregate_token
+            ]
+        # NPC 位置是共享世界状态：只渲染在已可见区域，避免泄露未探索地点。
+        visible_zone_ids = {zone.id for zone in zones if zone.visible}
+        npc_positions = viewer_room_state.get("npc_positions") or {}
+        npc_data = {
+            str(npc.get("id")): npc
+            for npc in (room.run_sheet_json or {}).get("npcs") or []
+            if isinstance(npc, dict) and npc.get("id")
+        }
+        existing_token_ids = {token.id for token in tokens}
+        for npc_id, zone_id in npc_positions.items():
+            zone_id = str(zone_id or "")
+            npc = npc_data.get(str(npc_id)) or {}
+            avatar = str(npc.get("avatar") or "") or None
+            zone_visible = not visible_zone_ids or zone_id in visible_zone_ids
+            # 内容包可以在 scene.tokens 里预置 NPC token；有预置就原地更新，
+            # 避免同时出现 mrs_vale 与 npc_mrs_vale 两个标记。
+            existing = next(
+                (token for token in tokens if token.id == str(npc_id)), None
+            )
+            if existing is not None:
+                if zone_id and zone_visible:
+                    existing.position = zone_id
+                    existing.visible = True
+                    existing.kind = "npc"
+                    existing.avatar_url = avatar
+                continue
+            token_id = f"npc_{npc_id}"
+            if (
+                not zone_id
+                or token_id in existing_token_ids
+                or not zone_visible
+            ):
+                continue
+            tokens.append(
+                MapTokenView(
+                    id=token_id,
+                    name=str(npc.get("name") or npc_id),
+                    position=zone_id,
+                    visible=True,
+                    kind="npc",
+                    avatar_url=avatar,
+                )
+            )
         # 旧扁平字段只做兼容展示；新前端应使用 character_panel。
         # 不同规则系统的资源位置不同：v1 在顶层，CoC 在 derived，DnD 在 derived。
         derived = sheet.get("derived") or {}
@@ -1321,7 +1547,9 @@ class GameRepository:
                 zones=zones,
                 tokens=tokens,
                 mode=scene.map_mode if scene else "zone",
-                grid=scene_json.get("grid"),
+                grid=map_json.get("grid"),
+                scene_id=viewer_scene_id,
+                scene_name=map_scene_name,
             ),
             messages=self.list_messages(session, room.id, profile_id=viewer_profile_id),
             ended=room.status == "ended",

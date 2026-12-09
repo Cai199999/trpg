@@ -12,6 +12,45 @@ from __future__ import annotations
 from typing import Any
 
 
+def item_capacity(pack: Any, key: str, default: int) -> int:
+    """内容包级道具容量；没有配置时回退全局默认。"""
+    policy = getattr(pack, "item_policy", None) if pack is not None else None
+    if not isinstance(policy, dict):
+        return int(default)
+    try:
+        return max(1, int(policy.get(key, default)))
+    except (TypeError, ValueError):
+        return int(default)
+
+
+def record_clue_participant(
+    state: dict[str, Any], clue_id: str | None, profile_id: int | None
+) -> None:
+    """记录线索的发现者；公共关键道具按线索收口可见性。"""
+    if not clue_id or not profile_id:
+        return
+    participants = dict(state.get("clue_participants") or {})
+    ids = {
+        int(item)
+        for item in (participants.get(clue_id) or [])
+        if isinstance(item, (int, str)) and str(item).isdigit()
+    }
+    ids.add(int(profile_id))
+    participants[clue_id] = sorted(ids)
+    state["clue_participants"] = participants
+
+
+def clue_participants(state: dict[str, Any], clue_id: str) -> set[int] | None:
+    participants = state.get("clue_participants") or {}
+    if clue_id not in participants:
+        return None
+    return {
+        int(item)
+        for item in (participants.get(clue_id) or [])
+        if isinstance(item, (int, str)) and str(item).isdigit()
+    }
+
+
 def record_node_participant(
     state: dict[str, Any], node_id: str, profile_id: int | None
 ) -> None:
@@ -41,9 +80,21 @@ def node_participants(state: dict[str, Any], node_id: str) -> set[int] | None:
 
 
 def public_item_visible(
-    state: dict[str, Any], node_id: str | None, profile_id: int | None
+    state: dict[str, Any],
+    node_id: str | None,
+    profile_id: int | None,
+    clue_id: str | None = None,
 ) -> bool:
-    """公共道具是否对该角色可见。"""
+    """公共道具是否对该角色可见。
+
+    绑定 clue_id 时优先按线索发现者收口；没有线索参与记录时回退节点规则。
+    """
+    if clue_id:
+        participants = clue_participants(state, str(clue_id))
+        if participants is not None:
+            if profile_id is None:
+                return False
+            return int(profile_id) in participants
     if not node_id:
         return True
     participants = node_participants(state, str(node_id))

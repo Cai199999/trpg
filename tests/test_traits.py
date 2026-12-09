@@ -276,7 +276,8 @@ def test_hardcore_death_rolls_back_and_enters_graveyard() -> None:
                 profile_id=profile["id"],
                 ruleset_id="coc7e",
                 content_pack_id="core_coc7e",
-                module_id="the_thirteenth_bell",
+                story_source="generated",
+                tags=["cosmic_horror", "dark", "investigation"],
                 character={
                     "source": "library",
                     "character_id": retained["id"],

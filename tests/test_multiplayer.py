@@ -35,14 +35,22 @@ def _second_profile() -> int:
 def _create_custom_room(client: TestClient) -> tuple[int, dict, int]:
     profiles = _profiles(client)
     host = profiles["custom"]
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    host_sheet = (
+        ContentPackLoader().get("custom_lighthouse").pregens["reporter"].sheet
+    )
+    host_sheet = dict(host_sheet)
+    host_sheet["name"] = "房主调查员"
     created = client.post(
         "/api/v1/rooms",
         json={
             "profile_id": host["id"],
             "ruleset_id": "custom_d100",
             "content_pack_id": "custom_lighthouse",
-            "module_id": "lighthouse_30",
-            "character": {"source": "pregen", "id": "reporter"},
+            "story_source": "generated",
+            "tags": ["urban_legend", "investigation", "dark"],
+            "character": {"source": "inline", "sheet": host_sheet},
         },
     ).json()
     return created["session_id"], host, _second_profile()
@@ -101,6 +109,14 @@ def test_join_ready_start_and_per_member_actions(client: TestClient) -> None:
     )
     assert started.status_code == 200
     assert started.json()["status"] == "playing"
+
+    # 自由行动顺序：房主先行动，玩家二随后。
+    acted_host = client.post(
+        f"/api/v1/rooms/{room_id}/actions",
+        params={"profile_id": host["id"]},
+        json={"text": "我先查看地下室的铁门"},
+    )
+    assert acted_host.status_code == 200
 
     acted = client.post(
         f"/api/v1/rooms/{room_id}/actions",
