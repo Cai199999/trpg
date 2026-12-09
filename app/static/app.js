@@ -1188,6 +1188,7 @@ function applyCreateTagVisibility(source) {
   for (const [input, labelFor] of [
     [el.roomTitleInput, "room-title-input"],
     [el.roomAdventureInput, "room-adventure-input"],
+    [el.roomTimeTarget, "room-time-target"],
   ]) {
     if (input) input.hidden = preset;
     const label = document.querySelector(`label[for="${labelFor}"]`);
@@ -1207,6 +1208,9 @@ function applyCreateTagVisibility(source) {
     );
   } else if (!state.createTags.size) {
     resetCreateTags();
+  }
+  if (!preset && el.roomTimeTarget) {
+    el.roomTimeTarget.value = "30";
   }
 }
 
@@ -1334,7 +1338,10 @@ async function createRoomFromModal() {
     adventure: el.roomAdventureInput.value.trim() || undefined,
     character,
     tags,
-    time_target_min: Number(el.roomTimeTarget.value),
+    time_target_min:
+      source === "preset"
+        ? Number(preset?.duration_min || el.roomTimeTarget.value)
+        : Number(el.roomTimeTarget.value),
     visibility: el.roomVisibility.value,
     allow_late_join: el.roomAllowLate.checked,
     allow_custom_character: el.roomAllowCustom.checked,
