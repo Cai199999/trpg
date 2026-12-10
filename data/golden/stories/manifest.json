@@ -1,0 +1,17 @@
+{
+  "schema_version": "story_golden_index.v1",
+  "items": [
+    {
+      "id": "the_sleepless_castle_room104",
+      "path": "the_sleepless_castle_room104.json",
+      "module_id": "the_sleepless_castle",
+      "title": "黑鸦堡的雨夜",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "actions": 16,
+      "ending_id": "ending_cost",
+      "captured_at": "2026-12-10",
+      "note": "真实模型试玩；含修复前双骰、AI 抢话、分支跳关历史偏差"
+    }
+  ]
+}
