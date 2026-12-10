@@ -321,6 +321,7 @@ const el = {
   messages: document.getElementById("messages"),
   composer: document.getElementById("composer"),
   composerNote: document.getElementById("composer-note"),
+  actionSuggestions: document.getElementById("action-suggestions"),
   input: document.getElementById("action-input"),
   send: document.getElementById("send-btn"),
   questionBanner: document.getElementById("question-banner"),
@@ -2063,6 +2064,7 @@ function render() {
     MODE_META.custom.avatar;
   renderMessages(session.messages);
   renderQuestion(session.question, session.secret_thread);
+  renderActionSuggestions(session, status, isGm, isLobby);
   renderFeedback(session);
   if (session.character_panel) {
     renderPanel(session.character_panel);
@@ -2481,6 +2483,46 @@ async function retainCharacter() {
   } catch (error) {
     showError(error.message);
   }
+}
+
+function renderActionSuggestions(session, status, isGm, isLobby) {
+  if (!el.actionSuggestions) return;
+  const payload = session.state?.action_options || {};
+  const options = Array.isArray(payload.options) ? payload.options : [];
+  const blocked =
+    status !== "playing" ||
+    isGm ||
+    isLobby ||
+    state.actionSending ||
+    Boolean(session.question || session.secret_thread) ||
+    options.length === 0;
+  if (blocked) {
+    el.actionSuggestions.hidden = true;
+    el.actionSuggestions.replaceChildren();
+    return;
+  }
+  el.actionSuggestions.hidden = false;
+  el.actionSuggestions.replaceChildren();
+  const label = document.createElement("span");
+  label.className = "action-suggestions-label";
+  label.textContent = "可以试试";
+  label.title = payload.summary || "";
+  el.actionSuggestions.appendChild(label);
+  options.slice(0, 3).forEach((option) => {
+    const text = String(option || "").trim();
+    if (!text) return;
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "suggestion-chip ghost tiny";
+    chip.textContent = text;
+    chip.title = "填入输入框，可修改后发送";
+    chip.addEventListener("click", () => {
+      el.input.value = text;
+      el.input.focus();
+      el.input.setSelectionRange(text.length, text.length);
+    });
+    el.actionSuggestions.appendChild(chip);
+  });
 }
 
 function renderQuestion(question, secretThread) {

@@ -64,6 +64,7 @@ from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_prep_service import StoryPrepService
 from app.application.story_service import StoryService
 from app.application.world_change_audit import WorldChangeAuditService
+from app.application.action_option_agent import ActionOptionAgent
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.coc_intents import INTENTS
 from app.domain.content import ContentPack
@@ -287,6 +288,7 @@ class GameService:
         self.narration_validator = narration_validator or NarrationValidator()
         self.semantic_reviewer = semantic_reviewer or SemanticReviewService()
         self.world_change_audit = WorldChangeAuditService()
+        self.action_option_agent = ActionOptionAgent()
         self.intent_preclassifier = intent_preclassifier or LlmIntentClassifier()
         # 房间级软缓存：上一轮 LLM hint，仅用于补强提示裁剪，不落库。
         self._intent_cache: dict[int, dict[str, Any]] = {}
@@ -434,6 +436,11 @@ class GameService:
 
         result, llm_error = self._safe_respond(start_context, fallback)
         start_error_kind = (result.meta or {}).get("error_kind") if llm_error else None
+        start_options: dict[str, Any] = {}
+        if not llm_error:
+            start_options = self.action_option_agent.generate(
+                narration=result.narration or fallback
+            )
 
         with db_session() as session:
             room = self._require_room(session, session_id)
@@ -491,6 +498,14 @@ class GameService:
                         "error_kind": start_error_kind,
                     },
                 )
+            if start_options.get("options"):
+                state = dict(room.state_json or {})
+                state["action_options"] = {
+                    **start_options,
+                    "turn_id": start_turn,
+                    "narration_seq": start_event.seq,
+                }
+                self.repo.update_state(session, room, state)
             start_usage = self._usage_summary(result)
             start_prompt_sections = self._prompt_sections(result, start_context)
             self.analytics.record_interaction(
@@ -1067,6 +1082,11 @@ class GameService:
                     (narrate_context.get("world") or {}).get("current_node") or ""
                 ),
             )
+        action_options: dict[str, Any] = {}
+        if not narrate_error and not narrate_context.get("ending"):
+            action_options = self.action_option_agent.generate(
+                narration=narration.narration
+            )
         resolve_result = next(
             (
                 item
@@ -1235,8 +1255,9 @@ class GameService:
                     issue.get("severity") == "error" for issue in semantic_issues
                 )
                 if hard:
-                    # 叙事被安全文本替换时，不把原始叙事里的世界变化落库。
+                    # 叙事被安全文本替换时，不把原始叙事里的世界变化/选项落库。
                     world_changes = []
+                    action_options = {}
                     if ending_meta:
                         # 结局不能被通用兜底句替换掉，否则玩家看到的是一段
                         # 与结局无关的话；用结局摘要与尾声做确定性收束。
@@ -1303,6 +1324,26 @@ class GameService:
                         narration_text,
                         check_state is not None,
                     )
+                if ending_meta:
+                    state.pop("action_options", None)
+                elif action_options.get("options"):
+                    state["action_options"] = {
+                        **action_options,
+                        "turn_id": turn_id,
+                    }
+                elif choice_meta.get("options"):
+                    state["action_options"] = {
+                        "summary": "",
+                        "options": [
+                            item["text"]
+                            for item in public_options(choice_meta)
+                            if item.get("text")
+                        ][:3],
+                        "source": "graph",
+                        "turn_id": turn_id,
+                    }
+                else:
+                    state.pop("action_options", None)
                 if world_changes:
                     stored_changes = list(state.get("world_changes") or [])
                     for change in world_changes:

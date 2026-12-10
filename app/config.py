@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     world_change_audit_enabled: bool = True
     world_change_audit_model: str = ""
     world_change_audit_max_tokens: int = 300
+    # 辅助行动 Agent：只读当前叙事，给 3 个可尝试的行动选项。
+    action_option_agent_enabled: bool = True
+    action_option_model: str = ""
+    action_option_max_tokens: int = 240
     # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
     story_draft_model: str = "deepseek-chat"
     # 道具 Agent 独立模型层；空字符串时回退主模型。
@@ -115,9 +119,9 @@ class Settings(BaseSettings):
     semantic_review_timeout_seconds: float = 20.0
     # 叙事节奏：按 scene_pressure 控制长度；硬截断只在句子边界发生。
     narration_pressure_cap_enabled: bool = True
-    narration_high_max_chars: int = 120
-    narration_normal_max_chars: int = 220
-    narration_low_max_chars: int = 360
+    narration_high_max_chars: int = 100
+    narration_normal_max_chars: int = 180
+    narration_low_max_chars: int = 280
     # 结局叙事需要收束场景与代价，允许比常规回合略长。
     narration_ending_max_chars: int = 320
     # 注入 GM 上下文的道具上限；只放当前角色可见的公共道具与个人道具。

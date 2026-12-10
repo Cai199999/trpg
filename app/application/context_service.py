@@ -138,6 +138,7 @@ class ContextService:
             "failure_pressure",
             "recovery_scars",
             "replan_count",
+            "action_options",
             "replan_log",
             "npc_trust",
         ):

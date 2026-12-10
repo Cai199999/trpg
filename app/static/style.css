@@ -669,6 +669,20 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
 .composer-note.ended {
   border-color: #5c2424; background: #2a1717; color: #ffb3ad;
 }
+.action-suggestions {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 12px 0;
+}
+.action-suggestions[hidden] { display: none; }
+.action-suggestions-label {
+  font-size: 11px; color: var(--muted); letter-spacing: .04em;
+}
+.suggestion-chip {
+  border-color: #3b4a5c; color: #cfe3f7;
+  background: rgba(88, 166, 255, .08);
+  max-width: 100%; white-space: normal; text-align: left;
+}
+.suggestion-chip:hover { border-color: var(--accent); background: rgba(88, 166, 255, .16); }
 .composer { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .composer[hidden] { display: none; }
 .action-scope-btn {

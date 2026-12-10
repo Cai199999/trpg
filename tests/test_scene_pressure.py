@@ -22,9 +22,9 @@ def test_scene_pressure_derivation() -> None:
 
 
 def test_pressure_instruction_and_prompt() -> None:
-    assert "50–100" in pressure_instruction("high")
-    assert "100–200" in pressure_instruction("normal")
-    assert "200–320" in pressure_instruction("low")
+    assert "50–80" in pressure_instruction("high")
+    assert "90–160" in pressure_instruction("normal")
+    assert "180–260" in pressure_instruction("low")
     prompt = build_system_prompt({"scene_pressure": "high"})
     assert "场景压力：高" in prompt
 

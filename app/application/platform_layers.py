@@ -264,6 +264,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/ai_player_service.py",
             "app/application/world_clock_service.py",
             "app/application/world_change_audit.py",
+            "app/application/action_option_agent.py",
             "app/tools/registry.py",
             "app/infrastructure/llm/*.py",
         ],
@@ -330,6 +331,7 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_action_lock.py",
             "tests/test_world_change.py",
             "tests/test_world_change_audit.py",
+            "tests/test_action_options.py",
         ],
         "gaps": [
             "GameService 仍同时承担编排、引导触发、结算与快照写入，"
