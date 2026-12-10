@@ -538,9 +538,7 @@ class GameService:
             shared_state = dict(room.state_json or {})
             scene_row = self.repo.get_scene(session, room.id)
             base_scene_json = (scene_row.scene_json if scene_row else None) or {}
-            participant_name = str(
-                active_sheet(actor_character).get("name") or "玩家"
-            )
+            participant_name = str(active_sheet(actor_character).get("name") or "玩家")
             # 场景：main 是队伍共享主线；solo:<...> 是独立并行场景。
             # 单独场景有自己的一份状态，可由一名或多名玩家共同参与。
             requested_scene_id = scene_id
@@ -630,7 +628,7 @@ class GameService:
                         profile.display_name
                         if profile
                         else (
-                            str(active_sheet(actor_character).get('name') or "同伴")
+                            str(active_sheet(actor_character).get("name") or "同伴")
                             if member.is_ai
                             else "玩家"
                         )
@@ -836,17 +834,29 @@ class GameService:
             if retry_error:
                 # 重试规划失败：用原计划重新执行（第一次已回滚）。
                 tool_results, _ = self._execute_planned_tools(
-                    session_id, profile_id, plan, text, turn_id,
-                    visibility=action_visibility, member_id=member_id,
-                    state_override=room_state, scene_id=scene_id,
+                    session_id,
+                    profile_id,
+                    plan,
+                    text,
+                    turn_id,
+                    visibility=action_visibility,
+                    member_id=member_id,
+                    state_override=room_state,
+                    scene_id=scene_id,
                 )
             else:
                 plan = retry_plan
                 plan_error = retry_error
                 tool_results, _ = self._execute_planned_tools(
-                    session_id, profile_id, plan, text, turn_id,
-                    visibility=action_visibility, member_id=member_id,
-                    state_override=room_state, scene_id=scene_id,
+                    session_id,
+                    profile_id,
+                    plan,
+                    text,
+                    turn_id,
+                    visibility=action_visibility,
+                    member_id=member_id,
+                    state_override=room_state,
+                    scene_id=scene_id,
                 )
                 plan_retry = {
                     "reason": retry_errors[:5],
@@ -893,9 +903,9 @@ class GameService:
             ruleset, pack = self._resolve_room_ruleset(session, room)
             if scene_id and scene_id != "main":
                 # 工具可能已经推进单独场景；叙事必须读取最新场景状态。
-                scene_entity = (
-                    (room.state_json or {}).get("scene_states") or {}
-                ).get(scene_id) or {}
+                scene_entity = ((room.state_json or {}).get("scene_states") or {}).get(
+                    scene_id
+                ) or {}
                 if isinstance(scene_entity.get("state"), dict):
                     solo_state = dict(scene_entity["state"])
             narrate_context = self.context_service.build(
@@ -992,7 +1002,9 @@ class GameService:
             # 有收获的“背景调查”回合不应累计卡关计时，否则会误触发提示。
             shared_now = dict(room.state_json or {})
             if scene_id and scene_id != "main":
-                scene_entity = (shared_now.get("scene_states") or {}).get(scene_id) or {}
+                scene_entity = (shared_now.get("scene_states") or {}).get(
+                    scene_id
+                ) or {}
                 state = dict(scene_entity.get("state") or {})
             else:
                 state = shared_now
@@ -1034,7 +1046,9 @@ class GameService:
             )
             shared_now = dict(room.state_json or {})
             if scene_id and scene_id != "main":
-                scene_entity = (shared_now.get("scene_states") or {}).get(scene_id) or {}
+                scene_entity = (shared_now.get("scene_states") or {}).get(
+                    scene_id
+                ) or {}
                 state = dict(scene_entity.get("state") or {})
             else:
                 state = shared_now
@@ -1132,14 +1146,17 @@ class GameService:
                     if ending_meta:
                         # 结局不能被通用兜底句替换掉，否则玩家看到的是一段
                         # 与结局无关的话；用结局摘要与尾声做确定性收束。
-                        narration_text = "\n\n".join(
-                            part
-                            for part in (
-                                str(ending_meta.get("summary") or "").strip(),
-                                str(ending_meta.get("epilogue") or "").strip(),
+                        narration_text = (
+                            "\n\n".join(
+                                part
+                                for part in (
+                                    str(ending_meta.get("summary") or "").strip(),
+                                    str(ending_meta.get("epilogue") or "").strip(),
+                                )
+                                if part
                             )
-                            if part
-                        ) or validation.fallback_text
+                            or validation.fallback_text
+                        )
                     else:
                         narration_text = validation.fallback_text
                     guard_issues.extend(
@@ -1293,12 +1310,8 @@ class GameService:
                     room, state, text, rule_intent.label, node_resolved
                 )
                 self._maybe_offer_hint(session, room, deviation=deviation)
-            guide_state = (
-                dict(room.state_json or {}) if scene_id == "main" else state
-            )
-            guide_fields = self._guide_fields(
-                guide_state, state.get("current_node_id")
-            )
+            guide_state = dict(room.state_json or {}) if scene_id == "main" else state
+            guide_fields = self._guide_fields(guide_state, state.get("current_node_id"))
             replan_info = (
                 resolved_payload.get("replan") or {}
                 if isinstance(resolved_payload, dict)
@@ -1875,9 +1888,7 @@ class GameService:
                 member = members[cursor % len(members)]
                 state["ai_action_cursor"] = cursor + 1
                 self.repo.update_state(session, room, state)
-            character = active_sheet(
-                self._member_character(session, room, member)
-            )
+            character = active_sheet(self._member_character(session, room, member))
             run_sheet = room.run_sheet_json or {}
             state = dict(room.state_json or {})
             current_node_id = str(state.get("current_node_id") or "")
@@ -1896,9 +1907,7 @@ class GameService:
                     "beats_done": int(
                         (state.get("node_beats") or {}).get(current_node_id, 0) or 0
                     ),
-                    "beats_required": max(
-                        1, int(node.get("beats_required") or 1)
-                    ),
+                    "beats_required": max(1, int(node.get("beats_required") or 1)),
                 }
             recent = [
                 message.text
@@ -1916,9 +1925,7 @@ class GameService:
                     session, room.id, other_member.id
                 )
                 if other_character is not None:
-                    other_name = str(
-                        active_sheet(other_character).get("name") or ""
-                    )
+                    other_name = str(active_sheet(other_character).get("name") or "")
                     if other_name:
                         companions.append(other_name)
         turn = self.ai_players.choose_turn(
@@ -1936,24 +1943,10 @@ class GameService:
         if secret:
             action = action.replace(secret, "……")
             discussion = discussion.replace(secret, "……")
-        if discussion:
-            with db_session() as session:
-                room = self._require_room(session, session_id)
-                if room.status == "playing":
-                    self.repo.append_event(
-                        session,
-                        room,
-                        "room.chat",
-                        "table",
-                        "table",
-                        "ai",
-                        member.id,
-                        {
-                            "text": discussion[:120],
-                            "author_name": member_name,
-                            "ai": True,
-                        },
-                    )
+        # 讨论与提议合并成一条消息：每名相关 AI 每次叙事只说一遍。
+        proposal_text = (
+            f"{discussion[:120]}\n提议：{action}" if discussion else f"提议：{action}"
+        )
         # 铁律：AI 只能在讨论区提出提议；不执行、不替玩家决定。
         # 每个 AI 在每次故事 Agent 输出后最多提议一次。
         proposal_id = secrets.token_hex(6)
@@ -1981,9 +1974,7 @@ class GameService:
             ).all()
             if any(
                 (event.payload_json or {}).get("proposal_id")
-                and int(
-                    (event.payload_json or {}).get("proposal_member_id") or 0
-                )
+                and int((event.payload_json or {}).get("proposal_member_id") or 0)
                 == member.id
                 for event in existing
             ):
@@ -2029,7 +2020,7 @@ class GameService:
                 "ai",
                 member.id,
                 {
-                    "text": f"提议：{action}",
+                    "text": proposal_text,
                     "author_name": member_name,
                     "ai": True,
                     "proposal_id": proposal_id,
@@ -2128,7 +2119,9 @@ class GameService:
             if self.repo.get_member_by_profile(session, room.id, profile_id) is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
             settings = dict((room.state_json or {}).get("settings") or {})
-            return {"ai_auto_proposal": settings.get("ai_auto_proposal", True) is not False}
+            return {
+                "ai_auto_proposal": settings.get("ai_auto_proposal", True) is not False
+            }
 
     def update_room_settings(
         self, session_id: int, profile_id: int, values: dict[str, Any]
@@ -2142,7 +2135,9 @@ class GameService:
                 settings["ai_auto_proposal"] = bool(values["ai_auto_proposal"])
             state["settings"] = settings
             self.repo.update_state(session, room, state)
-            return {"ai_auto_proposal": settings.get("ai_auto_proposal", True) is not False}
+            return {
+                "ai_auto_proposal": settings.get("ai_auto_proposal", True) is not False
+            }
 
     def list_scenes(self, session_id: int, profile_id: int) -> list[dict[str, Any]]:
         """列出当前活跃的分头场景，供玩家加入。"""
@@ -2226,9 +2221,7 @@ class GameService:
                 profile_id,
                 join_scene_id=scene_id,
                 scene_json=(scene_row.scene_json if scene_row else None) or {},
-                participant_name=str(
-                    active_sheet(character).get("name") or "玩家"
-                ),
+                participant_name=str(active_sheet(character).get("name") or "玩家"),
             )
             self.repo.update_state(session, room, shared)
             self.repo.append_event(
@@ -2345,9 +2338,7 @@ class GameService:
                     target.id,
                     {
                         "text": reply,
-                        "author_name": str(
-                            target_character.get("name") or "AI 同伴"
-                        ),
+                        "author_name": str(target_character.get("name") or "AI 同伴"),
                         "ai": True,
                     },
                 )
@@ -2680,9 +2671,7 @@ class GameService:
                 self.repo.item_to_dict(item)
                 for item in items
                 if item.container != "public"
-                or public_item_visible(
-                    state, item.node_id, profile_id, item.clue_id
-                )
+                or public_item_visible(state, item.node_id, profile_id, item.clue_id)
             ]
 
     def items_payload(
@@ -3203,16 +3192,19 @@ class GameService:
                     turn_id=turn_id,
                 )
                 if not tool_result.get("ok"):
+                    # 工具失败是引擎内部问题，只写 DM/诊断，不向玩家弹报错；
+                    # 叙事继续按可用结果推进，必要时由重规划兜底。
                     self.repo.append_event(
                         session,
                         room,
                         "system.message",
-                        "system",
-                        "table",
+                        "dm",
+                        "dm",
                         "system",
                         None,
                         {
-                            "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}"
+                            "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}",
+                            "tool_error": True,
                         },
                     )
             for index, args in enumerate(deferred_resolves):
@@ -3245,13 +3237,14 @@ class GameService:
                         session,
                         room,
                         "system.message",
-                        "system",
-                        "table",
+                        "dm",
+                        "dm",
                         "system",
                         None,
                         {
                             "text": "工具 resolve_node 失败："
-                            f"{tool_result.get('error', '未知错误')}"
+                            f"{tool_result.get('error', '未知错误')}",
+                            "tool_error": True,
                         },
                     )
             rolled_back = False
@@ -3619,8 +3612,7 @@ class GameService:
                 "status": "node",
                 "label": (
                     f"场景推进 {beat_progress.get('beats_done')}/"
-                    f"{beat_progress.get('beats_required')}"
-                    + clue_suffix
+                    f"{beat_progress.get('beats_required')}" + clue_suffix
                 ),
             }
         if clues_gained:
@@ -4299,9 +4291,7 @@ class GameService:
         """在叙事前执行节点兜底，保证结局/推进能进入本轮叙事。"""
         with db_session() as session:
             room = self._require_room(session, session_id)
-            member = self._select_action_member(
-                session, room, profile_id, member_id
-            )
+            member = self._select_action_member(session, room, profile_id, member_id)
             room_character = self._member_character(session, room, member)
             check_state, _ = self._extract_check_state(tool_results)
             return self._auto_resolve_current_node(
@@ -4572,9 +4562,7 @@ class GameService:
                 scenes = dict(shared.get("scene_states") or {})
                 membership = dict(shared.get("scene_membership") or {})
                 scene = dict(scenes.get(join_scene_id) or scene)
-            participants = [
-                int(item) for item in (scene.get("participants") or [])
-            ]
+            participants = [int(item) for item in (scene.get("participants") or [])]
             if profile_id not in participants:
                 participants.append(profile_id)
             scene["participants"] = participants
@@ -4686,9 +4674,7 @@ class GameService:
             scene["participants"] = participants
             scene["turn_order"] = order
             if order:
-                scene["turn_index"] = int(scene.get("turn_index", 0) or 0) % len(
-                    order
-                )
+                scene["turn_index"] = int(scene.get("turn_index", 0) or 0) % len(order)
             scene_map = dict(scene.get("map") or {})
             scene_map["tokens"] = [
                 token
@@ -4794,9 +4780,7 @@ class GameService:
         state["turn_timeout_extended"] = False
         self.repo.update_state(session, room, state)
 
-    def _advance_scene_turn(
-        self, session: Session, room: Room, scene_id: str
-    ) -> None:
+    def _advance_scene_turn(self, session: Session, room: Room, scene_id: str) -> None:
         shared = dict(room.state_json or {})
         scenes = dict(shared.get("scene_states") or {})
         scene = dict(scenes.get(scene_id) or {})
@@ -4883,9 +4867,7 @@ class GameService:
             for npc in (room.run_sheet_json or {}).get("npcs") or []
             if isinstance(npc, dict) and npc.get("id")
         }
-        fired = {
-            str(item) for item in (state.get("npc_events_fired") or [])
-        }
+        fired = {str(item) for item in (state.get("npc_events_fired") or [])}
         changed = False
         result: list[dict[str, Any]] = []
         for event in events:
@@ -4952,8 +4934,7 @@ class GameService:
                         "name": grant.get("name"),
                         "description": grant.get("description"),
                         "uses": grant.get("uses", 1),
-                        "node_id": grant.get("node_id")
-                        or state.get("current_node_id"),
+                        "node_id": grant.get("node_id") or state.get("current_node_id"),
                         "clue_id": grant.get("clue_id"),
                         "source_type": "npc_event",
                         "source_id": event_id,
@@ -5047,9 +5028,7 @@ class GameService:
         }
         decay_text = str(policy.get("decay_text") or "")
         betrayal_policy = (
-            policy.get("betrayal")
-            if isinstance(policy.get("betrayal"), dict)
-            else {}
+            policy.get("betrayal") if isinstance(policy.get("betrayal"), dict) else {}
         )
         changed = False
         fired: list[dict[str, Any]] = []
@@ -5077,9 +5056,7 @@ class GameService:
             if after == current:
                 continue
             trust_map[npc_id] = after
-            state["npc_trust_seq"] = (
-                int(state.get("npc_trust_seq", 0) or 0) + 1
-            )
+            state["npc_trust_seq"] = int(state.get("npc_trust_seq", 0) or 0) + 1
             rev_map = dict(state.get("npc_trust_rev") or {})
             rev_map[npc_id] = int(state["npc_trust_seq"])
             state["npc_trust_rev"] = rev_map
@@ -5144,9 +5121,11 @@ class GameService:
                 behavior_flags |= behavior_flag_names(npc_id, behavior)
             state["flags"] = sorted(behavior_flags)
             if behavior_changed and behavior is not None:
-                behavior_text = str(behavior.get("text") or "").replace(
-                    "{npc}", npc_name
-                ).replace("{trust}", trust_label(after))
+                behavior_text = (
+                    str(behavior.get("text") or "")
+                    .replace("{npc}", npc_name)
+                    .replace("{trust}", trust_label(after))
+                )
                 self.repo.append_event(
                     session,
                     room,
@@ -5198,9 +5177,7 @@ class GameService:
         扣到 B 的 SAN。其他玩家的待触发项继续保留，等他们自己行动。
         """
         pending = [
-            item
-            for item in (state.get("hook_pending") or [])
-            if isinstance(item, dict)
+            item for item in (state.get("hook_pending") or []) if isinstance(item, dict)
         ]
         if not pending:
             return []
@@ -5208,8 +5185,7 @@ class GameService:
         world_clock = int(
             state.get("world_clock_min")
             if state.get("world_clock_min") is not None
-            else (room.state_json or {}).get("world_clock_min", 0)
-            or 0
+            else (room.state_json or {}).get("world_clock_min", 0) or 0
         )
         due: list[dict[str, Any]] = []
         keep: list[dict[str, Any]] = []
@@ -5255,9 +5231,7 @@ class GameService:
             scene_id=scene_id,
         )
         fired: list[dict[str, Any]] = []
-        fired_ids = {
-            str(item) for item in (state.get("hook_followups_fired") or [])
-        }
+        fired_ids = {str(item) for item in (state.get("hook_followups_fired") or [])}
         for item in due:
             event_id = str(item.get("event_id") or "")
             text = str(item.get("text") or "").replace(
@@ -5514,11 +5488,7 @@ class GameService:
                     "display_name": (
                         profile.display_name
                         if profile
-                        else (
-                            ai_name
-                            if member.is_ai
-                            else "玩家"
-                        )
+                        else (ai_name if member.is_ai else "玩家")
                     ),
                     "avatar_url": (
                         profile.avatar_url
@@ -5649,9 +5619,7 @@ def refresh_room_content_views() -> int:
             if not room.content_pack_id or not room.module_id:
                 continue
             try:
-                pack = loader.get(
-                    room.content_pack_id, room.content_pack_version
-                )
+                pack = loader.get(room.content_pack_id, room.content_pack_version)
                 module = pack.module(room.module_id)
             except Exception:
                 continue
@@ -5668,7 +5636,11 @@ def refresh_room_content_views() -> int:
                     npcs.append(npc)
                     continue
                 source = module_npcs.get(str(npc.get("id")))
-                if source and source.get("avatar") and npc.get("avatar") != source["avatar"]:
+                if (
+                    source
+                    and source.get("avatar")
+                    and npc.get("avatar") != source["avatar"]
+                ):
                     npc = {**npc, "avatar": source["avatar"]}
                     changed = True
                 npcs.append(npc)

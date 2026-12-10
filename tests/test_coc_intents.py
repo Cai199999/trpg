@@ -236,6 +236,49 @@ def test_engine_fills_skill_from_single_intent() -> None:
     assert result["result"]["skill"] == "climb"
 
 
+def test_engine_resolves_motive_reading_to_psychology() -> None:
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+
+    for tool in ("coc_check", "coc_hidden_check"):
+        result = _run_tool(
+            service,
+            room_id,
+            tool,
+            {
+                "kind": "skill",
+                "skill": "spot_hidden",
+                "intent": "观察她答话时是否在隐瞒",
+            },
+        )
+        assert result["ok"] is True, result
+        assert result["result"]["skill"] == "psychology"
+
+
+def test_check_can_target_another_party_character() -> None:
+    room_id, profile = _coc_room()
+    RoomService().add_ai_member(
+        room_id, profile["id"], character={"source": "pregen", "id": "doctor"}
+    )
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+
+    result = _run_tool(
+        service,
+        room_id,
+        "coc_check",
+        {
+            "kind": "skill",
+            "skill": "medicine",
+            "actor": "托马斯·格雷",
+            "intent": "检查伤口",
+        },
+    )
+    assert result["ok"] is True, result
+    assert result["result"]["actor"]["name"] == "托马斯·格雷"
+
+
 def test_engine_accepts_uppercase_characteristic() -> None:
     room_id, profile = _coc_room()
     service = GameService()
@@ -252,12 +295,13 @@ def test_engine_accepts_uppercase_characteristic() -> None:
     assert result["result"]["skill"] == "dex"
 
 
-def test_engine_rejects_strength_occult_check() -> None:
+def test_engine_resolves_strength_occult_to_best_attribute() -> None:
     room_id, profile = _coc_room()
     service = GameService()
     service.start(room_id, profile_id=profile["id"])
 
-    rejected = _run_tool(
+    # 不再把不合理组合直接判失败：引擎自动改选意图允许且数值最高的属性。
+    resolved = _run_tool(
         service,
         room_id,
         "coc_check",
@@ -267,8 +311,8 @@ def test_engine_rejects_strength_occult_check() -> None:
             "intent": "decipher_occult",
         },
     )
-    assert rejected["ok"] is False
-    assert "只能使用属性" in rejected["error"]
+    assert resolved["ok"] is True
+    assert resolved["result"]["skill"] in {"int", "edu"}
 
     accepted = _run_tool(
         service,

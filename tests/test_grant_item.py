@@ -102,7 +102,7 @@ def test_grant_public_key_item() -> None:
     assert item["container"] == "public"
     assert item["owner_profile_id"] is None
     assert item["uses_remaining"] is None
-    assert item["visibility"] == "public"
+    assert item["visibility"] == "table"
 
 
 def test_grant_key_item_requires_binding_and_no_effects() -> None:

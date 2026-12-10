@@ -406,14 +406,14 @@ class GameRepository:
                 # 公共道具也尊重 visibility：单独/分头场景道具只对参与者可见。
                 room = session.get(Room, room_id)
                 membership = dict(
-                    ((room.state_json or {}) if room else {}).get(
-                        "scene_membership"
-                    )
+                    ((room.state_json or {}) if room else {}).get("scene_membership")
                     or {}
                 )
                 scene_id = membership.get(str(profile_id))
                 item_vis = [
-                    ItemInstance.visibility.in_(("table", "public")),
+                    # personal 是旧版公共关键道具的错误落库值；
+                    # 公共容器本身没有个人归属，按全队可见兜底。
+                    ItemInstance.visibility.in_(("table", "public", "personal")),
                     ItemInstance.visibility == f"player:{profile_id}",
                 ]
                 if scene_id:
@@ -860,9 +860,7 @@ class GameRepository:
                 visible.append(Event.visibility == f"player:{profile_id}")
                 room = session.get(Room, room_id)
                 membership = dict(
-                    ((room.state_json or {}) if room else {}).get(
-                        "scene_membership"
-                    )
+                    ((room.state_json or {}) if room else {}).get("scene_membership")
                     or {}
                 )
                 scene_id = membership.get(str(profile_id))
@@ -1011,9 +1009,7 @@ class GameRepository:
                 visible.append(Event.visibility == f"player:{profile_id}")
                 room = session.get(Room, room_id)
                 membership = dict(
-                    ((room.state_json or {}) if room else {}).get(
-                        "scene_membership"
-                    )
+                    ((room.state_json or {}) if room else {}).get("scene_membership")
                     or {}
                 )
                 scene_id = membership.get(str(profile_id))
@@ -1285,13 +1281,14 @@ class GameRepository:
         scene_entity: dict[str, Any] = {}
         map_scene_name: str | None = None
         if viewer_scene_id:
-            scene_entity = (
-                (viewer_room_state.get("scene_states") or {}).get(viewer_scene_id)
-                or {}
-            )
+            scene_entity = (viewer_room_state.get("scene_states") or {}).get(
+                viewer_scene_id
+            ) or {}
             scene_visible_zones = {
                 str(item)
-                for item in ((scene_entity.get("state") or {}).get("visible_zones") or [])
+                for item in (
+                    (scene_entity.get("state") or {}).get("visible_zones") or []
+                )
             }
             if isinstance(scene_entity.get("map"), dict):
                 map_json = scene_entity["map"]
@@ -1307,9 +1304,7 @@ class GameRepository:
         viewer_state = dict(room.state_json or {})
         # 迷雾按玩家单独计算：公共 reveal + 该玩家自己走过的区域。
         player_visible_zones = set(
-            (viewer_state.get("player_visible_zones") or {}).get(
-                str(viewer_profile_id)
-            )
+            (viewer_state.get("player_visible_zones") or {}).get(str(viewer_profile_id))
             or []
         )
         shared_visible_zones = {
@@ -1324,9 +1319,9 @@ class GameRepository:
                 or zone["id"] in scene_visible_zones
                 or zone["id"] in shared_visible_zones
                 or zone["id"] in player_visible_zones,
-                space=dict(zone["space"])
-                if isinstance(zone.get("space"), dict)
-                else None,
+                space=(
+                    dict(zone["space"]) if isinstance(zone.get("space"), dict) else None
+                ),
             )
             for zone in map_json.get("zones", [])
         ]
@@ -1335,9 +1330,7 @@ class GameRepository:
         solo_positions = viewer_state.get("solo_positions") or {}
         membership = viewer_state.get("scene_membership") or {}
         raw_tokens = [
-            token
-            for token in map_json.get("tokens", [])
-            if token.get("visible", True)
+            token for token in map_json.get("tokens", []) if token.get("visible", True)
         ]
         aggregate_token = next(
             (
@@ -1348,23 +1341,16 @@ class GameRepository:
             None,
         )
         main_position = str(
-            (
-                aggregate_token
-                or (raw_tokens[0] if raw_tokens else {})
-            ).get("position")
+            (aggregate_token or (raw_tokens[0] if raw_tokens else {})).get("position")
             or ""
         )
-        member_list = [
-            item for item in (members or []) if not item.get("is_gm")
-        ]
+        member_list = [item for item in (members or []) if not item.get("is_gm")]
         if viewer_scene_id:
             participants = {
                 int(item) for item in (scene_entity.get("participants") or [])
             }
             member_list = [
-                item
-                for item in member_list
-                if item.get("profile_id") in participants
+                item for item in member_list if item.get("profile_id") in participants
             ]
         else:
             member_list = [
@@ -1383,9 +1369,9 @@ class GameRepository:
                     x=token.get("x"),
                     y=token.get("y"),
                     kind=str(token.get("kind") or "player"),
-                    avatar_url=str(sheet.get("avatar") or "") or None
-                    if index == 0
-                    else None,
+                    avatar_url=(
+                        str(sheet.get("avatar") or "") or None if index == 0 else None
+                    ),
                 )
                 for index, token in enumerate(raw_tokens)
             ]
@@ -1393,9 +1379,7 @@ class GameRepository:
             player_tokens = []
             for item in member_list:
                 profile_id = item.get("profile_id")
-                position = str(
-                    solo_positions.get(str(profile_id)) or main_position
-                )
+                position = str(solo_positions.get(str(profile_id)) or main_position)
                 player_tokens.append(
                     MapTokenView(
                         id=f"player_{profile_id or item.get('member_id')}",
@@ -1408,13 +1392,14 @@ class GameRepository:
                         visible=True,
                         kind="player",
                         avatar_url=str(
-                            item.get("character_avatar")
-                            or item.get("avatar_url")
-                            or ""
+                            item.get("character_avatar") or item.get("avatar_url") or ""
                         )
                         or None,
                     )
                 )
+            # 玩家 token 统一由房间成员生成：场景里历史遗留的
+            # player_<member_id> / profile_<profile_id> token 容易停在旧位置，
+            # 若继续返回会出现同名 token 同时出现在新旧区域的双份地图。
             tokens = player_tokens + [
                 MapTokenView(
                     id=token["id"],
@@ -1427,6 +1412,7 @@ class GameRepository:
                 )
                 for token in raw_tokens
                 if token is not aggregate_token
+                and not str(token.get("id") or "").startswith(("player_", "profile_"))
             ]
         # NPC 位置是共享世界状态：只渲染在已可见区域，避免泄露未探索地点。
         visible_zone_ids = {zone.id for zone in zones if zone.visible}
@@ -1455,11 +1441,7 @@ class GameRepository:
                     existing.avatar_url = avatar
                 continue
             token_id = f"npc_{npc_id}"
-            if (
-                not zone_id
-                or token_id in existing_token_ids
-                or not zone_visible
-            ):
+            if not zone_id or token_id in existing_token_ids or not zone_visible:
                 continue
             tokens.append(
                 MapTokenView(
@@ -1553,9 +1535,11 @@ class GameRepository:
                 grid=map_json.get("grid"),
                 scene_id=viewer_scene_id,
                 scene_name=map_scene_name,
-                space=dict(map_json["space"])
-                if isinstance(map_json.get("space"), dict)
-                else None,
+                space=(
+                    dict(map_json["space"])
+                    if isinstance(map_json.get("space"), dict)
+                    else None
+                ),
             ),
             messages=self.list_messages(session, room.id, profile_id=viewer_profile_id),
             ended=room.status == "ended",

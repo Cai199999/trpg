@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     ai_autoplay_enabled: bool = False
     ai_autoplay_interval_seconds: float = 12.0
     ai_autoplay_tick_seconds: float = 2.0
+    # 每次故事输出后最多由一名“与当前场景相关”的 AI 发言；
+    # 不再让所有 AI 轮流说一遍。
+    ai_autoplay_max_speakers: int = 1
+    ai_speaker_relevance_enabled: bool = True
     # 多个 AI 时，每个 AI 独立发言/投票；投票人数封顶，成本不随 AI 数量线性增长。
     ai_negotiation_enabled: bool = True
     ai_negotiation_max_voters: int = 2

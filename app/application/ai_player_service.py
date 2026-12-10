@@ -28,6 +28,13 @@ _FALLBACK_ACTIONS = (
 )
 
 
+def _text_bigrams(text: str) -> set[str]:
+    chars = [char for char in str(text or "").lower() if char.isalnum()]
+    if len(chars) < 2:
+        return {str(text or "")} if text else set()
+    return {"".join(chars[index : index + 2]) for index in range(len(chars) - 1)}
+
+
 class AIPlayerService:
     def choose_action(
         self,
@@ -75,9 +82,7 @@ class AIPlayerService:
             except Exception:
                 data = {}
             action = " ".join(str(data.get("action") or "").split()).strip()
-            discussion = " ".join(
-                str(data.get("discussion") or "").split()
-            ).strip()
+            discussion = " ".join(str(data.get("discussion") or "").split()).strip()
             for item in data.get("messages") or []:
                 if not isinstance(item, dict):
                     continue
@@ -120,6 +125,171 @@ class AIPlayerService:
             "vote": None,
             "action": self._fallback(node),
         }
+
+    def choose_table_speaker(
+        self,
+        *,
+        room_title: str,
+        node: dict[str, Any] | None,
+        narrative: str,
+        party: list[dict[str, Any]],
+        recent_chat: list[str] | None = None,
+        player_action: str = "",
+        exclude_member_ids: set[int] | None = None,
+    ) -> int | None:
+        """只选一名与当前叙事最有具体关系的 AI 同伴发言。
+
+        返回 member_id；没有相关角色时返回 None。真实模型失败时用
+        角色公开钩子与叙事的词面重合做保守兜底，仍然最多选一人。
+        """
+        excluded = {int(item) for item in (exclude_member_ids or set())}
+        candidates = [
+            item for item in party if int(item.get("member_id") or 0) not in excluded
+        ]
+        if not candidates:
+            return None
+        if (
+            settings.ai_speaker_relevance_enabled
+            and settings.llm_provider != "mock"
+            and settings.deepseek_api_key
+        ):
+            try:
+                member_id = self._generate_speaker(
+                    room_title=room_title,
+                    node=node,
+                    narrative=narrative,
+                    party=candidates,
+                    recent_chat=recent_chat or [],
+                    player_action=player_action,
+                )
+                ids = {int(item["member_id"]) for item in candidates}
+                if member_id in ids:
+                    return member_id
+                if member_id is None:
+                    return None
+            except Exception:
+                pass
+        return self._fallback_speaker(
+            narrative=narrative,
+            party=candidates,
+            recent_chat=recent_chat or [],
+            player_action=player_action,
+        )
+
+    def _generate_speaker(
+        self,
+        *,
+        room_title: str,
+        node: dict[str, Any] | None,
+        narrative: str,
+        party: list[dict[str, Any]],
+        recent_chat: list[str],
+        player_action: str,
+    ) -> int | None:
+        system = (
+            "你是桌游桌上的发言调度，只判断谁最有具体理由说一句话。"
+            "根据当前公开叙事、玩家行动和同伴的公开背景，选择一名角色；"
+            "不要因为轮值、公平或每个人都该发言而选择。"
+            "如果没有角色与当前场景、线索、NPC 或玩家行动有明确关系，输出 null。"
+            '只输出 JSON：{"member_id": 数字或null, "reason": "一句话"}。'
+        )
+        user = {
+            "room": room_title,
+            "current_node": {
+                "title": str((node or {}).get("title") or ""),
+                "objective": str(
+                    ((node or {}).get("guidance") or {}).get("story") or ""
+                ),
+            },
+            "narrative": str(narrative or "")[:800],
+            "player_action": str(player_action or "")[:300],
+            "recent_chat": [str(item)[:160] for item in recent_chat[-6:]],
+            "party": [
+                {
+                    "member_id": item.get("member_id"),
+                    "name": item.get("name", ""),
+                    "occupation": item.get("occupation", ""),
+                    "background": str(item.get("background") or "")[:300],
+                    "important_person": item.get("important_person", ""),
+                    "precious_item": item.get("precious_item", ""),
+                    "meaningful_place": item.get("meaningful_place", ""),
+                }
+                for item in party
+            ],
+        }
+        payload = {
+            "model": settings.ai_player_model or settings.deepseek_model,
+            "temperature": 0,
+            "max_tokens": 200,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
+            ],
+            **reasoning_effort_param(),
+        }
+        headers = {
+            "Authorization": f"Bearer {settings.deepseek_api_key}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=20) as client:
+            response = client.post(
+                f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+                json=payload,
+                headers=headers,
+            )
+            response.raise_for_status()
+            content = str(response.json()["choices"][0]["message"]["content"])
+        start = content.find("{")
+        end = content.rfind("}")
+        if start < 0 or end <= start:
+            return None
+        data = json.loads(content[start : end + 1])
+        raw = data.get("member_id")
+        if raw is None:
+            return None
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _fallback_speaker(
+        *,
+        narrative: str,
+        party: list[dict[str, Any]],
+        recent_chat: list[str],
+        player_action: str,
+    ) -> int | None:
+        text = " ".join(
+            [
+                str(narrative or ""),
+                *[str(item or "") for item in recent_chat[-6:]],
+                str(player_action or ""),
+            ]
+        )
+        text_grams = _text_bigrams(text)
+        best_id: int | None = None
+        best_score = 0
+        for item in party:
+            score = 0
+            for key in (
+                "name",
+                "occupation",
+                "important_person",
+                "precious_item",
+                "meaningful_place",
+            ):
+                value = str(item.get(key) or "").strip()
+                if value and value in text:
+                    score += 3
+            background = str(item.get("background") or "")
+            if background:
+                overlap = len(_text_bigrams(background) & text_grams)
+                score += min(5, overlap)
+            if score > best_score:
+                best_score = score
+                best_id = int(item.get("member_id") or 0)
+        return best_id if best_score > 0 else None
 
     def vote_on_proposal(
         self,
@@ -499,12 +669,8 @@ class TurnTimeoutWorker:
         timeout: float | None = None,
         tick: float | None = None,
     ) -> None:
-        self.timeout = (
-            settings.turn_timeout_seconds if timeout is None else timeout
-        )
-        self.tick = (
-            settings.turn_timeout_tick_seconds if tick is None else tick
-        )
+        self.timeout = settings.turn_timeout_seconds if timeout is None else timeout
+        self.tick = settings.turn_timeout_tick_seconds if tick is None else tick
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -579,7 +745,8 @@ class TurnTimeoutWorker:
                                 if (
                                     isinstance(proposal, dict)
                                     and proposal.get("status") == "pending"
-                                    and int(proposal.get("member_id") or 0) == old_member
+                                    and int(proposal.get("member_id") or 0)
+                                    == old_member
                                 ):
                                     proposal["status"] = "expired"
                                     proposals[pid] = proposal
@@ -604,9 +771,7 @@ class TurnTimeoutWorker:
                     ]
                     if not scene_order:
                         continue
-                    s_index = int(scene.get("turn_index", 0) or 0) % len(
-                        scene_order
-                    )
+                    s_index = int(scene.get("turn_index", 0) or 0) % len(scene_order)
                     s_started = float(scene.get("turn_started_at", 0) or 0)
                     s_extended = bool(scene.get("turn_timeout_extended"))
                     s_threshold = (
@@ -775,8 +940,7 @@ class AIPlayerWorker:
                     select(Room).where(Room.status == "playing").order_by(Room.id)
                 ).all()
             )
-            target: int | None = None
-            target_member: int | None = None
+            candidate: dict[str, Any] | None = None
             for room in rooms:
                 state = dict(room.state_json or {})
                 if state.get("ai_autoplay") is not True:
@@ -832,31 +996,134 @@ class AIPlayerWorker:
                     for event in recent_chats
                     if (event.payload_json or {}).get("proposal_id")
                 }
-                candidates = [
-                    item for item in members if item.id not in proposed_ids
-                ]
-                if not candidates:
-                    # 本轮故事输出后所有 AI 都已提议；等新的 GM 叙事。
+                max_speakers = max(1, int(settings.ai_autoplay_max_speakers))
+                spoken = dict(state.get("ai_autoplay_spoken") or {})
+                if int(spoken.get("seq") or -1) != narrative_seq:
+                    spoken = {"seq": narrative_seq, "members": [], "closed": False}
+                spoken_members = {int(item) for item in (spoken.get("members") or [])}
+                spoken_members |= proposed_ids
+                if spoken.get("closed") or len(spoken_members) >= max_speakers:
+                    state["ai_autoplay_last_at"] = now
+                    state["ai_autoplay_spoken"] = {
+                        **spoken,
+                        "members": sorted(spoken_members),
+                        "closed": True,
+                    }
+                    room.state_json = state
                     continue
-                cursor = int(state.get("ai_proposal_cursor", 0) or 0)
-                member = candidates[cursor % len(candidates)]
-                state["ai_proposal_cursor"] = cursor + 1
+                party = self._speaker_party(session, room.id, members)
+                node = self._current_node(room, state)
+                action_payload = (
+                    last_action.payload_json if last_action is not None else {}
+                )
+                candidate = {
+                    "room_id": room.id,
+                    "title": room.title,
+                    "node": node,
+                    "narrative": str(
+                        (last_narrative.payload_json or {}).get("text") or ""
+                    ),
+                    "party": party,
+                    "player_action": str((action_payload or {}).get("text") or ""),
+                    "narrative_seq": narrative_seq,
+                    "spoken": spoken,
+                    "spoken_members": sorted(spoken_members),
+                    "max_speakers": max_speakers,
+                }
                 state["ai_autoplay_last_at"] = now
                 room.state_json = state
-                target = room.id
-                target_member = member.id
                 break
-        if target is None or target_member is None:
+        if candidate is None:
+            return None
+        # 发言调度可能需要一次模型调用；必须在数据库事务外执行，
+        # 避免 SQLite 读锁/MySQL 长事务拖住其他写请求。
+        speaker_id = AIPlayerService().choose_table_speaker(
+            room_title=candidate["title"],
+            node=candidate["node"],
+            narrative=candidate["narrative"],
+            party=candidate["party"],
+            player_action=candidate["player_action"],
+            exclude_member_ids=set(candidate["spoken_members"]),
+        )
+        spoken = dict(candidate["spoken"])
+        spoken_members = set(candidate["spoken_members"])
+        if speaker_id is not None:
+            spoken_members.add(int(speaker_id))
+        spoken["seq"] = int(candidate["narrative_seq"])
+        spoken["members"] = sorted(spoken_members)
+        spoken["closed"] = speaker_id is None or len(spoken_members) >= int(
+            candidate["max_speakers"]
+        )
+        with db_session() as session:
+            room = session.get(Room, candidate["room_id"])
+            if room is None:
+                return None
+            state = dict(room.state_json or {})
+            state["ai_autoplay_spoken"] = spoken
+            state["ai_autoplay_last_at"] = now
+            room.state_json = state
+        if speaker_id is None:
             return None
         from app.application.game_service import GameService
 
         try:
             GameService().ai_player_action(
-                target, host_profile_id=None, member_id=target_member
+                candidate["room_id"],
+                host_profile_id=None,
+                member_id=int(speaker_id),
             )
         except Exception:
             pass
-        return target
+        return int(candidate["room_id"])
+
+    @staticmethod
+    def _current_node(room: Room, state: dict[str, Any]) -> dict[str, Any] | None:
+        node_id = str(state.get("current_node_id") or "")
+        if not node_id:
+            return None
+        for node in (room.run_sheet_json or {}).get("key_nodes") or []:
+            if isinstance(node, dict) and node.get("id") == node_id:
+                return node
+        return None
+
+    @staticmethod
+    def _speaker_party(session, room_id: int, members) -> list[dict[str, Any]]:
+        """AI 同伴的公开资料；不把暗线原文交给发言调度。"""
+        from app.infrastructure.db.models import RoomCharacter
+        from app.rulesets.custom_d100.common import active_sheet
+
+        party: list[dict[str, Any]] = []
+        for member in members:
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room_id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if room_character is None:
+                continue
+            sheet = active_sheet(room_character)
+            background = sheet.get("background")
+            if isinstance(background, dict):
+                background_text = str(
+                    background.get("personal_description")
+                    or background.get("ideology")
+                    or ""
+                )
+            else:
+                background_text = str(background or "")
+            party.append(
+                {
+                    "member_id": member.id,
+                    "name": str(sheet.get("name") or "同伴"),
+                    "occupation": str(sheet.get("occupation") or ""),
+                    "background": background_text,
+                    "important_person": str(sheet.get("important_person") or ""),
+                    "precious_item": str(sheet.get("precious_item") or ""),
+                    "meaningful_place": str(sheet.get("meaningful_place") or ""),
+                }
+            )
+        return party
 
     @staticmethod
     def _ai_members(session, room_id: int):

@@ -62,6 +62,7 @@ const state = {
   sceneTokenPositions: {},
   // 地图视图：2D 区域地图或 3D 场景切片。
   mapView: "2d",
+  mapViewTouched: false,
   latestMap: null,
   scene3d: { rot: -18, tilt: 58, zoom: 1, pointer: null, dragEndAt: 0 },
   scene3dTokenZones: {},
@@ -91,6 +92,8 @@ const state = {
   warehouseHistory: [],
   pendingTransfer: null,
   toastTimer: null,
+  // 结局弹窗每局只主动弹一次，关闭后不因轮询反复出现。
+  endingShownKey: "",
 };
 
 // 没有头像时的占位图：加号，避免误用某个默认角色头像。
@@ -379,6 +382,11 @@ const el = {
   zoneDetailModal: document.getElementById("zone-detail-modal"),
   zoneDetailTitle: document.getElementById("zone-detail-title"),
   zoneDetailBody: document.getElementById("zone-detail-body"),
+  endingModal: document.getElementById("ending-modal"),
+  endingTitle: document.getElementById("ending-title"),
+  endingSummary: document.getElementById("ending-summary"),
+  endingEpilogue: document.getElementById("ending-epilogue"),
+  endingClose: document.getElementById("ending-close"),
   charactersList: document.getElementById("characters-list"),
   characterDetailDrawer: document.getElementById("character-detail-drawer"),
   characterDetailName: document.getElementById("character-detail-name"),
@@ -1855,6 +1863,22 @@ function playClockLabel() {
   return `${clock.ended ? "本局" : "已玩"} ${duration}${target}`;
 }
 
+function maybeShowEnding(session, status) {
+  if (status !== "ended" || !el.endingModal) return;
+  const summary = session.ending || session.state?.ending || "";
+  const epilogue = session.state?.ending_epilogue || "";
+  if (!summary && !epilogue) return;
+  const endingId = session.state?.ending_id || summary;
+  const key = `${session.sessionId}:${endingId}`;
+  if (state.endingShownKey === key) return;
+  state.endingShownKey = key;
+  el.endingTitle.textContent = "故事落幕";
+  el.endingSummary.textContent = summary || "本局故事已经结束。";
+  el.endingEpilogue.textContent = epilogue;
+  el.endingEpilogue.hidden = !epilogue;
+  openDrawer(el.endingModal);
+}
+
 function applyComposerNote(session, status, canAct, isGm, isLobby) {
   if (!el.composerNote) return;
   let note = "";
@@ -2111,6 +2135,7 @@ function render() {
     }
   }
   applyComposerNote(session, status, canAct, isGm, isLobby);
+  maybeShowEnding(session, status);
   if (!isMyTurn && status === "playing") {
     const name = session.state?.turn_member_name || "同伴";
     el.composerNote.hidden = false;
@@ -3305,6 +3330,7 @@ function resetRoomUi(loadNotes = true) {
   state.soloAction = false;
   state.splitScenes = [];
   state.sceneTokenPositions = {};
+  state.mapViewTouched = false;
   state.roomMode = "action";
   resetDiceTracker();
   state.lastMessageId = 0;
@@ -4124,12 +4150,18 @@ function renderScene3D(map) {
   viewport.appendChild(rain);
   if (el.scene3dTitle) {
     const title = state.session?.title || "当前场景";
-    el.scene3dTitle.textContent = `${title} · 3D`;
+    const activeNames = layout
+      .filter((item) => playerZones.has(item.zone.id) && item.zone.visible)
+      .map((item) => item.zone.name);
+    el.scene3dTitle.textContent = activeNames.length
+      ? `${title} · 当前：${activeNames.join("、")}`
+      : `${title} · 3D`;
   }
 }
 
 function setMapView(mode) {
   state.mapView = mode === "3d" ? "3d" : "2d";
+  state.mapViewTouched = true;
   if (el.map3dToggle) {
     const active = state.mapView === "3d";
     el.map3dToggle.textContent = active ? "2D 地图" : "3D 场景";
@@ -4145,6 +4177,16 @@ function renderMap(map) {
   el.map.style.gridTemplateColumns = "";
   el.map.title = "";
   const support3d = canRenderScene3D(map);
+  // 带作者摆位的模组默认直接展示 3D 场景，玩家第一次进房就能看到；
+  // 手动切换一次后尊重玩家选择，不再自动切回。
+  if (
+    support3d &&
+    map.space &&
+    !state.mapViewTouched &&
+    !["ended", "cancelled"].includes(state.session?.status)
+  ) {
+    state.mapView = "3d";
+  }
   if (el.map3dToggle) {
     el.map3dToggle.hidden = !support3d;
     if (!support3d) state.mapView = "2d";
@@ -6375,6 +6417,7 @@ el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendAction(el.input.value);
 });
+el.endingClose?.addEventListener("click", () => closeDrawer(el.endingModal));
 el.map3dToggle?.addEventListener("click", () => {
   setMapView(state.mapView === "3d" ? "2d" : "3d");
 });

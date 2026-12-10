@@ -25,9 +25,7 @@ def _create_room(
 
 
 def test_castle_scene_exposes_authored_3d_space(client: TestClient) -> None:
-    room, profile_id = _create_room(
-        client, "the_sleepless_castle", "william_harper"
-    )
+    room, profile_id = _create_room(client, "the_sleepless_castle", "william_harper")
     view = client.get(
         f"/api/v1/rooms/{room['session_id']}",
         params={"profile_id": profile_id},

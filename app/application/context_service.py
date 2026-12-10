@@ -401,6 +401,11 @@ class ContextService:
             "state": state,
             "secret": secret_context,
             "character": character_context,
+            # 规划阶段给故事 Agent 全队角色卡，允许它让任意真人/AI 角色
+            # 承担检定；叙事阶段不需要这份完整数值，避免 token 膨胀。
+            "party": (
+                self._party_for_context(session, room) if phase == "plan" else []
+            ),
             "scene": scene_json,
             "scene_pressure": scene_pressure,
             "messages": messages,
@@ -477,6 +482,38 @@ class ContextService:
         limit = max(1, int(settings.inventory_context_limit))
         return visible[-limit:]
 
+    def _party_for_context(self, session: Session, room: Room) -> list[dict[str, Any]]:
+        """全队角色卡摘要：让故事 Agent 知道每个真人/AI 角色的数值。
+
+        完整技能表只进入规划阶段；工具执行时仍从数据库实时读取角色卡，
+        因此这里列出的值只用于选择行动者与技能，不参与结算。
+        """
+        party: list[dict[str, Any]] = []
+        for member in self.repo.list_members(session, room.id):
+            if member.role == "gm":
+                continue
+            room_character = self.repo.get_room_character_for_member(
+                session, room.id, member.id
+            )
+            if room_character is None:
+                continue
+            sheet = active_sheet(room_character)
+            party.append(
+                {
+                    "member_id": member.id,
+                    "profile_id": member.profile_id,
+                    "is_ai": bool(member.is_ai),
+                    "name": str(sheet.get("name") or "角色"),
+                    "occupation": str(sheet.get("occupation") or ""),
+                    "attributes": dict(
+                        sheet.get("characteristics") or sheet.get("attributes") or {}
+                    ),
+                    "skills": dict(sheet.get("skills") or {}),
+                    "conditions": list(sheet.get("conditions") or []),
+                }
+            )
+        return party
+
     @staticmethod
     def _triggered_hooks_for_context(
         run_sheet: dict,
@@ -502,9 +539,7 @@ class ContextService:
                     "value": value,
                     "text": str(event.get("text") or "").replace("{value}", value),
                     "status": status.get(event_id) or "active",
-                    "resolved": (
-                        (resolutions.get(event_id) or {}).get("status") or ""
-                    ),
+                    "resolved": ((resolutions.get(event_id) or {}).get("status") or ""),
                 }
             )
         return result

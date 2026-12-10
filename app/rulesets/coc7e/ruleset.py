@@ -193,7 +193,12 @@ def normalize_character(sheet: dict[str, Any]) -> dict[str, Any]:
     character.setdefault("combat", {"weapons": [], "armor": 0, "conditions": []})
     character.setdefault("inventory", [])
     character.setdefault("background", {})
-    for key in ("key_connections", "important_person", "meaningful_place", "precious_item"):
+    for key in (
+        "key_connections",
+        "important_person",
+        "meaningful_place",
+        "precious_item",
+    ):
         character.setdefault(key, "")
     character.setdefault("mythos", {"cthulhu_mythos": mythos})
     # conditions 归一到顶层；旧数据可能只写在 combat.conditions。
@@ -841,6 +846,13 @@ class CoC7eRuleSet:
                     "properties": {
                         "kind": {"enum": ["skill", "characteristic"]},
                         "skill": {"type": "string"},
+                        "actor": {
+                            "type": "string",
+                            "description": (
+                                "可选：执行检定的角色名或 member_id；"
+                                "缺省为当前行动者。队伍里任何真人/AI 角色都可以。"
+                            ),
+                        },
                         "intent": {
                             "type": "string",
                             "description": (
@@ -870,6 +882,13 @@ class CoC7eRuleSet:
                     "properties": {
                         "kind": {"enum": ["skill", "characteristic"]},
                         "skill": {"type": "string"},
+                        "actor": {
+                            "type": "string",
+                            "description": (
+                                "可选：执行检定的角色名或 member_id；"
+                                "缺省为当前行动者。队伍里任何真人/AI 角色都可以。"
+                            ),
+                        },
                         "intent": {
                             "type": "string",
                             "description": (
@@ -1045,9 +1064,7 @@ class CoC7eRuleSet:
                     "type": "object",
                     "properties": {
                         "npc_id": {"type": "string"},
-                        "approach": {
-                            "enum": ["apologize", "compensate", "favor"]
-                        },
+                        "approach": {"enum": ["apologize", "compensate", "favor"]},
                         "item_id": {"type": "integer"},
                         "note": {"type": "string"},
                     },
@@ -1128,7 +1145,9 @@ class CoC7eRuleSet:
             ToolSpec(
                 name="item_agent_create",
                 description=(
-                    "调用道具 Agent 创建道具并写入背包。session_item 进个人背包，"
+                    "调用道具 Agent 创建道具并写入背包。玩家发现/获得可携带物件、"
+                    "关键线索物、或场景中明确出现的道具时，应主动调用本工具，"
+                    "而不是只在叙事里描述。session_item 进个人背包；"
                     "key_item 必须绑定节点/线索并进公共背包。"
                 ),
                 parameters={

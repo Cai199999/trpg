@@ -31,9 +31,7 @@ def test_ai_player_takes_an_action_without_a_profile() -> None:
 
     with db_session() as session:
         member = next(
-            item
-            for item in service.repo.list_members(session, room_id)
-            if item.is_ai
+            item for item in service.repo.list_members(session, room_id) if item.is_ai
         )
         member_id = member.id
 
@@ -47,8 +45,7 @@ def test_ai_player_takes_an_action_without_a_profile() -> None:
     # 铁律：AI 只能提议，不能直接执行。
     events = service.get_events(room_id)
     assert not any(
-        event["type"] == "action.declared"
-        and event["payload"].get("ai") is True
+        event["type"] == "action.declared" and event["payload"].get("ai") is True
         for event in events
     )
     assert any(
@@ -118,18 +115,17 @@ def test_ai_worker_autoplays_one_turn_when_cooldown_elapsed() -> None:
     worker = AIPlayerWorker(interval=0.001, tick=0.1)
     assert worker.run_once() == room_id
     time.sleep(0.01)
-    # 同一故事输出后，第二个 AI 也应该轮到一次提议。
-    assert worker.run_once() == room_id
+    # 同一故事输出后最多只允许一名相关 AI 发言；第二次 tick 不再产生提议。
+    assert worker.run_once() is None
     events = service.get_events(room_id)
     proposals = [
         event
         for event in events
         if event["type"] == "room.chat" and event["payload"].get("proposal_id")
     ]
-    assert len(proposals) == 2
+    assert len(proposals) == 1
     assert not any(
-        event["type"] == "action.declared"
-        and event["payload"].get("ai") is True
+        event["type"] == "action.declared" and event["payload"].get("ai") is True
         for event in events
     )
 
@@ -176,9 +172,7 @@ def test_human_can_talk_to_ai_in_discussion() -> None:
     service.start(room_id, profile_id=profile["id"])
     with db_session() as session:
         ai_member = next(
-            item
-            for item in service.repo.list_members(session, room_id)
-            if item.is_ai
+            item for item in service.repo.list_members(session, room_id) if item.is_ai
         )
         ai_member_id = ai_member.id
     service.ai_chat(room_id, profile["id"], ai_member_id, "你怎么看这些脚印？")

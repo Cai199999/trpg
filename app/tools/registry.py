@@ -24,11 +24,10 @@ from app.application.item_settlement_service import ItemSettlementService
 from app.application.secret_thread_service import SecretThreadService
 from app.application.trait_service import TraitRejected, TraitService
 from app.config import settings
-from app.domain.coc_intents import prepare_check_args, validate_coc_check
+from app.domain.coc_intents import prepare_check_args, resolve_coc_check
 from app.domain.coc_skills import (
     SOCIAL_APPROACH_SKILLS,
     best_social_approach,
-    is_skill_removed,
 )
 from app.domain.content import ContentPack
 from app.domain.effects import EffectChange, EffectProposal, proposal_from_payload
@@ -114,9 +113,7 @@ class ToolRegistry:
 
     @staticmethod
     def _scene_state(ctx: GameContext) -> dict[str, Any]:
-        return dict(
-            ctx.state if ctx.state is not None else (ctx.room.state_json or {})
-        )
+        return dict(ctx.state if ctx.state is not None else (ctx.room.state_json or {}))
 
     def _sync_scene_position(self, ctx: GameContext, state: dict[str, Any]) -> None:
         """节点推进后同步玩家位置；地图迷雾按玩家单独记录。"""
@@ -151,9 +148,9 @@ class ToolRegistry:
         state["visible_zones"] = zones
         positions = dict(shared.get("solo_positions") or {})
         scenes = dict(shared.get("scene_states") or {})
-        participants = [
-            int(item) for item in (scene.get("participants") or [])
-        ] or [ctx.member.profile_id]
+        participants = [int(item) for item in (scene.get("participants") or [])] or [
+            ctx.member.profile_id
+        ]
         for participant in participants:
             positions[str(participant)] = position
         shared["solo_positions"] = positions
@@ -240,36 +237,62 @@ class ToolRegistry:
         """暗骰：结果只写 DM 频道，不进入玩家消息与骰子动画。"""
         return self._run_check(ctx, args, hidden=True)
 
+    def _resolve_check_actor(
+        self, ctx: GameContext, actor: Any
+    ) -> tuple[Any, dict[str, Any], str]:
+        """按角色名 / member_id / profile_id 选择检定角色。
+
+        找不到时回退当前行动者，不把“模型猜错角色”升级成失败。
+        """
+        key = str(actor or "").strip()
+        if not key:
+            sheet = active_sheet(ctx.room_character)
+            return ctx.room_character, sheet, str(sheet.get("name") or "")
+        for member in self.repo.list_members(ctx.session, ctx.room.id):
+            room_character = self.repo.get_room_character_for_member(
+                ctx.session, ctx.room.id, member.id
+            )
+            if room_character is None:
+                continue
+            sheet = active_sheet(room_character)
+            name = str(sheet.get("name") or "")
+            aliases = {
+                str(member.id),
+                str(member.profile_id or ""),
+                name.lower(),
+            }
+            if key in aliases or key.lower() == name.lower():
+                return room_character, sheet, name
+        sheet = active_sheet(ctx.room_character)
+        return ctx.room_character, sheet, str(sheet.get("name") or "")
+
     def _run_check(self, ctx: GameContext, args: dict, *, hidden: bool) -> dict:
         # 属性大小写等模型写法先归一；唯一意图可补齐缺失技能。
         args = prepare_check_args(args)
-        sheet = active_sheet(ctx.room_character)
-        skill_id = str(
-            args.get("skill")
-            or args.get("target_key")
-            or args.get("attack")
-            or args.get("spell")
-            or args.get("ability")
-            or ""
+        room_character, sheet, actor_name = self._resolve_check_actor(
+            ctx, args.get("actor")
         )
-        if str(args.get("kind") or "skill") != "characteristic" and skill_id:
-            if is_skill_removed(sheet, skill_id):
-                raise ValueError(f"技能已删除：{skill_id}")
+        resolution: dict[str, Any] = {}
         if ctx.ruleset.descriptor.id == "coc7e":
-            rejection = validate_coc_check(sheet, args, ctx.action)
-            if rejection:
-                raise ValueError(rejection)
+            # 不再把“技能/属性语义不匹配”直接判失败：在角色卡里召回
+            # 语义相关技能，选目标值最高的可执行项；没有技能则退到属性。
+            args, resolution = resolve_coc_check(sheet, args, ctx.action)
         san_before = int(
-            (active_sheet(ctx.room_character).get("derived") or {}).get(
-                "san", active_sheet(ctx.room_character).get("sanity", 0)
-            )
-            or 0
+            (sheet.get("derived") or {}).get("san", sheet.get("sanity", 0)) or 0
         )
         outcome = CheckService(ctx.ruleset, ctx.pack, settings.dice_seed).resolve(
             sheet, args
         )
         payload = outcome.to_payload()
-        intent_id = str(args.get("intent") or "").strip()
+        if resolution:
+            # 只在诊断/快照里说明引擎做了语义归一；不改变公开叙事。
+            payload["resolution"] = {
+                "skill": resolution.get("skill"),
+                "attribute": resolution.get("attribute"),
+                "requested": resolution.get("requested"),
+                "intent": resolution.get("intent"),
+            }
+        intent_id = str(resolution.get("intent") or args.get("intent") or "").strip()
         if intent_id:
             # 供节点相关性判断使用：属性检定也能通过 intent 对应到技能族。
             payload["intent"] = intent_id
@@ -279,9 +302,11 @@ class ToolRegistry:
             ctx.check_states.append(str(state_value))
 
         # 检定自带的效果（如理智损失）在这里落地，并统一写 effect.applied + state.changed。
+        if actor_name:
+            payload["actor"] = {"name": actor_name}
         if outcome.effect_result and outcome.effect_result.applied:
             self.repo.update_character(
-                ctx.session, ctx.room_character, outcome.effect_result.actor
+                ctx.session, room_character, outcome.effect_result.actor
             )
             self.effects.record_applied(
                 ctx.session,
@@ -294,7 +319,11 @@ class ToolRegistry:
 
         # 暗骰只写 DM 频道：玩家消息流、骰子动画与公开事件都看不到。
         payload = self._apply_sanity_consequences(
-            ctx, payload, san_before=san_before
+            ctx,
+            payload,
+            san_before=san_before,
+            room_character=room_character,
+            sheet=sheet,
         )
         self.repo.append_event(
             ctx.session,
@@ -315,6 +344,8 @@ class ToolRegistry:
         *,
         san_before: int,
         state: dict | None = None,
+        room_character: Any | None = None,
+        sheet: dict[str, Any] | None = None,
     ) -> dict:
         """理智损失后的短暂/长期/永久疯狂；数据来自 coc_madness 表。"""
         if payload.get("kind") != "sanity":
@@ -322,7 +353,8 @@ class ToolRegistry:
         loss = int(payload.get("loss") or 0)
         if loss <= 0:
             return payload
-        sheet = active_sheet(ctx.room_character)
+        room_character = room_character or ctx.room_character
+        sheet = sheet or active_sheet(room_character)
         derived = sheet.get("derived") or {}
         san_after = int(derived.get("san", sheet.get("sanity", 0)) or 0)
         # 钩子等调用方已有本地 state 时必须复用，否则疯狂 flag 会被后续
@@ -343,7 +375,11 @@ class ToolRegistry:
             if label not in conditions:
                 conditions.append(label)
             state["flags"] = sorted(
-                {*(state.get("flags") or []), "temporary_insanity", f"bout:{bout['id']}"}
+                {
+                    *(state.get("flags") or []),
+                    "temporary_insanity",
+                    f"bout:{bout['id']}",
+                }
             )
             self.repo.append_event(
                 ctx.session,
@@ -353,15 +389,16 @@ class ToolRegistry:
                 ctx.visibility or "table",
                 "system",
                 None,
-                {"loss": loss, "bout": bout, "san_before": san_before, "san_after": san_after},
+                {
+                    "loss": loss,
+                    "bout": bout,
+                    "san_before": san_before,
+                    "san_after": san_after,
+                },
             )
             changed = True
         threshold = max(1, int(round(san_start * 0.2))) if san_start else 0
-        if (
-            threshold
-            and lost_total >= threshold
-            and not madness.get("indefinite")
-        ):
+        if threshold and lost_total >= threshold and not madness.get("indefinite"):
             long_term = pick_long_term(f"{ctx.room.id}:long:{lost_total}")
             madness["indefinite"] = long_term
             label = f"长期疯狂（{long_term['name']}）"
@@ -378,7 +415,11 @@ class ToolRegistry:
                 ctx.visibility or "table",
                 "system",
                 None,
-                {"loss_total": lost_total, "threshold": threshold, "madness": long_term},
+                {
+                    "loss_total": lost_total,
+                    "threshold": threshold,
+                    "madness": long_term,
+                },
             )
             changed = True
         if san_after <= 0 and not madness.get("permanent"):
@@ -392,7 +433,7 @@ class ToolRegistry:
         if changed:
             sheet["conditions"] = conditions
             sheet["madness"] = madness
-            self.repo.update_character(ctx.session, ctx.room_character, sheet)
+            self.repo.update_character(ctx.session, room_character, sheet)
             self._save_scene_state(ctx, state)
         payload["san_before"] = san_before
         payload["san_after"] = san_after
@@ -423,8 +464,7 @@ class ToolRegistry:
         world_clock = int(
             scene_state.get("world_clock_min")
             if scene_state.get("world_clock_min") is not None
-            else (ctx.shared_state or {}).get("world_clock_min", 0)
-            or 0
+            else (ctx.shared_state or {}).get("world_clock_min", 0) or 0
         )
         scene_trust = dict(scene_state.get("npc_trust") or {})
         main_state = (
@@ -433,9 +473,7 @@ class ToolRegistry:
             else None
         )
         before = int(
-            (main_state or scene_state)
-            .get("npc_trust", {})
-            .get(npc_id)
+            (main_state or scene_state).get("npc_trust", {}).get(npc_id)
             or scene_trust.get(npc_id)
             or 0
         )
@@ -521,9 +559,7 @@ class ToolRegistry:
             else {}
         )
         pre_state = self._scene_state(ctx)
-        trust_before_check = int(
-            (pre_state.get("npc_trust") or {}).get(npc_id) or 0
-        )
+        trust_before_check = int((pre_state.get("npc_trust") or {}).get(npc_id) or 0)
         check_args: dict[str, Any] = {
             "kind": "skill",
             "skill": skill,
@@ -559,9 +595,7 @@ class ToolRegistry:
         else:
             after = before
         betrayal_policy = (
-            policy.get("betrayal")
-            if isinstance(policy.get("betrayal"), dict)
-            else {}
+            policy.get("betrayal") if isinstance(policy.get("betrayal"), dict) else {}
         )
         hostile_approaches = {
             str(item)
@@ -575,9 +609,7 @@ class ToolRegistry:
         if betrayal_triggered:
             after = 0
             betrayed = True
-        repaired = (
-            betrayed and not betrayal_triggered and after >= repair_trust
-        )
+        repaired = betrayed and not betrayal_triggered and after >= repair_trust
         # 关系写穿共享世界：单独场景交谈也会立刻更新主线。
         self._write_npc_trust(
             ctx,
@@ -603,9 +635,7 @@ class ToolRegistry:
                 },
             )
         state = self._scene_state(ctx)
-        behavior = self._apply_npc_behavior(
-            ctx, npc, after, scene_state=state
-        )
+        behavior = self._apply_npc_behavior(ctx, npc, after, scene_state=state)
 
         # 背叛未修复前，NPC 愿意听你说话，但不会给出任何知识。
         withheld = betrayed and not repaired
@@ -685,9 +715,7 @@ class ToolRegistry:
         return payload
 
     @staticmethod
-    def _npc_behavior_for(
-        npc: dict, trust: int, policy: dict
-    ) -> dict[str, Any] | None:
+    def _npc_behavior_for(npc: dict, trust: int, policy: dict) -> dict[str, Any] | None:
         return behavior_for_trust(trust, policy)
 
     def _apply_npc_behavior(
@@ -728,9 +756,11 @@ class ToolRegistry:
         self._save_scene_state(ctx, state)
         if behavior is None or not behavior_changed:
             return None
-        text = str(behavior.get("text") or "").replace(
-            "{npc}", str(npc.get("name") or npc_id)
-        ).replace("{trust}", trust_label(trust))
+        text = (
+            str(behavior.get("text") or "")
+            .replace("{npc}", str(npc.get("name") or npc_id))
+            .replace("{trust}", trust_label(trust))
+        )
         payload = {
             "npc_id": npc_id,
             "behavior_id": behavior.get("id"),
@@ -875,15 +905,11 @@ class ToolRegistry:
         self._apply_combat_conditions(ctx, result.get("applied") or [])
         return result
 
-    def _apply_combat_conditions(
-        self, ctx: GameContext, applied: list[dict]
-    ) -> None:
+    def _apply_combat_conditions(self, ctx: GameContext, applied: list[dict]) -> None:
         """HP 伤害后的重伤/濒死状态；数据由 CoC 规则集提供。"""
         if ctx.ruleset.descriptor.id != "coc7e":
             return
-        hp_changes = [
-            item for item in applied if item.get("field") == "hp"
-        ]
+        hp_changes = [item for item in applied if item.get("field") == "hp"]
         if not hp_changes:
             return
         sheet = active_sheet(ctx.room_character)
@@ -1058,9 +1084,7 @@ class ToolRegistry:
                 if clue_id not in known:
                     known.add(clue_id)
                     state["clues"] = sorted(known)
-                record_clue_participant(
-                    state, clue_id, ctx.member.profile_id
-                )
+                record_clue_participant(state, clue_id, ctx.member.profile_id)
             consequences = self._apply_hook_consequences(ctx, event, state)
             text = self._hook_event_text(event, value, state)
             status = dict(state.get("hook_status") or {})
@@ -1501,8 +1525,7 @@ class ToolRegistry:
                 item
                 for item in (state.get("hook_pending") or [])
                 if not (
-                    isinstance(item, dict)
-                    and str(item.get("event_id")) == event_id
+                    isinstance(item, dict) and str(item.get("event_id")) == event_id
                 )
             ]
         self._save_scene_state(ctx, state)
@@ -1542,7 +1565,9 @@ class ToolRegistry:
         if conclusion_id in formed:
             return {"status": "already", "conclusion": conclusion}
         known = set(state.get("clues") or [])
-        evidence = list(dict.fromkeys(str(item) for item in args.get("evidence_clue_ids") or []))
+        evidence = list(
+            dict.fromkeys(str(item) for item in args.get("evidence_clue_ids") or [])
+        )
 
         def reject(reason: str, **extra: Any) -> dict:
             payload = {"status": "insufficient", "reason": reason, **extra}
@@ -1611,6 +1636,31 @@ class ToolRegistry:
             },
         )
         return {"status": "formed", "conclusion": conclusion}
+
+    @staticmethod
+    def _item_record_visibility(
+        ctx: GameContext,
+        *,
+        container: str,
+        owner_profile_id: int | None,
+        item_type: str,
+        agent_visibility: str = "",
+    ) -> str:
+        """道具记录上的可见性必须由容器决定，不能直接沿用 Agent 输出。
+
+        公共容器统一全队可见；个人容器只对获得者可见；单独/分头场景
+        继续使用 ctx.visibility（player:<id> / scene:<id>）。
+        """
+        if ctx.visibility and ctx.visibility != "table":
+            return ctx.visibility
+        if container == "public":
+            return "table"
+        if owner_profile_id:
+            return f"player:{owner_profile_id}"
+        # 关键道具没有获得者时也不能落成 personal，否则公共列表会为空。
+        return (
+            "table" if item_type == "key_item" else str(agent_visibility or "personal")
+        )
 
     def _handle_item_agent_create(self, ctx: GameContext, args: dict) -> dict:
         """故事 Agent 调用道具 Agent 创建道具，并写入个人/公共背包。"""
@@ -1703,13 +1753,12 @@ class ToolRegistry:
             description=str(output.get("description") or "")[:300],
             uses_remaining=uses_remaining,
             effects=list(output.get("effects") or []),
-            visibility=(
-                ctx.visibility
-                if ctx.visibility and ctx.visibility != "table"
-                else str(
-                    output.get("visibility")
-                    or ("public" if item_type == "key_item" else "personal")
-                )
+            visibility=self._item_record_visibility(
+                ctx,
+                container=container,
+                owner_profile_id=owner_profile_id,
+                item_type=item_type,
+                agent_visibility=str(output.get("visibility") or ""),
             ),
             node_id=str(output.get("node_id") or args.get("node_id") or "") or None,
             clue_id=str(output.get("clue_id") or args.get("clue_id") or "") or None,
@@ -1826,10 +1875,11 @@ class ToolRegistry:
             description=str(args.get("description") or "")[:300],
             uses_remaining=uses_remaining,
             effects=effects,
-            visibility=(
-                ctx.visibility
-                if ctx.visibility and ctx.visibility != "table"
-                else ("public" if item_type == "key_item" else "personal")
+            visibility=self._item_record_visibility(
+                ctx,
+                container=container,
+                owner_profile_id=owner_profile_id,
+                item_type=item_type,
             ),
             node_id=node_id,
             clue_id=clue_id,
@@ -1880,9 +1930,7 @@ class ToolRegistry:
                 if not own_scene or item.visibility != f"scene:{own_scene}":
                     raise ValueError("你还没有发现这件公共道具")
             state = self._scene_state(ctx)
-            if not public_item_visible(
-                state, item.node_id, profile_id, item.clue_id
-            ):
+            if not public_item_visible(state, item.node_id, profile_id, item.clue_id):
                 raise ValueError("你还没有发现这件公共道具")
 
         if item.uses_remaining is not None and int(item.uses_remaining) <= 0:
@@ -2207,17 +2255,41 @@ class ToolRegistry:
             )
             return {"token_id": token_id, "from": before, "to": to, "solo": True}
         scene_json = copy.deepcopy(ctx.scene.scene_json)
-        token = next(
-            (item for item in scene_json.get("tokens", []) if item["id"] == token_id),
-            None,
-        )
+        tokens = list(scene_json.get("tokens") or [])
+        token = next((item for item in tokens if item["id"] == token_id), None)
+        resolved_token_id = token_id
         if token is None:
-            raise ValueError(f"token 不存在：{token_id}")
+            # 模型常用 member_id / profile_id 猜 token id；统一归一到
+            # 队伍聚合 token，避免“token 不存在”把整轮行动打断。
+            aggregate = next(
+                (item for item in tokens if item.get("id") == "player"), None
+            )
+            if aggregate is not None:
+                token = aggregate
+                resolved_token_id = "player"
+            else:
+                # 场景没有任何玩家 token 时补一个，保证不会因数据缺失失败。
+                token = {
+                    "id": "player",
+                    "name": "你们",
+                    "position": to or "",
+                    "visible": True,
+                }
+                tokens.append(token)
+                resolved_token_id = "player"
         if not to:
-            raise ValueError("缺少目标位置")
+            to = str(token.get("position") or "")
         before = token.get("position")
         token["position"] = to
         token["visible"] = True
+        # 队伍聚合 token 移动时，历史 AI 成员 token 也一起移动；
+        # 否则它们会永远留在开局区域，地图上出现旧位置的影子。
+        if resolved_token_id == "player":
+            for item in tokens:
+                if str(item.get("id") or "").startswith(("player_", "profile_")):
+                    item["position"] = to
+                    item["visible"] = True
+        scene_json["tokens"] = tokens
         revealed = False
         revealed_zone = None
         for zone in scene_json.get("zones", []):
@@ -2234,7 +2306,12 @@ class ToolRegistry:
             "table",
             "ai",
             None,
-            {"token_id": token_id, "from": before, "to": to},
+            {
+                "token_id": resolved_token_id,
+                "requested_token_id": token_id,
+                "from": before,
+                "to": to,
+            },
         )
         if revealed:
             self.repo.append_event(
@@ -2252,7 +2329,7 @@ class ToolRegistry:
                     "text": f"场景揭示：{revealed_zone}",
                 },
             )
-        return {"token_id": token_id, "from": before, "to": to}
+        return {"token_id": resolved_token_id, "from": before, "to": to}
 
     def _apply_failure_effects(
         self, ctx: GameContext, state: dict, effects: dict
@@ -2521,9 +2598,7 @@ class ToolRegistry:
                 "clues", []
             ):
                 state.setdefault("clues", []).append(clue["id"])
-                record_clue_participant(
-                    state, str(clue["id"]), ctx.member.profile_id
-                )
+                record_clue_participant(state, str(clue["id"]), ctx.member.profile_id)
 
         # 记录参与该节点的角色，供公共关键道具做“相关角色”可见性。
         record_node_participant(state, node_id, ctx.member.profile_id)

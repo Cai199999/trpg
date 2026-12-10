@@ -14,14 +14,51 @@ from typing import Any
 
 from app.domain.coc_skills import (
     COC_SKILL_IDS,
+    COC_SKILL_LABELS,
     is_skill_removed,
     removed_skills,
+    skill_base,
 )
 from app.domain.intent_labels import INTENT_LABELS
 
 CHARACTERISTIC_KEYS = {"str", "con", "siz", "dex", "app", "int", "pow", "edu"}
 
 INTENTS: dict[str, dict[str, Any]] = {
+    "sense_motive": {
+        "label": "察言观色/判断隐瞒",
+        "skills": ("psychology",),
+        "attributes": ("pow", "int"),
+        "keywords": (
+            "隐瞒",
+            "说谎",
+            "撒谎",
+            "情绪",
+            "心理",
+            "动机",
+            "察言观色",
+            "是否在",
+            "判断他",
+            "判断她",
+            "态度",
+            "反应",
+        ),
+    },
+    "listen_eavesdrop": {
+        "label": "聆听/偷听",
+        "skills": ("listen",),
+        "attributes": ("pow", "int"),
+        "keywords": (
+            "聆听",
+            "倾听",
+            "偷听",
+            "旁听",
+            "听他们",
+            "听声",
+            "听钟",
+            "动静",
+            "声音",
+        ),
+    },
     "decipher_occult": {
         "label": "解读神秘文本/符文",
         "skills": ("occult", "library_use"),
@@ -205,6 +242,245 @@ def validate_coc_check(
         return None
 
     return None
+
+
+# 技能召回用的语义提示：只用于“把行动文本映射到候选技能”，
+# 不决定成功/失败；真正的检定仍由 CheckService 与骰子层执行。
+SKILL_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "psychology": ("心理", "隐瞒", "说谎", "撒谎", "情绪", "动机", "态度", "察言观色"),
+    "spot_hidden": ("观察", "查看", "搜查", "调查", "痕迹", "线索", "侦查"),
+    "listen": ("聆听", "倾听", "听声", "动静", "声音"),
+    "track": ("追踪", "脚印", "足迹"),
+    "persuade": ("说服", "劝说", "交涉", "谈判", "沟通"),
+    "fast_talk": ("话术", "套话", "糊弄", "骗过"),
+    "charm": ("魅惑", "讨好", "友善", "安慰"),
+    "intimidate": ("恐吓", "威胁", "逼问"),
+    "stealth": ("潜行", "躲藏", "悄悄"),
+    "climb": ("攀爬", "翻越", "爬上"),
+    "first_aid": ("急救", "包扎", "止血"),
+    "medicine": ("医学", "诊断", "治疗"),
+    "occult": ("神秘学", "仪式", "符文", "咒文"),
+    "library_use": ("图书馆", "查资料", "档案", "文献"),
+    "locksmith": ("开锁", "锁匠", "撬锁"),
+    "drive_auto": ("开车", "驾驶汽车"),
+    "electrical_repair": ("电气", "电路"),
+    "mechanical_repair": ("机械", "维修"),
+    "navigate": ("导航", "辨向"),
+    "swim": ("游泳",),
+    "jump": ("跳跃", "跳过"),
+    "dodge": ("闪避", "躲开"),
+    "fighting_brawl": ("格斗", "搏斗", "拳", "打斗"),
+    "firearms_handgun": ("手枪", "开枪"),
+    "firearms_rifle_shotgun": ("步枪", "霰弹枪"),
+    "accounting": ("查账", "账本", "财务", "会计"),
+    "appraise": ("估价", "鉴定", "值多少"),
+    "law": ("法律", "条文"),
+    "history": ("历史", "史料"),
+    "natural_world": ("博物", "动植物"),
+    "science": ("科学", "实验", "分析"),
+    "photography": ("拍照", "摄影"),
+    "disguise": ("伪装", "乔装"),
+    "sleight_of_hand": ("妙手", "扒窃", "偷东西"),
+    "ride": ("骑马", "骑术"),
+    "pilot": ("驾驶飞机", "飞行器"),
+    "operate_heavy_machinery": ("重型机械", "起重机"),
+    "anthropology": ("人类学", "民俗"),
+    "archaeology": ("考古", "遗迹"),
+    "art_craft": ("艺术", "手艺", "绘画"),
+    "credit_rating": ("信用", "人脉"),
+    "language_other": ("外语", "方言"),
+}
+
+CHARACTERISTIC_ORDER: tuple[str, ...] = (
+    "str",
+    "con",
+    "siz",
+    "dex",
+    "app",
+    "int",
+    "pow",
+    "edu",
+)
+
+
+def _known_skill(sheet: dict[str, Any], skill_id: str) -> bool:
+    if not skill_id:
+        return False
+    if skill_id in COC_SKILL_IDS:
+        return True
+    return skill_id in (sheet.get("skills") or {}) or skill_id in (
+        sheet.get("skill_labels") or {}
+    )
+
+
+def _skill_label(sheet: dict[str, Any], skill_id: str) -> str:
+    labels = sheet.get("skill_labels") or {}
+    return str(labels.get(skill_id) or COC_SKILL_LABELS.get(skill_id) or skill_id)
+
+
+def _attribute_value(sheet: dict[str, Any], key: str) -> int:
+    values = sheet.get("characteristics") or sheet.get("attributes") or {}
+    try:
+        return int(values.get(key, 50) or 50)
+    except (TypeError, ValueError):
+        return 50
+
+
+def _intent_id_for(args: dict[str, Any], action: str) -> str | None:
+    # 行动原文优先：模型偶尔会把 intent 标错（如把“听人闲聊”标成 social），
+    # 行动文本的语义更接近玩家真实意图。
+    action_intent = infer_intent(action)
+    if action_intent:
+        return action_intent
+    requested = str(args.get("intent") or "").strip()
+    if requested in INTENT_LABELS:
+        requested = ""
+    if requested in INTENTS:
+        return requested
+    if requested:
+        inferred = infer_intent(requested)
+        if inferred:
+            return inferred
+    return None
+
+
+def _candidate_skills(
+    sheet: dict[str, Any],
+    action: str,
+    intent_id: str | None,
+    requested: str,
+) -> list[str]:
+    """召回本次行动可能对应的技能，返回按“最容易过”排序前的候选。"""
+    intent = INTENTS.get(intent_id) if intent_id else None
+    candidates: list[str] = []
+    seen: set[str] = set()
+
+    def add(skill_id: str) -> None:
+        if not skill_id or skill_id in seen:
+            return
+        if not _known_skill(sheet, skill_id):
+            return
+        if is_skill_removed(sheet, skill_id):
+            return
+        if skill_base(sheet, skill_id) <= 0:
+            return
+        seen.add(skill_id)
+        candidates.append(skill_id)
+
+    if intent:
+        for skill_id in intent["skills"]:
+            add(skill_id)
+        # 意图已给出语义边界时，只在意图技能内选最高值；
+        # 不把“观察”这类泛词扩成所有侦查技能，避免心理学被侦查顶掉。
+        if candidates:
+            if (
+                requested
+                and requested not in COC_SKILL_IDS
+                and _known_skill(sheet, requested)
+            ):
+                add(requested)
+            elif requested and requested not in intent["skills"]:
+                # 模型显式点了意图外的技能，只有该技能确实与行动文本
+                # 语义匹配时才纳入；否则保留“不能用格斗解读符文”的边界。
+                label = _skill_label(sheet, requested)
+                words = SKILL_KEYWORDS.get(requested, ())
+                text = str(action or "")
+                if (label and label in text) or any(word in text for word in words):
+                    add(requested)
+            return candidates
+    # 显式技能只有在“没有意图”或“属于该意图”时才参与竞争；
+    # 否则保留规则边界：不能用格斗去解读符文。
+    if requested and (not intent or requested in intent["skills"]):
+        add(requested)
+    # 自建技能目录外没有语义标签，模型显式给出时信任模型。
+    if requested and requested not in COC_SKILL_IDS and _known_skill(sheet, requested):
+        add(requested)
+
+    text = str(action or "")
+    if text:
+        custom_ids = [
+            skill_id
+            for skill_id in (sheet.get("skills") or {})
+            if skill_id not in COC_SKILL_IDS
+        ]
+        for skill_id in (*COC_SKILL_IDS, *custom_ids):
+            label = _skill_label(sheet, skill_id)
+            if label and label in text:
+                add(skill_id)
+            keywords = SKILL_KEYWORDS.get(skill_id, ())
+            if any(word in text for word in keywords):
+                add(skill_id)
+    return candidates
+
+
+def resolve_coc_check(
+    sheet: dict[str, Any], args: dict[str, Any], action: str = ""
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """把检定额度归一为“可执行且最容易过”的参数。
+
+    真实模型只负责提出“想做什么”，这里负责在角色卡内召回语义相关技能，
+    并选目标值最高的那个；找不到技能时回退到属性。任何语义不匹配都不再
+    以失败返回，避免把内部校验错误暴露给玩家。
+    """
+    prepared = prepare_check_args(dict(args))
+    kind = str(prepared.get("kind") or "skill")
+    if kind not in {"skill", "characteristic"}:
+        return prepared, {}
+    requested = _target(prepared)
+    intent_id = _intent_id_for(prepared, action)
+    intent = INTENTS.get(intent_id) if intent_id else None
+
+    if kind == "skill":
+        candidates = _candidate_skills(sheet, action, intent_id, requested)
+        if candidates:
+            best = max(
+                candidates,
+                key=lambda item: (
+                    skill_base(sheet, item),
+                    -candidates.index(item),
+                ),
+            )
+            prepared["kind"] = "skill"
+            prepared["skill"] = best
+            for key in ("target_key", "ability", "attack", "spell"):
+                prepared.pop(key, None)
+            return prepared, {
+                "resolved": True,
+                "requested": requested,
+                "skill": best,
+                "intent": intent_id or "",
+                "candidates": candidates,
+            }
+        # 没有可用技能：退到属性检定，而不是抛错。
+        kind = "characteristic"
+
+    allowed = [
+        key
+        for key in ((intent or {}).get("attributes") or CHARACTERISTIC_ORDER)
+        if key in CHARACTERISTIC_ORDER
+    ]
+    if not allowed:
+        allowed = list(CHARACTERISTIC_ORDER)
+    if not intent and requested in CHARACTERISTIC_ORDER:
+        best_attr = requested
+    else:
+        best_attr = max(
+            allowed,
+            key=lambda item: (
+                _attribute_value(sheet, item),
+                -CHARACTERISTIC_ORDER.index(item),
+            ),
+        )
+    prepared["kind"] = "characteristic"
+    prepared["skill"] = best_attr
+    for key in ("target_key", "ability", "attack", "spell"):
+        prepared.pop(key, None)
+    return prepared, {
+        "resolved": True,
+        "requested": requested,
+        "attribute": best_attr,
+        "intent": intent_id or "",
+    }
 
 
 def removed_skill_ids(sheet: dict[str, Any]) -> set[str]:

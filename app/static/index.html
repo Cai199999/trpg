@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>trpg-agent · CoC / DnD / 自定义</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261210-01" />
+    <link rel="stylesheet" href="/static/style.css?v=20261210-03" />
   </head>
   <body>
     <div id="auth-gate" class="mode-overlay" hidden>
@@ -713,6 +713,24 @@
       </div>
     </div>
 
+    <!-- 本局结局：触发后主动弹出，避免玩家只看到底部提示 -->
+    <div id="ending-modal" class="drawer modal ending-modal" hidden>
+      <div class="modal-panel ending-panel">
+        <header class="drawer-head">
+          <div>
+            <span class="ending-eyebrow">本局结局</span>
+            <h3 id="ending-title">故事落幕</h3>
+          </div>
+          <button class="drawer-close" data-drawer="ending-modal">×</button>
+        </header>
+        <p id="ending-summary" class="ending-summary"></p>
+        <p id="ending-epilogue" class="ending-epilogue muted"></p>
+        <div class="modal-actions">
+          <button id="ending-close" class="primary" type="button">回到本局</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 创建角色页 -->
     <div id="character-create-view" class="drawer modal character-create" hidden>
       <div class="character-panel">
@@ -786,6 +804,6 @@
       </div>
     </div>
 
-    <script src="/static/app.js?v=20261210-01"></script>
+    <script src="/static/app.js?v=20261210-03"></script>
   </body>
 </html>

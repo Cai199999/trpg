@@ -113,7 +113,7 @@ def test_create_public_key_item() -> None:
     assert item["container"] == "public"
     assert item["owner_profile_id"] is None
     assert item["uses_remaining"] is None
-    assert item["visibility"] == "public"
+    assert item["visibility"] == "table"
 
     view = service.list_items(room_id, profile["id"])
     assert any(row["id"] == item["id"] for row in view)

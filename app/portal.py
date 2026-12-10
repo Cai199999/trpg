@@ -346,6 +346,14 @@ def create_portal_app(
                 current_user_ctx.reset(ctx)
         return await call_next(request)
 
+    @app.middleware("http")
+    async def no_cache_shell(request: Request, call_next):
+        """入口 HTML/静态资源强制回源，避免浏览器继续用旧版前端。"""
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        return response
+
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {

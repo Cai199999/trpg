@@ -32,7 +32,8 @@ class BadThenGoodLLM:
                 )
             return LLMResult(
                 narration="",
-                tool_calls=[{"tool": "coc_check", "args": {}}],
+                # 故意漏掉 ask_player 必填参数，触发可重规划的工具失败。
+                tool_calls=[{"tool": "ask_player", "args": {}}],
             )
         return LLMResult(narration="你俯身查看门板。")
 
@@ -99,7 +100,8 @@ def test_plan_retry_recovers_from_empty_tool_args() -> None:
         event
         for event in events
         if event["type"] == "system.message"
-        and "工具 coc_check 失败" in str((event.get("payload") or {}).get("text") or "")
+        and "工具 ask_player 失败"
+        in str((event.get("payload") or {}).get("text") or "")
     ]
     assert failed_messages == []
     assert snapshot is not None
