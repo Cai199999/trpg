@@ -20,11 +20,15 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from app.config import settings  # noqa: E402
+
 RUNTIME = ROOT / "data" / "runtime"
 PID_FILE = RUNTIME / "pids.json"
 MODES = ("coc", "dnd", "custom")
@@ -59,6 +63,16 @@ def _wait_health(url: str, proc: subprocess.Popen, timeout: float = 60.0) -> Non
     raise RuntimeError(f"健康检查超时：{url}")
 
 
+def _database_url(base: str, mode: str) -> str:
+    """把 MySQL 基础连接串派生为 trpg_<mode> 库连接串。"""
+    parts = urlsplit(base)
+    query = dict(parse_qsl(parts.query))
+    query.setdefault("charset", "utf8mb4")
+    return urlunsplit(
+        (parts.scheme, parts.netloc, f"/trpg_{mode}", urlencode(query), parts.fragment)
+    )
+
+
 def _base_env(mock: bool) -> dict[str, str]:
     env = os.environ.copy()
     env["ANALYTICS_ENABLED"] = "true"
@@ -74,13 +88,19 @@ def start(portal_port: int, mock: bool) -> None:
         print("检测到已有 pids.json；先执行 python scripts/dev_up.py --stop")
         return
     base_env = _base_env(mock)
+    mysql_base = (settings.trpg_mysql_base or "").strip()
     pids: dict[str, int] = {}
     service_urls: dict[str, str] = {}
     try:
         for mode in MODES:
             env = base_env.copy()
             env["APP_MODE"] = mode
-            env["MODE_DATABASE_URL"] = f"sqlite:///{ROOT / 'data' / f'trpg_{mode}.db'}"
+            if mysql_base:
+                env["MODE_DATABASE_URL"] = _database_url(mysql_base, mode)
+            else:
+                env["MODE_DATABASE_URL"] = (
+                    f"sqlite:///{ROOT / 'data' / f'trpg_{mode}.db'}"
+                )
             env.pop("DATABASE_URL", None)
             port = _free_port()
             log_path = RUNTIME / f"{mode}.log"
@@ -106,7 +126,11 @@ def start(portal_port: int, mock: bool) -> None:
             print(f"[dev_up] {mode} -> {service_urls[mode]} (pid {proc.pid})")
 
         portal_env = base_env.copy()
-        portal_env["DATABASE_URL"] = f"sqlite:///{ROOT / 'data' / 'portal.db'}"
+        portal_env["DATABASE_URL"] = (
+            _database_url(mysql_base, "portal")
+            if mysql_base
+            else f"sqlite:///{ROOT / 'data' / 'portal.db'}"
+        )
         portal_env.pop("APP_MODE", None)
         portal_env.pop("MODE_DATABASE_URL", None)
         portal_env["COC_SERVICE_URL"] = service_urls["coc"]

@@ -87,6 +87,26 @@ DATABASE_URL=sqlite:///./data/trpg.db
 - `config.py` 暴露 `database_url`、`db_pool_size`、`db_pool_recycle`、`db_echo`。
 - `.env` 不提交；`.env.example` 只放占位符。
 
+### 2.1.1 Docker MySQL 的账号 Host
+
+如果 MySQL 运行在 Docker 中，而从宿主机通过 `127.0.0.1:3306` 连接，
+MySQL 看到的客户端地址可能是 Docker 网关（例如 `172.18.0.1`）。
+此时只创建 `'trpg_agent_app'@'127.0.0.1'` 会得到 `Access denied`。
+
+应创建并授权匹配的 host，例如：
+
+```sql
+CREATE USER IF NOT EXISTS 'trpg_agent_app'@'172.18.%'
+  IDENTIFIED BY '<与 .env 相同的密码>';
+GRANT ALL PRIVILEGES ON trpg_portal.* TO 'trpg_agent_app'@'172.18.%';
+GRANT ALL PRIVILEGES ON trpg_coc.*    TO 'trpg_agent_app'@'172.18.%';
+GRANT ALL PRIVILEGES ON trpg_dnd.*    TO 'trpg_agent_app'@'172.18.%';
+GRANT ALL PRIVILEGES ON trpg_custom.* TO 'trpg_agent_app'@'172.18.%';
+GRANT ALL PRIVILEGES ON trpg_test.*   TO 'trpg_agent_app'@'172.18.%';
+```
+
+密码包含 `@ : / # %` 等字符时，`.env` 的 URL 中必须做 URL 编码。
+
 ### 2.2 引擎
 
 - `engine.py` 根据 URL scheme 设置参数：
