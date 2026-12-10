@@ -1313,6 +1313,35 @@ class CoC7eRuleSet:
                 brief="移动 token 到相邻区域并揭示。",
             ),
             ToolSpec(
+                name="record_world_change",
+                description=(
+                    "记录叙事中已经发生的持久世界变化，例如门被打开、窗户被撬开、"
+                    "灯被移动、NPC 换了位置、物品被拿走、时间明显推进。"
+                    "只记录，不掷骰、不推进节点；不要用它代替 move_token/grant_item 等"
+                    "已有状态工具，也不要记录纯氛围修辞。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "kind": {
+                            "type": "string",
+                            "description": "自由分类，如 door/window/light/npc/item/time",
+                        },
+                        "description": {
+                            "type": "string",
+                            "description": "玩家可观察到的变化，一句话",
+                        },
+                        "zone_id": {"type": "string"},
+                        "npc_id": {"type": "string"},
+                        "persistent": {"type": "boolean"},
+                    },
+                    "required": ["description"],
+                    "additionalProperties": True,
+                },
+                handler_key="record_world_change",
+                brief="记录持久世界变化，供后续审计与回放。",
+            ),
+            ToolSpec(
                 name="resolve_node",
                 description="标记关键节点已解决，并按链接推进或结束本局。",
                 parameters={

@@ -2200,6 +2200,49 @@ class ToolRegistry:
             )
         return {"rest_type": rest_type}
 
+    def _handle_record_world_change(self, ctx: GameContext, args: dict) -> dict:
+        """记录叙事中已经发生的持久世界变化；不改变规则数值。"""
+        description = str(args.get("description") or "").strip()
+        if not description:
+            raise ValueError("description 不能为空")
+        if len(description) > 300:
+            raise ValueError("description 过长（最多 300 字）")
+        kind = str(args.get("kind") or "environment").strip()[:32]
+        zone_id = str(args.get("zone_id") or "").strip()[:64]
+        npc_id = str(args.get("npc_id") or "").strip()[:64]
+        persistent = args.get("persistent")
+        if persistent is None:
+            persistent = True
+        state = self._scene_state(ctx)
+        changes = list(state.get("world_changes") or [])
+        change = {
+            "kind": kind,
+            "description": description,
+            "zone_id": zone_id,
+            "npc_id": npc_id,
+            "persistent": bool(persistent),
+            "world_clock_min": int(
+                state.get("world_clock_min")
+                if state.get("world_clock_min") is not None
+                else (ctx.shared_state or {}).get("world_clock_min", 0) or 0
+            ),
+            "turn_id": ctx.turn_id,
+        }
+        changes.append(change)
+        state["world_changes"] = changes[-100:]
+        self._save_scene_state(ctx, state)
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "world.change",
+            "table",
+            ctx.visibility or "table",
+            "ai",
+            None,
+            change,
+        )
+        return {"change": change}
+
     def _handle_move_token(self, ctx: GameContext, args: dict) -> dict:
         token_id = str(args.get("token_id", "player"))
         to = str(args.get("to", ""))

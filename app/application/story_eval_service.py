@@ -297,6 +297,7 @@ def _event_text(event: dict[str, Any]) -> str:
         str(payload.get("text") or ""),
         str(payload.get("summary") or ""),
         str(payload.get("title") or ""),
+        str(payload.get("description") or ""),
         (
             str((payload.get("clue") or {}).get("text") or "")
             if isinstance(payload.get("clue"), dict)
@@ -326,6 +327,7 @@ _WORLD_RESPONSE_TYPES = {
     "trait.removed",
     "trait.expired",
     "adventure.rollback_triggered",
+    "world.change",
 }
 
 
@@ -604,7 +606,9 @@ def world_response_report(events: list[dict[str, Any]]) -> dict[str, Any]:
             if str(event.get("type") or "").startswith("item.")
         ]
         map_changed = [
-            event for event in response_events if event.get("type") == "map.token_moved"
+            event
+            for event in response_events
+            if event.get("type") in {"map.token_moved", "world.change"}
         ]
         time_advanced = False
         for event in response_events:

@@ -63,6 +63,7 @@ from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_prep_service import StoryPrepService
 from app.application.story_service import StoryService
+from app.application.world_change_audit import WorldChangeAuditService
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.coc_intents import INTENTS
 from app.domain.content import ContentPack
@@ -285,6 +286,7 @@ class GameService:
         self.narration_guard = NarrationGuard()
         self.narration_validator = narration_validator or NarrationValidator()
         self.semantic_reviewer = semantic_reviewer or SemanticReviewService()
+        self.world_change_audit = WorldChangeAuditService()
         self.intent_preclassifier = intent_preclassifier or LlmIntentClassifier()
         # 房间级软缓存：上一轮 LLM hint，仅用于补强提示裁剪，不落库。
         self._intent_cache: dict[int, dict[str, Any]] = {}
@@ -1051,6 +1053,20 @@ class GameService:
         usage = self._usage_summary(plan, narration)
         plan_prompt_sections = self._prompt_sections(plan, plan_context)
         narrate_prompt_sections = self._prompt_sections(narration, narrate_context)
+        # 叙事后果审计：不占数据库事务；抽取结果在第 6 步落库。
+        world_changes: list[dict[str, Any]] = []
+        already_recorded = any(
+            item.get("tool") == "record_world_change" and item.get("ok")
+            for item in tool_results
+        )
+        if not narrate_error and not already_recorded:
+            world_changes = self.world_change_audit.extract(
+                action=text,
+                narration=narration.narration,
+                node_title=str(
+                    (narrate_context.get("world") or {}).get("current_node") or ""
+                ),
+            )
         resolve_result = next(
             (
                 item
@@ -1219,6 +1235,8 @@ class GameService:
                     issue.get("severity") == "error" for issue in semantic_issues
                 )
                 if hard:
+                    # 叙事被安全文本替换时，不把原始叙事里的世界变化落库。
+                    world_changes = []
                     if ending_meta:
                         # 结局不能被通用兜底句替换掉，否则玩家看到的是一段
                         # 与结局无关的话；用结局摘要与尾声做确定性收束。
@@ -1285,6 +1303,19 @@ class GameService:
                         narration_text,
                         check_state is not None,
                     )
+                if world_changes:
+                    stored_changes = list(state.get("world_changes") or [])
+                    for change in world_changes:
+                        stored_changes.append(
+                            {
+                                **change,
+                                "world_clock_min": int(
+                                    state.get("world_clock_min", 0) or 0
+                                ),
+                                "turn_id": turn_id,
+                            }
+                        )
+                    state["world_changes"] = stored_changes[-100:]
                 self._save_scope_state(session, room, scene_id, state)
                 narrative_event = self.repo.append_event(
                     session,
@@ -1313,6 +1344,23 @@ class GameService:
                     },
                     canon=False,
                 )
+                for change in world_changes:
+                    self.repo.append_event(
+                        session,
+                        room,
+                        "world.change",
+                        "table",
+                        action_visibility,
+                        "ai",
+                        None,
+                        {
+                            **change,
+                            "world_clock_min": int(
+                                state.get("world_clock_min", 0) or 0
+                            ),
+                            "turn_id": turn_id,
+                        },
+                    )
             # 结构化埋点：与叙事事件同事务写入，保证报表可回溯。
             self.analytics.record_interaction(
                 session,
