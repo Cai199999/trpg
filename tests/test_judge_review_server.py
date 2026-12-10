@@ -38,6 +38,9 @@ def test_rating_store_counts_votes_and_suggestions(tmp_path: Path) -> None:
     assert pair["counts"] == {"A": 1, "B": 1, "tie": 0}
     assert {vote["rater"] for vote in pair["votes"]} == {"rater1", "rater2"}
     assert any(vote["suggestion"] == "更连贯" for vote in pair["votes"])
+    csv_text = store.export_csv()
+    assert "pair_id,rater,winner,suggestion" in csv_text
+    assert "pair_01,rater1,A,更连贯" in csv_text
 
 
 def test_rating_store_updates_same_rater(tmp_path: Path) -> None:

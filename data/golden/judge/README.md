@@ -85,7 +85,8 @@ python scripts/judge_review_server.py \
 - 点击后立即保存到 `ratings_store.json`；
 - 每对一个建议栏，输入后自动保存；
 - “查看统计”实时显示 A/B/tie 票数与建议；
-- 也可以导出 `ratings_<rater>.csv` 作为离线备份。
+- 统计页“导出全部评分 CSV”汇总所有评审；
+- 盲评页也可以导出 `ratings_<rater>.csv` 作为单人备份。
 
 统计页只显示 pair 和票数，不显示 `mapping.json` 的 A/B 来源。
 

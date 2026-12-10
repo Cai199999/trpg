@@ -13,6 +13,8 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import os
 import threading
@@ -84,6 +86,30 @@ class RatingStore:
             self._save(data)
             return pair
 
+    def export_csv(self) -> str:
+        with self.lock:
+            data = self._load()
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["pair_id", "rater", "winner", "suggestion"])
+        for pair_id in sorted(data):
+            votes = data.get(pair_id) or {}
+            if not isinstance(votes, dict):
+                continue
+            for rater in sorted(votes):
+                value = votes[rater]
+                if not isinstance(value, dict):
+                    continue
+                writer.writerow(
+                    [
+                        pair_id,
+                        rater,
+                        value.get("winner") or "",
+                        value.get("suggestion") or "",
+                    ]
+                )
+        return buffer.getvalue()
+
     def summary(self) -> dict:
         with self.lock:
             data = self._load()
@@ -147,9 +173,11 @@ def summary_html() -> str:
     border-radius:6px; padding:1px 7px; background:#1f2d40; color:#e8c46e;
     font-weight:700; margin-right:6px; }
   .rater { color:#8b98a5; margin-right:8px; }
+  .link { color:#58a6ff; font-size:13px; }
 </style></head><body><div class="wrap">
 <h1>盲评统计</h1>
 <div class="muted">自动刷新；只显示 pair 与票数，不显示 A/B 来源映射。</div>
+<p><a class="link" href="/api/export.csv">导出全部评分 CSV</a></p>
 <div id="root" class="muted">加载中…</div>
 </div>
 <script>
@@ -218,6 +246,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/ratings":
             self._json(200, self.store._load())
+            return
+        if path == "/api/export.csv":
+            body = self.store.export_csv().encode("utf-8-sig")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header(
+                "Content-Disposition",
+                'attachment; filename="ratings_all.csv"',
+            )
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
             return
         if path in {"/", "/review.html"}:
             file = self.session / "review.html"
