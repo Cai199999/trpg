@@ -1,0 +1,80 @@
+# LLM Judge 人类校准
+
+目标：验证 LLM 配对裁判的判断与人类评审是否对齐；**只校准相对排序**，
+不要求绝对分。
+
+## 1. 准备 pairs.json
+
+至少 20–30 对故事；每对是同一场景/同一任务下的两个版本，例如：
+
+- 修复前 vs 修复后；
+- 旧提示词 vs 新提示词；
+- 模型 A vs 模型 B；
+- 真实模型 vs 基线。
+
+```json
+{
+  "pairs": [
+    {
+      "id": "pair_01",
+      "context": "黑鸦堡的雨夜，45 分钟 CoC 调查",
+      "a": "data/golden/stories/version_a.json",
+      "b": "data/golden/stories/version_b.json"
+    }
+  ]
+}
+```
+
+`a` / `b` 可以是故事黄金集 JSON，也可以是纯文本。
+
+## 2. 导出盲评包
+
+```bash
+python scripts/judge_calibration.py \
+  --export data/golden/judge/pairs.json \
+  --out data/golden/judge/session-20261210 \
+  --seed 7
+```
+
+生成：
+
+- `blind_pairs.json`：随机 A/B 顺序，给评审/裁判看；
+- `mapping.json`：真实 A/B 来源，评分结束后再看；
+- `ratings.csv`：评审填写模板。
+
+## 3. 人类评审
+
+建议 2 名评审，各自独立填写 `ratings.csv`：
+
+```csv
+pair_id,rater,winner,coherence,consistency,...
+pair_01,rater1,A,,,...
+pair_01,rater2,B,,,...
+```
+
+- `winner` 只填 `A` / `B` / `tie`；
+- 维度列可选，先填 overall 也能校准；
+- 评审只看 `blind_pairs.json`，不要看 `mapping.json`。
+
+## 4. 统计
+
+```bash
+# 人类彼此一致性
+python scripts/judge_calibration.py --score data/golden/judge/session-20261210
+
+# 再和 LLM Judge 对齐
+python scripts/judge_calibration.py --score data/golden/judge/session-20261210 --with-llm
+```
+
+输出：
+
+- `human_agreement`：评审两两一致率；
+- `llm_agreement`：LLM 与人类多数意见一致率；
+- 逐 pair 的 human/LLM 对照。
+
+## 5. 判定建议
+
+- 人类彼此一致率 < 0.6：先修 rubric 或样本，不要急着评 Judge；
+- LLM vs 人类 ≥ 0.7：可把 Judge 用于版本相对排序；
+- 存在系统性偏向（例如总是选更长/更靠前）：继续双向调用或调整提示；
+- Judge 不用于发布硬门槛，硬门槛仍用 `story_eval` 的确定性 gates。

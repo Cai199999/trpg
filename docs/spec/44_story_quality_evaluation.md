@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应报告与 10 个真实探针，发现“叙事后果未落库”缺口；已补 record_world_change 与叙事后果审计，真实探针 40%/30% → 60%/50%；A4 完成配对比较服务与脚本，人类校准待做；A5 完成风格/结构、VAD 起步词典与张力评分/抽样脚本；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领。  
+> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应报告与 10 个真实探针，发现“叙事后果未落库”缺口；已补 record_world_change 与叙事后果审计，真实探针 40%/30% → 60%/50%；A4 完成配对比较、盲评导出与人类一致率工具，实际评分待做；A5 完成风格/结构、VAD 起步词典与张力评分/抽样脚本；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 
@@ -153,10 +153,32 @@ meaningful_rate 0.3 → 0.5
   - 真实模型配对比较；
   - 输出 `story_judge.v1` 报告。
 
+人类校准工具已落地：
+
+```bash
+python scripts/judge_calibration.py \
+  --export data/golden/judge/pairs.json \
+  --out data/golden/judge/session-20261210 --seed 7
+
+# 两名评审填写 ratings.csv 后
+python scripts/judge_calibration.py --score <session>
+python scripts/judge_calibration.py --score <session> --with-llm
+```
+
+- 导出随机 A/B 盲评包，真实顺序只写 `mapping.json`；
+- 统计评审两两一致率与 LLM vs 人类一致率；
+- 说明见 `data/golden/judge/README.md`。
+
+判定建议：
+
+- 人类一致率 < 0.6：先修 rubric/样本；
+- LLM vs 人类 ≥ 0.7：可用于版本相对排序；
+- Judge 仍不做发布硬门槛。
+
 仍待：
 
-- 20–30 个样本的人类校准；
-- 多裁判/多模型的一致性统计；
+- 20–30 个样本的实际人类评分；
+- 多裁判/多模型一致性统计；
 - 与发布候选版本的 A/B 流程。
 
 ### 1.5 客观探针（P2）

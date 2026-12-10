@@ -1,0 +1,263 @@
+"""LLM Judge 人类校准工具。
+
+用法：
+    # 1) 准备 pairs.json（见 data/golden/judge/pairs.example.json）
+    python scripts/judge_calibration.py --export data/golden/judge/pairs.json \
+        --out data/golden/judge/session-20261210 --seed 7
+
+    # 2) 两名评审填写 session-.../ratings.csv 的 winner 列（A/B/tie）
+
+    # 3) 统计人类一致性与（可选）LLM Judge 对齐度
+    python scripts/judge_calibration.py --score data/golden/judge/session-20261210
+    python scripts/judge_calibration.py --score ... --with-llm
+
+目标：只校准相对排序，不做绝对分。
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import random
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.application.story_judge_service import (  # noqa: E402
+    DIMENSIONS,
+    judge_pairwise,
+    render_story_for_judge,
+)
+
+CSV_FIELDS = ["pair_id", "rater", "winner", *[item["id"] for item in DIMENSIONS]]
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="LLM Judge 人类校准")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--export", metavar="PAIRS_JSON")
+    action.add_argument("--score", metavar="SESSION_DIR")
+    parser.add_argument("--out", default="")
+    parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--with-llm", action="store_true")
+    return parser.parse_args()
+
+
+def load_story(path: str) -> str:
+    file = Path(path)
+    text = file.read_text(encoding="utf-8")
+    if file.suffix.lower() in {".json", ".jsonl"}:
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            return text
+        return render_story_for_judge(data)
+    return text
+
+
+def export_pairs(pairs_path: str, out_dir: str, seed: int = 7) -> dict[str, Any]:
+    """导出随机 A/B 顺序的盲评包；真实顺序只写 mapping.json。"""
+    data = json.loads(Path(pairs_path).read_text(encoding="utf-8"))
+    pairs = data.get("pairs") if isinstance(data, dict) else None
+    if not isinstance(pairs, list) or not pairs:
+        raise SystemExit("pairs.json 必须包含非空 pairs 数组")
+    rng = random.Random(seed)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    blind: list[dict[str, Any]] = []
+    mapping: dict[str, Any] = {}
+    for index, item in enumerate(pairs):
+        pair_id = str(item.get("id") or f"pair_{index + 1:02d}")
+        context = str(item.get("context") or "")
+        story_x = load_story(str(item["a"]))
+        story_y = load_story(str(item["b"]))
+        swap = rng.random() < 0.5
+        story_a, story_b = (story_y, story_x) if swap else (story_x, story_y)
+        blind.append(
+            {
+                "pair_id": pair_id,
+                "context": context,
+                "story_a": story_a,
+                "story_b": story_b,
+            }
+        )
+        mapping[pair_id] = {
+            "a": str(item["b"] if swap else item["a"]),
+            "b": str(item["a"] if swap else item["b"]),
+            "source_a": str(item["a"]),
+            "source_b": str(item["b"]),
+            "context": context,
+        }
+    (out / "blind_pairs.json").write_text(
+        json.dumps({"pairs": blind}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    (out / "mapping.json").write_text(
+        json.dumps(mapping, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    with (out / "ratings.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        for row in blind:
+            writer.writerow(
+                {
+                    "pair_id": row["pair_id"],
+                    "rater": "",
+                    "winner": "",
+                    **{item["id"]: "" for item in DIMENSIONS},
+                }
+            )
+    return {
+        "pairs": len(blind),
+        "out": str(out),
+        "files": ["blind_pairs.json", "mapping.json", "ratings.csv"],
+    }
+
+
+def _read_ratings(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return [
+            dict(row)
+            for row in csv.DictReader(handle)
+            if str(row.get("rater") or "").strip()
+        ]
+
+
+def _majority(values: list[str]) -> str:
+    counts = {key: values.count(key) for key in ("A", "B", "tie")}
+    if not values:
+        return "tie"
+    best = max(counts.values())
+    winners = [key for key, count in counts.items() if count == best]
+    return winners[0] if len(winners) == 1 else "tie"
+
+
+def _agreement(left: list[str], right: list[str]) -> float:
+    if not left:
+        return 0.0
+    return round(
+        sum(1 for a, b in zip(left, right) if a == b) / len(left),
+        3,
+    )
+
+
+def _inter_rater_agreement(by_pair: dict[str, list[dict[str, str]]]) -> float:
+    """同一对样本上，任意两名评审 winner 一致的比例。"""
+    scores: list[float] = []
+    for rows in by_pair.values():
+        values = [
+            str(row.get("winner") or "").strip()
+            for row in rows
+            if str(row.get("winner") or "").strip() in {"A", "B", "tie"}
+        ]
+        if len(values) < 2:
+            continue
+        pairs = 0
+        same = 0
+        for index, left in enumerate(values):
+            for right in values[index + 1 :]:
+                pairs += 1
+                same += 1 if left == right else 0
+        if pairs:
+            scores.append(same / pairs)
+    return round(sum(scores) / len(scores), 3) if scores else 0.0
+
+
+def score_ratings(
+    session_dir: str,
+    *,
+    judge: Callable[[list[dict[str, str]]], str] | None = None,
+) -> dict[str, Any]:
+    root = Path(session_dir)
+    blind = json.loads((root / "blind_pairs.json").read_text(encoding="utf-8"))["pairs"]
+    ratings = _read_ratings(root / "ratings.csv")
+    by_pair: dict[str, list[dict[str, str]]] = {}
+    for row in ratings:
+        by_pair.setdefault(str(row["pair_id"]), []).append(row)
+
+    human: list[str] = []
+    llm: list[str] = []
+    pair_rows = []
+    for item in blind:
+        pair_id = str(item["pair_id"])
+        rows = by_pair.get(pair_id, [])
+        values = [str(row.get("winner") or "").strip() for row in rows]
+        values = [value for value in values if value in {"A", "B", "tie"}]
+        human_winner = _majority(values)
+        human.append(human_winner)
+        row = {
+            "pair_id": pair_id,
+            "human": human_winner,
+            "votes": values,
+            "raters": len(values),
+        }
+        if judge is not None:
+            verdict = judge_pairwise(
+                judge,
+                item["story_a"],
+                item["story_b"],
+                context=str(item.get("context") or ""),
+                balanced=True,
+            )
+            llm.append(str(verdict["overall"]))
+            row["llm"] = verdict["overall"]
+        pair_rows.append(row)
+    report = {
+        "schema_version": "judge_calibration.v1",
+        "pairs": len(blind),
+        "human_votes": len(ratings),
+        "human_agreement": _inter_rater_agreement(by_pair),
+        "rows": pair_rows,
+    }
+    if judge is not None and llm:
+        report["llm_agreement"] = _agreement(human, llm)
+        report["llm_vs_human"] = [
+            {"pair_id": row["pair_id"], "human": row["human"], "llm": row.get("llm")}
+            for row in pair_rows
+        ]
+    return report
+
+
+def _http_judge(messages: list[dict[str, str]]) -> str:
+    import httpx
+
+    from app.config import settings
+    from app.infrastructure.llm.base import reasoning_effort_param
+
+    if not settings.deepseek_api_key:
+        raise SystemExit("未配置 DEEPSEEK_API_KEY")
+    payload = {
+        "model": settings.deepseek_model,
+        "temperature": 0,
+        "max_tokens": 800,
+        "messages": messages,
+        **reasoning_effort_param(),
+    }
+    with httpx.Client(timeout=60) as client:
+        response = client.post(
+            f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+            json=payload,
+            headers={
+                "Authorization": f"Bearer {settings.deepseek_api_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        response.raise_for_status()
+        return str(response.json()["choices"][0]["message"]["content"])
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    if args.export:
+        out = args.out or str(Path(args.export).with_suffix(""))
+        print(json.dumps(export_pairs(args.export, out, args.seed), ensure_ascii=False))
+    else:
+        report = score_ratings(
+            args.score,
+            judge=_http_judge if args.with_llm else None,
+        )
+        print(json.dumps(report, ensure_ascii=False, indent=2))
