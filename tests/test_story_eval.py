@@ -1,0 +1,108 @@
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.application.story_eval_service import (
+    golden_report,
+    module_graph_report,
+    room_report,
+)
+
+
+def _sheet() -> dict:
+    return {
+        "key_nodes": [
+            {
+                "id": "kn_01",
+                "required_facts": ["事实一"],
+                "links": [{"to": "kn_02", "kind": "clue"}],
+                "key_items": [{"name": "钥匙", "clue_id": "clue_01"}],
+            },
+            {"id": "kn_02", "required_facts": ["事实二"], "links": []},
+        ],
+        "clues": [{"id": "clue_01"}],
+        "endings": [
+            {"id": "ending_good", "default": True},
+            {"id": "ending_lost", "guaranteed": True},
+        ],
+    }
+
+
+def test_module_graph_passes_complete_graph() -> None:
+    report = module_graph_report(_sheet())
+    assert report["status"] == "pass"
+    assert report["unreachable_nodes"] == []
+    assert report["unknown_links"] == []
+    assert report["guaranteed_endings"] == ["ending_lost"]
+
+
+def test_module_graph_fails_unknown_link_and_missing_guaranteed() -> None:
+    sheet = _sheet()
+    sheet["key_nodes"][1]["links"] = [{"to": "kn_99"}]
+    sheet["endings"] = [{"id": "ending_good", "default": True}]
+    report = module_graph_report(sheet)
+    assert report["status"] == "fail"
+    assert report["unknown_links"]
+    assert "缺少 guaranteed 结局" in report["fail_reasons"]
+
+
+def test_module_graph_warns_unreachable_node() -> None:
+    sheet = _sheet()
+    sheet["key_nodes"].extend(
+        [
+            {"id": "kn_orphan_a", "links": [{"to": "kn_orphan_b"}]},
+            {"id": "kn_orphan_b", "links": [{"to": "kn_orphan_a"}]},
+        ]
+    )
+    report = module_graph_report(sheet)
+    assert report["status"] == "warn"
+    assert "kn_orphan_a" in report["unreachable_nodes"]
+    assert "kn_orphan_b" in report["unreachable_nodes"]
+
+
+def test_golden_report_marks_historical_deviations() -> None:
+    golden = json.loads(
+        Path("data/golden/stories/the_sleepless_castle_room104.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    report = golden_report(golden)
+    assert report["status"] == "fail"
+    assert "single_public_check_per_turn" in report["failed_gates"]
+    assert "single_ai_message_per_narrative" in report["failed_gates"]
+    assert report["gates"]["single_public_check_per_turn"]["max"] == 2
+    assert report["gates"]["single_ai_message_per_narrative"]["max"] == 6
+
+
+def test_room_report_covers_structural_metrics(client: TestClient) -> None:
+    profile = next(
+        item
+        for item in client.get("/api/v1/me/profiles").json()["items"]
+        if item["slot"] == "coc"
+    )
+    created = client.post(
+        "/api/v1/rooms",
+        json={
+            "profile_id": profile["id"],
+            "ruleset_id": "coc7e",
+            "content_pack_id": "core_coc7e",
+            "module_id": "the_thirteenth_bell",
+            "character": {"source": "pregen", "id": "reporter"},
+        },
+    ).json()
+    room_id = created["session_id"]
+    client.post(f"/api/v1/rooms/{room_id}/start?profile_id={profile['id']}")
+    client.post(
+        f"/api/v1/rooms/{room_id}/actions?profile_id={profile['id']}",
+        json={"text": "我调查钟楼门上的抓痕"},
+    )
+
+    report = room_report(room_id)
+    assert report["schema_version"] == "story_eval.v1"
+    assert report["kind"] == "room"
+    assert report["observed"]["actions"] >= 1
+    assert report["graph"]["status"] != "fail"
+    assert "single_public_check_per_turn" in report["gates"]
+    assert "single_ai_message_per_narrative" in report["gates"]
+    assert "visible_tool_errors" in report["observed"]

@@ -1,0 +1,434 @@
+"""故事结构评测：确定性硬门槛优先，主观评分后置。
+
+本服务只读房间/事件/黄金集，不参与对局。输出 `story_eval.v1`：
+- 节点图可达性、结局覆盖、关键线索/道具引用；
+- 每回合检定数、每轮 AI 发言数、可见工具错误；
+- 必需事实召回、校验问题、路由意图分布；
+- 黄金集的观测值与回归目标差异。
+
+LLM-as-Judge、VAD、张力探针属于后续诊断层，不在本服务里做硬门槛。
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from typing import Any
+
+from app.application.debug_snapshot import DebugSnapshotService
+from app.infrastructure.db.models import Room
+from app.infrastructure.db.repository import GameRepository
+from app.infrastructure.db.session import db_session
+
+SCHEMA_VERSION = "story_eval.v1"
+
+
+def _payload(event: dict[str, Any]) -> dict[str, Any]:
+    payload = event.get("payload")
+    return payload if isinstance(payload, dict) else {}
+
+
+def _events_by_turn(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    turns: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for event in events:
+        if event.get("type") == "action.declared":
+            current = {
+                "turn_id": str(_payload(event).get("turn_id") or ""),
+                "action": str(_payload(event).get("text") or ""),
+                "events": [event],
+            }
+            turns.append(current)
+        elif current is not None:
+            current["events"].append(event)
+    return turns
+
+
+def _ai_messages_per_narrative(events: list[dict[str, Any]]) -> list[int]:
+    counts: list[int] = []
+    current = 0
+    for event in events:
+        if event.get("type") == "narrative.completed":
+            if current:
+                counts.append(current)
+            current = 0
+        elif event.get("type") == "room.chat" and _payload(event).get("ai") is True:
+            current += 1
+    if current:
+        counts.append(current)
+    return counts
+
+
+def _visible_tool_errors(events: list[dict[str, Any]]) -> int:
+    total = 0
+    for event in events:
+        if event.get("type") != "system.message":
+            continue
+        text = str(_payload(event).get("text") or "")
+        if (
+            "工具 " in text
+            and "失败" in text
+            and event.get("visibility") in {"table", "public"}
+        ):
+            total += 1
+    return total
+
+
+def _cycles(nodes: dict[str, dict[str, Any]]) -> list[list[str]]:
+    """返回检测到的环；用于提示，不默认判失败。"""
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    found: list[list[str]] = []
+
+    def walk(node_id: str, stack: list[str]) -> None:
+        if node_id in visiting:
+            start = stack.index(node_id) if node_id in stack else 0
+            found.append(stack[start:] + [node_id])
+            return
+        if node_id in visited:
+            return
+        visiting.add(node_id)
+        stack.append(node_id)
+        for link in nodes.get(node_id, {}).get("links") or []:
+            if not isinstance(link, dict):
+                continue
+            target = str(link.get("to") or "")
+            if target in nodes:
+                walk(target, stack)
+        stack.pop()
+        visiting.discard(node_id)
+        visited.add(node_id)
+
+    for node_id in nodes:
+        walk(node_id, [])
+    return found
+
+
+def module_graph_report(run_sheet: dict[str, Any]) -> dict[str, Any]:
+    """关键节点图的结构检查：可达、无未知边、结局覆盖、引用完整。"""
+    raw_nodes = [
+        node
+        for node in (run_sheet.get("key_nodes") or [])
+        if isinstance(node, dict) and node.get("id")
+    ]
+    nodes = {str(node["id"]): node for node in raw_nodes}
+    links: list[dict[str, Any]] = []
+    incoming: Counter[str] = Counter()
+    unknown_links: list[dict[str, str]] = []
+    for source_id, node in nodes.items():
+        for link in node.get("links") or []:
+            if not isinstance(link, dict):
+                continue
+            target = str(link.get("to") or "")
+            if not target:
+                continue
+            links.append(
+                {
+                    "from": source_id,
+                    "to": target,
+                    "kind": str(link.get("kind") or ""),
+                    "condition": str(link.get("condition") or ""),
+                }
+            )
+            if target not in nodes:
+                unknown_links.append({"from": source_id, "to": target})
+            else:
+                incoming[target] += 1
+    roots = [node_id for node_id in nodes if incoming[node_id] == 0] or list(nodes)
+    reachable: set[str] = set()
+    stack = list(roots)
+    while stack:
+        node_id = stack.pop()
+        if node_id in reachable or node_id not in nodes:
+            continue
+        reachable.add(node_id)
+        for link in nodes[node_id].get("links") or []:
+            if isinstance(link, dict) and str(link.get("to") or "") in nodes:
+                stack.append(str(link["to"]))
+    unreachable = sorted(set(nodes) - reachable)
+    terminal = sorted(
+        node_id
+        for node_id, node in nodes.items()
+        if not any(
+            isinstance(link, dict) and str(link.get("to") or "") in nodes
+            for link in node.get("links") or []
+        )
+    )
+    cycles = _cycles(nodes)
+    ending_ids = [
+        str(item.get("id"))
+        for item in (run_sheet.get("endings") or [])
+        if isinstance(item, dict) and item.get("id")
+    ]
+    guaranteed = [
+        str(item.get("id"))
+        for item in (run_sheet.get("endings") or [])
+        if isinstance(item, dict) and item.get("guaranteed")
+    ]
+    default = [
+        str(item.get("id"))
+        for item in (run_sheet.get("endings") or [])
+        if isinstance(item, dict) and item.get("default")
+    ]
+    clue_ids = {
+        str(item.get("id"))
+        for item in (run_sheet.get("clues") or [])
+        if isinstance(item, dict) and item.get("id")
+    }
+    missing_clue_refs: list[dict[str, str]] = []
+    for node_id, node in nodes.items():
+        for item in node.get("key_items") or []:
+            if not isinstance(item, dict):
+                continue
+            clue_id = str(item.get("clue_id") or "")
+            if clue_id and clue_id not in clue_ids:
+                missing_clue_refs.append({"node_id": node_id, "clue_id": clue_id})
+    required_facts = sum(
+        len(node.get("required_facts") or []) for node in nodes.values()
+    )
+    fail_reasons: list[str] = []
+    warn_reasons: list[str] = []
+    if not nodes:
+        fail_reasons.append("没有关键节点")
+    if unknown_links:
+        fail_reasons.append(f"存在 {len(unknown_links)} 条未知节点连线")
+    if not guaranteed:
+        fail_reasons.append("缺少 guaranteed 结局")
+    if unreachable:
+        warn_reasons.append(f"存在不可达节点：{', '.join(unreachable)}")
+    if cycles:
+        warn_reasons.append(f"存在 {len(cycles)} 个环")
+    if missing_clue_refs:
+        warn_reasons.append(f"存在 {len(missing_clue_refs)} 个关键道具引用不存在的线索")
+    status = "fail" if fail_reasons else "warn" if warn_reasons else "pass"
+    return {
+        "status": status,
+        "fail_reasons": fail_reasons,
+        "warn_reasons": warn_reasons,
+        "node_count": len(nodes),
+        "link_count": len(links),
+        "roots": roots,
+        "reachable_nodes": sorted(reachable),
+        "unreachable_nodes": unreachable,
+        "terminal_nodes": terminal,
+        "cycles": cycles,
+        "unknown_links": unknown_links,
+        "ending_count": len(ending_ids),
+        "ending_ids": ending_ids,
+        "guaranteed_endings": guaranteed,
+        "default_endings": default,
+        "required_fact_count": required_facts,
+        "missing_clue_refs": missing_clue_refs,
+    }
+
+
+def _snapshot_metrics(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
+    recalls = [
+        float(payload["required_fact_recall"])
+        for snapshot in snapshots
+        if isinstance(
+            (payload := (snapshot.get("payload") or {})).get("required_fact_recall"),
+            (int, float),
+        )
+    ]
+    missing = sum(
+        len(payload.get("missing_required_facts") or [])
+        for snapshot in snapshots
+        if isinstance(payload := (snapshot.get("payload") or {}), dict)
+    )
+    validation_issues = 0
+    blocked = 0
+    for snapshot in snapshots:
+        payload = snapshot.get("payload") or {}
+        validation = payload.get("narration_validation") or {}
+        validation_issues += len(validation.get("issues") or [])
+        if validation.get("blocked"):
+            blocked += 1
+    intents = Counter(
+        str((snapshot.get("payload") or {}).get("intent_label") or "unclassified")
+        for snapshot in snapshots
+    )
+    return {
+        "snapshot_count": len(snapshots),
+        "required_fact_recall_avg": (
+            round(sum(recalls) / len(recalls), 3) if recalls else None
+        ),
+        "required_fact_samples": len(recalls),
+        "missing_required_facts": missing,
+        "validation_issues": validation_issues,
+        "validation_blocked_turns": blocked,
+        "intents": dict(sorted(intents.items())),
+    }
+
+
+def room_report(room_id: int, *, snapshot_limit: int = 500) -> dict[str, Any]:
+    """一局的结构报告；只读，不改变房间。"""
+    repo = GameRepository()
+    with db_session() as session:
+        room = repo.get_room(session, room_id)
+        if room is None:
+            raise ValueError(f"房间不存在：{room_id}")
+        events = repo.list_events(session, room.id)
+        snapshots = DebugSnapshotService().list(session, room.id, limit=snapshot_limit)
+        state = dict(room.state_json or {})
+        run_sheet = dict(room.run_sheet_json or {})
+        room_info = {
+            "id": room.id,
+            "code": room.code,
+            "title": room.title,
+            "module_id": room.module_id,
+            "ruleset_id": room.ruleset_id,
+            "status": room.status,
+            "started_at": str(room.started_at or ""),
+            "ended_at": str(room.ended_at or ""),
+        }
+    turns = _events_by_turn(events)
+    checks_per_turn = [
+        sum(
+            1
+            for event in turn["events"]
+            if event.get("type") in {"check.resolved", "check.hidden"}
+        )
+        for turn in turns
+    ]
+    ai_per_narrative = _ai_messages_per_narrative(events)
+    node_path = [
+        {
+            "node_id": _payload(event).get("node_id"),
+            "next": _payload(event).get("next"),
+            "outcome": _payload(event).get("outcome"),
+            "ending_id": _payload(event).get("ending_id"),
+        }
+        for event in events
+        if event.get("type") == "node.resolved"
+    ]
+    ending_event = next(
+        (
+            _payload(event)
+            for event in reversed(events)
+            if event.get("type") == "ending.reached"
+        ),
+        {},
+    )
+    resolved = {str(item) for item in (state.get("resolved_nodes") or [])}
+    node_ids = [
+        str(node.get("id"))
+        for node in (run_sheet.get("key_nodes") or [])
+        if isinstance(node, dict) and node.get("id")
+    ]
+    unresolved = [node_id for node_id in node_ids if node_id not in resolved]
+    graph = module_graph_report(run_sheet)
+    snapshot_metrics = _snapshot_metrics(snapshots)
+    visible_errors = _visible_tool_errors(events)
+    max_checks = max(checks_per_turn) if checks_per_turn else 0
+    max_ai = max(ai_per_narrative) if ai_per_narrative else 0
+    gates = {
+        "graph": {
+            "ok": graph["status"] != "fail",
+            "status": graph["status"],
+        },
+        "single_public_check_per_turn": {
+            "ok": max_checks <= 1,
+            "max": max_checks,
+        },
+        "single_ai_message_per_narrative": {
+            "ok": max_ai <= 1,
+            "max": max_ai,
+        },
+        "no_visible_tool_errors": {
+            "ok": visible_errors == 0,
+            "count": visible_errors,
+        },
+        "required_fact_recall": {
+            "ok": (
+                snapshot_metrics["required_fact_recall_avg"] is None
+                or snapshot_metrics["required_fact_recall_avg"] >= 0.95
+            ),
+            "value": snapshot_metrics["required_fact_recall_avg"],
+        },
+    }
+    failed = [name for name, gate in gates.items() if not gate["ok"]]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "room",
+        "room": room_info,
+        "observed": {
+            "actions": len(turns),
+            "public_checks": sum(
+                1 for event in events if event.get("type") == "check.resolved"
+            ),
+            "hidden_checks": sum(
+                1 for event in events if event.get("type") == "check.hidden"
+            ),
+            "checks_per_turn": checks_per_turn,
+            "ai_messages_per_narrative": ai_per_narrative,
+            "visible_tool_errors": visible_errors,
+            "items_created": sum(
+                1 for event in events if event.get("type") == "item.created"
+            ),
+            "items_used": sum(
+                1 for event in events if event.get("type") == "item.used"
+            ),
+            "clues": list(state.get("clues") or []),
+            "resolved_nodes": sorted(resolved),
+            "unresolved_nodes": unresolved,
+            "node_path": node_path,
+            "ending": ending_event,
+            **snapshot_metrics,
+        },
+        "graph": graph,
+        "gates": gates,
+        "failed_gates": failed,
+        "status": "pass" if not failed else "fail",
+    }
+
+
+def golden_report(golden: dict[str, Any]) -> dict[str, Any]:
+    """黄金集报告：历史观测 vs 当前回归目标。"""
+    observed = golden.get("observed") or {}
+    expectations = golden.get("expectations") or {}
+    checks = [int(item) for item in (observed.get("checks_per_turn") or [])]
+    ai = [int(item) for item in (observed.get("ai_messages_per_narrative") or [])]
+    observed_checks_max = max(checks) if checks else 0
+    observed_ai_max = max(ai) if ai else 0
+    gates = {
+        "single_public_check_per_turn": {
+            "ok": observed_checks_max
+            <= int(expectations.get("public_checks_per_turn_max") or 1),
+            "max": observed_checks_max,
+            "target": int(expectations.get("public_checks_per_turn_max") or 1),
+        },
+        "single_ai_message_per_narrative": {
+            "ok": observed_ai_max
+            <= int(expectations.get("ai_messages_per_narrative_max") or 1),
+            "max": observed_ai_max,
+            "target": int(expectations.get("ai_messages_per_narrative_max") or 1),
+        },
+        "no_visible_tool_errors": {
+            "ok": int(observed.get("visible_tool_errors") or 0) == 0,
+            "count": int(observed.get("visible_tool_errors") or 0),
+        },
+        "completed": {
+            "ok": bool(expectations.get("completed")),
+            "expected": bool(expectations.get("completed")),
+        },
+        "ending_id": {
+            "ok": bool((observed.get("ending") or {}).get("ending_id"))
+            and (observed.get("ending") or {}).get("ending_id")
+            == expectations.get("ending_id"),
+            "observed": (observed.get("ending") or {}).get("ending_id"),
+            "expected": expectations.get("ending_id"),
+        },
+    }
+    failed = [name for name, gate in gates.items() if not gate["ok"]]
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "golden",
+        "source": golden.get("source") or {},
+        "observed": observed,
+        "expectations": expectations,
+        "review": golden.get("review") or {},
+        "gates": gates,
+        "failed_gates": failed,
+        "status": "pass" if not failed else "fail",
+        "historical": True,
+    }

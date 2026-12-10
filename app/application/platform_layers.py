@@ -464,6 +464,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/flywheel_service.py",
             "app/application/character_agent_eval.py",
             "app/application/style_metrics.py",
+            "app/application/story_eval_service.py",
         ],
         "resources": [],
         "entrypoints": [
@@ -517,6 +518,8 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_eval_harness.py",
             "tests/test_gm_mode.py",
             "tests/test_coc_golden.py",
+            "tests/test_story_eval.py",
+            "tests/test_story_golden.py",
         ],
         "gaps": [
             "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。",

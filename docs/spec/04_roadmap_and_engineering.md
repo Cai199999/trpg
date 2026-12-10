@@ -320,3 +320,22 @@ Web/PWA → Java BFF（账号/配额/计费/管理/审计）
 - 世界线启用；
 - 知识图谱与四层检索；
 - 网格 VTT。
+
+## 9. 2026-12-10 评测与演进 v2
+
+P1–P5 已完成；后续计划以 `44_story_quality_evaluation.md` 为准：
+
+- 结构硬门槛（节点可达、结局覆盖、事实召回、路由、泄露、节奏、道具）；
+- 次要节点创造力与一致性（注入元素、RAG 整合、分支补偿）；
+- 世界回应/氛围探针（偏离行动的世界内后果）；
+- LLM-as-Judge 只做相对排序；
+- 客观探针（VAD、抽样张力）只做诊断；
+- MySQL/并发作为并行生产轨道，3D 资产化仍最后做。
+
+现有入口：
+
+```bash
+python scripts/story_eval.py --room-id <id>
+python scripts/story_eval.py --pack core_coc7e --module-id the_sleepless_castle
+python scripts/story_eval.py --golden data/golden/stories/the_sleepless_castle_room104.json
+```

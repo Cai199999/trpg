@@ -64,6 +64,8 @@ SCRIPT_LAYERS = {
     "scripts/eval_e2e.py": "L8",
     "scripts/build_coc_golden.py": "L8",
     "scripts/compare_coc_style.py": "L8",
+    "scripts/story_eval.py": "L8",
+    "scripts/export_story_golden.py": "L8",
     "scripts/layers.py": "L11",
     "scripts/dev_up.py": "L9",
     "scripts/run_house.py": "L9",
