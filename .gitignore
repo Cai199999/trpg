@@ -25,3 +25,6 @@ data/visual/
 
 # RAG 窗口评测日志（真实模型输出，保留 JSON 报告）
 data/golden/rag/*.log
+
+# 盲评云端持久化票数
+data/golden/judge/session-01/cloud-data/

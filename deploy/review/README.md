@@ -40,6 +40,31 @@ docker run -d --name trpg-judge-review \
 
 打开 `http://<主机>:8910/review.html`。
 
+### 当前工作区已部署
+
+已用工作区 Docker 启动独立容器（未动中间件容器）：
+
+```text
+容器名：trpg-judge-review
+端口：8912 -> 8910
+票数目录：data/golden/judge/session-01/cloud-data
+```
+
+当前主机内网地址：
+
+```text
+http://192.168.171.131:8912/review.html
+http://192.168.171.131:8912/summary.html
+```
+
+该地址是内网/私有 IP，不是公网。若需要外部评审访问，需要：
+
+- 云安全组/防火墙放行 8912；或
+- 通过公网负载均衡/反向代理；或
+- 使用 Cloudflare Tunnel 等内网穿透。
+
+同目录的 `docker-compose.yml` 可用于后续重启/重建。
+
 ## 重要
 
 - 不要把 `data/golden/judge/session-*/mapping.json` 放进公开静态目录；

@@ -1,0 +1,11 @@
+services:
+  review:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.review
+    container_name: trpg-judge-review
+    ports:
+      - "8912:8910"
+    volumes:
+      - ../../data/golden/judge/session-01/cloud-data:/data
+    restart: unless-stopped
