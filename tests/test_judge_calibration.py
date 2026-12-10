@@ -69,3 +69,20 @@ def test_score_ratings_computes_inter_rater_agreement(tmp_path: Path) -> None:
     report = score_ratings(str(session))
     assert report["human_agreement"] == 0.0
     assert report["rows"][0]["human"] == "tie"
+
+
+def test_score_ratings_reads_exported_files(tmp_path: Path) -> None:
+    pairs = _write_pairs(tmp_path)
+    session = tmp_path / "session"
+    export_pairs(str(pairs), str(session), seed=3)
+    (session / "ratings.csv").unlink()
+    for rater, winner in (("rater1", "A"), ("rater2", "A")):
+        path = session / f"ratings_{rater}.csv"
+        path.write_text(
+            "pair_id,rater,winner\n" f"pair_01,{rater},{winner}\n",
+            encoding="utf-8",
+        )
+    report = score_ratings(str(session))
+    assert report["pairs"] == 1
+    assert report["human_votes"] == 2
+    assert report["human_agreement"] == 1.0

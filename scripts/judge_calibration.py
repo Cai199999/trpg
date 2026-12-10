@@ -126,12 +126,20 @@ def export_pairs(pairs_path: str, out_dir: str, seed: int = 7) -> dict[str, Any]
 
 
 def _read_ratings(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8", newline="") as handle:
-        return [
-            dict(row)
-            for row in csv.DictReader(handle)
-            if str(row.get("rater") or "").strip()
-        ]
+    """读取 ratings.csv 以及网页导出的 ratings_<rater>.csv。"""
+    files = [path] if path.exists() else []
+    files.extend(
+        item for item in sorted(path.parent.glob("ratings*.csv")) if item != path
+    )
+    rows: list[dict[str, str]] = []
+    for file in files:
+        with file.open(encoding="utf-8", newline="") as handle:
+            rows.extend(
+                dict(row)
+                for row in csv.DictReader(handle)
+                if str(row.get("rater") or "").strip()
+            )
+    return rows
 
 
 def _majority(values: list[str]) -> str:

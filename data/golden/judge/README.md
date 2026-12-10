@@ -100,6 +100,9 @@ python scripts/judge_calibration.py --score data/golden/judge/session-20261210 -
 - `llm_agreement`：LLM 与人类多数意见一致率；
 - 逐 pair 的 human/LLM 对照。
 
+网页导出的 `ratings_<rater>.csv` 不需要合并；`--score` 会自动读取
+session 目录下所有 `ratings*.csv`。
+
 ## 5. 判定建议
 
 - 人类彼此一致率 < 0.6：先修 rubric 或样本，不要急着评 Judge；
