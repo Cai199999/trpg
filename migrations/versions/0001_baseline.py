@@ -40,7 +40,7 @@ def upgrade() -> None:
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
         sa.Column("code", sa.String(8), nullable=False, unique=True),
         sa.Column("title", sa.String(80), nullable=False),
-        sa.Column("host_id", BigIntPK, sa.ForeignKey("user.id"), nullable=False),
+        sa.Column("host_id", BigIntPK, nullable=False),
         sa.Column("status", sa.String(24), nullable=False),
         sa.Column("dm_mode", sa.Boolean(), nullable=False),
         sa.Column("difficulty", sa.String(16), nullable=False),
@@ -60,8 +60,8 @@ def upgrade() -> None:
     op.create_table(
         "room_member",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("room_id", BigIntPK, sa.ForeignKey("room.id"), nullable=False),
-        sa.Column("user_id", BigIntPK, sa.ForeignKey("user.id"), nullable=True),
+        sa.Column("room_id", BigIntPK, nullable=False),
+        sa.Column("user_id", BigIntPK, nullable=True),
         sa.Column("role", sa.String(16), nullable=False),
         sa.Column("is_ai", sa.Boolean(), nullable=False),
         sa.Column("seat_no", sa.Integer(), nullable=False),
@@ -75,7 +75,7 @@ def upgrade() -> None:
     op.create_table(
         "character",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("owner_id", BigIntPK, sa.ForeignKey("user.id"), nullable=False),
+        sa.Column("owner_id", BigIntPK, nullable=False),
         sa.Column("ruleset_id", sa.String(32), nullable=False),
         sa.Column("schema_version", sa.String(16), nullable=False),
         sa.Column("name", sa.String(64), nullable=False),
@@ -88,13 +88,9 @@ def upgrade() -> None:
     op.create_table(
         "room_character",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("room_id", BigIntPK, sa.ForeignKey("room.id"), nullable=False),
-        sa.Column(
-            "member_id", BigIntPK, sa.ForeignKey("room_member.id"), nullable=False
-        ),
-        sa.Column(
-            "character_id", BigIntPK, sa.ForeignKey("character.id"), nullable=True
-        ),
+        sa.Column("room_id", BigIntPK, nullable=False),
+        sa.Column("member_id", BigIntPK, nullable=False),
+        sa.Column("character_id", BigIntPK, nullable=True),
         sa.Column("snapshot_json", sa.JSON(), nullable=False),
         sa.Column("approval_status", sa.String(16), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -105,7 +101,7 @@ def upgrade() -> None:
     op.create_table(
         "event",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("room_id", BigIntPK, sa.ForeignKey("room.id"), nullable=False),
+        sa.Column("room_id", BigIntPK, nullable=False),
         sa.Column("seq", sa.Integer(), nullable=False),
         sa.Column("type", sa.String(64), nullable=False),
         sa.Column("schema_version", sa.Integer(), nullable=False),
@@ -124,7 +120,7 @@ def upgrade() -> None:
     op.create_table(
         "scene",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("room_id", BigIntPK, sa.ForeignKey("room.id"), nullable=False),
+        sa.Column("room_id", BigIntPK, nullable=False),
         sa.Column("name", sa.String(80), nullable=False),
         sa.Column("map_mode", sa.String(16), nullable=False),
         sa.Column("scene_json", sa.JSON(), nullable=False),

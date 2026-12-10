@@ -28,16 +28,13 @@ def upgrade() -> None:
             autoincrement=True,
         ),
         sa.Column("public_id", sa.String(length=32), nullable=False),
-        sa.Column("room_id", sa.BigInteger(), sa.ForeignKey("room.id"), nullable=False),
+        sa.Column("room_id", sa.BigInteger(), nullable=False),
         sa.Column(
             "member_id",
             sa.BigInteger(),
-            sa.ForeignKey("room_member.id"),
             nullable=False,
         ),
-        sa.Column(
-            "profile_id", sa.BigInteger(), sa.ForeignKey("profile.id"), nullable=True
-        ),
+        sa.Column("profile_id", sa.BigInteger(), nullable=True),
         sa.Column("scene_id", sa.String(length=64), nullable=False, server_default=""),
         sa.Column(
             "deadline_node_id",

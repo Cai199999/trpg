@@ -24,11 +24,10 @@ def upgrade() -> None:
     op.create_table(
         "item_instance",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("room_id", sa.BigInteger(), sa.ForeignKey("room.id"), nullable=False),
+        sa.Column("room_id", sa.BigInteger(), nullable=False),
         sa.Column(
             "owner_profile_id",
             sa.BigInteger(),
-            sa.ForeignKey("profile.id"),
             nullable=True,
         ),
         sa.Column(

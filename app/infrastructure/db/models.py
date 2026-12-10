@@ -6,7 +6,6 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     Float,
-    ForeignKey,
     Index,
     Integer,
     String,
@@ -70,9 +69,7 @@ class RuleSetVersion(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    ruleset_id: Mapped[str] = mapped_column(
-        ForeignKey("ruleset.id"), nullable=False, index=True
-    )
+    ruleset_id: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     version: Mapped[str] = mapped_column(String(16), nullable=False)
     engine_key: Mapped[str] = mapped_column(String(64), nullable=False)
     character_schema_version: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -95,9 +92,7 @@ class Profile(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("user.id"), nullable=False, index=True
-    )
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     slot: Mapped[str] = mapped_column(String(16), nullable=False)
     family: Mapped[str] = mapped_column(String(16), nullable=False)
     display_name: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -123,9 +118,7 @@ class UserIdentity(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("user.id"), nullable=False, index=True
-    )
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     provider: Mapped[str] = mapped_column(String(24), nullable=False)
     provider_user_id: Mapped[str] = mapped_column(String(128), nullable=False)
     email: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -147,10 +140,10 @@ class UserPreference(Base):
 
     __tablename__ = "user_preference"
 
-    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), primary_key=True)
-    active_profile_id: Mapped[int | None] = mapped_column(
-        ForeignKey("profile.id"), nullable=True
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=False
     )
+    active_profile_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     language: Mapped[str] = mapped_column(String(16), default="zh-CN", nullable=False)
     content_rating: Mapped[str] = mapped_column(
         String(16), default="mature", nullable=False
@@ -174,7 +167,7 @@ class Room(Base):
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String(8), unique=True, nullable=False)
     title: Mapped[str] = mapped_column(String(80), nullable=False)
-    host_id: Mapped[int] = mapped_column(ForeignKey("user.id"), nullable=False)
+    host_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="lobby", nullable=False)
     dm_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     difficulty: Mapped[str] = mapped_column(
@@ -189,9 +182,7 @@ class Room(Base):
     content_pack_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     module_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    host_profile_id: Mapped[int | None] = mapped_column(
-        ForeignKey("profile.id"), nullable=True
-    )
+    host_profile_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     visibility: Mapped[str] = mapped_column(
         String(16), default="public", nullable=False
     )
@@ -234,13 +225,11 @@ class RoomMember(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
-    user_id: Mapped[int | None] = mapped_column(ForeignKey("user.id"), nullable=True)
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    user_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # 档案是房间座位的实际身份；AI 成员可以为空。
     profile_id: Mapped[int | None] = mapped_column(
-        ForeignKey("profile.id"), nullable=True, index=True
+        BigInteger, nullable=True, index=True
     )
     role: Mapped[str] = mapped_column(String(16), default="player", nullable=False)
     is_ai: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -261,14 +250,10 @@ class SecretThread(Base):
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     public_id: Mapped[str] = mapped_column(String(32), nullable=False)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
-    member_id: Mapped[int] = mapped_column(
-        ForeignKey("room_member.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    member_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     profile_id: Mapped[int | None] = mapped_column(
-        ForeignKey("profile.id"), nullable=True, index=True
+        BigInteger, nullable=True, index=True
     )
     scene_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     deadline_node_id: Mapped[str] = mapped_column(
@@ -302,9 +287,7 @@ class AgentJob(Base):
     __table_args__ = (Index("ix_agent_job_status_available", "status", "available_at"),)
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     kind: Mapped[str] = mapped_column(String(32), nullable=False)
     payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
@@ -330,11 +313,9 @@ class Character(Base):
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     # owner_id 保留用于账号级统计；profile_id 是角色库的实际归属。
-    owner_id: Mapped[int] = mapped_column(
-        ForeignKey("user.id"), nullable=False, index=True
-    )
+    owner_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     profile_id: Mapped[int | None] = mapped_column(
-        ForeignKey("profile.id"), nullable=True, index=True
+        BigInteger, nullable=True, index=True
     )
     ruleset_id: Mapped[str] = mapped_column(String(32), nullable=False)
     ruleset_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
@@ -382,9 +363,7 @@ class CharacterRevision(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    character_id: Mapped[int] = mapped_column(
-        ForeignKey("character.id"), nullable=False, index=True
-    )
+    character_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     sheet_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     ruleset_id: Mapped[str] = mapped_column(String(32), nullable=False)
@@ -429,9 +408,7 @@ class CharacterAgentTrace(Base):
     __table_args__ = (Index("ix_character_agent_trace_profile", "profile_id", "id"),)
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    profile_id: Mapped[int] = mapped_column(
-        ForeignKey("profile.id"), nullable=False, index=True
-    )
+    profile_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     room_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     character_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     provider: Mapped[str] = mapped_column(String(32), default="", nullable=False)
@@ -463,13 +440,9 @@ class RoomCharacter(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
-    member_id: Mapped[int] = mapped_column(ForeignKey("room_member.id"), nullable=False)
-    character_id: Mapped[int | None] = mapped_column(
-        ForeignKey("character.id"), nullable=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    member_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    character_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # 快照在开局时冻结；实时状态写 state_json，避免回放时被改写。
     ruleset_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     ruleset_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
@@ -502,12 +475,10 @@ class ItemInstance(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     # 个人道具归属获得者；公共道具为空。
     owner_profile_id: Mapped[int | None] = mapped_column(
-        ForeignKey("profile.id"), nullable=True, index=True
+        BigInteger, nullable=True, index=True
     )
     container: Mapped[str] = mapped_column(
         String(16), default="personal", nullable=False
@@ -558,12 +529,10 @@ class WarehouseItem(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("user.id"), nullable=False, index=True
-    )
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     # 资产按档案隔离；历史数据可能为 NULL，查询时自然不可见。
     profile_id: Mapped[int | None] = mapped_column(
-        ForeignKey("profile.id"), nullable=True, index=True
+        BigInteger, nullable=True, index=True
     )
     # warehouse：故事外仓库；backpack：账号背包。
     container: Mapped[str] = mapped_column(
@@ -595,9 +564,7 @@ class WarehouseEvent(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("user.id"), nullable=False, index=True
-    )
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     item_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     action: Mapped[str] = mapped_column(String(32), nullable=False)
     from_container: Mapped[str] = mapped_column(String(16), default="", nullable=False)
@@ -624,9 +591,7 @@ class InteractionEvent(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     # 同一回合的输入、提问与系统反馈共享 turn_id。
     turn_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
     # mode 是主持模式（ai_gm / host_gm）；ruleset_mode 是三个游戏（coc/dnd/custom）。
@@ -690,9 +655,7 @@ class TurnSnapshot(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     turn_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
     mode: Mapped[str] = mapped_column(String(16), default="ai_gm", nullable=False)
     ruleset_mode: Mapped[str] = mapped_column(String(16), default="", nullable=False)
@@ -724,9 +687,7 @@ class Feedback(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     profile_id_hash: Mapped[str] = mapped_column(
         String(32), default="", nullable=False, index=True
     )
@@ -748,9 +709,7 @@ class Event(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     seq: Mapped[int] = mapped_column(Integer, nullable=False)
     type: Mapped[str] = mapped_column(String(64), nullable=False)
     schema_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
@@ -774,9 +733,7 @@ class Scene(Base):
     __tablename__ = "scene"
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     map_mode: Mapped[str] = mapped_column(String(16), default="zone", nullable=False)
     # 模组内的字符串 scene id，便于回放与内容包映射。
@@ -803,15 +760,9 @@ class SessionArchive(Base):
     )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("user.id"), nullable=False, index=True
-    )
-    profile_id: Mapped[int] = mapped_column(
-        ForeignKey("profile.id"), nullable=False, index=True
-    )
-    room_id: Mapped[int] = mapped_column(
-        ForeignKey("room.id"), nullable=False, index=True
-    )
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    profile_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(80), nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

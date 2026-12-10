@@ -2,7 +2,7 @@
 
 > 版本：v0.1  
 > 更新：2026-12-02  
-> 状态：部分实现。已完成 PyMySQL 驱动、MySQL 连接池参数、迁移 JSON/TEXT 表达式默认值；四库拓扑、双库测试、并发行锁待推进。  
+> 状态：部分实现。已完成 PyMySQL、连接池、四库空库迁移、SQLite/MySQL 双库测试；并发行锁与事件序号原子化待推进。  
 > 上位文档：`01_product_spec.md`、`02_user_account_api.md`
 
 ## 0. 结论
@@ -110,8 +110,9 @@ GRANT ALL PRIVILEGES ON trpg_test.*   TO 'trpg_agent_app'@'172.18.%';
 ### 2.2 引擎
 
 - `engine.py` 根据 URL scheme 设置参数：
-  - SQLite：`check_same_thread=False`、WAL、`foreign_keys=ON`、`busy_timeout`。
+  - SQLite：`check_same_thread=False`、WAL、`busy_timeout`。
   - MySQL：`pool_pre_ping=True`、`pool_recycle=3600`、`pool_size`、`max_overflow`。
+- **不使用物理外键**：所有 `*_id` 只建普通索引；引用完整性、删除顺序与孤儿数据由应用层负责。
 - 业务代码不判断“当前是 SQLite 还是 MySQL”；判断只出现在 `engine.py`。
 - 健康检查用 `select(literal(1))`，不写裸 SQL。
 
@@ -131,6 +132,7 @@ GRANT ALL PRIVILEGES ON trpg_test.*   TO 'trpg_agent_app'@'172.18.%';
 | 布尔 | INTEGER | TINYINT(1) | `Boolean` |
 | JSON | JSON1 | JSON | `sa.JSON`；不在数据库里做方言 JSON 查询 |
 | 时间 | TEXT | DATETIME(6) | 全部存 UTC；`DateTime(timezone=True)`；应用层转换 |
+| 外键 | 无 | 无 | 不使用物理外键；应用层维护引用完整性与删除顺序 |
 | 枚举 | TEXT + CHECK | VARCHAR | `VARCHAR + Python Enum`，不用数据库 ENUM |
 | 大小写唯一 | NOCASE（仅 ASCII） | `utf8mb4_0900_ai_ci` | 存 `*_normalized` 列并加唯一索引 |
 | Upsert | `ON CONFLICT` | `ON DUPLICATE KEY` | 事务内 select + insert/update，捕获 `IntegrityError` |
@@ -179,7 +181,7 @@ MVP 用 `BIGINT` 自增：
 - 单一迁移链，SQLite 与 MySQL 共用。
 - `render_as_batch=True`，兼容 SQLite 的 ALTER 限制。
 - `compare_type=True`，避免类型漂移。
-- 统一约束命名：`pk_`、`fk_`、`uq_`、`ix_`、`ck_`。
+- 统一约束命名：`pk_`、`uq_`、`ix_`、`ck_`；不使用 `fk_` / 物理外键。
 - 生产变更走 expand/contract：先加列/表，再回填，再删旧列。
 
 ### 4.2 测试矩阵

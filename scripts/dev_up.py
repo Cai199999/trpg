@@ -63,13 +63,20 @@ def _wait_health(url: str, proc: subprocess.Popen, timeout: float = 60.0) -> Non
     raise RuntimeError(f"健康检查超时：{url}")
 
 
-def _database_url(base: str, mode: str) -> str:
-    """把 MySQL 基础连接串派生为 trpg_<mode> 库连接串。"""
+def _database_url(
+    base: str,
+    mode: str,
+    *,
+    prefix: str | None = None,
+    charset: str | None = None,
+) -> str:
+    """把 MySQL 基础连接串派生为 <prefix><mode> 库连接串。"""
     parts = urlsplit(base)
     query = dict(parse_qsl(parts.query))
-    query.setdefault("charset", "utf8mb4")
+    query.setdefault("charset", charset or settings.trpg_mysql_charset)
+    database = f"{prefix or settings.trpg_mysql_db_prefix}{mode}"
     return urlunsplit(
-        (parts.scheme, parts.netloc, f"/trpg_{mode}", urlencode(query), parts.fragment)
+        (parts.scheme, parts.netloc, f"/{database}", urlencode(query), parts.fragment)
     )
 
 

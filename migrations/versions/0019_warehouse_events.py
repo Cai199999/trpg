@@ -22,7 +22,7 @@ def upgrade() -> None:
     op.create_table(
         "warehouse_event",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("user_id", sa.BigInteger(), sa.ForeignKey("user.id"), nullable=False),
+        sa.Column("user_id", sa.BigInteger(), nullable=False),
         sa.Column("item_id", sa.BigInteger(), nullable=True),
         sa.Column("action", sa.String(length=32), nullable=False),
         sa.Column(

@@ -27,7 +27,7 @@ def upgrade() -> None:
             primary_key=True,
             autoincrement=True,
         ),
-        sa.Column("room_id", sa.BigInteger(), sa.ForeignKey("room.id"), nullable=False),
+        sa.Column("room_id", sa.BigInteger(), nullable=False),
         sa.Column("kind", sa.String(length=32), nullable=False),
         sa.Column(
             "payload_json",

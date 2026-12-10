@@ -22,7 +22,7 @@ def upgrade() -> None:
     op.create_table(
         "turn_snapshot",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("room_id", sa.BigInteger(), sa.ForeignKey("room.id"), nullable=False),
+        sa.Column("room_id", sa.BigInteger(), nullable=False),
         sa.Column("turn_id", sa.String(length=32), nullable=False, server_default=""),
         sa.Column("mode", sa.String(length=16), nullable=False, server_default="ai_gm"),
         sa.Column(

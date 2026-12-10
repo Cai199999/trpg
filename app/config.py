@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/trpg.db"
     # MySQL 基础连接串（不含库名），dev_up 会派生 portal/coc/dnd/custom 四库。
     trpg_mysql_base: str = ""
+    # 库名前缀与字符集；不把完整库名写死在启动脚本里。
+    trpg_mysql_db_prefix: str = "trpg_"
+    trpg_mysql_charset: str = "utf8mb4"
     # MySQL 集成测试专用库；未设置时跳过 MySQL 测试矩阵。
     mysql_test_url: str = ""
     # MySQL 连接池；SQLite 不读取这些值。

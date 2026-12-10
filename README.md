@@ -489,7 +489,7 @@ python scripts/run_portal.py --port 8900
 ```
 
 - 只注册/登录一次；Portal 的 `user` / `user_identity` 是账号真源。
-- 模式库只创建同 id 的轻量 user 镜像，用于本地外键。
+- 模式库只创建同 id 的轻量 user 镜像，用于本地账号镜像与关联查询。
 - 前端请求带 `X-Mode: coc|dnd|custom`，Portal 反代到对应服务；
   WebSocket 带 `?mode=`。
 - Portal 的新接口：

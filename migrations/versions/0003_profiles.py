@@ -30,7 +30,7 @@ def upgrade() -> None:
     op.create_table(
         "profile",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("user_id", BigIntPK, sa.ForeignKey("user.id"), nullable=False),
+        sa.Column("user_id", BigIntPK, nullable=False),
         sa.Column("slot", sa.String(16), nullable=False),
         sa.Column("family", sa.String(16), nullable=False),
         sa.Column("display_name", sa.String(64), nullable=False),
@@ -47,7 +47,7 @@ def upgrade() -> None:
     op.create_table(
         "user_identity",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("user_id", BigIntPK, sa.ForeignKey("user.id"), nullable=False),
+        sa.Column("user_id", BigIntPK, nullable=False),
         sa.Column("provider", sa.String(24), nullable=False),
         sa.Column("provider_user_id", sa.String(128), nullable=False),
         sa.Column("email", sa.String(255), nullable=True),
@@ -64,10 +64,8 @@ def upgrade() -> None:
 
     op.create_table(
         "user_preference",
-        sa.Column("user_id", BigIntPK, sa.ForeignKey("user.id"), primary_key=True),
-        sa.Column(
-            "active_profile_id", BigIntPK, sa.ForeignKey("profile.id"), nullable=True
-        ),
+        sa.Column("user_id", BigIntPK, primary_key=True, autoincrement=False),
+        sa.Column("active_profile_id", BigIntPK, nullable=True),
         sa.Column("language", sa.String(16), nullable=False),
         sa.Column("content_rating", sa.String(16), nullable=False),
         sa.Column("preferred_ruleset", sa.String(32), nullable=True),
@@ -84,9 +82,7 @@ def upgrade() -> None:
     op.create_table(
         "character_revision",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column(
-            "character_id", BigIntPK, sa.ForeignKey("character.id"), nullable=False
-        ),
+        sa.Column("character_id", BigIntPK, nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.Column("sheet_json", sa.JSON(), nullable=False),
         sa.Column("ruleset_id", sa.String(32), nullable=False),

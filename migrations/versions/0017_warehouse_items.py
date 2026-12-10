@@ -24,7 +24,7 @@ def upgrade() -> None:
     op.create_table(
         "warehouse_item",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("user_id", sa.BigInteger(), sa.ForeignKey("user.id"), nullable=False),
+        sa.Column("user_id", sa.BigInteger(), nullable=False),
         sa.Column("name", sa.String(length=80), nullable=False),
         sa.Column(
             "description",

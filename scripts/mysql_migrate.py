@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from sqlalchemy import create_engine, text
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
@@ -40,10 +42,26 @@ def parse_args() -> argparse.Namespace:
 def _database_url(base: str, name: str) -> str:
     parts = urlsplit(base)
     query = dict(parse_qsl(parts.query))
-    query.setdefault("charset", "utf8mb4")
+    query.setdefault("charset", settings.trpg_mysql_charset)
+    database = f"{settings.trpg_mysql_db_prefix}{name}"
     return urlunsplit(
-        (parts.scheme, parts.netloc, f"/trpg_{name}", urlencode(query), parts.fragment)
+        (parts.scheme, parts.netloc, f"/{database}", urlencode(query), parts.fragment)
     )
+
+
+def _ensure_version_table(url: str) -> None:
+    """Alembic 默认版本表 VARCHAR(32) 装不下长 revision id。"""
+    charset = settings.trpg_mysql_charset
+    engine = create_engine(url, future=True)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS alembic_version ("
+                "version_num VARCHAR(255) NOT NULL, "
+                "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)"
+                f") ENGINE=InnoDB DEFAULT CHARSET={charset}"
+            )
+        )
 
 
 def main() -> int:
@@ -55,11 +73,12 @@ def main() -> int:
     targets = args.database or list(DATABASES)
     for name in targets:
         url = _database_url(base, name)
+        _ensure_version_table(url)
         env = os.environ.copy()
         env["DATABASE_URL"] = url
         env.pop("APP_MODE", None)
         env.pop("MODE_DATABASE_URL", None)
-        print(f"[mysql] migrate trpg_{name}")
+        print(f"[mysql] migrate {settings.trpg_mysql_db_prefix}{name}")
         result = subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],
             cwd=ROOT,

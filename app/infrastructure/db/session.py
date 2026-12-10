@@ -3,7 +3,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, event, inspect
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import resolve_database_url, settings
@@ -33,21 +33,32 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
 BASELINE_REVISION = "0001_baseline"
 
 
-if DATABASE_URL.startswith("sqlite"):
-
-    @event.listens_for(engine, "connect")
-    def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
-
-
 def _alembic_config() -> Config:
     root = Path(__file__).resolve().parents[3]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
     config.set_main_option("sqlalchemy.url", DATABASE_URL)
     return config
+
+
+def _ensure_version_table() -> None:
+    """MySQL 的 alembic_version 默认 VARCHAR(32)，装不下长 revision id。
+
+    在空库首次升级前先建一张 VARCHAR(255) 的版本表，Alembic 会直接复用；
+    SQLite 不受长度限制，保持原行为。
+    """
+    if engine.dialect.name != "mysql":
+        return
+    charset = settings.trpg_mysql_charset
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS alembic_version ("
+                "version_num VARCHAR(255) NOT NULL, "
+                "CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)"
+                f") ENGINE=InnoDB DEFAULT CHARSET={charset}"
+            )
+        )
 
 
 def init_db() -> None:
@@ -57,6 +68,7 @@ def init_db() -> None:
     2. 已有表但没有 alembic_version（重构前的老库）：先 stamp 基线再升级；
     3. 已有版本：upgrade head（幂等）。
     """
+    _ensure_version_table()
     tables = set(inspect(engine).get_table_names())
     config = _alembic_config()
     if tables and "alembic_version" not in tables:

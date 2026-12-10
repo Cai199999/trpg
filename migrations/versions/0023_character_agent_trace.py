@@ -24,9 +24,7 @@ def upgrade() -> None:
     op.create_table(
         "character_agent_trace",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column(
-            "profile_id", sa.BigInteger(), sa.ForeignKey("profile.id"), nullable=False
-        ),
+        sa.Column("profile_id", sa.BigInteger(), nullable=False),
         sa.Column("room_id", sa.Integer(), nullable=True),
         sa.Column("character_id", sa.Integer(), nullable=True),
         sa.Column("provider", sa.String(length=32), nullable=False, server_default=""),

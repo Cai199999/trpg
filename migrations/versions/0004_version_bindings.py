@@ -27,9 +27,9 @@ def upgrade() -> None:
     op.create_table(
         "session_archive",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column("user_id", BigIntPK, sa.ForeignKey("user.id"), nullable=False),
-        sa.Column("profile_id", BigIntPK, sa.ForeignKey("profile.id"), nullable=False),
-        sa.Column("room_id", BigIntPK, sa.ForeignKey("room.id"), nullable=False),
+        sa.Column("user_id", BigIntPK, nullable=False),
+        sa.Column("profile_id", BigIntPK, nullable=False),
+        sa.Column("room_id", BigIntPK, nullable=False),
         sa.Column("title", sa.String(80), nullable=False),
         sa.Column("ended_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("summary", sa.Text(), nullable=False),

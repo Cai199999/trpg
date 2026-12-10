@@ -142,9 +142,7 @@ def upgrade() -> None:
     op.create_table(
         "ruleset_version",
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
-        sa.Column(
-            "ruleset_id", sa.String(32), sa.ForeignKey("ruleset.id"), nullable=False
-        ),
+        sa.Column("ruleset_id", sa.String(32), nullable=False),
         sa.Column("version", sa.String(16), nullable=False),
         sa.Column("engine_key", sa.String(64), nullable=False),
         sa.Column("character_schema_version", sa.String(16), nullable=False),
