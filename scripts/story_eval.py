@@ -33,6 +33,11 @@ def parse_args() -> argparse.Namespace:
     group.add_argument("--room-id", type=int)
     group.add_argument("--golden")
     group.add_argument("--module-id")
+    group.add_argument(
+        "--all-modules",
+        action="store_true",
+        help="检查所有内容包的全部模组节点图",
+    )
     parser.add_argument("--pack", default="core_coc7e")
     parser.add_argument("--version", default="1.0.0")
     parser.add_argument(
@@ -54,7 +59,45 @@ def main() -> int:
     if args.database_url:
         os.environ["DATABASE_URL"] = args.database_url
     report: dict
-    if args.golden:
+    if args.all_modules:
+        from app.application.story_eval_service import module_graph_report
+        from app.infrastructure.content.loader import ContentPackLoader
+
+        items = []
+        for pack in ContentPackLoader().load_all():
+            for module in pack.modules.values():
+                graph = module_graph_report(module.data)
+                items.append(
+                    {
+                        "pack_id": pack.id,
+                        "pack_version": pack.version,
+                        "module_id": module.id,
+                        "title": module.title,
+                        "status": graph["status"],
+                        "graph": graph,
+                    }
+                )
+        statuses = [item["status"] for item in items]
+        report = {
+            "schema_version": "story_eval.v1",
+            "kind": "module_graph_all",
+            "items": items,
+            "summary": {
+                "modules": len(items),
+                "pass": statuses.count("pass"),
+                "warn": statuses.count("warn"),
+                "fail": statuses.count("fail"),
+            },
+            "status": (
+                "fail"
+                if "fail" in statuses
+                else "warn" if "warn" in statuses else "pass"
+            ),
+            "failed_gates": [
+                item["module_id"] for item in items if item["status"] == "fail"
+            ],
+        }
+    elif args.golden:
         from app.application.story_eval_service import golden_report
 
         golden = json.loads(Path(args.golden).read_text(encoding="utf-8"))

@@ -411,6 +411,7 @@
     {
       "id": "ending_drowned",
       "condition": "outcome:failure",
+      "guaranteed": true,
       "summary": "灯塔在你手里彻底熄灭，海水从地基下漫了上来。",
       "epilogue": "第二天，岛上的灯塔没有再亮过。"
     },

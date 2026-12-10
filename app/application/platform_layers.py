@@ -535,7 +535,12 @@ LAYERS: list[dict[str, Any]] = [
             "app/infrastructure/db/repositories/*.py",
             "app/infrastructure/__init__.py",
         ],
-        "resources": ["migrations/versions", "scripts/dev_up.py", "scripts/run_*.py"],
+        "resources": [
+            "migrations/versions",
+            "migrations/defaults.py",
+            "scripts/dev_up.py",
+            "scripts/run_*.py",
+        ],
         "entrypoints": ["db_session()", "alembic upgrade head", "scripts/dev_up.py"],
         "depends_on": [],
         "signals": [
@@ -561,8 +566,13 @@ LAYERS: list[dict[str, Any]] = [
                 "expect": {"op": ">=", "value": 0},
             },
         ],
-        "tests": ["tests/test_migrations.py", "tests/test_api_contracts.py"],
+        "tests": [
+            "tests/test_migrations.py",
+            "tests/test_api_contracts.py",
+            "tests/test_mysql_readiness.py",
+        ],
         "gaps": [
+            "MySQL 驱动、连接池与迁移默认值已完成；四库拓扑、双库测试与行锁/事件序号并发仍待做。",
             "当前本地默认 SQLite 单写者；多人真实模型长跑前需切 MySQL 或限制单房间。",
         ],
     },

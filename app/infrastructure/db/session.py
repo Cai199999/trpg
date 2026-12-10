@@ -10,13 +10,21 @@ from app.config import resolve_database_url, settings
 
 DATABASE_URL = resolve_database_url()
 
-_engine_kwargs: dict = {}
+_engine_kwargs: dict = {"echo": settings.db_echo}
 if DATABASE_URL.startswith("sqlite"):
     _engine_kwargs["connect_args"] = {"check_same_thread": False}
     if ":///" in DATABASE_URL:
         db_path = DATABASE_URL.split(":///", 1)[1]
         if db_path and db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+else:
+    # MySQL 等网络数据库：避免连接失效与连接数无限增长。
+    _engine_kwargs.update(
+        pool_pre_ping=settings.db_pool_pre_ping,
+        pool_recycle=settings.db_pool_recycle,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+    )
 
 engine = create_engine(DATABASE_URL, future=True, **_engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)

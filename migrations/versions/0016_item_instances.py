@@ -10,6 +10,8 @@ from typing import Union
 import sqlalchemy as sa
 from alembic import op
 
+from migrations.defaults import text_default
+
 revision: str = "0016_item_instances"
 down_revision: Union[str, None] = "0015_turn_snapshots"
 branch_labels: Union[str, tuple[str, ...], None] = None
@@ -39,7 +41,12 @@ def upgrade() -> None:
             server_default="session_item",
         ),
         sa.Column("name", sa.String(length=80), nullable=False),
-        sa.Column("description", sa.Text(), nullable=False, server_default=""),
+        sa.Column(
+            "description",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
         sa.Column("uses_remaining", sa.Integer(), nullable=True),
         sa.Column("effects_json", sa.JSON(), nullable=False),
         sa.Column(

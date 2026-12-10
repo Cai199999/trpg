@@ -61,6 +61,19 @@ def test_module_graph_warns_unreachable_node() -> None:
     assert "kn_orphan_b" in report["unreachable_nodes"]
 
 
+def test_all_content_module_graphs_are_not_fail() -> None:
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    for pack in ContentPackLoader().load_all():
+        for module in pack.modules.values():
+            report = module_graph_report(module.data)
+            assert report["status"] != "fail", (
+                pack.id,
+                module.id,
+                report["fail_reasons"],
+            )
+
+
 def test_golden_report_marks_historical_deviations() -> None:
     golden = json.loads(
         Path("data/golden/stories/the_sleepless_castle_room104.json").read_text(

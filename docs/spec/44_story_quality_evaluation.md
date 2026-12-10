@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0 评测契约与 A1 结构硬门槛已落地；A2–A5 待推进。  
+> 状态：A0 评测契约、A1 结构硬门槛已落地；B1 MySQL 完成第一阶段（驱动/连接池/迁移默认值）；A2–A5 与 B1 四库/并发待推进。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 

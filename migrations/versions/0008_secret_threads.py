@@ -10,6 +10,8 @@ from typing import Union
 import sqlalchemy as sa
 from alembic import op
 
+from migrations.defaults import json_default, text_default
+
 revision: str = "0008_secret_threads"
 down_revision: Union[str, None] = "0007_character_origin"
 branch_labels: Union[str, tuple[str, ...], None] = None
@@ -43,10 +45,30 @@ def upgrade() -> None:
             nullable=False,
             server_default="",
         ),
-        sa.Column("reason", sa.Text(), nullable=False, server_default=""),
-        sa.Column("public_summary", sa.Text(), nullable=False, server_default=""),
-        sa.Column("secret_line", sa.Text(), nullable=False, server_default=""),
-        sa.Column("options_json", sa.JSON(), nullable=False, server_default="[]"),
+        sa.Column(
+            "reason",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
+        sa.Column(
+            "public_summary",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
+        sa.Column(
+            "secret_line",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
+        sa.Column(
+            "options_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "[]"),
+        ),
         sa.Column("suggested", sa.String(length=64), nullable=False, server_default=""),
         sa.Column(
             "default_choice", sa.String(length=64), nullable=False, server_default=""

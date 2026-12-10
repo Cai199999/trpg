@@ -428,6 +428,7 @@
     {
       "id": "ending_death",
       "condition": "outcome:failure",
+      "guaranteed": true,
       "summary": "守誓者完成了契约，灰石祭坛重新安静下来。",
       "epilogue": "第二天，石桥村的名单上少了一个人。"
     },

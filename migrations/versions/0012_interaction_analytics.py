@@ -10,6 +10,8 @@ from typing import Union
 import sqlalchemy as sa
 from alembic import op
 
+from migrations.defaults import json_default, text_default
+
 revision: str = "0012_interaction_analytics"
 down_revision: Union[str, None] = "0011_character_favorite"
 branch_labels: Union[str, tuple[str, ...], None] = None
@@ -30,8 +32,18 @@ def upgrade() -> None:
             "profile_id_hash", sa.String(length=32), nullable=False, server_default=""
         ),
         sa.Column("input_type", sa.String(length=24), nullable=False),
-        sa.Column("action_text", sa.Text(), nullable=False, server_default=""),
-        sa.Column("options_json", sa.JSON(), nullable=False, server_default="[]"),
+        sa.Column(
+            "action_text",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
+        sa.Column(
+            "options_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "[]"),
+        ),
         sa.Column(
             "selected_option",
             sa.String(length=255),
@@ -85,7 +97,12 @@ def upgrade() -> None:
         sa.Column("target_id", sa.String(length=64), nullable=False, server_default=""),
         sa.Column("dimension", sa.String(length=32), nullable=False),
         sa.Column("score", sa.Integer(), nullable=False),
-        sa.Column("comment", sa.Text(), nullable=False, server_default=""),
+        sa.Column(
+            "comment",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.create_index("ix_feedback_room_id", "feedback", ["room_id"])

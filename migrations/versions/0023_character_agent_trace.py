@@ -10,6 +10,8 @@ from typing import Union
 import sqlalchemy as sa
 from alembic import op
 
+from migrations.defaults import json_default
+
 revision: str = "0023_character_agent_trace"
 down_revision: Union[str, None] = "0022_character_templates"
 branch_labels: Union[str, tuple[str, ...], None] = None
@@ -32,13 +34,36 @@ def upgrade() -> None:
         sa.Column(
             "source", sa.String(length=24), nullable=False, server_default="model"
         ),
-        sa.Column("request_json", sa.JSON(), nullable=False, server_default="{}"),
-        sa.Column("raw_output_json", sa.JSON(), nullable=False, server_default="{}"),
-        sa.Column("sheet_json", sa.JSON(), nullable=False, server_default="{}"),
         sa.Column(
-            "fallback_fields_json", sa.JSON(), nullable=False, server_default="[]"
+            "request_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "{}"),
         ),
-        sa.Column("server_skills_json", sa.JSON(), nullable=False, server_default="[]"),
+        sa.Column(
+            "raw_output_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "{}"),
+        ),
+        sa.Column(
+            "sheet_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "{}"),
+        ),
+        sa.Column(
+            "fallback_fields_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "[]"),
+        ),
+        sa.Column(
+            "server_skills_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "[]"),
+        ),
         sa.Column("ready", sa.Boolean(), nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=True),
     )

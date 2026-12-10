@@ -10,6 +10,8 @@ from typing import Union
 import sqlalchemy as sa
 from alembic import op
 
+from migrations.defaults import json_default
+
 revision: str = "0007_character_origin"
 down_revision: Union[str, None] = "0006_room_settings"
 branch_labels: Union[str, tuple[str, ...], None] = None
@@ -31,7 +33,7 @@ def upgrade() -> None:
                 "tags_json",
                 sa.JSON(),
                 nullable=False,
-                server_default=sa.text("'[]'"),
+                server_default=json_default(op.get_bind(), "[]"),
             )
         )
 

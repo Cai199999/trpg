@@ -10,6 +10,12 @@ class Settings(BaseSettings):
 
     trpg_env: str = "dev"
     database_url: str = "sqlite:///./data/trpg.db"
+    # MySQL 连接池；SQLite 不读取这些值。
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_pool_recycle: int = 3600
+    db_pool_pre_ping: bool = True
+    db_echo: bool = False
     # 独立部署模式：coc / dnd / custom / 空（单进程全模式开发）。
     # 设置后默认使用 data/trpg_<mode>.db，并拒绝跨模式档案与房间。
     app_mode: str = ""

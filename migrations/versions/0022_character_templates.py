@@ -10,6 +10,8 @@ from typing import Union
 import sqlalchemy as sa
 from alembic import op
 
+from migrations.defaults import json_default, text_default
+
 revision: str = "0022_character_templates"
 down_revision: Union[str, None] = "0021_warehouse_profile_isolation"
 branch_labels: Union[str, tuple[str, ...], None] = None
@@ -24,10 +26,30 @@ def upgrade() -> None:
         sa.Column("id", BigIntPK, primary_key=True, autoincrement=True),
         sa.Column("key", sa.String(length=64), nullable=False),
         sa.Column("label", sa.String(length=64), nullable=False),
-        sa.Column("aliases_json", sa.JSON(), nullable=False, server_default="[]"),
-        sa.Column("belief", sa.Text(), nullable=False, server_default=""),
-        sa.Column("secret_line", sa.Text(), nullable=False, server_default=""),
-        sa.Column("description", sa.Text(), nullable=False, server_default=""),
+        sa.Column(
+            "aliases_json",
+            sa.JSON(),
+            nullable=False,
+            server_default=json_default(op.get_bind(), "[]"),
+        ),
+        sa.Column(
+            "belief",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
+        sa.Column(
+            "secret_line",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
+        sa.Column(
+            "description",
+            sa.Text(),
+            nullable=False,
+            server_default=text_default(op.get_bind()),
+        ),
         sa.Column(
             "source", sa.String(length=16), nullable=False, server_default="builtin"
         ),
