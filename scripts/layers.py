@@ -70,6 +70,7 @@ SCRIPT_LAYERS = {
     "scripts/story_judge.py": "L8",
     "scripts/judge_calibration.py": "L8",
     "scripts/judge_review_page.py": "L8",
+    "scripts/judge_review_server.py": "L8",
     "scripts/tension_probe.py": "L8",
     "scripts/mysql_migrate.py": "L9",
     "scripts/mysql_backup.py": "L9",

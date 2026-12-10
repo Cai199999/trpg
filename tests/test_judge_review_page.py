@@ -22,6 +22,9 @@ def test_review_page_contains_pair_buttons_and_suggestion() -> None:
     assert 'data-side="A"' in html
     assert 'data-side="B"' in html
     assert "suggestion" in html
+    assert "/api/rating" in html
+    assert "saveRating" in html
+    assert "/summary.html" in html
 
 
 def test_review_page_escapes_story_html() -> None:

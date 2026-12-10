@@ -131,15 +131,33 @@ def _read_ratings(path: Path) -> list[dict[str, str]]:
     files.extend(
         item for item in sorted(path.parent.glob("ratings*.csv")) if item != path
     )
-    rows: list[dict[str, str]] = []
+    rows: dict[tuple[str, str], dict[str, str]] = {}
     for file in files:
         with file.open(encoding="utf-8", newline="") as handle:
-            rows.extend(
-                dict(row)
-                for row in csv.DictReader(handle)
-                if str(row.get("rater") or "").strip()
-            )
-    return rows
+            for row in csv.DictReader(handle):
+                rater = str(row.get("rater") or "").strip()
+                if rater:
+                    rows[(str(row.get("pair_id") or ""), rater)] = dict(row)
+    store_path = path.parent / "ratings_store.json"
+    if store_path.exists():
+        try:
+            store = json.loads(store_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            store = {}
+        if isinstance(store, dict):
+            for pair_id, votes in store.items():
+                if not isinstance(votes, dict):
+                    continue
+                for rater, value in votes.items():
+                    if not isinstance(value, dict):
+                        continue
+                    rows[(str(pair_id), str(rater))] = {
+                        "pair_id": str(pair_id),
+                        "rater": str(rater),
+                        "winner": str(value.get("winner") or ""),
+                        "suggestion": str(value.get("suggestion") or ""),
+                    }
+    return list(rows.values())
 
 
 def _majority(values: list[str]) -> str:

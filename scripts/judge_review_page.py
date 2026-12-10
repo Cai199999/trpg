@@ -162,6 +162,8 @@ def build_html(pairs: list[dict], *, session_name: str, rater: str) -> str:
     background: #1f6feb; color: #fff; cursor: pointer; font-weight: 600;
   }}
   .status {{ color: var(--muted); font-size: 12px; }}
+  .link {{ color: var(--accent); font-size: 12px; text-decoration: none; }}
+  .link:hover {{ text-decoration: underline; }}
   @media (max-width: 900px) {{
     .columns {{ grid-template-columns: 1fr; }}
     .story-text {{ max-height: 280px; }}
@@ -182,6 +184,7 @@ def build_html(pairs: list[dict], *, session_name: str, rater: str) -> str:
   <div id="pairs">{''.join(cards)}</div>
   <div class="footer">
     <button id="export" class="export" type="button">导出评分 CSV</button>
+    <a class="link" href="/summary.html" target="_blank">查看统计</a>
     <span id="status" class="status"></span>
   </div>
 </div>
@@ -203,6 +206,36 @@ function pairState(id) {{
 }}
 function persist() {{
   localStorage.setItem(STORE_KEY, JSON.stringify(state));
+}}
+function setStatus(text) {{
+  const node = document.getElementById("status");
+  if (node) node.textContent = text || "";
+}}
+async function saveRating(pairId, section) {{
+  const current = pairState(pairId);
+  const rater = raterInput.value.trim();
+  if (!rater) {{
+    setStatus("请先填写评审人名字");
+    raterInput.focus();
+    return;
+  }}
+  if (!current.winner) return;
+  try {{
+    const response = await fetch("/api/rating", {{
+      method: "POST",
+      headers: {{ "Content-Type": "application/json" }},
+      body: JSON.stringify({{
+        pair_id: pairId,
+        rater,
+        winner: current.winner,
+        suggestion: current.suggestion || "",
+      }}),
+    }});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    setStatus("已保存：" + rater + " / " + pairId + " / " + current.winner);
+  }} catch (error) {{
+    setStatus("保存失败：请通过 8910 端口页面打开");
+  }}
 }}
 function refreshCard(section) {{
   const id = section.dataset.pairId;
@@ -241,14 +274,18 @@ document.querySelectorAll(".pair").forEach((section) => {{
         otherButton.disabled = story.dataset.side !== side;
       }});
       refreshCard(section);
+      saveRating(id, section);
       const textarea = section.querySelector("textarea");
       if (textarea) textarea.focus();
     }});
   }});
   const textarea = section.querySelector("textarea");
+  let saveTimer = null;
   textarea.addEventListener("input", () => {{
     current.suggestion = textarea.value;
     persist();
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveRating(id, section), 800);
   }});
   refreshCard(section);
 }});

@@ -69,20 +69,25 @@ python scripts/judge_review_page.py \
   --rater rater1
 ```
 
-生成 `review.html`，用本地静态服务打开：
+生成 `review.html` 后，用带统计 API 的小服务打开：
 
 ```bash
-cd data/golden/judge/session-20261210
-python3 -m http.server 8910 --bind 127.0.0.1
+python scripts/judge_review_server.py \
+  --session data/golden/judge/session-20261210 --port 8910
 # http://127.0.0.1:8910/review.html
+# http://127.0.0.1:8910/summary.html
 ```
 
 页面：
 
 - A/B 故事并排；
 - 每边一个“好”按钮，点一个后另一个自动禁用；
-- 每对一个建议栏；
-- 导出 `ratings_<rater>.csv`（含 winner、suggestion）。
+- 点击后立即保存到 `ratings_store.json`；
+- 每对一个建议栏，输入后自动保存；
+- “查看统计”实时显示 A/B/tie 票数与建议；
+- 也可以导出 `ratings_<rater>.csv` 作为离线备份。
+
+统计页只显示 pair 和票数，不显示 `mapping.json` 的 A/B 来源。
 
 ## 4. 统计
 
@@ -100,8 +105,8 @@ python scripts/judge_calibration.py --score data/golden/judge/session-20261210 -
 - `llm_agreement`：LLM 与人类多数意见一致率；
 - 逐 pair 的 human/LLM 对照。
 
-网页导出的 `ratings_<rater>.csv` 不需要合并；`--score` 会自动读取
-session 目录下所有 `ratings*.csv`。
+网页直接保存的 `ratings_store.json` 与导出的 `ratings_<rater>.csv` 都会被
+`--score` 自动读取；不需要手动合并。
 
 ## 5. 判定建议
 
