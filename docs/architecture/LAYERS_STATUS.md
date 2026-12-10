@@ -1,6 +1,6 @@
 # 层状态与可检测性
 
-> 生成时间：2026-12-10 12:13:41；由 `python scripts/layers.py status --write` 生成。
+> 生成时间：2026-12-10 12:16:07；由 `python scripts/layers.py status --write` 生成。
 
 ## 自检
 

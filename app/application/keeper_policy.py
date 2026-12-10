@@ -38,6 +38,9 @@ KEEPER_PRINCIPLES: tuple[str, ...] = (
     "失败改变世界：不要只写“你失败了”；让失败产生可见后果——惊动了什么、"
     "错过了什么、暴露了什么。",
     "开放式收尾：用新发现、危险逼近或 NPC 反应收束，不列“下一步可以……”的菜单。",
+    "世界变化要落库：叙事中出现的持久世界变化（门被打开、灯被移动、"
+    "NPC 改变位置、物品被拿走、时间推进）必须在同一回合调用对应工具写入状态；"
+    "不能只写在叙事里而不落库。",
 )
 
 TRUST_LABELS: dict[int, str] = {
@@ -54,9 +57,7 @@ def trust_label(value: int) -> str:
     return TRUST_LABELS.get(trust, TRUST_LABELS[0])
 
 
-def behavior_for_trust(
-    trust: int, policy: dict[str, Any]
-) -> dict[str, Any] | None:
+def behavior_for_trust(trust: int, policy: dict[str, Any]) -> dict[str, Any] | None:
     """按信任值从策略里选出当前行为；阈值越具体越优先。"""
     behaviors = policy.get("behaviors") if isinstance(policy, dict) else None
     if not isinstance(behaviors, list):
