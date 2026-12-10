@@ -60,6 +60,11 @@ const state = {
   soloAction: false,
   splitScenes: [],
   sceneTokenPositions: {},
+  // 地图视图：2D 区域地图或 3D 场景切片。
+  mapView: "2d",
+  latestMap: null,
+  scene3d: { rot: -18, tilt: 58, zoom: 1, pointer: null, dragEndAt: 0 },
+  scene3dTokenZones: {},
   // 持续开麦：独立于其他操作，只有再次点击或离开房间才关闭。
   micOpen: false,
   micRecognition: null,
@@ -323,6 +328,11 @@ const el = {
   character: document.getElementById("character"),
   roomAvatarImg: document.getElementById("room-avatar-img"),
   map: document.getElementById("map"),
+  map3dToggle: document.getElementById("map-3d-toggle"),
+  scene3d: document.getElementById("scene3d"),
+  scene3dTitle: document.getElementById("scene3d-title"),
+  scene3dViewport: document.getElementById("scene3d-viewport"),
+  scene3dReset: document.getElementById("scene3d-reset"),
   license: document.getElementById("license"),
   playerName: document.getElementById("player-name"),
   rulesetHint: document.getElementById("ruleset-hint"),
@@ -3885,12 +3895,270 @@ function buildMapTokenChip(token, extraClass = "") {
   return chip;
 }
 
+// ==================== 3D 场景切片 ====================
+
+const SCENE3D_UNIT = 26;
+const SCENE3D_DEFAULT_CAMERA = { rot: -18, tilt: 58, zoom: 1 };
+
+// 只有区域地图支持 3D；网格与分头场景仍走原有 2D 渲染器。
+function canRenderScene3D(map) {
+  return Boolean(
+    map &&
+      map.mode === "zone" &&
+      !map.scene_id &&
+      Array.isArray(map.zones) &&
+      map.zones.length > 0
+  );
+}
+
+// 区域摆位优先读内容包；整张地图都没写坐标时按顺序环形布局。
+// 这样 3D 视图不依赖某个模组的固定坐标，生成式地图也能直接使用。
+function scene3DZoneLayout(map) {
+  const zones = map.zones || [];
+  const authored = zones.every(
+    (zone) =>
+      zone.space &&
+      Number.isFinite(Number(zone.space.x)) &&
+      Number.isFinite(Number(zone.space.z))
+  );
+  const radius = Math.max(3, zones.length * 0.72);
+  return zones.map((zone, index) => {
+    const space = zone.space || {};
+    let x;
+    let z;
+    if (authored) {
+      x = Number(space.x);
+      z = Number(space.z);
+    } else {
+      const angle = -Math.PI / 2 + (Math.PI * 2 * index) / zones.length;
+      x = Math.cos(angle) * radius;
+      z = Math.sin(angle) * radius;
+    }
+    return {
+      zone,
+      x,
+      z,
+      width: Number(space.width) || 2.4,
+      depth: Number(space.depth) || 2,
+      height: Number(space.height) || 1.4,
+      elevation: Number(space.elevation) || 0,
+    };
+  });
+}
+
+function scene3DGroundSize(layout, space = {}) {
+  let halfWidth = 0;
+  let halfDepth = 0;
+  for (const item of layout) {
+    halfWidth = Math.max(halfWidth, Math.abs(item.x) + item.width / 2);
+    halfDepth = Math.max(halfDepth, Math.abs(item.z) + item.depth / 2);
+  }
+  return {
+    width: Math.max(Number(space.width) || 0, halfWidth * 2 + 2),
+    depth: Math.max(Number(space.depth) || 0, halfDepth * 2 + 2),
+  };
+}
+
+function applyScene3DCamera() {
+  if (!el.scene3dViewport) return;
+  const camera = state.scene3d;
+  el.scene3dViewport.style.setProperty("--scene3d-rot", `${camera.rot}deg`);
+  el.scene3dViewport.style.setProperty("--scene3d-tilt", `${camera.tilt}deg`);
+  el.scene3dViewport.style.setProperty(
+    "--scene3d-zoom",
+    String(camera.zoom)
+  );
+}
+
+function buildScene3DToken(token, item, index, count) {
+  const anchor = document.createElement("span");
+  anchor.className = "scene3d-token-anchor";
+  // 同一区域的 token 横向展开，奇偶行错开深度，避免名字牌互相盖住。
+  const spread = (index - (count - 1) / 2) * 34;
+  anchor.style.left = `calc(50% + ${spread}px)`;
+  anchor.style.top = `calc(50% + ${8 + (index % 2) * 22}px)`;
+  anchor.style.zIndex = String(400 + index);
+
+  const shadow = document.createElement("span");
+  shadow.className = "scene3d-token-shadow";
+  anchor.appendChild(shadow);
+
+  const chip = document.createElement("span");
+  chip.className = `scene3d-token${token.kind === "npc" ? " npc" : ""}`;
+  chip.dataset.tokenId = token.id;
+  chip.style.left = "-27px";
+  chip.style.bottom = "0";
+  chip.style.width = "54px";
+  chip.title = token.name || "";
+
+  const avatar = document.createElement("span");
+  avatar.className = "scene3d-avatar";
+  if (token.avatar_url) {
+    avatar.style.backgroundImage = `url("${token.avatar_url}")`;
+  } else {
+    avatar.textContent = (token.name || "?").slice(0, 1);
+  }
+  const name = document.createElement("span");
+  name.className = "scene3d-token-name";
+  name.textContent = token.name || "玩家";
+  chip.append(avatar, name);
+  anchor.appendChild(chip);
+  return anchor;
+}
+
+function renderScene3D(map) {
+  if (!el.scene3dViewport) return;
+  const viewport = el.scene3dViewport;
+  viewport.replaceChildren();
+  viewport.className = "scene3d-viewport";
+  const theme = String((map.space || {}).theme || "");
+  if (theme) viewport.classList.add(`scene3d-theme-${theme}`);
+  applyScene3DCamera();
+
+  const layout = scene3DZoneLayout(map);
+  const ground = scene3DGroundSize(layout, map.space || {});
+  const world = document.createElement("div");
+  world.className = "scene3d-world";
+
+  const groundEl = document.createElement("div");
+  groundEl.className = "scene3d-ground";
+  groundEl.style.width = `${ground.width * SCENE3D_UNIT}px`;
+  groundEl.style.height = `${ground.depth * SCENE3D_UNIT}px`;
+  world.appendChild(groundEl);
+
+  const tokensByZone = new Map();
+  for (const token of map.tokens || []) {
+    if (!token.visible || !token.position) continue;
+    if (!tokensByZone.has(token.position)) tokensByZone.set(token.position, []);
+    tokensByZone.get(token.position).push(token);
+  }
+  const playerZones = new Set(
+    (map.tokens || [])
+      .filter((token) => token.visible && token.kind === "player")
+      .map((token) => token.position)
+  );
+  const roomKey = String(state.sessionId || "room");
+  const previousZones = state.scene3dTokenZones[roomKey] || {};
+  const nextZones = {};
+  const reduceMotion = document.body.classList.contains("reduce-motion");
+
+  for (const item of layout) {
+    const zone = item.zone;
+    const zoneEl = document.createElement("div");
+    zoneEl.className =
+      "scene3d-zone" +
+      (zone.visible ? "" : " fog") +
+      (playerZones.has(zone.id) ? " active" : "");
+    // 迷雾区域不把真实 zone_id 写进 DOM，避免从检查器旁路拿到未探索区域标识。
+    if (zone.visible) zoneEl.dataset.zoneId = zone.id;
+    else zoneEl.dataset.fog = "true";
+    zoneEl.style.left = `${item.x * SCENE3D_UNIT}px`;
+    zoneEl.style.top = `${item.z * SCENE3D_UNIT}px`;
+    zoneEl.style.width = `${item.width * SCENE3D_UNIT}px`;
+    zoneEl.style.height = `${item.depth * SCENE3D_UNIT}px`;
+    zoneEl.style.transform =
+      `translate(-50%, -50%) translateZ(${item.elevation * SCENE3D_UNIT}px)`;
+    zoneEl.style.zIndex = String(200 + Math.round(item.z));
+    zoneEl.tabIndex = 0;
+    zoneEl.setAttribute("role", "button");
+    zoneEl.setAttribute(
+      "aria-label",
+      `查看区域：${zone.visible ? zone.name : "迷雾"}`
+    );
+    // 拖动旋转时不要顺带打开区域详情。
+    zoneEl.addEventListener("click", () => {
+      if (Date.now() - state.scene3d.dragEndAt < 260) return;
+      openZoneDetail(zone);
+    });
+    zoneEl.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openZoneDetail(zone);
+    });
+
+    if (item.height > 0) {
+      const wall = document.createElement("div");
+      wall.className = "scene3d-wall";
+      wall.style.height = `${item.height * SCENE3D_UNIT}px`;
+      zoneEl.appendChild(wall);
+    }
+    const label = document.createElement("div");
+    label.className = "scene3d-zone-label";
+    label.textContent = zone.visible ? zone.name : "迷雾";
+    zoneEl.appendChild(label);
+    const kind = document.createElement("div");
+    kind.className = "scene3d-zone-kind";
+    kind.textContent = zone.visible ? zone.kind : "未探索";
+    zoneEl.appendChild(kind);
+
+    const tokens = tokensByZone.get(zone.id) || [];
+    tokens.forEach((token, index) => {
+      const anchor = buildScene3DToken(token, item, index, tokens.length);
+      zoneEl.appendChild(anchor);
+      const oldZoneId = previousZones[token.id];
+      const oldItem = layout.find((entry) => entry.zone.id === oldZoneId);
+      if (oldItem && oldItem.zone.id !== zone.id && !reduceMotion) {
+        const dx = (oldItem.x - item.x) * SCENE3D_UNIT;
+        const dz = (oldItem.z - item.z) * SCENE3D_UNIT;
+        try {
+          anchor.animate(
+            [
+              { translate: `${dx}px ${dz}px` },
+              { translate: "0px 0px" },
+            ],
+            { duration: 700, easing: "cubic-bezier(.22,.9,.32,1)" }
+          );
+        } catch (error) {
+          // 老浏览器不支持独立 translate 动画时，直接显示终点位置。
+        }
+      }
+      nextZones[token.id] = zone.id;
+    });
+    world.appendChild(zoneEl);
+  }
+  state.scene3dTokenZones[roomKey] = nextZones;
+
+  viewport.appendChild(world);
+  const rain = document.createElement("div");
+  rain.className = "scene3d-rain";
+  viewport.appendChild(rain);
+  if (el.scene3dTitle) {
+    const title = state.session?.title || "当前场景";
+    el.scene3dTitle.textContent = `${title} · 3D`;
+  }
+}
+
+function setMapView(mode) {
+  state.mapView = mode === "3d" ? "3d" : "2d";
+  if (el.map3dToggle) {
+    const active = state.mapView === "3d";
+    el.map3dToggle.textContent = active ? "2D 地图" : "3D 场景";
+    el.map3dToggle.setAttribute("aria-pressed", String(active));
+  }
+  renderMap(state.latestMap);
+}
+
 function renderMap(map) {
+  state.latestMap = map || null;
   el.map.replaceChildren();
   el.map.className = "map";
   el.map.style.gridTemplateColumns = "";
   el.map.title = "";
+  const support3d = canRenderScene3D(map);
+  if (el.map3dToggle) {
+    el.map3dToggle.hidden = !support3d;
+    if (!support3d) state.mapView = "2d";
+    const active = support3d && state.mapView === "3d";
+    el.map3dToggle.textContent = active ? "2D 地图" : "3D 场景";
+    el.map3dToggle.setAttribute("aria-pressed", String(active));
+  }
+  if (el.scene3d) el.scene3d.hidden = !(support3d && state.mapView === "3d");
+  if (el.map) el.map.hidden = support3d && state.mapView === "3d";
   if (!map) return;
+  if (support3d && state.mapView === "3d") {
+    renderScene3D(map);
+    return;
+  }
   if (map.scene_id) {
     renderSceneMap(map);
     return;
@@ -6107,6 +6375,63 @@ el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
   sendAction(el.input.value);
 });
+el.map3dToggle?.addEventListener("click", () => {
+  setMapView(state.mapView === "3d" ? "2d" : "3d");
+});
+el.scene3dReset?.addEventListener("click", () => {
+  Object.assign(state.scene3d, SCENE3D_DEFAULT_CAMERA);
+  applyScene3DCamera();
+});
+if (el.scene3dViewport) {
+  const viewport = el.scene3dViewport;
+  viewport.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    state.scene3d.pointer = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      moved: false,
+    };
+    viewport.classList.add("dragging");
+    try {
+      viewport.setPointerCapture(event.pointerId);
+    } catch (error) {
+      /* 某些浏览器/合成事件不支持指针捕获，拖动仍可用。 */
+    }
+  });
+  viewport.addEventListener("pointermove", (event) => {
+    const pointer = state.scene3d.pointer;
+    if (!pointer || pointer.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    if (Math.abs(dx) + Math.abs(dy) > 1.5) pointer.moved = true;
+    state.scene3d.rot = Math.max(
+      -180,
+      Math.min(180, state.scene3d.rot + dx * 0.45)
+    );
+    state.scene3d.tilt = Math.max(
+      38,
+      Math.min(76, state.scene3d.tilt - dy * 0.3)
+    );
+    applyScene3DCamera();
+  });
+  const endDrag = (event) => {
+    const pointer = state.scene3d.pointer;
+    if (!pointer || pointer.id !== event.pointerId) return;
+    if (pointer.moved) state.scene3d.dragEndAt = Date.now();
+    state.scene3d.pointer = null;
+    viewport.classList.remove("dragging");
+    try {
+      viewport.releasePointerCapture(event.pointerId);
+    } catch (error) {
+      /* 捕获未建立时忽略。 */
+    }
+  };
+  viewport.addEventListener("pointerup", endDrag);
+  viewport.addEventListener("pointercancel", endDrag);
+}
 el.tabAction.addEventListener("click", () => setRoomMode("action"));
 el.tabDiscussion.addEventListener("click", () => setRoomMode("discussion"));
 el.actionScopeBtn.addEventListener("click", () => {

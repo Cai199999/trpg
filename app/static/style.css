@@ -788,6 +788,160 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .token-avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; background: #0d1117; }
 .token-label { line-height: 1.2; }
 
+/* ---- 3D 场景切片 ---- */
+.map[hidden], .scene3d[hidden] { display: none !important; }
+.map-3d-toggle { padding: 4px 10px; font-size: 11px; white-space: nowrap; }
+.scene3d { display: flex; flex-direction: column; gap: 6px; }
+.scene3d-head {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; color: var(--muted);
+}
+.scene3d-head #scene3d-title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: #dbe7f3; letter-spacing: .06em;
+}
+.scene3d-hint { color: var(--muted); }
+.scene3d-head button { padding: 2px 8px; font-size: 11px; }
+.scene3d-viewport {
+  position: relative; height: 340px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: radial-gradient(120% 90% at 50% 0%, #16222e 0%, #0a1016 62%, #05090d 100%);
+  perspective: 900px; perspective-origin: 50% 38%;
+  user-select: none; touch-action: none; cursor: grab;
+}
+.scene3d-viewport.dragging { cursor: grabbing; }
+.scene3d-viewport::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(55% 48% at 50% 46%, rgba(88, 166, 255, .09), transparent 72%);
+}
+.scene3d-viewport::after {
+  content: ""; position: absolute; inset: 0; z-index: 6; pointer-events: none;
+  box-shadow: inset 0 0 70px 18px rgba(0, 0, 0, .55);
+}
+.scene3d-world {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--scene3d-tilt, 58deg))
+    rotateZ(var(--scene3d-rot, -18deg)) scale(var(--scene3d-zoom, 1));
+}
+.scene3d-ground {
+  position: absolute; left: 0; top: 0;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(96, 130, 160, .34); border-radius: 10px;
+  background:
+    linear-gradient(rgba(120, 160, 200, .10) 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(90deg, rgba(120, 160, 200, .10) 1px, transparent 1px) 0 0 / 26px 26px,
+    radial-gradient(circle at 50% 44%, #1a2a3a, #0b1218 72%);
+  box-shadow: inset 0 0 90px rgba(0, 0, 0, .65), 0 0 40px rgba(0, 0, 0, .45);
+}
+.scene3d-theme-manor .scene3d-ground {
+  background:
+    linear-gradient(rgba(150, 170, 190, .08) 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(90deg, rgba(150, 170, 190, .08) 1px, transparent 1px) 0 0 / 26px 26px,
+    radial-gradient(circle at 50% 42%, #22303a, #0d1419 74%);
+}
+.scene3d-zone {
+  position: absolute; transform-style: preserve-3d;
+  background: linear-gradient(180deg, rgba(56, 78, 100, .94), rgba(27, 40, 53, .97));
+  border: 1px solid #4c6780; border-radius: 5px;
+  box-shadow: inset 0 0 26px rgba(0, 0, 0, .45), 0 0 16px rgba(0, 0, 0, .35);
+  cursor: pointer; outline: none;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.scene3d-zone:hover, .scene3d-zone:focus-visible { border-color: var(--accent); }
+.scene3d-zone.active {
+  border-color: #e8c46e;
+  box-shadow: inset 0 0 30px rgba(240, 198, 116, .14),
+    0 0 24px rgba(240, 198, 116, .3);
+}
+.scene3d-zone.active .scene3d-zone-label { color: #ffe4a3; }
+.scene3d-zone.fog {
+  background: repeating-linear-gradient(45deg, #141d26 0 8px, #1a2530 8px 16px);
+  border-style: dashed; border-color: #3b5065; filter: saturate(.4);
+}
+.scene3d-zone.fog .scene3d-zone-label { color: #8b98a5; }
+.scene3d-wall {
+  position: absolute; left: 0; top: 0; width: 100%;
+  transform-origin: 50% 0; transform: rotateX(90deg);
+  background:
+    repeating-linear-gradient(180deg, transparent 0 9px,
+      rgba(0, 0, 0, .18) 9px 10px),
+    linear-gradient(180deg, #17232e 0%, #2d4152 55%, #475d6f 100%);
+  border: 1px solid #5a7284; border-bottom: 0;
+  box-shadow: inset 0 -18px 30px rgba(0, 0, 0, .45),
+    inset 0 2px 0 rgba(190, 215, 235, .22);
+  opacity: .92;
+  pointer-events: none;
+}
+.scene3d-zone.fog .scene3d-wall { opacity: .3; }
+.scene3d-zone-label {
+  position: absolute; left: 5px; top: 5px;
+  padding: 1px 5px; border-radius: 3px;
+  background: rgba(7, 12, 17, .62);
+  font-size: 10px; font-weight: 600;
+  letter-spacing: .06em; color: #e6eef7;
+  text-shadow: 0 1px 3px #000; pointer-events: none;
+}
+.scene3d-zone-kind {
+  position: absolute; right: 5px; top: 6px;
+  font-size: 8px; letter-spacing: .1em; text-transform: uppercase;
+  color: #8fa4b8; pointer-events: none;
+}
+.scene3d-token-anchor {
+  position: absolute; width: 0; height: 0;
+  transform-style: preserve-3d; pointer-events: none;
+}
+.scene3d-token-shadow {
+  position: absolute; left: -12px; top: -4px; width: 24px; height: 8px;
+  border-radius: 50%; background: rgba(0, 0, 0, .5); filter: blur(1.5px);
+}
+.scene3d-token {
+  position: absolute; display: flex; flex-direction: column;
+  align-items: center; gap: 2px;
+  transform-origin: 50% 100%;
+  transform: rotateZ(calc(-1 * var(--scene3d-rot, -18deg)))
+    rotateX(calc(-1 * var(--scene3d-tilt, 58deg)));
+}
+.scene3d-avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid #58a6ff; background: #0d1117 center / cover no-repeat;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .65);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #cfe3f7;
+}
+.scene3d-token.npc .scene3d-avatar {
+  border-color: #e07aa0; border-style: dashed; color: #f0c3d4;
+}
+.scene3d-token-name {
+  max-width: 54px; padding: 1px 5px; border-radius: 99px;
+  background: rgba(7, 12, 17, .85); border: 1px solid rgba(88, 166, 255, .4);
+  color: #e6eef7; font-size: 9px; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.scene3d-token.npc .scene3d-token-name {
+  border-color: rgba(224, 122, 160, .45); color: #f0c3d4;
+}
+.scene3d-theme-manor .scene3d-zone {
+  background: linear-gradient(180deg, rgba(64, 78, 86, .94), rgba(31, 40, 47, .97));
+  border-color: #5c6f7d;
+}
+.scene3d-rain {
+  position: absolute; inset: -25% -10%; z-index: 5; pointer-events: none;
+  opacity: .32; mix-blend-mode: screen;
+  background-image: repeating-linear-gradient(
+    104deg,
+    transparent 0 26px,
+    rgba(180, 210, 240, .22) 26px 27px,
+    transparent 27px 52px
+  );
+  background-size: 220% 220%;
+  animation: scene3d-rain 1.5s linear infinite;
+}
+@keyframes scene3d-rain {
+  0% { background-position: 0 0; }
+  100% { background-position: -120px 220px; }
+}
+
 .error { color: #ffb3ad; padding: 0 12px 10px; }
 
 @media (max-width: 900px) {

@@ -658,42 +658,90 @@
     "id": "blackrook",
     "name": "黑鸦堡",
     "map_mode": "zone",
+    "space": {
+      "theme": "manor",
+      "width": 14,
+      "depth": 14
+    },
     "zones": [
       {
         "id": "gate",
         "name": "堡门",
         "kind": "town",
-        "visible": true
+        "visible": true,
+        "space": {
+          "x": -0.5,
+          "z": 5.4,
+          "width": 3.2,
+          "depth": 2.2,
+          "height": 1.2
+        }
       },
       {
         "id": "hall",
         "name": "门厅",
         "kind": "event",
-        "visible": false
+        "visible": false,
+        "space": {
+          "x": 0,
+          "z": 2.2,
+          "width": 4.2,
+          "depth": 3,
+          "height": 2.6
+        }
       },
       {
         "id": "mirror_gallery",
         "name": "镜厅",
         "kind": "event",
-        "visible": false
+        "visible": false,
+        "space": {
+          "x": -4.2,
+          "z": 0.2,
+          "width": 3.2,
+          "depth": 2.6,
+          "height": 2.4
+        }
       },
       {
         "id": "cellar",
         "name": "地窖",
         "kind": "event",
-        "visible": false
+        "visible": false,
+        "space": {
+          "x": 3.6,
+          "z": 0.4,
+          "width": 3,
+          "depth": 2.8,
+          "height": 1.6,
+          "elevation": -0.5
+        }
       },
       {
         "id": "tower_room",
         "name": "塔楼卧室",
         "kind": "event",
-        "visible": false
+        "visible": false,
+        "space": {
+          "x": 3.6,
+          "z": -3.2,
+          "width": 2.8,
+          "depth": 2.6,
+          "height": 3.4
+        }
       },
       {
         "id": "chapel",
         "name": "钟楼",
         "kind": "event",
-        "visible": false
+        "visible": false,
+        "space": {
+          "x": -0.2,
+          "z": -4,
+          "width": 3.4,
+          "depth": 3.2,
+          "height": 3.8
+        }
       }
     ],
     "tokens": [

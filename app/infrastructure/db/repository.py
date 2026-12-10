@@ -1324,6 +1324,9 @@ class GameRepository:
                 or zone["id"] in scene_visible_zones
                 or zone["id"] in shared_visible_zones
                 or zone["id"] in player_visible_zones,
+                space=dict(zone["space"])
+                if isinstance(zone.get("space"), dict)
+                else None,
             )
             for zone in map_json.get("zones", [])
         ]
@@ -1550,6 +1553,9 @@ class GameRepository:
                 grid=map_json.get("grid"),
                 scene_id=viewer_scene_id,
                 scene_name=map_scene_name,
+                space=dict(map_json["space"])
+                if isinstance(map_json.get("space"), dict)
+                else None,
             ),
             messages=self.list_messages(session, room.id, profile_id=viewer_profile_id),
             ended=room.status == "ended",

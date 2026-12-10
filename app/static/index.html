@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>trpg-agent · CoC / DnD / 自定义</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261209-19" />
+    <link rel="stylesheet" href="/static/style.css?v=20261210-01" />
   </head>
   <body>
     <div id="auth-gate" class="mode-overlay" hidden>
@@ -367,8 +367,30 @@
             </section>
 
             <section class="side-section side-map-section">
-              <h3>地图</h3>
+              <div class="side-section-head">
+                <h3>地图</h3>
+                <button
+                  id="map-3d-toggle"
+                  class="ghost map-3d-toggle"
+                  type="button"
+                  aria-pressed="false"
+                  title="切换 3D 场景视图"
+                  hidden
+                >
+                  3D 场景
+                </button>
+              </div>
               <div id="map" class="map"></div>
+              <div id="scene3d" class="scene3d" hidden>
+                <div class="scene3d-head">
+                  <span id="scene3d-title">3D 场景</span>
+                  <span class="scene3d-hint">拖动旋转</span>
+                  <button id="scene3d-reset" class="ghost" type="button">
+                    复位
+                  </button>
+                </div>
+                <div id="scene3d-viewport" class="scene3d-viewport"></div>
+              </div>
               <p id="license" class="license muted"></p>
             </section>
 
@@ -764,6 +786,6 @@
       </div>
     </div>
 
-    <script src="/static/app.js?v=20261209-19"></script>
+    <script src="/static/app.js?v=20261210-01"></script>
   </body>
 </html>

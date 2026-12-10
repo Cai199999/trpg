@@ -46,6 +46,9 @@ class MapZoneView:
     name: str
     kind: str
     visible: bool
+    # 内容包作者可选的 3D 场景摆位：x/z 为地面坐标，其余为尺寸。
+    # 缺省时前端按区域顺序自动环形布局，不把某个模组的坐标写死在代码里。
+    space: dict[str, Any] | None = None
 
 
 @dataclass
@@ -57,6 +60,8 @@ class MapView:
     # 分头场景地图：存在时前端使用独立的场景地图渲染器。
     scene_id: str | None = None
     scene_name: str | None = None
+    # 3D 场景切片的全局布局参数（主题、地面尺寸等）。
+    space: dict[str, Any] | None = None
 
 
 @dataclass
