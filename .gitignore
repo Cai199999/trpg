@@ -14,6 +14,8 @@ data/*.log
 data/runtime/
 data/eval/
 data/e2e/
+# MySQL 备份文件含业务数据，不提交
+data/backup/
 # 真实跑团字幕与逐段全文仅本地研究使用，不随仓库分发
 data/golden/coc/raw/
 data/golden/coc/normalized/

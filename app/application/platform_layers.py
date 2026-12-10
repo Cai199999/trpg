@@ -540,6 +540,8 @@ LAYERS: list[dict[str, Any]] = [
             "migrations/defaults.py",
             "scripts/dev_up.py",
             "scripts/run_*.py",
+            "scripts/mysql_migrate.py",
+            "scripts/mysql_backup.py",
         ],
         "entrypoints": ["db_session()", "alembic upgrade head", "scripts/dev_up.py"],
         "depends_on": [],

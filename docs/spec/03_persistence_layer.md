@@ -2,7 +2,7 @@
 
 > 版本：v0.1  
 > 更新：2026-12-02  
-> 状态：已完成 PyMySQL、连接池、四库空库迁移、双库测试、跨进程行动租约与事件序号行锁；备份恢复演练待推进。  
+> 状态：已完成 PyMySQL、连接池、四库空库迁移、双库测试、跨进程行动租约、事件序号行锁、四库备份与恢复演练；多实例 Job 压测待推进。  
 > 上位文档：`01_product_spec.md`、`02_user_account_api.md`
 
 ## 0. 结论
@@ -201,7 +201,14 @@ MVP 用 `BIGINT` 自增：
 ### 4.3 备份
 
 - SQLite：定期复制 `.db` 文件；备份前 `VACUUM INTO` 或停写。
-- MySQL：`mysqldump` 单库备份；恢复演练纳入验收。
+- MySQL：`scripts/mysql_backup.py --backup`：
+  - `mysqldump --single-transaction` 四库；
+  - gzip + manifest（sha256）；
+  - 临时 0600 defaults 文件传密码，不进入命令行；
+- 恢复：
+  - `scripts/mysql_backup.py --restore <dir> --source coc --database test --yes`；
+  - 恢复会覆盖目标库同名表，必须显式 `--yes`；
+  - 已用 `trpg_test` 完成恢复演练，恢复后版本/表数/无外键校验通过。
 
 ## 5. 事务与事件日志
 
