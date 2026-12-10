@@ -2062,7 +2062,7 @@ function render() {
     session.character?.avatar ||
     MODE_META[mode]?.avatar ||
     MODE_META.custom.avatar;
-  renderMessages(session.messages);
+  renderMessages(session.messages, session.narration_nouns);
   renderQuestion(session.question, session.secret_thread);
   renderActionSuggestions(session, status, isGm, isLobby);
   renderFeedback(session);
@@ -2700,7 +2700,53 @@ async function answerQuestion(answer, meta = {}) {
   }
 }
 
-function renderMessages(messages) {
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function appendNarrationContent(container, text, nouns) {
+  const candidates = Array.from(
+    new Set(
+      (nouns || [])
+        .map((item) => String(item || "").trim())
+        .filter((item) => item.length >= 2)
+    )
+  ).sort((left, right) => right.length - left.length);
+  if (!candidates.length || !text) {
+    container.appendChild(document.createTextNode(text || ""));
+    return;
+  }
+  let regex;
+  try {
+    regex = new RegExp(candidates.map(escapeRegExp).join("|"), "g");
+  } catch (error) {
+    container.appendChild(document.createTextNode(text));
+    return;
+  }
+  let lastIndex = 0;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    if (!match[0]) {
+      regex.lastIndex += 1;
+      continue;
+    }
+    if (match.index > lastIndex) {
+      container.appendChild(
+        document.createTextNode(text.slice(lastIndex, match.index))
+      );
+    }
+    const highlight = document.createElement("span");
+    highlight.className = "noun-highlight";
+    highlight.textContent = match[0];
+    container.appendChild(highlight);
+    lastIndex = match.index + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    container.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
+function renderMessages(messages, narrationNouns = []) {
   const inDiscussion = state.roomMode === "discussion";
   const session = state.session;
   const me = (session?.members || []).find(
@@ -2738,7 +2784,11 @@ function renderMessages(messages) {
     who.className = "who";
     who.textContent = message.role;
     bubble.appendChild(who);
-    bubble.appendChild(document.createTextNode(message.text));
+    if (message.kind === "narration") {
+      appendNarrationContent(bubble, message.text, narrationNouns);
+    } else {
+      bubble.appendChild(document.createTextNode(message.text));
+    }
     const progress = message.payload?.progress;
     if (message.kind === "narration" && progress?.label && !message.payload?.ending) {
       const badge = document.createElement("span");

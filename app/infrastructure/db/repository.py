@@ -1,5 +1,6 @@
 import copy
 import json
+import re
 import secrets
 import string
 from datetime import datetime, timezone
@@ -90,6 +91,59 @@ def load_run_sheet() -> dict:
 def _room_code() -> str:
     alphabet = string.ascii_uppercase + string.digits
     return "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+def _split_noun_text(value: Any) -> list[str]:
+    return [
+        item.strip()
+        for item in re.split(r"[；;、,，/]|——|—", str(value or ""))
+        if item.strip()
+    ]
+
+
+def _collect_narration_nouns(
+    run_sheet: dict[str, Any],
+    *,
+    zones: list[Any],
+    tokens: list[Any],
+    sheet: dict[str, Any],
+    members: list[dict[str, Any]],
+    items: list[Any],
+    state: dict[str, Any],
+) -> list[str]:
+    """只收集玩家已知的专有名词，供前端叙事高亮；不暴露隐藏区域/秘密。"""
+    nouns: set[str] = set()
+
+    def add(value: Any) -> None:
+        text = str(value or "").strip()
+        if not text or not (2 <= len(text) <= 24):
+            return
+        if text.isdigit():
+            return
+        nouns.add(text)
+
+    for zone in zones:
+        if getattr(zone, "visible", False):
+            add(getattr(zone, "name", ""))
+    for token in tokens:
+        add(getattr(token, "name", ""))
+    for member in members:
+        add(member.get("character_name") or member.get("display_name"))
+    for key in ("name", "important_person", "precious_item", "meaningful_place"):
+        add(sheet.get(key))
+    for part in _split_noun_text(sheet.get("key_connections")):
+        add(part)
+    for item in items:
+        add(getattr(item, "name", ""))
+    discovered = {str(item) for item in (state.get("clues") or [])}
+    for clue in run_sheet.get("clues") or []:
+        if not isinstance(clue, dict) or str(clue.get("id")) not in discovered:
+            continue
+        for match in re.findall(
+            r"[「“\"]([^」”\"]{2,24})[」”\"]", str(clue.get("text") or "")
+        ):
+            add(match)
+    return sorted(nouns, key=lambda item: (-len(item), item))[:80]
 
 
 class GameRepository:
@@ -1531,6 +1585,20 @@ class GameRepository:
         if started_at is not None:
             elapsed_end = ended_at or utcnow()
             elapsed_sec = max(0, int((elapsed_end - started_at).total_seconds()))
+        narration_nouns = _collect_narration_nouns(
+            dict(room.run_sheet_json or {}),
+            zones=zones,
+            tokens=tokens,
+            sheet=sheet,
+            members=member_list,
+            items=self.list_items(
+                session,
+                room.id,
+                profile_id=viewer_profile_id,
+                include_public=True,
+            ),
+            state=viewer_room_state,
+        )
         return SessionView(
             session_id=room.id,
             title=room.title,
@@ -1567,6 +1635,7 @@ class GameRepository:
             max_players=int(room.max_players or 4),
             question=question,
             secret_thread=secret_thread,
+            narration_nouns=narration_nouns,
             started_at=_iso_utc(room.started_at),
             ended_at=_iso_utc(room.ended_at),
             elapsed_sec=elapsed_sec,

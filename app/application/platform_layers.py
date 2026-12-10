@@ -583,6 +583,7 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_api_contracts.py",
             "tests/test_mysql_readiness.py",
             "tests/test_mysql_integration.py",
+            "tests/test_narration_nouns.py",
         ],
         "gaps": [
             "MySQL 驱动、连接池与迁移默认值已完成；四库拓扑、双库测试与行锁/事件序号并发仍待做。",

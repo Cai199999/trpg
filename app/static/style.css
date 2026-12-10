@@ -604,6 +604,10 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
 }
 .message:hover { border-color: #52657c; box-shadow: 0 0 0 1px rgba(88, 166, 255, .16); }
 .message.narration { background: #1a2635; border: 1px solid #26384d; align-self: flex-start; }
+.noun-highlight {
+  color: #ffd479; font-weight: 700;
+  text-shadow: 0 0 8px rgba(240, 198, 116, .22);
+}
 .message.player { background: #173a2a; border: 1px solid #245c3f; align-self: flex-end; }
 .message.chat {
   background: #1c2735; border: 1px solid #2c4058; align-self: flex-start;
