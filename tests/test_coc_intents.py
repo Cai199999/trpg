@@ -6,6 +6,7 @@ from app.application.room_service import RoomCreateSpec, RoomService
 from app.domain.coc_intents import validate_coc_check
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.session import db_session
+from app.infrastructure.llm.base import LLMResult
 
 
 def _sheet() -> dict:
@@ -254,6 +255,42 @@ def test_engine_resolves_motive_reading_to_psychology() -> None:
         )
         assert result["ok"] is True, result
         assert result["result"]["skill"] == "psychology"
+
+
+class _TwoCheckLLM:
+    def respond(self, context: dict) -> LLMResult:
+        if context.get("phase") == "plan":
+            return LLMResult(
+                narration="",
+                tool_calls=[
+                    {
+                        "tool": "coc_check",
+                        "args": {"kind": "skill", "skill": "occult"},
+                    },
+                    {
+                        "tool": "coc_check",
+                        "args": {"kind": "skill", "skill": "spot_hidden"},
+                    },
+                ],
+            )
+        return LLMResult(narration="你检查了门板和刻字。")
+
+
+def test_one_turn_keeps_only_the_best_public_check() -> None:
+    room_id, profile = _coc_room()
+    service = GameService(llm=_TwoCheckLLM())
+    service.start(room_id, profile_id=profile["id"])
+
+    service.act(
+        room_id,
+        "我用神秘学解读门上的刻字，同时检查门框上的抓痕",
+        profile_id=profile["id"],
+    )
+    events = service.get_events(room_id)
+    checks = [
+        event for event in events if event["type"] in {"check.resolved", "check.hidden"}
+    ]
+    assert len(checks) == 1, checks
 
 
 def test_check_can_target_another_party_character() -> None:

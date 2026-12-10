@@ -3131,6 +3131,75 @@ class GameService:
         )
         return "\n".join(lines)
 
+    def _check_sheet_for_actor(self, ctx: GameContext, actor: Any) -> dict[str, Any]:
+        """发言/检定角色可能是队伍中的任意真人或 AI；找不到时回退当前行动者。"""
+        key = str(actor or "").strip()
+        if not key:
+            return active_sheet(ctx.room_character)
+        for member in self.repo.list_members(ctx.session, ctx.room.id):
+            room_character = self.repo.get_room_character_for_member(
+                ctx.session, ctx.room.id, member.id
+            )
+            if room_character is None:
+                continue
+            sheet = active_sheet(room_character)
+            name = str(sheet.get("name") or "")
+            if key in {str(member.id), str(member.profile_id or ""), name} or (
+                key.lower() == name.lower()
+            ):
+                return sheet
+        return active_sheet(ctx.room_character)
+
+    def _dedupe_check_calls(
+        self, calls: list[dict[str, Any]], ctx: GameContext
+    ) -> list[dict[str, Any]]:
+        """同一回合只保留一次公开检定和一次暗骰，并选目标值最高的那个。
+
+        真实模型常在同一行动里同时调用“神秘学 + 侦查”等多个检定，
+        既会弹出两次骰子，也会把同一件事重复结算。这里在掷骰前先按
+        角色卡解析目标，保留最容易通过的公开/暗骰各一个。
+        """
+        if not isinstance(calls, list):
+            return calls
+        from app.domain.coc_intents import resolve_coc_check
+        from app.domain.coc_skills import skill_base
+
+        def score(args: dict[str, Any], sheet: dict[str, Any]) -> int:
+            resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
+            if str(resolved.get("kind") or "skill") == "skill":
+                return int(skill_base(sheet, str(resolved.get("skill") or "")))
+            values = sheet.get("characteristics") or sheet.get("attributes") or {}
+            try:
+                return int(values.get(str(resolved.get("skill") or ""), 50))
+            except (TypeError, ValueError):
+                return 50
+
+        best: dict[str, tuple[int, int, dict[str, Any]]] = {}
+        for index, call in enumerate(calls):
+            tool = str(call.get("tool") or "")
+            if tool not in {"coc_check", "coc_hidden_check"}:
+                continue
+            args = dict(call.get("args") or {})
+            sheet = self._check_sheet_for_actor(ctx, args.get("actor"))
+            resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
+            candidate = (score(args, sheet), -index, resolved)
+            current = best.get(tool)
+            if current is None or candidate[:2] > current[:2]:
+                best[tool] = candidate
+        if not best:
+            return calls
+        kept: list[dict[str, Any]] = []
+        for index, call in enumerate(calls):
+            tool = str(call.get("tool") or "")
+            if tool in best:
+                _, neg_index, resolved = best[tool]
+                if neg_index != -index:
+                    continue
+                kept.append({**call, "args": resolved})
+                continue
+            kept.append(call)
+        return kept
+
     def _execute_planned_tools(
         self,
         session_id: int,
@@ -3166,7 +3235,8 @@ class GameService:
                 scene_id=scene_id,
             )
             deferred_resolves: list[dict] = []
-            for call in plan.tool_calls:
+            tool_calls = self._dedupe_check_calls(plan.tool_calls, ctx)
+            for call in tool_calls:
                 tool = str(call.get("tool", ""))
                 args = call.get("args", {}) or {}
                 if tool == "resolve_node":
