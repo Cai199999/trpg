@@ -28,16 +28,28 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="盲评小服务")
-    parser.add_argument("--session", required=True)
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8910)
+    parser.add_argument(
+        "--session",
+        default=os.environ.get("SESSION_DIR", ""),
+        help="session 目录；也可用 SESSION_DIR",
+    )
+    parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
+    parser.add_argument(
+        "--port", type=int, default=int(os.environ.get("PORT", "8910"))
+    )
+    parser.add_argument(
+        "--store-path",
+        default=os.environ.get("STORE_PATH", ""),
+        help="评分存储路径；云端请指向持久卷，例如 /data/ratings_store.json",
+    )
     return parser.parse_args()
 
 
 class RatingStore:
-    def __init__(self, session: Path) -> None:
+    def __init__(self, session: Path, store_path: Path | None = None) -> None:
         self.session = session
-        self.path = session / "ratings_store.json"
+        self.path = store_path or session / "ratings_store.json"
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
         self.blind = json.loads(
             (session / "blind_pairs.json").read_text(encoding="utf-8")
@@ -294,12 +306,15 @@ class Handler(BaseHTTPRequestHandler):
 
 def main() -> int:
     args = parse_args()
+    if not args.session:
+        raise SystemExit("缺少 --session 或 SESSION_DIR")
     session = Path(args.session)
     if not (session / "blind_pairs.json").exists():
         raise SystemExit(f"缺少 {session / 'blind_pairs.json'}")
     if not (session / "review.html").exists():
         raise SystemExit("缺少 review.html，请先生成盲评网页")
-    Handler.store = RatingStore(session)
+    store_path = Path(args.store_path) if args.store_path else None
+    Handler.store = RatingStore(session, store_path)
     Handler.session = session
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"[review] http://{args.host}:{args.port}/review.html")

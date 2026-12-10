@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+data/*.db
+data/eval
+data/runtime
+data/backup
+data/visual
+data/golden/coc/raw
+data/golden/coc/normalized
+__pycache__
+*.pyc
+.pytest_cache

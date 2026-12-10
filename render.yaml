@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: trpg-judge-review
+    runtime: docker
+    dockerfilePath: ./Dockerfile.review
+    plan: starter
+    envVars:
+      - key: SESSION_DIR
+        value: /app/session
+      - key: STORE_PATH
+        value: /data/ratings_store.json
+    disk:
+      name: ratings
+      mountPath: /data
+      sizeGB: 1

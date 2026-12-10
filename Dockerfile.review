@@ -1,0 +1,19 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    SESSION_DIR=/app/session \
+    STORE_PATH=/data/ratings_store.json \
+    PORT=8910
+
+WORKDIR /app
+
+# 盲评服务只用标准库，不需要安装项目依赖。
+COPY scripts/judge_review_server.py /app/judge_review_server.py
+COPY data/golden/judge/session-01 /app/session
+
+RUN mkdir -p /data
+
+EXPOSE 8910
+
+CMD ["sh", "-c", "python judge_review_server.py --session ${SESSION_DIR} --host 0.0.0.0 --port ${PORT} --store-path ${STORE_PATH}"]
