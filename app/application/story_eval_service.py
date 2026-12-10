@@ -247,6 +247,14 @@ def _snapshot_metrics(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
         str((snapshot.get("payload") or {}).get("intent_label") or "unclassified")
         for snapshot in snapshots
     )
+    rag_hits = sum(
+        int((snapshot.get("payload") or {}).get("rag_hit_count") or 0)
+        for snapshot in snapshots
+    )
+    rag_used = sum(
+        int((snapshot.get("payload") or {}).get("rag_used_count") or 0)
+        for snapshot in snapshots
+    )
     return {
         "snapshot_count": len(snapshots),
         "required_fact_recall_avg": (
@@ -257,10 +265,118 @@ def _snapshot_metrics(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
         "validation_issues": validation_issues,
         "validation_blocked_turns": blocked,
         "intents": dict(sorted(intents.items())),
+        "rag_hits": rag_hits,
+        "rag_used": rag_used,
+        "rag_used_rate": round(rag_used / rag_hits, 3) if rag_hits else None,
     }
 
 
-def room_report(room_id: int, *, snapshot_limit: int = 500) -> dict[str, Any]:
+_TEXT_EVENT_TYPES = {
+    "narrative.completed",
+    "room.chat",
+    "gm.message",
+    "system.message",
+    "clue.discovered",
+    "item.created",
+    "item.used",
+    "memory.highlight",
+    "ending.reached",
+    "npc.talk",
+    "state.changed",
+}
+
+
+def _event_text(event: dict[str, Any]) -> str:
+    payload = event.get("payload") or {}
+    parts = [
+        str(payload.get("text") or ""),
+        str(payload.get("summary") or ""),
+        str(payload.get("title") or ""),
+        (
+            str((payload.get("clue") or {}).get("text") or "")
+            if isinstance(payload.get("clue"), dict)
+            else ""
+        ),
+        (
+            str((payload.get("item") or {}).get("name") or "")
+            if isinstance(payload.get("item"), dict)
+            else ""
+        ),
+    ]
+    return " ".join(part for part in parts if part)
+
+
+def element_integration_report(
+    events: list[dict[str, Any]],
+    elements: list[str],
+    *,
+    start_seq: int = 0,
+) -> dict[str, Any]:
+    """检查注入元素在后续叙事/线索/道具/结局中的保留与整合。
+
+    只做可观察文本匹配，不判断文采；用于 A2 次要节点创造力/一致性的
+    确定性部分。
+    """
+    wanted = [str(item).strip() for item in elements if str(item).strip()]
+    rows: list[dict[str, Any]] = []
+    for element in wanted:
+        mentions = []
+        for event in events:
+            if int(event.get("seq") or 0) <= start_seq:
+                continue
+            if event.get("type") not in _TEXT_EVENT_TYPES:
+                continue
+            text = _event_text(event)
+            if element in text:
+                mentions.append(
+                    {
+                        "seq": event.get("seq"),
+                        "type": event.get("type"),
+                        "visibility": event.get("visibility"),
+                    }
+                )
+        narrative = [item for item in mentions if item["type"] == "narrative.completed"]
+        non_narrative = [
+            item for item in mentions if item["type"] != "narrative.completed"
+        ]
+        rows.append(
+            {
+                "element": element,
+                "mentions": mentions,
+                "mention_count": len(mentions),
+                "retained": len(mentions) >= 2,
+                "integrated": bool(narrative) and bool(non_narrative),
+                "first_seq": mentions[0]["seq"] if mentions else None,
+                "last_seq": mentions[-1]["seq"] if mentions else None,
+            }
+        )
+    total = len(rows)
+    return {
+        "elements": rows,
+        "summary": {
+            "total": total,
+            "retained": sum(1 for item in rows if item["retained"]),
+            "integrated": sum(1 for item in rows if item["integrated"]),
+            "retention_rate": (
+                round(sum(1 for item in rows if item["retained"]) / total, 3)
+                if total
+                else None
+            ),
+            "integration_rate": (
+                round(sum(1 for item in rows if item["integrated"]) / total, 3)
+                if total
+                else None
+            ),
+        },
+    }
+
+
+def room_report(
+    room_id: int,
+    *,
+    snapshot_limit: int = 500,
+    elements: list[str] | None = None,
+) -> dict[str, Any]:
     """一局的结构报告；只读，不改变房间。"""
     repo = GameRepository()
     with db_session() as session:
@@ -347,6 +463,7 @@ def room_report(room_id: int, *, snapshot_limit: int = 500) -> dict[str, Any]:
         },
     }
     failed = [name for name, gate in gates.items() if not gate["ok"]]
+    element_report = element_integration_report(events, elements) if elements else None
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": "room",
@@ -375,6 +492,7 @@ def room_report(room_id: int, *, snapshot_limit: int = 500) -> dict[str, Any]:
             "ending": ending_event,
             **snapshot_metrics,
         },
+        "element_integration": element_report,
         "graph": graph,
         "gates": gates,
         "failed_gates": failed,
@@ -382,7 +500,11 @@ def room_report(room_id: int, *, snapshot_limit: int = 500) -> dict[str, Any]:
     }
 
 
-def golden_report(golden: dict[str, Any]) -> dict[str, Any]:
+def golden_report(
+    golden: dict[str, Any],
+    *,
+    elements: list[str] | None = None,
+) -> dict[str, Any]:
     """黄金集报告：历史观测 vs 当前回归目标。"""
     observed = golden.get("observed") or {}
     expectations = golden.get("expectations") or {}
@@ -427,6 +549,11 @@ def golden_report(golden: dict[str, Any]) -> dict[str, Any]:
         "observed": observed,
         "expectations": expectations,
         "review": golden.get("review") or {},
+        "element_integration": (
+            element_integration_report(golden.get("events") or [], elements)
+            if elements
+            else None
+        ),
         "gates": gates,
         "failed_gates": failed,
         "status": "pass" if not failed else "fail",

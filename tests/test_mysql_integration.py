@@ -5,21 +5,25 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.infrastructure.db.models import (
+    AgentJob,
     Base,
     Event,
     Profile,
     Room,
     RoomMember,
     User,
+    utcnow,
 )
 
 pytestmark = pytest.mark.skipif(
@@ -145,3 +149,52 @@ def test_repository_models_round_trip_json_and_unique(engine) -> None:
         with pytest.raises(IntegrityError):
             session.commit()
         session.rollback()
+
+
+def test_agent_job_claim_has_single_winner(engine) -> None:
+    """两个 worker 对同一 pending job 只允许一个认领成功。"""
+    with Session(engine) as session:
+        room = Room(
+            code=f"JOB{uuid.uuid4().hex[:5].upper()}",
+            title="AgentJob 压测房",
+            host_id=1,
+            ruleset_id="coc7e",
+            run_sheet_json={},
+            state_json={},
+        )
+        session.add(room)
+        session.flush()
+        job = AgentJob(
+            room_id=room.id,
+            kind="secret_open",
+            payload_json={},
+            status="pending",
+            attempts=0,
+            available_at=utcnow(),
+        )
+        session.add(job)
+        session.commit()
+        job_id = job.id
+
+    with Session(engine) as first:
+        claimed = first.execute(
+            update(AgentJob)
+            .where(AgentJob.id == job_id, AgentJob.status == "pending")
+            .values(status="processing", locked_by="worker-a", locked_at=utcnow())
+        )
+        first.commit()
+        assert claimed.rowcount == 1
+
+    with Session(engine) as second:
+        claimed = second.execute(
+            update(AgentJob)
+            .where(AgentJob.id == job_id, AgentJob.status == "pending")
+            .values(status="processing", locked_by="worker-b", locked_at=utcnow())
+        )
+        second.commit()
+        assert claimed.rowcount == 0
+
+    with Session(engine) as session:
+        job = session.get(AgentJob, job_id)
+        assert job is not None
+        assert job.locked_by == "worker-a"

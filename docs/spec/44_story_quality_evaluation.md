@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0/A1 已落地；B1 已完成驱动、连接池、四库迁移、双库测试、跨进程行动租约与事件序号行锁；A2–A5 待推进。  
+> 状态：A0/A1 已落地；A2 完成元素保留/整合的确定性报告；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领；A3–A5 待推进。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 
@@ -44,6 +44,18 @@
 - 检查分支多样性是否牺牲主线。
 
 建议门槛：注入元素整合率 ≥ 80%；冲突 = 0；跳关核心线索补偿 100%。
+
+已落地：
+
+```bash
+python scripts/story_eval.py --room-id <id> --elements "怀表,艾达·莫罗,铜片"
+python scripts/story_eval.py --golden <golden.json> --elements "怀表,艾达·莫罗"
+```
+
+输出每个元素的 mention、保留（≥2 次）、整合（叙事 + 线索/道具/结局）、
+首次/末次 seq，以及 retention_rate / integration_rate。
+
+当前限制：元素匹配是确定性文本匹配；注入机制与冲突语义审核仍待补。
 
 ### 1.3 世界回应层（P1）
 

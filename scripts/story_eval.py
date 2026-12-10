@@ -45,6 +45,11 @@ def parse_args() -> argparse.Namespace:
         default="",
         help="房间模式使用；默认沿用当前 DATABASE_URL",
     )
+    parser.add_argument(
+        "--elements",
+        default="",
+        help="可选：逗号分隔的注入元素，检查后续保留/整合（A2）",
+    )
     parser.add_argument("--out", default="", help="报告输出路径；默认打印")
     parser.add_argument(
         "--strict",
@@ -59,6 +64,9 @@ def main() -> int:
     if args.database_url:
         os.environ["DATABASE_URL"] = args.database_url
     report: dict
+    elements = [
+        item.strip() for item in str(args.elements or "").split(",") if item.strip()
+    ]
     if args.all_modules:
         from app.application.story_eval_service import module_graph_report
         from app.infrastructure.content.loader import ContentPackLoader
@@ -101,7 +109,7 @@ def main() -> int:
         from app.application.story_eval_service import golden_report
 
         golden = json.loads(Path(args.golden).read_text(encoding="utf-8"))
-        report = golden_report(golden)
+        report = golden_report(golden, elements=elements or None)
     elif args.module_id:
         from app.application.story_eval_service import module_graph_report
         from app.infrastructure.content.loader import ContentPackLoader
@@ -126,7 +134,7 @@ def main() -> int:
     else:
         from app.application.story_eval_service import room_report
 
-        report = room_report(args.room_id)
+        report = room_report(args.room_id, elements=elements or None)
 
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:

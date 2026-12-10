@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.application.story_eval_service import (
+    element_integration_report,
     golden_report,
     module_graph_report,
     room_report,
@@ -74,6 +75,26 @@ def test_all_content_module_graphs_are_not_fail() -> None:
             )
 
 
+def test_element_integration_detects_retained_and_missing() -> None:
+    events = [
+        {"seq": 1, "type": "narrative.completed", "payload": {"text": "你摸到怀表。"}},
+        {"seq": 2, "type": "room.chat", "payload": {"text": "小心那块怀表。"}},
+        {
+            "seq": 3,
+            "type": "narrative.completed",
+            "payload": {"text": "铜片掉在地上。"},
+        },
+        {"seq": 4, "type": "ending.reached", "payload": {"summary": "怀表停了。"}},
+    ]
+    report = element_integration_report(events, ["怀表", "铜片", "不存在"])
+    rows = {item["element"]: item for item in report["elements"]}
+    assert rows["怀表"]["retained"] is True
+    assert rows["怀表"]["integrated"] is True
+    assert rows["铜片"]["retained"] is False
+    assert rows["不存在"]["mention_count"] == 0
+    assert report["summary"]["total"] == 3
+
+
 def test_golden_report_marks_historical_deviations() -> None:
     golden = json.loads(
         Path("data/golden/stories/the_sleepless_castle_room104.json").read_text(
@@ -119,3 +140,5 @@ def test_room_report_covers_structural_metrics(client: TestClient) -> None:
     assert "single_public_check_per_turn" in report["gates"]
     assert "single_ai_message_per_narrative" in report["gates"]
     assert "visible_tool_errors" in report["observed"]
+    assert "rag_hits" in report["observed"]
+    assert "rag_used_rate" in report["observed"]
