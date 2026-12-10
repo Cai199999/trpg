@@ -1,0 +1,9 @@
+{
+  "pair_01": {
+    "a": "data/golden/stories/the_sleepless_castle_room3.json",
+    "b": "data/golden/stories/the_sleepless_castle_room104.json",
+    "source_a": "data/golden/stories/the_sleepless_castle_room104.json",
+    "source_b": "data/golden/stories/the_sleepless_castle_room3.json",
+    "context": "黑鸦堡的雨夜，45 分钟 CoC 调查：修复前 vs 修复后"
+  }
+}

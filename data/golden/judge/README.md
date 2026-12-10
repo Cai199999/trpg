@@ -59,6 +59,31 @@ pair_01,rater2,B,,,...
 - 维度列可选，先填 overall 也能校准；
 - 评审只看 `blind_pairs.json`，不要看 `mapping.json`。
 
+## 3.1 网页盲评（可选）
+
+如果不想直接看 JSON，可以生成一个离线小页面：
+
+```bash
+python scripts/judge_review_page.py \
+  --session data/golden/judge/session-20261210 \
+  --rater rater1
+```
+
+生成 `review.html`，用本地静态服务打开：
+
+```bash
+cd data/golden/judge/session-20261210
+python3 -m http.server 8910 --bind 127.0.0.1
+# http://127.0.0.1:8910/review.html
+```
+
+页面：
+
+- A/B 故事并排；
+- 每边一个“好”按钮，点一个后另一个自动禁用；
+- 每对一个建议栏；
+- 导出 `ratings_<rater>.csv`（含 winner、suggestion）。
+
 ## 4. 统计
 
 ```bash

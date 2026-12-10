@@ -33,7 +33,13 @@ from app.application.story_judge_service import (  # noqa: E402
     render_story_for_judge,
 )
 
-CSV_FIELDS = ["pair_id", "rater", "winner", *[item["id"] for item in DIMENSIONS]]
+CSV_FIELDS = [
+    "pair_id",
+    "rater",
+    "winner",
+    "suggestion",
+    *[item["id"] for item in DIMENSIONS],
+]
 
 
 def parse_args() -> argparse.Namespace:
@@ -108,6 +114,7 @@ def export_pairs(pairs_path: str, out_dir: str, seed: int = 7) -> dict[str, Any]
                     "pair_id": row["pair_id"],
                     "rater": "",
                     "winner": "",
+                    "suggestion": "",
                     **{item["id"]: "" for item in DIMENSIONS},
                 }
             )
