@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0/A1 已落地；B1 已完成驱动、连接池、四库迁移与双库测试，行锁/事件序号并发待推进；A2–A5 待推进。  
+> 状态：A0/A1 已落地；B1 已完成驱动、连接池、四库迁移、双库测试、跨进程行动租约与事件序号行锁；A2–A5 待推进。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 

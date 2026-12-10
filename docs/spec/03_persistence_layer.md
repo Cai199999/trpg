@@ -2,7 +2,7 @@
 
 > 版本：v0.1  
 > 更新：2026-12-02  
-> 状态：部分实现。已完成 PyMySQL、连接池、四库空库迁移、SQLite/MySQL 双库测试；并发行锁与事件序号原子化待推进。  
+> 状态：已完成 PyMySQL、连接池、四库空库迁移、双库测试、跨进程行动租约与事件序号行锁；备份恢复演练待推进。  
 > 上位文档：`01_product_spec.md`、`02_user_account_api.md`
 
 ## 0. 结论
@@ -136,7 +136,7 @@ GRANT ALL PRIVILEGES ON trpg_test.*   TO 'trpg_agent_app'@'172.18.%';
 | 枚举 | TEXT + CHECK | VARCHAR | `VARCHAR + Python Enum`，不用数据库 ENUM |
 | 大小写唯一 | NOCASE（仅 ASCII） | `utf8mb4_0900_ai_ci` | 存 `*_normalized` 列并加唯一索引 |
 | Upsert | `ON CONFLICT` | `ON DUPLICATE KEY` | 事务内 select + insert/update，捕获 `IntegrityError` |
-| 行锁 | 单写者 | `FOR UPDATE` | 不依赖行锁；唯一约束 + 重试 |
+| 行动锁 | 进程内锁 | `room_action_lock` 租约 | 主键抢占 + 过期；事件序号用 `SELECT ... FOR UPDATE` |
 | 全文检索 | FTS5 | FULLTEXT | MVP 不用；后续独立搜索服务 |
 | 分页 | 键集 | 键集 | `(updated_at, id)` 游标，不用大偏移 |
 | 大字段 | TEXT | LONGTEXT | `Text`，不建索引 |

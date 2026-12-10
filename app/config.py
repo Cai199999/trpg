@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     agent_worker_mode: str = ""
     # 每个模式独立的 Agent 调试开关（配置/工具目录/trace 可见性）。
     agent_debug_enabled: bool = True
+    # 跨进程房间行动租约；超时后允许新行动抢占，避免进程崩溃永久锁房。
+    action_lock_ttl_seconds: int = 300
     # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
     story_draft_model: str = "deepseek-chat"
     # 道具 Agent 独立模型层；空字符串时回退主模型。

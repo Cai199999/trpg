@@ -812,7 +812,17 @@ class GameRepository:
         payload: dict[str, Any],
         canon: bool = True,
     ) -> Event:
-        room.last_event_seq += 1
+        bind = session.get_bind()
+        dialect = getattr(bind, "dialect", None)
+        if dialect is not None and dialect.name != "sqlite":
+            # MySQL 多实例：锁房间行后再分配事件序号，避免两个进程
+            # 同时读到旧值而生成重复 seq。
+            current = session.execute(
+                select(Room.last_event_seq).where(Room.id == room.id).with_for_update()
+            ).scalar_one()
+            room.last_event_seq = int(current or 0) + 1
+        else:
+            room.last_event_seq += 1
         event = Event(
             room_id=room.id,
             seq=room.last_event_seq,

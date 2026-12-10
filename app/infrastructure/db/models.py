@@ -280,6 +280,21 @@ class SecretThread(Base):
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
 
+class RoomActionLock(Base):
+    """跨进程的房间行动租约；过期可被新行动抢占。"""
+
+    __tablename__ = "room_action_lock"
+
+    room_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    owner: Mapped[str] = mapped_column(String(128), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    acquired_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+
 class AgentJob(Base):
     """持久化 Agent 任务 outbox：暗线首聊、暗线回复等。"""
 

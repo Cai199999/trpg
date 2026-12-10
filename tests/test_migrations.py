@@ -4,9 +4,9 @@ from pathlib import Path
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 BASELINE = "0001_baseline"
-HEAD = "0025_character_trace_cost"
 
 
 def _config(url: str) -> Config:
@@ -15,6 +15,12 @@ def _config(url: str) -> Config:
     config.set_main_option("script_location", str(root / "migrations"))
     config.set_main_option("sqlalchemy.url", url)
     return config
+
+
+def _head_revision() -> str:
+    head = ScriptDirectory.from_config(_config("sqlite://")).get_current_head()
+    assert head
+    return head
 
 
 def _table_names(url: str) -> set[str]:
@@ -189,7 +195,7 @@ def test_legacy_database_is_backfilled_without_data_loss(tmp_path: Path) -> None
     finally:
         engine.dispose()
 
-    assert version == HEAD
+    assert version == _head_revision()
     assert user_name == "老玩家"
     assert profile_count == 3
     assert character_profile is not None

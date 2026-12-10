@@ -1,6 +1,8 @@
 import copy
+import os
 import re
 import secrets
+import socket
 import threading
 import time
 from dataclasses import asdict
@@ -9,6 +11,7 @@ from functools import wraps
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.application.a2a_feedback_service import A2AFeedbackService
@@ -82,6 +85,7 @@ from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import (
     Event,
     Room,
+    RoomActionLock,
     RoomCharacter,
     RoomMember,
     Scene,
@@ -147,10 +151,71 @@ def _room_action_lock(room_id: int) -> threading.Lock:
         return _ROOM_ACTION_LOCKS.setdefault(int(room_id), threading.Lock())
 
 
+def _action_lock_owner() -> str:
+    return (
+        f"{socket.gethostname()}:{os.getpid()}:"
+        f"{threading.get_ident()}:{secrets.token_hex(4)}"
+    )
+
+
+def _as_utc(value):
+    if value is not None and getattr(value, "tzinfo", None) is None:
+        from datetime import timezone
+
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def _acquire_db_action_lock(room_id: int, owner: str) -> bool:
+    """数据库租约：多进程/多实例下同一房间只允许一个行动。
+
+    行锁 + 唯一主键；进程崩溃后租约到期可被抢占。
+    """
+    from datetime import timedelta
+
+    ttl = max(10, int(settings.action_lock_ttl_seconds))
+    now = utcnow()
+    with db_session() as session:
+        row = session.get(RoomActionLock, int(room_id), with_for_update=True)
+        if row is None:
+            session.add(
+                RoomActionLock(
+                    room_id=int(room_id),
+                    owner=owner,
+                    expires_at=now + timedelta(seconds=ttl),
+                    acquired_at=now,
+                )
+            )
+            try:
+                session.flush()
+            except IntegrityError:
+                session.rollback()
+                return False
+            return True
+        expires = _as_utc(row.expires_at)
+        if row.owner == owner or expires is None or expires <= now:
+            row.owner = owner
+            row.expires_at = now + timedelta(seconds=ttl)
+            row.acquired_at = now
+            return True
+        return False
+
+
+def _release_db_action_lock(room_id: int, owner: str) -> None:
+    try:
+        with db_session() as session:
+            row = session.get(RoomActionLock, int(room_id))
+            if row is not None and row.owner == owner:
+                session.delete(row)
+    except Exception:
+        # 释放失败由 TTL 兜底，不能把成功的行动变成接口错误。
+        pass
+
+
 def _serialized_room_action(func):
     """同一房间同一时间只处理一个行动/作答。
 
-    多进程/MySQL 迁移后仍需数据库级乐观锁；这里先覆盖当前单进程部署。
+    进程内锁防同进程并发；数据库租约防多进程/多实例并发。
     """
 
     @wraps(func)
@@ -162,9 +227,20 @@ def _serialized_room_action(func):
                 "上一条行动还在处理中，请稍候再试",
                 409,
             )
+        owner = _action_lock_owner()
+        db_acquired = False
         try:
+            if not _acquire_db_action_lock(session_id, owner):
+                raise GameError(
+                    "ACTION_IN_PROGRESS",
+                    "上一条行动还在处理中，请稍候再试",
+                    409,
+                )
+            db_acquired = True
             return func(self, session_id, *args, **kwargs)
         finally:
+            if db_acquired:
+                _release_db_action_lock(session_id, owner)
             lock.release()
 
     return wrapper
