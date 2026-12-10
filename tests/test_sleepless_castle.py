@@ -149,6 +149,66 @@ def test_sleepless_castle_nodes_have_pacing_pressure() -> None:
     assert {"low", "normal", "high"} <= pressures
 
 
+def test_sleepless_castle_bell_timing_endings() -> None:
+    from app.domain.story_graph import select_ending
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    module = (
+        ContentPackLoader().get("core_coc7e", "1.0.0").module("the_sleepless_castle")
+    )
+    clues = {clue["id"]: clue for clue in module.data["clues"]}
+    assert clues["clue_08"]["node_id"] == "kn_04"
+    assert clues["clue_09"]["node_id"] == "kn_05"
+    assert clues["clue_08"]["source_group"] != clues["clue_09"]["source_group"]
+
+    conclusions = {item["id"]: item for item in module.data["conclusions"]}
+    timing = conclusions["concl_bell_timing"]
+    assert set(timing["evidence_pool"]) == {"clue_08", "clue_09"}
+    assert "knows_bell_timing" in timing["unlocks"]["flags"]
+
+    endings = {item["id"]: item for item in module.data["endings"]}
+    assert "flag:knows_bell_timing" in endings["ending_seal"]["condition"]["all"]
+
+    state = {
+        "flags": [
+            "knows_william_source",
+            "knows_ritual_mechanism",
+            "knows_bell_timing",
+        ]
+    }
+    seal = select_ending(
+        module.data,
+        state,
+        "success",
+        "等最后一声钟声走完，再把艾德蒙的名字刻回钟腹",
+    )
+    assert seal is not None and seal["id"] == "ending_seal"
+
+    lost = select_ending(
+        module.data,
+        state,
+        "success",
+        "赶在最后一声钟声前把名字刻完",
+    )
+    assert lost is not None and lost["id"] == "ending_lost"
+
+    failed = select_ending(
+        module.data,
+        state,
+        "failure",
+        "等最后一声钟声走完，再补名字",
+    )
+    assert failed is not None and failed["id"] == "ending_lost"
+
+    cost = select_ending(
+        module.data,
+        state,
+        "success",
+        "阻止他落笔，但钟声没有走完",
+    )
+    assert cost is not None and cost["id"] == "ending_cost"
+
+
 def test_sleepless_castle_name_and_items_stay_natural() -> None:
     from app.infrastructure.content.loader import ContentPackLoader
 

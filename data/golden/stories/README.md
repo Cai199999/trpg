@@ -35,6 +35,11 @@
 | `the_sleepless_castle_room3.json` | 黑鸦堡的雨夜 | 16 | `ending_lost` | **2026-12-10 用户盲评偏好**；修复后版本，作为后续演进参照 |
 | `the_sleepless_castle_room5.json` | 黑鸦堡的雨夜 | 22 | `ending_cost` | 候选：短叙事 + 行动选项 + 名词高亮；待与 room3 盲评 |
 
+## 故事设定基线
+
+- `the_sleepless_castle_story_bible.md`：v2 故事基线草案，记录人物知识、调查链、红鲱鱼与结局含义。
+- 该文档是设定参考，不是对局导出；历史 `room*.json` 事件流不改写。
+
 ## 新增样本
 
 ```bash

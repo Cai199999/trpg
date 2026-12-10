@@ -98,6 +98,37 @@ def test_conclusion_requires_independent_evidence() -> None:
         assert "knows_william_source" in (state.get("flags") or [])
 
 
+def test_bell_timing_conclusion_requires_both_sources() -> None:
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+
+    with db_session() as session:
+        room = service.repo.get_room(session, room_id)
+        state = dict(room.state_json or {})
+        state["current_node_id"] = "kn_05"
+        state["clues"] = ["clue_08", "clue_09"]
+        service.repo.update_state(session, room, state)
+
+    formed = _run_tool(
+        service,
+        room_id,
+        "form_conclusion",
+        {
+            "conclusion_id": "concl_bell_timing",
+            "evidence_clue_ids": ["clue_08", "clue_09"],
+            "reasoning": "残页说钟声前落笔会降临，钟腹说钟声后名字只是名字。",
+        },
+    )
+    assert formed["ok"] is True
+    assert formed["result"]["status"] == "formed"
+    with db_session() as session:
+        room = service.repo.get_room(session, room_id)
+        state = dict(room.state_json or {})
+        assert "concl_bell_timing" in (state.get("conclusions") or {})
+        assert "knows_bell_timing" in (state.get("flags") or [])
+
+
 def test_reward_clue_is_not_auto_granted() -> None:
     room_id, profile = _coc_room()
     service = GameService()

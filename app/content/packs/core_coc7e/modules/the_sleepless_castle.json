@@ -394,6 +394,11 @@
           "name": "塔楼录音带",
           "description": "磁带标签写着日期，卷轴处有新近倒带的痕迹。",
           "clue_id": "clue_04"
+        },
+        {
+          "name": "卢卡斯撕下的最后一页",
+          "description": "纸页边缘不齐，留着最后一声钟声前落笔的后果。",
+          "clue_id": "clue_08"
         }
       ],
       "session_items": [
@@ -453,9 +458,9 @@
         "sanity": -2
       },
       "guidance": {
-        "story": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。",
-        "standard": "封印、唤醒威廉，还是离开古堡。",
-        "hardcore": "失败会让威廉成为名单上的下一个名字。"
+        "story": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完；钟腹内壁还有一句旧刻。",
+        "standard": "最后一声钟声前落笔会让他降临；等钟声走完再落笔，才是安魂。",
+        "hardcore": "割断钟绳会让最后一声不响，窗口不关。"
       },
       "beats_required": 3,
       "pressure": "high"
@@ -535,24 +540,53 @@
         "concl_vale_complicit",
         "concl_ritual_mechanism"
       ]
+    },
+    {
+      "id": "clue_08",
+      "text": "卢卡斯撕下的最后一页写着：在最后一声钟声之前写下名字，艾德蒙就会降临。",
+      "node_id": "kn_04",
+      "tier": "core",
+      "source_group": "document",
+      "conclusion_ids": [
+        "concl_bell_timing",
+        "concl_ritual_mechanism"
+      ]
+    },
+    {
+      "id": "clue_09",
+      "text": "钟腹内壁还有一句旧刻：钟声尽后，名字只是名字。",
+      "node_id": "kn_05",
+      "tier": "core",
+      "source_group": "physical",
+      "conclusion_ids": [
+        "concl_bell_timing"
+      ]
     }
   ],
   "endings": [
     {
       "id": "ending_seal",
       "keywords": [
-        "封印",
-        "仪式",
-        "名字",
-        "钟",
-        "艾德蒙"
+        "钟声后",
+        "钟声之后",
+        "钟声走完",
+        "钟声结束",
+        "最后一声之后",
+        "等钟声",
+        "安魂",
+        "送走",
+        "让他安息",
+        "名字只是名字",
+        "封印"
       ],
-      "summary": "你们把艾德蒙的名字刻回钟腹，古堡的夜恢复了安静。",
+      "summary": "你们等到最后一声钟声走完，才把艾德蒙的名字补回钟腹。古堡的夜恢复了安静。",
       "epilogue": "威廉醒来时，只记得自己做了一个很长的梦。",
       "condition": {
         "all": [
+          "outcome:success",
           "flag:knows_william_source",
-          "flag:knows_ritual_mechanism"
+          "flag:knows_ritual_mechanism",
+          "flag:knows_bell_timing"
         ]
       }
     },
@@ -641,16 +675,28 @@
     },
     {
       "id": "ending_lost",
-      "condition": "outcome:failure",
+      "keywords": [
+        "钟声前",
+        "钟声之前",
+        "最后一声前",
+        "赶在",
+        "抢在",
+        "提前",
+        "没等钟声",
+        "先刻",
+        "立刻刻",
+        "马上刻",
+        "降临"
+      ],
       "guaranteed": true,
-      "summary": "仪式完成，威廉的名字被刻进钟腹。",
+      "summary": "最后一声钟声之前，艾德蒙的名字被补完。他借威廉的身体降临。",
       "epilogue": "第二天，黑鸦堡多了一位从不做梦的住客。"
     },
     {
       "id": "ending_cost",
       "condition": "outcome:success",
       "default": true,
-      "summary": "你们暂时打断了仪式，但艾德蒙的名字还留在墙上。",
+      "summary": "你们阻止了名字在最后一声钟声前写完，但钟声没有走完；艾德蒙还留在墙上。",
       "epilogue": "维尔太太站在门口，像是早就知道你们会回来。"
     }
   ],
@@ -759,7 +805,7 @@
       }
     ]
   },
-  "gm_truth": "威廉·哈珀夜间被艾德蒙·维尔的灵驱使进入古堡，堡内异象大多是他所为；他本人只知道自己睡不好、常做关于古堡的梦，不知道自己是源头。他的梦是艾德蒙视角的预兆，可用私密频道向他投放梦境片段；不要在公开叙事里反复点破他夜间做了什么。维尔太太知道真相，并故意在塔楼留门，引导威廉完成仪式。四名角色的联系：卢卡斯邀请众人并认识维尔太太；艾达是威廉的睡眠医生；玛拉在黑鸦堡工作十二年，最近几夜见过威廉在雨里走向塔楼但替他隐瞒。",
+  "gm_truth": "威廉·哈珀长期睡不好，来到黑鸦堡后更累；睡着时艾德蒙·维尔的灵魂短暂占据他的身体，威廉以为自己在做梦。威廉是堡内异象的源头。艾德蒙二十年前在档案馆无意看到《灵魂之书》，知道了关键一步：在最后一声钟声之前写下名字，就会降临。城堡主人发现他知道了秘密，驱走他的灵魂，把“祂”招进他的肉体灭口。艾德蒙的灵魂在堡里游荡二十年，越来越偏执，想复刻仪式借威廉复活。维尔太太认出弟弟，只给他下安眠药、留塔楼门，想让弟弟回来，但不知道这会夺走威廉的身体。卢卡斯当年被书轻微影响，撕下关键一页藏在身上，晚上疑心重不出门。《灵魂之书》只是记录，不是仪式部件。钟楼的名字是锚点：钟声前落笔是降临，钟声后落笔是安魂；割断钟绳会让最后一声不响，窗口不关。不要在公开叙事里提前点破威廉被占据；只给可拼的线索。",
   "conclusions": [
     {
       "id": "concl_william_source",
@@ -787,7 +833,7 @@
     },
     {
       "id": "concl_vale_complicit",
-      "text": "维尔太太知道真相，并故意放维尔太太的弟弟完成仪式。",
+      "text": "维尔太太知道弟弟在威廉身上，故意留门、下药，想让弟弟完成仪式。",
       "core": true,
       "min_evidence": 2,
       "independent_groups": 2,
@@ -808,14 +854,15 @@
     },
     {
       "id": "concl_ritual_mechanism",
-      "text": "仪式需要把失踪者的名字刻回钟腹，才能让艾德蒙安息或完成附身。",
+      "text": "仪式要在钟楼补完失踪者的名字；钟声前后的时机决定艾德蒙降临还是安息。",
       "core": true,
       "min_evidence": 2,
       "independent_groups": 2,
       "evidence_pool": [
         "clue_04",
         "clue_05",
-        "clue_07"
+        "clue_07",
+        "clue_08"
       ],
       "unlocks": {
         "flags": [
@@ -826,6 +873,26 @@
         ]
       },
       "hint": "关于钟和名字，你已经有物证；还缺一份文档或录音来确认仪式含义。"
+    },
+    {
+      "id": "concl_bell_timing",
+      "text": "最后一声钟声前写名字会让艾德蒙降临；钟声后写名字，名字只是安魂。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_08",
+        "clue_09"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_bell_timing"
+        ],
+        "endings": [
+          "ending_seal"
+        ]
+      },
+      "hint": "你已经知道名字和钟声有关；还缺一份说明先后顺序的记录或铭文。"
     }
   ],
   "world_events": [
