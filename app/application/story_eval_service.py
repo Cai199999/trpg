@@ -324,6 +324,91 @@ _WORLD_RESPONSE_TYPES = {
 }
 
 
+def _percentile(values: list[int], ratio: float) -> int:
+    if not values:
+        return 0
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * ratio))))
+    return ordered[index]
+
+
+def _dialogue_chars(text: str) -> int:
+    total = 0
+    for left, right in (("「", "」"), ("“", "”"), ('"', '"')):
+        start = 0
+        while True:
+            begin = text.find(left, start)
+            if begin < 0:
+                break
+            end = text.find(right, begin + 1)
+            if end < 0:
+                break
+            total += end - begin - 1
+            start = end + 1
+    return total
+
+
+def style_report(
+    events: list[dict[str, Any]],
+    run_sheet: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """风格/结构客观指标；只做诊断，不做质量硬门槛。"""
+    narrations = [
+        str((event.get("payload") or {}).get("text") or "")
+        for event in events
+        if event.get("type") == "narrative.completed"
+    ]
+    actions = [
+        str((event.get("payload") or {}).get("text") or "")
+        for event in events
+        if event.get("type") == "action.declared"
+    ]
+    narration_chars = [len(text) for text in narrations]
+    action_chars = [len(text) for text in actions]
+    dialogue = sum(_dialogue_chars(text) for text in narrations)
+    npc_names = [
+        str(item.get("name"))
+        for item in ((run_sheet or {}).get("npcs") or [])
+        if isinstance(item, dict) and item.get("name")
+    ]
+    npc_mentions = {
+        name: sum(text.count(name) for text in narrations) for name in npc_names
+    }
+    checks = sum(
+        1 for event in events if event.get("type") in {"check.resolved", "check.hidden"}
+    )
+    transitions = sum(1 for event in events if event.get("type") == "map.token_moved")
+    ending_summary = next(
+        (
+            str((event.get("payload") or {}).get("summary") or "")
+            for event in reversed(events)
+            if event.get("type") == "ending.reached"
+        ),
+        "",
+    )
+    return {
+        "narrations": len(narrations),
+        "actions": len(actions),
+        "narration_chars_avg": (
+            round(sum(narration_chars) / len(narration_chars), 1)
+            if narration_chars
+            else 0
+        ),
+        "narration_chars_p95": _percentile(narration_chars, 0.95),
+        "narration_chars_max": max(narration_chars, default=0),
+        "action_chars_avg": (
+            round(sum(action_chars) / len(action_chars), 1) if action_chars else 0
+        ),
+        "dialogue_char_rate": (
+            round(dialogue / sum(narration_chars), 3) if sum(narration_chars) else 0
+        ),
+        "npc_mentions": npc_mentions,
+        "checks_per_action": (round(checks / len(actions), 2) if actions else 0),
+        "scene_transitions": transitions,
+        "ending_chars": len(ending_summary),
+    }
+
+
 def world_response_report(events: list[dict[str, Any]]) -> dict[str, Any]:
     """回合级世界回应：NPC、环境、时间或道具是否对行动产生后果。
 
@@ -593,6 +678,7 @@ def room_report(
         },
         "element_integration": element_report,
         "world_response": world_response_report(events),
+        "style": style_report(events, run_sheet),
         "graph": graph,
         "gates": gates,
         "failed_gates": failed,
@@ -655,6 +741,7 @@ def golden_report(
             else None
         ),
         "world_response": world_response_report(golden.get("events") or []),
+        "style": style_report(golden.get("events") or []),
         "gates": gates,
         "failed_gates": failed,
         "status": "pass" if not failed else "fail",

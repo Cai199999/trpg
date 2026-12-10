@@ -8,6 +8,7 @@ from app.application.story_eval_service import (
     golden_report,
     module_graph_report,
     room_report,
+    style_report,
     world_response_report,
 )
 
@@ -135,6 +136,33 @@ def test_world_response_detects_npc_and_time_consequences() -> None:
     assert report["turns"][1]["npc_responded"] is True
     assert report["turns"][1]["time_advanced"] is True
     assert report["summary"]["meaningful"] == 1
+
+
+def test_style_report_measures_length_and_dialogue() -> None:
+    events = [
+        {
+            "type": "action.declared",
+            "payload": {"text": "我检查门厅"},
+        },
+        {
+            "type": "narrative.completed",
+            "payload": {"text": "维尔太太说：「别上楼。」雨还在下。"},
+        },
+        {
+            "type": "narrative.completed",
+            "payload": {"text": "你听见楼上传来脚步声。"},
+        },
+        {
+            "type": "map.token_moved",
+            "payload": {"from": "gate", "to": "hall"},
+        },
+    ]
+    report = style_report(events, {"npcs": [{"name": "维尔太太"}]})
+    assert report["narrations"] == 2
+    assert report["actions"] == 1
+    assert report["npc_mentions"] == {"维尔太太": 1}
+    assert report["scene_transitions"] == 1
+    assert report["dialogue_char_rate"] > 0
 
 
 def test_golden_report_marks_historical_deviations() -> None:
