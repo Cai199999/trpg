@@ -189,6 +189,8 @@ class Settings(BaseSettings):
     analytics_salt: str = "dev-analytics-salt"
     content_dir: Path = BASE_DIR / "app" / "content"
     static_dir: Path = BASE_DIR / "app" / "static"
+    # A5 诊断词典；不是 NRC-VAD 完整映射，缺省只做情感弧线参考。
+    vad_lexicon_path: Path = BASE_DIR / "app" / "content" / "eval" / "vad_zh.json"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

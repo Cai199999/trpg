@@ -9,6 +9,8 @@ from app.application.story_eval_service import (
     module_graph_report,
     room_report,
     style_report,
+    tension_probe_score,
+    vad_arc_report,
     world_response_report,
 )
 
@@ -163,6 +165,40 @@ def test_style_report_measures_length_and_dialogue() -> None:
     assert report["npc_mentions"] == {"维尔太太": 1}
     assert report["scene_transitions"] == 1
     assert report["dialogue_char_rate"] > 0
+
+
+def test_vad_arc_detects_negative_high_arousal_scene() -> None:
+    events = [
+        {
+            "type": "narrative.completed",
+            "payload": {"text": "你听见尖叫。黑暗里有怪物，恐惧让你无法呼吸。"},
+        },
+        {
+            "type": "narrative.completed",
+            "payload": {"text": "壁炉很温暖，大家笑了，感到安心。"},
+        },
+    ]
+    report = vad_arc_report(events)
+    assert report["available"] is True
+    assert report["sentence_count"] >= 2
+    assert report["coverage"] > 0
+    assert "mean_valence" in report
+    assert "mean_arousal" in report
+    assert "flat" in report
+
+
+def test_tension_probe_scores_prediction_hit_rate() -> None:
+    actual = "你们把艾德蒙的名字刻回钟腹，古堡恢复安静。"
+    predictions = [
+        "你们把名字刻回钟腹。",
+        "你们逃出古堡。",
+        "钟声彻底停止。",
+    ]
+    report = tension_probe_score(actual, predictions)
+    assert report["samples"] == 3
+    assert report["hits"] >= 1
+    assert 0 <= report["hit_rate"] <= 1
+    assert report["tension"] == round(1 - report["hit_rate"], 3)
 
 
 def test_golden_report_marks_historical_deviations() -> None:

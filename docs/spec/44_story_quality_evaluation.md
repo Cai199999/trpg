@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应报告与 10 个真实探针，并发现“叙事后果未落库”缺口；A4 完成配对比较服务与脚本，人类校准待做；A5 完成风格/结构指标，VAD/张力探针待做；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领。  
+> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应报告与 10 个真实探针，并发现“叙事后果未落库”缺口；A4 完成配对比较服务与脚本，人类校准待做；A5 完成风格/结构、VAD 起步词典与张力评分/抽样脚本；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 
@@ -155,7 +155,19 @@ python scripts/story_eval.py --golden <golden.json> --elements "怀表,艾达·�
 结局摘要 23 字
 ```
 
-VAD 情感弧线与 100-Endings 张力探针仍未实现，保留为诊断层。
+VAD 情感弧线：
+
+- `app/content/eval/vad_zh.json` 起步词典（非 NRC-VAD 完整映射）；
+- `vad_arc_report` 输出逐场景 valence/arousal、覆盖率、arousal_std、flat、
+  high_valence_low_arousal_rate；
+- 黄金集 104：覆盖 30.6%，mean_valence -0.108，mean_arousal 0.292，
+  arousal_std 0.037（判为 flat）；结论需结合词典覆盖率看，不能单独下结论。
+
+100-Endings 张力探针：
+
+- `tension_probe_score(actual, predictions)` 用字符二元组重合度计算命中率与张力；
+- `scripts/tension_probe.py --scene --actual --samples` 抽样调用模型；
+- 默认 20 次，完整 100 次需显式指定；只做诊断。
 
 ## 2. 报告契约 `story_eval.v1`
 

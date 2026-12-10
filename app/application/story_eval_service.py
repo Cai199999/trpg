@@ -11,10 +11,15 @@ LLM-as-Judge、VAD、张力探针属于后续诊断层，不在本服务里做�
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+import json
+import re
+import statistics
+from collections import Counter
+from pathlib import Path
 from typing import Any
 
 from app.application.debug_snapshot import DebugSnapshotService
+from app.config import settings
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
@@ -322,6 +327,172 @@ _WORLD_RESPONSE_TYPES = {
     "trait.expired",
     "adventure.rollback_triggered",
 }
+
+
+_VAD_CACHE: dict[str, dict[str, list[float]]] = {}
+
+
+def _load_vad_lexicon(path: Path | str | None = None) -> dict[str, list[float]]:
+    key = str(path or settings.vad_lexicon_path)
+    if key in _VAD_CACHE:
+        return _VAD_CACHE[key]
+    file = Path(key)
+    if not file.exists():
+        _VAD_CACHE[key] = {}
+        return {}
+    data = json.loads(file.read_text(encoding="utf-8"))
+    words = data.get("words") if isinstance(data, dict) else None
+    lexicon: dict[str, list[float]] = {}
+    if isinstance(words, dict):
+        for word, value in words.items():
+            if (
+                isinstance(value, list)
+                and len(value) >= 2
+                and isinstance(value[0], (int, float))
+                and isinstance(value[1], (int, float))
+            ):
+                lexicon[str(word)] = [float(value[0]), float(value[1])]
+    _VAD_CACHE[key] = lexicon
+    return lexicon
+
+
+def _vad_sentences(text: str, lexicon: dict[str, list[float]]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for sentence in re.split(r"[。！？!?；;\n]+", str(text or "")):
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        hits = [(word, lexicon[word]) for word in lexicon if word in sentence]
+        if not hits:
+            continue
+        valence = sum(value[0] for _, value in hits) / len(hits)
+        arousal = sum(value[1] for _, value in hits) / len(hits)
+        rows.append(
+            {
+                "text": sentence[:120],
+                "valence": round(valence, 3),
+                "arousal": round(arousal, 3),
+                "words": [word for word, _ in hits],
+            }
+        )
+    return rows
+
+
+def vad_arc_report(
+    events: list[dict[str, Any]],
+    *,
+    lexicon_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """基于可配置 VAD 词典的情感弧线；只做诊断。"""
+    lexicon = _load_vad_lexicon(lexicon_path)
+    if not lexicon:
+        return {"available": False, "reason": "VAD 词典不可用"}
+    narrations = [
+        str((event.get("payload") or {}).get("text") or "")
+        for event in events
+        if event.get("type") == "narrative.completed"
+    ]
+    scenes: list[dict[str, Any]] = []
+    all_sentences: list[dict[str, Any]] = []
+    total_sentences = 0
+    for text in narrations:
+        raw = [
+            item.strip() for item in re.split(r"[。！？!?；;\n]+", text) if item.strip()
+        ]
+        total_sentences += len(raw)
+        sentences = _vad_sentences(text, lexicon)
+        all_sentences.extend(sentences)
+        if sentences:
+            scenes.append(
+                {
+                    "valence": round(
+                        sum(item["valence"] for item in sentences) / len(sentences),
+                        3,
+                    ),
+                    "arousal": round(
+                        sum(item["arousal"] for item in sentences) / len(sentences),
+                        3,
+                    ),
+                    "sentences": len(sentences),
+                }
+            )
+    if not all_sentences:
+        return {"available": True, "scenes": [], "coverage": 0.0}
+    valences = [item["valence"] for item in all_sentences]
+    arousals = [item["arousal"] for item in all_sentences]
+    return {
+        "available": True,
+        "scenes": scenes,
+        "sentence_count": len(all_sentences),
+        "coverage": (
+            round(len(all_sentences) / total_sentences, 3) if total_sentences else 0
+        ),
+        "mean_valence": round(sum(valences) / len(valences), 3),
+        "mean_arousal": round(sum(arousals) / len(arousals), 3),
+        "arousal_std": round(
+            statistics.pstdev(arousals) if len(arousals) > 1 else 0.0, 3
+        ),
+        "flat": (statistics.pstdev(arousals) < 0.08 if len(arousals) > 1 else True),
+        "high_valence_low_arousal_rate": round(
+            sum(
+                1
+                for item in all_sentences
+                if item["valence"] > 0.2 and item["arousal"] < 0.3
+            )
+            / len(all_sentences),
+            3,
+        ),
+    }
+
+
+def _text_ngrams(text: str, size: int = 2) -> set[str]:
+    chars = [char for char in str(text or "").lower() if char.isalnum()]
+    if len(chars) < size:
+        return {str(text or "")} if text else set()
+    return {
+        "".join(chars[index : index + size]) for index in range(len(chars) - size + 1)
+    }
+
+
+def tension_probe_score(
+    actual_ending: str,
+    predicted_endings: list[str],
+    *,
+    hit_threshold: float = 0.2,
+) -> dict[str, Any]:
+    """100-Endings 探针的确定性评分。
+
+    预测结局与真实结局的字符二元组重合度达到阈值算命中；
+    命中率越低，说明故事走向越难预测，张力越高。
+    """
+    actual_grams = _text_ngrams(actual_ending)
+    predictions = [str(item) for item in predicted_endings if str(item).strip()]
+    hits = 0
+    rows = []
+    for prediction in predictions:
+        predicted = _text_ngrams(prediction)
+        overlap = (
+            len(actual_grams & predicted) / len(actual_grams) if actual_grams else 0.0
+        )
+        hit = overlap >= hit_threshold
+        hits += 1 if hit else 0
+        rows.append(
+            {
+                "prediction": prediction[:200],
+                "overlap": round(overlap, 3),
+                "hit": hit,
+            }
+        )
+    total = len(predictions)
+    hit_rate = round(hits / total, 3) if total else None
+    return {
+        "samples": total,
+        "hit_threshold": hit_threshold,
+        "hits": hits,
+        "hit_rate": hit_rate,
+        "tension": round(1 - hit_rate, 3) if hit_rate is not None else None,
+        "rows": rows,
+    }
 
 
 def _percentile(values: list[int], ratio: float) -> int:
@@ -679,6 +850,7 @@ def room_report(
         "element_integration": element_report,
         "world_response": world_response_report(events),
         "style": style_report(events, run_sheet),
+        "vad": vad_arc_report(events),
         "graph": graph,
         "gates": gates,
         "failed_gates": failed,
@@ -742,6 +914,7 @@ def golden_report(
         ),
         "world_response": world_response_report(golden.get("events") or []),
         "style": style_report(golden.get("events") or []),
+        "vad": vad_arc_report(golden.get("events") or []),
         "gates": gates,
         "failed_gates": failed,
         "status": "pass" if not failed else "fail",
