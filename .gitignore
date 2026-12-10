@@ -27,4 +27,4 @@ data/visual/
 data/golden/rag/*.log
 
 # 盲评云端持久化票数
-data/golden/judge/session-01/cloud-data/
+data/golden/judge/session-*/cloud-data/

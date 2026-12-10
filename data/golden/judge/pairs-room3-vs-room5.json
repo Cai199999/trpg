@@ -1,0 +1,10 @@
+{
+  "pairs": [
+    {
+      "id": "pair_02",
+      "context": "黑鸦堡的雨夜，45 分钟 CoC：用户偏好版 room3 vs 最新候选 room5",
+      "a": "data/golden/stories/the_sleepless_castle_room3.json",
+      "b": "data/golden/stories/the_sleepless_castle_room5.json"
+    }
+  ]
+}

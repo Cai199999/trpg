@@ -1,0 +1,6064 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 5,
+    "code": "ZITFH9",
+    "title": "黑鸦堡的雨夜",
+    "module_id": "the_sleepless_castle",
+    "content_pack_id": "core_coc7e",
+    "ruleset_id": "coc7e",
+    "status": "ended",
+    "started_at": "2026-12-10 06:37:50",
+    "ended_at": "2026-12-10 06:42:01"
+  },
+  "observed": {
+    "actions": 22,
+    "event_counts": {
+      "a2a.requested": 2,
+      "a2a.responded": 2,
+      "action.declared": 22,
+      "adventure.rollback_triggered": 1,
+      "agent.tool_call": 36,
+      "character.hook": 4,
+      "character.hook.followup": 2,
+      "check.resolved": 21,
+      "clue.discovered": 5,
+      "ending.reached": 1,
+      "gm.message": 1,
+      "hint.offered": 2,
+      "item.created": 3,
+      "item.expired": 3,
+      "map.token_moved": 4,
+      "member.joined": 3,
+      "memory.highlight": 8,
+      "memory.summary": 2,
+      "narrative.completed": 23,
+      "node.beat": 7,
+      "node.resolved": 4,
+      "question.asked": 1,
+      "room.chat": 4,
+      "room.created": 1,
+      "session.started": 1,
+      "system.message": 2,
+      "world.change": 7
+    },
+    "public_checks": 21,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1
+    ],
+    "ai_messages_per_narrative": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "ai_messages": 4,
+    "ai_proposals": 4,
+    "visible_tool_errors": 0,
+    "items_created": 3,
+    "items_used": 0,
+    "items_expired": 3,
+    "clues": [
+      "clue_01",
+      "clue_03",
+      "clue_04",
+      "clue_05",
+      "clue_06"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_03",
+      "kn_04",
+      "kn_05"
+    ],
+    "unresolved_nodes": [
+      "kn_02"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_03",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": "kn_04",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_04",
+        "next": "kn_05",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_05",
+        "next": null,
+        "outcome": "success",
+        "ending_id": "ending_cost"
+      }
+    ],
+    "ending": {
+      "outcome": "success",
+      "summary": "你们暂时打断了仪式，但艾德蒙的名字还留在墙上。",
+      "epilogue": "维尔太太站在门口，像是早就知道你们会回来。",
+      "ending_id": "ending_cost"
+    },
+    "quality_flags": [
+      "行动数偏多：22 次",
+      "存在未解决节点：kn_02",
+      "存在一回合多次检定：最多 2 次",
+      "使用默认结局 ending_cost"
+    ]
+  },
+  "expectations": {
+    "completed": true,
+    "ending_id": "ending_cost",
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "6a9a2b4ac344",
+      "action": "我观察维尔太太答话时是否回避塔楼、是否在隐瞒。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "她答话时语速匀得像背过的，可你提到「塔楼」二字，她的目光先掠向楼梯口，又硬生生折回来落在灯罩上——那一下太快，快得像是练过。提灯被她往桌心推了半寸，指节在铁柄上留了片刻白印。\n\n「楼上常年没人住，」她补了一句，声音比刚才低，「东西落回原处，是老房子的事。」 fireplace 的火又塌了一块，阴影从楼梯底部往上爬。\n\n你打算怎么接她这句话？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 39,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "psychology",
+          "state": "success",
+          "degree": "hard",
+          "detail": "psychology 检定（regular）：掷出 39，目标 80，困难成功",
+          "intent": "sense_motive",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            39
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "psychology",
+            "intent": "sense_motive",
+            "attribute": null,
+            "requested": "psychology"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        7,
+        13
+      ]
+    },
+    {
+      "index": 1,
+      "turn_id": "df2292e24287",
+      "action": "我走进镜厅，站到镜子前挥手，看倒影是否同步。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "镜厅里六面落地镜被雨水敲得发亮。你抬手挥了两下——每一次，镜里的「你」都要慢上那么一小拍才跟着动，像是隔着一层没睡醒的水。你按住手不动，镜中那只手仍轻轻晃了一下才停。\n\n身侧的艾达低声说她刚才也看见了，卢卡斯则盯着镜子背面，没说话。镜面映出你们四人的位置，唯独厅角靠近楼梯的那片地面，空得干净——那里没有倒影，也没有人站着的痕迹，可你记得门厅的脚印正是绕过这里。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 77,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "regular",
+          "detail": "spot_hidden 检定（regular）：掷出 77，目标 80，常规成功",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            77
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "success",
+          "turn_id": "",
+          "beats_done": 1,
+          "beats_required": 2
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        14,
+        22
+      ]
+    },
+    {
+      "index": 2,
+      "turn_id": "c77f08cab198",
+      "action": "我下到地窖，检查泥地上的两双脚印和那双旧靴子。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "地窖的泥地被雨水洇成深色。门槛内侧有两串印子：一串从楼梯下来，湿得发亮，鞋底纹路清晰；另一串更旧，边缘已经干裂发灰，方向却相反——往上去。墙角那双旧靴子摊着，鞋帮上结着干泥，尺寸与那串旧印对得上。\n\n你蹲下时，指尖碰到靴筒内侧一处还没干透的潮气。艾达在你身后停了半步，卢卡斯低声问玛拉这双靴子是谁的，她没立刻答。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 19,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "hard",
+          "detail": "spot_hidden 检定（regular）：掷出 19，目标 80，困难成功",
+          "intent": "在地窖泥地上分辨两双脚印与旧靴子的细节",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            19
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "auto": false,
+          "next": "kn_03",
+          "node_id": "kn_01",
+          "outcome": "success",
+          "turn_id": "c77f08cab198",
+          "ending_id": null,
+          "link_kind": "clue",
+          "expired_traits": []
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        23,
+        32
+      ]
+    },
+    {
+      "index": 3,
+      "turn_id": "36c938d791fb",
+      "action": "我推开塔楼卧室的门，检查桌上的录音机和磁带。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "桌上的录音机外壳冰凉，压着薄薄一层灰，唯独按键边缘被指腹磨得发亮——有人反复按过。你按下播放键，齿轮空转两圈，磁带松脱，一缕褐色的带子从缝里软软垂出来，像被抽掉筋的舌头。\n\n卢卡斯凑近看了一眼就别开脸。艾达却盯着录音机侧面：「这机器昨天还没在这儿。」走廊尽头的雨声里，有什么东西在你背后轻轻挪了一下脚，等你回头，只有玛拉站在门边，手里的烛火晃得厉害。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 87,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "spot_hidden 检定（regular）：掷出 87，目标 80，失败",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": false,
+          "candidates": [
+            87
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "outcome": "failure",
+          "turn_id": "",
+          "beats_done": 1,
+          "beats_required": 3
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        33,
+        43
+      ]
+    },
+    {
+      "index": 4,
+      "turn_id": "1e2318843004",
+      "action": "我按下播放键，听完录音里的两个声音。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "磁带被重新拉上，转轮开始转，喇叭里先是一阵沙沙的底噪，接着有人开口——两个声音叠在一起，一个低哑，一个几乎像你自己的声线。雨声猛地砸在窗上，那几句话被吞掉大半，只剩几个模糊的音节，听不出名字。\n\n等你俯身把耳朵凑近，带子「啪」地一声又滑脱了，转轮空转起来。玛拉低声道：「昨天这带子是整的。」她没再说下去。录音机侧面那道被反复摩挲的痕迹，此刻忽然显得碍眼。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 64,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "listen 检定（regular）：掷出 64，目标 30，失败",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": false,
+          "candidates": [
+            64
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        44,
+        48
+      ]
+    },
+    {
+      "index": 5,
+      "turn_id": "7091755a3eae",
+      "action": "我爬上钟楼，用手电照亮钟腹上的刻字。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "手电光斜切过青铜钟腹，把一列细小的刻字从氧化层里挑出来：字迹深浅不一，是逐年刻上去的，大多只剩姓，没有名。刻痕最下方那一行被利器反复刮过，铜屑结成硬痂——刮它的人手很稳，还特意绕开了斜上方两个仍清晰的字：艾德蒙。\n\n钟身忽然自己发出一声极低的嗡鸣，不是被敲响，更像有谁在另一侧轻轻靠上来的共振。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 8,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "library_use",
+          "state": "success",
+          "degree": "extreme",
+          "detail": "library_use 检定（regular）：掷出 8，目标 80，极难成功",
+          "intent": "decipher_occult",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            8
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "library_use",
+            "intent": "decipher_occult",
+            "attribute": null,
+            "requested": "library_use"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "outcome": "success",
+          "turn_id": "",
+          "beats_done": 2,
+          "beats_required": 3
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        49,
+        60
+      ]
+    },
+    {
+      "index": 6,
+      "turn_id": "fba6e2c809ab",
+      "action": "我把艾德蒙的名字补刻回钟腹，让第十三声彻底停下。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "铜面比想象中滑，刻刀一偏，斜斜划出一道新痕，正落在“艾德蒙”两个仅存的名字上，把最后一笔削去了一半。你掌心一麻，刀尖微微发烫。那声嗡鸣随即变了调，向上拔高，接着钟腹里传来第二声——比第一声更近，仿佛有人站在钟的另一侧，替你接着说下去。\n\n脚下的楼板跟着轻轻一颤，木屑和积尘从梁上簌簌落下，钻进你后颈。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 30,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "mechanical_repair",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "mechanical_repair 检定（regular）：掷出 30，目标 10，失败",
+          "intent": "用随身工具把艾德蒙的名字重新刻回钟腹，让钟声停下",
+          "target": 10,
+          "success": false,
+          "candidates": [
+            30
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "mechanical_repair",
+            "intent": "",
+            "attribute": null,
+            "requested": "mechanical_repair"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        61,
+        64
+      ]
+    },
+    {
+      "index": 7,
+      "turn_id": "a1d2c749ad31",
+      "action": "我按下录音机的播放键，把磁带里另一个声音说的话完整听一遍。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "转轮忽然卡了一下，那个空白的静默被拖成一段长长的沙响，像有人在磁带背面呼吸。你贴近喇叭，只勉强勾住一两个被雨声削掉的音节，其余都散成雾——倒是机器底部漏出一句几乎成形的低语，尾音被猛地掐断。\n\n与此同时，机身外壳变得潮软，你的指腹上留下一层薄薄的水汽。走廊的雨声又近了半分。\n\n你要继续压着这台机器，还是先看看它底下渗出来的东西？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 67,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "listen 检定（regular）：掷出 67，目标 30，失败",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": false,
+          "candidates": [
+            67,
+            17
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        }
+      ],
+      "ai_chat": [
+        {
+          "ai": true,
+          "text": "威廉，另一双脚印的步幅和你不同，我们得看清它从哪儿来。\n提议：我蹲下身，用手电贴着泥地斜照，沿两双脚印的走向慢慢移动光柱，看它们是否在某处交汇或突然消失。",
+          "author_name": "卢卡斯·费恩",
+          "proposal_id": "5eeab16d40a1",
+          "proposal_action": "我蹲下身，用手电贴着泥地斜照，沿两双脚印的走向慢慢移动光柱，看它们是否在某处交汇或突然消失。",
+          "proposal_status": "proposed",
+          "proposal_member_id": 10
+        }
+      ],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        65,
+        70
+      ]
+    },
+    {
+      "index": 8,
+      "turn_id": "acb807909665",
+      "action": "我割断钟绳，打断第十三声。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "刻刀在指尖打滑，顺着钟绳斜滑出去，只在麻绳表面留下一道浅口——第十三声没有停，反而在铜壁里转了半圈，从你脚底升起，震得牙齿发麻。绳尾一荡，抽在你手背上，火辣辣地留下红痕。\n\n楼下有人应声抬头：不是脚步，而是某处门轴缓慢拧动，一声，又一声，像在数你割了几次。雨声里混进低低的、带笑的音节，就在钟绳另一头该空无一人的地方。你握着刀，绳子的半截断口正往外渗出一线潮气。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "characteristic",
+          "roll": 72,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "dex",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "dex 检定（regular）：掷出 72，目标 55，失败",
+          "intent": "fight",
+          "target": 55,
+          "success": false,
+          "candidates": [
+            72
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": null,
+            "intent": "fight",
+            "attribute": "dex",
+            "requested": "dex"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        71,
+        74
+      ]
+    },
+    {
+      "index": 9,
+      "turn_id": "a68a795f4424",
+      "action": "我把艾德蒙的名字补刻回钟腹，让钟声彻底停下。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "你重复了刚才的做法，得到的是同样的回应：\n\n铜面比想象中滑，刻刀一偏，斜斜划出一道新痕，正落在“艾德蒙”两个仅存的名字上，把最后一笔削去了一半。你掌心一麻，刀尖微微发烫。那声嗡鸣随即变了调，向上拔高，接着钟腹里传来第二声——比第一声更近，仿佛有人站在钟的另一侧，替你接着说下去。\n\n脚下的楼板跟着轻轻一颤，木屑和积尘从梁上簌簌落下，钻进你后颈。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        75,
+        76
+      ]
+    },
+    {
+      "index": 10,
+      "turn_id": "f0fa8b26ec52",
+      "action": "我戴上耳机，反复听磁带的最后一段，分辨那个陌生声音的语调和停顿。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "你退到钟楼墙根，把耳机贴紧。那陌生声音的语调其实不生疏——它在你每次要说出一个名字前，都先轻轻吸半口气，再压低半度，像在模仿你自己说话的习惯。几处停顿落得极准，正好卡在你换气的节奏上。\n\n只有一处不对：念到某个音节时，它忽然绕开，改用一个更老的、卷舌的念法，随即被雨声盖住。你后颈的皮肤泛起细小的凉意。玛拉在楼梯口看了你一眼，没有说话。\n\n你要怎么处置这卷带子？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 19,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "success",
+          "degree": "regular",
+          "detail": "listen 检定（regular）：掷出 19，目标 30，常规成功",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": true,
+          "candidates": [
+            69,
+            19
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        77,
+        80
+      ]
+    },
+    {
+      "index": 11,
+      "turn_id": "4f7f6d0d227b",
+      "action": "我观察威廉听到录音时的呼吸和表情，判断他是否记得自己说过那句话。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "你留意着那声音的起伏，也留意着自己——喉咙在某个音节上先紧了一下，像是预备接话，可那半口气究竟是被谁先吸走的，你分不清。守在一旁的目光把这一幕收进眼底，玛拉的神色却比声音更响：她在录音里那个卷舌的念法上，极轻地咬住了下唇，随即别开脸。\n\n她伸手想按住录音机，指尖悬在按键上方没有落下。「这东西，」她声音干涩，「不该在这层楼。\n\n你要先处理这卷带子，还是先问玛拉？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 63,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "psychology",
+          "state": "success",
+          "degree": "regular",
+          "detail": "psychology 检定（regular）：掷出 63，目标 80，常规成功",
+          "intent": "sense_motive",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            63
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "psychology",
+            "intent": "sense_motive",
+            "attribute": null,
+            "requested": "psychology"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        81,
+        84
+      ]
+    },
+    {
+      "index": 12,
+      "turn_id": "6d61549f802e",
+      "action": "我爬上钟楼，观察钟腹内壁还没刻完的名字，找出最后一笔的位置。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "钟腹内壁的刻痕深浅不一，最末一行被人反复刮削，铜屑结成了暗红的痂。你贴着冷铜侧身照过去，终于找到那一笔的落点：刮痕停在半个姓的末画上，斜斜一顿，像落笔的人忽然被谁喊住。痂缝里露出更深的旧刻痕，比周围都早，像先有人刻下，又被后人磨平。\n\n你的手电忽然闪了一下——雨点正密密砸在钟楼窄窗上，而铜壁深处，那未完成的余音似乎还没散尽。\n\n你打算先清掉这层铜痂，还是先退开确认自己听到的到底是什么？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 28,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "hard",
+          "detail": "spot_hidden 检定（regular）：掷出 28，目标 80，困难成功",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            28
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        }
+      ],
+      "ai_chat": [
+        {
+          "ai": true,
+          "text": "两双脚印，有一双同威廉的一样。别急着围过来，先让我看看它们往哪走。\n提议：我举起提灯贴近泥地，顺着两双脚印往地窖深处照，并绕到靴架后头，先确认威廉的屋子是不是空着。",
+          "author_name": "玛拉·沃斯",
+          "proposal_id": "a351081beac1",
+          "proposal_action": "我举起提灯贴近泥地，顺着两双脚印往地窖深处照，并绕到靴架后头，先确认威廉的屋子是不是空着。",
+          "proposal_status": "proposed",
+          "proposal_member_id": 11
+        }
+      ],
+      "node_events": [
+        {
+          "auto": true,
+          "next": "kn_04",
+          "node_id": "kn_03",
+          "outcome": "success",
+          "turn_id": "",
+          "ending_id": null,
+          "link_kind": "clue",
+          "expired_traits": []
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 4,
+            "name": "地窖旧日记",
+            "status": "active",
+            "effects": [],
+            "room_id": 5,
+            "container": "public",
+            "item_type": "key_item",
+            "created_at": "2026-12-10T06:40:07.052103+00:00",
+            "visibility": "table",
+            "description": "受潮的日记本，夹页里写着一段没写完的仪式记录。",
+            "uses_remaining": null,
+            "owner_profile_id": null
+          }
+        }
+      ],
+      "event_seq_range": [
+        85,
+        94
+      ]
+    },
+    {
+      "index": 13,
+      "turn_id": "62b90a55a195",
+      "action": "我割断钟绳，打断第十三声。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "刀锋在麻绳上滑脱，只留下浅浅一道白痕。第十三声没有断——它闷闷地拔出，从铜壁深处一直钻到脚底，牙关都在发麻。\n\n钟绳另一头本该空无一人的暗处，随着这声嗡鸣，缓慢地荡了一下。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 70,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "fighting_brawl",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "fighting_brawl 检定（regular）：掷出 70，目标 40，失败",
+          "intent": "fight",
+          "target": 40,
+          "success": false,
+          "candidates": [
+            70
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "fighting_brawl",
+            "intent": "fight",
+            "attribute": null,
+            "requested": "fighting_brawl"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        95,
+        99
+      ]
+    },
+    {
+      "index": 14,
+      "turn_id": "9600bf7e49b5",
+      "action": "我把艾德蒙的名字补刻回钟腹，让钟声彻底停下。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "铜面太滑，刀尖一偏，在“艾德蒙”仅存的末画上又削去半截。嗡鸣没有停，反倒拔高了一度；钟腹另一侧紧跟着传来第二声，近得能听见铜壁里的回音。头顶簌簌落尘，那根松脱的钟绳自己荡了半尺。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 39,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "art_craft",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "art_craft 检定（regular）：掷出 39，目标 5，失败",
+          "intent": "趁钟声未落，把艾德蒙的名字最后一笔补刻回钟腹",
+          "target": 5,
+          "success": false,
+          "candidates": [
+            39
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "art_craft",
+            "intent": "",
+            "attribute": null,
+            "requested": "art_craft"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        100,
+        105
+      ]
+    },
+    {
+      "index": 15,
+      "turn_id": "7c3285c7713d",
+      "action": "我退后一步，确认钟腹里的名字已经补完，听钟声是否真的停了。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "你听不清钟声是否停了——嗡嗡声混着塔楼方向飘来的沙响，一个字挤进去，像有人在磁带里叫出“艾达·莫罗”。手心一沉，口袋里父亲留下的旧怀表贴着肋骨发凉，仿佛刚才被谁拨过。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 63,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "listen 检定（regular）：掷出 63，目标 30，失败",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": false,
+          "candidates": [
+            63
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        },
+        {
+          "kind": "sanity",
+          "loss": 0,
+          "roll": 25,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "state": "success",
+          "degree": "regular",
+          "detail": "理智检定：掷出 25，目标 45，常规成功，损失 0 点理智",
+          "target": 45,
+          "success": true,
+          "candidates": [
+            25
+          ],
+          "temporary_insanity": false
+        }
+      ],
+      "ai_chat": [
+        {
+          "ai": true,
+          "text": "先别管钟绳，录音带里的纹路不对，倒回去再听一遍。\n提议：我走到录音机旁，把带子倒回去，叫威廉靠近些，让他仔细听自己声音断在哪里。",
+          "author_name": "卢卡斯·费恩",
+          "proposal_id": "830ab408408c",
+          "proposal_action": "我走到录音机旁，把带子倒回去，叫威廉靠近些，让他仔细听自己声音断在哪里。",
+          "proposal_status": "proposed",
+          "proposal_member_id": 10
+        },
+        {
+          "ai": true,
+          "text": "威廉，先别动，这声音不像你平时的语调。\n提议：我先按下暂停键，取出磁带翻面检查，再请威廉复述他此刻听到的那句话。",
+          "author_name": "艾达·莫罗",
+          "proposal_id": "4195911a60ed",
+          "proposal_action": "我先按下暂停键，取出磁带翻面检查，再请威廉复述他此刻听到的那句话。",
+          "proposal_status": "proposed",
+          "proposal_member_id": 9
+        }
+      ],
+      "node_events": [
+        {
+          "node_id": "kn_04",
+          "outcome": "failure",
+          "turn_id": "",
+          "beats_done": 1,
+          "beats_required": 3
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        106,
+        119
+      ]
+    },
+    {
+      "index": 16,
+      "turn_id": "f0a933035c44",
+      "action": "我戴上耳机，反复听磁带的最后一段，记下那个陌生声音要求把名字还给钟的原话。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "你把同一段倒回去又听。这一次每个字都清楚：那陌生声音先学你换气的节奏，再一字一顿地说“把名字还给钟”。念到某个音节时它绕开了，改用更老、卷舌的念法，像在躲开什么。你的耳机线忽然发凉。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 10,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "success",
+          "degree": "hard",
+          "detail": "listen 检定（regular）：掷出 10，目标 30，困难成功",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": true,
+          "candidates": [
+            10
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_04",
+          "outcome": "success",
+          "turn_id": "f0a933035c44",
+          "beats_done": 2,
+          "beats_required": 3
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        120,
+        125
+      ]
+    },
+    {
+      "index": 17,
+      "turn_id": "e3896ddbc8e0",
+      "action": "我观察威廉听到录音时的呼吸和表情，判断他是否记得自己说过那句话。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "你屏息，把自己的呼吸当作别人的来听。录到「把名字还给钟」那句时，你的呼气忽然短了半拍，喉结往上一顶，像被谁轻轻掐住；可脑子里一片空白，你不记得自己说过，也说不清为什么会预判到下一个停顿。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        126,
+        132
+      ]
+    },
+    {
+      "index": 18,
+      "turn_id": "000009e59f9b",
+      "action": "我爬上钟楼，观察钟腹内壁还没刻完的名字，找出最后一笔的位置。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "铜壁冷得发黏。你贴着最后那一顿斜痕照过去：痂缝里的旧刻字比周围早得多，被后来的人反复磨平，只有末画还倔着没被抹尽。\n\n你口袋里的怀表忽然不再走动——秒针停在四点十七分。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 74,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "regular",
+          "detail": "spot_hidden 检定（regular）：掷出 74，目标 80，常规成功",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            74
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "auto": true,
+          "next": "kn_05",
+          "node_id": "kn_04",
+          "outcome": "success",
+          "turn_id": "",
+          "ending_id": null,
+          "link_kind": "clue",
+          "expired_traits": []
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 5,
+            "name": "塔楼录音带",
+            "status": "active",
+            "effects": [],
+            "room_id": 5,
+            "container": "public",
+            "item_type": "key_item",
+            "created_at": "2026-12-10T06:41:29.509384+00:00",
+            "visibility": "table",
+            "description": "磁带标签写着日期，卷轴处有新近倒带的痕迹。",
+            "uses_remaining": null,
+            "owner_profile_id": null
+          }
+        },
+        {
+          "item": {
+            "id": 6,
+            "name": "艾达的镇静剂",
+            "status": "active",
+            "effects": [
+              {
+                "op": "add",
+                "path": "derived.san",
+                "value_expr": "1d3"
+              }
+            ],
+            "room_id": 5,
+            "container": "personal",
+            "item_type": "session_item",
+            "created_at": "2026-12-10T06:41:29.551969+00:00",
+            "visibility": "player:1",
+            "description": "药箱里的一支镇静剂，针管上贴着褪色标签。",
+            "uses_remaining": 1,
+            "owner_profile_id": 1
+          },
+          "source": "grant"
+        }
+      ],
+      "event_seq_range": [
+        133,
+        143
+      ]
+    },
+    {
+      "index": 19,
+      "turn_id": "7e784329716a",
+      "action": "我割断钟绳，打断第十三声。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "刀锋一沉，麻绳断成两股，第十三声被硬生生掐回铜腹里——闷响顺着墙壁滑下去，像有人咽了口气。钟绳断口晃着，另一头空荡荡的暗处仍慢慢荡了半圈。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 18,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "fighting_brawl",
+          "state": "success",
+          "degree": "hard",
+          "detail": "fighting_brawl 检定（regular）：掷出 18，目标 40，困难成功",
+          "intent": "fight",
+          "target": 40,
+          "success": true,
+          "candidates": [
+            18
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "fighting_brawl",
+            "intent": "fight",
+            "attribute": null,
+            "requested": "fighting_brawl"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_05",
+          "outcome": "success",
+          "turn_id": "7e784329716a",
+          "beats_done": 1,
+          "beats_required": 3
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        144,
+        152
+      ]
+    },
+    {
+      "index": 20,
+      "turn_id": "ae5253252ddc",
+      "action": "我把艾德蒙的名字补刻回钟腹，让钟声彻底停下。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "刀尖一滑，在「艾德蒙」残存的末画上又削掉半截。嗡鸣没有停，反而拔高一度；钟腹另一侧紧跟着传来第二声，近得能听见铜壁里的回响。头顶簌簌落尘，断绳那端在暗处慢慢荡了半圈。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 42,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "art_craft",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "art_craft 检定（regular）：掷出 42，目标 5，失败",
+          "intent": "在钟腹内壁把艾德蒙·维尔的名字补刻完整，让钟声停下",
+          "target": 5,
+          "success": false,
+          "candidates": [
+            42
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "art_craft",
+            "intent": "",
+            "attribute": null,
+            "requested": "art_craft"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_05",
+          "outcome": "failure",
+          "turn_id": "ae5253252ddc",
+          "beats_done": 2,
+          "beats_required": 3
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        153,
+        160
+      ]
+    },
+    {
+      "index": 21,
+      "turn_id": "8b926ec8c14f",
+      "action": "我退后一步，听钟声是否真的停了。",
+      "author_name": "测试玩家·CoC",
+      "narration": [
+        "你退后一步，鞋跟磕在钟楼石阶的棱上。嗡鸣退下去了，退得很慢，像潮水不情愿地离开滩涂；最后剩一点细响在铜壁里游，游到某处就断了。断绳垂着，钟锤静止，第十三声终究没有落下。\n\n墙上那个名字还在。被你削去半截的末画露出灰白的铜茬，可「艾德蒙·维尔」五个字仍完整可辨，笔画里的旧痂在提灯下像一条干涸的血管。艾达盯着它，没有出声；卢卡斯把手插进大衣口袋，指节绷得发白；玛拉远远站在门口，手一直按着门框，像随时准备把它关上。\n\n雨小了些。你们下楼时，门厅的灯已经重新点亮——不是原来那盏。维尔太太站在大门内侧，外套还带着湿气，像刚从外面回来，又像从没离开过。她没有惊讶，只是侧身让开路，目光在你们脸上逐一停过，最后落在威廉身上。"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "roll": 30,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "success",
+          "degree": "regular",
+          "detail": "listen 检定（regular）：掷出 30，目标 30，常规成功",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": true,
+          "candidates": [
+            30
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "auto": false,
+          "next": null,
+          "node_id": "kn_05",
+          "outcome": "success",
+          "turn_id": "8b926ec8c14f",
+          "ending_id": "ending_cost",
+          "link_kind": null,
+          "expired_traits": []
+        }
+      ],
+      "items": [
+        {
+          "reason": "room_ended",
+          "item_id": 4,
+          "container": "public",
+          "item_name": "地窖旧日记",
+          "owner_profile_id": null
+        },
+        {
+          "reason": "room_ended",
+          "item_id": 5,
+          "container": "public",
+          "item_name": "塔楼录音带",
+          "owner_profile_id": null
+        },
+        {
+          "reason": "room_ended",
+          "item_id": 6,
+          "container": "personal",
+          "item_name": "艾达的镇静剂",
+          "owner_profile_id": 1
+        }
+      ],
+      "event_seq_range": [
+        161,
+        172
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:50",
+      "payload": {
+        "code": "ZITFH9",
+        "title": "黑鸦堡的雨夜",
+        "module_id": "the_sleepless_castle",
+        "ruleset_id": "coc7e",
+        "content_pack_id": "core_coc7e",
+        "ruleset_version": "1.0"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "member.joined",
+      "channel": "system",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:50",
+      "payload": {
+        "name": "艾达·莫罗",
+        "is_ai": true,
+        "seat_no": 2,
+        "member_id": 9,
+        "profile_id": null
+      }
+    },
+    {
+      "seq": 3,
+      "type": "member.joined",
+      "channel": "system",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:50",
+      "payload": {
+        "name": "卢卡斯·费恩",
+        "is_ai": true,
+        "seat_no": 3,
+        "member_id": 10,
+        "profile_id": null
+      }
+    },
+    {
+      "seq": 4,
+      "type": "member.joined",
+      "channel": "system",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:50",
+      "payload": {
+        "name": "玛拉·沃斯",
+        "is_ai": true,
+        "seat_no": 4,
+        "member_id": 11,
+        "profile_id": null
+      }
+    },
+    {
+      "seq": 5,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:50",
+      "payload": {
+        "title": "黑鸦堡的雨夜"
+      }
+    },
+    {
+      "seq": 6,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:56",
+      "payload": {
+        "text": "门厅的地毯吸饱了雨水，那串脚印边缘还亮着水光，一直伸向塔楼楼梯的阴影里，没有一枚回头。壁炉的火塌下去半寸，湿冷顺着裤脚往上爬。维尔太太站在楼梯侧旁，围裙干净得不合时宜。\n\n「上一批人也是先看脚印的，」她说着，把一盏提灯放到桌上，灯罩上还留着别人的指印，「塔楼的门我今晚没锁。」楼上的闷响又落了一下，像有东西把什么挪回了原位。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 7,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:56",
+      "payload": {
+        "ai": false,
+        "text": "我观察维尔太太答话时是否回避塔楼、是否在隐瞒。",
+        "turn_id": "6a9a2b4ac344",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:58",
+      "payload": {
+        "kind": "skill",
+        "roll": 39,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "psychology",
+        "state": "success",
+        "degree": "hard",
+        "detail": "psychology 检定（regular）：掷出 39，目标 80，困难成功",
+        "intent": "sense_motive",
+        "target": 80,
+        "success": true,
+        "candidates": [
+          39
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "psychology",
+          "intent": "sense_motive",
+          "attribute": null,
+          "requested": "psychology"
+        }
+      }
+    },
+    {
+      "seq": 9,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:58",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "psychology",
+          "intent": "观察维尔太太答话时对塔楼的回避与隐瞒"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 39,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "psychology",
+          "state": "success",
+          "degree": "hard",
+          "detail": "psychology 检定（regular）：掷出 39，目标 80，困难成功",
+          "intent": "sense_motive",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            39
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "psychology",
+            "intent": "sense_motive",
+            "attribute": null,
+            "requested": "psychology"
+          }
+        },
+        "turn_id": "6a9a2b4ac344"
+      }
+    },
+    {
+      "seq": 10,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:58",
+      "payload": {
+        "clue": {
+          "id": "clue_01",
+          "text": "门厅的湿脚印从大门延伸到塔楼，没有回程。",
+          "tier": "core",
+          "node_id": "kn_01",
+          "source_group": "physical",
+          "conclusion_ids": [
+            "concl_william_source"
+          ]
+        },
+        "source": "门厅地毯上的湿脚印与维尔太太的答话"
+      }
+    },
+    {
+      "seq": 11,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:37:58",
+      "payload": {
+        "ok": true,
+        "args": {
+          "source": "门厅地毯上的湿脚印与维尔太太的答话",
+          "clue_id": "clue_01"
+        },
+        "tool": "discover_clue",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "clue": {
+            "id": "clue_01",
+            "text": "门厅的湿脚印从大门延伸到塔楼，没有回程。",
+            "tier": "core",
+            "node_id": "kn_01",
+            "source_group": "physical",
+            "conclusion_ids": [
+              "concl_william_source"
+            ]
+          },
+          "already_known": false
+        },
+        "turn_id": "6a9a2b4ac344"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:05",
+      "payload": {
+        "text": "她答话时语速匀得像背过的，可你提到「塔楼」二字，她的目光先掠向楼梯口，又硬生生折回来落在灯罩上——那一下太快，快得像是练过。提灯被她往桌心推了半寸，指节在铁柄上留了片刻白印。\n\n「楼上常年没人住，」她补了一句，声音比刚才低，「东西落回原处，是老房子的事。」 fireplace 的火又塌了一块，阴影从楼梯底部往上爬。\n\n你打算怎么接她这句话？",
+        "flagged": [],
+        "turn_id": "6a9a2b4ac344",
+        "progress": {
+          "label": "获得线索 ×1",
+          "status": "clue",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [
+            "clue_01"
+          ],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "psychology 检定（regular）：掷出 39，目标 80，困难成功"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:05",
+      "payload": {
+        "kind": "light",
+        "npc_id": "",
+        "turn_id": "6a9a2b4ac344",
+        "zone_id": "hall",
+        "persistent": true,
+        "description": "提灯被维尔太太从原处往桌心推了半寸。",
+        "world_clock_min": 0
+      }
+    },
+    {
+      "seq": 14,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:05",
+      "payload": {
+        "ai": false,
+        "text": "我走进镜厅，站到镜子前挥手，看倒影是否同步。",
+        "turn_id": "df2292e24287",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 15,
+      "type": "map.token_moved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:09",
+      "payload": {
+        "to": "mirror_gallery",
+        "from": "gate",
+        "token_id": "player",
+        "requested_token_id": "player"
+      }
+    },
+    {
+      "seq": 16,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:09",
+      "payload": {
+        "kind": "scene_reveal",
+        "text": "场景揭示：镜厅",
+        "title": "镜厅",
+        "zone_id": "mirror_gallery"
+      }
+    },
+    {
+      "seq": 17,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:09",
+      "payload": {
+        "ok": true,
+        "args": {
+          "to": "mirror_gallery",
+          "token_id": "player"
+        },
+        "tool": "move_token",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "to": "mirror_gallery",
+          "from": "gate",
+          "token_id": "player"
+        },
+        "turn_id": "df2292e24287"
+      }
+    },
+    {
+      "seq": 18,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:09",
+      "payload": {
+        "kind": "skill",
+        "roll": 77,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "spot_hidden",
+        "state": "success",
+        "degree": "regular",
+        "detail": "spot_hidden 检定（regular）：掷出 77，目标 80，常规成功",
+        "intent": "investigate_scene",
+        "target": 80,
+        "success": true,
+        "candidates": [
+          77
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "spot_hidden",
+          "intent": "investigate_scene",
+          "attribute": null,
+          "requested": "spot_hidden"
+        }
+      }
+    },
+    {
+      "seq": 19,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:09",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "spot_hidden",
+          "intent": "在镜厅挥手，观察镜中倒影是否与动作同步",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 77,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "regular",
+          "detail": "spot_hidden 检定（regular）：掷出 77，目标 80，常规成功",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            77
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        },
+        "turn_id": "df2292e24287"
+      }
+    },
+    {
+      "seq": 20,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:09",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "success",
+        "turn_id": "",
+        "beats_done": 1,
+        "beats_required": 2
+      }
+    },
+    {
+      "seq": 21,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:16",
+      "payload": {
+        "text": "镜厅里六面落地镜被雨水敲得发亮。你抬手挥了两下——每一次，镜里的「你」都要慢上那么一小拍才跟着动，像是隔着一层没睡醒的水。你按住手不动，镜中那只手仍轻轻晃了一下才停。\n\n身侧的艾达低声说她刚才也看见了，卢卡斯则盯着镜子背面，没说话。镜面映出你们四人的位置，唯独厅角靠近楼梯的那片地面，空得干净——那里没有倒影，也没有人站着的痕迹，可你记得门厅的脚印正是绕过这里。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "df2292e24287",
+        "progress": {
+          "label": "场景推进 1/2",
+          "status": "node",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "spot_hidden 检定（regular）：掷出 77，目标 80，常规成功"
+      }
+    },
+    {
+      "seq": 22,
+      "type": "hint.offered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:16",
+      "payload": {
+        "text": "（提示）需要侦查或追踪判断脚印的新旧。",
+        "npc_id": "",
+        "reason": "deviation",
+        "guide_action": "info",
+        "idle_seconds": 0.0,
+        "guide_attempt": 1,
+        "guide_trigger": "deviation",
+        "guide_strategy": "standard",
+        "turns_since_progress": 0
+      }
+    },
+    {
+      "seq": 23,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:17",
+      "payload": {
+        "ai": false,
+        "text": "我下到地窖，检查泥地上的两双脚印和那双旧靴子。",
+        "turn_id": "c77f08cab198",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 24,
+      "type": "map.token_moved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "to": "cellar",
+        "from": "mirror_gallery",
+        "token_id": "player",
+        "requested_token_id": "player"
+      }
+    },
+    {
+      "seq": 25,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "kind": "scene_reveal",
+        "text": "场景揭示：地窖",
+        "title": "地窖",
+        "zone_id": "cellar"
+      }
+    },
+    {
+      "seq": 26,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "ok": true,
+        "args": {
+          "to": "cellar",
+          "token_id": "player"
+        },
+        "tool": "move_token",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "to": "cellar",
+          "from": "mirror_gallery",
+          "token_id": "player"
+        },
+        "turn_id": "c77f08cab198"
+      }
+    },
+    {
+      "seq": 27,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "kind": "skill",
+        "roll": 19,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "spot_hidden",
+        "state": "success",
+        "degree": "hard",
+        "detail": "spot_hidden 检定（regular）：掷出 19，目标 80，困难成功",
+        "intent": "在地窖泥地上分辨两双脚印与旧靴子的细节",
+        "target": 80,
+        "success": true,
+        "candidates": [
+          19
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "spot_hidden",
+          "intent": "",
+          "attribute": null,
+          "requested": "spot_hidden"
+        }
+      }
+    },
+    {
+      "seq": 28,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "spot_hidden",
+          "intent": "在地窖泥地上分辨两双脚印与旧靴子的细节",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 19,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "hard",
+          "detail": "spot_hidden 检定（regular）：掷出 19，目标 80，困难成功",
+          "intent": "在地窖泥地上分辨两双脚印与旧靴子的细节",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            19
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        },
+        "turn_id": "c77f08cab198"
+      }
+    },
+    {
+      "seq": 29,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "auto": false,
+        "next": "kn_03",
+        "node_id": "kn_01",
+        "outcome": "success",
+        "turn_id": "c77f08cab198",
+        "ending_id": null,
+        "link_kind": "clue",
+        "expired_traits": []
+      }
+    },
+    {
+      "seq": 30,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "kind": "key_node",
+        "text": "关键节点解决：门厅里的湿脚印",
+        "title": "门厅里的湿脚印",
+        "node_id": "kn_01",
+        "clue_ids": [
+          "clue_01"
+        ]
+      }
+    },
+    {
+      "seq": 31,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:20",
+      "payload": {
+        "ok": true,
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "tool": "resolve_node",
+        "error": null,
+        "phase": "deferred",
+        "result": {
+          "auto": false,
+          "next": "kn_03",
+          "ending": null,
+          "replan": {},
+          "node_id": "kn_01",
+          "outcome": "success",
+          "resolved": [
+            "kn_01"
+          ],
+          "ending_id": null,
+          "hook_events": [],
+          "expired_traits": [],
+          "failure_consequence": null
+        },
+        "turn_id": "c77f08cab198"
+      }
+    },
+    {
+      "seq": 32,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:28",
+      "payload": {
+        "text": "地窖的泥地被雨水洇成深色。门槛内侧有两串印子：一串从楼梯下来，湿得发亮，鞋底纹路清晰；另一串更旧，边缘已经干裂发灰，方向却相反——往上去。墙角那双旧靴子摊着，鞋帮上结着干泥，尺寸与那串旧印对得上。\n\n你蹲下时，指尖碰到靴筒内侧一处还没干透的潮气。艾达在你身后停了半步，卢卡斯低声问玛拉这双靴子是谁的，她没立刻答。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "c77f08cab198",
+        "progress": {
+          "label": "剧情推进",
+          "status": "node",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": true,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "spot_hidden 检定（regular）：掷出 19，目标 80，困难成功"
+      }
+    },
+    {
+      "seq": 33,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:28",
+      "payload": {
+        "ai": false,
+        "text": "我推开塔楼卧室的门，检查桌上的录音机和磁带。",
+        "turn_id": "36c938d791fb",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 34,
+      "type": "map.token_moved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:32",
+      "payload": {
+        "to": "tower_room",
+        "from": "cellar",
+        "token_id": "player",
+        "requested_token_id": "player"
+      }
+    },
+    {
+      "seq": 35,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:32",
+      "payload": {
+        "kind": "scene_reveal",
+        "text": "场景揭示：塔楼卧室",
+        "title": "塔楼卧室",
+        "zone_id": "tower_room"
+      }
+    },
+    {
+      "seq": 36,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:32",
+      "payload": {
+        "ok": true,
+        "args": {
+          "to": "tower_room",
+          "token_id": "player"
+        },
+        "tool": "move_token",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "to": "tower_room",
+          "from": "cellar",
+          "token_id": "player"
+        },
+        "turn_id": "36c938d791fb"
+      }
+    },
+    {
+      "seq": 37,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:32",
+      "payload": {
+        "kind": "door",
+        "npc_id": "",
+        "turn_id": "36c938d791fb",
+        "zone_id": "tower_room",
+        "persistent": true,
+        "description": "塔楼卧室的门被推开，门轴发出干涩的响声，湿冷空气涌入。",
+        "world_clock_min": 1
+      }
+    },
+    {
+      "seq": 38,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:32",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "door",
+          "zone_id": "tower_room",
+          "persistent": true,
+          "description": "塔楼卧室的门被推开，门轴发出干涩的响声，湿冷空气涌入。"
+        },
+        "tool": "record_world_change",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "change": {
+            "kind": "door",
+            "npc_id": "",
+            "turn_id": "36c938d791fb",
+            "zone_id": "tower_room",
+            "persistent": true,
+            "description": "塔楼卧室的门被推开，门轴发出干涩的响声，湿冷空气涌入。",
+            "world_clock_min": 1
+          }
+        },
+        "turn_id": "36c938d791fb"
+      }
+    },
+    {
+      "seq": 39,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:32",
+      "payload": {
+        "kind": "skill",
+        "roll": 87,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "spot_hidden",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "spot_hidden 检定（regular）：掷出 87，目标 80，失败",
+        "intent": "investigate_scene",
+        "target": 80,
+        "success": false,
+        "candidates": [
+          87
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "spot_hidden",
+          "intent": "investigate_scene",
+          "attribute": null,
+          "requested": "spot_hidden"
+        }
+      }
+    },
+    {
+      "seq": 40,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:32",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "spot_hidden",
+          "intent": "检查桌上的录音机与磁带，判断是否有近期使用痕迹与磁带内容",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 87,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "spot_hidden 检定（regular）：掷出 87，目标 80，失败",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": false,
+          "candidates": [
+            87
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        },
+        "turn_id": "36c938d791fb"
+      }
+    },
+    {
+      "seq": 41,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:33",
+      "payload": {
+        "clue": {
+          "id": "clue_03",
+          "text": "地窖泥地上的靴印与威廉的鞋底完全吻合。",
+          "tier": "core",
+          "node_id": "kn_03",
+          "source_group": "physical",
+          "conclusion_ids": [
+            "concl_william_source"
+          ]
+        },
+        "source": "node_beat"
+      }
+    },
+    {
+      "seq": 42,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:33",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "failure",
+        "turn_id": "",
+        "beats_done": 1,
+        "beats_required": 3
+      }
+    },
+    {
+      "seq": 43,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:37",
+      "payload": {
+        "text": "桌上的录音机外壳冰凉，压着薄薄一层灰，唯独按键边缘被指腹磨得发亮——有人反复按过。你按下播放键，齿轮空转两圈，磁带松脱，一缕褐色的带子从缝里软软垂出来，像被抽掉筋的舌头。\n\n卢卡斯凑近看了一眼就别开脸。艾达却盯着录音机侧面：「这机器昨天还没在这儿。」走廊尽头的雨声里，有什么东西在你背后轻轻挪了一下脚，等你回头，只有玛拉站在门边，手里的烛火晃得厉害。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "36c938d791fb",
+        "progress": {
+          "label": "场景推进 1/3 · 线索+1",
+          "status": "node",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [
+            "clue_03"
+          ],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "spot_hidden 检定（regular）：掷出 87，目标 80，失败"
+      }
+    },
+    {
+      "seq": 44,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:37",
+      "payload": {
+        "ai": false,
+        "text": "我按下播放键，听完录音里的两个声音。",
+        "turn_id": "1e2318843004",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 45,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:42",
+      "payload": {
+        "kind": "skill",
+        "roll": 64,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "listen",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "listen 检定（regular）：掷出 64，目标 30，失败",
+        "intent": "listen_eavesdrop",
+        "target": 30,
+        "success": false,
+        "candidates": [
+          64
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "listen",
+          "intent": "listen_eavesdrop",
+          "attribute": null,
+          "requested": "listen"
+        }
+      }
+    },
+    {
+      "seq": 46,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:42",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "listen",
+          "intent": "小心把松脱的磁带重新绕回录音机卷轴，试着听清里面两个声音",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 64,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "listen 检定（regular）：掷出 64，目标 30，失败",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": false,
+          "candidates": [
+            64
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        },
+        "turn_id": "1e2318843004"
+      }
+    },
+    {
+      "seq": 47,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:49",
+      "payload": {
+        "text": "磁带被重新拉上，转轮开始转，喇叭里先是一阵沙沙的底噪，接着有人开口——两个声音叠在一起，一个低哑，一个几乎像你自己的声线。雨声猛地砸在窗上，那几句话被吞掉大半，只剩几个模糊的音节，听不出名字。\n\n等你俯身把耳朵凑近，带子「啪」地一声又滑脱了，转轮空转起来。玛拉低声道：「昨天这带子是整的。」她没再说下去。录音机侧面那道被反复摩挲的痕迹，此刻忽然显得碍眼。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "1e2318843004",
+        "progress": {
+          "label": "检定失败",
+          "status": "cost",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "listen 检定（regular）：掷出 64，目标 30，失败"
+      }
+    },
+    {
+      "seq": 48,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:49",
+      "payload": {
+        "kind": "item",
+        "npc_id": "",
+        "turn_id": "1e2318843004",
+        "zone_id": "cellar",
+        "persistent": true,
+        "description": "录音机的磁带滑脱，转轮空转起来。",
+        "world_clock_min": 1
+      }
+    },
+    {
+      "seq": 49,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:50",
+      "payload": {
+        "ai": false,
+        "text": "我爬上钟楼，用手电照亮钟腹上的刻字。",
+        "turn_id": "7091755a3eae",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 50,
+      "type": "map.token_moved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "to": "chapel",
+        "from": "tower_room",
+        "token_id": "player",
+        "requested_token_id": "player"
+      }
+    },
+    {
+      "seq": 51,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "kind": "scene_reveal",
+        "text": "场景揭示：钟楼",
+        "title": "钟楼",
+        "zone_id": "chapel"
+      }
+    },
+    {
+      "seq": 52,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "ok": true,
+        "args": {
+          "to": "chapel",
+          "token_id": "player"
+        },
+        "tool": "move_token",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "to": "chapel",
+          "from": "tower_room",
+          "token_id": "player"
+        },
+        "turn_id": "7091755a3eae"
+      }
+    },
+    {
+      "seq": 53,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "kind": "skill",
+        "roll": 8,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "library_use",
+        "state": "success",
+        "degree": "extreme",
+        "detail": "library_use 检定（regular）：掷出 8，目标 80，极难成功",
+        "intent": "decipher_occult",
+        "target": 80,
+        "success": true,
+        "candidates": [
+          8
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "library_use",
+          "intent": "decipher_occult",
+          "attribute": null,
+          "requested": "library_use"
+        }
+      }
+    },
+    {
+      "seq": 54,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "library_use",
+          "intent": "用手电照亮钟腹，看清上面的刻字",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 8,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "library_use",
+          "state": "success",
+          "degree": "extreme",
+          "detail": "library_use 检定（regular）：掷出 8，目标 80，极难成功",
+          "intent": "decipher_occult",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            8
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "library_use",
+            "intent": "decipher_occult",
+            "attribute": null,
+            "requested": "library_use"
+          }
+        },
+        "turn_id": "7091755a3eae"
+      }
+    },
+    {
+      "seq": 55,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "kind": "light",
+        "npc_id": "",
+        "turn_id": "7091755a3eae",
+        "zone_id": "chapel",
+        "persistent": true,
+        "description": "钟楼里亮起一束手电光，在钟腹的青铜面上晃出一小块亮斑。",
+        "world_clock_min": 1
+      }
+    },
+    {
+      "seq": 56,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "light",
+          "zone_id": "chapel",
+          "persistent": true,
+          "description": "钟楼里亮起一束手电光，在钟腹的青铜面上晃出一小块亮斑。"
+        },
+        "tool": "record_world_change",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "change": {
+            "kind": "light",
+            "npc_id": "",
+            "turn_id": "7091755a3eae",
+            "zone_id": "chapel",
+            "persistent": true,
+            "description": "钟楼里亮起一束手电光，在钟腹的青铜面上晃出一小块亮斑。",
+            "world_clock_min": 1
+          }
+        },
+        "turn_id": "7091755a3eae"
+      }
+    },
+    {
+      "seq": 57,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "clue": {
+          "id": "clue_06",
+          "text": "玛拉承认最近几夜看见维尔太太亲手打开塔楼的门。",
+          "tier": "core",
+          "node_id": "kn_03",
+          "source_group": "testimony",
+          "conclusion_ids": [
+            "concl_vale_complicit",
+            "concl_william_source"
+          ]
+        },
+        "source": "node_beat"
+      }
+    },
+    {
+      "seq": 58,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:38:54",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "success",
+        "turn_id": "",
+        "beats_done": 2,
+        "beats_required": 3
+      }
+    },
+    {
+      "seq": 59,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:00",
+      "payload": {
+        "text": "手电光斜切过青铜钟腹，把一列细小的刻字从氧化层里挑出来：字迹深浅不一，是逐年刻上去的，大多只剩姓，没有名。刻痕最下方那一行被利器反复刮过，铜屑结成硬痂——刮它的人手很稳，还特意绕开了斜上方两个仍清晰的字：艾德蒙。\n\n钟身忽然自己发出一声极低的嗡鸣，不是被敲响，更像有谁在另一侧轻轻靠上来的共振。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "7091755a3eae",
+        "progress": {
+          "label": "场景推进 2/3 · 线索+1",
+          "status": "node",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [
+            "clue_06"
+          ],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "library_use 检定（regular）：掷出 8，目标 80，极难成功"
+      }
+    },
+    {
+      "seq": 60,
+      "type": "hint.offered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:00",
+      "payload": {
+        "text": "（提示）需要追踪、侦查或查档。",
+        "npc_id": "",
+        "reason": "deviation",
+        "guide_action": "info",
+        "idle_seconds": 0.0,
+        "guide_attempt": 1,
+        "guide_trigger": "deviation",
+        "guide_strategy": "standard",
+        "turns_since_progress": 0
+      }
+    },
+    {
+      "seq": 61,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:01",
+      "payload": {
+        "ai": false,
+        "text": "我把艾德蒙的名字补刻回钟腹，让第十三声彻底停下。",
+        "turn_id": "fba6e2c809ab",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 62,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:05",
+      "payload": {
+        "kind": "skill",
+        "roll": 30,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "mechanical_repair",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "mechanical_repair 检定（regular）：掷出 30，目标 10，失败",
+        "intent": "用随身工具把艾德蒙的名字重新刻回钟腹，让钟声停下",
+        "target": 10,
+        "success": false,
+        "candidates": [
+          30
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "mechanical_repair",
+          "intent": "",
+          "attribute": null,
+          "requested": "mechanical_repair"
+        }
+      }
+    },
+    {
+      "seq": 63,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:05",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "mechanical_repair",
+          "intent": "用随身工具把艾德蒙的名字重新刻回钟腹，让钟声停下",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 30,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "mechanical_repair",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "mechanical_repair 检定（regular）：掷出 30，目标 10，失败",
+          "intent": "用随身工具把艾德蒙的名字重新刻回钟腹，让钟声停下",
+          "target": 10,
+          "success": false,
+          "candidates": [
+            30
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "mechanical_repair",
+            "intent": "",
+            "attribute": null,
+            "requested": "mechanical_repair"
+          }
+        },
+        "turn_id": "fba6e2c809ab"
+      }
+    },
+    {
+      "seq": 64,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:13",
+      "payload": {
+        "text": "铜面比想象中滑，刻刀一偏，斜斜划出一道新痕，正落在“艾德蒙”两个仅存的名字上，把最后一笔削去了一半。你掌心一麻，刀尖微微发烫。那声嗡鸣随即变了调，向上拔高，接着钟腹里传来第二声——比第一声更近，仿佛有人站在钟的另一侧，替你接着说下去。\n\n脚下的楼板跟着轻轻一颤，木屑和积尘从梁上簌簌落下，钻进你后颈。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "fba6e2c809ab",
+        "progress": {
+          "label": "检定失败",
+          "status": "cost",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "mechanical_repair 检定（regular）：掷出 30，目标 10，失败"
+      }
+    },
+    {
+      "seq": 65,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:14",
+      "payload": {
+        "ai": false,
+        "text": "我按下录音机的播放键，把磁带里另一个声音说的话完整听一遍。",
+        "turn_id": "a1d2c749ad31",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 66,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:18",
+      "payload": {
+        "kind": "skill",
+        "roll": 67,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "listen",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "listen 检定（regular）：掷出 67，目标 30，失败",
+        "intent": "listen_eavesdrop",
+        "target": 30,
+        "success": false,
+        "candidates": [
+          67,
+          17
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "listen",
+          "intent": "listen_eavesdrop",
+          "attribute": null,
+          "requested": "listen"
+        }
+      }
+    },
+    {
+      "seq": 67,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:18",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "listen",
+          "intent": "仔细分辨磁带里另一个声音说出的内容",
+          "difficulty": "regular",
+          "penalty_dice": 1
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 67,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "listen 检定（regular）：掷出 67，目标 30，失败",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": false,
+          "candidates": [
+            67,
+            17
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        },
+        "turn_id": "a1d2c749ad31"
+      }
+    },
+    {
+      "seq": 68,
+      "type": "room.chat",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:20",
+      "payload": {
+        "ai": true,
+        "text": "威廉，另一双脚印的步幅和你不同，我们得看清它从哪儿来。\n提议：我蹲下身，用手电贴着泥地斜照，沿两双脚印的走向慢慢移动光柱，看它们是否在某处交汇或突然消失。",
+        "author_name": "卢卡斯·费恩",
+        "proposal_id": "5eeab16d40a1",
+        "proposal_action": "我蹲下身，用手电贴着泥地斜照，沿两双脚印的走向慢慢移动光柱，看它们是否在某处交汇或突然消失。",
+        "proposal_status": "proposed",
+        "proposal_member_id": 10
+      }
+    },
+    {
+      "seq": 69,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:27",
+      "payload": {
+        "text": "转轮忽然卡了一下，那个空白的静默被拖成一段长长的沙响，像有人在磁带背面呼吸。你贴近喇叭，只勉强勾住一两个被雨声削掉的音节，其余都散成雾——倒是机器底部漏出一句几乎成形的低语，尾音被猛地掐断。\n\n与此同时，机身外壳变得潮软，你的指腹上留下一层薄薄的水汽。走廊的雨声又近了半分。\n\n你要继续压着这台机器，还是先看看它底下渗出来的东西？",
+        "flagged": [],
+        "turn_id": "a1d2c749ad31",
+        "progress": {
+          "label": "检定失败",
+          "status": "cost",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "listen 检定（regular）：掷出 67，目标 30，失败"
+      }
+    },
+    {
+      "seq": 70,
+      "type": "memory.summary",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:27",
+      "payload": {
+        "text": "当前目标：地窖里的第二双靴子\n已推进：门厅里的湿脚印\n已发现：门厅的湿脚印从大门延伸到塔楼，没有回程。；地窖泥地上的靴印与威廉的鞋底完全吻合。；玛拉承认最近几夜看见维尔太太亲手打开塔楼的门。\n测试玩家·CoC：我推开塔楼卧室的门，检查桌上的录音机和磁带。\n系统：spot_hidden 检定（regular）：掷出 87，目标 80，失败\nGM：桌上的录音机外壳冰凉，压着薄薄一层灰，唯独按键边缘被指腹磨得发亮——有人反复按过。你按下播放键，齿轮空转两圈，磁带松脱，一缕褐色的带子从缝里软软垂出来，像被抽掉…\n测试玩家·CoC：我按下播放键，听完录音里的两个声音。\n系统：listen 检定（regular）：掷出 64，目标 30，失败\nGM：磁带被重新拉上，转轮开始转，喇叭里先是一阵沙沙的底噪，接着有人开口——两个声音叠在一起，一个低哑，一个几乎像你自己的声线。雨声猛地砸在窗上，那几句话被吞掉大半，…\n测试玩家·CoC：我爬上钟楼，用手电照亮钟腹上的刻字。\n系统：library_use 检定（regular）：掷出 8，目标 80，极难成功\nGM：手电光斜切过青铜钟腹，把一列细小的刻字从氧化层里挑出来：字迹深浅不一，是逐年刻上去的，大多只剩姓，没有名。刻痕最下方那一行被利器反复刮过，铜屑结成硬痂——刮它的…\n提示：（提示）需要追踪、侦查或查档。\n测试玩家·CoC：我把艾德蒙的名字补刻回钟腹，让第十三声彻底停下。\n系统：mechanical_repair 检定（regular）：掷出 30，目标 10，失败\nGM：铜面比想象中滑，刻刀一偏，斜斜划出一道新痕，正落在“艾德蒙”两个仅存的名字上，把最后一笔削去了一半。你掌心一麻，刀尖微微发烫。那声嗡鸣随即变了调，向上拔高，接着…\n测试玩家·CoC：我按下录音机的播放键，把磁带里另一个声音说的话完整听一遍。\n系统：listen 检定（regular）：掷出 67，目标 30，失败\nGM：转轮忽然卡了一下，那个空白的静默被拖成一段长长的沙响，像有人在磁带背面呼吸。你贴近喇叭，只勉强勾住一两个被雨声削掉的音节，其余都散成雾——倒是机器底部漏出一句几…",
+        "turn_to": 8,
+        "clue_ids": [
+          "clue_01",
+          "clue_03",
+          "clue_06"
+        ],
+        "turn_from": 1,
+        "resolved_nodes": [
+          "kn_01"
+        ],
+        "current_node_id": "kn_03"
+      }
+    },
+    {
+      "seq": 71,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:27",
+      "payload": {
+        "ai": false,
+        "text": "我割断钟绳，打断第十三声。",
+        "turn_id": "acb807909665",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 72,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:33",
+      "payload": {
+        "kind": "characteristic",
+        "roll": 72,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "dex",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "dex 检定（regular）：掷出 72，目标 55，失败",
+        "intent": "fight",
+        "target": 55,
+        "success": false,
+        "candidates": [
+          72
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": null,
+          "intent": "fight",
+          "attribute": "dex",
+          "requested": "dex"
+        }
+      }
+    },
+    {
+      "seq": 73,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:33",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "characteristic",
+          "actor": "威廉·哈珀",
+          "skill": "dex",
+          "intent": "割断钟绳，打断第十三声",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "characteristic",
+          "roll": 72,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "dex",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "dex 检定（regular）：掷出 72，目标 55，失败",
+          "intent": "fight",
+          "target": 55,
+          "success": false,
+          "candidates": [
+            72
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": null,
+            "intent": "fight",
+            "attribute": "dex",
+            "requested": "dex"
+          }
+        },
+        "turn_id": "acb807909665"
+      }
+    },
+    {
+      "seq": 74,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:40",
+      "payload": {
+        "text": "刻刀在指尖打滑，顺着钟绳斜滑出去，只在麻绳表面留下一道浅口——第十三声没有停，反而在铜壁里转了半圈，从你脚底升起，震得牙齿发麻。绳尾一荡，抽在你手背上，火辣辣地留下红痕。\n\n楼下有人应声抬头：不是脚步，而是某处门轴缓慢拧动，一声，又一声，像在数你割了几次。雨声里混进低低的、带笑的音节，就在钟绳另一头该空无一人的地方。你握着刀，绳子的半截断口正往外渗出一线潮气。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "acb807909665",
+        "progress": {
+          "label": "检定失败",
+          "status": "cost",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "dex 检定（regular）：掷出 72，目标 55，失败"
+      }
+    },
+    {
+      "seq": 75,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:41",
+      "payload": {
+        "ai": false,
+        "text": "我把艾德蒙的名字补刻回钟腹，让钟声彻底停下。",
+        "turn_id": "a68a795f4424",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 76,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:41",
+      "payload": {
+        "text": "你重复了刚才的做法，得到的是同样的回应：\n\n铜面比想象中滑，刻刀一偏，斜斜划出一道新痕，正落在“艾德蒙”两个仅存的名字上，把最后一笔削去了一半。你掌心一麻，刀尖微微发烫。那声嗡鸣随即变了调，向上拔高，接着钟腹里传来第二声——比第一声更近，仿佛有人站在钟的另一侧，替你接着说下去。\n\n脚下的楼板跟着轻轻一颤，木屑和积尘从梁上簌簌落下，钻进你后颈。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "progress": {
+          "label": "重复行动",
+          "status": "repeat",
+          "fallback": false,
+          "check_state": null,
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "repeated": true
+      }
+    },
+    {
+      "seq": 77,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:41",
+      "payload": {
+        "ai": false,
+        "text": "我戴上耳机，反复听磁带的最后一段，分辨那个陌生声音的语调和停顿。",
+        "turn_id": "f0fa8b26ec52",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 78,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:46",
+      "payload": {
+        "kind": "skill",
+        "roll": 19,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "listen",
+        "state": "success",
+        "degree": "regular",
+        "detail": "listen 检定（regular）：掷出 19，目标 30，常规成功",
+        "intent": "listen_eavesdrop",
+        "target": 30,
+        "success": true,
+        "candidates": [
+          69,
+          19
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "listen",
+          "intent": "listen_eavesdrop",
+          "attribute": null,
+          "requested": "listen"
+        }
+      }
+    },
+    {
+      "seq": 79,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:46",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "listen",
+          "intent": "戴上耳机反复听磁带的最后一段，分辨陌生声音的语调与停顿",
+          "bonus_dice": 1,
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 19,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "success",
+          "degree": "regular",
+          "detail": "listen 检定（regular）：掷出 19，目标 30，常规成功",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": true,
+          "candidates": [
+            69,
+            19
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        },
+        "turn_id": "f0fa8b26ec52"
+      }
+    },
+    {
+      "seq": 80,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:51",
+      "payload": {
+        "text": "你退到钟楼墙根，把耳机贴紧。那陌生声音的语调其实不生疏——它在你每次要说出一个名字前，都先轻轻吸半口气，再压低半度，像在模仿你自己说话的习惯。几处停顿落得极准，正好卡在你换气的节奏上。\n\n只有一处不对：念到某个音节时，它忽然绕开，改用一个更老的、卷舌的念法，随即被雨声盖住。你后颈的皮肤泛起细小的凉意。玛拉在楼梯口看了你一眼，没有说话。\n\n你要怎么处置这卷带子？",
+        "flagged": [],
+        "turn_id": "f0fa8b26ec52",
+        "progress": {
+          "label": "检定成功",
+          "status": "check",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "listen 检定（regular）：掷出 19，目标 30，常规成功"
+      }
+    },
+    {
+      "seq": 81,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:52",
+      "payload": {
+        "ai": false,
+        "text": "我观察威廉听到录音时的呼吸和表情，判断他是否记得自己说过那句话。",
+        "turn_id": "4f7f6d0d227b",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 82,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:54",
+      "payload": {
+        "kind": "skill",
+        "roll": 63,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "psychology",
+        "state": "success",
+        "degree": "regular",
+        "detail": "psychology 检定（regular）：掷出 63，目标 80，常规成功",
+        "intent": "sense_motive",
+        "target": 80,
+        "success": true,
+        "candidates": [
+          63
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "psychology",
+          "intent": "sense_motive",
+          "attribute": null,
+          "requested": "psychology"
+        }
+      }
+    },
+    {
+      "seq": 83,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:39:54",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "测试玩家·CoC",
+          "skill": "psychology",
+          "intent": "观察威廉听到录音时的呼吸和表情，判断他是否记得自己说过那句话",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 63,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "psychology",
+          "state": "success",
+          "degree": "regular",
+          "detail": "psychology 检定（regular）：掷出 63，目标 80，常规成功",
+          "intent": "sense_motive",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            63
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "psychology",
+            "intent": "sense_motive",
+            "attribute": null,
+            "requested": "psychology"
+          }
+        },
+        "turn_id": "4f7f6d0d227b"
+      }
+    },
+    {
+      "seq": 84,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:03",
+      "payload": {
+        "text": "你留意着那声音的起伏，也留意着自己——喉咙在某个音节上先紧了一下，像是预备接话，可那半口气究竟是被谁先吸走的，你分不清。守在一旁的目光把这一幕收进眼底，玛拉的神色却比声音更响：她在录音里那个卷舌的念法上，极轻地咬住了下唇，随即别开脸。\n\n她伸手想按住录音机，指尖悬在按键上方没有落下。「这东西，」她声音干涩，「不该在这层楼。\n\n你要先处理这卷带子，还是先问玛拉？",
+        "flagged": [],
+        "turn_id": "4f7f6d0d227b",
+        "progress": {
+          "label": "检定成功",
+          "status": "check",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "psychology 检定（regular）：掷出 63，目标 80，常规成功"
+      }
+    },
+    {
+      "seq": 85,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:03",
+      "payload": {
+        "ai": false,
+        "text": "我爬上钟楼，观察钟腹内壁还没刻完的名字，找出最后一笔的位置。",
+        "turn_id": "6d61549f802e",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 86,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:06",
+      "payload": {
+        "kind": "skill",
+        "roll": 28,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "spot_hidden",
+        "state": "success",
+        "degree": "hard",
+        "detail": "spot_hidden 检定（regular）：掷出 28，目标 80，困难成功",
+        "intent": "investigate_scene",
+        "target": 80,
+        "success": true,
+        "candidates": [
+          28
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "spot_hidden",
+          "intent": "investigate_scene",
+          "attribute": null,
+          "requested": "spot_hidden"
+        }
+      }
+    },
+    {
+      "seq": 87,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:06",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "spot_hidden",
+          "intent": "在钟腹内壁的刻字间辨认被刮去与未完成的名字，定位最后一笔的下刀处",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 28,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "hard",
+          "detail": "spot_hidden 检定（regular）：掷出 28，目标 80，困难成功",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            28
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        },
+        "turn_id": "6d61549f802e"
+      }
+    },
+    {
+      "seq": 88,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:07",
+      "payload": {
+        "task": "story.item.create",
+        "input": {
+          "name": "地窖旧日记",
+          "uses": null,
+          "scene": "黑鸦堡",
+          "clue_id": "clue_03",
+          "node_id": "kn_03",
+          "item_type": "key_item",
+          "description": "受潮的日记本，夹页里写着一段没写完的仪式记录。"
+        },
+        "to_agent": "item",
+        "trace_id": "room:5:item:na:8ec4a3eb",
+        "from_agent": "story",
+        "request_id": "item:na:8ec4a3eb"
+      }
+    },
+    {
+      "seq": 89,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:07",
+      "payload": {
+        "item": {
+          "id": 4,
+          "name": "地窖旧日记",
+          "status": "active",
+          "effects": [],
+          "room_id": 5,
+          "container": "public",
+          "item_type": "key_item",
+          "created_at": "2026-12-10T06:40:07.052103+00:00",
+          "visibility": "table",
+          "description": "受潮的日记本，夹页里写着一段没写完的仪式记录。",
+          "uses_remaining": null,
+          "owner_profile_id": null
+        }
+      }
+    },
+    {
+      "seq": 90,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:07",
+      "payload": {
+        "task": "story.item.create",
+        "usage": {
+          "total_tokens": 374,
+          "prompt_tokens": 273,
+          "completion_tokens": 101,
+          "prompt_tokens_details": {
+            "cached_tokens": 128
+          },
+          "prompt_cache_hit_tokens": 128,
+          "prompt_cache_miss_tokens": 145,
+          "completion_tokens_details": {
+            "reasoning_tokens": 36
+          }
+        },
+        "status": "ok",
+        "to_agent": "item",
+        "trace_id": "room:5:item:na:8ec4a3eb",
+        "validator": {
+          "ok": true,
+          "issues": []
+        },
+        "from_agent": "story",
+        "latency_ms": 1019.36,
+        "request_id": "item:na:8ec4a3eb"
+      }
+    },
+    {
+      "seq": 91,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:07",
+      "payload": {
+        "auto": true,
+        "next": "kn_04",
+        "node_id": "kn_03",
+        "outcome": "success",
+        "turn_id": "",
+        "ending_id": null,
+        "link_kind": "clue",
+        "expired_traits": []
+      }
+    },
+    {
+      "seq": 92,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:07",
+      "payload": {
+        "kind": "key_node",
+        "text": "关键节点解决：地窖里的第二双靴子",
+        "title": "地窖里的第二双靴子",
+        "node_id": "kn_03",
+        "clue_ids": [
+          "clue_03",
+          "clue_06",
+          "clue_07"
+        ]
+      }
+    },
+    {
+      "seq": 93,
+      "type": "room.chat",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:09",
+      "payload": {
+        "ai": true,
+        "text": "两双脚印，有一双同威廉的一样。别急着围过来，先让我看看它们往哪走。\n提议：我举起提灯贴近泥地，顺着两双脚印往地窖深处照，并绕到靴架后头，先确认威廉的屋子是不是空着。",
+        "author_name": "玛拉·沃斯",
+        "proposal_id": "a351081beac1",
+        "proposal_action": "我举起提灯贴近泥地，顺着两双脚印往地窖深处照，并绕到靴架后头，先确认威廉的屋子是不是空着。",
+        "proposal_status": "proposed",
+        "proposal_member_id": 11
+      }
+    },
+    {
+      "seq": 94,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:15",
+      "payload": {
+        "text": "钟腹内壁的刻痕深浅不一，最末一行被人反复刮削，铜屑结成了暗红的痂。你贴着冷铜侧身照过去，终于找到那一笔的落点：刮痕停在半个姓的末画上，斜斜一顿，像落笔的人忽然被谁喊住。痂缝里露出更深的旧刻痕，比周围都早，像先有人刻下，又被后人磨平。\n\n你的手电忽然闪了一下——雨点正密密砸在钟楼窄窗上，而铜壁深处，那未完成的余音似乎还没散尽。\n\n你打算先清掉这层铜痂，还是先退开确认自己听到的到底是什么？",
+        "flagged": [],
+        "turn_id": "6d61549f802e",
+        "progress": {
+          "label": "剧情推进",
+          "status": "node",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": true,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "spot_hidden 检定（regular）：掷出 28，目标 80，困难成功"
+      }
+    },
+    {
+      "seq": 95,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:16",
+      "payload": {
+        "ai": false,
+        "text": "我割断钟绳，打断第十三声。",
+        "turn_id": "62b90a55a195",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 96,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:19",
+      "payload": {
+        "kind": "skill",
+        "roll": 70,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "fighting_brawl",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "fighting_brawl 检定（regular）：掷出 70，目标 40，失败",
+        "intent": "fight",
+        "target": 40,
+        "success": false,
+        "candidates": [
+          70
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "fighting_brawl",
+          "intent": "fight",
+          "attribute": null,
+          "requested": "fighting_brawl"
+        }
+      }
+    },
+    {
+      "seq": 97,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:19",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "fighting_brawl",
+          "intent": "在第十三声敲响前割断钟绳",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 70,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "fighting_brawl",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "fighting_brawl 检定（regular）：掷出 70，目标 40，失败",
+          "intent": "fight",
+          "target": 40,
+          "success": false,
+          "candidates": [
+            70
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "fighting_brawl",
+            "intent": "fight",
+            "attribute": null,
+            "requested": "fighting_brawl"
+          }
+        },
+        "turn_id": "62b90a55a195"
+      }
+    },
+    {
+      "seq": 98,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:26",
+      "payload": {
+        "text": "刀锋在麻绳上滑脱，只留下浅浅一道白痕。第十三声没有断——它闷闷地拔出，从铜壁深处一直钻到脚底，牙关都在发麻。\n\n钟绳另一头本该空无一人的暗处，随着这声嗡鸣，缓慢地荡了一下。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "62b90a55a195",
+        "progress": {
+          "label": "检定失败",
+          "status": "cost",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "fighting_brawl 检定（regular）：掷出 70，目标 40，失败"
+      }
+    },
+    {
+      "seq": 99,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:26",
+      "payload": {
+        "kind": "item",
+        "npc_id": "",
+        "turn_id": "62b90a55a195",
+        "zone_id": "",
+        "persistent": true,
+        "description": "钟绳上留下一道浅浅的刀痕，绳子未被割断。",
+        "world_clock_min": 4
+      }
+    },
+    {
+      "seq": 100,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:27",
+      "payload": {
+        "ai": false,
+        "text": "我把艾德蒙的名字补刻回钟腹，让钟声彻底停下。",
+        "turn_id": "9600bf7e49b5",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 101,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:32",
+      "payload": {
+        "kind": "skill",
+        "roll": 39,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "art_craft",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "art_craft 检定（regular）：掷出 39，目标 5，失败",
+        "intent": "趁钟声未落，把艾德蒙的名字最后一笔补刻回钟腹",
+        "target": 5,
+        "success": false,
+        "candidates": [
+          39
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "art_craft",
+          "intent": "",
+          "attribute": null,
+          "requested": "art_craft"
+        }
+      }
+    },
+    {
+      "seq": 102,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:32",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "art_craft",
+          "intent": "趁钟声未落，把艾德蒙的名字最后一笔补刻回钟腹",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 39,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "art_craft",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "art_craft 检定（regular）：掷出 39，目标 5，失败",
+          "intent": "趁钟声未落，把艾德蒙的名字最后一笔补刻回钟腹",
+          "target": 5,
+          "success": false,
+          "candidates": [
+            39
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "art_craft",
+            "intent": "",
+            "attribute": null,
+            "requested": "art_craft"
+          }
+        },
+        "turn_id": "9600bf7e49b5"
+      }
+    },
+    {
+      "seq": 103,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:32",
+      "payload": {
+        "kind": "ritual",
+        "npc_id": "",
+        "turn_id": "9600bf7e49b5",
+        "zone_id": "chapel",
+        "persistent": true,
+        "description": "钟腹内壁被新刻痕覆盖，艾德蒙的名字正在被重新补全。",
+        "world_clock_min": 5
+      }
+    },
+    {
+      "seq": 104,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:32",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "ritual",
+          "zone_id": "chapel",
+          "persistent": true,
+          "description": "钟腹内壁被新刻痕覆盖，艾德蒙的名字正在被重新补全。"
+        },
+        "tool": "record_world_change",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "change": {
+            "kind": "ritual",
+            "npc_id": "",
+            "turn_id": "9600bf7e49b5",
+            "zone_id": "chapel",
+            "persistent": true,
+            "description": "钟腹内壁被新刻痕覆盖，艾德蒙的名字正在被重新补全。",
+            "world_clock_min": 5
+          }
+        },
+        "turn_id": "9600bf7e49b5"
+      }
+    },
+    {
+      "seq": 105,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:37",
+      "payload": {
+        "text": "铜面太滑，刀尖一偏，在“艾德蒙”仅存的末画上又削去半截。嗡鸣没有停，反倒拔高了一度；钟腹另一侧紧跟着传来第二声，近得能听见铜壁里的回音。头顶簌簌落尘，那根松脱的钟绳自己荡了半尺。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "9600bf7e49b5",
+        "progress": {
+          "label": "检定失败",
+          "status": "cost",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "art_craft 检定（regular）：掷出 39，目标 5，失败"
+      }
+    },
+    {
+      "seq": 106,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:38",
+      "payload": {
+        "ai": false,
+        "text": "我退后一步，确认钟腹里的名字已经补完，听钟声是否真的停了。",
+        "turn_id": "7c3285c7713d",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 107,
+      "type": "room.chat",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:43",
+      "payload": {
+        "ai": true,
+        "text": "先别管钟绳，录音带里的纹路不对，倒回去再听一遍。\n提议：我走到录音机旁，把带子倒回去，叫威廉靠近些，让他仔细听自己声音断在哪里。",
+        "author_name": "卢卡斯·费恩",
+        "proposal_id": "830ab408408c",
+        "proposal_action": "我走到录音机旁，把带子倒回去，叫威廉靠近些，让他仔细听自己声音断在哪里。",
+        "proposal_status": "proposed",
+        "proposal_member_id": 10
+      }
+    },
+    {
+      "seq": 108,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "kind": "skill",
+        "roll": 63,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "listen",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "listen 检定（regular）：掷出 63，目标 30，失败",
+        "intent": "listen_eavesdrop",
+        "target": 30,
+        "success": false,
+        "candidates": [
+          63
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "listen",
+          "intent": "listen_eavesdrop",
+          "attribute": null,
+          "requested": "listen"
+        }
+      }
+    },
+    {
+      "seq": 109,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "listen",
+          "intent": "退开后屏息分辨钟声是否真的停止"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 63,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "listen 检定（regular）：掷出 63，目标 30，失败",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": false,
+          "candidates": [
+            63
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        },
+        "turn_id": "7c3285c7713d"
+      }
+    },
+    {
+      "seq": 110,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "kind": "sanity",
+        "loss": 0,
+        "roll": 25,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "state": "success",
+        "degree": "regular",
+        "detail": "理智检定：掷出 25，目标 45，常规成功，损失 0 点理智",
+        "target": 45,
+        "success": true,
+        "candidates": [
+          25
+        ],
+        "temporary_insanity": false
+      }
+    },
+    {
+      "seq": 111,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "sanity",
+          "failure_loss": 3,
+          "success_loss": 0
+        },
+        "tool": "coc_sanity_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "sanity",
+          "loss": 0,
+          "roll": 25,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "state": "success",
+          "degree": "regular",
+          "detail": "理智检定：掷出 25，目标 45，常规成功，损失 0 点理智",
+          "target": 45,
+          "success": true,
+          "candidates": [
+            25
+          ],
+          "temporary_insanity": false
+        },
+        "turn_id": "7c3285c7713d"
+      }
+    },
+    {
+      "seq": 112,
+      "type": "gm.message",
+      "channel": "gm:1",
+      "visibility": "player:1",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "from": "ai_gm",
+        "text": "钟声压下去的那一瞬，你听见铜壁里那半句名字的尾音——是从你自己的喉咙里出来的，可你的嘴没有动。",
+        "secret": true,
+        "target_profile_id": 1
+      }
+    },
+    {
+      "seq": 113,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "ok": true,
+        "args": {
+          "text": "钟声压下去的那一瞬，你听见铜壁里那半句名字的尾音——是从你自己的喉咙里出来的，可你的嘴没有动。",
+          "secret": true
+        },
+        "tool": "send_gm_message",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "sent": true,
+          "profile_id": 1
+        },
+        "turn_id": "7c3285c7713d"
+      }
+    },
+    {
+      "seq": 114,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "clue": {
+          "id": "clue_04",
+          "text": "录音带里，威廉在睡眠中用另一个声音说出“把名字还给我”。",
+          "tier": "core",
+          "node_id": "kn_04",
+          "source_group": "document",
+          "conclusion_ids": [
+            "concl_william_source",
+            "concl_ritual_mechanism"
+          ]
+        },
+        "source": "node_beat"
+      }
+    },
+    {
+      "seq": 115,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "text": "录音里，你听见自己用另一个声音叫出「艾达·莫罗」的名字。",
+        "field": "important_person",
+        "flags": [
+          "hook_person_endangered"
+        ],
+        "value": "艾达·莫罗",
+        "node_id": "kn_04",
+        "event_id": "hook_ada_recording",
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "after": 44,
+            "before": 45
+          }
+        }
+      }
+    },
+    {
+      "seq": 116,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "text": "塔楼卧室的灰尘里，你看见与「父亲留下的怀表」相似的轮廓。",
+        "field": "precious_item",
+        "flags": [
+          "hook_item_at_risk"
+        ],
+        "value": "父亲留下的怀表",
+        "node_id": "kn_04",
+        "event_id": "hook_watch",
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "after": 43,
+            "before": 44
+          }
+        }
+      }
+    },
+    {
+      "seq": 117,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:44",
+      "payload": {
+        "node_id": "kn_04",
+        "outcome": "failure",
+        "turn_id": "",
+        "beats_done": 1,
+        "beats_required": 3
+      }
+    },
+    {
+      "seq": 118,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:51",
+      "payload": {
+        "text": "你听不清钟声是否停了——嗡嗡声混着塔楼方向飘来的沙响，一个字挤进去，像有人在磁带里叫出“艾达·莫罗”。手心一沉，口袋里父亲留下的旧怀表贴着肋骨发凉，仿佛刚才被谁拨过。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "7c3285c7713d",
+        "progress": {
+          "label": "场景推进 1/3 · 线索+1",
+          "status": "node",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [
+            "clue_04"
+          ],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "listen 检定（regular）：掷出 63，目标 30，失败；理智检定：掷出 25，目标 45，常规成功，损失 0 点理智"
+      }
+    },
+    {
+      "seq": 119,
+      "type": "room.chat",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:40:55",
+      "payload": {
+        "ai": true,
+        "text": "威廉，先别动，这声音不像你平时的语调。\n提议：我先按下暂停键，取出磁带翻面检查，再请威廉复述他此刻听到的那句话。",
+        "author_name": "艾达·莫罗",
+        "proposal_id": "4195911a60ed",
+        "proposal_action": "我先按下暂停键，取出磁带翻面检查，再请威廉复述他此刻听到的那句话。",
+        "proposal_status": "proposed",
+        "proposal_member_id": 9
+      }
+    },
+    {
+      "seq": 120,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:05",
+      "payload": {
+        "ai": false,
+        "text": "我戴上耳机，反复听磁带的最后一段，记下那个陌生声音要求把名字还给钟的原话。",
+        "turn_id": "f0a933035c44",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 121,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:09",
+      "payload": {
+        "kind": "skill",
+        "roll": 10,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "listen",
+        "state": "success",
+        "degree": "hard",
+        "detail": "listen 检定（regular）：掷出 10，目标 30，困难成功",
+        "intent": "listen_eavesdrop",
+        "target": 30,
+        "success": true,
+        "candidates": [
+          10
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "listen",
+          "intent": "listen_eavesdrop",
+          "attribute": null,
+          "requested": "listen"
+        }
+      }
+    },
+    {
+      "seq": 122,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:09",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "listen",
+          "intent": "反复听磁带的最后一段，记下陌生声音要求把名字还给钟的原话",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 10,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "success",
+          "degree": "hard",
+          "detail": "listen 检定（regular）：掷出 10，目标 30，困难成功",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": true,
+          "candidates": [
+            10
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        },
+        "turn_id": "f0a933035c44"
+      }
+    },
+    {
+      "seq": 123,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:09",
+      "payload": {
+        "node_id": "kn_04",
+        "outcome": "success",
+        "turn_id": "f0a933035c44",
+        "beats_done": 2,
+        "beats_required": 3
+      }
+    },
+    {
+      "seq": 124,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:09",
+      "payload": {
+        "ok": true,
+        "args": {
+          "node_id": "kn_04",
+          "outcome": "pending"
+        },
+        "tool": "resolve_node",
+        "error": null,
+        "phase": "deferred",
+        "result": {
+          "next": null,
+          "node_id": "kn_04",
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 2,
+          "hook_events": [],
+          "beats_required": 3
+        },
+        "turn_id": "f0a933035c44"
+      }
+    },
+    {
+      "seq": 125,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:14",
+      "payload": {
+        "text": "你把同一段倒回去又听。这一次每个字都清楚：那陌生声音先学你换气的节奏，再一字一顿地说“把名字还给钟”。念到某个音节时它绕开了，改用更老、卷舌的念法，像在躲开什么。你的耳机线忽然发凉。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "f0a933035c44",
+        "progress": {
+          "label": "场景推进 2/3",
+          "status": "node",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "listen 检定（regular）：掷出 10，目标 30，困难成功"
+      }
+    },
+    {
+      "seq": 126,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:15",
+      "payload": {
+        "ai": false,
+        "text": "我观察威廉听到录音时的呼吸和表情，判断他是否记得自己说过那句话。",
+        "turn_id": "e3896ddbc8e0",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 127,
+      "type": "question.asked",
+      "channel": "dm",
+      "visibility": "player:1",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:18",
+      "payload": {
+        "options": [
+          "观察我自己听完录音后的身体反应",
+          "观察玛拉/艾达在场时的反应",
+          "观察门口或走廊方向的动静"
+        ],
+        "turn_id": "e3896ddbc8e0",
+        "asked_at": "2026-12-10T06:41:17.742955+00:00",
+        "question": "你想观察的是谁的反应——你自己（威廉），还是房间里的其他人？",
+        "member_id": 8,
+        "question_id": "b5442349"
+      }
+    },
+    {
+      "seq": 128,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:18",
+      "payload": {
+        "ok": true,
+        "args": {
+          "options": [
+            "观察我自己听完录音后的身体反应",
+            "观察玛拉/艾达在场时的反应",
+            "观察门口或走廊方向的动静"
+          ],
+          "question": "你想观察的是谁的反应——你自己（威廉），还是房间里的其他人？"
+        },
+        "tool": "ask_player",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "options": [
+            "观察我自己听完录音后的身体反应",
+            "观察玛拉/艾达在场时的反应",
+            "观察门口或走廊方向的动静"
+          ],
+          "question": "你想观察的是谁的反应——你自己（威廉），还是房间里的其他人？",
+          "question_id": "b5442349"
+        },
+        "turn_id": "e3896ddbc8e0"
+      }
+    },
+    {
+      "seq": 129,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:25",
+      "payload": {
+        "text": "你屏息，把自己的呼吸当作别人的来听。录到「把名字还给钟」那句时，你的呼气忽然短了半拍，喉结往上一顶，像被谁轻轻掐住；可脑子里一片空白，你不记得自己说过，也说不清为什么会预判到下一个停顿。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "e3896ddbc8e0",
+        "progress": {
+          "label": "氛围互动",
+          "status": "flavor",
+          "fallback": false,
+          "check_state": null,
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": null,
+        "check_detail": ""
+      }
+    },
+    {
+      "seq": 130,
+      "type": "memory.summary",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:25",
+      "payload": {
+        "text": "当前目标：塔楼卧室的录音带\n已推进：门厅里的湿脚印、地窖里的第二双靴子\n已发现：门厅的湿脚印从大门延伸到塔楼，没有回程。；地窖泥地上的靴印与威廉的鞋底完全吻合。；录音带里，威廉在睡眠中用另一个声音说出“把名字还给我”。；玛拉承认最近几夜看见维尔太太亲手打开塔楼的门。\nGM：钟腹内壁的刻痕深浅不一，最末一行被人反复刮削，铜屑结成了暗红的痂。你贴着冷铜侧身照过去，终于找到那一笔的落点：刮痕停在半个姓的末画上，斜斜一顿，像落笔的人忽然被…\n测试玩家·CoC：我割断钟绳，打断第十三声。\n系统：fighting_brawl 检定（regular）：掷出 70，目标 40，失败\nGM：刀锋在麻绳上滑脱，只留下浅浅一道白痕。第十三声没有断——它闷闷地拔出，从铜壁深处一直钻到脚底，牙关都在发麻。  钟绳另一头本该空无一人的暗处，随着这声嗡鸣，缓慢…\n测试玩家·CoC：我把艾德蒙的名字补刻回钟腹，让钟声彻底停下。\n系统：art_craft 检定（regular）：掷出 39，目标 5，失败\nGM：铜面太滑，刀尖一偏，在“艾德蒙”仅存的末画上又削去半截。嗡鸣没有停，反倒拔高了一度；钟腹另一侧紧跟着传来第二声，近得能听见铜壁里的回音。头顶簌簌落尘，那根松脱的…\n测试玩家·CoC：我退后一步，确认钟腹里的名字已经补完，听钟声是否真的停了。\n系统：listen 检定（regular）：掷出 63，目标 30，失败\n系统：理智检定：掷出 25，目标 45，常规成功，损失 0 点理智\nGM：你听不清钟声是否停了——嗡嗡声混着塔楼方向飘来的沙响，一个字挤进去，像有人在磁带里叫出“艾达·莫罗”。手心一沉，口袋里父亲留下的旧怀表贴着肋骨发凉，仿佛刚才被谁…\n测试玩家·CoC：我戴上耳机，反复听磁带的最后一段，记下那个陌生声音要求把名字还给钟的原话。\n系统：listen 检定（regular）：掷出 10，目标 30，困难成功\nGM：你把同一段倒回去又听。这一次每个字都清楚：那陌生声音先学你换气的节奏，再一字一顿地说“把名字还给钟”。念到某个音节时它绕开了，改用更老、卷舌的念法，像在躲开什么…\n测试玩家·CoC：我观察威廉听到录音时的呼吸和表情，判断他是否记得自己说过那句话。\nGM：你屏息，把自己的呼吸当作别人的来听。录到「把名字还给钟」那句时，你的呼气忽然短了半拍，喉结往上一顶，像被谁轻轻掐住；可脑子里一片空白，你不记得自己说过，也说不清…",
+        "turn_to": 16,
+        "clue_ids": [
+          "clue_01",
+          "clue_03",
+          "clue_04",
+          "clue_06"
+        ],
+        "turn_from": 9,
+        "resolved_nodes": [
+          "kn_01",
+          "kn_03"
+        ],
+        "current_node_id": "kn_04"
+      }
+    },
+    {
+      "seq": 131,
+      "type": "character.hook.followup",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:25",
+      "payload": {
+        "id": "hook_ada_recording:followup",
+        "text": "走廊尽头有人叫你的名字，用的是「艾达·莫罗」的声音；你回头，那里只有雨。",
+        "field": "important_person",
+        "value": "艾达·莫罗",
+        "due_turn": 16,
+        "event_id": "hook_ada_recording",
+        "consequences": {
+          "san": {
+            "expr": "1d2",
+            "loss": 1,
+            "after": 42,
+            "before": 43
+          }
+        },
+        "due_world_clock_min": null
+      }
+    },
+    {
+      "seq": 132,
+      "type": "system.message",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:25",
+      "payload": {
+        "text": "走廊尽头有人叫你的名字，用的是「艾达·莫罗」的声音；你回头，那里只有雨。",
+        "hook_followup": true
+      }
+    },
+    {
+      "seq": 133,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:25",
+      "payload": {
+        "ai": false,
+        "text": "我爬上钟楼，观察钟腹内壁还没刻完的名字，找出最后一笔的位置。",
+        "turn_id": "000009e59f9b",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 134,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:29",
+      "payload": {
+        "kind": "skill",
+        "roll": 74,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "spot_hidden",
+        "state": "success",
+        "degree": "regular",
+        "detail": "spot_hidden 检定（regular）：掷出 74，目标 80，常规成功",
+        "intent": "investigate_scene",
+        "target": 80,
+        "success": true,
+        "candidates": [
+          74
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "spot_hidden",
+          "intent": "investigate_scene",
+          "attribute": null,
+          "requested": "spot_hidden"
+        }
+      }
+    },
+    {
+      "seq": 135,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:29",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "spot_hidden",
+          "intent": "在钟腹内壁的刮痕中找出未刻完名字最后一笔的落点",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 74,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "spot_hidden",
+          "state": "success",
+          "degree": "regular",
+          "detail": "spot_hidden 检定（regular）：掷出 74，目标 80，常规成功",
+          "intent": "investigate_scene",
+          "target": 80,
+          "success": true,
+          "candidates": [
+            74
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "spot_hidden",
+            "intent": "investigate_scene",
+            "attribute": null,
+            "requested": "spot_hidden"
+          }
+        },
+        "turn_id": "000009e59f9b"
+      }
+    },
+    {
+      "seq": 136,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:30",
+      "payload": {
+        "task": "story.item.create",
+        "input": {
+          "name": "塔楼录音带",
+          "uses": null,
+          "scene": "黑鸦堡",
+          "clue_id": "clue_04",
+          "node_id": "kn_04",
+          "item_type": "key_item",
+          "description": "磁带标签写着日期，卷轴处有新近倒带的痕迹。"
+        },
+        "to_agent": "item",
+        "trace_id": "room:5:item:na:ac1dd83a",
+        "from_agent": "story",
+        "request_id": "item:na:ac1dd83a"
+      }
+    },
+    {
+      "seq": 137,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:30",
+      "payload": {
+        "item": {
+          "id": 5,
+          "name": "塔楼录音带",
+          "status": "active",
+          "effects": [],
+          "room_id": 5,
+          "container": "public",
+          "item_type": "key_item",
+          "created_at": "2026-12-10T06:41:29.509384+00:00",
+          "visibility": "table",
+          "description": "磁带标签写着日期，卷轴处有新近倒带的痕迹。",
+          "uses_remaining": null,
+          "owner_profile_id": null
+        }
+      }
+    },
+    {
+      "seq": 138,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:30",
+      "payload": {
+        "task": "story.item.create",
+        "usage": {
+          "total_tokens": 332,
+          "prompt_tokens": 270,
+          "completion_tokens": 62,
+          "prompt_tokens_details": {
+            "cached_tokens": 128
+          },
+          "prompt_cache_hit_tokens": 128,
+          "prompt_cache_miss_tokens": 142,
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "status": "ok",
+        "to_agent": "item",
+        "trace_id": "room:5:item:na:ac1dd83a",
+        "validator": {
+          "ok": true,
+          "issues": []
+        },
+        "from_agent": "story",
+        "latency_ms": 854.49,
+        "request_id": "item:na:ac1dd83a"
+      }
+    },
+    {
+      "seq": 139,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "player:1",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:30",
+      "payload": {
+        "item": {
+          "id": 6,
+          "name": "艾达的镇静剂",
+          "status": "active",
+          "effects": [
+            {
+              "op": "add",
+              "path": "derived.san",
+              "value_expr": "1d3"
+            }
+          ],
+          "room_id": 5,
+          "container": "personal",
+          "item_type": "session_item",
+          "created_at": "2026-12-10T06:41:29.551969+00:00",
+          "visibility": "player:1",
+          "description": "药箱里的一支镇静剂，针管上贴着褪色标签。",
+          "uses_remaining": 1,
+          "owner_profile_id": 1
+        },
+        "source": "grant"
+      }
+    },
+    {
+      "seq": 140,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:30",
+      "payload": {
+        "auto": true,
+        "next": "kn_05",
+        "node_id": "kn_04",
+        "outcome": "success",
+        "turn_id": "",
+        "ending_id": null,
+        "link_kind": "clue",
+        "expired_traits": []
+      }
+    },
+    {
+      "seq": 141,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:30",
+      "payload": {
+        "kind": "key_node",
+        "text": "关键节点解决：塔楼卧室的录音带",
+        "title": "塔楼卧室的录音带",
+        "node_id": "kn_04",
+        "clue_ids": [
+          "clue_04"
+        ]
+      }
+    },
+    {
+      "seq": 142,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:36",
+      "payload": {
+        "text": "铜壁冷得发黏。你贴着最后那一顿斜痕照过去：痂缝里的旧刻字比周围早得多，被后来的人反复磨平，只有末画还倔着没被抹尽。\n\n你口袋里的怀表忽然不再走动——秒针停在四点十七分。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "000009e59f9b",
+        "progress": {
+          "label": "剧情推进",
+          "status": "node",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": true,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "spot_hidden 检定（regular）：掷出 74，目标 80，常规成功"
+      }
+    },
+    {
+      "seq": 143,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:36",
+      "payload": {
+        "kind": "item",
+        "npc_id": "",
+        "turn_id": "000009e59f9b",
+        "zone_id": "tower_room",
+        "persistent": true,
+        "description": "口袋里的怀表停止走动，秒针停在四点十七分。",
+        "world_clock_min": 5
+      }
+    },
+    {
+      "seq": 144,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:37",
+      "payload": {
+        "ai": false,
+        "text": "我割断钟绳，打断第十三声。",
+        "turn_id": "7e784329716a",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 145,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:40",
+      "payload": {
+        "kind": "skill",
+        "roll": 18,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "fighting_brawl",
+        "state": "success",
+        "degree": "hard",
+        "detail": "fighting_brawl 检定（regular）：掷出 18，目标 40，困难成功",
+        "intent": "fight",
+        "target": 40,
+        "success": true,
+        "candidates": [
+          18
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "fighting_brawl",
+          "intent": "fight",
+          "attribute": null,
+          "requested": "fighting_brawl"
+        }
+      }
+    },
+    {
+      "seq": 146,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:40",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "fighting_brawl",
+          "intent": "用刀割断钟绳，让第十三声在敲响前被截断",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 18,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "fighting_brawl",
+          "state": "success",
+          "degree": "hard",
+          "detail": "fighting_brawl 检定（regular）：掷出 18，目标 40，困难成功",
+          "intent": "fight",
+          "target": 40,
+          "success": true,
+          "candidates": [
+            18
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "fighting_brawl",
+            "intent": "fight",
+            "attribute": null,
+            "requested": "fighting_brawl"
+          }
+        },
+        "turn_id": "7e784329716a"
+      }
+    },
+    {
+      "seq": 147,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:40",
+      "payload": {
+        "clue": {
+          "id": "clue_05",
+          "text": "钟楼墙上刻着艾德蒙·维尔的名字，最后一笔还没刻完。",
+          "tier": "core",
+          "node_id": "kn_05",
+          "source_group": "physical",
+          "conclusion_ids": [
+            "concl_ritual_mechanism",
+            "concl_vale_complicit"
+          ]
+        },
+        "source": "node_beat"
+      }
+    },
+    {
+      "seq": 148,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:40",
+      "payload": {
+        "text": "钟楼的阴影里，你熟悉的那处「黑鸦堡塔楼」被刻进了仪式。",
+        "field": "meaningful_place",
+        "flags": [
+          "hook_place_claimed"
+        ],
+        "value": "黑鸦堡塔楼",
+        "node_id": "kn_05",
+        "event_id": "hook_place",
+        "consequences": {
+          "san": {
+            "expr": "1d2",
+            "loss": 2,
+            "after": 40,
+            "before": 42
+          }
+        }
+      }
+    },
+    {
+      "seq": 149,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:40",
+      "payload": {
+        "text": "钟腹的名字旁，你认出「卢卡斯·费恩——委托人；艾达·莫罗——睡眠医生」中的一段。",
+        "field": "key_connections",
+        "flags": [
+          "hook_bonds_tested"
+        ],
+        "value": "卢卡斯·费恩——委托人；艾达·莫罗——睡眠医生",
+        "node_id": "kn_05",
+        "event_id": "hook_bonds",
+        "consequences": {
+          "npc_trust": {
+            "after": 1,
+            "delta": 1,
+            "before": 0,
+            "npc_id": "mrs_vale"
+          }
+        }
+      }
+    },
+    {
+      "seq": 150,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:40",
+      "payload": {
+        "node_id": "kn_05",
+        "outcome": "success",
+        "turn_id": "7e784329716a",
+        "beats_done": 1,
+        "beats_required": 3
+      }
+    },
+    {
+      "seq": 151,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:40",
+      "payload": {
+        "ok": true,
+        "args": {
+          "node_id": "kn_05",
+          "outcome": "pending"
+        },
+        "tool": "resolve_node",
+        "error": null,
+        "phase": "deferred",
+        "result": {
+          "next": null,
+          "node_id": "kn_05",
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "hook_events": [
+            {
+              "id": "hook_place",
+              "text": "钟楼的阴影里，你熟悉的那处「黑鸦堡塔楼」被刻进了仪式。",
+              "field": "meaningful_place",
+              "value": "黑鸦堡塔楼",
+              "consequences": {
+                "san": {
+                  "expr": "1d2",
+                  "loss": 2,
+                  "after": 40,
+                  "before": 42
+                }
+              }
+            },
+            {
+              "id": "hook_bonds",
+              "text": "钟腹的名字旁，你认出「卢卡斯·费恩——委托人；艾达·莫罗——睡眠医生」中的一段。",
+              "field": "key_connections",
+              "value": "卢卡斯·费恩——委托人；艾达·莫罗——睡眠医生",
+              "consequences": {
+                "npc_trust": {
+                  "after": 1,
+                  "delta": 1,
+                  "before": 0,
+                  "npc_id": "mrs_vale"
+                }
+              }
+            }
+          ],
+          "beats_required": 3
+        },
+        "turn_id": "7e784329716a"
+      }
+    },
+    {
+      "seq": 152,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:47",
+      "payload": {
+        "text": "刀锋一沉，麻绳断成两股，第十三声被硬生生掐回铜腹里——闷响顺着墙壁滑下去，像有人咽了口气。钟绳断口晃着，另一头空荡荡的暗处仍慢慢荡了半圈。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "7e784329716a",
+        "progress": {
+          "label": "场景推进 1/3",
+          "status": "node",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "success",
+        "check_detail": "fighting_brawl 检定（regular）：掷出 18，目标 40，困难成功"
+      }
+    },
+    {
+      "seq": 153,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:48",
+      "payload": {
+        "ai": false,
+        "text": "我把艾德蒙的名字补刻回钟腹，让钟声彻底停下。",
+        "turn_id": "ae5253252ddc",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 154,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:51",
+      "payload": {
+        "kind": "skill",
+        "roll": 42,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "art_craft",
+        "state": "failure",
+        "degree": "failure",
+        "detail": "art_craft 检定（regular）：掷出 42，目标 5，失败",
+        "intent": "在钟腹内壁把艾德蒙·维尔的名字补刻完整，让钟声停下",
+        "target": 5,
+        "success": false,
+        "candidates": [
+          42
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "art_craft",
+          "intent": "",
+          "attribute": null,
+          "requested": "art_craft"
+        }
+      }
+    },
+    {
+      "seq": 155,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:51",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "art_craft",
+          "intent": "在钟腹内壁把艾德蒙·维尔的名字补刻完整，让钟声停下",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 42,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "art_craft",
+          "state": "failure",
+          "degree": "failure",
+          "detail": "art_craft 检定（regular）：掷出 42，目标 5，失败",
+          "intent": "在钟腹内壁把艾德蒙·维尔的名字补刻完整，让钟声停下",
+          "target": 5,
+          "success": false,
+          "candidates": [
+            42
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "art_craft",
+            "intent": "",
+            "attribute": null,
+            "requested": "art_craft"
+          }
+        },
+        "turn_id": "ae5253252ddc"
+      }
+    },
+    {
+      "seq": 156,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:51",
+      "payload": {
+        "node_id": "kn_05",
+        "outcome": "failure",
+        "turn_id": "ae5253252ddc",
+        "beats_done": 2,
+        "beats_required": 3
+      }
+    },
+    {
+      "seq": 157,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:51",
+      "payload": {
+        "ok": true,
+        "args": {
+          "node_id": "kn_05",
+          "outcome": "pending"
+        },
+        "tool": "resolve_node",
+        "error": null,
+        "phase": "deferred",
+        "result": {
+          "next": null,
+          "node_id": "kn_05",
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 2,
+          "hook_events": [],
+          "beats_required": 3
+        },
+        "turn_id": "ae5253252ddc"
+      }
+    },
+    {
+      "seq": 158,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:58",
+      "payload": {
+        "text": "刀尖一滑，在「艾德蒙」残存的末画上又削掉半截。嗡鸣没有停，反而拔高一度；钟腹另一侧紧跟着传来第二声，近得能听见铜壁里的回响。头顶簌簌落尘，断绳那端在暗处慢慢荡了半圈。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "turn_id": "ae5253252ddc",
+        "progress": {
+          "label": "场景推进 2/3",
+          "status": "node",
+          "fallback": false,
+          "check_state": "failure",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "check_state": "failure",
+        "check_detail": "art_craft 检定（regular）：掷出 42，目标 5，失败"
+      }
+    },
+    {
+      "seq": 159,
+      "type": "character.hook.followup",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:58",
+      "payload": {
+        "id": "hook_place:followup",
+        "text": "钟楼在没有人的时候敲了一下；你数得很清楚，只有一下。",
+        "field": "meaningful_place",
+        "value": "黑鸦堡塔楼",
+        "due_turn": 19,
+        "event_id": "hook_place",
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "after": 39,
+            "before": 40
+          }
+        },
+        "due_world_clock_min": null
+      }
+    },
+    {
+      "seq": 160,
+      "type": "system.message",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:58",
+      "payload": {
+        "text": "钟楼在没有人的时候敲了一下；你数得很清楚，只有一下。",
+        "hook_followup": true
+      }
+    },
+    {
+      "seq": 161,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:41:58",
+      "payload": {
+        "ai": false,
+        "text": "我退后一步，听钟声是否真的停了。",
+        "turn_id": "8b926ec8c14f",
+        "member_id": 8,
+        "author_name": "测试玩家·CoC"
+      }
+    },
+    {
+      "seq": 162,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "kind": "skill",
+        "roll": 30,
+        "actor": {
+          "name": "威廉·哈珀"
+        },
+        "skill": "listen",
+        "state": "success",
+        "degree": "regular",
+        "detail": "listen 检定（regular）：掷出 30，目标 30，常规成功",
+        "intent": "listen_eavesdrop",
+        "target": 30,
+        "success": true,
+        "candidates": [
+          30
+        ],
+        "difficulty": "regular",
+        "resolution": {
+          "skill": "listen",
+          "intent": "listen_eavesdrop",
+          "attribute": null,
+          "requested": "listen"
+        }
+      }
+    },
+    {
+      "seq": 163,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "ok": true,
+        "args": {
+          "kind": "skill",
+          "actor": "威廉·哈珀",
+          "skill": "listen",
+          "intent": "在断绳与补刻之后，退后一步细听钟声是否真的停下",
+          "difficulty": "regular"
+        },
+        "tool": "coc_check",
+        "error": null,
+        "phase": "execute",
+        "result": {
+          "kind": "skill",
+          "roll": 30,
+          "actor": {
+            "name": "威廉·哈珀"
+          },
+          "skill": "listen",
+          "state": "success",
+          "degree": "regular",
+          "detail": "listen 检定（regular）：掷出 30，目标 30，常规成功",
+          "intent": "listen_eavesdrop",
+          "target": 30,
+          "success": true,
+          "candidates": [
+            30
+          ],
+          "difficulty": "regular",
+          "resolution": {
+            "skill": "listen",
+            "intent": "listen_eavesdrop",
+            "attribute": null,
+            "requested": "listen"
+          }
+        },
+        "turn_id": "8b926ec8c14f"
+      }
+    },
+    {
+      "seq": 164,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "reason": "room_ended",
+        "item_id": 4,
+        "container": "public",
+        "item_name": "地窖旧日记",
+        "owner_profile_id": null
+      }
+    },
+    {
+      "seq": 165,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "reason": "room_ended",
+        "item_id": 5,
+        "container": "public",
+        "item_name": "塔楼录音带",
+        "owner_profile_id": null
+      }
+    },
+    {
+      "seq": 166,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "player:1",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "reason": "room_ended",
+        "item_id": 6,
+        "container": "personal",
+        "item_name": "艾达的镇静剂",
+        "owner_profile_id": 1
+      }
+    },
+    {
+      "seq": 167,
+      "type": "adventure.rollback_triggered",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "failed": 0,
+        "reason": "room_ended",
+        "item_ids": [
+          4,
+          5,
+          6
+        ],
+        "item_count": 3,
+        "rolled_back": 0
+      }
+    },
+    {
+      "seq": 168,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "auto": false,
+        "next": null,
+        "node_id": "kn_05",
+        "outcome": "success",
+        "turn_id": "8b926ec8c14f",
+        "ending_id": "ending_cost",
+        "link_kind": null,
+        "expired_traits": []
+      }
+    },
+    {
+      "seq": 169,
+      "type": "ending.reached",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "outcome": "success",
+        "summary": "你们暂时打断了仪式，但艾德蒙的名字还留在墙上。",
+        "epilogue": "维尔太太站在门口，像是早就知道你们会回来。",
+        "ending_id": "ending_cost"
+      }
+    },
+    {
+      "seq": 170,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "kind": "key_node",
+        "text": "关键节点解决：钟楼里的名字",
+        "title": "钟楼里的名字",
+        "node_id": "kn_05",
+        "clue_ids": [
+          "clue_05"
+        ]
+      }
+    },
+    {
+      "seq": 171,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:01",
+      "payload": {
+        "ok": true,
+        "args": {
+          "node_id": "kn_05",
+          "outcome": "pending"
+        },
+        "tool": "resolve_node",
+        "error": null,
+        "phase": "deferred",
+        "result": {
+          "auto": false,
+          "next": null,
+          "ending": "你们暂时打断了仪式，但艾德蒙的名字还留在墙上。",
+          "replan": {},
+          "node_id": "kn_05",
+          "outcome": "success",
+          "resolved": [
+            "kn_01",
+            "kn_03",
+            "kn_04",
+            "kn_05"
+          ],
+          "ending_id": "ending_cost",
+          "hook_events": [],
+          "expired_traits": [],
+          "failure_consequence": null
+        },
+        "turn_id": "8b926ec8c14f"
+      }
+    },
+    {
+      "seq": 172,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "coc7e",
+      "ruleset_version": "1.0",
+      "created_at": "2026-12-10T06:42:08",
+      "payload": {
+        "text": "你退后一步，鞋跟磕在钟楼石阶的棱上。嗡鸣退下去了，退得很慢，像潮水不情愿地离开滩涂；最后剩一点细响在铜壁里游，游到某处就断了。断绳垂着，钟锤静止，第十三声终究没有落下。\n\n墙上那个名字还在。被你削去半截的末画露出灰白的铜茬，可「艾德蒙·维尔」五个字仍完整可辨，笔画里的旧痂在提灯下像一条干涸的血管。艾达盯着它，没有出声；卢卡斯把手插进大衣口袋，指节绷得发白；玛拉远远站在门口，手一直按着门框，像随时准备把它关上。\n\n雨小了些。你们下楼时，门厅的灯已经重新点亮——不是原来那盏。维尔太太站在大门内侧，外套还带着湿气，像刚从外面回来，又像从没离开过。她没有惊讶，只是侧身让开路，目光在你们脸上逐一停过，最后落在威廉身上。",
+        "ending": true,
+        "flagged": [],
+        "turn_id": "8b926ec8c14f",
+        "progress": {
+          "label": "抵达结局",
+          "status": "ending",
+          "fallback": false,
+          "check_state": "success",
+          "clues_gained": [],
+          "node_advanced": false,
+          "npc_trust_delta": 0
+        },
+        "proposed": true,
+        "ending_id": "ending_cost",
+        "check_state": "success",
+        "check_detail": "listen 检定（regular）：掷出 30，目标 30，常规成功"
+      }
+    }
+  ],
+  "exported_from": "mysql+pymysql://trpg_agent_app:mxgydqKAfKi4dXXo0W18KzfEIR42oHT9@127.0.0.1:3306/trpg_coc?charset=utf8mb4",
+  "note": "2026-12-10 新叙事/行动选项/名词高亮候选；重放 room3 行动后补完"
+}

@@ -22,7 +22,8 @@ def test_story_golden_manifest_and_schema() -> None:
         assert golden["observed"]["ending"]["ending_id"] == item["ending_id"]
         assert golden["turns"]
         assert golden["events"]
-        assert golden["review"]["method"]
+        if golden.get("review"):
+            assert golden["review"]["method"]
 
 
 def test_story_golden_turns_cover_all_actions() -> None:

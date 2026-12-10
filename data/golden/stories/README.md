@@ -31,7 +31,9 @@
 
 | 文件 | 模组 | 行动数 | 结局 | 备注 |
 | --- | --- | ---: | --- | --- |
-| `the_sleepless_castle_room104.json` | 黑鸦堡的雨夜 | 16 | `ending_cost` | 1120 真实模型试玩；含修复前的双骰、AI 抢话历史偏差 |
+| `the_sleepless_castle_room104.json` | 黑鸦堡的雨夜 | 16 | `ending_cost` | 真实模型试玩；含修复前的双骰、AI 抢话历史偏差 |
+| `the_sleepless_castle_room3.json` | 黑鸦堡的雨夜 | 16 | `ending_lost` | **2026-12-10 用户盲评偏好**；修复后版本，作为后续演进参照 |
+| `the_sleepless_castle_room5.json` | 黑鸦堡的雨夜 | 22 | `ending_cost` | 候选：短叙事 + 行动选项 + 名词高亮；待与 room3 盲评 |
 
 ## 新增样本
 

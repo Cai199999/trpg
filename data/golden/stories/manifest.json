@@ -12,6 +12,31 @@
       "ending_id": "ending_cost",
       "captured_at": "2026-12-10",
       "note": "真实模型试玩；含修复前双骰、AI 抢话、分支跳关历史偏差"
+    },
+    {
+      "id": "the_sleepless_castle_room3",
+      "path": "the_sleepless_castle_room3.json",
+      "module_id": "the_sleepless_castle",
+      "title": "黑鸦堡的雨夜",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "actions": 16,
+      "ending_id": "ending_lost",
+      "captured_at": "2026-12-10",
+      "preferred": true,
+      "note": "2026-12-10 用户盲评偏好：修复后版本；单 AI 发言、叙事后果落库、结局 ending_lost"
+    },
+    {
+      "id": "the_sleepless_castle_room5",
+      "path": "the_sleepless_castle_room5.json",
+      "module_id": "the_sleepless_castle",
+      "title": "黑鸦堡的雨夜",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "actions": 22,
+      "ending_id": "ending_cost",
+      "captured_at": "2026-12-10",
+      "note": "候选：短叙事 + 行动选项 + 名词高亮；重放 room3 行动后补完，待盲评"
     }
   ]
 }
