@@ -1,0 +1,11 @@
+{
+  "note": "示例仅演示格式；请把 a/b 换成同场景的两个真实版本，至少 20 对。",
+  "pairs": [
+    {
+      "id": "pair_01",
+      "context": "黑鸦堡的雨夜，45 分钟 CoC 调查",
+      "a": "data/golden/stories/the_sleepless_castle_room104.json",
+      "b": "data/golden/stories/the_sleepless_castle_room104.json"
+    }
+  ]
+}
