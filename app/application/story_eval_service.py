@@ -306,6 +306,105 @@ def _event_text(event: dict[str, Any]) -> str:
     return " ".join(part for part in parts if part)
 
 
+_WORLD_RESPONSE_TYPES = {
+    "npc.talk",
+    "npc.event",
+    "map.token_moved",
+    "item.created",
+    "item.used",
+    "item.discarded",
+    "state.changed",
+    "system.message",
+    "memory.highlight",
+    "character.hook.followup",
+    "trait.gained",
+    "trait.removed",
+    "trait.expired",
+    "adventure.rollback_triggered",
+}
+
+
+def world_response_report(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """回合级世界回应：NPC、环境、时间或道具是否对行动产生后果。
+
+    只统计事件，不判断文采；用于 A3 的确定性部分。
+    """
+    turns = _events_by_turn(events)
+    rows: list[dict[str, Any]] = []
+    for index, turn in enumerate(turns):
+        response_events = [
+            event
+            for event in turn["events"][1:]
+            if event.get("type") in _WORLD_RESPONSE_TYPES
+        ]
+        npc = [
+            event
+            for event in response_events
+            if event.get("type") in {"npc.talk", "npc.event"}
+        ]
+        item = [
+            event
+            for event in response_events
+            if str(event.get("type") or "").startswith("item.")
+        ]
+        map_changed = [
+            event for event in response_events if event.get("type") == "map.token_moved"
+        ]
+        time_advanced = False
+        for event in response_events:
+            payload = event.get("payload") or {}
+            if event.get("type") == "state.changed" and payload.get("field") in {
+                "clock_min",
+                "world_clock_min",
+            }:
+                time_advanced = True
+            if event.get("type") == "system.message" and (
+                payload.get("world_clock_min") is not None
+                or payload.get("hook_followup")
+            ):
+                time_advanced = True
+        rows.append(
+            {
+                "index": index,
+                "action": turn.get("action") or "",
+                "response_events": [
+                    {
+                        "seq": event.get("seq"),
+                        "type": event.get("type"),
+                    }
+                    for event in response_events
+                ],
+                "npc_responded": bool(npc),
+                "environment_changed": bool(map_changed or item),
+                "time_advanced": time_advanced,
+                "responded": bool(response_events),
+                "meaningful": bool(npc or map_changed or item or time_advanced),
+            }
+        )
+    total = len(rows)
+    return {
+        "turns": rows,
+        "summary": {
+            "turns": total,
+            "responded": sum(1 for row in rows if row["responded"]),
+            "meaningful": sum(1 for row in rows if row["meaningful"]),
+            "npc": sum(1 for row in rows if row["npc_responded"]),
+            "environment": sum(1 for row in rows if row["environment_changed"]),
+            "time": sum(1 for row in rows if row["time_advanced"]),
+            "response_rate": (
+                round(sum(1 for row in rows if row["responded"]) / total, 3)
+                if total
+                else None
+            ),
+            "meaningful_rate": (
+                round(sum(1 for row in rows if row["meaningful"]) / total, 3)
+                if total
+                else None
+            ),
+        },
+    }
+
+
 def element_integration_report(
     events: list[dict[str, Any]],
     elements: list[str],
@@ -493,6 +592,7 @@ def room_report(
             **snapshot_metrics,
         },
         "element_integration": element_report,
+        "world_response": world_response_report(events),
         "graph": graph,
         "gates": gates,
         "failed_gates": failed,
@@ -554,6 +654,7 @@ def golden_report(
             if elements
             else None
         ),
+        "world_response": world_response_report(golden.get("events") or []),
         "gates": gates,
         "failed_gates": failed,
         "status": "pass" if not failed else "fail",

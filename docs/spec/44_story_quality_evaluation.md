@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0/A1 已落地；A2 完成元素保留/整合的确定性报告；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领；A3–A5 待推进。  
+> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应确定性报告；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领；A4/A5 与偏离探针待推进。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 
@@ -66,6 +66,21 @@ python scripts/story_eval.py --golden <golden.json> --elements "怀表,艾达·�
 - 不允许“世界无视玩家”或所有偏离都回同一句提示。
 
 建议门槛：回应率 ≥ 90%；一致性矛盾 = 0。
+
+已落地确定性部分：
+
+- `world_response_report(events)`：
+  - 逐回合统计 NPC 回应、地图/道具变化、时间推进；
+  - `responded`：有任何世界事件；
+  - `meaningful`：NPC / 环境 / 时间至少一项；
+  - 输出 response_rate、meaningful_rate 与逐回合明细；
+- 已接入房间报告与黄金集报告；
+- 真实黄金集房间 104：
+  - 16 回合，9 回合有世界事件（56.2%）；
+  - 8 回合有 NPC/环境/时间后果（50%）；
+  - 说明“叙事有回复”不等于“世界有后果”，仍需补偏离探针。
+
+仍待：10 个偏离关键节点行动的真实/模拟探针与延迟后果校验。
 
 ### 1.4 LLM-as-Judge（P2）
 

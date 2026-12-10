@@ -8,6 +8,7 @@ from app.application.story_eval_service import (
     golden_report,
     module_graph_report,
     room_report,
+    world_response_report,
 )
 
 
@@ -93,6 +94,47 @@ def test_element_integration_detects_retained_and_missing() -> None:
     assert rows["铜片"]["retained"] is False
     assert rows["不存在"]["mention_count"] == 0
     assert report["summary"]["total"] == 3
+
+
+def test_world_response_detects_npc_and_time_consequences() -> None:
+    events = [
+        {
+            "seq": 1,
+            "type": "action.declared",
+            "payload": {"text": "我检查门厅"},
+        },
+        {
+            "seq": 2,
+            "type": "narrative.completed",
+            "payload": {"text": "门厅很安静。"},
+        },
+        {
+            "seq": 3,
+            "type": "action.declared",
+            "payload": {"text": "我威胁维尔太太"},
+        },
+        {
+            "seq": 4,
+            "type": "npc.talk",
+            "payload": {"npc_id": "mrs_vale", "outcome": "failure"},
+        },
+        {
+            "seq": 5,
+            "type": "state.changed",
+            "payload": {"field": "clock_min", "before": 1, "after": 3},
+        },
+        {
+            "seq": 6,
+            "type": "narrative.completed",
+            "payload": {"text": "她的态度冷了下来。"},
+        },
+    ]
+    report = world_response_report(events)
+    assert report["summary"]["turns"] == 2
+    assert report["turns"][0]["meaningful"] is False
+    assert report["turns"][1]["npc_responded"] is True
+    assert report["turns"][1]["time_advanced"] is True
+    assert report["summary"]["meaningful"] == 1
 
 
 def test_golden_report_marks_historical_deviations() -> None:
