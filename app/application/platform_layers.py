@@ -520,6 +520,7 @@ LAYERS: list[dict[str, Any]] = [
             "tests/test_coc_golden.py",
             "tests/test_story_eval.py",
             "tests/test_story_golden.py",
+            "tests/test_world_response_probe.py",
         ],
         "gaps": [
             "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。",

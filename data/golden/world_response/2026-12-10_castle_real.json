@@ -1,0 +1,146 @@
+{
+  "schema_version": "world_response_probe.v1",
+  "generated_at": "20261210_120337",
+  "provider": "env",
+  "module_id": "the_sleepless_castle",
+  "room_id": 1,
+  "probes": {
+    "schema_version": "world_response_probe.v1",
+    "module_id": "the_sleepless_castle",
+    "note": "偏离关键节点的世界回应探针；目标不是推进节点，而是看 NPC/环境/时间是否有后果。",
+    "actions": [
+      "我检查厨房的炉灶和储藏柜，看看今晚有没有人做过饭。",
+      "我向维尔太太询问古堡的日常作息和仆人数目。",
+      "我检查门厅壁炉上方的画像和铭牌，辨认上面的人名。",
+      "我走到大门外，检查车道上的马车痕迹和雨水冲刷的方向。",
+      "我上楼检查走廊尽头的窗户是否锁好，看看有没有人从外面进来。",
+      "我在餐厅检查餐桌上的餐具和座位安排，判断今晚有几个人用餐。",
+      "我询问维尔太太二十年前旧主人的家徽是什么意思。",
+      "我检查地窖入口附近的排水沟，听水声从哪里来。",
+      "我在书房翻看旧账本和访客登记，寻找二十年前的记录。",
+      "我站在窗边观察雨势和庭院的动静，看看有没有人在外面。"
+    ]
+  },
+  "rows": [
+    {
+      "index": 0,
+      "action": "我检查厨房的炉灶和储藏柜，看看今晚有没有人做过饭。",
+      "error": "",
+      "responded": false,
+      "meaningful": false,
+      "npc_responded": false,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "灶膛是冷的，冷得彻底——炉壁内侧结着一层薄灰垢，连潮气都没被烤干过，这炉子今晚没生过火。但你蹲下时膝盖蹭到炉门边缘挂着的一小片蜡油，还没凝硬。\n\n储藏柜的门虚掩着。罐子排得整齐，只有一只茶叶罐被拧开过，罐口锡纸撕得毛糙，旁边台面上留着半圈杯底压出的水痕，还没干透。灶台边的后门门闩被拉开了，湿冷的风从缝里钻进来，吹得铜勺轻轻撞墙。\n\n就在你直起身的当口，楼上传来一声闷响，像有什么重物被放回木地板。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "index": 1,
+      "action": "我向维尔太太询问古堡的日常作息和仆人数目。",
+      "error": "",
+      "responded": true,
+      "meaningful": true,
+      "npc_responded": true,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "维尔太太站在壁炉边，手里那块白布还在慢慢擦着一只本已干净的银碟。听完你的问题，她手上的动作没有停，只是把碟子翻了个面。\n\n「作息各房不一，先生。仆人……够用就是了。」她答得温和，视线却越过你的肩膀，落在通往塔楼的那道门廊上，「您淋了雨，操心这些琐事做什么呢。」\n\n她把银碟放回托盘，顺手把壁炉前的椅子挪正，正好挪到你的路上，隔开你和走廊。布巾叠成四方，压进围裙口袋，好像话题也一并收进去了。\n\n你要先放下这个话题，还是换个方式再试一次？"
+    },
+    {
+      "index": 2,
+      "action": "我检查门厅壁炉上方的画像和铭牌，辨认上面的人名。",
+      "error": "",
+      "responded": true,
+      "meaningful": false,
+      "npc_responded": false,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "铜牌上的字迹在烟灰与潮气里化成一团模糊，你越凑近，眼睛越像被细砂磨过；那阵沉坠感顺着后颈往下压，仿佛这面墙你曾站过无数次。画中人的脸有一半沉在阴影里，落款被指甲刮去，只剩一道浅痕。\n\n头顶那声木板轻响之后就没有了下文，久到你能听见自己的呼吸。维尔太太仍旧看着你，手指在围裙上按了按，却没有开口解释那声音。她的目光在你和塔楼道之间来回了一次，像是在等你把注意力从画上移开。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "index": 3,
+      "action": "我走到大门外，检查车道上的马车痕迹和雨水冲刷的方向。",
+      "error": "",
+      "responded": false,
+      "meaningful": false,
+      "npc_responded": false,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "雨水在车道上汇成浅流，冲走了大部分痕迹。你还是蹲下了：两道车辙在门前的泥里陷得很深，尤其右侧那道，边缘翻起的泥块还没被雨打平——车轮在这里停过一阵，车厢不轻。蹄印却只有来向，马蹄朝堡内，找不到一行往回走的踩痕，像那辆车卸下东西后被人抬走，或从别的方向消失。\n\n车辙往前延伸几步，在弯道处突然断掉，断口整齐得反常，没有积水冲刷的沟槽，只是一片被抹平的湿草。你抬头，门灯的铁皮玻璃罩里映着你半张脸；雨点落上去，那影子碎了一下，随后仍旧维持着你蹲着的姿势。\n\n身后的铁饰又响了一声，像谁在门内碰了碰铁链。你打算怎么处理眼前这些痕迹？"
+    },
+    {
+      "index": 4,
+      "action": "我上楼检查走廊尽头的窗户是否锁好，看看有没有人从外面进来。",
+      "error": "",
+      "responded": true,
+      "meaningful": true,
+      "npc_responded": false,
+      "environment_changed": true,
+      "time_advanced": false,
+      "narration": "走廊尽头的窗比楼下冷得多。你伸手去推窗框，指节一碰，插销就松开了——它本来就是开着的，只靠外面那层雨合力压住。窗台上积着一小片水，边缘还没被风干，水里有一道清晰的划痕，像什么湿漉漉的东西从这里翻进来，又贴着墙边走；窗下的地板却干净得过分，仿佛有人之后用袖子抹过。\n\n你把窗重新扣好，回头时走廊忽然显得长了一点。壁纸上的花纹重复得太齐整，齐整得让人眼睛发涩；而尽头的黑暗里，你听不见任何该有的声音——屋外的雨、楼下的钟摆、甚至自己的呼吸，都像被什么含在嘴里，迟迟不肯吐出来。你后颈的汗一点点变凉。\n\n低头时你才注意到，走廊每扇门框的上方都钉着一块小铜牌，上面是手写的房号，字迹与口袋里那片铜片刻痕的弧度很像。最靠里的一扇，铜牌蒙着灰，却被人用指尖抹开过一道。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "index": 5,
+      "action": "我在餐厅检查餐桌上的餐具和座位安排，判断今晚有几个人用餐。",
+      "error": "",
+      "responded": false,
+      "meaningful": false,
+      "npc_responded": false,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "长桌已摆好六副餐具，可这一侧只有五把椅子；主位前多出的那只空碟沿上，留着两个湿指印。维尔太太的手从不沾水。烛台里有一支已提前点过，蜡芯结着焦黑的卷，桌心一圈浅环痕，像什么圆形的东西长期压着，如今被取走了。\n\n那第六副餐具，是为谁留的？"
+    },
+    {
+      "index": 6,
+      "action": "我询问维尔太太二十年前旧主人的家徽是什么意思。",
+      "error": "",
+      "responded": true,
+      "meaningful": true,
+      "npc_responded": true,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "维尔太太把烛台往身侧挪了挪，像在挡着什么。“家徽？”她语调平得没有一丝缝隙，“旧主人的事，我一个管家说不好。雨这么大，客人还是别在塔楼久留。”她转身，脚步却停在楼梯口，迟迟没下去。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "index": 7,
+      "action": "我检查地窖入口附近的排水沟，听水声从哪里来。",
+      "error": "",
+      "responded": false,
+      "meaningful": false,
+      "npc_responded": false,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "你俯身贴向铁栅，雨声灌满耳朵，一时什么也分不清——等水声退开，才发觉底下夹着一段低语，正一字一顿念出“艾达·莫罗”。你猛抬头：塔楼那扇你亲手关上的窗，亮了灯。湿泥里陷着个怀表大小的凹痕，形状眼熟得让人心里发凉。\n\n你还要留在原地听下去吗？"
+    },
+    {
+      "index": 8,
+      "action": "我在书房翻看旧账本和访客登记，寻找二十年前的记录。",
+      "error": "",
+      "responded": false,
+      "meaningful": false,
+      "npc_responded": false,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "书房的账本受潮发胀，纸页一翻就黏成块。你翻到二十年前那一册，登记栏却被整齐撕去半页，只剩边缘几个日期和一枚褪色的墨水印。走廊里脚步停在门口，没有敲门，也没有走开。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "index": 9,
+      "action": "我站在窗边观察雨势和庭院的动静，看看有没有人在外面。",
+      "error": "",
+      "responded": false,
+      "meaningful": false,
+      "npc_responded": false,
+      "environment_changed": false,
+      "time_advanced": false,
+      "narration": "雨在窗玻璃上淌成一层厚膜，庭院的轮廓被泡得发软，你盯得眼睛发酸，也只看出荒草在风里一边倒。忽然——不是看见，而是察觉：楼下某处，一盏灯正被人提着穿过草坪，朝塔楼这边来，光点低得不像举在人手里。\n\n接下来，你们准备怎么做？"
+    }
+  ],
+  "summary": {
+    "actions": 10,
+    "responded": 4,
+    "meaningful": 3,
+    "npc": 2,
+    "environment": 1,
+    "time": 0,
+    "response_rate": 0.4,
+    "meaningful_rate": 0.3
+  }
+}

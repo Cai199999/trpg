@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应确定性报告；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领；A4/A5 与偏离探针待推进。  
+> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应报告与 10 个真实探针，并发现“叙事后果未落库”缺口；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领；A4/A5 待推进。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 
@@ -80,7 +80,21 @@ python scripts/story_eval.py --golden <golden.json> --elements "怀表,艾达·�
   - 8 回合有 NPC/环境/时间后果（50%）；
   - 说明“叙事有回复”不等于“世界有后果”，仍需补偏离探针。
 
-仍待：10 个偏离关键节点行动的真实/模拟探针与延迟后果校验。
+探针已落地：
+
+- `scripts/world_response_probe.py --mock/--real`；
+- 样本：`data/golden/world_response/2026-12-10_castle_real.json`；
+- 真实 `deepseek-flash` 10 个偏离行动：
+  - 确定性“有世界事件” 4/10（40%）；
+  - “有意义后果” 3/10（30%）。
+
+但逐条阅读 GM 叙事发现：多条叙事写出了世界后果（窗外提灯、窗户被打开、
+登记册被撕、排水沟里的声音与凹痕），却没有对应事件落库。
+
+结论：**世界回应不能只看事件比例**；故事 Agent 需要把叙事里已经发生的
+世界变化通过工具写入状态，A4 的 LLM Judge 也要检查“叙事后果是否落库”。
+
+仍待：把探针后果与事件一致性纳入 Judge/诊断。
 
 ### 1.4 LLM-as-Judge（P2）
 

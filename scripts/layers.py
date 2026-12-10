@@ -66,6 +66,7 @@ SCRIPT_LAYERS = {
     "scripts/compare_coc_style.py": "L8",
     "scripts/story_eval.py": "L8",
     "scripts/export_story_golden.py": "L8",
+    "scripts/world_response_probe.py": "L8",
     "scripts/mysql_migrate.py": "L9",
     "scripts/mysql_backup.py": "L9",
     "scripts/layers.py": "L11",
