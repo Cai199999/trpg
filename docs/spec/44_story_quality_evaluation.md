@@ -1,6 +1,6 @@
 # 故事质量评测与后续演进计划（2026-12-10）
 
-> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应报告与 10 个真实探针，并发现“叙事后果未落库”缺口；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领；A4/A5 待推进。  
+> 状态：A0/A1 已落地；A2 完成元素保留/整合报告；A3 完成世界回应报告与 10 个真实探针，并发现“叙事后果未落库”缺口；A4 完成配对比较服务与脚本，人类校准待做；B1 已完成驱动、连接池、四库迁移、双库测试、行动租约、事件序号行锁、备份恢复与 Job 单胜者认领；A5 待推进。  
 > 上位文档：`04_roadmap_and_engineering.md`、`37_unified_flywheel.md`、`03_persistence_layer.md`、`23_immersive_frontend_3d.md`。  
 > 相关数据：`data/golden/stories/`、`data/golden/flywheel/`、`data/golden/coc/stats/`。
 
@@ -106,6 +106,24 @@ python scripts/story_eval.py --golden <golden.json> --elements "怀表,艾达·�
 - 裁判只看玩家可见内容；
 - 20–30 个样本做人类校准；
 - 只用于版本/模型相对排序，不做 CI 硬门槛。
+
+已落地：
+
+- `app/application/story_judge_service.py`：
+  - 9 个维度：连贯性、一致性、相关性、吸引力、共情、惊喜感、
+    复杂性、角色发展、世界与氛围；
+  - `judge_pairwise(..., balanced=True)` 双向调用，抵消位置偏差；
+  - 只接收玩家可见内容（action / narration / AI chat），不传 DM/检查/节点 ID；
+  - `aggregate_verdicts` 统计维度 A/B/tie。
+- `scripts/story_judge.py --a <story> --b <story>`：
+  - 真实模型配对比较；
+  - 输出 `story_judge.v1` 报告。
+
+仍待：
+
+- 20–30 个样本的人类校准；
+- 多裁判/多模型的一致性统计；
+- 与发布候选版本的 A/B 流程。
 
 ### 1.5 客观探针（P2）
 
