@@ -57,7 +57,7 @@ class StoryPrepService:
         if room.host_profile_id != profile_id:
             raise GameError("NOT_HOST", "只有房主 GM 可以筹备故事", 403)
         if not room.dm_mode:
-            raise GameError("NOT_GM_ROOM", "这个房间不是 GM 模式", 409)
+            raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
         brief = self.brief(room)
         user_messages = [
             str(message.get("content") or "").strip()

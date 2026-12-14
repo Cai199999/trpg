@@ -123,7 +123,17 @@ button.ghost { background: transparent; }
   display: flex; justify-content: space-between; align-items: center;
   gap: 8px; padding: 8px 10px; border-radius: 10px;
   background: var(--panel-2); border: 1px solid var(--line);
+  min-width: 0; flex-wrap: wrap; cursor: pointer;
 }
+.waiting-member > div { min-width: 0; }
+.waiting-member.selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 16px rgba(88, 166, 255, .18);
+}
+.waiting-member strong {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.waiting-character-owner { margin-bottom: 6px; }
 .waiting-member .ready { color: #7ee787; font-size: 12px; }
 .waiting-member .not-ready { color: var(--muted); font-size: 12px; }
 .waiting-member .pending-dot { color: #ff6b6b; font-size: 12px; font-weight: 600; }
@@ -413,7 +423,8 @@ body.reduce-motion * { animation-duration: .01ms !important; transition-duration
 }
 button.tiny { padding: 4px 8px; font-size: 11px; }
 .ai-role-select {
-  max-width: 190px; padding: 4px 6px; font-size: 11px;
+  flex: 1 1 130px; min-width: 0; max-width: 190px;
+  padding: 4px 6px; font-size: 11px;
 }
 .room-tag-filter {
   display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px;
@@ -869,12 +880,19 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .scene3d-ground {
   position: absolute; left: 0; top: 0;
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(96, 130, 160, .34); border-radius: 10px;
+  border: 0; border-radius: 10px;
   background:
     linear-gradient(rgba(120, 160, 200, .10) 1px, transparent 1px) 0 0 / 26px 26px,
     linear-gradient(90deg, rgba(120, 160, 200, .10) 1px, transparent 1px) 0 0 / 26px 26px,
     radial-gradient(circle at 50% 44%, #1a2a3a, #0b1218 72%);
   box-shadow: inset 0 0 90px rgba(0, 0, 0, .65), 0 0 40px rgba(0, 0, 0, .45);
+  /* 地面是场景底板，不要让它外缘看起来像一个独立长方形。 */
+  -webkit-mask-image: radial-gradient(
+    ellipse at 50% 52%, #000 42%, rgba(0, 0, 0, .72) 62%, transparent 84%
+  );
+  mask-image: radial-gradient(
+    ellipse at 50% 52%, #000 42%, rgba(0, 0, 0, .72) 62%, transparent 84%
+  );
 }
 .scene3d-theme-manor .scene3d-ground {
   background:
@@ -1139,6 +1157,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   align-items: baseline; gap: 8px;
 }
 .backpack-item-head strong { font-size: 13px; }
+.backpack-tag {
+  font-size: 10px; padding: 1px 5px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--muted);
+}
+.backpack-tag.public { color: #e8c46e; border-color: #5c4a1b; }
+.backpack-tag.personal { color: #8ab4f8; border-color: #2d4a6b; }
 .backpack-desc { margin: 0; font-size: 12px; line-height: 1.4; }
 .backpack-effects { margin: 0; font-size: 11px; }
 .backpack-owner { margin: 0; font-size: 11px; }

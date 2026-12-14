@@ -129,4 +129,4 @@ def test_gm_mode_room_form_ignores_story_minimums() -> None:
     data = CharacterService().room_character_form(room_id, pr_id)
     assert data["requirements"]["source"] == "ai_gm"
     assert data["requirements"]["party"] == []
-    assert data["requirements"]["notes"].startswith("GM 模式")
+    assert data["requirements"]["notes"].startswith("主持人模式")

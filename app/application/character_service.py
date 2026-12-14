@@ -286,7 +286,7 @@ class CharacterService:
                 minimums = {key: int(scheme["base"]) for key in scheme["keys"]}
                 recommended = dict(minimums)
                 party = []
-                notes = "GM 模式：属性要求由 GM 与玩家商定；仅保留规则集最低值。"
+                notes = "主持人模式：属性要求由主持人决定；仅保留规则集最低值。"
             try:
                 points_total = int(override.get("points_total") or scheme["total"])
             except (TypeError, ValueError):

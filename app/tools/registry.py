@@ -43,6 +43,7 @@ from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import Effect
 from app.domain.story_graph import (
     condition_matches,
+    infer_ending_choice,
     is_failure,
     record_resolution,
     resolve_outcome,
@@ -172,7 +173,12 @@ class ToolRegistry:
         self.repo.update_state(ctx.session, ctx.room, shared)
 
     def _save_scene_state(self, ctx: GameContext, state: dict[str, Any]) -> None:
-        """写回当前场景；单独场景写独立实体，不覆盖队伍共享状态。"""
+        """写回当前场景；单独场景写独立实体，不覆盖队伍共享状态。
+
+        同一回合可能连续执行多个工具（例如先 form_conclusion 再
+        resolve_node）。它们必须看到前一个工具刚写入的状态，否则后一个
+        工具用回合开始时的旧快照回写，会静默抹掉结论/旗标/线索。
+        """
         if ctx.scene_id and ctx.scene_id != "main":
             shared = dict(ctx.room.state_json or {})
             scenes = dict(shared.get("scene_states") or {})
@@ -181,8 +187,10 @@ class ToolRegistry:
             scenes[ctx.scene_id] = scene
             shared["scene_states"] = scenes
             self.repo.update_state(ctx.session, ctx.room, shared)
+            ctx.state = state
             return
         self.repo.update_state(ctx.session, ctx.room, state)
+        ctx.state = state
 
     def execute(
         self, ctx: GameContext, tool: str, args: dict[str, Any]
@@ -2009,6 +2017,44 @@ class ToolRegistry:
             )
         return {"item": item_dict, "effect": effect_result}
 
+    def _handle_share_item(self, ctx: GameContext, args: dict) -> dict:
+        """把个人道具公开到公共背包：同一实体只改标签，不复制。"""
+        item_id = int(args.get("item_id") or 0)
+        item = self.repo.get_item(ctx.session, ctx.room.id, item_id)
+        if item is None or item.status != "active":
+            raise ValueError("道具不存在或已失效")
+        if item.container == "public":
+            return {"status": "already", "item": self.repo.item_to_dict(item)}
+        if item.container != "personal":
+            raise ValueError(f"未知道具容器：{item.container}")
+        profile_id = ctx.member.profile_id
+        if profile_id is None or item.owner_profile_id != profile_id:
+            raise ValueError("这不是你的道具")
+        item = self.repo.update_item(
+            ctx.session,
+            item,
+            container="public",
+            owner_profile_id=None,
+            visibility="table",
+        )
+        item_dict = self.repo.item_to_dict(item)
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "item.shared",
+            "table",
+            "table",
+            "player",
+            ctx.member.id,
+            {
+                "item": item_dict,
+                "from_container": "personal",
+                "to_container": "public",
+            },
+            canon=True,
+        )
+        return {"status": "shared", "item": item_dict}
+
     def _append_item_a2a(
         self, ctx: GameContext, event_type: str, payload: dict
     ) -> None:
@@ -2432,13 +2478,51 @@ class ToolRegistry:
         return self.secret_threads.open_thread(ctx.session, ctx.room, ctx.member, args)
 
     def _handle_send_gm_message(self, ctx: GameContext, args: dict) -> dict:
-        """GM 密语：只发给当前玩家，确定性隔离在事件可见性层。"""
+        """GM 密语：只发给当前玩家，确定性隔离在事件可见性层。
+
+        带 ``options`` 时升级为暗线线程：玩家可以在私聊频道做结构化决定，
+        deadline 到达后按建议默认结算。只通知/给线索时不要带 options。
+        """
         text = str(args.get("text") or "").strip()
         if not text:
             raise ValueError("密语不能为空")
         profile_id = ctx.member.profile_id
         if profile_id is None:
             raise ValueError("AI 成员没有玩家 GM 频道")
+        options = [
+            str(item).strip()
+            for item in (args.get("options") or [])
+            if str(item).strip()
+        ]
+        if options:
+            state = self._scene_state(ctx)
+            opened = self.secret_threads.open_thread(
+                ctx.session,
+                ctx.room,
+                ctx.member,
+                {
+                    "reason": text,
+                    "public_summary": str(
+                        args.get("public_summary")
+                        or "该角色在私人频道收到一个需要决定的事件"
+                    ),
+                    "options": options,
+                    "suggested": args.get("suggested"),
+                    "deadline_node_id": str(
+                        args.get("deadline_node_id")
+                        or state.get("current_node_id")
+                        or ""
+                    ),
+                },
+            )
+            if opened.get("opened"):
+                return {
+                    "sent": True,
+                    "opened": True,
+                    "thread_id": opened.get("thread_id"),
+                    "options": opened.get("options"),
+                    "suggested": opened.get("suggested"),
+                }
         self.repo.append_event(
             ctx.session,
             ctx.room,
@@ -2554,11 +2638,13 @@ class ToolRegistry:
         outcome = resolve_outcome(
             requested=args.get("outcome"), check_states=ctx.check_states
         )
-        # 玩家可能通过工具参数显式指定选择；和行动原文一起参与关键词匹配。
+        # 玩家可能通过工具参数显式指定终局选择；这是结局判定的第一优先级。
+        # 规划器漏传时，按行动原文推断一次，避免又退回纯关键词碰运气。
         action = ctx.action
-        choice = args.get("choice")
-        if choice:
-            action = f"{action} {choice}".strip()
+        explicit_choice = str(args.get("choice") or "").strip()
+        choice = explicit_choice or infer_ending_choice(ctx.run_sheet, state, action)
+        if explicit_choice:
+            action = f"{action} {explicit_choice}".strip()
 
         # 多拍场景：一个关键节点需要多次有效行动才能结算。
         # 首次/中间调用只推进一拍，不揭示线索、不发放道具、不进入下一节点。
@@ -2843,7 +2929,7 @@ class ToolRegistry:
                     "blocked_finale": True,
                     "note": "单独行动已走到本线尽头；需要归队后与队伍一起进入终局。",
                 }
-            ending = select_ending(ctx.run_sheet, state, outcome, action)
+            ending = select_ending(ctx.run_sheet, state, outcome, action, choice=choice)
             if ending:
                 state["ending"] = ending.get("summary", "")
                 state["ending_id"] = ending.get("id")
@@ -2988,6 +3074,8 @@ class ToolRegistry:
             "hook_events": hook_events,
             "ending": state.get("ending"),
             "ending_id": ending.get("id") if ending else None,
+            # 叙事阶段需要知道玩家选了什么，避免检定失败被写成相反结局。
+            "ending_choice": choice if ending else None,
             "resolved": state.get("resolved_nodes", []),
             "replan": replan,
             "failure_consequence": failure_consequence,

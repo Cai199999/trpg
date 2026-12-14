@@ -112,17 +112,29 @@ def render_guidance_action(
     node: dict[str, Any] | None = None,
     npc: dict[str, Any] | None = None,
 ) -> str:
-    """把引导动作渲染成玩家可见文本；不新增事实，只换叙述入口。"""
+    """把引导动作渲染成玩家可见文本；不新增事实，只换叙述入口。
+
+    卡关提示不用“（提示）/（系统）”式的系统口吻，而是落成世界里的观察
+    和自然问句，让剧情继续由提问推动，而不是由系统推主线。
+    """
     text = str(hint_text or "").strip()
+    already_asks = text.rstrip().endswith(("？", "?"))
     if action == "npc" and npc is not None:
         name = str(npc.get("name") or "NPC").strip()
-        return f"「{name}」提醒你：{text}" if text else ""
+        if not text:
+            return ""
+        suffix = "" if already_asks else " 你们要不要问问？"
+        return f"「{name}」似乎有话想说：{text}{suffix}"
     if action == "consequence":
         hard = str(_guidance(node).get("hardcore") or "").strip()
-        return f"（世界后果）{hard or '危险正在靠近，时间不多了。'}"
+        detail = hard or "危险正在靠近，时间不多了。"
+        return f"周围的变化让人不安：{detail} 你们还要继续等吗？"
     if action == "deny":
-        return f"（世界阻止）{text}" if text else ""
-    return f"（提示）{text}" if text else ""
+        return f"这条路走不通：{text}" if text else ""
+    if not text:
+        return ""
+    suffix = "" if already_asks else " 你们准备先确认这一点吗？"
+    return f"你注意到：{text}{suffix}"
 
 
 def hint_text_for(

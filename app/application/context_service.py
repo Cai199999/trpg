@@ -20,6 +20,7 @@ from app.domain.content import ContentPack
 from app.domain.item_visibility import public_item_visible
 from app.domain.narration_pacing import scene_pressure_for
 from app.domain.rulesets.base import RuleSet
+from app.domain.story_graph import available_ending_choices
 from app.domain.tags import tag_labels
 from app.domain.views import MessageView
 from app.infrastructure.db.models import Room, RoomCharacter
@@ -631,6 +632,13 @@ class ContextService:
                         if clue.get("node_id") == node.get("id")
                     ],
                     "links": node.get("links", []),
+                    # 终局节点的显式选择；规划器必须用它填 resolve_node.choice，
+                    # 不能只靠叙事关键词猜结局。
+                    "ending_choices": (
+                        available_ending_choices(run_sheet, state)
+                        if not node.get("links")
+                        else []
+                    ),
                     "guidance": node.get("guidance", {}),
                     # 多拍场景：模型需要知道本节点还要推进几拍，避免一轮写完。
                     "beats_required": max(1, int(node.get("beats_required") or 1)),

@@ -65,25 +65,36 @@ def condition_matches(
     condition: Any,
     state: dict[str, Any],
     outcome: str = "auto",
+    *,
+    ignore_outcome: bool = False,
 ) -> bool:
-    """判断单个条件是否成立；空条件视为成立。"""
+    """判断单个条件是否成立；空条件视为成立。
+
+    ``ignore_outcome=True`` 用于显式终局选择：玩家选了哪条路就得到哪个
+    结局，检定成败只作为代价，不参与结局资格判断。
+    """
     if condition is None or condition == "":
         return True
     if isinstance(condition, (list, tuple)):
-        return all(condition_matches(item, state, outcome) for item in condition)
+        return all(
+            condition_matches(item, state, outcome, ignore_outcome=ignore_outcome)
+            for item in condition
+        )
     if isinstance(condition, dict):
         if "all" in condition:
             return all(
-                condition_matches(item, state, outcome)
+                condition_matches(item, state, outcome, ignore_outcome=ignore_outcome)
                 for item in condition.get("all") or []
             )
         if "any" in condition:
             return any(
-                condition_matches(item, state, outcome)
+                condition_matches(item, state, outcome, ignore_outcome=ignore_outcome)
                 for item in condition.get("any") or []
             )
         if "not" in condition:
-            return not condition_matches(condition.get("not"), state, outcome)
+            return not condition_matches(
+                condition.get("not"), state, outcome, ignore_outcome=ignore_outcome
+            )
         return False
 
     text = str(condition).strip()
@@ -127,6 +138,8 @@ def condition_matches(
             "==": current == target,
         }[operator]
     if text.startswith("outcome:"):
+        if ignore_outcome:
+            return True
         expected = text.split(":", 1)[1]
         if expected == "success":
             return is_success(outcome)
@@ -232,16 +245,94 @@ def ending_eligible(
     return True
 
 
+def available_ending_choices(
+    run_sheet: dict[str, Any], state: dict[str, Any]
+) -> list[dict[str, str]]:
+    """终局节点可选的显式选择，供规划上下文与提示使用。
+
+    只返回声明了 ``choice`` 且前置条件已满足的结局；条件里的
+    ``outcome:*`` 不参与判断，因为选择由玩家决定，检定结果只影响代价。
+    """
+    result: list[dict[str, str]] = []
+    for ending in run_sheet.get("endings") or []:
+        choice = str(ending.get("choice") or "").strip()
+        if not choice:
+            continue
+        if not condition_matches(
+            ending.get("condition"), state, "auto", ignore_outcome=True
+        ):
+            continue
+        result.append(
+            {
+                "choice": choice,
+                "label": str(
+                    ending.get("choice_label") or ending.get("summary") or choice
+                ),
+                "ending_id": str(ending.get("id") or ""),
+            }
+        )
+    return result
+
+
+def infer_ending_choice(
+    run_sheet: dict[str, Any],
+    state: dict[str, Any],
+    action: str,
+) -> str | None:
+    """从玩家行动中推断显式终局选择，作为 LLM 漏传 choice 时的兜底。
+
+    只在可用的 choice 结局里按关键词匹配，取最长的命中词，避免
+    “钟声走完”与“降临”同时出现时选错。真正的首选路径仍是规划器
+    显式传入 choice。
+    """
+    text = str(action or "")
+    best: str | None = None
+    best_length = 0
+    for ending in run_sheet.get("endings") or []:
+        choice = str(ending.get("choice") or "").strip()
+        if not choice:
+            continue
+        if not condition_matches(
+            ending.get("condition"), state, "auto", ignore_outcome=True
+        ):
+            continue
+        for raw in ending.get("keywords") or []:
+            keyword = str(raw)
+            if keyword and keyword in text and len(keyword) > best_length:
+                best = choice
+                best_length = len(keyword)
+    return best
+
+
 def select_ending(
     run_sheet: dict[str, Any],
     state: dict[str, Any],
     outcome: str,
     action: str,
+    choice: str | None = None,
 ) -> dict[str, Any] | None:
-    """按玩家最终行动与状态选择结局；没有匹配时回退到默认/兜底结局。"""
+    """按玩家最终选择与状态选择结局；没有匹配时回退到默认/兜底结局。
+
+    显式 ``choice`` 是第一优先级：终局结果由玩家的选择决定，检定成败
+    只体现为代价，不再把“等到钟声后落笔”因一次失败翻转成“提前落笔”。
+    只有未提供 choice 时才退回旧的关键词匹配。
+    """
     endings = list(run_sheet.get("endings") or [])
     if not endings:
         return None
+
+    normalized_choice = str(choice or "").strip()
+    if normalized_choice:
+        for ending in endings:
+            if str(ending.get("choice") or "").strip() != normalized_choice:
+                continue
+            if condition_matches(
+                ending.get("condition"),
+                state,
+                outcome,
+                ignore_outcome=True,
+            ):
+                return ending
 
     scored: list[tuple[int, int, dict[str, Any]]] = []
     for index, ending in enumerate(endings):
@@ -259,13 +350,14 @@ def select_ending(
         scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return scored[0][2]
 
-    # 没有条件命中时：保底结局 → 默认结局 → 无条件结局 → 最后一个结局。
-    # guaranteed 即 irreversible，是“无可挽回”的兜底终点。
-    for ending in endings:
-        if ending.get("guaranteed"):
-            return ending
+    # 没有条件命中时：默认结局 → 保底结局 → 无条件结局 → 最后一个结局。
+    # default 是“未做明确选择”的中性收束；guaranteed 是更重的不可逆兜底，
+    # 只在没有 default 时接管，避免任何失败都被强制成降临。
     for ending in endings:
         if ending.get("default"):
+            return ending
+    for ending in endings:
+        if ending.get("guaranteed"):
             return ending
     for ending in endings:
         if ending.get("condition") is None and not ending.get("keywords"):

@@ -5,12 +5,15 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 # 模型偶尔会用句号收尾；这里补一个开放问句，保证每轮都有行动入口。
 DEFAULT_GUIDANCE_QUESTION = "接下来，你们准备怎么做？"
 _CLOSING_CHARS = "\"'”’」』）)】] "
+# 公开叙事用“你们”；单数“你”只留给私聊/暗线。
+_SINGULAR_YOU = re.compile(r"(?<!你)你(?!们)")
 
 
 @dataclass(frozen=True)
@@ -30,6 +33,11 @@ class NarrationGuard:
         if tail.endswith(("？", "?")):
             return cleaned
         return f"{cleaned}\n\n{question}"
+
+    @staticmethod
+    def normalize_public_pronouns(text: str) -> str:
+        """公开叙事统一用“你们”；私聊/暗线不走这里。"""
+        return _SINGULAR_YOU.sub("你们", str(text or ""))
 
     def inspect(
         self,
@@ -66,4 +74,8 @@ class NarrationGuard:
                 issues.append(f"node_id:{node_id}")
 
         # 结局摘要只在房间结束后才允许被直接说出。
-        return GuardResult(text=sanitized, issues=issues)
+        # 代词归一放在秘密脱敏之后，避免暗线原文因“你/你们”变化而漏网。
+        return GuardResult(
+            text=self.normalize_public_pronouns(sanitized),
+            issues=issues,
+        )

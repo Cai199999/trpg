@@ -40,6 +40,10 @@ const state = {
   returnToCreateRoom: false,
   editingCharacterId: null,
   waitingPreview: null,
+  // 底部角色卡当前管理的成员；null 表示房主自己。
+  waitingSelectedMemberId: null,
+  // 最近一次角色/成员写操作时间；轮询用它丢弃更早发起的旧响应。
+  lastSessionMutationAt: 0,
   polling: null,
   ws: null,
   wsRetry: null,
@@ -281,6 +285,7 @@ const el = {
   waitingPanel: document.getElementById("waiting-panel"),
   waitingStatus: document.getElementById("waiting-status"),
   waitingCharacterBox: document.getElementById("waiting-character-box"),
+  waitingCharacterOwner: document.getElementById("waiting-character-owner"),
   waitingMembers: document.getElementById("waiting-members"),
   waitingCharacterAvatar: document.getElementById("waiting-character-avatar"),
   waitingCharacterTitle: document.getElementById("waiting-character-title"),
@@ -915,6 +920,73 @@ function isPresetRoom() {
   return Boolean(moduleId) && !moduleId.startsWith("generated_");
 }
 
+function memberCharacterNames(excludeMemberId = null) {
+  return new Set(
+    (state.session?.members || [])
+      .filter((member) => member.member_id !== excludeMemberId)
+      .map((member) => member.character_name)
+      .filter(Boolean)
+  );
+}
+
+function firstAvailablePregen() {
+  const usedNames = memberCharacterNames();
+  return roomPregens().find((pregen) => !usedNames.has(pregen.name)) || null;
+}
+
+function currentWaitingMember() {
+  return (
+    (state.session?.members || []).find(
+      (member) => member.member_id === state.session?.current_member_id
+    ) || null
+  );
+}
+
+function selectedWaitingMember() {
+  const members = state.session?.members || [];
+  return (
+    members.find((member) => member.member_id === state.waitingSelectedMemberId) ||
+    currentWaitingMember()
+  );
+}
+
+function isCurrentHost() {
+  const member = currentWaitingMember();
+  return Boolean(member && (member.role === "host" || member.role === "gm"));
+}
+
+function characterPreviewForMember(member) {
+  if (!member) return null;
+  const name = member.character_name || "";
+  if (!name) return null;
+  const pregen = roomPregens().find((item) => item.name === name);
+  if (pregen) {
+    return {
+      name: pregen.name,
+      story: pregen.background || pregen.occupation || "预制角色卡",
+      avatar: pregen.avatar || member.character_avatar || "",
+    };
+  }
+  const character = (state.roomCharacters || []).find(
+    (item) => item.name === name
+  );
+  return {
+    name,
+    story:
+      character?.background ||
+      character?.occupation ||
+      (member.is_ai ? "AI 同伴" : "已有角色"),
+    avatar: member.character_avatar || character?.avatar || "",
+  };
+}
+
+function selectWaitingMember(memberId) {
+  state.waitingSelectedMemberId = memberId;
+  state.waitingPreview = null;
+  render();
+  loadWaitingCharacters();
+}
+
 async function loadWaitingCharacters() {
   if (!state.activeProfile || state.session?.status !== "lobby") return;
   try {
@@ -926,33 +998,94 @@ async function loadWaitingCharacters() {
   } catch (error) {
     state.roomCharacters = [];
   }
-  const pregens = roomPregens();
+  const selected = selectedWaitingMember();
+  const currentMember = currentWaitingMember();
+  const isSelf = Boolean(
+    selected && currentMember && selected.member_id === currentMember.member_id
+  );
+  const canEditAi = Boolean(selected?.is_ai && isCurrentHost());
+  const canEdit = isSelf || canEditAi;
   const presetRoom = isPresetRoom();
+  const pregens = roomPregens();
+  const selectedName = selected?.character_name || "";
+  const usedNames = memberCharacterNames(selected?.member_id);
+  let currentPregenId = "";
   el.waitingCharacterSelect.replaceChildren();
-  if (!presetRoom) {
-    const fresh = document.createElement("option");
-    fresh.value = "new";
-    fresh.textContent = "＋ 新角色";
-    el.waitingCharacterSelect.appendChild(fresh);
-  }
-  for (const pregen of pregens) {
+
+  if (!selected) {
     const option = document.createElement("option");
-    option.value = `pregen:${pregen.id}`;
-    option.textContent = pregen.name;
+    option.textContent = "未选择角色";
     el.waitingCharacterSelect.appendChild(option);
-  }
-  if (!presetRoom) {
-    for (const character of state.roomCharacters) {
+  } else if (!canEdit) {
+    // 其他真人玩家的角色只读；角色信息统一在底部卡片展示。
+    const option = document.createElement("option");
+    option.value = "readonly";
+    option.textContent = selected.character_name || "未选择角色";
+    option.selected = true;
+    el.waitingCharacterSelect.appendChild(option);
+  } else {
+    if (isSelf && !presetRoom) {
+      const fresh = document.createElement("option");
+      fresh.value = "new";
+      fresh.textContent = "＋ 新角色";
+      el.waitingCharacterSelect.appendChild(fresh);
+    }
+    for (const pregen of pregens) {
       const option = document.createElement("option");
-      option.value = `char-${character.id}`;
-      option.textContent = `${character.name} · ${character.ruleset_id}`;
+      option.value = `pregen:${pregen.id}`;
+      const taken = usedNames.has(pregen.name);
+      option.disabled = taken;
+      option.textContent = taken ? `${pregen.name}（已占用）` : pregen.name;
+      if (pregen.name === selectedName) {
+        option.selected = true;
+        currentPregenId = pregen.id;
+      }
       el.waitingCharacterSelect.appendChild(option);
     }
+    if (isSelf && !presetRoom) {
+      for (const character of state.roomCharacters) {
+        const option = document.createElement("option");
+        option.value = `char-${character.id}`;
+        option.textContent = `${character.name} · ${character.ruleset_id}`;
+        el.waitingCharacterSelect.appendChild(option);
+      }
+    }
+    // 下拉必须回显当前成员的角色，否则会默认停在第一个空闲角色上。
+    if (currentPregenId) {
+      el.waitingCharacterSelect.value = `pregen:${currentPregenId}`;
+    } else if (selectedName && isSelf) {
+      const currentCharacter = (state.roomCharacters || []).find(
+        (character) => character.name === selectedName
+      );
+      if (currentCharacter) {
+        el.waitingCharacterSelect.value = `char-${currentCharacter.id}`;
+      }
+    }
+  }
+
+  el.waitingCharacterSelect.hidden = !canEdit;
+  el.roomCreateCharacter.hidden = !canEdit;
+  el.waitingCharacterSelect.disabled = !canEdit;
+  if (el.waitingCharacterOwner) {
+    const label = selected
+      ? selected.is_ai
+        ? `当前查看：AI 同伴${selected.seat_no ? ` ${selected.seat_no}` : ""}`
+        : isSelf
+          ? "当前查看：你自己"
+          : `当前查看：${selected.display_name || "玩家"}`
+      : "当前查看：未选择成员";
+    el.waitingCharacterOwner.textContent = label;
   }
   updateWaitingCharacterActionLabel();
+  updateWaitingCharacterPreview();
 }
 
 function updateWaitingCharacterActionLabel() {
+  const selected = selectedWaitingMember();
+  if (selected?.is_ai && isCurrentHost()) {
+    el.roomCreateCharacter.textContent = "更换角色";
+    return;
+  }
   const value = el.waitingCharacterSelect.value;
   el.roomCreateCharacter.textContent =
     value === "new"
@@ -963,6 +1096,7 @@ function updateWaitingCharacterActionLabel() {
 }
 
 function updateWaitingCharacterPreview() {
+  const selected = selectedWaitingMember();
   const value = el.waitingCharacterSelect.value || "new";
   let preview = null;
   if (value === "new") {
@@ -981,7 +1115,7 @@ function updateWaitingCharacterPreview() {
         avatar: pregen.avatar || "",
       };
     }
-  } else {
+  } else if (value.startsWith("char-")) {
     const characterId = Number(value.replace("char-", ""));
     const item = (state.roomCharacters || []).find(
       (character) => character.id === characterId
@@ -994,8 +1128,17 @@ function updateWaitingCharacterPreview() {
       };
     }
   }
+  // 只读成员或当前没有可编辑下拉时，直接展示该成员实际角色。
+  if (!preview) {
+    preview = characterPreviewForMember(selected);
+  }
   state.waitingPreview = preview;
-  if (!preview) return;
+  if (!preview) {
+    el.waitingCharacterTitle.textContent = "未选择角色";
+    el.waitingCharacterBg.textContent = "选择一名成员查看角色。";
+    el.waitingCharacterAvatar.src = PLUS_AVATAR;
+    return;
+  }
   el.waitingCharacterTitle.textContent = preview.name;
   el.waitingCharacterBg.textContent = preview.story;
   el.waitingCharacterAvatar.src = preview.avatar || PLUS_AVATAR;
@@ -1015,15 +1158,33 @@ async function setRoomCharacter(character) {
         }),
       }
     );
+    state.lastSessionMutationAt = Date.now();
+    state.waitingPreview = null;
     render();
+    await loadWaitingCharacters();
   } catch (error) {
     showError(error.message);
+    // 换卡失败时把底部下拉恢复为真实角色，避免预览和实际状态不一致。
+    await loadWaitingCharacters();
   }
 }
 
 async function handleWaitingCharacterAction() {
   if (!state.activeProfile) return;
+  const selected = selectedWaitingMember();
   const value = el.waitingCharacterSelect.value || "new";
+  if (selected?.is_ai) {
+    if (!isCurrentHost() || !value.startsWith("pregen:")) return;
+    const pregenId = value.slice("pregen:".length);
+    state.waitingPreview = null;
+    await updateAiMemberCharacter(selected.member_id, pregenId);
+    return;
+  }
+  // 其他真人玩家的角色只读；只有自己可以更换。
+  const currentMember = currentWaitingMember();
+  if (!selected || !currentMember || selected.member_id !== currentMember.member_id) {
+    return;
+  }
   if (value === "new") {
     openCharacterCreate(true);
     return;
@@ -1145,6 +1306,13 @@ async function openCreateRoom() {
     showError("大厅还没有加载完成");
     return;
   }
+  const masterLabel = gmLabel(
+    modeFromRuleset(String(lobby.ruleset?.id || ""))
+  );
+  const aiOption = el.roomDmMode?.querySelector('option[value="ai"]');
+  const hostOption = el.roomDmMode?.querySelector('option[value="host_dm"]');
+  if (aiOption) aiOption.textContent = `AI ${masterLabel}`;
+  if (hostOption) hostOption.textContent = `房主 ${masterLabel} + AI 辅助`;
   const presets = lobby.official_presets || [];
   state.selectedPresetId = presets[0]?.id || null;
   el.presetOptions.replaceChildren();
@@ -1432,6 +1600,11 @@ async function startGame(options = null) {
 }
 
 async function openStoryPrep() {
+  const masterLabel = gmLabel(
+    modeFromRuleset(String(state.session?.ruleset?.id || ""))
+  );
+  const title = document.getElementById("story-prep-title");
+  if (title) title.textContent = `故事筹备 · ${masterLabel} 与故事 Agent`;
   state.storyPrepMessages = [];
   state.storyPrepBrief = null;
   renderStoryPrepMessages();
@@ -1441,12 +1614,15 @@ async function openStoryPrep() {
 
 function renderStoryPrepMessages() {
   el.storyPrepMessages.replaceChildren();
+  const masterLabel = gmLabel(
+    modeFromRuleset(String(state.session?.ruleset?.id || ""))
+  );
   for (const message of state.storyPrepMessages) {
     const bubble = document.createElement("div");
     bubble.className = `agent-msg ${message.role}`;
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = message.role === "user" ? "GM" : "故事 Agent";
+    who.textContent = message.role === "user" ? masterLabel : "故事 Agent";
     bubble.append(who, document.createTextNode(message.content));
     el.storyPrepMessages.appendChild(bubble);
   }
@@ -1505,12 +1681,15 @@ async function confirmStoryPrep() {
 
 function renderGmAssist() {
   el.gmAssistMessages.replaceChildren();
+  const masterLabel = gmLabel(
+    modeFromRuleset(String(state.session?.ruleset?.id || ""))
+  );
   for (const message of state.gmAssistMessages) {
     const bubble = document.createElement("div");
     bubble.className = `agent-msg ${message.role}`;
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = message.role === "user" ? "GM" : "故事 Agent";
+    who.textContent = message.role === "user" ? masterLabel : "故事 Agent";
     bubble.append(who, document.createTextNode(message.content));
     if (message.role === "assistant") {
       const send = document.createElement("button");
@@ -1602,10 +1781,14 @@ async function refresh() {
     renderBackpack([], null);
     return;
   }
+  const startedAt = Date.now();
   try {
-    state.session = await request(
+    const view = await request(
       `/api/v1/rooms/${state.sessionId}?profile_id=${state.activeProfile.id}`
     );
+    // 角色/成员写操作完成后，忽略更早发起的轮询响应，避免旧快照把新角色覆盖回去。
+    if (startedAt < state.lastSessionMutationAt) return;
+    state.session = view;
     render();
     await loadBackpack();
     await loadSplitScenes();
@@ -1870,7 +2053,7 @@ function maybeShowEnding(session, status) {
   const epilogue = session.state?.ending_epilogue || "";
   if (!summary && !epilogue) return;
   const endingId = session.state?.ending_id || summary;
-  const key = `${session.sessionId}:${endingId}`;
+  const key = `${session.session_id}:${endingId}`;
   if (state.endingShownKey === key) return;
   state.endingShownKey = key;
   el.endingTitle.textContent = "故事落幕";
@@ -1899,7 +2082,10 @@ function applyComposerNote(session, status, canAct, isGm, isLobby) {
     } else if (status === "paused") {
       note = "房间已暂停，等待房主继续。";
     } else if (isGm) {
-      note = "你正在以 GM 身份主持本局，请用右侧「AI 辅助」发送叙事。";
+      const masterLabel = gmLabel(
+        modeFromRuleset(String(session?.ruleset?.id || ""))
+      );
+      note = `你正在以 ${masterLabel} 身份主持本局，请用右侧「AI 辅助」发送叙事。`;
     }
   }
   el.composerNote.hidden = !note;
@@ -1932,6 +2118,7 @@ function render() {
       ? members.find((member) => member.role === "host")
       : null);
   const mode = modeFromRuleset(ruleset.id);
+  const masterLabel = gmLabel(mode);
 
   el.title.textContent = session.title;
   el.meta.textContent = `${ruleset.name || ""} ${
@@ -1984,7 +2171,7 @@ function render() {
     if (!approved) {
       el.readyBtn.textContent =
         currentMember?.approval_status === "pending"
-          ? "等待 GM 批准"
+          ? `等待 ${masterLabel} 批准`
           : "请先选择角色";
     }
   } else {
@@ -2012,7 +2199,9 @@ function render() {
     ensureGmAssistReady();
   }
   if (gmMember) {
-    el.gmPlayerName.textContent = gmMember.display_name || "GM";
+    el.gmPlayerName.textContent = gmMember.is_ai
+      ? `AI ${masterLabel}`
+      : gmMember.display_name || masterLabel;
     const gmAvatarUrl =
       gmMember.avatar_url || MODE_META[mode]?.avatar || "";
     if (gmAvatarUrl) {
@@ -2020,17 +2209,38 @@ function render() {
       el.gmAvatar.style.backgroundImage = `url("${gmAvatarUrl}")`;
       el.gmAvatar.style.backgroundSize = "cover";
     } else {
-      el.gmAvatar.textContent = (gmMember.display_name || "GM").slice(0, 1);
+      el.gmAvatar.textContent = masterLabel.slice(0, 1);
+    }
+  } else {
+    // 还没创建 GM 成员时（准备阶段）也要显示当前模式的称呼。
+    el.gmPlayerName.textContent = `AI ${masterLabel}`;
+    if (!el.gmAvatar.style.backgroundImage) {
+      el.gmAvatar.textContent = masterLabel.slice(0, 1);
     }
   }
   el.selfPlayerRow.hidden = isGm;
   if (!isGm && currentMember) {
     el.playerName.textContent = currentMember.display_name || "玩家";
-    if (currentMember.avatar_url) {
+    const selected = selectedWaitingMember();
+    // 顶部“你”的头像也以底部角色卡为准；底部正在看别人时仍显示自己的角色。
+    const selfPreview =
+      selected?.member_id === session.current_member_id
+        ? state.waitingPreview
+        : null;
+    const selfAvatar =
+      selfPreview?.avatar ||
+      currentMember.character_avatar ||
+      session.character?.avatar ||
+      currentMember.avatar_url ||
+      "";
+    if (selfAvatar) {
       el.selfPlayerAvatar.textContent = "";
-      el.selfPlayerAvatar.style.backgroundImage =
-        `url("${currentMember.avatar_url}")`;
+      el.selfPlayerAvatar.style.backgroundImage = `url("${selfAvatar}")`;
       el.selfPlayerAvatar.style.backgroundSize = "cover";
+      el.selfPlayerAvatar.style.backgroundPosition = "center";
+    } else {
+      el.selfPlayerAvatar.textContent = "你";
+      el.selfPlayerAvatar.style.backgroundImage = "";
     }
   }
   renderExtraPlayers(
@@ -2044,16 +2254,29 @@ function render() {
     session.ended &&
     currentMember &&
     !isGm &&
-    !state.retainedRoomIds.has(session.sessionId)
+    !state.retainedRoomIds.has(session.session_id)
   );
 
   if (isLobby) {
     el.waitingStatus.textContent = `${members.length} 人已加入`;
-    const preview = state.waitingPreview || session.character;
+    const selected = selectedWaitingMember();
+    const preview =
+      state.waitingPreview ||
+      characterPreviewForMember(selected) ||
+      session.character;
     el.waitingCharacterTitle.textContent = preview?.name || "未选择角色";
     el.waitingCharacterBg.textContent =
       preview?.story || "进入等待区后选择或创建角色。";
     el.waitingCharacterAvatar.src = preview?.avatar || PLUS_AVATAR;
+    if (el.waitingCharacterOwner) {
+      el.waitingCharacterOwner.textContent = selected
+        ? selected.is_ai
+          ? `当前查看：AI 同伴${selected.seat_no ? ` ${selected.seat_no}` : ""}`
+          : selected.member_id === session.current_member_id
+            ? "当前查看：你自己"
+            : `当前查看：${selected.display_name || "玩家"}`
+        : "当前查看：未选择成员";
+    }
     renderWaitingMembers(members, session.current_member_id, isHost, isGm);
     renderWaitingChat(session.messages);
   }
@@ -2089,7 +2312,8 @@ function render() {
   const inDiscussion = state.roomMode === "discussion";
   if (el.composer) el.composer.hidden = inDiscussion;
   if (el.discussionForm) el.discussionForm.hidden = !inDiscussion;
-  const canDiscuss = Boolean(session.sessionId) && status !== "cancelled";
+  // 讨论框使用当前房间 id；session.sessionId 不是后端字段，旧写法会让输入框一直禁用。
+  const canDiscuss = Boolean(state.sessionId) && status !== "cancelled";
   if (el.discussionInput) el.discussionInput.disabled = !canDiscuss;
   if (el.discussionSend) el.discussionSend.disabled = !canDiscuss;
   if (el.actionScopeBtn) {
@@ -2097,7 +2321,7 @@ function render() {
     el.actionScopeBtn.classList.toggle("active", state.soloAction);
     el.actionScopeBtn.disabled = !canAct;
     el.actionScopeBtn.title = state.soloAction
-      ? "当前为单独行动：叙事只对本人和 GM 可见；点击切回全队"
+      ? `当前为单独行动：叙事只对本人和 ${masterLabel} 可见；点击切回全队`
       : "当前为全队行动；点击切换为单独行动";
   }
   if (el.tabAction) {
@@ -2158,6 +2382,12 @@ function modeFromRuleset(rulesetId) {
   return "custom";
 }
 
+function gmLabel(mode) {
+  if (mode === "coc") return "KP";
+  if (mode === "dnd") return "DM";
+  return "GM";
+}
+
 function renderExtraPlayers(
   members,
   currentMemberId,
@@ -2167,6 +2397,7 @@ function renderExtraPlayers(
 ) {
   el.extraPlayers.replaceChildren();
   const seen = new Set();
+  const selected = selectedWaitingMember();
   for (const member of members) {
     if (member.member_id === currentMemberId) continue;
     if (
@@ -2178,28 +2409,39 @@ function renderExtraPlayers(
     if (member.role === "gm") continue;
     if (seen.has(member.member_id)) continue;
     seen.add(member.member_id);
+    const memberPreview =
+      member.member_id === selected?.member_id ? state.waitingPreview : null;
+    const avatarSrc =
+      memberPreview?.avatar ||
+      (member.is_ai ? member.character_avatar : member.avatar_url);
     const row = document.createElement("div");
     row.className = "player";
     const avatar = document.createElement("div");
     avatar.className = "avatar";
-    if (member.is_ai) {
-      avatar.classList.add("ai");
-      avatar.textContent = "AI";
-    } else if (member.avatar_url) {
-      avatar.style.backgroundImage = `url("${member.avatar_url}")`;
+    if (member.is_ai) avatar.classList.add("ai");
+    if (avatarSrc) {
+      avatar.style.backgroundImage = `url("${avatarSrc}")`;
       avatar.style.backgroundSize = "cover";
+      avatar.style.backgroundPosition = "center";
     } else {
-      avatar.textContent = (member.display_name || "玩").slice(0, 1);
+      avatar.textContent = member.is_ai
+        ? "AI"
+        : (member.display_name || "玩").slice(0, 1);
     }
     const body = document.createElement("div");
     const name = document.createElement("strong");
-    name.textContent = member.display_name || "玩家";
+    name.textContent = member.is_ai
+      ? memberPreview?.name ||
+        member.character_name ||
+        member.display_name ||
+        "AI"
+      : member.display_name || "玩家";
     const meta = document.createElement("div");
     meta.className = "muted";
     meta.textContent = member.is_ai
       ? "AI 同伴"
-      : member.character_name
-        ? `玩家 · ${member.character_name}`
+      : memberPreview?.name || member.character_name
+        ? `玩家 · ${memberPreview?.name || member.character_name}`
         : "玩家 · 未选角色";
     body.append(name, meta);
     row.append(avatar, body);
@@ -2214,22 +2456,46 @@ function renderWaitingMembers(
   isGm = false
 ) {
   el.waitingMembers.replaceChildren();
+  const masterLabel = gmLabel(
+    modeFromRuleset(String(state.session?.ruleset?.id || ""))
+  );
+  const selectedId =
+    (members.some((member) => member.member_id === state.waitingSelectedMemberId)
+      ? state.waitingSelectedMemberId
+      : currentMemberId);
   for (const member of members) {
     const card = document.createElement("div");
-    card.className = "waiting-member";
+    card.className = `waiting-member${
+      member.member_id === selectedId ? " selected" : ""
+    }`;
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute(
+      "aria-pressed",
+      member.member_id === selectedId ? "true" : "false"
+    );
+    card.title = "点击在下方查看 / 更换该成员的角色";
+    card.addEventListener("click", (event) => {
+      if (event.target.closest("button, select, input, textarea")) return;
+      selectWaitingMember(member.member_id);
+    });
+    card.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      selectWaitingMember(member.member_id);
+    });
     const left = document.createElement("div");
     const name = document.createElement("strong");
-    name.textContent = `${member.display_name}${
-      member.member_id === currentMemberId ? "（你）" : ""
-    }`;
+    name.textContent = `${
+      member.is_ai
+        ? `AI 同伴${member.seat_no ? ` ${member.seat_no}` : ""}`
+        : member.display_name
+    }${member.member_id === currentMemberId ? "（你）" : ""}`;
     const role = document.createElement("div");
     role.className = "muted";
     if (member.is_ai) role.textContent = "AI 同伴";
-    else if (member.role === "gm") role.textContent = "GM";
+    else if (member.role === "gm") role.textContent = masterLabel;
     else role.textContent = member.role === "host" ? "房主" : "玩家";
-    if (member.character_name && !member.is_ai) {
-      role.textContent += ` · ${member.character_name}`;
-    }
     left.append(name, role);
     const stateLabel = document.createElement("span");
     stateLabel.className = member.ready ? "ready" : "not-ready";
@@ -2287,26 +2553,6 @@ function renderWaitingMembers(
       }
     }
     if (member.is_ai && isHost) {
-      const pregens = roomPregens();
-      if (pregens.length) {
-        // 预设故事里房主可以给 AI 玩家换一个本模组的预设角色。
-        const roleSelect = document.createElement("select");
-        roleSelect.className = "modal-input tiny ai-role-select";
-        roleSelect.title = "AI 玩家扮演的角色";
-        for (const pregen of pregens) {
-          const option = document.createElement("option");
-          option.value = pregen.id;
-          option.textContent = `${pregen.name}${
-            pregen.occupation ? ` · ${pregen.occupation}` : ""
-          }`;
-          if (pregen.name === member.character_name) option.selected = true;
-          roleSelect.appendChild(option);
-        }
-        roleSelect.addEventListener("change", () => {
-          updateAiMemberCharacter(member.member_id, roleSelect.value);
-        });
-        card.appendChild(roleSelect);
-      }
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "ghost tiny";
@@ -2418,16 +2664,39 @@ async function decideMember(memberId, approve) {
 
 async function addAiMember() {
   if (!state.sessionId || !state.activeProfile) return;
+  const beforeIds = new Set(
+    (state.session?.members || []).map((member) => member.member_id)
+  );
+  // 默认角色 = 当前下拉顺序里第一个未占用的预设，不在前端写死具体角色。
+  const defaultPregen = firstAvailablePregen();
+  const body = { profile_id: state.activeProfile.id };
+  if (defaultPregen) {
+    body.character = { source: "pregen", id: defaultPregen.id };
+  }
   try {
     state.session = await request(
       `/api/v1/rooms/${state.sessionId}/ai-members`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile_id: state.activeProfile.id }),
+        body: JSON.stringify(body),
       }
     );
+    state.lastSessionMutationAt = Date.now();
+    // 不要自动跳到新 AI：底部卡保持当前成员，避免看起来像角色被重置。
+    state.waitingPreview = null;
+    const added = (state.session.members || []).find(
+      (member) => member.is_ai && !beforeIds.has(member.member_id)
+    );
     render();
+    await loadWaitingCharacters();
+    if (added) {
+      showToast(
+        `AI 同伴${added.seat_no ? ` ${added.seat_no}` : ""} 加入，默认角色：${
+          added.character_name || "未选角色"
+        }`
+      );
+    }
   } catch (error) {
     showError(error.message);
   }
@@ -2447,7 +2716,10 @@ async function updateAiMemberCharacter(memberId, pregenId) {
         }),
       }
     );
+    state.lastSessionMutationAt = Date.now();
+    state.waitingPreview = null;
     render();
+    await loadWaitingCharacters();
   } catch (error) {
     showError(error.message);
   }
@@ -2460,7 +2732,13 @@ async function removeAiMember(memberId) {
       `/api/v1/rooms/${state.sessionId}/ai-members/${memberId}?profile_id=${state.activeProfile.id}`,
       { method: "DELETE" }
     );
+    state.lastSessionMutationAt = Date.now();
+    if (state.waitingSelectedMemberId === memberId) {
+      state.waitingSelectedMemberId = null;
+    }
+    state.waitingPreview = null;
     render();
+    await loadWaitingCharacters();
   } catch (error) {
     showError(error.message);
   }
@@ -2749,6 +3027,9 @@ function appendNarrationContent(container, text, nouns) {
 function renderMessages(messages, narrationNouns = []) {
   const inDiscussion = state.roomMode === "discussion";
   const session = state.session;
+  const masterLabel = gmLabel(
+    modeFromRuleset(String(session?.ruleset?.id || ""))
+  );
   const me = (session?.members || []).find(
     (member) => member.member_id === session?.current_member_id
   );
@@ -2771,7 +3052,7 @@ function renderMessages(messages, narrationNouns = []) {
     const empty = document.createElement("div");
     empty.className = "empty";
     empty.textContent = inDiscussion
-      ? "还没有讨论。这里的消息只给同伴看，不会触发 GM 叙事。"
+      ? `还没有讨论。这里的消息只给同伴看，不会触发 ${masterLabel} 叙事。`
       : "点“开始一局”，AI 会给出背景和当前局面。";
     el.messages.appendChild(empty);
     return;
@@ -2782,7 +3063,12 @@ function renderMessages(messages, narrationNouns = []) {
     bubble.title = "点击记入笔记本";
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = message.role;
+    who.textContent =
+      message.role === "GM"
+        ? masterLabel
+        : message.role === "GM 密语"
+          ? `${masterLabel} 密语`
+          : message.role;
     bubble.appendChild(who);
     if (message.kind === "narration") {
       appendNarrationContent(bubble, message.text, narrationNouns);
@@ -2817,7 +3103,14 @@ function renderMessages(messages, narrationNouns = []) {
     bubble.addEventListener("click", () => {
       // 用户正在选中复制文本时不记录，避免误触。
       if (window.getSelection()?.toString()) return;
-      addNotebookEntry(message.text, message.role);
+      addNotebookEntry(
+        message.text,
+        message.role === "GM"
+          ? masterLabel
+          : message.role === "GM 密语"
+            ? `${masterLabel} 密语`
+            : message.role
+      );
     });
     el.messages.appendChild(bubble);
   }
@@ -2886,13 +3179,16 @@ function renderBackpackList(target, items, emptyText) {
     head.className = "backpack-item-head";
     const name = document.createElement("strong");
     name.textContent = item.name || "未命名道具";
+    const tag = document.createElement("span");
+    tag.className = `backpack-tag ${item.container}`;
+    tag.textContent = item.container === "public" ? "公共" : "个人";
     const uses = document.createElement("span");
     uses.className = "muted";
     uses.textContent =
       item.uses_remaining === null || item.uses_remaining === undefined
         ? "无次数限制"
         : `剩余 ${item.uses_remaining} 次`;
-    head.append(name, uses);
+    head.append(name, tag, uses);
 
     const desc = document.createElement("p");
     desc.className = "backpack-desc";
@@ -2919,6 +3215,13 @@ function renderBackpackList(target, items, emptyText) {
     use.textContent = "使用";
     actions.appendChild(use);
     if (item.container === "personal") {
+      const share = document.createElement("button");
+      share.type = "button";
+      share.className = "ghost tiny";
+      share.dataset.action = "share";
+      share.dataset.itemId = String(item.id);
+      share.textContent = "公开";
+      actions.appendChild(share);
       const deposit = document.createElement("button");
       deposit.type = "button";
       deposit.className = "ghost tiny";
@@ -3029,6 +3332,24 @@ async function useBackpackItem(itemId) {
     setBackpackStatus(
       applied?.display_after ? `使用成功：${applied.display_after}` : "使用成功"
     );
+    await refresh();
+  } catch (error) {
+    showError(error.message);
+    await loadBackpack();
+  } finally {
+    state.backpackBusy = false;
+  }
+}
+
+async function shareBackpackItem(itemId) {
+  if (state.backpackBusy || !state.sessionId) return;
+  state.backpackBusy = true;
+  try {
+    await request(
+      `/api/v1/rooms/${state.sessionId}/items/${itemId}/share?profile_id=${state.activeProfile.id}`,
+      { method: "POST" }
+    );
+    setBackpackStatus("已公开到公共背包");
     await refresh();
   } catch (error) {
     showError(error.message);
@@ -3149,6 +3470,7 @@ function bindBackpackEvents() {
       if (button.dataset.action === "use") useBackpackItem(itemId);
       if (button.dataset.action === "discard") discardBackpackItem(itemId);
       if (button.dataset.action === "deposit") depositBackpackItem(itemId);
+      if (button.dataset.action === "share") shareBackpackItem(itemId);
     });
     root.addEventListener("dragstart", (event) => {
       const card = event.target.closest("[data-item-id]");
@@ -3424,6 +3746,8 @@ function resetRoomUi(loadNotes = true) {
   state.sceneTokenPositions = {};
   state.mapViewTouched = false;
   state.roomMode = "action";
+  state.waitingSelectedMemberId = null;
+  state.waitingPreview = null;
   resetDiceTracker();
   state.lastMessageId = 0;
   state.messagesRendered = false;
@@ -5443,7 +5767,7 @@ function updateCharacterPoints() {
     ) {
       pointsText +=
         ` 信用评级建议 ${skillState.creditMin}-${skillState.creditMax}` +
-        `（当前 ${skillState.credit}，GM 可放宽）。`;
+        `（当前 ${skillState.credit}，主持人可放宽）。`;
     }
     if (skillState.occupationSpent > skillState.occupationBudget) {
       pointsText += " 注意：职业技能投入超过职业点，可用兴趣点补足。";
@@ -6269,6 +6593,23 @@ el.roomCreateCharacter.addEventListener(
 el.waitingCharacterSelect.addEventListener("change", () => {
   updateWaitingCharacterActionLabel();
   updateWaitingCharacterPreview();
+  const selected = selectedWaitingMember();
+  // AI 角色直接在下拉变化时落库，避免“选了但没点更换角色”时切换成员又回退。
+  if (selected?.is_ai && isCurrentHost()) {
+    handleWaitingCharacterAction();
+    return;
+  }
+  // 房主选预设角色也即时生效：否则“选中但没点使用预设角色”时，
+  // 加 AI 会清掉未提交预览，看起来像角色被重置回原来的侦探。
+  const currentMember = currentWaitingMember();
+  if (
+    selected &&
+    currentMember &&
+    selected.member_id === currentMember.member_id &&
+    el.waitingCharacterSelect.value.startsWith("pregen:")
+  ) {
+    handleWaitingCharacterAction();
+  }
 });
 el.characterFavoriteBtn.addEventListener("click", toggleCharacterFavorite);
 el.characterDeleteBtn.addEventListener("click", deleteCharacter);

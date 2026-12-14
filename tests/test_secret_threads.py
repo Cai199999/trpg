@@ -203,3 +203,38 @@ def test_secret_is_shared_only_on_explicit_player_action() -> None:
     shared = [event for event in events if event["type"] == "secret.shared"]
     assert shared
     assert "公开暗线" in shared[-1]["payload"]["text"]
+
+
+class SecretDecisionLLM:
+    def respond(self, context: dict) -> LLMResult:
+        if context.get("phase") == "plan":
+            return LLMResult(
+                narration="",
+                tool_calls=[
+                    {
+                        "tool": "send_gm_message",
+                        "args": {
+                            "text": "你要不要把第一晚看见的事说出来？",
+                            "options": ["承认", "隐瞒"],
+                            "suggested": "隐瞒",
+                            "deadline_node_id": "kn_01",
+                        },
+                    }
+                ],
+            )
+        return LLMResult(narration="你听见走廊尽头有人停了一下。")
+
+
+def test_send_gm_message_with_options_opens_secret_thread() -> None:
+    room_id, profile_id = _room_with_secret()
+    service = GameService(llm=SecretDecisionLLM())
+    service.start(room_id, profile_id=profile_id)
+
+    view = service.act(room_id, "我犹豫要不要说出来", profile_id=profile_id)
+    assert view.secret_thread is not None
+    assert view.secret_thread["options"] == ["承认", "隐瞒"]
+    assert view.secret_thread["suggested"] == "隐瞒"
+    # 暗线原文仍然只在私密线程里，不进公开消息。
+    assert all(
+        "我其实是被派来偷灯塔的" not in message.text for message in view.messages
+    )

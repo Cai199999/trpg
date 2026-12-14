@@ -31,6 +31,7 @@ from app.domain.rulesets.base import RuleSet
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import (
     Character,
+    ItemInstance,
     Profile,
     Room,
     RoomCharacter,
@@ -325,6 +326,7 @@ class RoomService:
                         approval_status="approved",
                     )
                 )
+                self._sync_character_inventory_items(session, room, member, sheet)
                 scene = session.scalar(
                     select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
                 )
@@ -499,6 +501,58 @@ class RoomService:
                 {"member_id": member.id, "ready": member.ready},
             )
             return {"member_id": member.id, "ready": member.ready}
+
+    def _sync_character_inventory_items(
+        self,
+        session: Session,
+        room: Room,
+        member: RoomMember,
+        sheet: dict[str, Any],
+    ) -> None:
+        """把角色卡里的随身物品落到个人背包，角色卡不再单开物品列表。"""
+        if not bool((room.run_sheet_json or {}).get("inventory_as_items")):
+            return
+        profile_id = member.profile_id
+        if profile_id is None:
+            return
+        inventory = [
+            str(item).strip()
+            for item in (sheet.get("inventory") or [])
+            if str(item).strip()
+        ]
+        existing = list(
+            session.scalars(
+                select(ItemInstance).where(
+                    ItemInstance.room_id == room.id,
+                    ItemInstance.owner_profile_id == profile_id,
+                    ItemInstance.source_type == "character_inventory",
+                )
+            ).all()
+        )
+        existing_by_name = {item.name: item for item in existing}
+        for item in existing:
+            if item.status == "active" and item.name not in inventory:
+                self.repo.update_item(session, item, status="discarded")
+        source_id = str(sheet.get("_pregen_id") or "character")
+        for name in inventory:
+            item = existing_by_name.get(name)
+            if item is not None and item.status == "active":
+                self.repo.update_item(session, item, source_id=source_id)
+                continue
+            self.repo.create_item(
+                session,
+                room,
+                owner_profile_id=profile_id,
+                container="personal",
+                item_type="session_item",
+                name=name,
+                description="角色随身物品",
+                uses_remaining=None,
+                effects=[],
+                visibility=f"player:{profile_id}",
+                source_type="character_inventory",
+                source_id=source_id,
+            )
 
     def _ai_pregen_sheet(
         self,
@@ -889,6 +943,26 @@ class RoomService:
                     422,
                 )
             sheet = report.normalized or sheet
+            # 预设角色在队伍里必须唯一：主持人换卡也要和 AI 换角走同一套校验，
+            # 否则可以出现两个成员同时扮演同一张预设卡。
+            if sheet.get("_pregen_id"):
+                pregen_name = str(sheet.get("name") or "").strip()
+                if pregen_name:
+                    used_names = {
+                        str((item.state_json or {}).get("name") or "")
+                        for item in session.scalars(
+                            select(RoomCharacter).where(
+                                RoomCharacter.room_id == room.id
+                            )
+                        ).all()
+                        if item.member_id != member.id
+                    }
+                    if pregen_name in used_names:
+                        raise GameError(
+                            "CHARACTER_ALREADY_TAKEN",
+                            f"「{pregen_name}」已经在队伍里，预设角色不能重复",
+                            409,
+                        )
             room_character = session.scalar(
                 select(RoomCharacter).where(
                     RoomCharacter.room_id == room.id,
@@ -916,6 +990,7 @@ class RoomService:
                 room_character.snapshot_json = copy.deepcopy(sheet)
                 room_character.state_json = copy.deepcopy(sheet)
                 room_character.snapshot_locked_at = utcnow()
+            self._sync_character_inventory_items(session, room, member, sheet)
             scene = session.scalar(
                 select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
             )
@@ -1199,6 +1274,7 @@ class RoomService:
                     approval_status="approved",
                 )
             )
+            self._sync_character_inventory_items(session, room, member, sheet)
         session.add(
             Scene(
                 room_id=room.id,

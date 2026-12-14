@@ -123,11 +123,30 @@ def test_pick_npc_prefers_highest_trust() -> None:
 def test_render_guidance_action() -> None:
     node = {"guidance": {"hardcore": "钟声会带走你的名字"}}
     npc = {"id": "keeper", "name": "守塔人"}
-    assert render_guidance_action("info", "去仓库找撬棍").startswith("（提示）")
+    info = render_guidance_action("info", "去仓库找撬棍")
+    assert info.startswith("你注意到")
+    assert "你们准备先确认这一点吗" in info
     assert "守塔人" in render_guidance_action("npc", "去仓库找撬棍", npc=npc)
     assert "钟声会带走" in render_guidance_action("consequence", "whatever", node=node)
     assert consequence_available(node) is True
     assert consequence_available({"guidance": {}}) is False
+
+
+def test_game_master_label_by_ruleset() -> None:
+    from app.infrastructure.llm.openai_compat import _gm_label
+
+    assert _gm_label({"ruleset": {"id": "coc7e"}}) == "KP"
+    assert _gm_label({"ruleset": {"id": "dnd5e_srd"}}) == "DM"
+    assert _gm_label({"ruleset": {"id": "custom_d100"}}) == "GM"
+
+
+def test_plan_prompt_asks_secret_decision_on_node_advance() -> None:
+    from app.infrastructure.llm.openai_compat import _phase_instruction
+
+    text = _phase_instruction({"phase": "plan", "ruleset": {"id": "coc7e"}})
+    assert "open_secret_thread" in text
+    assert "下一节点" in text
+    assert "做决定" in text
 
 
 def test_unclassified_intent_keeps_full_tool_catalog() -> None:

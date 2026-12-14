@@ -571,6 +571,16 @@ def use_item(
     return service.use_item(room_id, profile_id, item_id)
 
 
+@router.post("/rooms/{room_id}/items/{item_id}/share")
+def share_item(
+    room_id: int,
+    item_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    """公开个人道具：同一件道具从个人标签改为公共标签。"""
+    return service.share_item(room_id, profile_id, item_id)
+
+
 @router.post("/rooms/{room_id}/items/{item_id}/discard")
 def discard_item(
     room_id: int,

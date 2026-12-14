@@ -791,10 +791,18 @@ class CoC7eRuleSet:
                         ),
                         FieldSpec(
                             id="gender",
-                            label="性别（可选）",
-                            kind="select",
+                            label=(
+                                "性别"
+                                if character.get("_pregen_id")
+                                else "性别（可选）"
+                            ),
+                            kind=(
+                                "row" if character.get("_pregen_id") else "select"
+                            ),
                             value=character.get("gender", ""),
-                            options=GENDER_OPTIONS,
+                            options=(
+                                () if character.get("_pregen_id") else GENDER_OPTIONS
+                            ),
                         ),
                         FieldSpec(
                             id="description",
@@ -803,18 +811,6 @@ class CoC7eRuleSet:
                             value=(character.get("background") or {}).get(
                                 "personal_description", ""
                             ),
-                        ),
-                    ),
-                ),
-                SectionSpec(
-                    id="inventory",
-                    title="背包",
-                    fields=(
-                        FieldSpec(
-                            id="inventory",
-                            label="物品",
-                            kind="list",
-                            value=list(character.get("inventory") or []),
                         ),
                     ),
                 ),
@@ -1212,6 +1208,21 @@ class CoC7eRuleSet:
                 brief="使用个人或公共道具；扣次数并应用效果。",
             ),
             ToolSpec(
+                name="share_item",
+                description=(
+                    "把当前玩家的个人道具公开到公共背包；同一件道具只改"
+                    "个人/公共标签，不复制。玩家明确说出或展示个人道具时使用。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {"item_id": {"type": "integer"}},
+                    "required": ["item_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="share_item",
+                brief="公开个人道具：个人→公共，只改标签。",
+            ),
+            ToolSpec(
                 name="trait_grant",
                 description=(
                     "给角色添加特质；特质可携带属性效果，效果与特质共存亡。"
@@ -1343,17 +1354,28 @@ class CoC7eRuleSet:
             ),
             ToolSpec(
                 name="resolve_node",
-                description="标记关键节点已解决，并按链接推进或结束本局。",
+                description=(
+                    "标记关键节点已解决，并按链接推进或结束本局。"
+                    "终局节点必须传 choice，取值来自 world.current_node."
+                    "ending_choices；choice 决定结局，检定成败只作为代价。"
+                ),
                 parameters={
                     "type": "object",
                     "properties": {
                         "node_id": {"type": "string"},
                         "outcome": {"type": "string"},
+                        "choice": {
+                            "type": "string",
+                            "description": (
+                                "终局选择 id，必须来自 world.current_node."
+                                "ending_choices；非终局节点可省略。"
+                            ),
+                        },
                     },
                     "additionalProperties": True,
                 },
                 handler_key="resolve_node",
-                brief="标记节点已解决并按链接推进。",
+                brief="标记节点已解决并按链接推进；终局需带 choice。",
             ),
             ToolSpec(
                 name="npc_talk",
@@ -1404,20 +1426,29 @@ class CoC7eRuleSet:
             ToolSpec(
                 name="send_gm_message",
                 description=(
-                    "向当前玩家发送一条仅该玩家与 GM 可见的密语；"
+                    "向当前玩家发送一条仅该玩家与主持人可见的密语；"
                     "涉及暗线、私人线索、秘密约定时必须使用，不得写进公开叙事。"
+                    "如果需要一个决定，带 options（2–4 个）和 suggested，"
+                    "系统会把它升级成可回复的暗线线程；只通知/给线索时不要带 options。"
                 ),
                 parameters={
                     "type": "object",
                     "properties": {
                         "text": {"type": "string"},
                         "secret": {"type": "boolean"},
+                        "options": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "suggested": {"type": "string"},
+                        "deadline_node_id": {"type": "string"},
+                        "public_summary": {"type": "string"},
                     },
                     "required": ["text"],
                     "additionalProperties": True,
                 },
                 handler_key="send_gm_message",
-                brief="向当前玩家发仅其与 GM 可见的密语；暗线/私密约定必须用它。",
+                brief="向当前玩家发私密消息；带 options 时升级为暗线决定线程。",
             ),
             ToolSpec(
                 name="open_secret_thread",

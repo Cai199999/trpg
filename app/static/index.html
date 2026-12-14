@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>trpg-agent · CoC / DnD / 自定义</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261210-05" />
+    <link rel="stylesheet" href="/static/style.css?v=20261214-08" />
   </head>
   <body>
     <div id="auth-gate" class="mode-overlay" hidden>
@@ -180,7 +180,7 @@
         <section id="players" class="players">
           <div class="player">
             <div id="gm-avatar" class="avatar ai">AI</div>
-            <div><strong id="gm-player-name">AI GM</strong><div class="muted">主持人</div></div>
+            <div><strong id="gm-player-name">AI 主持人</strong><div class="muted">主持人</div></div>
           </div>
           <div id="self-player-row" class="player">
             <div id="self-player-avatar" class="avatar">你</div>
@@ -197,6 +197,7 @@
           </div>
           <div id="waiting-members" class="waiting-members"></div>
           <div id="waiting-character-box" class="waiting-character">
+            <div id="waiting-character-owner" class="muted waiting-character-owner"></div>
             <div class="character-item waiting-character-card">
               <img id="waiting-character-avatar" class="character-item-avatar" alt="" />
               <div class="character-item-body">
@@ -280,7 +281,7 @@
                 id="action-scope-btn"
                 class="ghost tiny action-scope-btn"
                 type="button"
-                title="切换全队公开 / 单独行动（单独行动只对本人和 GM 可见）"
+                title="切换全队公开 / 单独行动（单独行动只对本人和主持人可见）"
               >
                 全队
               </button>
@@ -299,7 +300,7 @@
               <input
                 id="discussion-input"
                 autocomplete="off"
-                placeholder="和同伴讨论计划（不会触发 GM 叙事）…"
+                placeholder="和同伴讨论计划（不会触发主持人叙事）…"
                 maxlength="2000"
               />
               <button id="discussion-send" class="primary" type="submit">发送</button>
@@ -582,8 +583,8 @@
 
         <label class="field-label" for="room-dm-mode">主持模式</label>
         <select id="room-dm-mode" class="modal-input">
-          <option value="ai" selected>AI GM</option>
-          <option value="host_dm">房主 GM + AI 辅助</option>
+          <option value="ai" selected>AI 主持人</option>
+          <option value="host_dm">房主主持人 + AI 辅助</option>
         </select>
 
         <div id="create-tags-section">
@@ -648,7 +649,7 @@
     <div id="story-prep-drawer" class="drawer modal" hidden>
       <div class="drawer-panel">
         <header class="drawer-head">
-          <h3>故事筹备 · GM 与故事 Agent</h3>
+          <h3 id="story-prep-title">故事筹备 · 主持人 与故事 Agent</h3>
           <button class="drawer-close" data-drawer="story-prep-drawer">×</button>
         </header>
         <div id="story-prep-messages" class="agent-messages"></div>
@@ -805,6 +806,6 @@
       </div>
     </div>
 
-    <script src="/static/app.js?v=20261210-05"></script>
+    <script src="/static/app.js?v=20261214-08"></script>
   </body>
 </html>

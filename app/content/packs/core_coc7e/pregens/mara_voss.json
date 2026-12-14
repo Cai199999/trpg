@@ -6,6 +6,7 @@
     "occupation": "城堡看守",
     "avatar": "/static/images/avatar-ranger.svg",
     "age": 38,
+    "gender": "女",
     "luck": 55,
     "characteristics": {
       "str": 65,
@@ -50,10 +51,10 @@
       "雨衣"
     ],
     "background": {
-      "personal_description": "在黑鸦堡工作十二年，认识管家维尔太太；最近几夜见过威廉在雨里走向塔楼，却没有声张。",
-      "ideology": "活人比鬼可怕，锁好门最要紧。"
+      "personal_description": "在黑鸦堡工作十二年，负责锁门、巡夜和保管钥匙。维尔太太待她不错，她也怕丢了这份工作。她看见维尔太太夜里开过塔楼的门，也看见她拿过自己的钥匙；她没敢问。",
+      "ideology": "活人比鬼可怕，锁好门最要紧；但饭碗比真相更紧。"
     },
-    "secret_line": "最近几夜，我看见威廉在雨里走向塔楼，却没有叫住他；我怕说出来，别人会认定是他干的。",
+    "secret_line": "我看见维尔太太夜里开过塔楼的门，也看见她拿过我的钥匙；我没敢问。我怕丢工作，也怕被当成同谋。",
     "key_connections": "维尔太太——雇主；威廉·哈珀——夜里见过的人",
     "important_person": "维尔太太",
     "meaningful_place": "塔楼走廊",

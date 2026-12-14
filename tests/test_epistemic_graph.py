@@ -129,6 +129,37 @@ def test_bell_timing_conclusion_requires_both_sources() -> None:
         assert "knows_bell_timing" in (state.get("flags") or [])
 
 
+def test_bell_timing_conclusion_has_testimony_fallback() -> None:
+    """不交卢卡斯的残页时，钟腹铭文 + 维尔太太的记忆仍能形成结论。"""
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+
+    with db_session() as session:
+        room = service.repo.get_room(session, room_id)
+        state = dict(room.state_json or {})
+        state["current_node_id"] = "kn_05"
+        state["clues"] = ["clue_09", "clue_11"]
+        service.repo.update_state(session, room, state)
+
+    formed = _run_tool(
+        service,
+        room_id,
+        "form_conclusion",
+        {
+            "conclusion_id": "concl_bell_timing",
+            "evidence_clue_ids": ["clue_09", "clue_11"],
+            "reasoning": "钟腹旧刻和维尔太太记得的话都说明钟声尽后名字只是名字。",
+        },
+    )
+    assert formed["ok"] is True
+    assert formed["result"]["status"] == "formed"
+    with db_session() as session:
+        room = service.repo.get_room(session, room_id)
+        state = dict(room.state_json or {})
+        assert "knows_bell_timing" in (state.get("flags") or [])
+
+
 def test_reward_clue_is_not_auto_granted() -> None:
     room_id, profile = _coc_room()
     service = GameService()

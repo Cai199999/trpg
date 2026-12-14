@@ -71,8 +71,8 @@ def test_custom_v1_failed_final_check_does_not_use_success_narration() -> None:
 
     texts = [message.text for message in view.messages]
     # seed=7 下 occult 95 / DC 40 掷出 42，应判失败。
-    assert any("你按记忆里的顺序拨动开关" in text for text in texts)
-    assert all("你按日志的顺序拨动开关" not in text for text in texts)
+    assert any("你们按记忆里的顺序拨动开关" in text for text in texts)
+    assert all("你们按日志的顺序拨动开关" not in text for text in texts)
 
     events = service.get_events(created.session_id)
     checks = [event for event in events if event["type"] == "check.resolved"]
@@ -104,8 +104,8 @@ def test_coc_failed_attack_does_not_use_success_narration() -> None:
     view = service.act(room_id, "我割断钟绳阻止第十三声")
 
     texts = [message.text for message in view.messages]
-    assert any("你扑向钟绳" in text for text in texts)
-    assert all("影子转过身。你冲向钟绳" not in text for text in texts)
+    assert any("你们扑向钟绳" in text for text in texts)
+    assert all("影子转过身。你们冲向钟绳" not in text for text in texts)
 
     events = service.get_events(room_id)
     attack = [
