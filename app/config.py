@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     action_option_agent_enabled: bool = True
     action_option_model: str = ""
     action_option_max_tokens: int = 240
+    action_option_prefetch_enabled: bool = True
+    action_option_cache_ttl_seconds: int = 300
+    action_option_cache_max_entries: int = 32
     # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
     story_draft_model: str = "deepseek-chat"
     # 道具 Agent 独立模型层；空字符串时回退主模型。
@@ -71,6 +74,13 @@ class Settings(BaseSettings):
     llm_plan_max_tokens: int = 1024
     llm_narrate_max_tokens: int = 1024
     llm_start_max_tokens: int = 1024
+    # 可选模型分级路由：空字符串回退 deepseek_model。
+    llm_plan_model: str = ""
+    llm_narrate_model: str = ""
+    llm_ending_model: str = ""
+    # 生成后审查失败时最多修订一次（不改变工具结果/状态）。
+    narration_revise_enabled: bool = True
+    narration_perspective_intermediate_enabled: bool = False
     # draft 只输出标题/梗概/开场/节拍，512 足够；原来 2048 会放大延迟与成本。
     llm_story_draft_max_tokens: int = 512
     llm_character_max_tokens: int = 1024
@@ -79,6 +89,11 @@ class Settings(BaseSettings):
     character_agent_model: str = ""
     # AI 玩家行动 Agent 模型；空字符串回退主模型。
     ai_player_model: str = ""
+    # AI 同伴调度 Agent 模型；空字符串回退主模型。
+    ai_director_model: str = ""
+    ai_director_max_tokens: int = 200
+    # 玩家在讨论区对全体发言时，调度 Agent 最多让几名 AI 同伴回应。
+    ai_discussion_max_speakers: int = 2
     # deepseek-flash 会先消耗 reasoning token；输出预算要留足。
     ai_player_max_tokens: int = 1200
     ai_player_action_max_tokens: int = 600
@@ -162,12 +177,19 @@ class Settings(BaseSettings):
     # CoC 失败前进：节点没有配置 failure_effects 时，用时间与压力作为代价。
     coc_failure_forward_enabled: bool = True
     coc_failure_clock_min: int = 10
+    # CoC 大失败额外世界时间代价（可由节点 critical_failure_world_minutes 覆写）。
+    coc_critical_failure_world_minutes: int = 3
     context_recent_messages: int = 12
     # 最近 N 条保留全文，更早的窗口内消息压成短摘要。
     context_recent_full_messages: int = 4
     context_digest_chars: int = 80
     context_message_budget: int = 3000
     memory_summary_every: int = 8
+    secret_threads_per_node_limit: int = 1
+    worldbook_context_limit: int = 4
+    retrieval_category_limit: int = 2
+    cold_archive_enabled: bool = True
+    cold_archive_context_limit: int = 2
     memory_highlight_limit: int = 8
     retrieval_top_k: int = 4
     # 动态 top_k：按查询词量在 base±1 内调整，避免短查询浪费上下文。
@@ -182,6 +204,11 @@ class Settings(BaseSettings):
     # 向量检索接口保留但默认关闭；接入后单独配额，不挤占 BM25。
     retrieval_vector_enabled: bool = False
     retrieval_vector_quota: int = 2
+    # 可选 OpenAI 兼容 embeddings 服务；配置后启用 HTTP 向量检索，否则用本地哈希向量。
+    embedding_api_url: str = ""
+    embedding_api_key: str = ""
+    embedding_model: str = ""
+    embedding_timeout_seconds: float = 15.0
     # LLM 意图预分类：默认关闭；开启后多一次小调用，换取更短的规划提示。
     intent_preclassify_enabled: bool = False
     intent_preclassify_model: str = ""

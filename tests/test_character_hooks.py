@@ -545,9 +545,10 @@ def test_npc_event_moves_npc_without_duplicate_tower_key() -> None:
     event = fired[0]
     assert event["npc_position"] == "tower_room"
     assert "tower_room" in state["visible_zones"]
-    # 塔楼钥匙只在玛拉的值夜钥匙串上；维尔太太只指路，不再发第二把钥匙。
+    # 钥匙由维尔太太自己保管；玛拉只是偶尔巡夜的仆人，不持有钥匙串。
     assert event["granted_item"] is None
-    assert "玛拉" in event["text"] and "钥匙" in event["text"]
+    assert "维尔太太" in event["text"] and "钥匙" in event["text"]
+    assert "玛拉" in event["text"]
 
 
 def test_npc_event_requires_trust_threshold() -> None:

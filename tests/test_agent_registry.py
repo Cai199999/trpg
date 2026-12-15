@@ -27,6 +27,9 @@ def test_registry_contains_all_known_agents_and_validates() -> None:
         "story.prep",
         "gm.assist",
         "secret.thread",
+        "action.options",
+        "item.agent",
+        "ai.director",
         "diagnosis",
         "avatar.generator",
         "ai.player",
@@ -53,7 +56,19 @@ def test_registry_payload_exposes_model_and_budget() -> None:
     assert by_id["secret.thread"]["max_tokens"]["llm_secret_max_tokens"] == (
         settings.llm_secret_max_tokens
     )
-    assert by_id["ai.player"]["status"] == "planned"
+    assert by_id["ai.player"]["status"] == "active"
+    assert by_id["action.options"]["model"] == (
+        settings.action_option_model or settings.deepseek_model
+    )
+    assert by_id["action.options"]["max_tokens"]["action_option_max_tokens"] == (
+        settings.action_option_max_tokens
+    )
+    assert by_id["item.agent"]["model"] == (
+        settings.item_agent_model or settings.deepseek_model
+    )
+    assert by_id["item.agent"]["max_tokens"]["item_agent_max_tokens"] == (
+        settings.item_agent_max_tokens
+    )
     assert "gm.coc" in markdown_table()
 
 

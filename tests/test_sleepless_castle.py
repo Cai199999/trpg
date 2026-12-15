@@ -127,9 +127,97 @@ def test_sleepless_castle_pregens_are_connected() -> None:
     assert "威廉" in backgrounds["ada_morrow"]
     assert "维尔太太" in backgrounds["lucas_fenn"]
     assert "维尔太太" in backgrounds["mara_voss"]
-    # 卢卡斯只因轻微异象邀请侦探，起初没有把异象和二十年前的旧案联系起来。
+    # 卢卡斯只因轻微异象邀请侦探，开局的可见卡不提前知道旧案。
     assert "异象" in backgrounds["lucas_fenn"]
-    assert "没有把异象和旧案联系起来" in backgrounds["lucas_fenn"]
+    assert "二十年前" not in backgrounds["lucas_fenn"]
+    assert "旧案" not in backgrounds["lucas_fenn"]
+
+
+def test_sleepless_castle_opening_has_shared_surface_goal() -> None:
+    """四人因不同理由留下，但开局必须有一个共同表面目标。"""
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    module = (
+        ContentPackLoader().get("core_coc7e", "1.0.0").module("the_sleepless_castle")
+    )
+    for text in (module.data["premise"], module.data["opening"]):
+        assert "湿脚印和楼上的动静" in text
+    assert "都得先弄清" in module.data["opening"]
+
+
+def test_sleepless_castle_pregens_keep_opening_knowledge_boundaries() -> None:
+    """玩家可见卡与开局暗线只写初始动机与怀疑，不提前泄露后续真相。"""
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    pack = ContentPackLoader().get("core_coc7e", "1.0.0")
+    sheets = {
+        pid: pack.pregens[pid].sheet
+        for pid in ("william_harper", "ada_morrow", "lucas_fenn", "mara_voss")
+    }
+    backgrounds = {
+        pid: sheet["background"]["personal_description"]
+        for pid, sheet in sheets.items()
+    }
+
+    # 威廉：受邀查异象是第一动机；怀疑睡眠与异象有关，但不是知道真相。
+    assert "邀请" in backgrounds["william_harper"]
+    assert "异象" in backgrounds["william_harper"]
+    assert "怀疑自己的睡眠问题" in backgrounds["william_harper"]
+    assert "真正原因" in backgrounds["william_harper"]
+    assert "不知道" not in backgrounds["william_harper"]
+    assert "怀疑" in sheets["william_harper"]["secret_line"]
+    assert "真正原因" in sheets["william_harper"]["secret_line"]
+
+    # 艾达：开局只写睡眠医生/梦游研究方向与观察，不提前写异象关联或后续贪欲。
+    assert "研究方向正是梦游" in backgrounds["ada_morrow"]
+    assert "职责" in backgrounds["ada_morrow"]
+    assert "异象" not in backgrounds["ada_morrow"]
+    assert "异象" not in sheets["ada_morrow"]["secret_line"]
+    assert "隐瞒" not in backgrounds["ada_morrow"]
+
+    # 卢卡斯：开局只知道轻微异象，不提前知道二十年前旧案/仪式/残页与钟声的关系。
+    assert "查清异象" in backgrounds["lucas_fenn"] or "查明异象" in backgrounds["lucas_fenn"]
+    assert "档案员" in backgrounds["lucas_fenn"]
+    assert "二十年前" not in backgrounds["lucas_fenn"]
+    assert "仪式" not in backgrounds["lucas_fenn"]
+    assert "残页" not in backgrounds["lucas_fenn"]
+    assert "还没把那页纸和堡里的怪事联系起来" in sheets["lucas_fenn"]["secret_line"]
+
+    # 玛拉：不把威廉写成已确认的嫌疑人；保留保住工作的动机。
+    assert "保住工作" in backgrounds["mara_voss"]
+    assert "威廉" not in backgrounds["mara_voss"]
+    assert "异象" not in backgrounds["mara_voss"]
+
+    # 开局可见卡与暗线不得出现后续揭露的结论或仪式/旧案词。
+    forbidden = (
+        "源头",
+        "附身",
+        "仪式核心",
+        "占据",
+        "二十年前",
+        "失踪案",
+        "钟声",
+    )
+    for pid, sheet in sheets.items():
+        texts = (
+            sheet["background"]["personal_description"],
+            sheet["secret_line"],
+        )
+        for text in texts:
+            for word in forbidden:
+                assert word not in text, f"{pid} 开局泄露了后续信息：{word}"
+
+    # gm_truth 保存 KP 真相、角色后续演进，并绑定到结论确认。
+    truth = (
+        ContentPackLoader()
+        .get("core_coc7e", "1.0.0")
+        .module("the_sleepless_castle")
+        .data["gm_truth"]
+    )
+    assert "gm_truth 是 KP 的真相，不是角色已知" in truth
+    assert "concl_william_source" in truth
+    assert "放大她的研究欲/贪欲" in truth
+    assert "刻意隐瞒自己撕下的残页" in truth
 
 
 def test_sleepless_castle_ritual_uses_name_and_last_bell() -> None:
@@ -233,6 +321,40 @@ def test_mara_secret_keeps_vale_and_key() -> None:
     assert "威廉" not in mara["secret_line"]
 
 
+def test_mara_is_servant_and_vale_keeps_tower_keys() -> None:
+    """玛拉是偶尔巡夜的仆人；塔楼钥匙由维尔太太自己保管。"""
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    pack = ContentPackLoader().get("core_coc7e", "1.0.0")
+    mara = pack.pregens["mara_voss"].sheet
+    assert mara["occupation"] == "城堡仆人"
+    assert "钥匙串" not in mara["inventory"]
+    description = mara["background"]["personal_description"]
+    assert "从出生起就在黑鸦堡" in description
+    assert "仆人" in description and "偶尔" in description and "巡夜" in description
+    assert "保管钥匙" not in description
+    assert "负责锁门" not in description
+    assert "塔楼门" not in description
+    assert "我的钥匙" not in mara["secret_line"]
+    assert "维尔太太" in mara["secret_line"] and "钥匙" in mara["secret_line"]
+
+    module = pack.module("the_sleepless_castle").data
+    assert "仆人从出生起就在堡里" in module["premise"] and "看守" not in module["premise"]
+    assert "仆人" in module["opening"] and "看守" not in module["opening"]
+    npc = module["npcs"][0]
+    knowledge = " ".join(npc["knowledge"])
+    assert "由她自己保管" in knowledge
+    assert "值夜钥匙串" not in knowledge
+    assert "由我保管" in npc["reply"]
+    assert "值夜钥匙串" not in npc["secret"]
+    assert "自己保管的钥匙" in npc["secret"]
+    event = next(
+        item for item in module["npc_events"] if item["id"] == "vale_ally_warning"
+    )
+    assert "钥匙" in event["text"] and "玛拉" in event["text"]
+    assert "看守玛拉" not in event["text"]
+
+
 def test_bell_timing_has_testimony_fallback() -> None:
     """卢卡斯不交残页时，仍可用钟腹铭文 + 维尔太太的记忆形成时机结论。"""
     from app.infrastructure.content.loader import ContentPackLoader
@@ -261,9 +383,11 @@ def test_pregens_secret_lines_hold_key_pieces_and_costs() -> None:
     mara = pregens["mara_voss"].sheet["secret_line"]
     william = pregens["william_harper"].sheet["secret_line"]
     assert "私人睡眠记录" in ada and "宝贵的研究资料" in ada
-    assert "那页纸" in lucas and "隐瞒" in lucas
+    assert "旧日记的一页" in lucas and "档案箱底" in lucas
+    assert "那页纸" in lucas and "还没" in lucas
     assert "钥匙" in mara and "同谋" in mara
     assert "睡眠" in william and "更差" in william
+    assert "怀疑" in william and "真正原因" in william
 
 
 def test_story_instance_keeps_question_at_end() -> None:

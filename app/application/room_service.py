@@ -14,7 +14,7 @@ import copy
 import secrets
 import string
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from sqlalchemy import select
@@ -90,6 +90,99 @@ class RoomService:
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
 
+    VALID_STORY_INJECTIONS = {"none", "story_agent", "kp"}
+
+    @classmethod
+    def default_story_injection(
+        cls,
+        session: Session,
+        *,
+        character_id: int | None,
+        character_spec: dict[str, Any] | None,
+        dm_mode: bool,
+    ) -> str:
+        """按角色来源与房间主持模式计算默认的背景/暗线提交方式。
+
+        - 显式传入 none/story_agent/kp 时以玩家选择为准；
+        - retained（赛后保留角色，唯一产生途径）默认不注入；
+        - 角色中心创建（lobby）与准备阶段创建（room）默认注入；
+        - 默认目标：AI 主持提交给故事 Agent，人类 KP 模式提交给 KP。
+        """
+        requested = str(
+            (character_spec or {}).get("story_injection") or ""
+        ).strip().lower()
+        if requested in cls.VALID_STORY_INJECTIONS:
+            return requested
+        origin = ""
+        if character_id:
+            character = session.get(Character, int(character_id))
+            origin = str(character.origin or "") if character is not None else ""
+        if origin == "retained":
+            return "none"
+        return "kp" if dm_mode else "story_agent"
+
+    @staticmethod
+    def _with_story_injection(
+        spec: dict[str, Any] | None, story_injection: str
+    ) -> dict[str, Any]:
+        result = dict(spec or {"source": "pregen"})
+        result["story_injection"] = story_injection
+        return result
+
+    def set_story_injection(
+        self, room_id: int, profile_id: int, story_injection: str
+    ) -> None:
+        """准备阶段显式选择：是否向故事 Agent/人类 KP 提交角色背景与暗线。"""
+        mode = str(story_injection or "").strip().lower()
+        if mode not in self.VALID_STORY_INJECTIONS:
+            raise GameError(
+                "STORY_INJECTION_INVALID",
+                "story_injection 必须是 none / story_agent / kp",
+                422,
+            )
+        with db_session() as session:
+            room = session.get(Room, room_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            if room.status != "lobby":
+                raise GameError(
+                    "ROOM_STATE_INVALID",
+                    f"房间当前状态为 {room.status}，不能修改角色注入设置",
+                    409,
+                )
+            member = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile_id,
+                )
+            )
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room.id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if room_character is None:
+                raise GameError("ROOM_CHARACTER_MISSING", "还没有角色卡", 409)
+            before = room_character.story_injection
+            room_character.story_injection = mode
+            self.repo.append_event(
+                session,
+                room,
+                "character.story_injection_changed",
+                "system",
+                "table",
+                "system",
+                None,
+                {
+                    "member_id": member.id,
+                    "before": before,
+                    "after": mode,
+                },
+            )
+
     def create_room(self, spec: RoomCreateSpec) -> int:
         with db_session() as session:
             user = self.repo.get_or_create_demo_user(session)
@@ -120,6 +213,19 @@ class RoomService:
                 spec.content_pack_id, spec.content_pack_version
             )
             self._check_pack_compatible(pack, spec.ruleset_id, version)
+            preset_module = (
+                self._module(pack, spec.module_id) if spec.module_id else None
+            )
+            full_preset = bool(
+                preset_module and preset_module.preset_tier == "full"
+            )
+            if full_preset:
+                # 完全预设：固定角色阵容，房间策略锁定为不允许中途加入/自带卡。
+                spec = replace(
+                    spec,
+                    allow_late_join=False,
+                    allow_custom_character=False,
+                )
             if spec.dm_mode:
                 # GM 模式：房主没有自己的角色，也不解析/创建任何角色卡。
                 sheet, character_id = {}, None
@@ -136,8 +242,8 @@ class RoomService:
                     allow_custom=spec.allow_custom_character,
                     module_id=spec.module_id,
                 )
-            if spec.module_id:
-                module = self._module(pack, spec.module_id)
+            if preset_module is not None:
+                module = preset_module
                 story_source = "preset"
             else:
                 generated = self.story_generator_service.generate_draft(
@@ -199,6 +305,12 @@ class RoomService:
             if limit > 0:
                 self.repo.prune_owned_rooms(session, profile.id, keep=max(0, limit - 1))
 
+            story_injection = self.default_story_injection(
+                session,
+                character_id=character_id,
+                character_spec=spec.character,
+                dm_mode=spec.dm_mode,
+            )
             room = self._create_rows(
                 session,
                 user_id=user.id,
@@ -211,6 +323,7 @@ class RoomService:
                 sheet=sheet,
                 character_id=character_id,
                 story_source=story_source,
+                story_injection=story_injection,
             )
             return room.id
 
@@ -273,19 +386,27 @@ class RoomService:
             )
             sheet: dict[str, Any] = {}
             character_id = None
+            story_injection = "story_agent"
             # GM 模式：PR 加入时先不自动装备预制卡，等玩家自己选角/车卡。
             if not room.dm_mode:
+                effective_character_spec = character_spec or {"source": "pregen"}
                 sheet, character_id = self._resolve_character(
                     session,
                     user,
                     profile,
-                    character_spec or {"source": "pregen"},
+                    effective_character_spec,
                     pack,
                     ruleset,
                     version,
                     requested_ruleset_id=room.ruleset_id,
                     allow_custom=room.allow_custom_character,
                     module_id=room.module_id,
+                )
+                story_injection = self.default_story_injection(
+                    session,
+                    character_id=character_id,
+                    character_spec=effective_character_spec,
+                    dm_mode=room.dm_mode,
                 )
                 report = ruleset.validate_character(sheet, pack=pack)
                 if not report.ok:
@@ -322,6 +443,7 @@ class RoomService:
                         content_pack_version=room.content_pack_version,
                         snapshot_json=copy.deepcopy(sheet),
                         state_json=copy.deepcopy(sheet),
+                        story_injection=story_injection,
                         snapshot_locked_at=utcnow(),
                         approval_status="approved",
                     )
@@ -435,6 +557,10 @@ class RoomService:
         pack = self.content_loader.get(
             room.content_pack_id, room.content_pack_version
         )
+        # 半预设允许玩家自建/自带角色，不再强制全员使用本模组预设角色；
+        # 只有完全预设才要求所有人都是本故事预设角色。
+        if self._module_preset_tier(pack, room.module_id) != "full":
+            return
         module_pregens = {
             str(key)
             for key, item in pack.pregens.items()
@@ -534,10 +660,18 @@ class RoomService:
             if item.status == "active" and item.name not in inventory:
                 self.repo.update_item(session, item, status="discarded")
         source_id = str(sheet.get("_pregen_id") or "character")
+        clue_by_item = {
+            str(clue.get("requires_item")): str(clue.get("id"))
+            for clue in ((room.run_sheet_json or {}).get("clues") or [])
+            if isinstance(clue, dict) and clue.get("requires_item") and clue.get("id")
+        }
         for name in inventory:
+            clue_id = clue_by_item.get(name)
             item = existing_by_name.get(name)
             if item is not None and item.status == "active":
-                self.repo.update_item(session, item, source_id=source_id)
+                self.repo.update_item(
+                    session, item, source_id=source_id, clue_id=clue_id
+                )
                 continue
             self.repo.create_item(
                 session,
@@ -550,6 +684,8 @@ class RoomService:
                 uses_remaining=None,
                 effects=[],
                 visibility=f"player:{profile_id}",
+                node_id=None,
+                clue_id=clue_id,
                 source_type="character_inventory",
                 source_id=source_id,
             )
@@ -701,6 +837,7 @@ class RoomService:
                     content_pack_version=room.content_pack_version,
                     snapshot_json=copy.deepcopy(sheet),
                     state_json=copy.deepcopy(sheet),
+                    story_injection="story_agent",
                     snapshot_locked_at=utcnow(),
                     approval_status="approved",
                 )
@@ -809,6 +946,7 @@ class RoomService:
                 raise GameError("ROOM_STATE_INVALID", "AI 玩家缺少角色卡", 409)
             room_character.snapshot_json = copy.deepcopy(sheet)
             room_character.state_json = copy.deepcopy(sheet)
+            room_character.story_injection = "story_agent"
             room_character.snapshot_locked_at = utcnow()
             room_character.approval_status = "approved"
             # 地图 token 跟着角色名更新，避免场上还显示旧名字。
@@ -923,17 +1061,24 @@ class RoomService:
             pack = self.content_loader.get(
                 room.content_pack_id, room.content_pack_version
             )
+            effective_character_spec = character_spec or {"source": "pregen"}
             sheet, character_id = self._resolve_character(
                 session,
                 user,
                 profile,
-                character_spec or {"source": "pregen"},
+                effective_character_spec,
                 pack,
                 ruleset,
                 version,
                 requested_ruleset_id=room.ruleset_id,
                 allow_custom=room.allow_custom_character,
                 module_id=room.module_id,
+            )
+            story_injection = self.default_story_injection(
+                session,
+                character_id=character_id,
+                character_spec=effective_character_spec,
+                dm_mode=room.dm_mode,
             )
             report = ruleset.validate_character(sheet, pack=pack)
             if not report.ok:
@@ -981,6 +1126,7 @@ class RoomService:
                     content_pack_version=room.content_pack_version,
                     snapshot_json=copy.deepcopy(sheet),
                     state_json=copy.deepcopy(sheet),
+                    story_injection=story_injection,
                     snapshot_locked_at=utcnow(),
                     approval_status="pending" if room.dm_mode else "approved",
                 )
@@ -989,6 +1135,7 @@ class RoomService:
                 room_character.character_id = character_id
                 room_character.snapshot_json = copy.deepcopy(sheet)
                 room_character.state_json = copy.deepcopy(sheet)
+                room_character.story_injection = story_injection
                 room_character.snapshot_locked_at = utcnow()
             self._sync_character_inventory_items(session, room, member, sheet)
             scene = session.scalar(
@@ -1055,6 +1202,14 @@ class RoomService:
             )
         return pack.modules[module_id]
 
+    def _module_preset_tier(
+        self, pack: ContentPack, module_id: str | None
+    ) -> str:
+        if not module_id or str(module_id).startswith("generated_"):
+            return ""
+        module = pack.modules.get(module_id)
+        return module.preset_tier if module is not None else ""
+
     def _resolve_character(
         self,
         session: Session,
@@ -1071,10 +1226,13 @@ class RoomService:
     ) -> tuple[dict[str, Any], int | None]:
         spec = dict(character_spec or {})
         source = str(spec.get("source") or "pregen")
-        if module_id and not str(module_id).startswith("generated_") and source != "pregen":
+        if (
+            self._module_preset_tier(pack, module_id) == "full"
+            and source != "pregen"
+        ):
             raise GameError(
                 "PRESET_CHARACTER_REQUIRED",
-                "预设故事只能使用本故事的预设角色，不能新建或带入其他角色",
+                "完全预设故事只能使用本故事的预设角色，不能新建或带入其他角色",
                 409,
             )
 
@@ -1187,6 +1345,7 @@ class RoomService:
         sheet: dict[str, Any],
         character_id: int | None,
         story_source: str,
+        story_injection: str = "story_agent",
     ) -> Room:
         code = self._room_code(session)
         # 预设模组只作为模板；每个房间实例化独立故事与细节。
@@ -1195,6 +1354,8 @@ class RoomService:
         players = module.players or {"min": 1, "recommended": 1, "max": 4}
         title = spec.title or module.title
         state = ruleset.initial_state(story_data)
+        # 世界时钟必须有明确初始值，避免后台 tick 前/覆盖后变成 null。
+        state.setdefault("world_clock_min", 0)
         state["story_instance_id"] = story_data["instance"]["id"]
         # tags 保留给大厅匹配/筛选；story_tags 才进入预设或生成故事的上下文。
         state["tags"] = list(spec.tags)
@@ -1270,6 +1431,7 @@ class RoomService:
                     content_pack_version=pack.version,
                     snapshot_json=copy.deepcopy(sheet),
                     state_json=copy.deepcopy(sheet),
+                    story_injection=story_injection,
                     snapshot_locked_at=utcnow(),
                     approval_status="approved",
                 )

@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "lighthouse_30",
+  "preset_tier": "semi",
   "title": "灯塔最后一夜",
   "genre": "cosmic_horror",
   "tone": "压抑、克制",

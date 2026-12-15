@@ -245,6 +245,76 @@ def ending_eligible(
     return True
 
 
+def ending_kind(ending: dict[str, Any]) -> str:
+    """结局来源：预设结局（故事图中原有）或生成结局（运行时补出的收束节点）。"""
+    raw = str(ending.get("kind") or "").strip().lower()
+    if raw in {"generated", "preset"}:
+        return raw
+    return "generated" if ending.get("generated") else "preset"
+
+
+def ending_title(ending: dict[str, Any]) -> str:
+    return str(
+        ending.get("title")
+        or ending.get("choice_label")
+        or ending.get("summary")
+        or ending.get("id")
+        or "结局"
+    )
+
+
+def ending_choice_options(
+    run_sheet: dict[str, Any], state: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """终局节点展示用的全部显式选择（含未满足条件项与原因）。
+
+    与 available_ending_choices 不同：本函数用于玩家界面呈现“有四条终局路线”，
+    未掌握的路线保留但标记不可选，避免玩家误以为只有当前能点的那一条。
+    """
+    result: list[dict[str, Any]] = []
+    for ending in run_sheet.get("endings") or []:
+        choice = str(ending.get("choice") or "").strip()
+        if not choice:
+            continue
+        available = condition_matches(
+            ending.get("condition"), state, "auto", ignore_outcome=True
+        )
+        label = str(
+            ending.get("choice_label")
+            or ending.get("title")
+            or ending.get("summary")
+            or choice
+        )
+        if not available:
+            # 未解锁时只显示行动文本，不提前暴露结果倾向/标题/结局叙事。
+            label = str(ending.get("choice_locked_label") or label)
+        result.append(
+            {
+                "choice": choice,
+                "label": label,
+                "narrative": (
+                    str(
+                        ending.get("choice_narrative")
+                        or ending.get("choice_label")
+                        or ending.get("summary")
+                        or ""
+                    )
+                    if available
+                    else ""
+                ),
+                "ending_id": str(ending.get("id") or ""),
+                "title": ending_title(ending) if available else "",
+                "available": available,
+                "reason": (
+                    ""
+                    if available
+                    else "尚未掌握足够的线索或条件"
+                ),
+            }
+        )
+    return result
+
+
 def available_ending_choices(
     run_sheet: dict[str, Any], state: dict[str, Any]
 ) -> list[dict[str, str]]:
@@ -268,6 +338,12 @@ def available_ending_choices(
                 "label": str(
                     ending.get("choice_label") or ending.get("summary") or choice
                 ),
+                "narrative": str(
+                    ending.get("choice_narrative")
+                    or ending.get("choice_label")
+                    or ending.get("summary")
+                    or ""
+                ),
                 "ending_id": str(ending.get("id") or ""),
             }
         )
@@ -285,9 +361,22 @@ def infer_ending_choice(
     “钟声走完”与“降临”同时出现时选错。真正的首选路径仍是规划器
     显式传入 choice。
     """
-    text = str(action or "")
-    best: str | None = None
-    best_length = 0
+    text = str(action or "").strip()
+    if not text:
+        return None
+    # 提问、比较“之前还是之后”、否定句不能当成玩家做出终局选择。
+    stripped = text.rstrip("？?。.!！ ")
+    if (
+        "还是" in stripped
+        or "哪一个" in stripped
+        or "哪种" in stripped
+        or "是否" in stripped
+        or stripped.endswith(("吗", "呢", "么"))
+        or "？" in text
+        or "?" in text
+    ):
+        return None
+    best_by_choice: dict[str, int] = {}
     for ending in run_sheet.get("endings") or []:
         choice = str(ending.get("choice") or "").strip()
         if not choice:
@@ -296,12 +385,16 @@ def infer_ending_choice(
             ending.get("condition"), state, "auto", ignore_outcome=True
         ):
             continue
+        matched_length = 0
         for raw in ending.get("keywords") or []:
             keyword = str(raw)
-            if keyword and keyword in text and len(keyword) > best_length:
-                best = choice
-                best_length = len(keyword)
-    return best
+            if keyword and keyword in text:
+                matched_length = max(matched_length, len(keyword))
+        if matched_length:
+            best_by_choice[choice] = matched_length
+    if len(best_by_choice) != 1:
+        return None
+    return next(iter(best_by_choice))
 
 
 def select_ending(
@@ -339,8 +432,16 @@ def select_ending(
         if not ending_eligible(ending, state, outcome, action):
             continue
         score = 0
+        matched_keywords = [
+            str(keyword)
+            for keyword in (ending.get("keywords") or [])
+            if str(keyword) in action
+        ]
         if ending.get("keywords"):
-            score += 10
+            # 命中越多/越长的关键词优先级越高，避免“离开…名字”被带“名字”
+            # 关键词的回应钟声结局抢走。
+            score += sum(len(keyword) for keyword in matched_keywords) * 10
+            score += len(matched_keywords) * 3
         if ending.get("condition") is not None:
             score += 3
         if isinstance(ending.get("condition"), dict):
@@ -350,12 +451,14 @@ def select_ending(
         scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
         return scored[0][2]
 
-    # 没有条件命中时：默认结局 → 保底结局 → 无条件结局 → 最后一个结局。
-    # default 是“未做明确选择”的中性收束；guaranteed 是更重的不可逆兜底，
-    # 只在没有 default 时接管，避免任何失败都被强制成降临。
+    # 保底逻辑：default / guaranteed 也必须满足其条件，不能把失败结局当成功兜底。
     for ending in endings:
-        if ending.get("default"):
+        if ending.get("default") and condition_matches(
+            ending.get("condition"), state, outcome
+        ):
             return ending
+    # guaranteed 是“无论如何都必须收束”的最后保底，不要求 condition 成立；
+    # default 仍优先且必须满足条件（避免失败被默认成功结局吞掉）。
     for ending in endings:
         if ending.get("guaranteed"):
             return ending
@@ -386,6 +489,16 @@ def record_resolution(
     if node_id and is_failure(outcome) and node_id not in failed:
         failed.append(node_id)
     state["failed_nodes"] = failed
+    # 显式区分“已结算”（含失败推进）与“成功结算”，避免调试页把失败算成成功。
+    settled = list(state.get("settled_nodes") or resolved)
+    if node_id and node_id not in settled:
+        settled.append(node_id)
+    state["settled_nodes"] = settled
+    state["succeeded_nodes"] = [
+        item
+        for item in settled
+        if not is_failure(str(outcomes.get(item) or "auto"))
+    ]
 
     flags = set(state.get("flags") or [])
     flags.update(str(flag) for flag in node.get("flags") or [])

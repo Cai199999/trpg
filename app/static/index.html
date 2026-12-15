@@ -206,6 +206,14 @@
               </div>
             </div>
             <select id="waiting-character-select" class="room-search"></select>
+            <div id="waiting-story-injection-wrap" hidden>
+              <label class="field-label" for="waiting-story-injection">角色背景/暗线</label>
+              <select id="waiting-story-injection" class="room-search">
+                <option value="story_agent">提交给故事 Agent（AI 主持人可见）</option>
+                <option value="kp">提交给 KP（人类主持人可见）</option>
+                <option value="none">不提交（仅使用属性/技能等其他信息）</option>
+              </select>
+            </div>
             <button id="room-create-character-btn" class="ghost">创建角色</button>
           </div>
           <div class="waiting-chat">
@@ -275,6 +283,7 @@
               <button id="feedback-submit" class="primary" type="button">提交反馈</button>
             </section>
             <p id="composer-note" class="composer-note" hidden></p>
+            <div id="ending-choices" class="ending-choices" hidden></div>
             <div id="action-suggestions" class="action-suggestions" hidden></div>
             <form id="composer" class="composer">
               <button
@@ -361,6 +370,7 @@
                 <h3>AI 辅助</h3>
                 <span class="muted">故事 Agent</span>
               </div>
+              <div id="gm-approval-list" class="gm-approval-list" hidden></div>
               <div id="gm-assist-messages" class="agent-messages gm-assist-messages"></div>
               <form id="gm-assist-form" class="agent-composer">
                 <input id="gm-assist-input" class="modal-input" placeholder="问下一个节点、NPC 动机、暗线…" autocomplete="off" />
@@ -533,7 +543,7 @@
         <div id="preset-section" hidden>
           <label class="field-label">官方预设</label>
           <div id="preset-options" class="preset-options"></div>
-          <label class="field-label" for="preset-pregen-select">预设角色</label>
+          <label class="field-label" id="preset-pregen-label" for="preset-pregen-select">预设角色</label>
           <select id="preset-pregen-select" class="modal-input"></select>
         </div>
 
@@ -568,8 +578,8 @@
           <option value="private">私人（凭房间号加入）</option>
         </select>
 
-        <label class="field-label">房间规则</label>
-        <div class="check-row">
+        <label class="field-label" id="room-rules-label">房间规则</label>
+        <div class="check-row" id="room-rules-row">
           <label><input id="room-allow-late" type="checkbox" /> 允许中途加入</label>
           <label><input id="room-allow-custom" type="checkbox" checked /> 允许自带卡（关闭后仅预制卡或房内新建）</label>
         </div>
@@ -720,8 +730,8 @@
       <div class="modal-panel ending-panel">
         <header class="drawer-head">
           <div>
-            <span class="ending-eyebrow">本局结局</span>
-            <h3 id="ending-title">故事落幕</h3>
+            <span id="ending-eyebrow" class="ending-eyebrow">本局结局</span>
+            <h3 id="ending-title">达成结局</h3>
           </div>
           <button class="drawer-close" data-drawer="ending-modal">×</button>
         </header>

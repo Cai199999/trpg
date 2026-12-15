@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "the_thirteenth_bell",
+  "preset_tier": "semi",
   "title": "第十三声钟",
   "genre": "cosmic_horror",
   "tone": "阴冷、克制",
@@ -402,62 +403,101 @@
     {
       "id": "clue_05",
       "text": "钟锤上刻着守夜人的名字，墨迹还很新。",
-      "node_id": "kn_05"
+      "node_id": "kn_05",
+      "source_keywords": [
+        "钟锤",
+        "锤上",
+        "锤头",
+        "守夜人的名字"
+      ]
     }
   ],
   "endings": [
     {
       "id": "ending_silence",
       "keywords": [
-        "割",
-        "销毁",
-        "烧",
-        "毁",
-        "沉默",
+        "割断钟绳",
+        "割断绳子",
+        "割绳",
+        "割断",
+        "阻止钟声",
         "阻止",
-        "砸"
+        "销毁",
+        "砸",
+        "沉默",
+        "烧",
+        "毁"
       ],
       "summary": "你割断钟绳，第十三声没有响起。",
-      "epilogue": "天亮时，镇上的人都说昨晚只听见了十二声。"
+      "epilogue": "天亮时，镇上的人都说昨晚只听见了十二声。",
+      "title": "钟声沉默",
+      "kind": "preset"
     },
     {
       "id": "ending_bell",
       "keywords": [
-        "敲",
-        "听",
+        "回应钟声",
         "回应",
-        "献",
-        "名字",
-        "加入"
+        "敲钟",
+        "敲响钟",
+        "加入",
+        "献上",
+        "接受钟声",
+        "让钟声响起"
       ],
       "summary": "你回应了钟声，第十三声终于完整地响起。",
-      "epilogue": "第二天，名单上多了一个新的名字。"
+      "epilogue": "第二天，名单上多了一个新的名字。",
+      "title": "回应第十三声",
+      "kind": "preset",
+      "exclude_keywords": [
+        "离开",
+        "逃",
+        "撤",
+        "放弃",
+        "割断",
+        "割绳",
+        "阻止",
+        "销毁",
+        "沉默",
+        "转身"
+      ],
+      "condition": {
+        "not": "flag:cut_rope"
+      }
     },
     {
       "id": "ending_escape",
       "keywords": [
-        "逃",
+        "离开盐沼镇",
         "离开",
+        "逃",
         "撤",
         "放弃",
-        "上船"
+        "上船",
+        "转身离开"
       ],
       "summary": "你离开了盐沼镇，把钟声留在身后。",
-      "epilogue": "很多年后，你仍会在没有月亮的夜里数到十三。"
+      "epilogue": "很多年后，你仍会在没有月亮的夜里数到十三。",
+      "title": "离开盐沼镇",
+      "kind": "preset"
     },
     {
       "id": "ending_forgotten",
       "condition": "outcome:failure",
       "guaranteed": true,
       "summary": "钟声响起，你听见自己的名字。",
-      "epilogue": "第二天，没有人记得你来过盐沼镇。"
+      "epilogue": "第二天，没有人记得你来过盐沼镇。",
+      "title": "被遗忘的访客",
+      "kind": "preset"
     },
     {
       "id": "ending_cost",
       "condition": "outcome:success",
       "default": true,
       "summary": "你让钟暂时沉默了，但仪式并没有真正结束。",
-      "epilogue": "守夜人看着你，像是早就知道你会回来。"
+      "epilogue": "守夜人看着你，像是早就知道你会回来。",
+      "title": "未完成的沉默",
+      "kind": "preset"
     }
   ],
   "scene": {

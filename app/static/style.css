@@ -445,6 +445,8 @@ button.tiny { padding: 4px 8px; font-size: 11px; }
   display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px;
   color: var(--text);
 }
+/* 建房弹窗内 hidden 字段需覆盖 .field-label/.check-row 的 display。 */
+#create-room-modal [hidden] { display: none !important; }
 .tag-chip { cursor: pointer; font-size: 12px; }
 .tag-chip.selected {
   border-color: var(--accent); color: var(--accent); background: #10233f;
@@ -766,6 +768,14 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 }
 .side-section-head h3, .side-map-section h3 { margin: 0; }
 .gm-assist-messages { min-height: 190px; max-height: 34vh; margin: 0; }
+.gm-approval-list {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 8px; margin-bottom: 8px;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel-2);
+}
+.gm-approval-item { display: flex; flex-direction: column; gap: 6px; }
+.gm-approval-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .gm-assist-panel .agent-composer {
   position: sticky; bottom: 0; background: var(--panel); padding-top: 4px;
 }
@@ -1217,3 +1227,34 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .backpack-actions { display: flex; gap: 6px; }
 .backpack-empty { margin: 0; font-size: 12px; }
 .backpack-hint { font-size: 11px; margin: 0; }
+
+
+/* ---- 终局抉择 ---- */
+.ending-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(214, 174, 96, 0.55);
+  border-radius: 10px;
+  background: rgba(40, 30, 16, 0.7);
+}
+.ending-choices-label {
+  width: 100%;
+  color: #f0cf8a;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ending-choice-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* ---- 结局叙事后的结算入口 ---- */
+.ending-review-btn {
+  display: inline-block;
+  margin-top: 10px;
+}

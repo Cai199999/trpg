@@ -16,7 +16,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.infrastructure.db.models import Event, Room
+from app.infrastructure.db.models import Event, Room, SessionArchive
 from app.infrastructure.db.repository import GameRepository
 
 # 指代触发词：命中后说明玩家在回指过去对话，需要优先回看事件日志。
@@ -43,6 +43,7 @@ DIALOGUE_EVENT_TYPES = (
     "check.resolved",
     "npc.response",
     "system.message",
+    "clue.discovered",
 )
 
 # 分词前先剔除的指代、疑问和虚词短语；长短语放前面，避免被短词先拆掉。
@@ -152,7 +153,21 @@ def _event_text(event: Event) -> str:
         for key in _TEXT_KEYS
         if isinstance(payload.get(key), str) and payload[key]
     ]
+    clue = payload.get("clue")
+    if isinstance(clue, dict) and isinstance(clue.get("text"), str):
+        parts.append(clue["text"])
     return " ".join(parts).strip()
+
+
+def _event_category(event: Event) -> str:
+    """检索类别：npc / clue / system / narrative（通用、非内容硬编码）。"""
+    if event.type.startswith("npc."):
+        return "npc"
+    if event.type == "clue.discovered":
+        return "clue"
+    if event.type in {"check.resolved", "system.message"}:
+        return "system"
+    return "narrative"
 
 
 def _event_role(event: Event) -> str:
@@ -223,6 +238,185 @@ class VectorRetriever(Protocol):
     ) -> list[dict[str, Any]]: ...
 
 
+class LocalHashingVectorRetriever:
+    """最小本地向量检索实现：中文 bigram 哈希到固定维度做余弦相似度。
+
+    不依赖外部 embedding 服务；默认关闭，只在 retrieval_vector_enabled 时接入。
+    仅作为 BM25 的补充召回来源，仍受 scope/可见性过滤。
+    """
+
+    def __init__(self, repo: GameRepository, dimensions: int = 256) -> None:
+        self.repo = repo
+        self.dimensions = max(8, int(dimensions))
+
+    def _vector(self, text: str) -> dict[int, float]:
+        vector: dict[int, float] = {}
+        for token in _tokenize(text):
+            bucket = hash(token) % self.dimensions
+            vector[bucket] = vector.get(bucket, 0.0) + 1.0
+        norm = sum(value * value for value in vector.values()) ** 0.5
+        if norm:
+            vector = {key: value / norm for key, value in vector.items()}
+        return vector
+
+    @staticmethod
+    def _cosine(left: dict[int, float], right: dict[int, float]) -> float:
+        if not left or not right:
+            return 0.0
+        if len(left) > len(right):
+            left, right = right, left
+        return sum(value * right.get(key, 0.0) for key, value in left.items())
+
+    def search(
+        self,
+        session: Session,
+        room: Room,
+        query: str,
+        scope: str,
+        top_k: int,
+    ) -> list[dict[str, Any]]:
+        if not str(query or "").strip():
+            return []
+        statement = select(Event).where(
+            Event.room_id == room.id, Event.type.in_(DIALOGUE_EVENT_TYPES)
+        )
+        if scope != "player":
+            viewer = None
+        if scope == "player":
+            statement = statement.where(
+                Event.channel != "dm",
+                Event.visibility.in_(("table", "public")),
+            )
+        events = list(session.scalars(statement.order_by(Event.seq)).all())
+        query_vector = self._vector(query)
+        scored: list[tuple[float, Event]] = []
+        for event in events:
+            text = _event_text(event)
+            if not text:
+                continue
+            score = self._cosine(query_vector, self._vector(text))
+            if score > 0:
+                scored.append((score, event))
+        scored.sort(key=lambda item: (item[0], item[1].seq), reverse=True)
+        return [
+            {"seq": event.seq, "score": round(score, 4)}
+            for score, event in scored[: max(1, int(top_k))]
+        ]
+
+
+class OpenAIEmbeddingVectorRetriever:
+    """OpenAI 兼容 embeddings 接口适配器；失败时回退本地哈希向量。"""
+
+    def __init__(
+        self,
+        repo: GameRepository,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str,
+        timeout: float = 15.0,
+        fallback: Any | None = None,
+    ) -> None:
+        self.repo = repo
+        self.base_url = str(base_url or "").rstrip("/")
+        self.api_key = str(api_key or "")
+        self.model = str(model or "")
+        self.timeout = float(timeout or 15.0)
+        self.fallback = fallback
+        self._cache: dict[str, list[float]] = {}
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
+        import httpx
+
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        endpoint = (
+            self.base_url
+            if self.base_url.endswith("/embeddings")
+            else f"{self.base_url}/embeddings"
+        )
+        with httpx.Client(timeout=self.timeout) as client:
+            response = client.post(
+                endpoint,
+                json={"model": self.model, "input": texts},
+                headers=headers,
+            )
+            response.raise_for_status()
+            data = response.json()
+        rows = data.get("data")
+        if not isinstance(rows, list):
+            raise ValueError("embedding 响应缺少 data")
+        ordered = sorted(rows, key=lambda item: int(item.get("index", 0)))
+        vectors = []
+        for row in ordered:
+            vector = row.get("embedding")
+            if not isinstance(vector, list) or not vector:
+                raise ValueError("embedding 响应缺少向量")
+            vectors.append([float(value) for value in vector])
+        return vectors
+
+    def _query_vector(self, text: str) -> list[float]:
+        if text not in self._cache:
+            self._cache[text] = self._embed([text])[0]
+        return self._cache[text]
+
+    @staticmethod
+    def _cosine(left: list[float], right: list[float]) -> float:
+        if not left or not right or len(left) != len(right):
+            return 0.0
+        norm_left = sum(value * value for value in left) ** 0.5
+        norm_right = sum(value * value for value in right) ** 0.5
+        if not norm_left or not norm_right:
+            return 0.0
+        return sum(a * b for a, b in zip(left, right)) / (norm_left * norm_right)
+
+    def search(
+        self,
+        session: Session,
+        room: Room,
+        query: str,
+        scope: str,
+        top_k: int,
+    ) -> list[dict[str, Any]]:
+        try:
+            statement = select(Event).where(
+                Event.room_id == room.id, Event.type.in_(DIALOGUE_EVENT_TYPES)
+            )
+            if scope == "player":
+                statement = statement.where(
+                    Event.channel != "dm",
+                    Event.visibility.in_(("table", "public")),
+                )
+            events = list(session.scalars(statement.order_by(Event.seq)).all())
+            texts = [_event_text(event) for event in events]
+            pairs = [
+                (index, event, text)
+                for index, (event, text) in enumerate(zip(events, texts))
+                if text
+            ]
+            if not pairs or not str(query or "").strip():
+                return []
+            query_vector = self._query_vector(query)
+            vectors = self._embed([text for _, _, text in pairs])
+            scored: list[tuple[float, Event]] = []
+            for (_, event, _), vector in zip(pairs, vectors):
+                score = self._cosine(query_vector, vector)
+                if score > 0:
+                    scored.append((score, event))
+            scored.sort(key=lambda item: (item[0], item[1].seq), reverse=True)
+            return [
+                {"seq": event.seq, "score": round(score, 4)}
+                for score, event in scored[: max(1, int(top_k))]
+            ]
+        except Exception:
+            if self.fallback is not None:
+                return self.fallback.search(
+                    session, room, query, scope=scope, top_k=top_k
+                )
+            return []
+
+
 class RetrievalService:
     """按房间检索过去事件；scope 控制可见性隔离。"""
 
@@ -239,6 +433,19 @@ class RetrievalService:
         self.base_top_k = settings.retrieval_top_k
         self.dynamic_top_k = bool(settings.retrieval_dynamic_top_k) and top_k is None
         self.char_budget = char_budget or settings.retrieval_context_budget
+        if vector_retriever is None and settings.retrieval_vector_enabled:
+            fallback = LocalHashingVectorRetriever(repo)
+            if settings.embedding_api_url and settings.embedding_model:
+                vector_retriever = OpenAIEmbeddingVectorRetriever(
+                    repo,
+                    base_url=settings.embedding_api_url,
+                    api_key=settings.embedding_api_key or settings.deepseek_api_key,
+                    model=settings.embedding_model,
+                    timeout=settings.embedding_timeout_seconds,
+                    fallback=fallback,
+                )
+            else:
+                vector_retriever = fallback
         self.vector_retriever = vector_retriever
 
     def _resolve_top_k(self, terms: set[str], is_reference: bool) -> int:
@@ -397,6 +604,20 @@ class RetrievalService:
 
         if is_reference:
             selected = self._merge_recent(selected, events, top_k, sources)
+        limit = int(settings.retrieval_category_limit or 0)
+        if limit > 0 and len(selected) > limit:
+            balanced: list[tuple[float, Event]] = []
+            overflow: list[tuple[float, Event]] = []
+            counts: dict[str, int] = {}
+            for entry in selected:
+                category = _event_category(entry[1])
+                if counts.get(category, 0) < limit:
+                    balanced.append(entry)
+                    counts[category] = counts.get(category, 0) + 1
+                else:
+                    overflow.append(entry)
+            remaining = max(0, top_k - len(balanced))
+            selected = balanced + overflow[:remaining]
 
         items = self._fit_items(selected, sources)
         source_counts: dict[str, int] = {}
@@ -486,6 +707,60 @@ class RetrievalService:
             added += 1
         return merged
 
+    def retrieve_cold_archives(
+        self,
+        session: Session,
+        room: Room,
+        query: str,
+        profile_id: int | None,
+        *,
+        top_k: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """跨局冷档案检索：同档案、同内容包的已结束对局摘要。"""
+        if (
+            not settings.cold_archive_enabled
+            or profile_id is None
+            or not str(query or "").strip()
+        ):
+            return []
+        terms = _tokenize(query)
+        if not terms:
+            return []
+        limit = max(1, int(top_k or settings.cold_archive_context_limit))
+        statement = select(SessionArchive).where(
+            SessionArchive.profile_id == profile_id,
+            SessionArchive.room_id != room.id,
+            SessionArchive.status == "active",
+        )
+        if room.content_pack_id:
+            statement = statement.where(
+                SessionArchive.content_pack_id == room.content_pack_id
+            )
+        archives = list(
+            session.scalars(
+                statement.order_by(SessionArchive.ended_at.desc()).limit(30)
+            ).all()
+        )
+        scored: list[tuple[float, SessionArchive]] = []
+        for archive in archives:
+            text = f"{archive.title} {archive.summary}".lower()
+            matched = [term for term in terms if term in text]
+            if not matched:
+                continue
+            score = float(sum(len(term) for term in matched))
+            scored.append((score, archive))
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [
+            {
+                "room_id": archive.room_id,
+                "title": archive.title,
+                "summary": archive.summary[:600],
+                "score": round(score, 2),
+                "ended_at": archive.ended_at.isoformat() if archive.ended_at else "",
+            }
+            for score, archive in scored[:limit]
+        ]
+
     def _fit_items(
         self, hits: list[tuple[float, Event]], sources: dict[int, str]
     ) -> list[dict[str, Any]]:
@@ -503,6 +778,7 @@ class RetrievalService:
                     "seq": event.seq,
                     "type": event.type,
                     "role": _event_role(event),
+                    "category": _event_category(event),
                     "text": text,
                     "score": round(score, 2),
                     "source": sources.get(event.seq, "unknown"),

@@ -170,11 +170,14 @@ class ItemSettlementService:
                         canon=True,
                     )
             self.repo.update_item(session, item, status="expired")
-            visibility = (
-                "table"
-                if item.container == "public"
-                else f"player:{item.owner_profile_id}"
-            )
+            if item.container == "public":
+                visibility = "table"
+            elif item.owner_profile_id:
+                visibility = f"player:{item.owner_profile_id}"
+            elif getattr(item, "owner_member_id", None):
+                visibility = f"member:{item.owner_member_id}"
+            else:
+                visibility = "personal"
             self.repo.append_event(
                 session,
                 room,
@@ -188,6 +191,7 @@ class ItemSettlementService:
                     "item_name": item.name,
                     "container": item.container,
                     "owner_profile_id": item.owner_profile_id,
+                    "owner_member_id": getattr(item, "owner_member_id", None),
                     "reason": "room_ended",
                 },
                 canon=True,
@@ -212,8 +216,92 @@ class ItemSettlementService:
                 canon=True,
             )
 
+        session_reset = self._reset_session_fields(session, room)
+
         return {
             "items": len(items),
             "rolled_back": rolled_back,
             "failed": failed,
+            "session_reset": session_reset,
         }
+
+    def _reset_session_fields(
+        self, session: Session, room: Room
+    ) -> dict[str, Any]:
+        """按模组配置回退仅限当局的字段（如黑鸦堡的环境掉 SAN）。
+
+        数据来自 run_sheet.session_reset_fields；只回退到房间开局快照值，
+        不影响永久疯狂/死亡等生命周期判定。
+        """
+        run_sheet = room.run_sheet_json or {}
+        reset_fields = [
+            str(item).strip()
+            for item in (run_sheet.get("session_reset_fields") or [])
+            if str(item).strip()
+        ]
+        if not reset_fields:
+            return {}
+        state = dict(room.state_json or {})
+        if state.get("session_reset_fields_applied"):
+            return dict(state.get("session_reset_fields_applied") or {})
+        results: list[dict[str, Any]] = []
+        allowed = {"sanity": "san", "hp": "hp"}
+        for member in self.repo.list_members(session, room.id):
+            room_character = self.repo.get_room_character_for_member(
+                session, room.id, member.id
+            )
+            if room_character is None:
+                continue
+            snapshot = copy.deepcopy(room_character.snapshot_json or {})
+            current = copy.deepcopy(active_sheet(room_character))
+            derived = dict(current.get("derived") or {})
+            snapshot_derived = dict(snapshot.get("derived") or {})
+            changes: dict[str, dict[str, Any]] = {}
+            for field in reset_fields:
+                if field not in allowed:
+                    continue
+                derived_key = allowed[field]
+                initial = snapshot.get(field)
+                if initial is None:
+                    initial = snapshot_derived.get(derived_key)
+                if initial is None:
+                    continue
+                before = current.get(field)
+                if before is None:
+                    before = derived.get(derived_key)
+                if int(before or 0) != int(initial):
+                    changes[field] = {
+                        "before": int(before or 0),
+                        "after": int(initial),
+                    }
+                current[field] = int(initial)
+                derived[derived_key] = int(initial)
+            if not changes:
+                continue
+            if derived:
+                current["derived"] = derived
+            self.repo.update_character(session, room_character, current)
+            name = str(current.get("name") or "角色")
+            payload = {
+                "character_id": room_character.character_id,
+                "member_id": member.id,
+                "name": name,
+                "fields": changes,
+                "reason": "session_only_fields",
+            }
+            results.append(payload)
+            self.repo.append_event(
+                session,
+                room,
+                "character.session_reset",
+                "table",
+                f"player:{member.profile_id}" if member.profile_id else "dm",
+                "system",
+                None,
+                payload,
+                canon=True,
+            )
+        summary = {"fields": reset_fields, "characters": results}
+        state["session_reset_fields_applied"] = summary
+        self.repo.update_state(session, room, state)
+        return summary

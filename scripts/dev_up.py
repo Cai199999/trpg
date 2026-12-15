@@ -197,17 +197,53 @@ def start(portal_port: int, mock: bool) -> None:
         raise
 
 
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(int(pid), 0)
+    except OSError:
+        return False
+    stat_path = Path(f"/proc/{int(pid)}/stat")
+    try:
+        # 僵尸进程（Z）已退出，不应视为仍在运行。
+        state = stat_path.read_text().split(")", 1)[1].split()[0]
+        return state != "Z"
+    except (OSError, IndexError):
+        return True
+
+
 def stop() -> None:
     if not PID_FILE.exists():
         print("没有找到 pids.json；可能不是本脚本启动的。")
         return
     data = json.loads(PID_FILE.read_text())
-    for name, pid in (data.get("pids") or {}).items():
+    pids = {name: int(pid) for name, pid in (data.get("pids") or {}).items()}
+    for name, pid in pids.items():
+        if not _pid_alive(pid):
+            print(f"[dev_up] {name} 已不在运行 (pid {pid})")
+            continue
         try:
-            os.kill(int(pid), signal.SIGTERM)
-            print(f"[dev_up] stopped {name} (pid {pid})")
+            os.kill(pid, signal.SIGTERM)
+            print(f"[dev_up] stopping {name} (pid {pid})")
         except OSError:
             print(f"[dev_up] {name} 已不在运行 (pid {pid})")
+    deadline = time.time() + 5.0
+    while time.time() < deadline:
+        if not any(_pid_alive(pid) for pid in pids.values()):
+            break
+        time.sleep(0.1)
+    for name, pid in pids.items():
+        if _pid_alive(pid):
+            try:
+                os.kill(pid, signal.SIGKILL)
+                print(f"[dev_up] force stopped {name} (pid {pid})")
+            except OSError:
+                pass
+    deadline = time.time() + 2.0
+    while time.time() < deadline and any(_pid_alive(pid) for pid in pids.values()):
+        time.sleep(0.05)
+    for name, pid in pids.items():
+        status = "running" if _pid_alive(pid) else "stopped"
+        print(f"[dev_up] {name} {status} (pid {pid})")
     PID_FILE.unlink(missing_ok=True)
 
 

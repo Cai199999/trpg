@@ -6,6 +6,8 @@ os.environ["DATABASE_URL"] = "sqlite:///./data/test_trpg.db"
 os.environ.pop("APP_MODE", None)
 os.environ.pop("MODE_DATABASE_URL", None)
 os.environ["LLM_PROVIDER"] = "mock"
+# 测试默认关闭外部 embedding 网络调用，避免依赖线上服务；相关用例单独 monkeypatch 开启。
+os.environ["RETRIEVAL_VECTOR_ENABLED"] = "false"
 os.environ["DICE_SEED"] = "7"
 os.environ["AGENT_WORKER_ENABLED"] = "false"
 os.environ["AI_AUTOPLAY_ENABLED"] = "false"

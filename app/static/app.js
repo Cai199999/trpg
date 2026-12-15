@@ -21,6 +21,8 @@ const state = {
   storyPrepMessages: [],
   storyPrepBrief: null,
   gmAssistMessages: [],
+  gmApprovals: [],
+  gmApprovalLoading: false,
   gmAssistSessionId: null,
   // 埋点：自由行动的起笔时间与编辑次数。
   actionStartedAt: null,
@@ -75,6 +77,9 @@ const state = {
   micRecognition: null,
   micSupported: false,
   actionSending: false,
+  actionQueue: [],
+  actionDebounceTimer: null,
+  actionStreamingText: "",
   pendingSelection: "",
   // 真实游玩时间：以服务端 elapsed_sec 为锚点，本地每秒跳动。
   playClock: { elapsed: 0, at: 0, running: false, started: false, ended: false, targetMin: 0 },
@@ -142,6 +147,10 @@ const MODE_META = {
 };
 
 // 每个档案默认使用的规则、内容包、模组与预制卡。
+const PRESET_TIER_LABELS = {
+  full: "完全预设",
+  semi: "半预设",
+};
 const ROOM_CONFIG = {
   coc: {
     ruleset_id: "coc7e",
@@ -198,12 +207,15 @@ const el = {
   presetSection: document.getElementById("preset-section"),
   presetOptions: document.getElementById("preset-options"),
   presetPregenSelect: document.getElementById("preset-pregen-select"),
+  presetPregenLabel: document.getElementById("preset-pregen-label"),
   roomTitleInput: document.getElementById("room-title-input"),
   roomAdventureInput: document.getElementById("room-adventure-input"),
   roomTimeTarget: document.getElementById("room-time-target"),
   roomVisibility: document.getElementById("room-visibility"),
   roomAllowLate: document.getElementById("room-allow-late"),
   roomAllowCustom: document.getElementById("room-allow-custom"),
+  roomRulesLabel: document.getElementById("room-rules-label"),
+  roomRulesRow: document.getElementById("room-rules-row"),
   roomDifficulty: document.getElementById("room-difficulty"),
   roomDmMode: document.getElementById("room-dm-mode"),
   createTags: document.getElementById("create-tags"),
@@ -291,6 +303,8 @@ const el = {
   waitingCharacterTitle: document.getElementById("waiting-character-title"),
   waitingCharacterBg: document.getElementById("waiting-character-bg"),
   waitingCharacterSelect: document.getElementById("waiting-character-select"),
+  waitingStoryInjectionWrap: document.getElementById("waiting-story-injection-wrap"),
+  waitingStoryInjection: document.getElementById("waiting-story-injection"),
   waitingChatMessages: document.getElementById("waiting-chat-messages"),
   waitingChatForm: document.getElementById("waiting-chat-form"),
   waitingChatInput: document.getElementById("waiting-chat-input"),
@@ -301,6 +315,7 @@ const el = {
   storyPrepConfirm: document.getElementById("story-prep-confirm"),
   sideGmAssistView: document.getElementById("side-gm-assist-view"),
   gmAssistMessages: document.getElementById("gm-assist-messages"),
+  gmApprovalList: document.getElementById("gm-approval-list"),
   gmAssistForm: document.getElementById("gm-assist-form"),
   gmAssistInput: document.getElementById("gm-assist-input"),
   gmAvatar: document.getElementById("gm-avatar"),
@@ -326,6 +341,7 @@ const el = {
   messages: document.getElementById("messages"),
   composer: document.getElementById("composer"),
   composerNote: document.getElementById("composer-note"),
+  endingChoices: document.getElementById("ending-choices"),
   actionSuggestions: document.getElementById("action-suggestions"),
   input: document.getElementById("action-input"),
   send: document.getElementById("send-btn"),
@@ -389,6 +405,7 @@ const el = {
   zoneDetailTitle: document.getElementById("zone-detail-title"),
   zoneDetailBody: document.getElementById("zone-detail-body"),
   endingModal: document.getElementById("ending-modal"),
+  endingEyebrow: document.getElementById("ending-eyebrow"),
   endingTitle: document.getElementById("ending-title"),
   endingSummary: document.getElementById("ending-summary"),
   endingEpilogue: document.getElementById("ending-epilogue"),
@@ -910,14 +927,21 @@ async function startRoom() {
   }
 }
 
-function isPresetRoom() {
+function roomPresetTier() {
   const session = state.session;
-  if (!session) return false;
-  if (session.state?.story_source) {
-    return session.state.story_source === "preset";
-  }
+  if (!session) return null;
+  if (session.state?.story_source === "generated") return null;
   const moduleId = String(session.module?.id || "");
-  return Boolean(moduleId) && !moduleId.startsWith("generated_");
+  const tier =
+    session.module?.preset_tier ||
+    (moduleId ? roomPreset(moduleId)?.preset_tier : "");
+  if (tier === "full" || tier === "semi") return tier;
+  if (!moduleId || moduleId.startsWith("generated_")) return null;
+  return "semi";
+}
+
+function isFullPresetRoom() {
+  return roomPresetTier() === "full";
 }
 
 function memberCharacterNames(excludeMemberId = null) {
@@ -1005,7 +1029,8 @@ async function loadWaitingCharacters() {
   );
   const canEditAi = Boolean(selected?.is_ai && isCurrentHost());
   const canEdit = isSelf || canEditAi;
-  const presetRoom = isPresetRoom();
+  // 完全预设只允许本故事预设角色；半预设允许玩家自建/带入角色。
+  const fullPresetRoom = isFullPresetRoom();
   const pregens = roomPregens();
   const selectedName = selected?.character_name || "";
   const usedNames = memberCharacterNames(selected?.member_id);
@@ -1024,7 +1049,7 @@ async function loadWaitingCharacters() {
     option.selected = true;
     el.waitingCharacterSelect.appendChild(option);
   } else {
-    if (isSelf && !presetRoom) {
+    if (isSelf && !fullPresetRoom) {
       const fresh = document.createElement("option");
       fresh.value = "new";
       fresh.textContent = "＋ 新角色";
@@ -1042,7 +1067,7 @@ async function loadWaitingCharacters() {
       }
       el.waitingCharacterSelect.appendChild(option);
     }
-    if (isSelf && !presetRoom) {
+    if (isSelf && !fullPresetRoom) {
       for (const character of state.roomCharacters) {
         const option = document.createElement("option");
         option.value = `char-${character.id}`;
@@ -1066,6 +1091,18 @@ async function loadWaitingCharacters() {
   el.waitingCharacterSelect.hidden = !canEdit;
   el.roomCreateCharacter.hidden = !canEdit;
   el.waitingCharacterSelect.disabled = !canEdit;
+  const isSelfHuman =
+    Boolean(isSelf && selected && !selected.is_ai) &&
+    state.session?.status === "lobby";
+  if (el.waitingStoryInjectionWrap) {
+    el.waitingStoryInjectionWrap.hidden = !isSelfHuman;
+  }
+  if (el.waitingStoryInjection && isSelfHuman) {
+    const mode = selected?.story_injection || "story_agent";
+    el.waitingStoryInjection.value = ["none", "story_agent", "kp"].includes(mode)
+      ? mode
+      : "story_agent";
+  }
   if (el.waitingCharacterOwner) {
     const label = selected
       ? selected.is_ai
@@ -1165,6 +1202,29 @@ async function setRoomCharacter(character) {
   } catch (error) {
     showError(error.message);
     // 换卡失败时把底部下拉恢复为真实角色，避免预览和实际状态不一致。
+    await loadWaitingCharacters();
+  }
+}
+
+async function updateStoryInjection(mode) {
+  if (!state.sessionId || !state.activeProfile || !mode) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/story-injection`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          story_injection: mode,
+        }),
+      }
+    );
+    state.waitingPreview = null;
+    render();
+    await loadWaitingCharacters();
+  } catch (error) {
+    showError(error.message);
     await loadWaitingCharacters();
   }
 }
@@ -1327,9 +1387,15 @@ async function openCreateRoom() {
     const meta = document.createElement("span");
     meta.className = "muted";
     const players = preset.players || {};
-    meta.textContent = `${preset.duration_min} 分钟 · ${
-      players.min || 1
-    }-${players.max || 4} 人`;
+    const tierLabel = PRESET_TIER_LABELS[preset.preset_tier] || "";
+    meta.textContent = [
+      tierLabel,
+      `${preset.duration_min} 分钟 · ${players.min || 1}-${
+        players.max || 4
+      } 人`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const premise = document.createElement("p");
     premise.className = "muted";
     premise.textContent = preset.premise || "";
@@ -1342,6 +1408,7 @@ async function openCreateRoom() {
       // 房间标题不再自动填成预设名；留空时由服务端使用模组标题。
       renderPresetPregens(preset);
       applyPresetDuration(preset);
+      applyPresetTierVisibility("preset", preset);
     });
     el.presetOptions.appendChild(option);
   }
@@ -1358,7 +1425,28 @@ async function openCreateRoom() {
   el.roomDmMode.value = "ai";
   resetCreateTags();
   applyCreateTagVisibility(el.roomStorySource.value);
+  applyPresetTierVisibility(el.roomStorySource.value, null);
   openDrawer(el.createRoomModal);
+}
+
+let createRulesLocked = false;
+
+function applyPresetTierVisibility(source, preset) {
+  const fullPreset = source === "preset" && preset?.preset_tier === "full";
+  if (el.presetPregenSelect) el.presetPregenSelect.hidden = fullPreset;
+  if (el.presetPregenLabel) el.presetPregenLabel.hidden = fullPreset;
+  if (el.roomRulesLabel) el.roomRulesLabel.hidden = fullPreset;
+  if (el.roomRulesRow) el.roomRulesRow.hidden = fullPreset;
+  if (fullPreset) {
+    // 完全预设只开放可见性/难度/主持模式，房间规则固定关闭。
+    el.roomAllowLate.checked = false;
+    el.roomAllowCustom.checked = false;
+  } else if (createRulesLocked) {
+    // 从完全预设切回其他来源时恢复默认房间规则。
+    el.roomAllowLate.checked = false;
+    el.roomAllowCustom.checked = true;
+  }
+  createRulesLocked = fullPreset;
 }
 
 function resetCreateTags() {
@@ -1501,9 +1589,11 @@ async function createRoomFromModal() {
   }
   const pack = lobby.content_pack || {};
   const dmMode = el.roomDmMode.value === "host_dm";
+  const fullPreset = source === "preset" && preset?.preset_tier === "full";
   // GM 不需要自己的角色：GM 模式不注入任何预制卡/角色信息。
+  // 完全预设在创建阶段不选角色，由服务端默认本故事首个预设角色，等待区再换角。
   let character;
-  if (!dmMode) {
+  if (!dmMode && !fullPreset) {
     const pregenId =
       source === "preset"
         ? state.selectedPresetPregenId ||
@@ -1530,8 +1620,8 @@ async function createRoomFromModal() {
         ? Number(preset?.duration_min || el.roomTimeTarget.value)
         : Number(el.roomTimeTarget.value),
     visibility: el.roomVisibility.value,
-    allow_late_join: el.roomAllowLate.checked,
-    allow_custom_character: el.roomAllowCustom.checked,
+    allow_late_join: fullPreset ? false : el.roomAllowLate.checked,
+    allow_custom_character: fullPreset ? false : el.roomAllowCustom.checked,
   };
   closeDrawer(el.createRoomModal);
   await startGame(options);
@@ -1717,6 +1807,113 @@ function ensureGmAssistReady() {
   if (state.gmAssistSessionId !== state.sessionId) {
     state.gmAssistSessionId = state.sessionId;
     renderGmAssist();
+  }
+}
+
+function renderGmApprovals() {
+  if (!el.gmApprovalList) return;
+  const items = Array.isArray(state.gmApprovals) ? state.gmApprovals : [];
+  el.gmApprovalList.hidden = items.length === 0;
+  el.gmApprovalList.replaceChildren();
+  if (!items.length) return;
+  const title = document.createElement("strong");
+  title.textContent = "待审批行动";
+  el.gmApprovalList.appendChild(title);
+  for (const approval of items) {
+    const row = document.createElement("div");
+    row.className = "gm-approval-item";
+    const meta = document.createElement("span");
+    meta.className = "muted";
+    meta.textContent = "玩家提交的行动（可改写后批准）";
+    const input = document.createElement("textarea");
+    input.className = "modal-input";
+    input.rows = 2;
+    input.value = approval.text || "";
+    const actions = document.createElement("div");
+    actions.className = "gm-approval-actions";
+    const approve = document.createElement("button");
+    approve.type = "button";
+    approve.className = "primary tiny";
+    approve.textContent = "批准并执行";
+    approve.addEventListener("click", () =>
+      approveGmApproval(approval.id, input.value)
+    );
+    const reject = document.createElement("button");
+    reject.type = "button";
+    reject.className = "ghost tiny";
+    reject.textContent = "驳回";
+    reject.addEventListener("click", () => rejectGmApproval(approval.id));
+    actions.append(approve, reject);
+    row.append(meta, input, actions);
+    el.gmApprovalList.appendChild(row);
+  }
+}
+
+async function loadGmApprovals() {
+  if (!state.sessionId || !state.activeProfile || state.gmApprovalLoading) return;
+  const session = state.session;
+  if (!session?.dm_mode) return;
+  const current = (session.members || []).find(
+    (member) => member.member_id === session.current_member_id
+  );
+  if (!current || !["host", "gm"].includes(current.role)) return;
+  state.gmApprovalLoading = true;
+  try {
+    const data = await request(
+      `/api/v1/rooms/${state.sessionId}/gm-approvals?profile_id=${state.activeProfile.id}`
+    );
+    state.gmApprovals = data.items || [];
+  } catch {
+    state.gmApprovals = [];
+  } finally {
+    state.gmApprovalLoading = false;
+  }
+  renderGmApprovals();
+}
+
+async function approveGmApproval(approvalId, text) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/gm-approvals/${approvalId}/approve`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          text,
+        }),
+      }
+    );
+    state.gmApprovals = [];
+    render();
+    renderGmApprovals();
+    loadGmApprovals();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function rejectGmApproval(approvalId) {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/gm-approvals/${approvalId}/reject`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          profile_id: state.activeProfile.id,
+          reason: "主持人驳回",
+        }),
+      }
+    );
+    state.gmApprovals = [];
+    render();
+    renderGmApprovals();
+    loadGmApprovals();
+  } catch (error) {
+    showError(error.message);
   }
 }
 
@@ -1958,45 +2155,178 @@ function scheduleRefresh() {
   }, 200);
 }
 
-async function sendAction(text) {
+function renderStreamingPreview() {
+  let bubble = document.getElementById("streaming-preview-bubble");
+  if (!state.actionStreamingText) {
+    if (bubble) bubble.remove();
+    return;
+  }
+  if (!bubble) {
+    bubble = document.createElement("div");
+    bubble.id = "streaming-preview-bubble";
+    bubble.className = "message narration";
+    const who = document.createElement("span");
+    who.className = "who";
+    who.textContent = gmLabel(
+      modeFromRuleset(String(state.session?.ruleset?.id || ""))
+    );
+    bubble.appendChild(who);
+    const body = document.createElement("span");
+    body.id = "streaming-preview-text";
+    bubble.appendChild(body);
+    el.messages.appendChild(bubble);
+  }
+  const body = document.getElementById("streaming-preview-text");
+  if (body) body.textContent = state.actionStreamingText;
+  el.messages.scrollTop = el.messages.scrollHeight;
+}
+
+function clearStreamingPreview() {
+  state.actionStreamingText = "";
+  const bubble = document.getElementById("streaming-preview-bubble");
+  if (bubble) bubble.remove();
+}
+
+async function sendActionStream(options) {
+  const token = authToken();
+  const mode = state.activeProfile?.slot;
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (mode) headers["X-Mode"] = mode;
+  const response = await fetch(
+    `/api/v1/rooms/${state.sessionId}/actions/stream?profile_id=${state.activeProfile.id}`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify(options),
+    }
+  );
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok || !contentType.includes("text/event-stream")) {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data?.error?.message || `请求失败：${response.status}`);
+    }
+    return null;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalView = null;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const frame = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      boundary = buffer.indexOf("\n\n");
+      if (!frame.trim()) continue;
+      let eventName = "message";
+      const dataLines = [];
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) eventName = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+      }
+      let data = {};
+      try {
+        data = JSON.parse(dataLines.join("\n") || "{}");
+      } catch {
+        continue;
+      }
+      if (eventName === "delta" && data.text) {
+        state.actionStreamingText += data.text;
+        renderStreamingPreview();
+      } else if (eventName === "done") {
+        finalView = data.view || null;
+      } else if (eventName === "error") {
+        const streamError = new Error(data?.error?.message || "行动失败");
+        streamError.fromStream = true;
+        throw streamError;
+      }
+    }
+  }
+  return finalView;
+}
+
+async function swipeLastNarration() {
+  if (!state.sessionId || !state.activeProfile) return;
+  try {
+    state.session = await request(
+      `/api/v1/rooms/${state.sessionId}/narrations/swipe`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile_id: state.activeProfile.id }),
+      }
+    );
+    render();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+async function sendAction(text, endingChoice = null) {
   if (state.actionSending || !state.sessionId || !text.trim()) return;
   state.actionSending = true;
+  state.actionStreamingText = "";
   el.send.disabled = true;
   el.send.textContent = "发送中…";
   const elapsedMs = state.actionStartedAt
     ? Math.max(0, Date.now() - state.actionStartedAt)
     : null;
+  const payload = {
+    text: text.trim(),
+    input_type: "free_text",
+    client_elapsed_ms: elapsedMs,
+    edit_count: state.actionEditCount,
+    visibility: state.soloAction ? "solo" : "table",
+  };
+  if (endingChoice) payload.choice = endingChoice;
   try {
-    state.session = await request(
-      `/api/v1/rooms/${state.sessionId}/actions?profile_id=${state.activeProfile.id}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: text.trim(),
-          input_type: "free_text",
-          client_elapsed_ms: elapsedMs,
-          edit_count: state.actionEditCount,
-          visibility: state.soloAction ? "solo" : "table",
-        }),
-      }
-    );
+    let view = null;
+    try {
+      view = await sendActionStream(payload);
+    } catch (streamError) {
+      if (streamError?.fromStream) throw streamError;
+      // 流式通道不可用时回退到普通行动接口。
+      view = null;
+    }
+    if (!view) {
+      view = await request(
+        `/api/v1/rooms/${state.sessionId}/actions?profile_id=${state.activeProfile.id}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+    }
+    state.session = view;
     state.actionStartedAt = null;
     state.actionEditCount = 0;
     state.actionSending = false;
+    clearStreamingPreview();
     el.input.value = "";
     // render 会根据最新状态重新决定按钮是否可用（含已结束、GM 模式）。
     render();
     if (!state.session.ended) el.input.focus();
   } catch (error) {
     state.actionSending = false;
+    clearStreamingPreview();
     el.send.textContent = "发送";
     if (state.session) render();
     else el.send.disabled = false;
     showError(error.message);
   } finally {
     state.actionSending = false;
+    clearStreamingPreview();
     if (!state.session?.ended) el.send.textContent = "发送";
+    if (state.actionQueue.length && !state.session?.ended) {
+      const next = state.actionQueue.shift();
+      queueAction(next);
+    }
   }
 }
 
@@ -2047,20 +2377,45 @@ function playClockLabel() {
   return `${clock.ended ? "本局" : "已玩"} ${duration}${target}`;
 }
 
+function endingKindLabel(session) {
+  return session.state?.ending_kind === "generated" ? "生成结局" : "预设结局";
+}
+
+function endingDisplayTitle(session) {
+  const title = String(session.state?.ending_title || "").trim();
+  if (title) return title;
+  const id = String(session.state?.ending_id || "").trim();
+  if (id) return id;
+  return "结局";
+}
+
+function populateEndingModal(session) {
+  const summary = session.ending || session.state?.ending || "";
+  const epilogue = session.state?.ending_epilogue || "";
+  const title = endingDisplayTitle(session);
+  if (el.endingEyebrow) {
+    el.endingEyebrow.textContent = `本局结局 · ${endingKindLabel(session)}`;
+  }
+  el.endingTitle.textContent = `达成结局：${title}`;
+  el.endingSummary.textContent = summary || "本局故事已经结束。";
+  el.endingEpilogue.textContent = epilogue;
+  el.endingEpilogue.hidden = !epilogue;
+}
+
+function openEndingModal(session = state.session) {
+  if (!session || !el.endingModal) return;
+  populateEndingModal(session);
+  openDrawer(el.endingModal);
+}
+
 function maybeShowEnding(session, status) {
+  // 结局结算与评价不立即弹出：先让玩家读完结局叙事和尾声，
+  // 由结局消息上的按钮主动进入结算，保持沉浸感。
   if (status !== "ended" || !el.endingModal) return;
   const summary = session.ending || session.state?.ending || "";
   const epilogue = session.state?.ending_epilogue || "";
   if (!summary && !epilogue) return;
-  const endingId = session.state?.ending_id || summary;
-  const key = `${session.session_id}:${endingId}`;
-  if (state.endingShownKey === key) return;
-  state.endingShownKey = key;
-  el.endingTitle.textContent = "故事落幕";
-  el.endingSummary.textContent = summary || "本局故事已经结束。";
-  el.endingEpilogue.textContent = epilogue;
-  el.endingEpilogue.hidden = !epilogue;
-  openDrawer(el.endingModal);
+  populateEndingModal(session);
 }
 
 function applyComposerNote(session, status, canAct, isGm, isLobby) {
@@ -2071,10 +2426,11 @@ function applyComposerNote(session, status, canAct, isGm, isLobby) {
     if (status === "ended") {
       const summary = session.ending || session.state?.ending || "";
       const epilogue = session.state?.ending_epilogue || "";
+      const title = endingDisplayTitle(session);
       // 明确这是“本局结局”，不是整个模组唯一的结局。
-      note = `本局结局（本故事有多个结局）${
-        summary ? `：${summary}` : "。"
-      }${epilogue ? ` ${epilogue}` : ""} 发送已关闭；可在下方提交反馈，或返回大厅保留角色。`;
+      note = `已达成结局「${title}」（${endingKindLabel(session)}）：${
+        summary || "本局故事已经结束。"
+      }${epilogue ? ` ${epilogue}` : ""} 发送已关闭；请先读完结局叙事与尾声，再点击结局消息下方的「查看结局结算与评价」，或返回大厅保留角色。`;
       tone = "ended";
     } else if (status === "cancelled") {
       note = "房间已取消，无法继续行动。";
@@ -2197,6 +2553,7 @@ function render() {
   el.sideNotebookView.hidden = false;
   if (isGm) {
     ensureGmAssistReady();
+    if (status !== "lobby") loadGmApprovals();
   }
   if (gmMember) {
     el.gmPlayerName.textContent = gmMember.is_ai
@@ -2287,6 +2644,7 @@ function render() {
     MODE_META.custom.avatar;
   renderMessages(session.messages, session.narration_nouns);
   renderQuestion(session.question, session.secret_thread);
+  renderEndingChoices(session, status, isGm, isLobby);
   renderActionSuggestions(session, status, isGm, isLobby);
   renderFeedback(session);
   if (session.character_panel) {
@@ -2763,6 +3121,63 @@ async function retainCharacter() {
   }
 }
 
+function renderEndingChoices(session, status, isGm, isLobby) {
+  if (!el.endingChoices) return;
+  const options = Array.isArray(session.state?.ending_choices)
+    ? session.state.ending_choices
+    : [];
+  const blocked =
+    status !== "playing" ||
+    isGm ||
+    isLobby ||
+    state.actionSending ||
+    Boolean(session.question || session.secret_thread) ||
+    options.length === 0;
+  if (blocked) {
+    el.endingChoices.hidden = true;
+    el.endingChoices.replaceChildren();
+    return;
+  }
+  el.endingChoices.hidden = false;
+  el.endingChoices.replaceChildren();
+  const label = document.createElement("span");
+  label.className = "ending-choices-label";
+  label.textContent = "终局抉择（明确选择后才会收束结局）";
+  el.endingChoices.appendChild(label);
+  options.forEach((option) => {
+    const text = String(option?.label || "").trim();
+    if (!text) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ending-choice-btn ghost tiny";
+    button.textContent = option.available ? text : `${text}（未满足条件）`;
+    button.disabled = !option.available;
+    button.title = option.available
+      ? "选择这条结局路线"
+      : option.reason || "尚未掌握足够线索";
+    if (option.available) {
+      button.addEventListener("click", () => {
+        if (state.actionSending) return;
+        if (el.input) el.input.value = text;
+        sendAction(text, option.choice);
+      });
+    }
+    el.endingChoices.appendChild(button);
+  });
+  const autoButton = document.createElement("button");
+  autoButton.type = "button";
+  autoButton.className = "ending-choice-btn ghost tiny";
+  autoButton.textContent = "不自行选择，按当前局势默认收束";
+  autoButton.title = "明确表示不选路线，由引擎按当前局势给出默认结局";
+  autoButton.addEventListener("click", () => {
+    if (state.actionSending) return;
+    const text = "我不再另行指定终局路线，按当前局势收束。";
+    if (el.input) el.input.value = text;
+    sendAction(text, "__auto__");
+  });
+  el.endingChoices.appendChild(autoButton);
+}
+
 function renderActionSuggestions(session, status, isGm, isLobby) {
   if (!el.actionSuggestions) return;
   const payload = session.state?.action_options || {};
@@ -3086,8 +3501,38 @@ function renderMessages(messages, narrationNouns = []) {
       // 结局叙事在消息流里单独标注，避免玩家只看到底部红框提示。
       const badge = document.createElement("span");
       badge.className = "message-badge ending";
-      badge.textContent = "本局结局";
+      const kind = message.payload?.ending_kind === "generated" ? "生成结局" : "预设结局";
+      const title = message.payload?.ending_title
+        ? `「${message.payload.ending_title}」`
+        : "";
+      badge.textContent = `达成结局${title} · ${kind}`;
       bubble.appendChild(badge);
+      const review = document.createElement("button");
+      review.type = "button";
+      review.className = "ghost tiny ending-review-btn";
+      review.textContent = "读完尾声 · 查看结局结算与评价";
+      review.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openEndingModal(state.session);
+      });
+      bubble.appendChild(review);
+    }
+    if (
+      message.kind === "narration" &&
+      message === visible[visible.length - 1] &&
+      status !== "ended" &&
+      !inDiscussion
+    ) {
+      const swipe = document.createElement("button");
+      swipe.type = "button";
+      swipe.className = "ghost tiny";
+      swipe.textContent = "换一种写法";
+      swipe.title = "保持状态与结果不变，重写这一回合的叙事";
+      swipe.addEventListener("click", (event) => {
+        event.stopPropagation();
+        swipeLastNarration();
+      });
+      bubble.appendChild(swipe);
     }
     const proposalId = message.payload?.proposal_id;
     if (message.kind === "chat" && proposalId) {
@@ -3719,7 +4164,7 @@ async function sendDiscussion(text) {
     const target = el.discussionTarget?.value || "all";
     const path = target.startsWith("ai:")
       ? `/api/v1/rooms/${state.sessionId}/ai-chat`
-      : `/api/v1/rooms/${state.sessionId}/chat`;
+      : `/api/v1/rooms/${state.sessionId}/discussion`;
     const body = target.startsWith("ai:")
       ? {
           profile_id: state.activeProfile.id,
@@ -6559,15 +7004,17 @@ el.roomStorySource.addEventListener("change", () => {
   const source = el.roomStorySource.value;
   el.presetSection.hidden = source !== "preset";
   applyCreateTagVisibility(source);
+  let activePreset = null;
   if (source === "preset") {
-    const preset =
+    activePreset =
       roomPreset(state.selectedPresetId) ||
       state.lobbyData?.lobby?.official_presets?.[0];
-    if (preset) {
-      renderPresetPregens(preset);
-      applyPresetDuration(preset);
+    if (activePreset) {
+      renderPresetPregens(activePreset);
+      applyPresetDuration(activePreset);
     }
   }
+  applyPresetTierVisibility(source, activePreset);
 });
 el.cancelCreateRoom.addEventListener("click", () =>
   closeDrawer(el.createRoomModal)
@@ -6846,11 +7293,33 @@ el.questionInput.addEventListener("input", () => {
   if (!state.questionStartedAt) state.questionStartedAt = Date.now();
   state.questionEditCount += 1;
 });
+function queueAction(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return;
+  if (state.actionSending) {
+    // 其它玩家行动处理中：排队等待当前回合结束，最多保留 3 条。
+    state.actionQueue.push(clean);
+    if (state.actionQueue.length > 3) {
+      state.actionQueue = state.actionQueue.slice(-3);
+    }
+    el.input.value = "";
+    return;
+  }
+  if (state.actionDebounceTimer) clearTimeout(state.actionDebounceTimer);
+  state.actionDebounceTimer = setTimeout(() => {
+    state.actionDebounceTimer = null;
+    sendAction(clean);
+  }, 300);
+}
+
 el.composer.addEventListener("submit", (event) => {
   event.preventDefault();
-  sendAction(el.input.value);
+  queueAction(el.input.value);
 });
 el.endingClose?.addEventListener("click", () => closeDrawer(el.endingModal));
+el.waitingStoryInjection?.addEventListener("change", () => {
+  updateStoryInjection(el.waitingStoryInjection.value);
+});
 el.map3dToggle?.addEventListener("click", () => {
   setMapView(state.mapView === "3d" ? "2d" : "3d");
 });

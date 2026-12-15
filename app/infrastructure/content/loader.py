@@ -127,6 +127,7 @@ class ContentPackLoader:
                 data=data,
                 mock_script=mock_script,
                 summary=self._module_summary(item, data),
+                preset_tier=self._preset_tier(item, data),
             )
 
         if not modules:
@@ -230,6 +231,13 @@ class ContentPackLoader:
                     )
         return script
 
+    @staticmethod
+    def _preset_tier(item: dict[str, Any], data: dict[str, Any]) -> str:
+        tier = str(data.get("preset_tier") or item.get("preset_tier") or "semi")
+        if tier not in {"full", "semi"}:
+            raise _invalid(f"模组 {item['id']} 的 preset_tier 非法：{tier}")
+        return tier
+
     def _module_summary(
         self, item: dict[str, Any], data: dict[str, Any]
     ) -> dict[str, Any]:
@@ -245,6 +253,7 @@ class ContentPackLoader:
             "players": dict(item.get("players") or data.get("players", {})),
             "content_rating": item.get("content_rating")
             or data.get("content_rating", ""),
+            "preset_tier": self._preset_tier(item, data),
             "genre": data.get("genre", ""),
             "tone": data.get("tone", ""),
             "difficulty": data.get("difficulty", ""),

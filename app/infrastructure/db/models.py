@@ -466,6 +466,11 @@ class RoomCharacter(Base):
     content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     snapshot_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     state_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # 角色背景/暗线是否提交给故事 Agent 或人类 KP：none / story_agent / kp。
+    # 保留角色默认 none；角色中心与局内创建角色默认注入。
+    story_injection: Mapped[str] = mapped_column(
+        String(16), default="story_agent", nullable=False
+    )
     snapshot_locked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -491,8 +496,11 @@ class ItemInstance(Base):
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
-    # 个人道具归属获得者；公共道具为空。
+    # 个人道具归属获得者；公共道具为空。真人用 profile_id，AI 同伴用 member_id。
     owner_profile_id: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True, index=True
+    )
+    owner_member_id: Mapped[int | None] = mapped_column(
         BigInteger, nullable=True, index=True
     )
     container: Mapped[str] = mapped_column(
@@ -511,7 +519,7 @@ class ItemInstance(Base):
     )
     node_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     clue_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    source_type: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    source_type: Mapped[str] = mapped_column(String(32), default="", nullable=False)
     source_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     # active / consumed / discarded；P0.3 只用 active。
     status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)

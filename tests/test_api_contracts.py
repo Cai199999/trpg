@@ -123,6 +123,9 @@ def test_static_assets_expose_mode_picker_and_dynamic_panel(
     assert 'id="room-allow-late"' in html
     assert 'id="room-allow-custom"' in html
     assert 'id="preset-section"' in html
+    assert 'id="preset-pregen-label"' in html
+    assert 'id="room-rules-label"' in html
+    assert 'id="room-rules-row"' in html
     assert 'id="create-tags"' in html
     assert 'id="match-modal"' in html
     assert 'id="match-tags"' in html

@@ -14,6 +14,7 @@ from app.domain.rulesets.states import STATE_LABELS
 from app.domain.narration_pacing import ENDING_INSTRUCTION, pressure_instruction
 from app.domain.token_budget import estimate_tokens
 from app.infrastructure.llm.base import LLMResult, reasoning_effort_param
+from app.infrastructure.llm.json_stream import iter_openai_deltas, partial_string
 
 SYSTEM_PROMPT = """你是 AI 跑团 __GM__。用中文叙事，规则、骰子、状态由工具执行，你只负责叙事和建议。
 只输出 JSON，不要 Markdown：
@@ -44,6 +45,12 @@ NPC 有 goal 与 attitude：叙事要体现他们的目的、立场和隐瞒，�
 引导要含蓄：不要把当前目标、节点提示或同一条线索逐轮复述；
 已确认的事实只用简短引用，优先用 NPC 反应、环境变化、时间压力或新细节推进，
 连续回合避免围绕同一物件打转。
+物品归属、背包内容与角色数值以上下文中的实时状态为准（world.inventory、
+world.party_inventory、npcs[].items 与实际道具/角色记录）；玩家要求某角色出示
+其不持有的物品时，按实际状态表现，不得按玩家预设凭空让其拿出；不要替其他
+玩家角色决定交出个人物品或执行个人行动。规划检定或使用道具时，只能从
+party[].attributes / skills、character 与实际 inventory/item 条目里选择，
+不得虚构角色卡没有的属性、技能、道具或物品 id。
 道具与属性变化是故事的一部分：场景自然出现可拾取、可消耗或可使用的物件时，
 可以调用 grant_item / item_agent_create 把它交给玩家；事件造成伤害、理智冲击、
 疲劳、幸运或其他属性变化时，调用 propose_effect 让引擎结算。
@@ -229,8 +236,124 @@ def _render_keeper_contract(keeper: dict[str, Any] | None) -> str:
     return "\n".join(lines)
 
 
+def _render_scene_keyframe(context: dict[str, Any]) -> str:
+    frame = context.get("scene_keyframe")
+    if not isinstance(frame, dict) or not frame:
+        return ""
+    lines = ["【本回合场景关键帧】"]
+    labels = (
+        ("location", "地点"),
+        ("scene_id", "场景"),
+        ("clock_min", "剧情时钟（分钟）"),
+        ("present_characters", "在场角色"),
+        ("present_npcs", "在场 NPC"),
+        ("node_title", "当前节点"),
+        ("objective", "当前目标"),
+        ("beats", "节点拍数"),
+        ("required_facts", "本节点必需事实"),
+        ("known_fact_texts", "已确认事实"),
+        ("san_triggers", "SAN 触发点"),
+        ("affordances", "可达方向"),
+        ("forbidden_reveals", "禁止提前揭示"),
+        ("pressure", "场景压力"),
+        ("closing_rule", "收尾规则"),
+    )
+    for key, label in labels:
+        value = frame.get(key)
+        if value in (None, "", [], {}):
+            continue
+        if isinstance(value, (list, dict)):
+            rendered = json.dumps(value, ensure_ascii=False)
+        else:
+            rendered = str(value)
+        lines.append(f"- {label}：{rendered}")
+    speakers = frame.get("speakers") or []
+    if speakers:
+        lines.append(
+            "- 口吻锚点（参考 voice.sample_lines，不要原样照抄）："
+            + json.dumps(speakers, ensure_ascii=False)
+        )
+    return "\n".join(lines)
+
+
+def _render_worldbook(context: dict[str, Any]) -> str:
+    entries = context.get("worldbook")
+    if not isinstance(entries, list) or not entries:
+        return ""
+    lines = ["【相关世界书条目（只作设定参考，不得提前揭示未发现真相）】"]
+    for entry in entries:
+        if isinstance(entry, dict) and entry.get("text"):
+            lines.append(f"- {entry.get('text')}")
+    return "\n".join(lines)
+
+
+def _render_narration_swipe(context: dict[str, Any]) -> str:
+    swipe = context.get("narration_swipe")
+    if not isinstance(swipe, dict) or not swipe.get("base"):
+        return ""
+    lines = [
+        "【叙事变体重写】在不改变事实、数值、工具结果、线索发现、NPC 反应与结局的前提下，"
+        "重写上一版叙事，作为同一回合的另一个版本；不要新增或删除关键事实，不替玩家决定。",
+        f"- 原叙事：{json.dumps(str(swipe.get('base') or ''), ensure_ascii=False)}",
+        f"- 玩家行动：{json.dumps(str(swipe.get('action') or ''), ensure_ascii=False)}",
+    ]
+    instruction = str(swipe.get("instruction") or "").strip()
+    if instruction:
+        lines.append(
+            f"- 额外要求：{json.dumps(instruction, ensure_ascii=False)}"
+        )
+    lines.append("只输出 JSON {\"narration\": \"\"}。")
+    return "\n".join(lines)
+
+
+def _render_perspective_keyframe(context: dict[str, Any]) -> str:
+    frame = context.get("perspective_keyframe")
+    if not isinstance(frame, dict) or not frame.get("focus"):
+        return ""
+    return (
+        "【第一人称视角聚焦（仅用于约束叙述视角，不得原样当成正文）】"
+        + str(frame.get("focus") or "")
+    )
+
+
+def _render_narration_revision(context: dict[str, Any]) -> str:
+    revision = context.get("narration_revision")
+    if not isinstance(revision, dict) or not revision:
+        return ""
+    lines = [
+        "【叙事修订要求】上一版草稿存在问题，请修正后输出完整 JSON 叙事；",
+        "只修正列出的问题，不新增关键事实、不改变工具结果、不替玩家决定。",
+        f"- 草稿：{json.dumps(str(revision.get('draft') or ''), ensure_ascii=False)}",
+        f"- 问题：{json.dumps(revision.get('issues') or [], ensure_ascii=False)}",
+    ]
+    return "\n".join(lines)
+
+
+def _render_style_guide(context: dict[str, Any]) -> str:
+    guide = context.get("style_guide")
+    if not isinstance(guide, dict) or not guide:
+        return ""
+    lines = ["【文风约束】"]
+    for key, value in guide.items():
+        if value in (None, "", [], {}):
+            continue
+        rendered = (
+            json.dumps(value, ensure_ascii=False)
+            if isinstance(value, (list, dict))
+            else str(value)
+        )
+        lines.append(f"- {key}：{rendered}")
+    return "\n".join(lines)
+
+
 def _phase_instruction(context: dict[str, Any]) -> str:
     phase = context.get("phase")
+    if phase == "perspective":
+        return (
+            "这是第一人称视角聚焦稿：只用 1–2 句以当前行动角色的第一人称写出"
+            "此刻最聚焦的感官、动作与未解决的张力；不推进剧情、不下结论、"
+            "不替角色决定。只输出 JSON {\"narration\": \"\"}。"
+        )
     if phase == "start":
         return (
             "这是开场叙事。严格按 module.opening 的场面、人物先后与人数写，"
@@ -274,6 +397,10 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "若 world.current_node.ending_choices 非空，且玩家已明确做出其中一种"
             "终局选择，resolve_node 必须同时传 choice，值取自 ending_choices；"
             "choice 决定结局，检定成败只作为代价，不要用关键词代替 choice。"
+            "如果玩家只是在提问、比较选项或尚未决定，不要调用 resolve_node 或不要传 "
+            "choice，系统会要求玩家显式选择；绝不能替玩家默认选择 ending_lost。"
+            "结局在数据上分 preset（故事原有结局）和 generated（故事无法收束时补出的新结局），"
+            "叙事不要自行编造结局，必须按工具返回的 ending 收束。"
             "单独行动（solo）只做私密调查，不推进队伍主线节点；"
             "resolve_node 返回 solo=True 时，叙事只写玩家独自看到的内容。"
             "需要玩家不可见的被动察觉、隐藏对抗或 NPC 暗中行动时，"
@@ -296,7 +423,10 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             ending = {}
         summary = str(ending.get("summary") or "").strip()
         epilogue = str(ending.get("epilogue") or "").strip()
-        detail = f"结局：{summary}。" if summary else ""
+        title = str(ending.get("title") or "").strip()
+        kind = str(ending.get("kind") or "preset").strip()
+        kind_label = "生成结局" if kind == "generated" else "预设结局"
+        detail = f"结局《{title}》（{kind_label}）：{summary}。" if summary else ""
         if epilogue:
             detail += f"尾声：{epilogue}。"
         return (
@@ -306,12 +436,26 @@ def _phase_instruction(context: dict[str, Any]) -> str:
     if phase == "narrate":
         state = context.get("check_state")
         label = STATE_LABELS.get(state, "无检定") if state else "无检定"
+        choice_required_note = (
+            "本轮处于终局节点但玩家尚未明确选择终局路线：不要写出结局，"
+            "叙事停在抉择之前，提示玩家在终局抉择中明确选择或选择按局势默认收束。"
+            if context.get("ending_choice_required")
+            else ""
+        )
         instruction = (
             f"这是叙事阶段。检定状态：{state or 'none'}（{label}）。"
             "必须严格按状态叙事：大失败/失败绝不能写成成功，"
             "大成功可以写得比普通成功更有利。"
-            "结合当前角色背景与动机，但不要替玩家做决定；"
+            "检定失败或大失败时不得给出新的完整线索结论，只能写失败、代价或反作用；"
+            "失败不能否定已经发现的线索或已确认事实，不得对已获得线索写“辨不清/听不清/看不真切”；"
+            "只能写成这次尝试没有获得新信息或付出了代价；"
+            "大失败只能写杂音、模糊听不清、物件损坏或明确反作用，"
+            "不得清晰说出任何角色姓名、线索原文或关键名词；"
+            "大成功获得线索时可以使用工具结果里的 bonus_detail 多透露一点细节。"
+            + choice_required_note
+            + "结合当前角色背景与动机，但不要替玩家做决定；"
             "不要主动揭示秘密或节点真相，只给引导与可发现的线索；"
+            "引用已知线索或关键引语时使用线索文本中的原句，不要自行改写同义说法；"
             "不要重复上一轮已经强调过的同一条线索或同一个物件；"
             "必须提及时用一句带过，并换一个观察角度或让 NPC/环境推动；"
             "若本轮有暗骰结果，只写玩家能感知到的后果，"
@@ -412,6 +556,12 @@ def build_system_prompt_with_sections(
                 "若叙事需要给出选择，只围绕这些可达方向展开，"
                 "不要暴露节点 ID、秘密或未发现的路径：" + "；".join(texts),
             )
+    add("worldbook", _render_worldbook(context))
+    add("style_guide", _render_style_guide(context))
+    add("scene_keyframe", _render_scene_keyframe(context))
+    add("perspective_keyframe", _render_perspective_keyframe(context))
+    add("narration_swipe", _render_narration_swipe(context))
+    add("narration_revision", _render_narration_revision(context))
     return "\n\n".join(parts), sections
 
 
@@ -440,6 +590,12 @@ def _user_context(context: dict[str, Any]) -> dict[str, Any]:
     phase = payload.get("phase")
     # 1) 诊断元数据只服务内部观测（快照/引导），模型读完也不需要。
     payload.pop("context_meta", None)
+    payload.pop("scene_keyframe", None)
+    payload.pop("style_guide", None)
+    payload.pop("worldbook", None)
+    payload.pop("narration_revision", None)
+    payload.pop("perspective_keyframe", None)
+    payload.pop("narration_swipe", None)
     # 2) run_sheet 是 Mock/适配器所需字段；真实模型要的 id/title/premise/
     #    opening/instance 已分别由 module、world、state 提供。
     payload.pop("run_sheet", None)
@@ -510,6 +666,7 @@ def _prompt_sections(
     }
 
 
+
 def _extract_json(text: str) -> dict[str, Any]:
     """从模型输出中提取第一个 JSON 对象，容忍尾随解释/第二个对象。"""
     cleaned = text.strip()
@@ -567,6 +724,15 @@ class OpenAICompatibleClient:
         self.model = settings.deepseek_model
         self.api_key = settings.deepseek_api_key
 
+    def _model_for_phase(self, phase: str) -> str:
+        if phase == "plan":
+            return settings.llm_plan_model or self.model
+        if phase == "ending":
+            return settings.llm_ending_model or settings.llm_narrate_model or self.model
+        if phase == "narrate":
+            return settings.llm_narrate_model or self.model
+        return self.model
+
     def _request(
         self,
         messages: list[dict[str, str]],
@@ -576,7 +742,7 @@ class OpenAICompatibleClient:
         phase: str = "",
     ) -> tuple[str, dict | None]:
         payload = {
-            "model": self.model,
+            "model": self._model_for_phase(phase),
             "temperature": temperature,
             "max_tokens": max_tokens,
             "messages": messages,
@@ -620,6 +786,93 @@ class OpenAICompatibleClient:
         for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
             merged[key] = int(first.get(key, 0)) + int(second.get(key, 0))
         return merged
+
+
+    def respond_stream(self, context: dict[str, Any], on_delta) -> LLMResult:
+        """流式版本：逐块解析 narration 字符串并回调，最终返回完整 LLMResult。"""
+        phase = context.get("phase")
+        system_prompt, _ = build_system_prompt_with_sections(context)
+        user_context = _user_context(context)
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": json.dumps(user_context, ensure_ascii=False)},
+        ]
+        max_tokens = _phase_max_tokens(phase)
+        temperature = settings.llm_temperature
+        prompt_sections = _prompt_sections(context, user_context)
+        meta = {"prompt_sections": prompt_sections}
+        payload = {
+            "model": self._model_for_phase(str(phase or "")),
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "messages": messages,
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            **reasoning_effort_param(str(phase or "")),
+        }
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        text = ""
+        emitted = ""
+        usage: dict[str, Any] | None = None
+        with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
+            with client.stream(
+                "POST",
+                f"{self.base_url}/chat/completions",
+                json=payload,
+                headers=headers,
+            ) as response:
+                if response.status_code >= 400:
+                    detail = response.read().decode("utf-8", "replace")[:300]
+                    raise RuntimeError(
+                        f"LLM 流式请求失败：{response.status_code} {detail}"
+                    )
+                for event in iter_openai_deltas(response.iter_lines()):
+                    if event.get("usage"):
+                        usage = event["usage"]
+                        continue
+                    if event.get("reasoning"):
+                        continue
+                    chunk = str(event.get("text") or "")
+                    if not chunk:
+                        continue
+                    text += chunk
+                    if phase in {"narrate", "ending", "start"}:
+                        partial = partial_string(text, "narration")
+                        if len(partial) > len(emitted):
+                            delta = partial[len(emitted):]
+                            emitted = partial
+                            if delta:
+                                on_delta(delta)
+        try:
+            parsed = _extract_json(text)
+        except ValueError:
+            # 模型偶发忽略 JSON 约束：回退普通响应链（带 JSON 格式重试）。
+            return self.respond(context)
+        if phase == "plan":
+            hint = parsed.get("intent_hint")
+            if isinstance(hint, dict):
+                meta["intent_hint"] = hint
+            return LLMResult(
+                narration="",
+                tool_calls=list(parsed.get("tool_calls", [])),
+                meta=meta,
+                usage=usage,
+            )
+        if phase == "narrate":
+            return LLMResult(
+                narration=str(parsed.get("narration", "")).strip() or "……",
+                meta=meta,
+                usage=usage,
+            )
+        return LLMResult(
+            narration=str(parsed.get("narration", "")).strip() or "……",
+            tool_calls=list(parsed.get("tool_calls", [])),
+            meta=meta,
+            usage=usage,
+        )
 
     def respond(self, context: dict[str, Any]) -> LLMResult:
         phase = context.get("phase")

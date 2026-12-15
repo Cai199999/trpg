@@ -23,6 +23,8 @@ class ModuleData:
     data: dict[str, Any]
     mock_script: dict[str, Any] | None = None
     summary: dict[str, Any] = field(default_factory=dict)
+    # 预设故事分级：full=完全预设（固定角色阵容），semi=半预设（允许玩家自建角色）。
+    preset_tier: str = "semi"
 
 
 @dataclass(frozen=True)

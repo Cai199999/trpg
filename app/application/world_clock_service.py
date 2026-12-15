@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 from sqlalchemy import select
 
 from app.config import settings
-from app.infrastructure.db.models import Room
+from app.infrastructure.db.models import Room, RoomActionLock, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 
@@ -56,18 +57,64 @@ class WorldClockWorker:
     def run_once(self) -> int:
         """推进所有进行中房间的世界时钟；返回触发的世界事件数。"""
         fired = 0
+        now = time.time()
+        tick_seconds = max(0.001, float(self.tick_seconds))
         with db_session() as session:
-            rooms = list(
+            room_ids = list(
                 session.scalars(
-                    select(Room).where(Room.status == "playing").order_by(Room.id)
+                    select(Room.id).where(Room.status == "playing").order_by(Room.id)
                 ).all()
             )
-            for room in rooms:
-                state = dict(room.state_json or {})
-                clock = int(state.get("world_clock_min", 0) or 0) + int(
-                    self.minutes_per_tick
+            now_utc = utcnow()
+            for room_id in room_ids:
+                # 行动进行中（持有数据库租约）不推进世界时钟；无效回合也不会
+                # 因后台 tick 而被记入世界时间。
+                lock = session.get(RoomActionLock, int(room_id))
+                if lock is not None and lock.expires_at is not None:
+                    expires = lock.expires_at
+                    if expires.tzinfo is None:
+                        from datetime import timezone
+
+                        expires = expires.replace(tzinfo=timezone.utc)
+                    if expires > now_utc:
+                        continue
+                room = session.scalar(
+                    select(Room).where(Room.id == int(room_id)).with_for_update()
                 )
+                if room is None:
+                    continue
+                state = dict(room.state_json or {})
+                last_tick = state.get("world_clock_last_tick_at")
+                if last_tick is None:
+                    # 旧房间/新房间首个 tick 立即推进一次并记录时间锚点。
+                    steps = 1
+                else:
+                    elapsed = now - float(last_tick or 0)
+                    # 多个进程同时运行时，用时间锚点与行锁保证总速率仍为 1 tick。
+                    steps = 1 if elapsed >= tick_seconds else 0
+                if steps <= 0:
+                    continue
+                state["world_clock_last_tick_at"] = now
+                before_clock = int(state.get("world_clock_min", 0) or 0)
+                clock = before_clock + int(self.minutes_per_tick) * steps
                 state["world_clock_min"] = clock
+                # 后台推进也必须写入世界时钟账本，调试和概览才能解释每次变化。
+                self.repo.append_event(
+                    session,
+                    room,
+                    "state.changed",
+                    "table",
+                    "table",
+                    "system",
+                    None,
+                    {
+                        "field": "world_clock_min",
+                        "before": before_clock,
+                        "after": clock,
+                        "reason": "world_clock_tick",
+                    },
+                    canon=True,
+                )
                 fired_keys = {
                     str(item) for item in (state.get("world_events_fired") or [])
                 }

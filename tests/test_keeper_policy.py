@@ -52,6 +52,11 @@ def test_keeper_contract_only_for_coc() -> None:
     assert contract["id"] == KEEPER_CONTRACT_ID
     assert any("失败前进" in item for item in contract["principles"])
     assert any("世界变化要落库" in item for item in contract["principles"])
+    assert any(
+        "角色知识边界" in item and "gm_truth" in item
+        for item in contract["principles"]
+    )
+    assert any("物品与数值以实时状态为准" in item for item in contract["principles"])
     assert keeper_contract("dnd5e_srd") is None
     assert keeper_contract("custom_d100") is None
 

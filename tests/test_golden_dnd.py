@@ -62,7 +62,9 @@ def test_dnd_golden_flow() -> None:
     # 节点 4：祭坛深处的低语。
     view = service.act(room_id, "我靠近祭坛深处听守誓者的低语")
     assert view.state["current_node_id"] == "kn_05"
-    assert "clue_04" in view.state["clues"]
+    # 本轮 arcana 检定失败：失败只付出代价，不发放核心线索。
+    assert view.state["node_outcomes"]["kn_04"] == "failure"
+    assert "clue_04" not in view.state["clues"]
 
     # 节点 5：毁掉祭坛，拒绝誓约，触发结局。
     view = service.act(room_id, "我毁掉灰石祭坛，拒绝这份誓约")

@@ -115,6 +115,7 @@ class LobbyService:
                     "premise": item.summary.get("premise", ""),
                     "duration_min": item.duration_min,
                     "players": item.players,
+                    "preset_tier": item.preset_tier,
                     "content_pack_id": pack.id,
                     "content_pack_version": pack.version,
                 }
@@ -159,6 +160,7 @@ class LobbyService:
                         "premise": module.summary.get("premise", ""),
                         "duration_min": module.duration_min,
                         "players": module.players,
+                        "preset_tier": module.preset_tier,
                     },
                     "pregen": pregen_payload,
                     "character_panel": asdict(panel),

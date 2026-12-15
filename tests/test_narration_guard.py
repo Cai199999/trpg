@@ -14,4 +14,5 @@ def test_public_narration_keeps_private_terms_masked() -> None:
     guard = NarrationGuard()
     result = guard.inspect("你把秘密说出口。", {}, private_terms=["你把秘密说出口。"])
     assert "你把秘密说出口" not in result.text
-    assert "……" in result.text
+    assert "……" not in result.text
+    assert "character_secret_line" in result.issues

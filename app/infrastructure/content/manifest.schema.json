@@ -73,6 +73,7 @@
             }
           },
           "content_rating": { "type": "string" },
+          "preset_tier": { "enum": ["full", "semi"] },
           "mock_script": { "type": "string" }
         }
       }

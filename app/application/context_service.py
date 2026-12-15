@@ -1,3 +1,4 @@
+import copy
 import json
 from dataclasses import asdict, replace
 from typing import Any
@@ -74,6 +75,33 @@ class ContextService:
         )
         self.digest_chars = digest_chars or settings.context_digest_chars
         self.retrieval_service = retrieval_service or RetrievalService(repo)
+
+    # 背景/暗线注入关闭或仅提交 KP 时，故事 Agent 只能看到机械/外观信息。
+    STORY_PRIVATE_CHARACTER_FIELDS = (
+        "background",
+        "secret_line",
+        "story",
+        "solo_hook",
+        "key_connections",
+        "important_person",
+        "meaningful_place",
+        "precious_item",
+    )
+
+    @classmethod
+    def character_for_story_context(
+        cls, room_character: RoomCharacter | None, sheet: dict[str, Any]
+    ) -> dict[str, Any]:
+        """仅当 story_injection=story_agent 时把背景/暗线交给故事 Agent。"""
+        mode = str(
+            getattr(room_character, "story_injection", "") or "story_agent"
+        ).strip()
+        if mode == "story_agent":
+            return sheet
+        cleaned = copy.deepcopy(sheet)
+        for field in cls.STORY_PRIVATE_CHARACTER_FIELDS:
+            cleaned.pop(field, None)
+        return cleaned
 
     def build(
         self,
@@ -277,6 +305,9 @@ class ContextService:
             else 1.0
         )
 
+        hook_events_context = self._triggered_hooks_for_context(
+            run_sheet, room_character, state
+        )
         world = {
             "title": room.title,
             "premise": run_sheet.get("premise", ""),
@@ -295,9 +326,7 @@ class ContextService:
             ),
             # 只暴露已经触发过的角色钩子，避免提前泄露未来剧情；
             # 故事 Agent 需要 event_id 才能调用 hook_action 记录玩家选择。
-            "hook_events": self._triggered_hooks_for_context(
-                run_sheet, room_character, state
-            ),
+            "hook_events": hook_events_context,
             "discovered_clues": discovered_clues,
             "known_conclusions": [
                 {
@@ -311,6 +340,11 @@ class ContextService:
             # 只用于让叙事自然引用/使用，不暴露未发现的公共道具。
             "inventory": self._inventory_for_context(
                 session, room, state, viewer_profile_id
+            ),
+            # 全队实际随身物品：物品归属以实时背包/角色卡为准，供 GM 核对。
+            "party_inventory": self._party_inventory_for_context(session, room),
+            "cold_archive": self.retrieval_service.retrieve_cold_archives(
+                session, room, action, viewer_profile_id
             ),
         }
 
@@ -384,12 +418,40 @@ class ContextService:
         if settings.llm_provider == "mock":
             # Mock 引擎需要内置脚本；真实模型不注入。
             slim_run_sheet["mock_script"] = run_sheet.get("mock_script")
-        character_context = active_sheet(room_character)
+        party_context = (
+            self._party_for_context(session, room) if phase == "plan" else []
+        )
+        character_context = self.character_for_story_context(
+            room_character, active_sheet(room_character)
+        )
         if ruleset.descriptor.id == "coc7e" and phase == "plan":
             # 只给规划阶段一个很小的社交摘要，帮助 Agent 按卡面选 approach；
             # 不重复完整 47 项技能表，叙事阶段也不需要。
             character_context = dict(character_context)
             character_context["social"] = social_profile(character_context)
+        ledgers = self._context_ledgers(
+            session,
+            room,
+            run_sheet,
+            state,
+            node_ids=all_node_ids,
+            resolved=resolved,
+            discovered_clues=discovered_clues,
+            hook_events=hook_events_context,
+        )
+        actors = self._party_inventory_for_context(session, room)
+        keyframe = self._scene_keyframe(
+            run_sheet=run_sheet,
+            state=state,
+            current_node=current_node,
+            scene_json=scene_json,
+            scene_pressure=scene_pressure,
+            phase=phase,
+            actor_cards=actors,
+            npcs=world["npcs"],
+            discovered_clues=discovered_clues,
+            required_facts=required_facts,
+        )
         return {
             "mode": mode,
             "phase": phase,
@@ -405,9 +467,7 @@ class ContextService:
             "character": character_context,
             # 规划阶段给故事 Agent 全队角色卡，允许它让任意真人/AI 角色
             # 承担检定；叙事阶段不需要这份完整数值，避免 token 膨胀。
-            "party": (
-                self._party_for_context(session, room) if phase == "plan" else []
-            ),
+            "party": party_context,
             "scene": scene_json,
             "scene_pressure": scene_pressure,
             "messages": messages,
@@ -423,7 +483,39 @@ class ContextService:
                 "summaries": summaries,
                 "highlights": highlights,
                 "decisions": decisions,
+                "layers": {
+                    "working": {
+                        "messages": len(messages),
+                        "budget_chars": self.char_budget,
+                    },
+                    "structured_state": {
+                        "present": True,
+                    },
+                    "summaries": {
+                        "count": len(summaries),
+                        "budget_chars": settings.memory_summary_context_budget,
+                    },
+                    "highlights": {
+                        "count": len(highlights),
+                        "budget_chars": settings.memory_highlight_context_budget,
+                    },
+                    "retrieval": {
+                        "count": retrieval.get("count", 0),
+                        "budget_chars": settings.retrieval_context_budget,
+                    },
+                },
             },
+            "knowledge_ledger": ledgers["knowledge"],
+            "foreshadowing_ledger": ledgers["foreshadowing"],
+            "scene_keyframe": keyframe,
+            "style_guide": (
+                run_sheet.get("style_guide")
+                if isinstance(run_sheet.get("style_guide"), dict)
+                else {}
+            ),
+            "worldbook": self._worldbook_for_context(
+                run_sheet, state, action, current_node
+            ),
             "context_meta": {
                 **message_meta,
                 "summary_count": len(summaries),
@@ -479,6 +571,7 @@ class ContextService:
                     "container": item.container,
                     "uses_remaining": item.uses_remaining,
                     "effects": list(item.effects_json or []),
+                    "clue_id": item.clue_id,
                 }
             )
         limit = max(1, int(settings.inventory_context_limit))
@@ -512,9 +605,312 @@ class ContextService:
                     ),
                     "skills": dict(sheet.get("skills") or {}),
                     "conditions": list(sheet.get("conditions") or []),
+                    "inventory": list(sheet.get("inventory") or []),
+                    "voice": (
+                        dict(sheet.get("voice"))
+                        if isinstance(sheet.get("voice"), dict)
+                        else {}
+                    ),
                 }
             )
         return party
+
+    def _worldbook_for_context(
+        self,
+        run_sheet: dict[str, Any],
+        state: dict[str, Any],
+        action: str,
+        current_node: dict[str, Any] | None,
+    ) -> list[dict[str, Any]]:
+        """按关键词/节点触发世界书条目；可见性条件来自状态，不满足不注入。"""
+        entries = run_sheet.get("worldbook")
+        if not isinstance(entries, list):
+            return []
+        text = str(action or "")
+        node_id = str((current_node or {}).get("id") or "")
+        clues = {str(item) for item in (state.get("clues") or [])}
+        flags = {str(item) for item in (state.get("flags") or [])}
+        matched: list[dict[str, Any]] = []
+        limit = max(1, int(settings.worldbook_context_limit))
+        for entry in entries:
+            if not isinstance(entry, dict) or not entry.get("text"):
+                continue
+            node_ids = [str(item) for item in (entry.get("node_ids") or []) if str(item)]
+            keywords = [str(item) for item in (entry.get("keywords") or []) if str(item)]
+            triggered = (node_id and node_id in node_ids) or any(
+                keyword in text for keyword in keywords
+            )
+            if not triggered:
+                continue
+            requires_clues = [
+                str(item) for item in (entry.get("requires_clues") or []) if str(item)
+            ]
+            if any(item not in clues for item in requires_clues):
+                continue
+            requires_flags = [
+                str(item) for item in (entry.get("requires_flags") or []) if str(item)
+            ]
+            if any(item not in flags for item in requires_flags):
+                continue
+            matched.append(
+                {
+                    "id": str(entry.get("id") or ""),
+                    "text": str(entry.get("text") or ""),
+                }
+            )
+            if len(matched) >= limit:
+                break
+        return matched
+
+    def _context_ledgers(
+        self,
+        session: Session,
+        room: Room,
+        run_sheet: dict[str, Any],
+        state: dict[str, Any],
+        *,
+        node_ids: list[str],
+        resolved: list[str],
+        discovered_clues: list[dict[str, Any]],
+        hook_events: list[dict[str, Any]],
+    ) -> dict[str, dict[str, Any]]:
+        """确定性派生：角色已知矩阵 + 伏笔/开放线索台账。
+
+        这里只搬运已有状态与 run sheet，不发明内容、不泄露未发现线索原文。
+        """
+        members: dict[int, str] = {}
+        for member in self.repo.list_members(session, room.id):
+            if member.role == "gm" or not member.profile_id:
+                continue
+            room_character = self.repo.get_room_character_for_member(
+                session, room.id, member.id
+            )
+            sheet = active_sheet(room_character) if room_character else {}
+            members[member.profile_id] = str(sheet.get("name") or "角色")
+        all_names = list(members.values())
+        participants = state.get("clue_participants") or {}
+        public_facts: list[dict[str, Any]] = []
+        discovered_ids = {str(item.get("id")) for item in discovered_clues}
+        for clue in discovered_clues:
+            clue_id = str(clue.get("id") or "")
+            pids = [
+                int(item)
+                for item in (participants.get(clue_id) or [])
+                if isinstance(item, (int, str)) and str(item).isdigit()
+            ]
+            known_by = [members[pid] for pid in pids if pid in members] or all_names
+            public_facts.append(
+                {
+                    "id": clue_id,
+                    "kind": "clue",
+                    "text": str(clue.get("text") or ""),
+                    "source_group": str(clue.get("source_group") or ""),
+                    "known_by": known_by,
+                }
+            )
+        conclusions_state = state.get("conclusions") or {}
+        if isinstance(conclusions_state, dict):
+            for conclusion in run_sheet.get("conclusions") or []:
+                cid = str(conclusion.get("id") or "")
+                if cid in conclusions_state:
+                    public_facts.append(
+                        {
+                            "id": cid,
+                            "kind": "conclusion",
+                            "text": str(conclusion.get("text") or ""),
+                            "source_group": "conclusion",
+                            "known_by": all_names,
+                        }
+                    )
+        shared_ids = [str(item.get("id")) for item in public_facts]
+        character_known = [
+            {
+                "profile_id": profile_id,
+                "name": name,
+                "shared_fact_ids": shared_ids,
+            }
+            for profile_id, name in members.items()
+        ]
+        open_clues = [
+            {
+                "id": str(clue.get("id") or ""),
+                "node_id": str(clue.get("node_id") or ""),
+                "tier": str(clue.get("tier") or "core"),
+                "source_group": str(clue.get("source_group") or ""),
+                "discovered": str(clue.get("id") or "") in discovered_ids,
+            }
+            for clue in run_sheet.get("clues") or []
+        ]
+        pending_conclusions = [
+            {
+                "id": str(item.get("id") or ""),
+                "text": str(item.get("text") or ""),
+                "formed": str(item.get("id") or "") in conclusions_state,
+            }
+            for item in run_sheet.get("conclusions") or []
+        ]
+        open_hooks = [
+            {
+                "id": str(item.get("id") or ""),
+                "field": str(item.get("field") or ""),
+                "status": str(item.get("status") or "active"),
+                "resolved": bool(item.get("resolved")),
+            }
+            for item in hook_events
+            if not item.get("resolved")
+        ]
+        node_titles = {
+            str(node.get("id") or ""): str(node.get("title") or "")
+            for node in run_sheet.get("key_nodes") or []
+        }
+        remaining_beats = [
+            node_titles[node_id]
+            for node_id in node_ids
+            if node_id in node_titles and node_id not in set(resolved)
+        ]
+        knowledge = {
+            "public_facts": public_facts,
+            "character_known": character_known,
+            "boundaries": [
+                "只有 public_facts 与当前角色自己的 secret_line 可被该角色当作已知。",
+                "未发现线索、gm_truth、其他角色的暗线不得作为已知事实。",
+                "需要分享秘密时通过私密频道或玩家明确行动。",
+            ],
+        }
+        foreshadowing = {
+            "open_clues": open_clues,
+            "conclusions": pending_conclusions,
+            "open_hooks": open_hooks,
+            "remaining_beats": remaining_beats,
+        }
+        return {"knowledge": knowledge, "foreshadowing": foreshadowing}
+
+    def _scene_keyframe(
+        self,
+        *,
+        run_sheet: dict[str, Any],
+        state: dict[str, Any],
+        current_node: dict[str, Any] | None,
+        scene_json: dict[str, Any],
+        scene_pressure: str,
+        phase: str,
+        actor_cards: list[dict[str, Any]],
+        npcs: list[dict[str, Any]],
+        discovered_clues: list[dict[str, Any]],
+        required_facts: list[str],
+    ) -> dict[str, Any]:
+        node = current_node or {}
+        links = node.get("links") or []
+        affordances = [
+            str(link.get("bridge") or link.get("to") or "").strip()
+            for link in links
+            if str(link.get("bridge") or link.get("to") or "").strip()
+        ]
+        ending_choices = node.get("ending_choices") or []
+        for choice in ending_choices:
+            text = str(
+                choice.get("narrative") or choice.get("label") or choice.get("choice") or ""
+            ).strip()
+            if text:
+                affordances.append(text)
+        speakers = []
+        for actor in actor_cards:
+            voice = actor.get("voice") if isinstance(actor.get("voice"), dict) else {}
+            if voice:
+                speakers.append({"name": actor.get("name", ""), "voice": voice})
+        for npc in npcs:
+            voice = npc.get("voice") if isinstance(npc.get("voice"), dict) else {}
+            if voice:
+                speakers.append({"name": npc.get("name", ""), "voice": voice})
+        guidance = node.get("guidance") or {}
+        return {
+            "location": str(
+                scene_json.get("name") or node.get("title") or ""
+            ),
+            "scene_id": str(node.get("scene_id") or ""),
+            "clock_min": int(state.get("clock_min", 0) or 0),
+            "present_characters": [
+                item.get("name", "") for item in actor_cards if item.get("name")
+            ],
+            "present_npcs": [
+                item.get("name", "") for item in npcs if item.get("name")
+            ],
+            "node_title": str(node.get("title") or ""),
+            "objective": str(guidance.get("story") or guidance.get("standard") or ""),
+            "beats": {
+                "done": int(node.get("beats_done", 0) or 0),
+                "required": int(node.get("beats_required", 1) or 1),
+            },
+            "required_facts": list(required_facts),
+            "known_fact_texts": [
+                str(clue.get("text") or "")
+                for clue in discovered_clues[-8:]
+                if str(clue.get("text") or "").strip()
+            ],
+            "san_triggers": list(node.get("san_triggers") or []),
+            "affordances": affordances,
+            "ending_choices": list(ending_choices),
+            "forbidden_reveals": [
+                "gm_truth",
+                "未发现线索原文",
+                "其他角色的 secret_line",
+                "未发生的后续节点内容",
+            ],
+            "pressure": scene_pressure,
+            "speakers": speakers,
+            "closing_rule": (
+                "结局叙事完整收束，不抛问句"
+                if phase == "ending"
+                else "常规回合最后一句必须是开放问句，不列选项菜单"
+            ),
+            "style_guide": (
+                run_sheet.get("style_guide")
+                if isinstance(run_sheet.get("style_guide"), dict)
+                else {}
+            ),
+        }
+
+    def _party_inventory_for_context(
+        self, session: Session, room: Room
+    ) -> list[dict[str, Any]]:
+        """全队角色当前实际随身物品；用于物品归属核对，不改变公开可见性。"""
+        result: list[dict[str, Any]] = []
+        for member in self.repo.list_members(session, room.id):
+            if member.role == "gm" or not member.profile_id:
+                continue
+            room_character = self.repo.get_room_character_for_member(
+                session, room.id, member.id
+            )
+            if room_character is None:
+                continue
+            sheet = active_sheet(room_character)
+            names = [
+                str(item).strip()
+                for item in (sheet.get("inventory") or [])
+                if str(item).strip()
+            ]
+            for item in self.repo.list_items(
+                session,
+                room.id,
+                profile_id=member.profile_id,
+                include_public=False,
+            ):
+                if item.container == "personal" and item.status == "active":
+                    if item.name not in names:
+                        names.append(item.name)
+            result.append(
+                {
+                    "profile_id": member.profile_id,
+                    "name": str(sheet.get("name") or "角色"),
+                    "items": names,
+                    "voice": (
+                        dict(sheet.get("voice"))
+                        if isinstance(sheet.get("voice"), dict)
+                        else {}
+                    ),
+                }
+            )
+        return result
 
     @staticmethod
     def _triggered_hooks_for_context(
@@ -579,6 +975,13 @@ class ContextService:
                         "attitude": npc.get("attitude", ""),
                         "knowledge": npc.get("knowledge", []),
                         "secret": npc.get("secret", ""),
+                        "items": list(npc.get("items") or []),
+                        "reluctance": list(npc.get("reluctance") or []),
+                        "voice": (
+                            dict(npc.get("voice"))
+                            if isinstance(npc.get("voice"), dict)
+                            else {}
+                        ),
                         "position": positions.get(str(npc.get("id") or "")),
                     }
                 )
@@ -604,6 +1007,14 @@ class ContextService:
                     "behavior_text": behavior_text,
                     "position": positions.get(npc_id),
                     "knowledge": knowledge_for_trust(npc, trust),
+                    # NPC 实际持有的物品（如钥匙）；叙事不得凭空转移。
+                    "items": list(npc.get("items") or []),
+                    "reluctance": list(npc.get("reluctance") or []),
+                    "voice": (
+                        dict(npc.get("voice"))
+                        if isinstance(npc.get("voice"), dict)
+                        else {}
+                    ),
                     # 只告诉模型“有秘密”，不提供原文；防止改写泄露。
                     "has_secret": bool(npc.get("secret")),
                 }
@@ -631,6 +1042,23 @@ class ContextService:
                         for clue in (run_sheet.get("clues") or [])
                         if clue.get("node_id") == node.get("id")
                     ],
+                    # 线索来源元数据：提示模型证词必须来自在场角色/NPC，文档可能需道具。
+                    "clue_details": [
+                        {
+                            "id": str(clue.get("id")),
+                            "tier": str(clue.get("tier") or "core"),
+                            "source_group": str(clue.get("source_group") or ""),
+                            "source_npc": str(clue.get("source_npc") or ""),
+                            "source_character": str(
+                                clue.get("source_character") or ""
+                            ),
+                            "requires_item": str(clue.get("requires_item") or ""),
+                            "discovered": str(clue.get("id"))
+                            in set(state.get("clues") or []),
+                        }
+                        for clue in (run_sheet.get("clues") or [])
+                        if clue.get("node_id") == node.get("id")
+                    ],
                     "links": node.get("links", []),
                     # 终局节点的显式选择；规划器必须用它填 resolve_node.choice，
                     # 不能只靠叙事关键词猜结局。
@@ -640,6 +1068,12 @@ class ContextService:
                         else []
                     ),
                     "guidance": node.get("guidance", {}),
+                    "san_triggers": [
+                        item
+                        for item in (run_sheet.get("san_triggers") or [])
+                        if isinstance(item, dict)
+                        and str(item.get("node_id") or "") == str(node.get("id") or "")
+                    ],
                     # 多拍场景：模型需要知道本节点还要推进几拍，避免一轮写完。
                     "beats_required": max(1, int(node.get("beats_required") or 1)),
                     "beats_done": int(
@@ -648,6 +1082,11 @@ class ContextService:
                     # 节奏推导需要显式压力与战斗标记；漏掉会让所有节点都退回 normal。
                     "pressure": node.get("pressure"),
                     "combat": bool(node.get("combat")),
+                    "scene_card": (
+                        dict(node.get("scene_card"))
+                        if isinstance(node.get("scene_card"), dict)
+                        else {}
+                    ),
                 }
         return None
 

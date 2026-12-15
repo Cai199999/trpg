@@ -203,3 +203,20 @@ def test_legacy_database_is_backfilled_without_data_loss(tmp_path: Path) -> None
     assert json.loads(state_json) == sheet
     assert event_ruleset is None
     assert fk_errors == []
+
+
+def test_item_source_type_column_holds_inventory_source(tmp_path: Path) -> None:
+    """character_inventory 等来源值不能超过 MySQL 列宽。"""
+    url = f"sqlite:///{tmp_path / 'head.db'}"
+    config = _config(url)
+    command.upgrade(config, "head")
+    engine = sa.create_engine(url)
+    try:
+        column = next(
+            item
+            for item in sa.inspect(engine).get_columns("item_instance")
+            if item["name"] == "source_type"
+        )
+        assert column["type"].length >= len("character_inventory")
+    finally:
+        engine.dispose()

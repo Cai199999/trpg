@@ -28,6 +28,8 @@ class ActionRequest(BaseModel):
     visibility: Literal["table", "solo"] = "table"
     # 加入指定的分头场景；不传时创建/继续自己的单独场景。
     scene_id: str | None = Field(default=None, max_length=64)
+    # 终局节点的显式选择；__auto__ 表示不自行选择、按默认局势收束。
+    choice: str | None = Field(default=None, max_length=64)
 
 
 class ProfileUpdate(BaseModel):
@@ -45,6 +47,9 @@ class RoomCharacterSpec(BaseModel):
     id: str | None = Field(default=None, max_length=64)
     character_id: int | None = Field(default=None, gt=0)
     sheet: dict[str, Any] | None = None
+    # 角色背景/暗线提交方式：default 按角色来源决定；none 不提交；
+    # story_agent 注入故事 Agent；kp 提交给人类 KP。
+    story_injection: Literal["default", "none", "story_agent", "kp"] | None = None
 
 
 class RoomCreateRequest(BaseModel):
@@ -186,6 +191,18 @@ class FeedbackRequest(BaseModel):
 class RoomSettingsRequest(BaseModel):
     profile_id: int = Field(gt=0)
     ai_auto_proposal: bool | None = None
+    gm_approval_enabled: bool | None = None
+
+
+class NarrationSwipeRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    instruction: str | None = Field(default=None, max_length=300)
+
+
+class GMApprovalRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    text: str | None = Field(default=None, max_length=2000)
+    reason: str | None = Field(default=None, max_length=200)
 
 
 class ReadyRequest(BaseModel):
@@ -196,6 +213,11 @@ class ReadyRequest(BaseModel):
 class SetRoomCharacterRequest(BaseModel):
     profile_id: int = Field(gt=0)
     character: RoomCharacterSpec | None = None
+
+
+class StoryInjectionRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    story_injection: Literal["none", "story_agent", "kp"]
 
 
 class ReconnectRequest(BaseModel):

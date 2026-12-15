@@ -44,6 +44,7 @@ class NarrationGuard:
         text: str,
         run_sheet: dict[str, Any] | None,
         private_terms: list[str] | None = None,
+        blocked_terms: list[str] | dict[str, str] | None = None,
     ) -> GuardResult:
         run_sheet = run_sheet or {}
         sanitized = text or ""
@@ -53,18 +54,38 @@ class NarrationGuard:
         for term in private_terms or []:
             term = str(term or "").strip()
             if term and term in sanitized:
-                sanitized = sanitized.replace(term, "……")
+                sanitized = sanitized.replace(term, "一段被隐去的秘密")
                 issues.append("character_secret_line")
+        # 失败/大失败时不得在叙事里泄露未获得线索的关键词或关键名字。
+        # 支持按词指定替换文本（人名替换为“某人”，避免把句子主语变成省略号）。
+        if isinstance(blocked_terms, dict):
+            term_items = [
+                (str(term).strip(), str(replacement or "一段听不清的话"))
+                for term, replacement in blocked_terms.items()
+                if str(term or "").strip()
+            ]
+        else:
+            term_items = [
+                (str(item).strip(), "一段听不清的话")
+                for item in (blocked_terms or [])
+                if str(item or "").strip()
+            ]
+        for term, replacement in sorted(
+            set(term_items), key=lambda item: len(item[0]), reverse=True
+        ):
+            if term in sanitized:
+                sanitized = sanitized.replace(term, replacement)
+                issues.append("withheld_reveal")
 
         truth = str(run_sheet.get("gm_truth") or "").strip()
         if truth and truth in sanitized:
-            sanitized = sanitized.replace(truth, "……")
+            sanitized = sanitized.replace(truth, "一段被隐去的真相")
             issues.append("gm_truth")
 
         for npc in run_sheet.get("npcs", []):
             secret = str(npc.get("secret", "") or "").strip()
             if secret and secret in sanitized:
-                sanitized = sanitized.replace(secret, "……")
+                sanitized = sanitized.replace(secret, "某个不为人知的秘密")
                 issues.append(f"npc_secret:{npc.get('id', '')}")
 
         for node in run_sheet.get("key_nodes", []):

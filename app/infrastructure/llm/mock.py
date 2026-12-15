@@ -13,6 +13,12 @@ from app.infrastructure.llm.base import LLMResult
 
 
 class MockLLMClient:
+    def respond_stream(self, context: dict[str, Any], on_delta) -> LLMResult:
+        result = self.respond(context)
+        if result.narration:
+            on_delta(result.narration)
+        return result
+
     def respond(self, context: dict[str, Any]) -> LLMResult:
         module = context.get("module") or {}
         script = module.get("mock_script") or {}

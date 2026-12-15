@@ -65,6 +65,8 @@ def diagnose_snapshots(
     room_id: int | None = None,
     ruleset_mode: str = "",
     guide_threshold: int = 3,
+    events: list[dict[str, Any]] | None = None,
+    room_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """把快照列表压成一份只读诊断报告；空列表返回 ok + 空指标。"""
     payloads = [item.get("payload") or {} for item in snapshots]
@@ -523,6 +525,114 @@ def diagnose_snapshots(
                 evidence={
                     "blocked_endings": semantic_blocked[:20],
                     "reachable_endings": semantic_reachable[:20],
+                },
+            )
+        )
+
+    event_list = list(events or [])
+    invalid_events = [
+        event for event in event_list if event.get("type") == "turn.invalid"
+    ]
+    if fallback or invalid_events:
+        invalid_turn_ids = [
+            str((event.get("payload") or {}).get("turn_id") or "")
+            for event in invalid_events
+        ] + list(fallback)
+        findings.append(
+            _finding(
+                "turn.invalid",
+                "warning",
+                f"检测到 {len(set(filter(None, invalid_turn_ids)))} 个无效回合"
+                "（模型不可用/叙事失败）；应确认未推进时钟与剧情时间。",
+                turn_ids=[item for item in invalid_turn_ids if item],
+                evidence={"invalid_events": len(invalid_events)},
+            )
+        )
+
+    clock_events = [
+        event
+        for event in event_list
+        if event.get("type") == "state.changed"
+        and (event.get("payload") or {}).get("field") == "world_clock_min"
+    ]
+    clock_rollbacks: list[int] = []
+    clock_jumps: list[int] = []
+    clock_gaps: list[int] = []
+    previous_after: int | None = None
+    for event in sorted(clock_events, key=lambda item: int(item.get("seq") or 0)):
+        payload = event.get("payload") or {}
+        before = payload.get("before")
+        after = payload.get("after")
+        if after is None:
+            continue
+        after_i = int(after)
+        before_i = int(before) if before is not None else None
+        if before_i is not None:
+            if after_i < before_i:
+                clock_rollbacks.append(int(event.get("seq") or 0))
+            if after_i - before_i > 5:
+                clock_jumps.append(int(event.get("seq") or 0))
+            if previous_after is not None and before_i != previous_after:
+                clock_gaps.append(int(event.get("seq") or 0))
+        previous_after = after_i
+    if clock_rollbacks:
+        findings.append(
+            _finding(
+                "clock.non_monotonic",
+                "warning",
+                f"世界时钟出现 {len(clock_rollbacks)} 次回退。",
+                evidence={"seqs": clock_rollbacks[:20]},
+            )
+        )
+    if clock_jumps:
+        findings.append(
+            _finding(
+                "clock.jump",
+                "warning",
+                f"世界时钟出现 {len(clock_jumps)} 次跳变（单次推进超过 5 分钟）。",
+                evidence={"seqs": clock_jumps[:20]},
+            )
+        )
+    if clock_gaps:
+        findings.append(
+            _finding(
+                "clock.discontinuity",
+                "warning",
+                f"世界时钟日志有 {len(clock_gaps)} 处前后值不连续。",
+                evidence={"seqs": clock_gaps[:20]},
+            )
+        )
+    if room_state is not None and room_state.get("world_clock_min") is None:
+        findings.append(
+            _finding(
+                "clock.missing",
+                "warning",
+                "房间状态缺少 world_clock_min（最终值为空）。",
+            )
+        )
+
+    clue_rejections = [
+        event for event in event_list if event.get("type") == "clue.source_rejected"
+    ]
+    if clue_rejections:
+        findings.append(
+            _finding(
+                "clue.source_mismatch",
+                "warning",
+                f"有 {len(clue_rejections)} 次线索来源与行动/场景不匹配被拒绝。",
+                turn_ids=[
+                    str((event.get("payload") or {}).get("turn_id") or "")
+                    for event in clue_rejections
+                ],
+                evidence={
+                    "clues": [
+                        (event.get("payload") or {}).get("clue_id")
+                        for event in clue_rejections[:20]
+                    ],
+                    "reasons": [
+                        (event.get("payload") or {}).get("reason")
+                        for event in clue_rejections[:10]
+                    ],
                 },
             )
         )

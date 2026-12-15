@@ -6,7 +6,7 @@
 - 分支：`feat/coc-3a-item-container`
 - 最近提交：`4feaa3b feat: 完善黑鸦堡暗线、终局与准备阶段体验`
 - 当前模组：`core_coc7e / the_sleepless_castle`
-- 全量测试：`671 passed`
+- 全量测试：`681 passed`
 - 当前平台范围：以当前工作树为准（包含本日已完成的边界、预设分级、确定性道具等改动）
 - 相关文档：
   - 内容/体验问题计划：`2026-12-14_followup_evolution_plan.md`
@@ -171,6 +171,26 @@
 4. 记忆/RAG 改动有召回正确率、串类/泄密/陈旧线索测试；
 5. 多人调度改动验证并发行动、回合排队、可见性隔离；
 6. 演进项按 Phase A → B → C 推进，未完成项不伪装为已完成。
+
+## 五（附）、2026-12-15 实施进度
+
+已完成：
+
+- Phase A1：`clue_12` 证词第二来源（覆盖仪式机制与钟声时机）；表格式 `san_triggers` 注入当前节点；终局 `choice_narrative` 叙事翻译；`pacing.beat_world_minutes` 按节点/拍推进世界时钟与压缩预案；暗线每节点最多 1 次且首条私聊提示默认结算。
+- Phase A2：实时物品/线索/属性约束（`party_inventory`、`npcs[].items`、`requires_item`、属性/技能来自角色卡与工具校验）。
+- Phase A3 / NG-1~4：角色与 NPC `voice` 锚点注入；每回合 `scene_keyframe` 放在系统提示末尾；显式 `knowledge_ledger`（已知矩阵/边界）与 `foreshadowing_ledger`（开放线索/结论/钩子/剩余节点）；`style_guide`。
+- Phase B1（部分）：主对局 `POST /rooms/{id}/actions/stream` SSE 逐字推送 narration，前端流式预览与回退；流式 JSON 解析失败/网络异常自动回退普通响应链；阶段延迟埋点 `phase_timings_ms`（含流式 `first_token_ms`）；模型分级配置 `llm_plan_model` / `llm_narrate_model` / `llm_ending_model`（空值回退主模型）。真实模型实测：角色断言钥匙不归自己、由维尔太太保管；模型偶发忽略 JSON 约束时回退普通响应，仍能产出正常叙事。
+- Phase B2：检索类别（npc/clue/system/narrative）与每类配额、线索事件纳入检索；四层记忆预算元数据；新增本地 bigram 哈希向量检索 `LocalHashingVectorRetriever`，默认关闭、`retrieval_vector_enabled` 开启时作为 BM25 补充召回并受 scope 过滤；新增跨局冷档案：房间结束时为每个参与者写入 `SessionArchive`（确定性摘要/角色快照/run sheet 摘要），新房间同档案/同内容包上下文注入 `world.cold_archive` 检索结果。
+- Phase B3：开局初始化 `turn_order` / `turn_member_id` / `turn_member_name`，主场景按座位严格轮转并拒绝越权行动（`NOT_YOUR_TURN`），每次主线行动后推进；单独行动不受主线顺序限制；前端行动防抖（300ms）+ 等待队列；服务端并发锁、讨论区 OOC 仅写入 `room.chat`（`ooc=true`，不进 GM 上下文）、可见性与暗线隔离沿用。
+- Phase B4 / NG-5：叙事校验失败时单次修订闭环 + 修订元数据；规则/语义复核后仍失败才回退；叙事后果审计与候选行动并行生成，缩短回合尾部延迟；候选预热缓存（`ActionOptionAgent.prefetch` 在叙事返回后立即后台预热 action_options，按叙事文本缓存并支持 TTL/容量上限；`generate` 命中缓存不重复调用模型；mock/关闭开关时跳过）。
+- Phase C：NG-6 关键词世界书（含线索门槛）；NG-7 生成式故事节点 `scene_card`；NG-8 `style_guide` 文风约束；NG-9 可选第一人称视角中间稿（`narration_perspective_intermediate_enabled`，仅单独行动/高压/结局可触发，默认关闭，渲染为 `perspective_keyframe` 约束最终叙事）；房间检查点 `POST/GET /rooms/{id}/checkpoints` 与 `POST /rooms/{id}/checkpoints/{checkpoint_id}/restore`（快照包含状态/run sheet/场景/角色/道具，仅房主可创建与恢复）。
+- Phase C 追加：人类 GM 每回合审批流（房间设置 `gm_approval_enabled`，玩家行动挂起为待审批，`GET /rooms/{id}/gm-approvals`、`POST .../approve`、`POST .../reject`，审批通过可改写行动文本后按原玩家执行；GM 辅助面板内增加待审批行动列表、改写文本框、批准/驳回按钮）；正文 Swipe（`POST /rooms/{id}/narrations/swipe`，保持状态/工具结果不变生成同回合 variant，写入 `narrative.completed.payload.variants` 并绑定 `turn_id`/状态版本，前端最近一条叙事显示“换一种写法”按钮）；四名预设角色补充 `solo_hook`（单人触发点 + 私人线索）改善单人暗线厚度；增加 OpenAI 兼容 embeddings 适配器 `OpenAIEmbeddingVectorRetriever`（配置 `embedding_api_url`/`embedding_model`/`embedding_api_key` 后启用，失败回退本地哈希向量）。
+
+尚未落地（后续继续）：
+
+- 盲评人工评分补齐与完整真实模型多轮长局验收记录；
+- 真实 embedding 服务实测（本地哈希向量已提供接口、开关与测试）；
+- 候选预热缓存（当前已将后果审计与候选行动并行生成，首 token/阶段耗时已埋点）。
 
 ## 六、与旧计划的关系
 

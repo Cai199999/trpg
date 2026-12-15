@@ -391,6 +391,7 @@ class GameRepository:
         room: Room,
         *,
         owner_profile_id: int | None,
+        owner_member_id: int | None = None,
         container: str,
         item_type: str,
         name: str,
@@ -406,6 +407,7 @@ class GameRepository:
         item = ItemInstance(
             room_id=room.id,
             owner_profile_id=owner_profile_id,
+            owner_member_id=owner_member_id,
             container=container,
             item_type=item_type,
             name=name,
@@ -441,6 +443,7 @@ class GameRepository:
         room_id: int,
         *,
         profile_id: int | None = None,
+        member_id: int | None = None,
         include_public: bool = True,
         container: str | None = None,
         status: str | None = "active",
@@ -453,6 +456,8 @@ class GameRepository:
         visibility = []
         if profile_id is not None:
             visibility.append(ItemInstance.owner_profile_id == profile_id)
+        if member_id is not None:
+            visibility.append(ItemInstance.owner_member_id == member_id)
         if include_public:
             if profile_id is None:
                 visibility.append(ItemInstance.container == "public")
@@ -500,6 +505,7 @@ class GameRepository:
             "id": item.id,
             "room_id": item.room_id,
             "owner_profile_id": item.owner_profile_id,
+            "owner_member_id": getattr(item, "owner_member_id", None),
             "container": item.container,
             "item_type": item.item_type,
             "name": item.name,
@@ -936,6 +942,11 @@ class GameRepository:
         for event in events:
             payload = event.payload_json or {}
             if event.type == "narrative.completed":
+                # 叙事变体只保留在事件日志里；消息视图只暴露当前选中的正文，
+                # 避免旧/新写法一起进入会话视图或上下文。
+                display_payload = {
+                    key: value for key, value in payload.items() if key != "variants"
+                }
                 messages.append(
                     MessageView(
                         id=event.id,
@@ -945,7 +956,7 @@ class GameRepository:
                         created_at=(
                             event.created_at.isoformat() if event.created_at else ""
                         ),
-                        payload=payload,
+                        payload=display_payload,
                     )
                 )
             elif event.type == "action.declared":
@@ -1323,6 +1334,7 @@ class GameRepository:
         members: list[dict[str, Any]] | None = None,
         current_member_id: int | None = None,
         viewer_profile_id: int | None = None,
+        ending_choices: list[dict[str, Any]] | None = None,
     ) -> SessionView:
         room_character = actor_character or self.get_room_character(session, room.id)
         scene = self.get_scene(session, room.id)
@@ -1548,6 +1560,11 @@ class GameRepository:
             avatar=sheet.get("avatar"),
         )
         state = dict(room.state_json or {})
+        state["world_clock_min"] = int(state.get("world_clock_min") or 0)
+        # 终局抉择由应用层根据当前节点与线索实时计算，不持久化进房间状态。
+        state.pop("ending_choices", None)
+        if ending_choices:
+            state["ending_choices"] = list(ending_choices)
         # 旧 state_json 里的线程仅做兼容清理，不再作为运行时来源。
         state.pop("secret_threads", None)
         secret_thread = None

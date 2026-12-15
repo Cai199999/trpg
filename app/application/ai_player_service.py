@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 
+from app.application.ai_director_agent import AIDirectorAgent
 from app.config import settings
 from app.infrastructure.db.models import Event, Room
 from app.infrastructure.db.session import db_session
@@ -35,7 +36,41 @@ def _text_bigrams(text: str) -> set[str]:
     return {"".join(chars[index : index + 2]) for index in range(len(chars) - 1)}
 
 
+def public_party_members(session, room_id: int, members) -> list[dict[str, Any]]:
+    """AI 同伴的公开资料；不把暗线原文交给调度 Agent。"""
+    from app.infrastructure.db.models import RoomCharacter
+    from app.rulesets.custom_d100.common import active_sheet
+
+    party: list[dict[str, Any]] = []
+    for member in members:
+        room_character = session.scalar(
+            select(RoomCharacter).where(
+                RoomCharacter.room_id == room_id,
+                RoomCharacter.member_id == member.id,
+            )
+        )
+        if room_character is None:
+            continue
+        sheet = active_sheet(room_character)
+        profile = AIPlayerService.public_character_profile(sheet)
+        party.append(
+            {
+                "member_id": member.id,
+                "name": profile["name"],
+                "occupation": profile["occupation"],
+                "age": profile["age"],
+                "gender": profile["gender"],
+                "background": profile["background"],
+            }
+        )
+    return party
+
+
 class AIPlayerService:
+    @staticmethod
+    def _speaker_party(session, room_id: int, members) -> list[dict[str, Any]]:
+        return public_party_members(session, room_id, members)
+
     def choose_action(
         self,
         *,
@@ -408,6 +443,112 @@ class AIPlayerService:
         index = int((node or {}).get("_fallback_index") or 0) % len(_FALLBACK_ACTIONS)
         return _FALLBACK_ACTIONS[index]
 
+    @staticmethod
+    def public_character_profile(character: dict[str, Any]) -> dict[str, Any]:
+        """角色 Agent 可用的公开档案：只含姓名、职业与公开背景/目的。
+
+        暗线、私密钩子、属性技能和其他角色信息都不在公开档案里。
+        """
+        background = character.get("background")
+        if isinstance(background, dict):
+            background_text = str(
+                background.get("personal_description")
+                or background.get("ideology")
+                or ""
+            )
+        else:
+            background_text = str(background or "")
+        return {
+            "name": str(character.get("name") or "同伴")[:60],
+            "occupation": str(character.get("occupation") or "")[:60],
+            "age": str(character.get("age") or "")[:20],
+            "gender": str(character.get("gender") or "")[:20],
+            "background": background_text[:300],
+        }
+
+    def introduce(
+        self,
+        *,
+        room_title: str,
+        premise: str,
+        profile: dict[str, Any],
+    ) -> str:
+        """开局简短自我介绍：只使用该角色的公开档案，不读取暗线。"""
+        clean_profile = {
+            "name": str(profile.get("name") or "同伴")[:60],
+            "occupation": str(profile.get("occupation") or "")[:60],
+            "age": str(profile.get("age") or "")[:20],
+            "gender": str(profile.get("gender") or "")[:20],
+            "background": str(profile.get("background") or "")[:300],
+        }
+        if settings.llm_provider != "mock" and settings.deepseek_api_key:
+            try:
+                text = self._generate_intro(
+                    room_title=room_title,
+                    premise=premise,
+                    profile=clean_profile,
+                )
+                text = " ".join(str(text or "").split()).strip().strip('"“”')
+                if text:
+                    return text[:160]
+            except Exception:
+                pass
+        return self._fallback_intro(clean_profile)
+
+    @staticmethod
+    def _fallback_intro(profile: dict[str, Any]) -> str:
+        """无模型/模型失败时的兜底：只用公开档案拼一句介绍。"""
+        name = str(profile.get("name") or "同伴")
+        occupation = str(profile.get("occupation") or "").strip()
+        background = str(profile.get("background") or "").strip()
+        head = f"我是{name}" + (f"，{occupation}" if occupation else "") + "。"
+        if background:
+            return (head + background)[:160]
+        return head
+
+    def _generate_intro(
+        self,
+        *,
+        room_title: str,
+        premise: str,
+        profile: dict[str, Any],
+    ) -> str:
+        system = (
+            "你在桌上角色扮演游戏里扮演一名调查员，现在队伍刚集合，"
+            "轮到你用这个角色的口吻做一句简短自我介绍。"
+            "只能使用提供的公开信息（姓名、职业、公开背景与自己的工作/目的）。"
+            "不得透露、猜测或编造自己的暗线、秘密、GM 信息或其他角色的信息。"
+            "第一人称，20–60 个中文字；只输出介绍文本，不要 JSON、引号或解释。"
+        )
+        user = {
+            "room": room_title,
+            "premise": str(premise or "")[:300],
+            "character": profile,
+        }
+        payload = {
+            "model": settings.ai_player_model or settings.deepseek_model,
+            "temperature": 0.7,
+            "max_tokens": settings.ai_player_action_max_tokens,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
+            ],
+            **reasoning_effort_param(),
+        }
+        headers = {
+            "Authorization": f"Bearer {settings.deepseek_api_key}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=30) as client:
+            response = client.post(
+                f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+                json=payload,
+                headers=headers,
+            )
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        return " ".join(str(content or "").split()).strip()
+
     def reply_to_player(
         self,
         *,
@@ -463,6 +604,7 @@ class AIPlayerService:
             "你在桌上角色扮演游戏里扮演一名调查员，正在和同伴在桌边讨论。"
             "用这个角色的姓名、职业、性格和说话方式，回一句话给同伴。"
             "20–60 个中文字；只写对话，不写行动结果、不掷骰、不写系统用语。"
+            "你只能知道自己的角色资料，不能知道其他角色的暗线或私密信息；"
             "只能使用普通玩家也能看到的公开叙事与讨论信息；"
             "不得看到 DM 私密、暗骰或其他玩家私密消息；"
             "不得向其他玩家透露自己的暗线或任务，除非故事 Agent 明确要求。"
@@ -606,6 +748,7 @@ class AIPlayerService:
             "discussion 10–30 字，像角色本人在桌边开口，不要用 AI/系统口吻；"
             "action 第一人称、20–60 字；"
             "不写结果、不掷骰、不替其他玩家行动、不写系统或规则用语。"
+            "你只能知道自己的角色资料，不能知道其他角色的暗线或私密信息；"
             "只能使用普通玩家也能看到的公开叙事与讨论信息；"
             "不得看到 DM 私密、暗骰或其他玩家的私密消息；"
             "不得向其他玩家透露自己的暗线或任务，除非故事 Agent 明确要求。"
@@ -941,6 +1084,7 @@ class AIPlayerWorker:
                 ).all()
             )
             candidate: dict[str, Any] | None = None
+            intro_room_id: int | None = None
             for room in rooms:
                 state = dict(room.state_json or {})
                 if state.get("ai_autoplay") is not True:
@@ -953,6 +1097,9 @@ class AIPlayerWorker:
                 members = self._ai_members(session, room.id)
                 if not members:
                     continue
+                if (state.get("ai_intro") or {}).get("complete") is not True:
+                    intro_room_id = room.id
+                    break
                 pending = state.get("pending_question")
                 if isinstance(pending, dict):
                     pending_member = int(pending.get("member_id") or 0)
@@ -1020,9 +1167,14 @@ class AIPlayerWorker:
                     "room_id": room.id,
                     "title": room.title,
                     "node": node,
+                    "premise": str((room.run_sheet_json or {}).get("premise") or ""),
                     "narrative": str(
                         (last_narrative.payload_json or {}).get("text") or ""
                     ),
+                    "recent_chat": [
+                        str((event.payload_json or {}).get("text") or "")
+                        for event in recent_chats
+                    ][-6:],
                     "party": party,
                     "player_action": str((action_payload or {}).get("text") or ""),
                     "narrative_seq": narrative_seq,
@@ -1033,18 +1185,31 @@ class AIPlayerWorker:
                 state["ai_autoplay_last_at"] = now
                 room.state_json = state
                 break
+        if intro_room_id is not None:
+            from app.application.game_service import GameService
+
+            try:
+                GameService().ensure_ai_introductions(intro_room_id)
+            except Exception:
+                pass
+            return None
         if candidate is None:
             return None
-        # 发言调度可能需要一次模型调用；必须在数据库事务外执行，
+        # 调度 Agent 只接收公开叙事/讨论和公开角色档案；必须在数据库事务外执行，
         # 避免 SQLite 读锁/MySQL 长事务拖住其他写请求。
-        speaker_id = AIPlayerService().choose_table_speaker(
+        plan = AIDirectorAgent().choose_speakers(
+            stage="opinion",
             room_title=candidate["title"],
-            node=candidate["node"],
+            premise=candidate.get("premise", ""),
             narrative=candidate["narrative"],
+            discussion=candidate.get("recent_chat", []),
             party=candidate["party"],
-            player_action=candidate["player_action"],
+            player_message=candidate.get("player_action", ""),
             exclude_member_ids=set(candidate["spoken_members"]),
+            limit=1,
         )
+        speaker_ids = plan.get("speaker_ids") or []
+        speaker_id = int(speaker_ids[0]) if speaker_ids else None
         spoken = dict(candidate["spoken"])
         spoken_members = set(candidate["spoken_members"])
         if speaker_id is not None:
@@ -1089,41 +1254,7 @@ class AIPlayerWorker:
     @staticmethod
     def _speaker_party(session, room_id: int, members) -> list[dict[str, Any]]:
         """AI 同伴的公开资料；不把暗线原文交给发言调度。"""
-        from app.infrastructure.db.models import RoomCharacter
-        from app.rulesets.custom_d100.common import active_sheet
-
-        party: list[dict[str, Any]] = []
-        for member in members:
-            room_character = session.scalar(
-                select(RoomCharacter).where(
-                    RoomCharacter.room_id == room_id,
-                    RoomCharacter.member_id == member.id,
-                )
-            )
-            if room_character is None:
-                continue
-            sheet = active_sheet(room_character)
-            background = sheet.get("background")
-            if isinstance(background, dict):
-                background_text = str(
-                    background.get("personal_description")
-                    or background.get("ideology")
-                    or ""
-                )
-            else:
-                background_text = str(background or "")
-            party.append(
-                {
-                    "member_id": member.id,
-                    "name": str(sheet.get("name") or "同伴"),
-                    "occupation": str(sheet.get("occupation") or ""),
-                    "background": background_text,
-                    "important_person": str(sheet.get("important_person") or ""),
-                    "precious_item": str(sheet.get("precious_item") or ""),
-                    "meaningful_place": str(sheet.get("meaningful_place") or ""),
-                }
-            )
-        return party
+        return public_party_members(session, room_id, members)
 
     @staticmethod
     def _ai_members(session, room_id: int):

@@ -1,6 +1,7 @@
 {
   "schema_version": "1.0",
   "id": "the_sleepless_castle",
+  "preset_tier": "full",
   "title": "黑鸦堡的雨夜",
   "genre": "cosmic_horror",
   "tone": "阴冷、悬疑、心理压迫",
@@ -35,8 +36,8 @@
     "recommended": 4,
     "max": 4
   },
-  "premise": "黑鸦堡连续多夜出现异象：家具移位、湿脚印、午夜钟声。档案员因为怪事频发，邀请了一位侦探；侦探带着他的睡眠医生同行，看守已经在堡里多年。三个人先聚在门厅，第四个人在雨夜推门进来。起初没有人知道，这些怪事与二十年前的一场失踪有关。",
-  "opening": "雨夜，黑鸦堡的门厅里已经有三个人：档案员、睡眠医生和看守。他们因不同的理由留在这里，也各自守着一点没说出口的事。第四个人——受邀的侦探——推门进来，衣角滴着水。他的眼圈很重，说进堡后睡得更差了。地毯上有一串湿脚印，从大门延伸到塔楼，却没有回程。管家维尔太太说，上一批调查者已经三天没有消息。壁炉里的火忽然低下去，楼上传来一声闷响。你们准备先查哪里？",
+  "premise": "黑鸦堡连续多夜出现异象：家具移位、湿脚印、午夜钟声。档案员因为怪事频发，邀请了一位侦探；侦探带着他的睡眠医生同行，仆人从出生起就在堡里。三个人先聚在门厅，第四个人在雨夜推门进来。起初没有人知道，这些怪事与二十年前的一场失踪有关；眼下四个人都要先弄清这串湿脚印和楼上的动静。",
+  "opening": "雨夜，黑鸦堡的门厅里已经有三个人：档案员、睡眠医生和仆人。他们因不同的理由留在这里，也各自守着一点没说出口的事。第四个人——受邀的侦探——推门进来，衣角滴着水。他的眼圈很重，说进堡后睡得更差了。地毯上有一串湿脚印，从大门延伸到塔楼，却没有回程。管家维尔太太说，上一批调查者已经三天没有消息。壁炉里的火忽然低下去，楼上传来一声闷响。你们因为不同的理由来到或留在黑鸦堡，但眼下都得先弄清这串湿脚印和楼上的动静。你们准备先查哪里？",
   "character_requirements": {
     "minimums": {
       "str": 40,
@@ -72,13 +73,136 @@
     ],
     "notes": "队伍中至少 1 人 POW ≥ 50，至少 1 人 INT ≥ 50；四人预设角色满足条件。"
   },
+  "san_triggers": [
+    {
+      "id": "san_kn01_beat2",
+      "node_id": "kn_01",
+      "beat": 2,
+      "trigger": "确认湿脚印通向塔楼且没有回程",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn02_beat1",
+      "node_id": "kn_02",
+      "beat": 1,
+      "trigger": "直视镜中慢半拍的倒影",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn03_beat2",
+      "node_id": "kn_03",
+      "beat": 2,
+      "trigger": "在地窖看到与威廉鞋底吻合的靴印",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn04_beat3",
+      "node_id": "kn_04",
+      "beat": 3,
+      "trigger": "听完整段录音里另一个声音的回应",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 2
+    },
+    {
+      "id": "san_kn05_beat1",
+      "node_id": "kn_05",
+      "beat": 1,
+      "trigger": "看见钟楼墙上未完成的艾德蒙·维尔名字",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 2
+    },
+    {
+      "id": "san_kn05_beat3",
+      "node_id": "kn_05",
+      "beat": 3,
+      "trigger": "面对最后一声钟声的落笔或割绳选择",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 2
+    }
+  ],
+  "pacing": {
+    "beat_world_minutes": 1,
+    "node_world_minutes": {},
+    "compression_plan": {
+      "kn_02": "若时间紧张，可把镜厅并入门厅后的过渡拍，仅保留倒影异常与铜框线索。",
+      "kn_03": "若时间紧张，可直接沿泥水迹进入地窖，保留靴印与旧日记，压缩追问段落。"
+    }
+  },
+  "style_guide": {
+    "paragraphs": "常规回合 1–2 段；高压回合只写最必要的动作与反应。",
+    "sentence_rhythm": "句长长短交错；紧张处短句，观察处可稍缓。",
+    "forbidden_phrases": [
+      "不是A而是B式排比",
+      "万能动作短语",
+      "大段解释腔"
+    ],
+    "closing": "常规回合留下新问题或可行动钩子；结局用具体画面收束。"
+  },
+  "worldbook": [
+    {
+      "id": "wb_wet_tracks",
+      "keywords": [
+        "湿脚印",
+        "脚印"
+      ],
+      "text": "门厅地毯上的湿脚印从大门延伸到塔楼，没有回程。"
+    },
+    {
+      "id": "wb_tower_keys",
+      "keywords": [
+        "钥匙",
+        "塔楼门",
+        "门锁"
+      ],
+      "text": "塔楼门的钥匙由维尔太太自己保管；玛拉只是偶尔巡夜的仆人。"
+    },
+    {
+      "id": "wb_dark_archive",
+      "keywords": [
+        "档案室",
+        "档案",
+        "旧日记"
+      ],
+      "text": "黑鸦堡档案室里堆着几代主人的旧档，卢卡斯把最旧的箱子收在角落。"
+    },
+    {
+      "id": "wb_bell_marks",
+      "keywords": [
+        "钟楼",
+        "名字",
+        "钟腹"
+      ],
+      "text": "钟楼墙上有一道未刻完的名字，钟腹内壁还有更旧的刻痕。"
+    },
+    {
+      "id": "wb_old_case",
+      "keywords": [
+        "二十年前",
+        "旧案",
+        "失踪案"
+      ],
+      "requires_clues": [
+        "clue_03"
+      ],
+      "text": "旧档里提过二十年前城堡主人办过一场仪式，之后有人失踪。"
+    }
+  ],
   "npc_events": [
     {
       "id": "vale_ally_warning",
       "npc_id": "mrs_vale",
       "min_trust": 3,
       "at_world_minutes": 10,
-      "text": "维尔太太在走廊尽头等你们，压低声音说：塔楼的门钥匙在看守玛拉的值夜钥匙串上。别让她知道是我说的。",
+      "text": "维尔太太在走廊尽头等你们，压低声音说：塔楼的门钥匙一向由我保管；玛拉只是偶尔巡夜，不会拦你们。别让她知道是我放你们上去的。",
       "flags": [
         "vale_helped"
       ],
@@ -125,19 +249,32 @@
         "id": "ally",
         "min_trust": 3,
         "text": "「{npc}」开始主动替你留意走廊里的动静。",
-        "flags": ["npc_ally"]
+        "flags": [
+          "npc_ally"
+        ]
       },
       {
         "id": "cold",
         "max_trust": 0,
         "text": "「{npc}」不再主动和你说话。",
-        "flags": ["npc_hostile"]
+        "flags": [
+          "npc_hostile"
+        ]
       }
     ],
     "repair_actions": {
-      "apologize": {"trust_delta": 1, "requires_betrayed": true},
-      "compensate": {"trust_delta": 2, "requires_betrayed": true, "consume_item": true},
-      "favor": {"trust_delta": 1}
+      "apologize": {
+        "trust_delta": 1,
+        "requires_betrayed": true
+      },
+      "compensate": {
+        "trust_delta": 2,
+        "requires_betrayed": true,
+        "consume_item": true
+      },
+      "favor": {
+        "trust_delta": 1
+      }
     }
   },
   "npcs": [
@@ -146,17 +283,48 @@
       "name": "维尔太太",
       "role": "黑鸦堡管家",
       "avatar": "/static/images/avatar-housekeeper.svg",
-      "knowledge": [
-        "黑鸦堡的旧主人在二十年前举行过一次招魂仪式",
-        "那场仪式带走了她的弟弟艾德蒙，她一直等他回来",
-        "塔楼的门钥匙一直在玛拉的值夜钥匙串上；她每夜趁玛拉巡夜时取用",
-        "威廉是卢卡斯邀请来的调查者，艾达是他的睡眠医生",
-        "玛拉最近夜里看见过塔楼的门被打开，却替她瞒了下来"
+      "items": [
+        "塔楼钥匙"
       ],
-      "secret": "她每晚从玛拉的值夜钥匙串上取钥匙，打开塔楼的门，是因为她认出附在威廉身上的东西是她失踪的弟弟艾德蒙。她只给他下安眠药、留门，想让弟弟回来，但不知道这会夺走威廉的身体。",
-      "reply": "维尔太太把茶盘放得很轻：这座堡里没有鬼，只有不肯走的人。塔楼的门钥匙在看守玛拉身上，不在我这儿。你们要是听见楼上有人走动，别喊他的名字。",
+      "voice": {
+        "tone": "礼貌克制；提及旧主人、二十年前或弟弟时会明显退缩、沉默或转移话题",
+        "sample_lines": [
+          "这座堡里没有鬼，只有不肯走的人。",
+          "这宅子里的旧物，年头久了总有些声响。",
+          "楼上的事，等天亮再说吧。"
+        ]
+      },
+      "knowledge": [
+        "威廉是卢卡斯邀请来的调查者，艾达是他的睡眠医生",
+        "塔楼的门钥匙一直由她自己保管；她每夜用钥匙打开塔楼的门，仆人玛拉只是偶尔巡夜",
+        "玛拉最近夜里看见过塔楼的门被打开，却替她瞒了下来",
+        "黑鸦堡的旧主人在二十年前举行过一次招魂仪式",
+        "那场仪式带走了她的弟弟艾德蒙，她一直等他回来"
+      ],
+      "knowledge_tiers": [
+        [
+          "威廉是卢卡斯邀请来的调查者，艾达是他的睡眠医生"
+        ],
+        [
+          "塔楼的门钥匙一直由她自己保管；她每夜用钥匙打开塔楼的门，仆人玛拉只是偶尔巡夜"
+        ],
+        [
+          "玛拉最近夜里看见过塔楼的门被打开，却替她瞒了下来",
+          "黑鸦堡的旧主人在二十年前举行过一次招魂仪式",
+          "那场仪式带走了她的弟弟艾德蒙，她一直等他回来"
+        ]
+      ],
+      "reluctance": [
+        "旧主人",
+        "二十年前",
+        "招魂仪式",
+        "艾德蒙",
+        "弟弟"
+      ],
+      "secret": "她每晚用自己保管的钥匙打开塔楼的门，是因为她认出附在威廉身上的东西是她失踪的弟弟艾德蒙。她只给他下安眠药、留门，想让弟弟回来，但不知道这会夺走威廉的身体。",
+      "reply": "维尔太太把茶盘放得很轻：这座堡里没有鬼，只有不肯走的人。塔楼的门钥匙一向由我保管；玛拉只是偶尔巡夜，不会碰那扇门。旧主人的事年头太久了，我也记不全。灯芯该剪了，我去添些灯油。你们要是听见楼上有人走动，别喊他的名字。",
       "goal": "让附在威廉身上的艾德蒙完成仪式，哪怕代价是威廉的记忆。",
-      "attitude": "礼貌、克制，回避所有关于旧主人的问题。"
+      "attitude": "礼貌、克制；失去弟弟艾德蒙后，她极不愿提起旧主人、二十年前和弟弟的名字。她不会直接说“别问”，而是沉默、露出痛楚，或借着添灯油、看茶炉、谈职责把话题转开；不主动展开。"
     }
   ],
   "key_nodes": [
@@ -219,7 +387,10 @@
         "hardcore": "停留太久，楼上传来了脚步声。"
       },
       "beats_required": 2,
-      "pressure": "normal"
+      "pressure": "normal",
+      "critical_failure_effects": {
+        "sanity": -2
+      }
     },
     {
       "id": "kn_02",
@@ -279,7 +450,10 @@
         "hardcore": "直视倒影会失去 1 点理智。"
       },
       "beats_required": 2,
-      "pressure": "low"
+      "pressure": "low",
+      "critical_failure_effects": {
+        "sanity": -2
+      }
     },
     {
       "id": "kn_03",
@@ -339,7 +513,10 @@
         "hardcore": "地窖深处有人在用威廉的声音数数。"
       },
       "beats_required": 3,
-      "pressure": "normal"
+      "pressure": "normal",
+      "critical_failure_effects": {
+        "sanity": -2
+      }
     },
     {
       "id": "kn_04",
@@ -370,7 +547,7 @@
         {
           "to": "kn_05",
           "kind": "clue",
-          "bridge": "录音里的声音要求把名字还给钟",
+          "bridge": "录音里的声音要求把名字还给我",
           "condition": "kn_04_resolved"
         }
       ],
@@ -388,11 +565,6 @@
           "name": "塔楼录音带",
           "description": "磁带标签写着日期，卷轴处有新近倒带的痕迹。",
           "clue_id": "clue_04"
-        },
-        {
-          "name": "卢卡斯撕下的最后一页",
-          "description": "纸页边缘不齐，留着最后一声钟声前落笔的后果。",
-          "clue_id": "clue_08"
         }
       ],
       "session_items": [
@@ -406,7 +578,8 @@
               "op": "add",
               "value_expr": "1d3"
             }
-          ]
+          ],
+          "recipient_pregen_id": "ada_morrow"
         }
       ],
       "failure_effects": {
@@ -418,7 +591,10 @@
         "hardcore": "听完整段录音会损失理智。"
       },
       "beats_required": 3,
-      "pressure": "high"
+      "pressure": "high",
+      "critical_failure_effects": {
+        "sanity": -4
+      }
     },
     {
       "id": "kn_05",
@@ -457,7 +633,10 @@
         "hardcore": "割断钟绳会让最后一声不响，窗口不关。"
       },
       "beats_required": 3,
-      "pressure": "high"
+      "pressure": "high",
+      "critical_failure_effects": {
+        "sanity": -4
+      }
     }
   ],
   "clues": [
@@ -469,6 +648,12 @@
       "source_group": "physical",
       "conclusion_ids": [
         "concl_william_source"
+      ],
+      "critical_detail": "脚印步幅均匀，像同一个人反复走过；没有回程这一点与楼上空无一人相互矛盾。",
+      "reveal_terms": [
+        "湿脚印",
+        "没有回程",
+        "塔楼楼梯"
       ]
     },
     {
@@ -479,6 +664,12 @@
       "source_group": "observation",
       "conclusion_ids": [
         "concl_william_source"
+      ],
+      "critical_detail": "倒影的迟疑不是光线造成的；镜框背后似乎还藏着与塔楼有关的刻痕。",
+      "reveal_terms": [
+        "慢半拍",
+        "倒影",
+        "镜中"
       ]
     },
     {
@@ -489,6 +680,12 @@
       "source_group": "physical",
       "conclusion_ids": [
         "concl_william_source"
+      ],
+      "critical_detail": "较新的那双鞋印与威廉的靴底完全一致，说明他夜里确实亲自来过地窖。",
+      "reveal_terms": [
+        "靴印",
+        "鞋底",
+        "吻合"
       ]
     },
     {
@@ -500,6 +697,14 @@
       "conclusion_ids": [
         "concl_william_source",
         "concl_ritual_mechanism"
+      ],
+      "critical_detail": "另一个声音的停顿与磁带转速同步，更像提前录在带子里的回应，而不是现场说话。",
+      "reveal_terms": [
+        "艾达·莫罗",
+        "艾达",
+        "把名字还给我",
+        "把名字还给钟",
+        "另一个声音"
       ]
     },
     {
@@ -511,17 +716,28 @@
       "conclusion_ids": [
         "concl_ritual_mechanism",
         "concl_vale_complicit"
+      ],
+      "critical_detail": "最后一笔的刻痕还很新，说明刻名过程近期仍在继续。",
+      "reveal_terms": [
+        "艾德蒙·维尔",
+        "艾德蒙",
+        "最后一笔"
       ]
     },
     {
       "id": "clue_06",
-      "text": "玛拉承认有一夜看见维尔太太亲手打开塔楼的门。",
+      "text": "玛拉承认有一夜看见维尔太太自己拿着钥匙打开塔楼的门。",
       "node_id": "kn_03",
       "tier": "core",
       "source_group": "testimony",
       "conclusion_ids": [
         "concl_vale_complicit",
         "concl_william_source"
+      ],
+      "source_character": "mara_voss",
+      "reveal_terms": [
+        "钥匙",
+        "塔楼的门"
       ]
     },
     {
@@ -533,17 +749,36 @@
       "conclusion_ids": [
         "concl_vale_complicit",
         "concl_ritual_mechanism"
+      ],
+      "reveal_terms": [
+        "艾德蒙",
+        "夹页",
+        "旧日记",
+        "仪式中失踪"
+      ],
+      "trigger_keywords": [
+        "夹页",
+        "仪式",
+        "艾德蒙",
+        "二十年",
+        "旧日记"
       ]
     },
     {
       "id": "clue_08",
       "text": "卢卡斯撕下的最后一页写着：在最后一声钟声之前刻完要进来的灵魂的名字，最后一声钟声就会带走名字、完成替换。",
       "node_id": "kn_04",
-      "tier": "core",
+      "tier": "reward",
       "source_group": "document",
+      "requires_item": "被撕下的日记页",
       "conclusion_ids": [
         "concl_bell_timing",
         "concl_ritual_mechanism"
+      ],
+      "reveal_terms": [
+        "最后一页",
+        "最后一声钟声",
+        "完成替换"
       ]
     },
     {
@@ -554,6 +789,12 @@
       "source_group": "physical",
       "conclusion_ids": [
         "concl_bell_timing"
+      ],
+      "critical_detail": "旧刻强调钟声结束后的状态，而不是钟声之前的仪式。",
+      "reveal_terms": [
+        "钟腹内壁",
+        "名字只是名字",
+        "旧刻"
       ]
     },
     {
@@ -564,6 +805,11 @@
       "source_group": "document",
       "conclusion_ids": [
         "concl_william_source"
+      ],
+      "source_character": "ada_morrow",
+      "reveal_terms": [
+        "私人睡眠记录",
+        "梦游"
       ]
     },
     {
@@ -574,6 +820,27 @@
       "source_group": "testimony",
       "conclusion_ids": [
         "concl_bell_timing"
+      ],
+      "source_npc": "mrs_vale",
+      "reveal_terms": [
+        "弟弟",
+        "最后一声钟声"
+      ]
+    },
+    {
+      "id": "clue_12",
+      "text": "维尔太太说漏了嘴：钟楼上的名字只要在最后一声钟声前落笔，钟声就会把人换掉；钟声尽后，名字就只是名字。",
+      "node_id": "kn_04",
+      "tier": "reward",
+      "source_group": "testimony",
+      "conclusion_ids": [
+        "concl_ritual_mechanism",
+        "concl_bell_timing"
+      ],
+      "source_npc": "mrs_vale",
+      "reveal_terms": [
+        "最后一声钟声",
+        "名字就只是名字"
       ]
     }
   ],
@@ -594,7 +861,8 @@
         "封印"
       ],
       "choice": "write_after_bell",
-      "choice_label": "等最后一声钟声走完，再补完名字（安魂）",
+      "choice_label": "等最后一声钟声走完，再补完名字",
+      "choice_narrative": "钟声后落笔：没有下一次钟声带走名字，名字只是名字，艾德蒙安息、威廉保住身体。",
       "summary": "你们等到最后一声钟声走完，才把艾德蒙的名字补回钟腹。没有下一次钟声带走它，名字只是名字。古堡的夜恢复了安静。",
       "epilogue": "威廉醒来时，只记得自己做了一个很长的梦。",
       "condition": {
@@ -603,7 +871,10 @@
           "flag:knows_ritual_mechanism",
           "flag:knows_bell_timing"
         ]
-      }
+      },
+      "title": "钟声后的安魂",
+      "kind": "preset",
+      "choice_locked_label": "等最后一声钟声走完，再补完名字"
     },
     {
       "id": "ending_vale_ally",
@@ -620,7 +891,9 @@
           "flag:knows_william_source",
           "flag:npc_ally:mrs_vale"
         ]
-      }
+      },
+      "title": "与维尔太太并肩",
+      "kind": "preset"
     },
     {
       "id": "ending_vale",
@@ -637,7 +910,9 @@
           "flag:knows_william_source",
           "trust:mrs_vale>=2"
         ]
-      }
+      },
+      "title": "维尔太太的妥协",
+      "kind": "preset"
     },
     {
       "id": "ending_wake",
@@ -655,7 +930,9 @@
           "flag:knows_william_source",
           "flag:knows_vale_complicit"
         ]
-      }
+      },
+      "title": "唤醒威廉",
+      "kind": "preset"
     },
     {
       "id": "ending_bond",
@@ -674,7 +951,9 @@
           "flag:hook_rescued:important_person",
           "flag:knows_william_source"
         ]
-      }
+      },
+      "title": "先救出重要之人",
+      "kind": "preset"
     },
     {
       "id": "ending_escape",
@@ -686,7 +965,9 @@
         "上车"
       ],
       "summary": "你们离开黑鸦堡，把钟声留在身后的雨里。",
-      "epilogue": "很多年后，威廉仍会在凌晨四点十七分准时醒来。"
+      "epilogue": "很多年后，威廉仍会在凌晨四点十七分准时醒来。",
+      "title": "雨夜逃离",
+      "kind": "preset"
     },
     {
       "id": "ending_lost",
@@ -705,9 +986,12 @@
       ],
       "choice": "write_before_bell",
       "choice_label": "赶在最后一声钟声前落笔",
+      "choice_narrative": "钟声前落笔：最后一声钟声会带走名字、完成替换，艾德蒙进入威廉的身体。",
       "guaranteed": true,
       "summary": "最后一声钟声之前，艾德蒙的名字被补完；最后一声钟声带走名字，艾德蒙进入威廉的身体。",
-      "epilogue": "第二天，黑鸦堡多了一位从不做梦的住客。艾德蒙开始像旧主人一样经营这座堡；在场的人，迟早会成为他下一次仪式的容器或祭品。威廉的灵魂留在钟楼里，寻找下一个能替他落笔的人。"
+      "epilogue": "第二天，黑鸦堡多了一位从不做梦的住客。艾德蒙开始像旧主人一样经营这座堡；在场的人，迟早会成为他下一次仪式的容器或祭品。威廉的灵魂留在钟楼里，寻找下一个能替他落笔的人。",
+      "title": "钟声前的替换",
+      "kind": "preset"
     },
     {
       "id": "ending_cut",
@@ -720,16 +1004,22 @@
       ],
       "choice": "cut_rope",
       "choice_label": "割断钟绳，让最后一声不响",
+      "choice_narrative": "割绳：最后一声不响，名字不被带走，艾德蒙继续留在钟腹里等待下一次钟声。",
       "summary": "你们割断钟绳，最后一声没有响起；名字没有被带走，艾德蒙还在钟腹里，等下一次钟声。",
-      "epilogue": "从此每逢无风的夜里，钟楼都会自己响一声；没有人敲它。"
+      "epilogue": "从此每逢无风的夜里，钟楼都会自己响一声；没有人敲它。",
+      "title": "割断钟绳",
+      "kind": "preset"
     },
     {
       "id": "ending_cost",
       "choice": "stop_writing",
       "choice_label": "阻止落笔，但钟声没有完成",
+      "choice_narrative": "阻止落笔：钟声已经过去，仪式没有完成也没有终结，艾德蒙还留在墙上。",
       "default": true,
       "summary": "你们阻止了名字在最后一声钟声前刻完，但钟声没有完成；艾德蒙还留在墙上。",
-      "epilogue": "维尔太太站在门口，像是早就知道你们会回来。"
+      "epilogue": "维尔太太站在门口，像是早就知道你们会回来。",
+      "title": "未完成的仪式",
+      "kind": "preset"
     }
   ],
   "scene": {
@@ -837,7 +1127,7 @@
       }
     ]
   },
-  "gm_truth": "威廉·哈珀长期睡不好，来到黑鸦堡后更累；睡着时艾德蒙·维尔的灵魂短暂占据他的身体，威廉以为自己在做梦或梦游。威廉是堡内异象的源头，但他自己不知道。仪式需要一个要进来的灵魂和一具容器：在钟楼上刻完那个灵魂的名字，最后一声钟声会把名字带走，完成替换，容器原本的灵魂被挤出。二十年前，城堡主人在钟楼上刻完了“祂”的名字，最后一声钟声带走名字，祂进入艾德蒙的肉体；艾德蒙的灵魂被挤出，在堡里游荡二十年，越来越偏执；他读那本书时也被祂影响，继承了旧主人的占有欲。若他完成仪式，他很可能会成为下一个城堡的主人，坐进旧主人的位置，重复旧主人的做法，在场的人都可能成为他的下一个祭品。现在艾德蒙要复刻仪式：刻完自己的名字，用威廉的身体做容器。威廉长期失眠，给了他可乘之机。维尔太太认出弟弟，只给他下安眠药、留塔楼门，想让弟弟回来，但不知道这会夺走威廉的身体。一开始所有人都不知道这些怪事与二十年前的仪式有关；卢卡斯只是因为怪事频发才邀请侦探，他也没有把旧案和现在联系起来。卢卡斯当年被书轻微影响，撕下关键一页藏在身上，晚上疑心重不出门。《灵魂之书》只是记录，不是仪式部件。钟楼墙上未完成的“艾德蒙·维尔”是这一次的仪式，不是二十年前的残留；若艾德蒙成功，威廉的灵魂会被挤出，也开始在堡里游荡，寻找下一个能替他落笔的人。不要在公开叙事里提前点破威廉被占据；只给可拼的线索。“祂”只是背景，当前仪式由艾德蒙主导。所有人的共同主线是阻止仪式完成，而不是各自查完自己的秘密。",
+  "gm_truth": "威廉·哈珀长期睡不好，来到黑鸦堡后更累；睡着时艾德蒙·维尔的灵魂短暂占据他的身体，威廉以为自己在做梦或梦游。威廉是堡内异象的源头，但他自己不知道。仪式需要一个要进来的灵魂和一具容器：在钟楼上刻完那个灵魂的名字，最后一声钟声会把名字带走，完成替换，容器原本的灵魂被挤出。二十年前，城堡主人在钟楼上刻完了“祂”的名字，最后一声钟声带走名字，祂进入艾德蒙的肉体；艾德蒙的灵魂被挤出，在堡里游荡二十年，越来越偏执；他读那本书时也被祂影响，继承了旧主人的占有欲。若他完成仪式，他很可能会成为下一个城堡的主人，坐进旧主人的位置，重复旧主人的做法，在场的人都可能成为他的下一个祭品。现在艾德蒙要复刻仪式：刻完自己的名字，用威廉的身体做容器。威廉长期失眠，给了他可乘之机。维尔太太认出弟弟，只给他下安眠药、留塔楼门，想让弟弟回来，但不知道这会夺走威廉的身体。角色开局知识边界：威廉受卢卡斯邀请来查异象，进堡后睡眠更差，只怀疑自己的睡眠与异象有关，想在查异象的同时查明自己睡不好的真正原因，但不知道自己被附身、是异象源头；艾达开局只知道威廉长期睡眠差、偶尔梦游，研究方向是梦游，尚未在堡里确认异常，后续会在剧情中发现威廉奇怪的梦游现象，并受到诡异影响（放大她的研究欲/贪欲），转而隐瞒观察记录、暗中记录梦游日记；卢卡斯开局只因堡里轻微异象邀请侦探，心里害怕但没往二十年前想，随着剧情把现下异象与二十年前联系起来后，开始刻意隐瞒自己撕下的残页；玛拉只看见维尔太太夜里自己拿着钥匙开塔楼门，还不能确定威廉是否夜行、异象是否与他有关。角色和 NPC 只能依据已发现的线索、自己的背景与暗线行动；gm_truth 是 KP 的真相，不是角色已知；在玩家通过线索或结论确认（形成 concl_william_source）前，不得让任何角色把威廉称为源头、被附身者或仪式核心。卢卡斯当年被书轻微影响，撕下关键一页藏在身上，晚上疑心重不出门。《灵魂之书》只是记录，不是仪式部件。钟楼墙上未完成的“艾德蒙·维尔”是这一次的仪式，不是二十年前的残留；若艾德蒙成功，威廉的灵魂会被挤出，也开始在堡里游荡，寻找下一个能替他落笔的人。不要在公开叙事里提前点破威廉被占据；只给可拼的线索。“祂”只是背景，当前仪式由艾德蒙主导。所有人的共同主线是阻止仪式完成，而不是各自查完自己的秘密。",
   "conclusions": [
     {
       "id": "concl_william_source",
@@ -895,7 +1185,8 @@
         "clue_04",
         "clue_05",
         "clue_07",
-        "clue_08"
+        "clue_08",
+        "clue_12"
       ],
       "unlocks": {
         "flags": [
@@ -916,7 +1207,8 @@
       "evidence_pool": [
         "clue_08",
         "clue_09",
-        "clue_11"
+        "clue_11",
+        "clue_12"
       ],
       "unlocks": {
         "flags": [
@@ -1025,6 +1317,17 @@
           "min_trust": 3,
           "text": "维尔太太低声补上了那个名字的后半段，随即后悔自己开了口。"
         }
+      ]
+    }
+  ],
+  "session_reset_fields": [
+    "sanity"
+  ],
+  "phrase_aliases": [
+    {
+      "canonical": "把名字还给我",
+      "aliases": [
+        "把名字还给钟"
       ]
     }
   ]

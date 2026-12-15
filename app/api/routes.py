@@ -1,3 +1,6 @@
+import json
+import queue
+import threading
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, Query
@@ -17,6 +20,8 @@ from app.api.schemas import (
     CharacterChatRequest,
     CharacterFavoriteRequest,
     GMMessageRequest,
+    NarrationSwipeRequest,
+    GMApprovalRequest,
     CharacterCreateRequest,
     CharacterImportRequest,
     CharacterUpdateRequest,
@@ -39,6 +44,7 @@ from app.api.schemas import (
     StoryChatRequest,
     SetRoomCharacterRequest,
     ShareSecretRequest,
+    StoryInjectionRequest,
     WarehouseDepositRequest,
     WarehouseWithdrawRequest,
 )
@@ -636,6 +642,15 @@ def set_room_character(room_id: int, payload: SetRoomCharacterRequest) -> dict:
     return asdict(service.get_session(room_id, profile_id=payload.profile_id))
 
 
+@router.put("/rooms/{room_id}/story-injection")
+def set_story_injection(room_id: int, payload: StoryInjectionRequest) -> dict:
+    """准备阶段选择自己角色的背景/暗线是否提交给故事 Agent 或人类 KP。"""
+    room_service.set_story_injection(
+        room_id, payload.profile_id, payload.story_injection
+    )
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
 @router.get("/rooms/{room_id}/character-form")
 def get_room_character_form(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
     """等待区创建角色面板：主 Agent 最低属性要求、点数池与空白基础卡。"""
@@ -702,6 +717,14 @@ def publish_room(room_id: int, payload: PublishRoomRequest) -> dict:
 def ai_chat(room_id: int, payload: AIChatRequest) -> dict:
     return asdict(
         service.ai_chat(room_id, payload.profile_id, payload.member_id, payload.text)
+    )
+
+
+@router.post("/rooms/{room_id}/discussion")
+def discussion_chat(room_id: int, payload: RoomChatRequest) -> dict:
+    """讨论区对全体发言：记录桌聊并交给 AI 调度 Agent 决定回应。"""
+    return asdict(
+        service.discussion_chat(room_id, payload.profile_id, payload.text)
     )
 
 
@@ -843,7 +866,68 @@ def room_action(
             edit_count=payload.edit_count,
             visibility=payload.visibility,
             scene_id=payload.scene_id,
+            choice=payload.choice,
         )
+    )
+
+
+@router.post("/rooms/{room_id}/actions/stream")
+def room_action_stream(
+    room_id: int,
+    payload: ActionRequest,
+    profile_id: int | None = Query(default=None),
+) -> StreamingResponse:
+    """SSE 流式行动：先推送 narration 增量，再推送最终 session 视图。"""
+
+    def _sse(event: str, data: dict) -> str:
+        return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    def _events():
+        events: queue.Queue = queue.Queue()
+
+        def _worker() -> None:
+            try:
+                view = service.act(
+                    room_id,
+                    payload.text,
+                    profile_id=profile_id,
+                    input_type=payload.input_type,
+                    selected_option=payload.selected_option,
+                    selected_index=payload.selected_index,
+                    client_elapsed_ms=payload.client_elapsed_ms,
+                    edit_count=payload.edit_count,
+                    visibility=payload.visibility,
+                    scene_id=payload.scene_id,
+                    on_delta=lambda text: events.put(("delta", {"text": text})),
+                    choice=payload.choice,
+                )
+                events.put(("done", {"view": asdict(view)}))
+            except GameError as exc:
+                events.put(
+                    ("error", {"error": {"code": exc.code, "message": exc.message}})
+                )
+            except Exception as exc:  # pragma: no cover - defensive stream guard
+                events.put(
+                    (
+                        "error",
+                        {"error": {"code": "INTERNAL_ERROR", "message": str(exc)}},
+                    )
+                )
+
+        threading.Thread(target=_worker, name="room-action-stream", daemon=True).start()
+        while True:
+            kind, data = events.get()
+            yield _sse(kind, data)
+            if kind in {"done", "error"}:
+                break
+
+    return StreamingResponse(
+        _events(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 
@@ -894,6 +978,78 @@ def reject_ai_proposal(
 ) -> dict:
     """房主跳过 AI 提议并推进回合。"""
     return asdict(service.reject_ai_proposal(room_id, profile_id, proposal_id))
+
+
+@router.post("/rooms/{room_id}/narrations/swipe")
+def swipe_last_narration(
+    room_id: int,
+    payload: NarrationSwipeRequest,
+) -> dict:
+    return asdict(
+        service.swipe_last_narration(
+            room_id, payload.profile_id, instruction=payload.instruction or ""
+        )
+    )
+
+
+@router.get("/rooms/{room_id}/gm-approvals")
+def list_gm_approvals(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    return {"items": service.list_gm_approvals(room_id, profile_id)}
+
+
+@router.post("/rooms/{room_id}/gm-approvals/{approval_id}/approve")
+def approve_gm_approval(
+    room_id: int,
+    approval_id: str,
+    payload: GMApprovalRequest,
+) -> dict:
+    return asdict(
+        service.approve_gm_approval(
+            room_id, payload.profile_id, approval_id, text=payload.text
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/gm-approvals/{approval_id}/reject")
+def reject_gm_approval(
+    room_id: int,
+    approval_id: str,
+    payload: GMApprovalRequest,
+) -> dict:
+    return asdict(
+        service.reject_gm_approval(
+            room_id, payload.profile_id, approval_id, reason=payload.reason or ""
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/checkpoints")
+def create_checkpoint(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+    label: str = Query(default=""),
+) -> dict:
+    return service.create_checkpoint(room_id, profile_id, label)
+
+
+@router.get("/rooms/{room_id}/checkpoints")
+def list_checkpoints(
+    room_id: int,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    return {"items": service.list_checkpoints(room_id, profile_id)}
+
+
+@router.post("/rooms/{room_id}/checkpoints/{checkpoint_id}/restore")
+def restore_checkpoint(
+    room_id: int,
+    checkpoint_id: str,
+    profile_id: int = Query(..., gt=0),
+) -> dict:
+    return asdict(service.restore_checkpoint(room_id, profile_id, checkpoint_id))
 
 
 @router.get("/rooms/{room_id}/settings")

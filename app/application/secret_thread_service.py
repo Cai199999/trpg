@@ -112,6 +112,25 @@ class SecretThreadService:
         )
         if existing is not None:
             return self._thread_open_result(existing)
+        current_node = str((room.state_json or {}).get("current_node_id") or "")
+        limit = int(settings.secret_threads_per_node_limit or 0)
+        if limit > 0 and current_node:
+            node_threads = list(
+                session.scalars(
+                    select(SecretThread).where(
+                        SecretThread.room_id == room.id,
+                        SecretThread.member_id == member.id,
+                        SecretThread.scene_id == current_node,
+                    )
+                ).all()
+            )
+            if len(node_threads) >= limit:
+                return {
+                    "opened": False,
+                    "reason": "node_limit",
+                    "limit": limit,
+                    "current_node_id": current_node,
+                }
 
         room_character = self.repo.get_room_character_for_member(
             session, room.id, member.id
@@ -276,11 +295,17 @@ class SecretThreadService:
         thread.status = "open"
         thread.updated_at = utcnow()
         thread.version = int(thread.version or 1) + 1
+        reply = str(data.get("reply") or "").strip() or self._rule_open(thread)["reply"]
+        notice = (
+            f"（若在主线推进前未作决定，将按建议「{thread.default_choice}」默认结算。）"
+        )
+        if "默认" not in reply:
+            reply = f"{reply}\n{notice}"
         self._send_private(
             session,
             room,
             profile_id,
-            str(data.get("reply") or "").strip() or self._rule_open(thread)["reply"],
+            reply,
             from_agent="secret_agent",
             thread_id=thread.public_id,
         )

@@ -114,6 +114,52 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         notes="A2A 多轮；服务端按职业与预算重算技能，模型只给增量建议。",
     ),
     AgentSpec(
+        id="action.options",
+        name="辅助行动选项 Agent",
+        kind="llm",
+        modes=("coc", "dnd", "custom"),
+        service="app.application.action_option_agent:ActionOptionAgent",
+        entrypoints=(
+            "POST /api/v1/rooms/{id}/start",
+            "POST /api/v1/rooms/{id}/actions",
+            "POST /api/v1/rooms/{id}/actions/stream",
+        ),
+        debug_endpoints=(
+            "GET /api/v1/rooms/{id}（state.action_options）",
+            "settings.action_option_agent_enabled / action_option_prefetch_enabled",
+        ),
+        model_setting="action_option_model",
+        max_tokens_settings=("action_option_max_tokens",),
+        prompt_builder="ActionOptionAgent._generate_with_llm",
+        notes=(
+            "只读当前叙事生成最多 3 个行动提示；后台预热并按叙事缓存；"
+            "失败返回空，不影响主回合；暂无独立 trace/usage 落库。"
+        ),
+    ),
+    AgentSpec(
+        id="item.agent",
+        name="道具 Agent",
+        kind="llm",
+        modes=("coc", "dnd", "custom"),
+        service="app.application.item_agent_service:ItemAgentService",
+        entrypoints=(
+            "POST /api/v1/rooms/{id}/actions（工具 item_agent_create）",
+            "A2AEvalService.run(item_agent_executor)",
+        ),
+        debug_endpoints=(
+            "GET /api/v1/rooms/{id}/agent-trace",
+            "GET /api/v1/rooms/{id}/snapshots（tool_calls）",
+            "GET /api/v1/rooms/{id}/a2a-metrics",
+        ),
+        model_setting="item_agent_model",
+        max_tokens_settings=("item_agent_max_tokens",),
+        prompt_builder="ItemAgentService._generate_with_llm",
+        notes=(
+            "把故事 Agent 的道具请求转成结构化模板；schema/注入校验，"
+            "失败重试一次后回退确定性模板；A2A requested/responded/feedback 落事件。"
+        ),
+    ),
+    AgentSpec(
         id="story.generator",
         name="故事生成 Agent",
         kind="hybrid",
@@ -190,15 +236,56 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         notes="确定性 SVG；真实生图后置。",
     ),
     AgentSpec(
+        id="ai.director",
+        name="AI 同伴调度 Agent",
+        kind="hybrid",
+        modes=("coc", "dnd", "custom"),
+        service="app.application.ai_director_agent:AIDirectorAgent",
+        entrypoints=(
+            "POST /api/v1/rooms/{id}/start（开局自我介绍编排）",
+            "AIPlayerWorker 故事输出后调度意见/提议",
+            "POST /api/v1/rooms/{id}/discussion（讨论区对全体发言）",
+        ),
+        debug_endpoints=(
+            "GET /api/v1/rooms/{id}（state.ai_intro）",
+            "GET /api/v1/rooms/{id}/events（phase=intro/discussion 的 room.chat）",
+        ),
+        model_setting="ai_director_model",
+        max_tokens_settings=("ai_director_max_tokens",),
+        prompt_builder="AIDirectorAgent._llm_choose",
+        notes=(
+            "只接收公开叙事、公开讨论与角色公开档案；决定开局介绍顺序和后续发言角色。"
+            "不接触暗线、GM 真相或其他角色私密信息；无独立 trace 落库。"
+        ),
+    ),
+    AgentSpec(
         id="ai.player",
         name="AI 玩家行动 Agent",
-        kind="planned",
+        kind="llm",
         modes=("coc", "dnd", "custom"),
-        service="",
-        entrypoints=(),
-        debug_endpoints=(),
-        status="planned",
-        notes="AI 座位/角色快照/地图 token 已有；行动循环未实现。",
+        service="app.application.ai_player_service:AIPlayerService",
+        entrypoints=(
+            "POST /api/v1/rooms/{id}/ai-actions",
+            "AIPlayerWorker 自动提议（AI 座位）",
+            "POST /api/v1/rooms/{id}/ai-proposals/{proposal_id}/accept|reject",
+            "POST /api/v1/rooms/{id}/chat（AI 角色回复）",
+        ),
+        debug_endpoints=(
+            "POST /api/v1/rooms/{id}/ai-actions（响应 proposal_id/status）",
+            "GET /api/v1/rooms/{id}（state.ai_proposals）",
+            "GET /api/v1/rooms/{id}/events（room.chat 提议字段）",
+        ),
+        model_setting="ai_player_model",
+        max_tokens_settings=(
+            "ai_player_max_tokens",
+            "ai_player_action_max_tokens",
+            "ai_player_vote_max_tokens",
+        ),
+        prompt_builder="AIPlayerService._generate_turn",
+        notes=(
+            "由 ai.director 调度；每个角色 Agent 独立上下文，只知道自己角色资料与公开桌面信息；"
+            "只提出玩家行动/发言提议，不直接改写状态；模型失败回退确定性保守行动。"
+        ),
     ),
 )
 

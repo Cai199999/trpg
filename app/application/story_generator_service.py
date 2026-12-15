@@ -887,6 +887,24 @@ class StoryGeneratorService:
                         "standard": f"需要{mechanic_label}或调查能力推进。",
                         "hardcore": "失败会带来资源或剧情代价。",
                     },
+                    "scene_card": {
+                        "narrative_direction": spec["guidance"],
+                        "scene_setting": spec.get("zone", ""),
+                        "key_points": [
+                            str(spec.get("title") or ""),
+                            str(spec["guidance"]),
+                        ],
+                        "tone": style_label,
+                        "character_state_keyframe": {
+                            "pressure": spec.get("pressure", "normal"),
+                            "beats_required": (
+                                3
+                                if spec["id"] == finale_id
+                                or spec.get("pressure") == "high"
+                                else 2
+                            ),
+                        },
+                    },
                 }
             )
 
