@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.application.keeper_policy import KEEPER_CONTRACT_ID
 from app.application.mode_agent import agent_config_for_room
+from app.domain.narrative_signals import evaluate_narrative_signals
+from app.domain.story_blueprint import blueprint_summary, check_projection_drift
 from app.application.reachability_service import ending_reachability
 from app.infrastructure.db.models import Room, TurnSnapshot
 
@@ -186,6 +188,7 @@ class DebugSnapshotService:
         required_fact_recall: float = 1.0,
         missing_required_facts: list[str] | None = None,
         required_fact_sources: dict[str, int] | None = None,
+        clue_source_visibility: dict[str, Any] | None = None,
         narration_validation: dict[str, Any] | None = None,
         final_narrative: str = "",
         key_node_advanced: bool = False,
@@ -196,11 +199,32 @@ class DebugSnapshotService:
         recovery_node_id: str = "",
         recovery_cost: dict[str, Any] | None = None,
         keeper_consequence: dict[str, Any] | None = None,
+        narrative_keyframe: dict[str, Any] | None = None,
+        keyframe_violations: list[dict[str, Any]] | None = None,
+        ledger_audit: list[dict[str, Any]] | None = None,
+        ledger_summary: dict[str, Any] | None = None,
         ending_reachability: dict[str, Any] | None = None,
         extra: dict[str, Any] | None = None,
     ) -> TurnSnapshot:
         config = agent_config_for_room(room)
         rag_items = _rag_items(rag_retrieval)
+        run_sheet = room.run_sheet_json or {}
+        blueprint = run_sheet.get("blueprint")
+        blueprint_info = (
+            blueprint_summary(blueprint)
+            if isinstance(blueprint, dict)
+            else {}
+        )
+        blueprint_drift = (
+            check_projection_drift(blueprint, run_sheet)
+            if isinstance(blueprint, dict)
+            else []
+        )
+        narrative_signal_state = evaluate_narrative_signals(
+            run_sheet.get("narrative_signals"),
+            run_sheet,
+            dict(room.state_json or {}),
+        )
         rag_used = _rag_used_items(rag_items, final_narrative, player_input)
         payload = {
             "schema_version": 4,
@@ -257,6 +281,7 @@ class DebugSnapshotService:
             "required_fact_recall": round(float(required_fact_recall or 0.0), 3),
             "missing_required_facts": list(missing_required_facts or [])[:8],
             "required_fact_sources": dict(required_fact_sources or {}),
+            "clue_source_visibility": dict(clue_source_visibility or {}),
             # 生成后硬检查：抽取到的断言、矛盾、是否拦截、可选语义审核结果。
             "narration_validation": narration_validation or {},
             "final_narrative": _clip(final_narrative, 8000),
@@ -274,6 +299,25 @@ class DebugSnapshotService:
                 "contract": KEEPER_CONTRACT_ID if config.mode == "coc" else "",
                 "failure_consequence": keeper_consequence or {},
             },
+            "keyframe_version": int(
+                (narrative_keyframe or {}).get("keyframe_version") or 0
+            ),
+            "narrative_keyframe": {
+                "keyframe_version": int(
+                    (narrative_keyframe or {}).get("keyframe_version") or 0
+                ),
+                "schema_version": str(
+                    (narrative_keyframe or {}).get("schema_version") or ""
+                ),
+                "hash": str((narrative_keyframe or {}).get("keyframe_hash") or ""),
+                "data": narrative_keyframe or {},
+                "violations": list(keyframe_violations or [])[:20],
+            },
+            "ledger_summary": ledger_summary or {},
+            "ledger_audit": list(ledger_audit or [])[:20],
+            "story_blueprint": blueprint_info,
+            "blueprint_projection_drift": blueprint_drift,
+            "narrative_signals": narrative_signal_state,
             "ending_reachability_check": ending_reachability
             or graph_snapshot(room.run_sheet_json, current_node),
             "extra": extra or {},

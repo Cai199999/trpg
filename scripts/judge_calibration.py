@@ -40,6 +40,111 @@ CSV_FIELDS = [
     "suggestion",
     *[item["id"] for item in DIMENSIONS],
 ]
+SCORE_FIELDS = ["overall", *[item["id"] for item in DIMENSIONS]]
+SCORE_CSV_FIELDS = ["pair_id", "rater", "side", *SCORE_FIELDS]
+RUBRIC_1TO5 = """# 人工盲评 1–5 分说明（仅盲评阶段使用）
+
+请只阅读 `blind_pairs.json`（或 `review.html`）中的 A/B 故事，不要查看 `mapping.json`。
+每对故事分别给 A 和 B 打分（1–5 整数），填写 `ratings_1to5.csv` 或另存为 `ratings_1to5_<rater>.csv`。
+
+评分维度：
+
+1. overall（整体故事质量）：1=难以成篇；3=可读但普通；5=完整、有吸引力、愿意继续读。
+2. coherence（连贯性）：事件因果是否自洽、前后是否接得上。
+3. consistency（一致性）：是否与已建立事实、角色、场景和世界规则一致，不跳戏。
+4. relevance（相关性与指令遵循）：是否回应玩家行动与当前场景，不跑题。
+5. engagement（吸引力）：是否让人想继续行动/继续读。
+6. empathy（共情）：角色是否有可理解的动机与情感联结。
+7. surprise（惊喜感）：转折是否合理但出乎意料。
+8. complexity（复杂性）：情节与角色层次是否丰富而不混乱。
+9. character_development（角色发展）：角色是否有选择、代价与变化。
+10. surprise/character_development 之外的维度如不适用可留空，但 overall 必填。
+11. world_atmosphere（世界与氛围）：设定是否可信，世界是否对行动有回应。
+
+判分建议：
+- 1=明显缺陷；2=较弱；3=合格；4=较好；5=很好；
+- 不要因为篇幅长短、辞藻华丽或单个句子漂亮而忽略因果、一致性和沉浸感；
+- 先完成相对偏好（`ratings.csv` 的 winner），再填分项分数。
+
+注意：LLM Judge 只用于相对排序辅助，不替代人工评审；人工分项样本不足时只报告原始均分与样本数，不做可靠性结论。
+"""
+
+
+def _valid_score(value: Any) -> int | None:
+    try:
+        number = int(float(str(value).strip()))
+    except (TypeError, ValueError):
+        return None
+    return number if 1 <= number <= 5 else None
+
+
+def _read_score_rows(path: Path) -> list[dict[str, Any]]:
+    files = [path] if path.exists() else []
+    files.extend(
+        item
+        for item in sorted(path.parent.glob("ratings_1to5*.csv"))
+        if item != path
+    )
+    rows: list[dict[str, Any]] = []
+    for file in files:
+        with file.open(encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                pair_id = str(row.get("pair_id") or "").strip()
+                side = str(row.get("side") or "").strip().upper()
+                if not pair_id or side not in {"A", "B"}:
+                    continue
+                scores = {
+                    field: _valid_score(row.get(field))
+                    for field in SCORE_FIELDS
+                }
+                if not any(value is not None for value in scores.values()):
+                    continue
+                rows.append(
+                    {
+                        "pair_id": pair_id,
+                        "rater": str(row.get("rater") or "").strip(),
+                        "side": side,
+                        "scores": scores,
+                    }
+                )
+    return rows
+
+
+def _summarize_scores(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    summary: dict[str, Any] = {
+        "rated_rows": len(rows),
+        "pairs_with_scores": 0,
+        "raters": sorted({row["rater"] for row in rows if row["rater"]}),
+        "fields": {},
+    }
+    by_pair: dict[str, set[str]] = {}
+    for row in rows:
+        by_pair.setdefault(row["pair_id"], set()).add(row["side"])
+    summary["pairs_with_scores"] = sum(
+        1 for sides in by_pair.values() if {"A", "B"} <= sides
+    )
+    for field in SCORE_FIELDS:
+        per_side: dict[str, list[int]] = {"A": [], "B": []}
+        for row in rows:
+            value = row["scores"].get(field)
+            if value is not None:
+                per_side[row["side"]].append(value)
+        if per_side["A"] or per_side["B"]:
+            summary["fields"][field] = {
+                "A_mean": (
+                    round(sum(per_side["A"]) / len(per_side["A"]), 2)
+                    if per_side["A"]
+                    else None
+                ),
+                "B_mean": (
+                    round(sum(per_side["B"]) / len(per_side["B"]), 2)
+                    if per_side["B"]
+                    else None
+                ),
+                "A_n": len(per_side["A"]),
+                "B_n": len(per_side["B"]),
+            }
+    return summary
 
 
 def parse_args() -> argparse.Namespace:
@@ -118,10 +223,32 @@ def export_pairs(pairs_path: str, out_dir: str, seed: int = 7) -> dict[str, Any]
                     **{item["id"]: "" for item in DIMENSIONS},
                 }
             )
+    with (out / "ratings_1to5.csv").open(
+        "w", encoding="utf-8", newline=""
+    ) as handle:
+        writer = csv.DictWriter(handle, fieldnames=SCORE_CSV_FIELDS)
+        writer.writeheader()
+        for row in blind:
+            for side in ("A", "B"):
+                writer.writerow(
+                    {
+                        "pair_id": row["pair_id"],
+                        "rater": "",
+                        "side": side,
+                        **{field: "" for field in SCORE_FIELDS},
+                    }
+                )
+    (out / "rubric-1to5.md").write_text(RUBRIC_1TO5, encoding="utf-8")
     return {
         "pairs": len(blind),
         "out": str(out),
-        "files": ["blind_pairs.json", "mapping.json", "ratings.csv"],
+        "files": [
+            "blind_pairs.json",
+            "mapping.json",
+            "ratings.csv",
+            "ratings_1to5.csv",
+            "rubric-1to5.md",
+        ],
     }
 
 
@@ -245,6 +372,9 @@ def score_ratings(
         "human_votes": len(ratings),
         "human_agreement": _inter_rater_agreement(by_pair),
         "rows": pair_rows,
+        "score_summary": _summarize_scores(
+            _read_score_rows(root / "ratings_1to5.csv")
+        ),
     }
     if judge is not None and llm:
         report["llm_agreement"] = _agreement(human, llm)
@@ -266,11 +396,11 @@ def _http_judge(messages: list[dict[str, str]]) -> str:
     payload = {
         "model": settings.deepseek_model,
         "temperature": 0,
-        "max_tokens": 800,
+        "max_tokens": int(settings.story_judge_max_tokens),
         "messages": messages,
         **reasoning_effort_param(),
     }
-    with httpx.Client(timeout=60) as client:
+    with httpx.Client(timeout=float(settings.story_judge_timeout_seconds)) as client:
         response = client.post(
             f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
             json=payload,

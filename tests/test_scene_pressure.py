@@ -89,3 +89,19 @@ def test_default_caps_keep_normal_narration_short() -> None:
     capped = cap_narration(text, "normal")
     assert len(capped) <= 221
     assert capped.endswith("。") or capped.endswith("……")
+
+
+def test_cap_text_avoids_truncated_comma_ellipsis() -> None:
+    from app.domain.narration_pacing import cap_text
+
+    text = "他们走进门厅，" + "雨水顺着衣角滴落，" * 40 + "后面还有很长的一段。"
+    capped = cap_text(text, 40)
+    assert capped
+    assert not capped.endswith("，……")
+    assert "……" not in capped
+    assert capped.endswith(("。", "！", "？", "；"))
+    # 较早的句界也优先于分句截断。
+    early = "短句结束。" + "后面是一段很长很长的描述，" * 20
+    capped2 = cap_text(early, 30)
+    assert capped2.endswith("。")
+    assert "……" not in capped2

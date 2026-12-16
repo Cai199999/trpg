@@ -189,10 +189,15 @@ def test_generated_story_has_three_clue_conclusions() -> None:
     clues = {item["id"]: item for item in generated["clues"]}
     assert generated["conclusions"]
     for conclusion in generated["conclusions"]:
+        # P2 新增的红鲱鱼结论只记录误导说法，不要求跨 3 条核心证据；
+        # 真/协助者等核心结论仍必须 >=3 条证据且覆盖 >=2 个来源组。
+        if conclusion.get("red_herring"):
+            continue
         pool = conclusion["evidence_pool"]
         assert len(pool) >= 3
         groups = {clues[item]["source_group"] for item in pool}
         assert len(groups) >= 2
+    assert any(item.get("red_herring") for item in generated["conclusions"])
 
 
 def test_flywheel_epistemic_metrics() -> None:

@@ -1,0 +1,2070 @@
+{
+  "schema_version": "story_quant.v1",
+  "module": {
+    "path": "app/content/packs/core_coc7e/modules/the_sleepless_castle.json",
+    "id": "the_sleepless_castle",
+    "title": "黑鸦堡的雨夜",
+    "corpus_meta": {
+      "entry_count": 114,
+      "unique_entry_count": 107,
+      "duplicate_entry_count": 7,
+      "kinds": {
+        "title": 1,
+        "premise": 1,
+        "opening": 1,
+        "worldbook": 5,
+        "node_title": 5,
+        "node_fact": 4,
+        "node_bridge": 5,
+        "node_guidance": 15,
+        "clue_critical_detail": 6,
+        "clue": 10,
+        "ending_title": 9,
+        "ending_summary": 9,
+        "ending_epilogue": 9,
+        "ending_choice_label": 4,
+        "ending_choice_narrative": 4,
+        "npc_reply": 1,
+        "npc_knowledge": 5,
+        "world_event": 4,
+        "hook": 4,
+        "hook_followup": 3,
+        "npc_event": 2
+      },
+      "excluded_private_fields": [
+        "gm_truth",
+        "npcs[].secret",
+        "pregens[].secret_line",
+        "conclusions(内部映射)",
+        "key_nodes[].flags_by_outcome(内部状态)"
+      ]
+    },
+    "text": {
+      "chars_total": 3129,
+      "cjk_chars": 2608,
+      "sentence_count": 145,
+      "paragraph_count": 107,
+      "avg_sentence_chars": 19.32,
+      "sentence_stdev": 8.3,
+      "long_sentence_ratio_gt40": 0.007,
+      "max_sentence_chars": 51,
+      "mattr_char_w100": 0.694,
+      "mtld_char": 88.22,
+      "hapax_char_ratio": 0.354,
+      "hapax_bigram_ratio": 0.75,
+      "char_entropy_bits": 7.848,
+      "repetition_5gram": {
+        "n": 5,
+        "total": 2604,
+        "unique": 2366,
+        "repeated_occurrence_rate_5gram": 0.159,
+        "repeated_unique_rate_5gram": 0.075,
+        "top_repeated": [
+          {
+            "gram": "最后一声钟",
+            "count": 11
+          },
+          {
+            "gram": "后一声钟声",
+            "count": 11
+          },
+          {
+            "gram": "玛拉只是偶",
+            "count": 4
+          },
+          {
+            "gram": "拉只是偶尔",
+            "count": 4
+          },
+          {
+            "gram": "只是偶尔巡",
+            "count": 4
+          },
+          {
+            "gram": "是偶尔巡夜",
+            "count": 4
+          },
+          {
+            "gram": "塔楼卧室的",
+            "count": 4
+          },
+          {
+            "gram": "在最后一声",
+            "count": 4
+          }
+        ]
+      },
+      "sentence_start_repeated_rate": 0.683,
+      "dialogue_ratio": 0.013,
+      "dialogue_spans": 6,
+      "mix_profile": {
+        "sentence_count": 145,
+        "proportions": {
+          "dialogue": 0.053,
+          "psychological": 0.024,
+          "action": 0.591,
+          "description": 0.332
+        },
+        "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+      },
+      "common_chars": {
+        "common_char_count": 2608,
+        "gb2312_level1_coverage": 0.999,
+        "gb2312_level2_rate": 0.001,
+        "outside_gb2312_rate": 0.0,
+        "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+      },
+      "entity_density": {
+        "entity_mentions": 173,
+        "unique_entities": 20,
+        "entity_mentions_per_1000_cjk": 66.33,
+        "top_entities": [
+          [
+            "名字",
+            32
+          ],
+          [
+            "威廉",
+            20
+          ],
+          [
+            "塔楼",
+            20
+          ],
+          [
+            "艾德蒙",
+            14
+          ],
+          [
+            "维尔太太",
+            13
+          ],
+          [
+            "钟楼",
+            12
+          ],
+          [
+            "黑鸦堡",
+            9
+          ],
+          [
+            "门厅",
+            8
+          ]
+        ]
+      }
+    },
+    "structure": {
+      "graph_status": "pass",
+      "node_count": 5,
+      "link_count": 5,
+      "reachable_nodes": 5,
+      "cycles": 0,
+      "unknown_links": 0,
+      "terminal_nodes": [
+        "kn_05"
+      ],
+      "required_facts": 4,
+      "clue_count": 12,
+      "clue_tiers": {
+        "core": 7,
+        "reward": 5
+      },
+      "clue_source_groups": {
+        "physical": 4,
+        "observation": 1,
+        "document": 4,
+        "testimony": 3
+      },
+      "clue_to_conclusion_recovery": {
+        "referenced_clues": 12,
+        "total_clues": 12,
+        "rate": 1.0,
+        "unreferenced": []
+      },
+      "conclusions": [
+        {
+          "id": "concl_william_source",
+          "evidence_pool": 6,
+          "independent_source_groups": 4,
+          "min_evidence": 2,
+          "independent_groups_required": 2
+        },
+        {
+          "id": "concl_vale_complicit",
+          "evidence_pool": 3,
+          "independent_source_groups": 3,
+          "min_evidence": 2,
+          "independent_groups_required": 2
+        },
+        {
+          "id": "concl_ritual_mechanism",
+          "evidence_pool": 5,
+          "independent_source_groups": 3,
+          "min_evidence": 2,
+          "independent_groups_required": 2
+        },
+        {
+          "id": "concl_bell_timing",
+          "evidence_pool": 4,
+          "independent_source_groups": 3,
+          "min_evidence": 2,
+          "independent_groups_required": 2
+        }
+      ],
+      "ending_count": 9,
+      "ending_choice_count": 4,
+      "ending_guaranteed": [
+        "ending_lost"
+      ],
+      "ending_default": [
+        "ending_cost"
+      ],
+      "hook_event_count": 4,
+      "world_event_count": 4,
+      "worldbook_entry_count": 5,
+      "san_trigger_count": 6,
+      "npc_count": 1,
+      "npc_knowledge_count": 5,
+      "npc_knowledge_tier_count": 3,
+      "total_beats_required": 13,
+      "average_beats_per_node": 2.6,
+      "target_duration_min": 45,
+      "hard_max_min": 60,
+      "preset_tier": "full"
+    },
+    "vad_profile": {
+      "available": true,
+      "lexicon_size": 226,
+      "sentence_count": 145,
+      "covered_sentence_rate": 0.931,
+      "mean_valence": -0.099,
+      "mean_arousal": 0.348,
+      "arousal_std": 0.118,
+      "note": "只覆盖词典命中的句子；词典覆盖低时仅作诊断。"
+    }
+  },
+  "golden_runs": {
+    "the_sleepless_castle_room104": {
+      "source": {
+        "room_id": 104,
+        "code": "MJ08ZX",
+        "title": "黑鸦堡的雨夜",
+        "module_id": "the_sleepless_castle",
+        "content_pack_id": "core_coc7e",
+        "ruleset_id": "coc7e",
+        "status": "ended",
+        "started_at": "2026-12-10 02:13:43.587878",
+        "ended_at": "2026-12-10 02:35:56.238762"
+      },
+      "observed": {
+        "actions": 16,
+        "public_checks": 17,
+        "hidden_checks": 1,
+        "checks_per_turn_max": 2,
+        "ai_messages_per_narrative_max": 6,
+        "ai_messages": 25,
+        "ai_proposals": 15,
+        "event_counts": {
+          "a2a.requested": 2,
+          "a2a.responded": 2,
+          "action.declared": 16,
+          "adventure.rollback_triggered": 1,
+          "agent.tool_call": 30,
+          "character.hook": 4,
+          "character.hook.followup": 3,
+          "check.hidden": 1,
+          "check.resolved": 17,
+          "clue.discovered": 7,
+          "ending.reached": 1,
+          "hint.offered": 1,
+          "item.created": 3,
+          "item.expired": 3,
+          "item.used": 2,
+          "map.token_moved": 2,
+          "member.joined": 3,
+          "memory.highlight": 6,
+          "memory.summary": 2,
+          "narrative.completed": 17,
+          "node.beat": 7,
+          "node.resolved": 4,
+          "npc.event": 1,
+          "room.chat": 25,
+          "room.created": 1,
+          "session.started": 1,
+          "state.changed": 1,
+          "system.message": 8
+        },
+        "clues_discovered": 5,
+        "resolved_nodes": 4,
+        "unresolved_nodes": [
+          "kn_02"
+        ],
+        "ending": {
+          "ending_id": "ending_cost",
+          "summary": "你们暂时打断了仪式，但艾德蒙的名字还留在墙上。",
+          "epilogue": "维尔太太站在门口，像是早就知道你们会回来。",
+          "outcome": "success"
+        },
+        "status": "fail",
+        "failed_gates": [
+          "single_public_check_per_turn",
+          "single_ai_message_per_narrative"
+        ],
+        "quality_flags": [
+          "行动数偏多：16 次",
+          "存在未解决节点：kn_02",
+          "存在一回合多次检定：最多 2 次",
+          "存在一回合多个 AI 发言：最多 6 条",
+          "使用默认结局 ending_cost"
+        ]
+      },
+      "text": {
+        "chars_total": 3235,
+        "cjk_chars": 2774,
+        "sentence_count": 108,
+        "paragraph_count": 50,
+        "avg_sentence_chars": 28.06,
+        "sentence_stdev": 15.97,
+        "long_sentence_ratio_gt40": 0.185,
+        "max_sentence_chars": 84,
+        "mattr_char_w100": 0.776,
+        "mtld_char": 135.72,
+        "hapax_char_ratio": 0.412,
+        "hapax_bigram_ratio": 0.841,
+        "char_entropy_bits": 8.227,
+        "repetition_5gram": {
+          "n": 5,
+          "total": 2770,
+          "unique": 2710,
+          "repeated_occurrence_rate_5gram": 0.028,
+          "repeated_unique_rate_5gram": 0.007,
+          "top_repeated": [
+            {
+              "gram": "接下来你们",
+              "count": 9
+            },
+            {
+              "gram": "下来你们准",
+              "count": 9
+            },
+            {
+              "gram": "来你们准备",
+              "count": 9
+            },
+            {
+              "gram": "你们准备怎",
+              "count": 9
+            },
+            {
+              "gram": "们准备怎么",
+              "count": 9
+            },
+            {
+              "gram": "准备怎么做",
+              "count": 9
+            },
+            {
+              "gram": "了维尔太太",
+              "count": 2
+            },
+            {
+              "gram": "你打算就这",
+              "count": 2
+            }
+          ]
+        },
+        "sentence_start_repeated_rate": 0.463,
+        "dialogue_ratio": 0.023,
+        "dialogue_spans": 8,
+        "mix_profile": {
+          "sentence_count": 108,
+          "proportions": {
+            "dialogue": 0.0,
+            "psychological": 0.033,
+            "action": 0.718,
+            "description": 0.249
+          },
+          "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+        },
+        "common_chars": {
+          "common_char_count": 2774,
+          "gb2312_level1_coverage": 0.997,
+          "gb2312_level2_rate": 0.002,
+          "outside_gb2312_rate": 0.001,
+          "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+        },
+        "entity_density": {
+          "entity_mentions": 52,
+          "unique_entities": 18,
+          "entity_mentions_per_1000_cjk": 18.75,
+          "top_entities": [
+            [
+              "名字",
+              8
+            ],
+            [
+              "维尔太太",
+              7
+            ],
+            [
+              "艾达",
+              6
+            ],
+            [
+              "塔楼",
+              6
+            ],
+            [
+              "门厅",
+              3
+            ],
+            [
+              "地窖",
+              3
+            ],
+            [
+              "艾达·莫罗",
+              2
+            ],
+            [
+              "艾德蒙·维尔",
+              2
+            ]
+          ]
+        }
+      },
+      "structure": {
+        "event_count": 171,
+        "events_per_1000_cjk": 61.64,
+        "turn_narration_chars": [
+          224,
+          225,
+          221,
+          256,
+          227,
+          234,
+          235,
+          213,
+          107,
+          131,
+          124,
+          121,
+          115,
+          118,
+          110,
+          311
+        ],
+        "turn_narration_mean": 185.8,
+        "turn_narration_stdev": 63.5,
+        "turn_narration_cv": 0.342,
+        "open_question_turn_rate": 0.938,
+        "check_state_distribution": {
+          "success": 12,
+          "failure": 5
+        },
+        "node_outcome_distribution": {
+          "failure": 1,
+          "success": 3
+        },
+        "failure_and_hook_cost_events": 1,
+        "foreshadowing": {
+          "hooks_triggered": 4,
+          "hooks_followed_up": 3,
+          "hooks_resolved": 0,
+          "foreshadowing_payoff_rate": 0.0,
+          "premature_payoff_count": 0,
+          "overdue_open_count": null,
+          "note": "来自事件流；overdue_open_count 需要运行时状态，黄金集静态事件不推断。"
+        },
+        "clue_discovery_rate": 0.417,
+        "node_resolution_rate": 0.8,
+        "world_response": {
+          "turns": 16,
+          "responded": 9,
+          "meaningful": 8,
+          "npc": 1,
+          "environment": 5,
+          "time": 5,
+          "response_rate": 0.562,
+          "meaningful_rate": 0.5
+        },
+        "style": {
+          "narrations": 17,
+          "actions": 16,
+          "narration_chars_avg": 188.4,
+          "narration_chars_p95": 256,
+          "narration_chars_max": 311,
+          "action_chars_avg": 26.5,
+          "dialogue_char_rate": 0.024,
+          "npc_mentions": {},
+          "checks_per_action": 1.12,
+          "scene_transitions": 2,
+          "ending_chars": 23
+        },
+        "vad": {
+          "available": true,
+          "scenes": [
+            {
+              "valence": -0.083,
+              "arousal": 0.285,
+              "sentences": 8
+            },
+            {
+              "valence": -0.062,
+              "arousal": 0.264,
+              "sentences": 6
+            },
+            {
+              "valence": -0.049,
+              "arousal": 0.243,
+              "sentences": 6
+            },
+            {
+              "valence": -0.061,
+              "arousal": 0.282,
+              "sentences": 6
+            },
+            {
+              "valence": -0.064,
+              "arousal": 0.274,
+              "sentences": 6
+            },
+            {
+              "valence": -0.093,
+              "arousal": 0.286,
+              "sentences": 5
+            },
+            {
+              "valence": -0.124,
+              "arousal": 0.295,
+              "sentences": 8
+            },
+            {
+              "valence": -0.079,
+              "arousal": 0.249,
+              "sentences": 7
+            },
+            {
+              "valence": -0.081,
+              "arousal": 0.287,
+              "sentences": 4
+            },
+            {
+              "valence": -0.1,
+              "arousal": 0.275,
+              "sentences": 2
+            },
+            {
+              "valence": -0.009,
+              "arousal": 0.25,
+              "sentences": 2
+            },
+            {
+              "valence": -0.033,
+              "arousal": 0.311,
+              "sentences": 3
+            },
+            {
+              "valence": 0.006,
+              "arousal": 0.263,
+              "sentences": 4
+            },
+            {
+              "valence": 0.006,
+              "arousal": 0.26,
+              "sentences": 3
+            },
+            {
+              "valence": -0.019,
+              "arousal": 0.319,
+              "sentences": 2
+            },
+            {
+              "valence": -0.1,
+              "arousal": 0.287,
+              "sentences": 2
+            },
+            {
+              "valence": -0.056,
+              "arousal": 0.274,
+              "sentences": 9
+            }
+          ],
+          "sentence_count": 83,
+          "coverage": 0.769,
+          "mean_valence": -0.065,
+          "mean_arousal": 0.275,
+          "arousal_std": 0.063,
+          "flat": true,
+          "high_valence_low_arousal_rate": 0.0
+        },
+        "vad_extra": {
+          "lexicon_size": 226,
+          "sentence_coverage": 0.769,
+          "turn_valence": [
+            -0.083,
+            -0.062,
+            -0.049,
+            -0.061,
+            -0.064,
+            -0.093,
+            -0.124,
+            -0.079,
+            -0.081,
+            -0.1,
+            -0.009,
+            -0.033,
+            0.006,
+            0.006,
+            -0.019,
+            -0.1,
+            -0.056
+          ],
+          "turn_arousal": [
+            0.285,
+            0.264,
+            0.243,
+            0.282,
+            0.274,
+            0.286,
+            0.295,
+            0.249,
+            0.287,
+            0.275,
+            0.25,
+            0.311,
+            0.263,
+            0.26,
+            0.319,
+            0.287,
+            0.274
+          ],
+          "valid_turn_count": 17,
+          "peak_turn_index": 14,
+          "first_third_arousal": 0.27,
+          "last_third_arousal": 0.281,
+          "curve_label_heuristic": "flat",
+          "note": "起步 VAD 词典覆盖有限，只做诊断，不下强质量结论。"
+        },
+        "character": {
+          "narration_mentions": {
+            "威廉·哈珀": 0,
+            "艾达·莫罗": 8,
+            "卢卡斯·费恩": 1,
+            "玛拉·沃斯": 1,
+            "维尔太太": 7
+          },
+          "narration_mention_shares": {
+            "威廉·哈珀": 0.0,
+            "艾达·莫罗": 0.471,
+            "卢卡斯·费恩": 0.059,
+            "玛拉·沃斯": 0.059,
+            "维尔太太": 0.412
+          },
+          "narration_mention_gini": 0.518,
+          "ai_dialogue_chars": {
+            "玛拉·沃斯": 489,
+            "艾达·莫罗": 259,
+            "卢卡斯·费恩": 108
+          },
+          "ai_dialogue_shares": {
+            "玛拉·沃斯": 0.571,
+            "艾达·莫罗": 0.303,
+            "卢卡斯·费恩": 0.126
+          }
+        },
+        "transcript_public_actions_chars": 26.5
+      },
+      "review": {
+        "method": "逐回合阅读 GM 实际叙事、检定结果、AI 发言与节点变化后再判断是否推进；不以接口 200 或节点自动推进作为通过标准。",
+        "story_notes": [
+          "第 1 回合心理学检定成功后，GM 叙事确实写出了“她在挑选措辞”，检定结果与叙事兑现一致。",
+          "地窖回合同时出现公开 spot_hidden 和暗骰 listen；暗骰没有进入玩家消息流，符合暗骰边界。",
+          "kn_01 失败后直接分支到 kn_03，镜厅 kn_02 未解决；这一分支合理，但会让玩家少看到一段场景与对应道具。",
+          "第 3 回合同一行动两次 library_use 检定、两次骰子，这是修复前的历史行为；现在的回归目标是每回合最多一次公开检定。",
+          "前 8 个叙事中 AI 发言最多达到 6 条/轮，这是修复前样本；现在的目标是每轮最多 1 名相关 AI、1 条合并消息。",
+          "16 次玩家行动后以 ending_cost 结束；没有形成特殊结论或维尔太太同盟，默认结局符合当时状态。"
+        ],
+        "verdict": "叙事氛围、线索兑现和结局收束合格；主要问题是行动数偏多、分支跳关漏内容、特殊结局不可发现、AI 发言过密。",
+        "golden_use": "作为真实模型故事参照：后续同模组对局应逐回合比较 GM 叙事是否兑现检定结果、是否出现节点跳关、AI 是否只让相关角色发言，并对照 expectations 判定回归。"
+      },
+      "expectations": {
+        "completed": true,
+        "ending_id": "ending_cost",
+        "public_checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 1,
+        "visible_tool_errors": 0,
+        "unresolved_core_nodes": []
+      }
+    },
+    "the_sleepless_castle_room3": {
+      "source": {
+        "room_id": 3,
+        "code": "KC3HS1",
+        "title": "黑鸦堡的雨夜",
+        "module_id": "the_sleepless_castle",
+        "content_pack_id": "core_coc7e",
+        "ruleset_id": "coc7e",
+        "status": "ended",
+        "started_at": "2026-12-10 04:41:49",
+        "ended_at": "2026-12-10 05:03:04"
+      },
+      "observed": {
+        "actions": 16,
+        "public_checks": 16,
+        "hidden_checks": 1,
+        "checks_per_turn_max": 2,
+        "ai_messages_per_narrative_max": 1,
+        "ai_messages": 4,
+        "ai_proposals": 4,
+        "event_counts": {
+          "a2a.requested": 2,
+          "a2a.responded": 2,
+          "action.declared": 16,
+          "adventure.rollback_triggered": 1,
+          "agent.tool_call": 29,
+          "character.hook": 4,
+          "character.hook.followup": 3,
+          "check.hidden": 1,
+          "check.resolved": 16,
+          "clue.discovered": 5,
+          "ending.guaranteed_entered": 1,
+          "ending.reached": 1,
+          "gm.message": 1,
+          "hint.offered": 2,
+          "item.created": 3,
+          "item.expired": 3,
+          "map.token_moved": 3,
+          "member.joined": 3,
+          "memory.highlight": 7,
+          "memory.summary": 1,
+          "narrative.completed": 17,
+          "node.beat": 7,
+          "node.resolved": 4,
+          "npc.event": 1,
+          "question.answered": 1,
+          "question.asked": 1,
+          "room.chat": 4,
+          "room.created": 1,
+          "session.started": 1,
+          "state.changed": 3,
+          "system.message": 7,
+          "world.change": 3
+        },
+        "clues_discovered": 5,
+        "resolved_nodes": 4,
+        "unresolved_nodes": [
+          "kn_02"
+        ],
+        "ending": {
+          "outcome": "failure",
+          "summary": "仪式完成，威廉的名字被刻进钟腹。",
+          "epilogue": "第二天，黑鸦堡多了一位从不做梦的住客。",
+          "ending_id": "ending_lost"
+        },
+        "status": "fail",
+        "failed_gates": [
+          "single_public_check_per_turn"
+        ],
+        "quality_flags": [
+          "行动数偏多：16 次",
+          "存在未解决节点：kn_02",
+          "存在一回合多次检定：最多 2 次"
+        ]
+      },
+      "text": {
+        "chars_total": 3055,
+        "cjk_chars": 2650,
+        "sentence_count": 101,
+        "paragraph_count": 49,
+        "avg_sentence_chars": 28.31,
+        "sentence_stdev": 17.38,
+        "long_sentence_ratio_gt40": 0.188,
+        "max_sentence_chars": 87,
+        "mattr_char_w100": 0.783,
+        "mtld_char": 152.2,
+        "hapax_char_ratio": 0.37,
+        "hapax_bigram_ratio": 0.804,
+        "char_entropy_bits": 8.231,
+        "repetition_5gram": {
+          "n": 5,
+          "total": 2646,
+          "unique": 2464,
+          "repeated_occurrence_rate_5gram": 0.117,
+          "repeated_unique_rate_5gram": 0.052,
+          "top_repeated": [
+            {
+              "gram": "接下来你们",
+              "count": 9
+            },
+            {
+              "gram": "下来你们准",
+              "count": 9
+            },
+            {
+              "gram": "来你们准备",
+              "count": 9
+            },
+            {
+              "gram": "你们准备怎",
+              "count": 9
+            },
+            {
+              "gram": "们准备怎么",
+              "count": 9
+            },
+            {
+              "gram": "准备怎么做",
+              "count": 9
+            },
+            {
+              "gram": "最后一笔落",
+              "count": 3
+            },
+            {
+              "gram": "后一笔落下",
+              "count": 3
+            }
+          ]
+        },
+        "sentence_start_repeated_rate": 0.446,
+        "dialogue_ratio": 0.007,
+        "dialogue_spans": 3,
+        "mix_profile": {
+          "sentence_count": 101,
+          "proportions": {
+            "dialogue": 0.0,
+            "psychological": 0.084,
+            "action": 0.662,
+            "description": 0.254
+          },
+          "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+        },
+        "common_chars": {
+          "common_char_count": 2650,
+          "gb2312_level1_coverage": 0.997,
+          "gb2312_level2_rate": 0.003,
+          "outside_gb2312_rate": 0.0,
+          "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+        },
+        "entity_density": {
+          "entity_mentions": 36,
+          "unique_entities": 14,
+          "entity_mentions_per_1000_cjk": 13.58,
+          "top_entities": [
+            [
+              "塔楼",
+              7
+            ],
+            [
+              "名字",
+              7
+            ],
+            [
+              "艾达",
+              3
+            ],
+            [
+              "维尔太太",
+              3
+            ],
+            [
+              "钟楼",
+              3
+            ],
+            [
+              "艾达·莫罗",
+              2
+            ],
+            [
+              "镜厅",
+              2
+            ],
+            [
+              "地窖",
+              2
+            ]
+          ]
+        }
+      },
+      "structure": {
+        "event_count": 154,
+        "events_per_1000_cjk": 58.11,
+        "turn_narration_chars": [
+          226,
+          230,
+          219,
+          235,
+          211,
+          228,
+          123,
+          107,
+          130,
+          145,
+          145,
+          114,
+          121,
+          121,
+          131,
+          315
+        ],
+        "turn_narration_mean": 175.1,
+        "turn_narration_stdev": 60.0,
+        "turn_narration_cv": 0.342,
+        "open_question_turn_rate": 0.938,
+        "check_state_distribution": {
+          "success": 11,
+          "failure": 5
+        },
+        "node_outcome_distribution": {
+          "success": 1,
+          "failure": 3
+        },
+        "failure_and_hook_cost_events": 3,
+        "foreshadowing": {
+          "hooks_triggered": 4,
+          "hooks_followed_up": 3,
+          "hooks_resolved": 0,
+          "foreshadowing_payoff_rate": 0.0,
+          "premature_payoff_count": 0,
+          "overdue_open_count": null,
+          "note": "来自事件流；overdue_open_count 需要运行时状态，黄金集静态事件不推断。"
+        },
+        "clue_discovery_rate": 0.417,
+        "node_resolution_rate": 0.8,
+        "world_response": {
+          "turns": 16,
+          "responded": 11,
+          "meaningful": 9,
+          "npc": 1,
+          "environment": 6,
+          "time": 4,
+          "response_rate": 0.688,
+          "meaningful_rate": 0.562
+        },
+        "style": {
+          "narrations": 17,
+          "actions": 16,
+          "narration_chars_avg": 177.8,
+          "narration_chars_p95": 235,
+          "narration_chars_max": 315,
+          "action_chars_avg": 23.2,
+          "dialogue_char_rate": 0.007,
+          "npc_mentions": {},
+          "checks_per_action": 1.06,
+          "scene_transitions": 3,
+          "ending_chars": 16
+        },
+        "vad": {
+          "available": true,
+          "scenes": [
+            {
+              "valence": -0.056,
+              "arousal": 0.264,
+              "sentences": 5
+            },
+            {
+              "valence": -0.047,
+              "arousal": 0.23,
+              "sentences": 5
+            },
+            {
+              "valence": -0.083,
+              "arousal": 0.263,
+              "sentences": 6
+            },
+            {
+              "valence": -0.117,
+              "arousal": 0.299,
+              "sentences": 5
+            },
+            {
+              "valence": -0.049,
+              "arousal": 0.257,
+              "sentences": 7
+            },
+            {
+              "valence": -0.041,
+              "arousal": 0.281,
+              "sentences": 4
+            },
+            {
+              "valence": -0.069,
+              "arousal": 0.268,
+              "sentences": 4
+            },
+            {
+              "valence": -0.05,
+              "arousal": 0.317,
+              "sentences": 3
+            },
+            {
+              "valence": -0.04,
+              "arousal": 0.263,
+              "sentences": 2
+            },
+            {
+              "valence": -0.096,
+              "arousal": 0.342,
+              "sentences": 4
+            },
+            {
+              "valence": -0.05,
+              "arousal": 0.317,
+              "sentences": 3
+            },
+            {
+              "valence": -0.052,
+              "arousal": 0.287,
+              "sentences": 4
+            },
+            {
+              "valence": -0.092,
+              "arousal": 0.3,
+              "sentences": 3
+            },
+            {
+              "valence": -0.2,
+              "arousal": 0.375,
+              "sentences": 4
+            },
+            {
+              "valence": -0.071,
+              "arousal": 0.28,
+              "sentences": 4
+            },
+            {
+              "valence": -0.169,
+              "arousal": 0.409,
+              "sentences": 2
+            },
+            {
+              "valence": -0.105,
+              "arousal": 0.37,
+              "sentences": 8
+            }
+          ],
+          "sentence_count": 73,
+          "coverage": 0.723,
+          "mean_valence": -0.081,
+          "mean_arousal": 0.298,
+          "arousal_std": 0.087,
+          "flat": false,
+          "high_valence_low_arousal_rate": 0.0
+        },
+        "vad_extra": {
+          "lexicon_size": 226,
+          "sentence_coverage": 0.723,
+          "turn_valence": [
+            -0.056,
+            -0.047,
+            -0.083,
+            -0.117,
+            -0.049,
+            -0.041,
+            -0.069,
+            -0.05,
+            -0.04,
+            -0.096,
+            -0.05,
+            -0.052,
+            -0.092,
+            -0.2,
+            -0.071,
+            -0.169,
+            -0.105
+          ],
+          "turn_arousal": [
+            0.264,
+            0.23,
+            0.263,
+            0.299,
+            0.257,
+            0.281,
+            0.268,
+            0.317,
+            0.263,
+            0.342,
+            0.317,
+            0.287,
+            0.3,
+            0.375,
+            0.28,
+            0.409,
+            0.37
+          ],
+          "valid_turn_count": 17,
+          "peak_turn_index": 15,
+          "first_third_arousal": 0.263,
+          "last_third_arousal": 0.347,
+          "curve_label_heuristic": "late_rising",
+          "note": "起步 VAD 词典覆盖有限，只做诊断，不下强质量结论。"
+        },
+        "character": {
+          "narration_mentions": {
+            "威廉·哈珀": 0,
+            "艾达·莫罗": 5,
+            "卢卡斯·费恩": 0,
+            "玛拉·沃斯": 0,
+            "维尔太太": 3
+          },
+          "narration_mention_shares": {
+            "威廉·哈珀": 0.0,
+            "艾达·莫罗": 0.625,
+            "卢卡斯·费恩": 0.0,
+            "玛拉·沃斯": 0.0,
+            "维尔太太": 0.375
+          },
+          "narration_mention_gini": 0.65,
+          "ai_dialogue_chars": {
+            "玛拉·沃斯": 107,
+            "艾达·莫罗": 65
+          },
+          "ai_dialogue_shares": {
+            "玛拉·沃斯": 0.622,
+            "艾达·莫罗": 0.378
+          }
+        },
+        "transcript_public_actions_chars": 23.2
+      },
+      "review": {},
+      "expectations": {
+        "completed": true,
+        "ending_id": "ending_lost",
+        "public_checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 1,
+        "visible_tool_errors": 0,
+        "unresolved_core_nodes": []
+      }
+    },
+    "the_sleepless_castle_room5": {
+      "source": {
+        "room_id": 5,
+        "code": "ZITFH9",
+        "title": "黑鸦堡的雨夜",
+        "module_id": "the_sleepless_castle",
+        "content_pack_id": "core_coc7e",
+        "ruleset_id": "coc7e",
+        "status": "ended",
+        "started_at": "2026-12-10 06:37:50",
+        "ended_at": "2026-12-10 06:42:01"
+      },
+      "observed": {
+        "actions": 22,
+        "public_checks": 21,
+        "hidden_checks": 0,
+        "checks_per_turn_max": 2,
+        "ai_messages_per_narrative_max": 1,
+        "ai_messages": 4,
+        "ai_proposals": 4,
+        "event_counts": {
+          "a2a.requested": 2,
+          "a2a.responded": 2,
+          "action.declared": 22,
+          "adventure.rollback_triggered": 1,
+          "agent.tool_call": 36,
+          "character.hook": 4,
+          "character.hook.followup": 2,
+          "check.resolved": 21,
+          "clue.discovered": 5,
+          "ending.reached": 1,
+          "gm.message": 1,
+          "hint.offered": 2,
+          "item.created": 3,
+          "item.expired": 3,
+          "map.token_moved": 4,
+          "member.joined": 3,
+          "memory.highlight": 8,
+          "memory.summary": 2,
+          "narrative.completed": 23,
+          "node.beat": 7,
+          "node.resolved": 4,
+          "question.asked": 1,
+          "room.chat": 4,
+          "room.created": 1,
+          "session.started": 1,
+          "system.message": 2,
+          "world.change": 7
+        },
+        "clues_discovered": 5,
+        "resolved_nodes": 4,
+        "unresolved_nodes": [
+          "kn_02"
+        ],
+        "ending": {
+          "outcome": "success",
+          "summary": "你们暂时打断了仪式，但艾德蒙的名字还留在墙上。",
+          "epilogue": "维尔太太站在门口，像是早就知道你们会回来。",
+          "ending_id": "ending_cost"
+        },
+        "status": "fail",
+        "failed_gates": [
+          "single_public_check_per_turn"
+        ],
+        "quality_flags": [
+          "行动数偏多：22 次",
+          "存在未解决节点：kn_02",
+          "存在一回合多次检定：最多 2 次",
+          "使用默认结局 ending_cost"
+        ]
+      },
+      "text": {
+        "chars_total": 3661,
+        "cjk_chars": 3096,
+        "sentence_count": 126,
+        "paragraph_count": 64,
+        "avg_sentence_chars": 27.06,
+        "sentence_stdev": 15.28,
+        "long_sentence_ratio_gt40": 0.206,
+        "max_sentence_chars": 64,
+        "mattr_char_w100": 0.801,
+        "mtld_char": 155.96,
+        "hapax_char_ratio": 0.324,
+        "hapax_bigram_ratio": 0.775,
+        "char_entropy_bits": 8.25,
+        "repetition_5gram": {
+          "n": 5,
+          "total": 3092,
+          "unique": 2798,
+          "repeated_occurrence_rate_5gram": 0.158,
+          "repeated_unique_rate_5gram": 0.07,
+          "top_repeated": [
+            {
+              "gram": "接下来你们",
+              "count": 17
+            },
+            {
+              "gram": "下来你们准",
+              "count": 17
+            },
+            {
+              "gram": "来你们准备",
+              "count": 17
+            },
+            {
+              "gram": "你们准备怎",
+              "count": 17
+            },
+            {
+              "gram": "们准备怎么",
+              "count": 17
+            },
+            {
+              "gram": "准备怎么做",
+              "count": 17
+            },
+            {
+              "gram": "备怎么做你",
+              "count": 6
+            },
+            {
+              "gram": "传来第二声",
+              "count": 4
+            }
+          ]
+        },
+        "sentence_start_repeated_rate": 0.556,
+        "dialogue_ratio": 0.029,
+        "dialogue_spans": 18,
+        "mix_profile": {
+          "sentence_count": 126,
+          "proportions": {
+            "dialogue": 0.02,
+            "psychological": 0.082,
+            "action": 0.612,
+            "description": 0.286
+          },
+          "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+        },
+        "common_chars": {
+          "common_char_count": 3096,
+          "gb2312_level1_coverage": 0.995,
+          "gb2312_level2_rate": 0.005,
+          "outside_gb2312_rate": 0.0,
+          "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+        },
+        "entity_density": {
+          "entity_mentions": 54,
+          "unique_entities": 17,
+          "entity_mentions_per_1000_cjk": 17.44,
+          "top_entities": [
+            [
+              "玛拉",
+              7
+            ],
+            [
+              "名字",
+              7
+            ],
+            [
+              "艾德蒙",
+              6
+            ],
+            [
+              "艾达",
+              5
+            ],
+            [
+              "钟绳",
+              5
+            ],
+            [
+              "卢卡斯",
+              4
+            ],
+            [
+              "塔楼",
+              4
+            ],
+            [
+              "门厅",
+              3
+            ]
+          ]
+        }
+      },
+      "structure": {
+        "event_count": 172,
+        "events_per_1000_cjk": 55.56,
+        "turn_narration_chars": [
+          171,
+          195,
+          170,
+          189,
+          191,
+          161,
+          164,
+          165,
+          195,
+          186,
+          181,
+          181,
+          194,
+          100,
+          103,
+          97,
+          105,
+          107,
+          98,
+          83,
+          97,
+          308
+        ],
+        "turn_narration_mean": 156.4,
+        "turn_narration_stdev": 51.9,
+        "turn_narration_cv": 0.332,
+        "open_question_turn_rate": 0.955,
+        "check_state_distribution": {
+          "success": 12,
+          "failure": 9
+        },
+        "node_outcome_distribution": {
+          "success": 4
+        },
+        "failure_and_hook_cost_events": 0,
+        "foreshadowing": {
+          "hooks_triggered": 4,
+          "hooks_followed_up": 2,
+          "hooks_resolved": 0,
+          "foreshadowing_payoff_rate": 0.0,
+          "premature_payoff_count": 0,
+          "overdue_open_count": null,
+          "note": "来自事件流；overdue_open_count 需要运行时状态，黄金集静态事件不推断。"
+        },
+        "clue_discovery_rate": 0.417,
+        "node_resolution_rate": 0.8,
+        "world_response": {
+          "turns": 22,
+          "responded": 13,
+          "meaningful": 12,
+          "npc": 0,
+          "environment": 10,
+          "time": 2,
+          "response_rate": 0.591,
+          "meaningful_rate": 0.545
+        },
+        "style": {
+          "narrations": 23,
+          "actions": 22,
+          "narration_chars_avg": 157.3,
+          "narration_chars_p95": 195,
+          "narration_chars_max": 308,
+          "action_chars_avg": 23.7,
+          "dialogue_char_rate": 0.03,
+          "npc_mentions": {},
+          "checks_per_action": 0.95,
+          "scene_transitions": 4,
+          "ending_chars": 23
+        },
+        "vad": {
+          "available": true,
+          "scenes": [
+            {
+              "valence": -0.098,
+              "arousal": 0.288,
+              "sentences": 4
+            },
+            {
+              "valence": -0.019,
+              "arousal": 0.312,
+              "sentences": 4
+            },
+            {
+              "valence": -0.055,
+              "arousal": 0.248,
+              "sentences": 5
+            },
+            {
+              "valence": -0.093,
+              "arousal": 0.252,
+              "sentences": 5
+            },
+            {
+              "valence": -0.026,
+              "arousal": 0.253,
+              "sentences": 4
+            },
+            {
+              "valence": -0.035,
+              "arousal": 0.267,
+              "sentences": 6
+            },
+            {
+              "valence": -0.079,
+              "arousal": 0.325,
+              "sentences": 3
+            },
+            {
+              "valence": -0.031,
+              "arousal": 0.261,
+              "sentences": 3
+            },
+            {
+              "valence": -0.083,
+              "arousal": 0.287,
+              "sentences": 4
+            },
+            {
+              "valence": -0.058,
+              "arousal": 0.353,
+              "sentences": 3
+            },
+            {
+              "valence": -0.031,
+              "arousal": 0.261,
+              "sentences": 3
+            },
+            {
+              "valence": -0.068,
+              "arousal": 0.307,
+              "sentences": 5
+            },
+            {
+              "valence": -0.025,
+              "arousal": 0.27,
+              "sentences": 5
+            },
+            {
+              "valence": -0.086,
+              "arousal": 0.319,
+              "sentences": 5
+            },
+            {
+              "valence": -0.175,
+              "arousal": 0.4,
+              "sentences": 2
+            },
+            {
+              "valence": -0.115,
+              "arousal": 0.385,
+              "sentences": 2
+            },
+            {
+              "valence": -0.067,
+              "arousal": 0.308,
+              "sentences": 2
+            },
+            {
+              "valence": -0.038,
+              "arousal": 0.412,
+              "sentences": 2
+            },
+            {
+              "valence": -0.042,
+              "arousal": 0.359,
+              "sentences": 2
+            },
+            {
+              "valence": -0.092,
+              "arousal": 0.308,
+              "sentences": 3
+            },
+            {
+              "valence": -0.075,
+              "arousal": 0.212,
+              "sentences": 2
+            },
+            {
+              "valence": -0.118,
+              "arousal": 0.34,
+              "sentences": 3
+            },
+            {
+              "valence": -0.095,
+              "arousal": 0.331,
+              "sentences": 10
+            }
+          ],
+          "sentence_count": 87,
+          "coverage": 0.69,
+          "mean_valence": -0.068,
+          "mean_arousal": 0.301,
+          "arousal_std": 0.078,
+          "flat": true,
+          "high_valence_low_arousal_rate": 0.0
+        },
+        "vad_extra": {
+          "lexicon_size": 226,
+          "sentence_coverage": 0.69,
+          "turn_valence": [
+            -0.098,
+            -0.019,
+            -0.055,
+            -0.093,
+            -0.026,
+            -0.035,
+            -0.079,
+            -0.031,
+            -0.083,
+            -0.058,
+            -0.031,
+            -0.068,
+            -0.025,
+            -0.086,
+            -0.175,
+            -0.115,
+            -0.067,
+            -0.038,
+            -0.042,
+            -0.092,
+            -0.075,
+            -0.118,
+            -0.095
+          ],
+          "turn_arousal": [
+            0.288,
+            0.312,
+            0.248,
+            0.252,
+            0.253,
+            0.267,
+            0.325,
+            0.261,
+            0.287,
+            0.353,
+            0.261,
+            0.307,
+            0.27,
+            0.319,
+            0.4,
+            0.385,
+            0.308,
+            0.412,
+            0.359,
+            0.308,
+            0.212,
+            0.34,
+            0.331
+          ],
+          "valid_turn_count": 23,
+          "peak_turn_index": 17,
+          "first_third_arousal": 0.278,
+          "last_third_arousal": 0.324,
+          "curve_label_heuristic": "flat",
+          "note": "起步 VAD 词典覆盖有限，只做诊断，不下强质量结论。"
+        },
+        "character": {
+          "narration_mentions": {
+            "威廉·哈珀": 1,
+            "艾达·莫罗": 6,
+            "卢卡斯·费恩": 4,
+            "玛拉·沃斯": 7,
+            "维尔太太": 2
+          },
+          "narration_mention_shares": {
+            "威廉·哈珀": 0.05,
+            "艾达·莫罗": 0.3,
+            "卢卡斯·费恩": 0.2,
+            "玛拉·沃斯": 0.35,
+            "维尔太太": 0.1
+          },
+          "narration_mention_gini": 0.32,
+          "ai_dialogue_chars": {
+            "卢卡斯·费恩": 141,
+            "玛拉·沃斯": 82,
+            "艾达·莫罗": 56
+          },
+          "ai_dialogue_shares": {
+            "卢卡斯·费恩": 0.505,
+            "玛拉·沃斯": 0.294,
+            "艾达·莫罗": 0.201
+          }
+        },
+        "transcript_public_actions_chars": 23.7
+      },
+      "review": {},
+      "expectations": {
+        "completed": true,
+        "ending_id": "ending_cost",
+        "public_checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 1,
+        "visible_tool_errors": 0,
+        "unresolved_core_nodes": []
+      }
+    },
+    "the_sleepless_castle_20261216": {
+      "source": {
+        "room_id": 1,
+        "code": "W5FOFM",
+        "title": "黑鸦堡的雨夜",
+        "module_id": "the_sleepless_castle",
+        "content_pack_id": "core_coc7e",
+        "ruleset_id": "coc7e",
+        "status": "ended",
+        "started_at": "2026-12-16 02:34:00.174686",
+        "ended_at": "2026-12-16 02:35:35.675288"
+      },
+      "observed": {
+        "actions": 11,
+        "public_checks": 13,
+        "hidden_checks": 0,
+        "checks_per_turn_max": 2,
+        "ai_messages_per_narrative_max": 3,
+        "ai_messages": 3,
+        "ai_proposals": 0,
+        "event_counts": {
+          "a2a.requested": 2,
+          "a2a.responded": 2,
+          "action.declared": 11,
+          "adventure.rollback_triggered": 1,
+          "agent.tool_call": 29,
+          "character.hook": 4,
+          "character.hook.followup": 2,
+          "character.session_reset": 1,
+          "check.resolved": 13,
+          "clue.discovered": 5,
+          "effect.applied": 1,
+          "ending.reached": 1,
+          "hint.offered": 1,
+          "item.created": 4,
+          "item.expired": 4,
+          "map.token_moved": 2,
+          "member.joined": 3,
+          "memory.highlight": 6,
+          "memory.summary": 1,
+          "narrative.completed": 12,
+          "node.beat": 5,
+          "node.resolved": 4,
+          "room.chat": 3,
+          "room.created": 1,
+          "session.started": 1,
+          "state.changed": 26,
+          "system.message": 4,
+          "world.change": 5
+        },
+        "clues_discovered": 5,
+        "resolved_nodes": 4,
+        "unresolved_nodes": [
+          "kn_02"
+        ],
+        "ending": {
+          "ending_id": "ending_cut",
+          "title": "割断钟绳",
+          "kind": "preset",
+          "summary": "你们割断钟绳，最后一声没有响起；名字没有被带走，艾德蒙还在钟腹里，等下一次钟声。",
+          "epilogue": "从此每逢无风的夜里，钟楼都会自己响一声；没有人敲它。",
+          "outcome": "success",
+          "check_result": "success",
+          "ending_outcome": "success",
+          "choice": "cut_rope",
+          "choice_label": "割断钟绳，让最后一声不响",
+          "choice_narrative": "割绳：最后一声不响，名字不被带走，艾德蒙继续留在钟腹里等待下一次钟声。"
+        },
+        "status": "fail",
+        "failed_gates": [
+          "single_public_check_per_turn",
+          "single_ai_message_per_narrative"
+        ],
+        "quality_flags": [
+          "存在未解决节点：kn_02",
+          "存在一回合多次检定：最多 2 次",
+          "存在一回合多个 AI 发言：最多 3 条"
+        ]
+      },
+      "text": {
+        "chars_total": 1768,
+        "cjk_chars": 1523,
+        "sentence_count": 64,
+        "paragraph_count": 23,
+        "avg_sentence_chars": 25.97,
+        "sentence_stdev": 13.62,
+        "long_sentence_ratio_gt40": 0.156,
+        "max_sentence_chars": 56,
+        "mattr_char_w100": 0.763,
+        "mtld_char": 133.29,
+        "hapax_char_ratio": 0.459,
+        "hapax_bigram_ratio": 0.863,
+        "char_entropy_bits": 7.98,
+        "repetition_5gram": {
+          "n": 5,
+          "total": 1519,
+          "unique": 1474,
+          "repeated_occurrence_rate_5gram": 0.054,
+          "repeated_unique_rate_5gram": 0.025,
+          "top_repeated": [
+            {
+              "gram": "接下来你们",
+              "count": 3
+            },
+            {
+              "gram": "下来你们准",
+              "count": 3
+            },
+            {
+              "gram": "来你们准备",
+              "count": 3
+            },
+            {
+              "gram": "你们准备怎",
+              "count": 3
+            },
+            {
+              "gram": "们准备怎么",
+              "count": 3
+            },
+            {
+              "gram": "准备怎么做",
+              "count": 3
+            },
+            {
+              "gram": "维尔太太的",
+              "count": 3
+            },
+            {
+              "gram": "把名字还给",
+              "count": 3
+            }
+          ]
+        },
+        "sentence_start_repeated_rate": 0.516,
+        "dialogue_ratio": 0.059,
+        "dialogue_spans": 9,
+        "mix_profile": {
+          "sentence_count": 64,
+          "proportions": {
+            "dialogue": 0.0,
+            "psychological": 0.0,
+            "action": 0.747,
+            "description": 0.253
+          },
+          "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+        },
+        "common_chars": {
+          "common_char_count": 1523,
+          "gb2312_level1_coverage": 0.999,
+          "gb2312_level2_rate": 0.001,
+          "outside_gb2312_rate": 0.0,
+          "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+        },
+        "entity_density": {
+          "entity_mentions": 50,
+          "unique_entities": 16,
+          "entity_mentions_per_1000_cjk": 32.83,
+          "top_entities": [
+            [
+              "维尔太太",
+              9
+            ],
+            [
+              "地窖",
+              8
+            ],
+            [
+              "塔楼",
+              7
+            ],
+            [
+              "纸页",
+              6
+            ],
+            [
+              "艾达",
+              3
+            ],
+            [
+              "钟楼",
+              3
+            ],
+            [
+              "名字",
+              3
+            ],
+            [
+              "玛拉",
+              2
+            ]
+          ]
+        }
+      },
+      "structure": {
+        "event_count": 154,
+        "events_per_1000_cjk": 101.12,
+        "turn_narration_chars": [
+          160,
+          160,
+          152,
+          173,
+          172,
+          132,
+          78,
+          113,
+          116,
+          83,
+          261
+        ],
+        "turn_narration_mean": 145.5,
+        "turn_narration_stdev": 48.5,
+        "turn_narration_cv": 0.333,
+        "open_question_turn_rate": 0.818,
+        "check_state_distribution": {
+          "success": 12,
+          "failure": 1
+        },
+        "node_outcome_distribution": {
+          "success": 4
+        },
+        "failure_and_hook_cost_events": 6,
+        "foreshadowing": {
+          "hooks_triggered": 4,
+          "hooks_followed_up": 2,
+          "hooks_resolved": 0,
+          "foreshadowing_payoff_rate": 0.0,
+          "premature_payoff_count": 0,
+          "overdue_open_count": null,
+          "note": "来自事件流；overdue_open_count 需要运行时状态，黄金集静态事件不推断。"
+        },
+        "clue_discovery_rate": 0.417,
+        "node_resolution_rate": 0.8,
+        "world_response": {
+          "turns": 11,
+          "responded": 11,
+          "meaningful": 11,
+          "npc": 0,
+          "environment": 6,
+          "time": 11,
+          "response_rate": 1.0,
+          "meaningful_rate": 1.0
+        },
+        "style": {
+          "narrations": 12,
+          "actions": 11,
+          "narration_chars_avg": 145.5,
+          "narration_chars_p95": 173,
+          "narration_chars_max": 261,
+          "action_chars_avg": 33.4,
+          "dialogue_char_rate": 0.06,
+          "npc_mentions": {},
+          "checks_per_action": 1.18,
+          "scene_transitions": 2,
+          "ending_chars": 40
+        },
+        "vad": {
+          "available": true,
+          "scenes": [
+            {
+              "valence": -0.038,
+              "arousal": 0.288,
+              "sentences": 5
+            },
+            {
+              "valence": -0.117,
+              "arousal": 0.323,
+              "sentences": 5
+            },
+            {
+              "valence": -0.147,
+              "arousal": 0.247,
+              "sentences": 5
+            },
+            {
+              "valence": -0.1,
+              "arousal": 0.257,
+              "sentences": 5
+            },
+            {
+              "valence": -0.062,
+              "arousal": 0.274,
+              "sentences": 5
+            },
+            {
+              "valence": -0.057,
+              "arousal": 0.277,
+              "sentences": 4
+            },
+            {
+              "valence": -0.058,
+              "arousal": 0.263,
+              "sentences": 4
+            },
+            {
+              "valence": -0.017,
+              "arousal": 0.317,
+              "sentences": 3
+            },
+            {
+              "valence": -0.009,
+              "arousal": 0.275,
+              "sentences": 2
+            },
+            {
+              "valence": -0.017,
+              "arousal": 0.263,
+              "sentences": 2
+            },
+            {
+              "valence": -0.025,
+              "arousal": 0.292,
+              "sentences": 3
+            },
+            {
+              "valence": -0.077,
+              "arousal": 0.292,
+              "sentences": 6
+            }
+          ],
+          "sentence_count": 49,
+          "coverage": 0.766,
+          "mean_valence": -0.07,
+          "mean_arousal": 0.281,
+          "arousal_std": 0.07,
+          "flat": true,
+          "high_valence_low_arousal_rate": 0.0
+        },
+        "vad_extra": {
+          "lexicon_size": 226,
+          "sentence_coverage": 0.766,
+          "turn_valence": [
+            -0.038,
+            -0.117,
+            -0.147,
+            -0.1,
+            -0.062,
+            -0.057,
+            -0.058,
+            -0.017,
+            -0.009,
+            -0.017,
+            -0.025,
+            -0.077
+          ],
+          "turn_arousal": [
+            0.288,
+            0.323,
+            0.247,
+            0.257,
+            0.274,
+            0.277,
+            0.263,
+            0.317,
+            0.275,
+            0.263,
+            0.292,
+            0.292
+          ],
+          "valid_turn_count": 12,
+          "peak_turn_index": 1,
+          "first_third_arousal": 0.279,
+          "last_third_arousal": 0.28,
+          "curve_label_heuristic": "flat",
+          "note": "起步 VAD 词典覆盖有限，只做诊断，不下强质量结论。"
+        },
+        "character": {
+          "narration_mentions": {
+            "威廉·哈珀": 0,
+            "艾达·莫罗": 4,
+            "卢卡斯·费恩": 1,
+            "玛拉·沃斯": 2,
+            "维尔太太": 9
+          },
+          "narration_mention_shares": {
+            "威廉·哈珀": 0.0,
+            "艾达·莫罗": 0.25,
+            "卢卡斯·费恩": 0.062,
+            "玛拉·沃斯": 0.125,
+            "维尔太太": 0.562
+          },
+          "narration_mention_gini": 0.525,
+          "ai_dialogue_chars": {},
+          "ai_dialogue_shares": {}
+        },
+        "transcript_public_actions_chars": 33.4
+      },
+      "review": {
+        "method": "逐回合阅读 GM 实际叙事、检定结果、AI 发言与节点变化后再判断；不以接口 200 或节点推进代替通过。",
+        "story_notes": [
+          "开局：三名 AI 同伴完成简短自我介绍（3 条 AI 消息）；世界时钟从 0 开始单调推进。",
+          "第 1-2 回合：门厅湿脚印与楼梯水痕的检定成功均被叙事兑现，第 2 回合理智检定成功损失 0。",
+          "第 3 回合：地窖靴印成功，叙事写出新旧两双脚印与鞋底纹路吻合，clue_03 正确发放。",
+          "第 4 回合：玩家询问 AI 同伴玛拉；工具 npc_talk 报错“NPC 不存在：mara_voss”（AI 同伴不是 NPC 数据），但叙事仍写出了 clue_06 的证词内容，状态未发放 clue_06。记录为待修问题：AI 同伴交互不应走 NPC 表，叙事不得凭空提前兑现未发放线索。",
+          "第 5 回合：翻查旧册夹页 library_use 成功，clue_07 正确发放；叙事与线索一致。",
+          "第 6 回合：塔楼卧室检查成功推进到 kn_04；第 7 回合听录音心理学成功，clue_04 正确发放，叙事写出“把名字还给我”和录音带内容。",
+          "第 8-10 回合：纸页转写与磁带内容相互印证；第 9 回合理智失败损失 2，但叙事在“应了一声，”处以省略号截断，句尾不完整；第 10 回合极难成功完成纸页辨认并推进 kn_05。",
+          "第 11 回合：割钟绳 dex 极难成功，进入 ending_cut《割断钟绳》，结局叙事与尾声完整；结局阶段未出现脱敏占位。",
+          "世界时钟 1→9 单调连续；clock_min 1→11；未解决可选节点 kn_02；每回合公开检定计数最多 2（包含伴随的理智检定）；开场 AI 自我介绍 3 条被旧 gate 计为多 AI 消息。"
+        ],
+        "verdict": "当前代码真实模型整局可完整收束、线索来源与结局路径基本兑现；仍有 3 个待修问题/边界：AI 同伴被当作 NPC 调用、第 9 回合截断省略号、可选分支 kn_02 未覆盖。",
+        "golden_use": "作为 2026-12-16 当前代码的真实模型基线样本；不得当作无缺陷样本，评审时重点核验 AI 同伴交互、截断与线索发放一致性。"
+      },
+      "expectations": {
+        "completed": true,
+        "ending_id": "ending_cut",
+        "public_checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 1,
+        "visible_tool_errors": 0,
+        "unresolved_core_nodes": []
+      }
+    }
+  },
+  "quality_layer": {
+    "human_pairwise": {
+      "available": true,
+      "recorded": [
+        {
+          "pair": "room3 vs room104",
+          "preference": "room3",
+          "source": "docs/memory/2026-12-10_room3_preferred_baseline.md"
+        },
+        {
+          "pair": "room3 vs room5",
+          "preference": "room3（候选未明显优于基线，不替代）",
+          "source": "docs/memory/2026-12-10_room3_preferred_baseline.md"
+        }
+      ],
+      "numeric_dimension_ratings": "未采集（ratings.csv 为空）",
+      "inter_rater_reliability": "不可计算（仅 1 位评审/无分项评分）",
+      "note": "只有相对偏好，没有 1-5/1-10 维度分与 Elo 聚合。"
+    },
+    "llm_judge": {
+      "available": false,
+      "note": "已有配对裁判与盲评工具，但本仓库未保存可核对的 LLM Judge 结果。"
+    }
+  },
+  "reader_behavior_layer": {
+    "available": false,
+    "note": "未公开发表，无完读率/留存/阅读时长/互动数据；仅可用历史跑团完成情况作为内部代理。",
+    "internal_proxies": {
+      "historical_runs_completed": "4/4（the_sleepless_castle_room104, the_sleepless_castle_room3, the_sleepless_castle_room5, the_sleepless_castle_20261216 到达结局）"
+    }
+  }
+}

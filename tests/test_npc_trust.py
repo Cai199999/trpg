@@ -238,3 +238,45 @@ def test_trust_decay_requires_content_policy() -> None:
         fired = service._process_npc_trust_decay(db, room, state)
     assert fired == []
     assert state["npc_trust"]["sexton"] == 2
+
+
+def test_npc_talk_on_ai_companion_returns_companion_boundary() -> None:
+    room_id = _create_room(
+        slot="coc",
+        ruleset_id="coc7e",
+        content_pack_id="core_coc7e",
+        module_id="the_sleepless_castle",
+        character_id="william_harper",
+    )
+    RoomService().add_ai_member(
+        room_id,
+        _profile("coc")["id"],
+        character={"source": "pregen", "id": "mara_voss"},
+    )
+    service = GameService()
+    result = _run_tool(
+        service,
+        room_id,
+        "npc_talk",
+        {"npc_id": "mara_voss", "approach": "persuade"},
+    )
+    assert result["ok"] is True, result
+    payload = result["result"]
+    assert payload["companion"] is True
+    assert payload["is_ai_companion"] is True
+    assert "玛拉" in payload["npc_name"]
+    assert payload["check"]["kind"] == "companion"
+    assert payload["check"]["state"] == "auto"
+    assert payload["new_knowledge"] == []
+    assert payload["allowed_knowledge"] == []
+    assert payload["trust_before"] == 0
+    assert payload["trust_after"] == 0
+    assert "不是模组 NPC" in payload["note"]
+    view = service.get_session(room_id)
+    assert not (view.state.get("npc_trust") or {}).get("mara_voss")
+    # 真正不存在的 NPC 仍然拒绝。
+    missing = _run_tool(
+        service, room_id, "npc_talk", {"npc_id": "not_exists", "approach": "persuade"}
+    )
+    assert missing["ok"] is False
+    assert "NPC 不存在" in missing["error"]

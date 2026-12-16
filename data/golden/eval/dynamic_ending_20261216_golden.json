@@ -1,0 +1,620 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 2,
+    "code": "VITVEZ",
+    "title": "线索之后",
+    "module_id": "generated_362935",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 07:53:51.078115",
+    "ended_at": "2026-12-16 07:54:15.739226"
+  },
+  "observed": {
+    "actions": 2,
+    "event_counts": {
+      "action.declared": 2,
+      "agent.tool_call": 2,
+      "character.hook": 1,
+      "check.resolved": 1,
+      "ending.reached": 1,
+      "memory.highlight": 1,
+      "narrative.completed": 3,
+      "node.resolved": 1,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 3,
+      "story.finalized": 1,
+      "world.change": 1
+    },
+    "public_checks": 1,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      0,
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 0,
+    "items_used": 0,
+    "items_expired": 0,
+    "clues": [],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "unresolved_nodes": [],
+    "node_path": [
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "failure",
+        "ending_id": "ending_generated"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_generated",
+      "title": "沉入潮线的钥匙",
+      "kind": "generated",
+      "source": "llm_proposed",
+      "summary": "你们在涨满前的最后一刻按现场残留的痕迹确认了失踪的方向，并在潮线逼近前作出了收束这场调查的选择。",
+      "epilogue": "潮水漫过第二级台阶时，那把不该出现在这里的旧钥匙被你们收进掌心，泥水顺着指缝往下淌。灯塔台阶上的划痕、被人翻动过的采访笔记本边角、还有那道通向潮线以下的窄缝，指向了同一个入口；两个人各说了一半，剩下的一半被浪声盖住。你们在潮水合拢之前作出选择：要么带着能证明失踪并非意外的痕迹退开，让水替他们再掩盖一夜；要么顺着暗道的方向追下去，把真相从水里拽出来。无论哪一条，雨都在继续下，灯塔未熄的灯仍在扫过水面。",
+      "outcome": "failure",
+      "check_result": "failure",
+      "ending_outcome": "failure",
+      "ending_outcome_source": "failure_check",
+      "choice": "",
+      "choice_id": null,
+      "choice_source": "none",
+      "choice_label": "沉入潮线的钥匙",
+      "choice_narrative": ""
+    },
+    "quality_flags": []
+  },
+  "expectations": {
+    "completed": true,
+    "ending_id": "ending_generated",
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "a9fcf8b42ea0",
+      "action": "我检查「终局」现场留下的所有痕迹，然后按调查结果在这里写出收束结局",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们蹲下翻看灯塔台阶上的泥痕，潮水已冲到第二级，泡沫退去后只剩空荡。知情者把话岔开，见证人把脸转向别处——两个人都在等你们先开口。离涨满不足半小时，你们打算从哪里问起、先信谁？"
+      ],
+      "checks": [],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        5,
+        8
+      ]
+    },
+    {
+      "index": 1,
+      "turn_id": "0a782892080b",
+      "action": "我检查现场痕迹并在这里收束故事",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "潮水漫过第二级台阶，把你们在台阶上摸到的那道划痕又填平了一半。泥水顺着指缝往下淌——那把不该出现在这里的旧钥匙硌在掌心，凉得像刚从水里捞出来的骨头。灯塔上那本被翻动过边角的采访笔记本，翻到一半就被人掐断的那页，还有窄缝里通向潮线以下的暗处，都指着同一个入口；知情者说了半句便改口，沉默的见证人把脸转开，剩下的一半被浪声盖住。潮水合拢之前，你们把钥匙收进衣袋，退回到台阶上——退开让水替他们再掩盖一夜，还是顺着暗道的方向追下去，把真相从水里拽出来。雨一直没停，灯塔未熄的灯仍一遍遍扫过水面，扫过那道正在消失的划痕。"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 88,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "failure",
+          "auto": false,
+          "link_kind": null,
+          "ending_id": "ending_generated",
+          "expired_traits": [],
+          "turn_id": "0a782892080b"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        9,
+        19
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:51.034957",
+      "payload": {
+        "title": "线索之后",
+        "code": "VITVEZ",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_400870"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:51.076904",
+      "payload": {
+        "title": "线索之后",
+        "nodes": 3
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:51.079427",
+      "payload": {
+        "title": "线索之后"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:56.002945",
+      "payload": {
+        "text": "雨比往常更密，远处雷声不合季节。你们刚在旧码头尽头停下，潮水已漫过第三级石阶——离涨满只剩半小时。一个披着油布雨衣的中年人从缆桩后才探出身，自称在这片码头走动多年，说话时眼睛总往海面瞟。他话音未落，另一个影子从货栈檐下显出，咳了一声，便把脸转开，像在等一个不会来的熟人。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:56.126557",
+      "payload": {
+        "text": "我检查「终局」现场留下的所有痕迹，然后按调查结果在这里写出收束结局",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "a9fcf8b42ea0",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:09.875467",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "a9fcf8b42ea0"
+      }
+    },
+    {
+      "seq": 7,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:09.880007",
+      "payload": {
+        "text": "你们蹲下翻看灯塔台阶上的泥痕，潮水已冲到第二级，泡沫退去后只剩空荡。知情者把话岔开，见证人把脸转向别处——两个人都在等你们先开口。离涨满不足半小时，你们打算从哪里问起、先信谁？",
+        "check_state": null,
+        "check_detail": "",
+        "flagged": [],
+        "turn_id": "a9fcf8b42ea0",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": null,
+          "fallback": false,
+          "status": "flavor",
+          "label": "氛围互动"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 8,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:09.880010",
+      "payload": {
+        "kind": "environment",
+        "description": "潮水已上涨至灯塔台阶第二级，退去的泡沫在台阶上留痕。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "a9fcf8b42ea0"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:09.958989",
+      "payload": {
+        "text": "我检查现场痕迹并在这里收束故事",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "0a782892080b",
+        "ai": false
+      }
+    },
+    {
+      "seq": 10,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.739686",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 88,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.739688",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55,
+          "target_key": "记者"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 88,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "0a782892080b"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.739689",
+      "payload": {
+        "event_id": "hook_generated_place",
+        "node_id": "kn_03",
+        "field": "meaningful_place",
+        "value": "海边的旧灯塔",
+        "text": "终局所在的「海边的旧灯塔」与海洋的源头重合了。",
+        "flags": [
+          "hook_place_claimed"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 13,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.739689",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 53,
+        "reason": "failure_cost"
+      }
+    },
+    {
+      "seq": 14,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.746115",
+      "payload": {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "failure",
+        "auto": false,
+        "link_kind": null,
+        "ending_id": "ending_generated",
+        "expired_traits": [],
+        "turn_id": "0a782892080b"
+      }
+    },
+    {
+      "seq": 15,
+      "type": "ending.reached",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.746119",
+      "payload": {
+        "ending_id": "ending_generated",
+        "title": "沉入潮线的钥匙",
+        "kind": "generated",
+        "source": "llm_proposed",
+        "summary": "你们在涨满前的最后一刻按现场残留的痕迹确认了失踪的方向，并在潮线逼近前作出了收束这场调查的选择。",
+        "epilogue": "潮水漫过第二级台阶时，那把不该出现在这里的旧钥匙被你们收进掌心，泥水顺着指缝往下淌。灯塔台阶上的划痕、被人翻动过的采访笔记本边角、还有那道通向潮线以下的窄缝，指向了同一个入口；两个人各说了一半，剩下的一半被浪声盖住。你们在潮水合拢之前作出选择：要么带着能证明失踪并非意外的痕迹退开，让水替他们再掩盖一夜；要么顺着暗道的方向追下去，把真相从水里拽出来。无论哪一条，雨都在继续下，灯塔未熄的灯仍在扫过水面。",
+        "outcome": "failure",
+        "check_result": "failure",
+        "ending_outcome": "failure",
+        "ending_outcome_source": "failure_check",
+        "choice": "",
+        "choice_id": null,
+        "choice_source": "none",
+        "choice_label": "沉入潮线的钥匙",
+        "choice_narrative": ""
+      }
+    },
+    {
+      "seq": 16,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.746119",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_03",
+        "title": "终局：海洋的抉择",
+        "clue_ids": [
+          "clue_03"
+        ],
+        "text": "关键节点解决：终局：海洋的抉择"
+      }
+    },
+    {
+      "seq": 17,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:15.746120",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03",
+          "outcome": "success",
+          "dynamic_ending": {
+            "title": "沉入潮线的钥匙",
+            "summary": "你们在涨满前的最后一刻按现场残留的痕迹确认了失踪的方向，并在潮线逼近前作出了收束这场调查的选择。",
+            "epilogue": "潮水漫过第二级台阶时，那把不该出现在这里的旧钥匙被你们收进掌心，泥水顺着指缝往下淌。灯塔台阶上的划痕、被人翻动过的采访笔记本边角、还有那道通向潮线以下的窄缝，指向了同一个入口；两个人各说了一半，剩下的一半被浪声盖住。你们在潮水合拢之前作出选择：要么带着能证明失踪并非意外的痕迹退开，让水替他们再掩盖一夜；要么顺着暗道的方向追下去，把真相从水里拽出来。无论哪一条，雨都在继续下，灯塔未熄的灯仍在扫过水面。",
+            "theme_axis": "查明真相的代价，与真相是否值得有人为之沉入潮线",
+            "value_tradeoff": "以时间与安全的代价换取可被记录的真相"
+          }
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "failure",
+          "auto": false,
+          "hook_events": [
+            {
+              "id": "hook_generated_place",
+              "field": "meaningful_place",
+              "value": "海边的旧灯塔",
+              "text": "终局所在的「海边的旧灯塔」与海洋的源头重合了。",
+              "consequences": {}
+            }
+          ],
+          "ending": "你们在涨满前的最后一刻按现场残留的痕迹确认了失踪的方向，并在潮线逼近前作出了收束这场调查的选择。",
+          "ending_id": "ending_generated",
+          "ending_title": "沉入潮线的钥匙",
+          "ending_kind": "generated",
+          "ending_outcome": "failure",
+          "ending_outcome_source": "failure_check",
+          "ending_check_result": "failure",
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01",
+            "kn_02",
+            "kn_03"
+          ],
+          "replan": {},
+          "failure_consequence": {
+            "mode": "configured",
+            "kind": "effects",
+            "node_id": "kn_03",
+            "outcome": "failure",
+            "effects": {
+              "sanity": -2
+            }
+          },
+          "expired_traits": []
+        },
+        "turn_id": "0a782892080b"
+      }
+    },
+    {
+      "seq": 18,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:22.239412",
+      "payload": {
+        "field": "clock_min",
+        "before": 1,
+        "after": 2,
+        "reason": "turn_tick",
+        "turn_id": "0a782892080b"
+      }
+    },
+    {
+      "seq": 19,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:54:22.245276",
+      "payload": {
+        "text": "潮水漫过第二级台阶，把你们在台阶上摸到的那道划痕又填平了一半。泥水顺着指缝往下淌——那把不该出现在这里的旧钥匙硌在掌心，凉得像刚从水里捞出来的骨头。灯塔上那本被翻动过边角的采访笔记本，翻到一半就被人掐断的那页，还有窄缝里通向潮线以下的暗处，都指着同一个入口；知情者说了半句便改口，沉默的见证人把脸转开，剩下的一半被浪声盖住。潮水合拢之前，你们把钥匙收进衣袋，退回到台阶上——退开让水替他们再掩盖一夜，还是顺着暗道的方向追下去，把真相从水里拽出来。雨一直没停，灯塔未熄的灯仍一遍遍扫过水面，扫过那道正在消失的划痕。",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+        "flagged": [],
+        "turn_id": "0a782892080b",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "ending",
+          "label": "抵达结局"
+        },
+        "proposed": true,
+        "ending": true,
+        "ending_id": "ending_generated",
+        "ending_title": "沉入潮线的钥匙",
+        "ending_kind": "generated",
+        "ending_choice": ""
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_dynamic_acceptance3.db",
+  "note": "动态结局真实模型验收（新房间，夹具清空预设结局，dynamic_ending由真实模型提议）"
+}

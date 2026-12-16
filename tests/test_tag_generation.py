@@ -186,6 +186,7 @@ def test_create_generated_room_with_settings_and_play(
         "我询问知情者",
         "我沿着线索继续走",
         "我面对真相",
+        "我选择离开这里",
     ]
     view = {}
     for index in range(40):

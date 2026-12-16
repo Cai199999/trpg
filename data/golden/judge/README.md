@@ -115,3 +115,15 @@ python scripts/judge_calibration.py --score data/golden/judge/session-20261210 -
 - LLM vs 人类 ≥ 0.7：可把 Judge 用于版本相对排序；
 - 存在系统性偏向（例如总是选更长/更靠前）：继续双向调用或调整提示；
 - Judge 不用于发布硬门槛，硬门槛仍用 `story_eval` 的确定性 gates。
+
+## 6. 1–5 分盲评分（补充）
+
+`judge_calibration.py --export` 现在会同时生成：
+
+- `ratings_1to5.csv`：每对故事 A/B 两行，填写 `overall` 与九个维度的 1–5 分（整体质量及各叙事维度）；
+- `rubric-1to5.md`：1–5 分锚点与评分注意事项。
+
+评审规则：
+- 只依据 `blind_pairs.json` / `review.html` 中的玩家可见文本打分，不看 `mapping.json`；
+- `ratings.csv` 填相对胜者（A/B/tie），`ratings_1to5.csv` 填 A/B 各自 1–5 分；
+- `judge_calibration.py --score <session>` 会在 `score_summary` 汇总已填写的 A/B 均分与样本数；样本不足时只报告原始均分，不宣称统计显著或 Judge 已校准。

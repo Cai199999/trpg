@@ -1,0 +1,93 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/gen_eval_20261216_dynamic_acceptance3.db",
+  "dynamic_node": {
+    "room_id": 1,
+    "title": "关于线索的潮湿记录",
+    "first_node_title": "引子：海洋",
+    "expected_return_target": "kn_02a",
+    "triggered": true,
+    "trigger_event": {
+      "node_id": "dynamic__kn_01__1",
+      "source_node_id": "kn_01",
+      "target_node_id": "kn_02a",
+      "title": "灯塔屋顶的湿脚印",
+      "summary": "玩家在检查「引子：海洋」现场的痕迹后，转入灯塔屋顶，追查雨水与潮气之间那道断续湿痕；此处作为剧本外的中间调查点，不推进主线线索。",
+      "turn_id": "c9a04e146bec"
+    },
+    "dynamic_node": {
+      "id": "dynamic__kn_01__1",
+      "title": "灯塔屋顶的湿脚印",
+      "kind": "dynamic",
+      "scene_id": "start",
+      "summary": "玩家在检查「引子：海洋」现场的痕迹后，转入灯塔屋顶，追查雨水与潮气之间那道断续湿痕；此处作为剧本外的中间调查点，不推进主线线索。",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [],
+      "links": [
+        {
+          "to": "kn_02a",
+          "kind": "clue",
+          "bridge": "从「灯塔屋顶的湿脚印」回到原本的调查线"
+        }
+      ],
+      "beats_required": 1,
+      "pressure": "normal",
+      "guidance": {
+        "story": "屋顶湿痕只能反推现场进出的先后顺序；沿铁梯回到塔下,或顺水痕贴着边缘再看一遭，即可回到原调查线。",
+        "standard": "玩家在检查「引子：海洋」现场的痕迹后，转入灯塔屋顶，追查雨水与潮气之间那道断续湿痕；此处作为剧本外的中间调查点，不推进主线线索。",
+        "hardcore": "探索这条新线索会立即回到原调查线，不改变既有事实。"
+      },
+      "dynamic": {
+        "source_node_id": "kn_01",
+        "target_node_id": "kn_02a",
+        "proposed_by": "llm_dynamic_node",
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    "current_node_id": "dynamic__kn_01__1",
+    "dynamic_nodes_created": [
+      "dynamic__kn_01__1"
+    ],
+    "narrative_tail": "你们顺着排水口往下摸，湿痕在出口处拐了个不起眼的小弯——不是雨水冲出来的走向，而是有人贴着墙根把潮水引偏了半尺。铁壁上蹭着几道新鲜的划痕，指甲抠出来的，一直往下延伸到水面以下。\n\n塔下那道目光没有散去，知情者还站在石阶边，仰头望着；潮水逼近的声音越来越沉，还有一线缝隙留给你们。你们打算继续贴着塔身下水去探，还是先把手里那片碎片亮给塔下的人看？"
+  },
+  "dynamic_ending": {
+    "room_id": 2,
+    "title": "线索之后",
+    "final_node_title": "终局：海洋的抉择",
+    "room_status": "ended",
+    "ending_event": {
+      "ending_id": "ending_generated",
+      "title": "沉入潮线的钥匙",
+      "kind": "generated",
+      "source": "llm_proposed",
+      "summary": "你们在涨满前的最后一刻按现场残留的痕迹确认了失踪的方向，并在潮线逼近前作出了收束这场调查的选择。",
+      "epilogue": "潮水漫过第二级台阶时，那把不该出现在这里的旧钥匙被你们收进掌心，泥水顺着指缝往下淌。灯塔台阶上的划痕、被人翻动过的采访笔记本边角、还有那道通向潮线以下的窄缝，指向了同一个入口；两个人各说了一半，剩下的一半被浪声盖住。你们在潮水合拢之前作出选择：要么带着能证明失踪并非意外的痕迹退开，让水替他们再掩盖一夜；要么顺着暗道的方向追下去，把真相从水里拽出来。无论哪一条，雨都在继续下，灯塔未熄的灯仍在扫过水面。",
+      "outcome": "failure",
+      "check_result": "failure",
+      "ending_outcome": "failure",
+      "ending_outcome_source": "failure_check",
+      "choice": "",
+      "choice_id": null,
+      "choice_source": "none",
+      "choice_label": "沉入潮线的钥匙",
+      "choice_narrative": ""
+    },
+    "ending_source": "llm_proposed",
+    "ending_title": "沉入潮线的钥匙",
+    "narrative_tail": "潮水漫过第二级台阶，把你们在台阶上摸到的那道划痕又填平了一半。泥水顺着指缝往下淌——那把不该出现在这里的旧钥匙硌在掌心，凉得像刚从水里捞出来的骨头。灯塔上那本被翻动过边角的采访笔记本，翻到一半就被人掐断的那页，还有窄缝里通向潮线以下的暗处，都指着同一个入口；知情者说了半句便改口，沉默的见证人把脸转开，剩下的一半被浪声盖住。潮水合拢之前，你们把钥匙收进衣袋，退回到台阶上——退开让水替他们再掩盖一夜，还是顺着暗道的方向追下去，把真相从水里拽出来。雨一直没停，灯塔未熄的灯仍一遍遍扫过水面，扫过那道正在消失的划痕。"
+  }
+}

@@ -1,0 +1,150 @@
+# 故事 Agent 后续演进计划 v5（2026-12-16）
+
+> 上位计划：`2026-12-16_story_depth_evolution_plan_v4.md`（D0–D5 已落地）、`2026-12-16_four_tier_story_flywheel_plan.md`（F0–F2 已落地）。  
+> 范围：在 v4 结构化故事深度、四档故事飞轮、Agent 飞轮层次、单条 Agent 反馈入口、真实模型验收基础上，继续把“评测—归因—优化—晋升”闭环跑实，提升故事输出质量与人机协同交互质量。  
+> 明确不做：跨局记忆、跨会话战役、可复玩/多局继承。  
+> 验收纪律：新房间；真实模型 `deepseek-flash` 交付验收；mock 仅用于链路/确定性回归；不静默回退 mock；未经用户确认不推送。
+
+## 一、当前已完成基线
+
+### 故事生成与深度结构
+- `StoryBlueprint` 六阶段 SSOT、`story_depth`（主题/世界事实/角色档案与弧光/事件图/欲望冲突/幕序列/场景简报/伏笔记录）、`story_planning`（指南针+视野滚动规划、Fabula/Syuzhet、一致性检查）、`story_review`（确定性审查、9 维 rubric、分段质量、有界修订、核心快照保护）。
+- 真实模型验收：
+  - D1 30 分钟新房间：结构深度/规划/审查通过，`story_eval pass`、`story_gates pass`；
+  - D2/D3 30 分钟新房间、D4 30 分钟新房间、45 分钟长局新房间、分层 LLM 六阶段新房间均完成真实模型验收并留存产物；
+  - 动态节点/兜底结局真实模型验收通过（`dynamic_node` / `dynamic_ending`）。
+
+### 飞轮与反馈
+- `story_flywheel.py`：30/45/60/未来长档配置与独立阈值；Agent 飞轮层 `kp_agent` / `ai_player_agent` / `character_agent` 独立记分卡；
+- `flywheel_service.py`：v4 指标、协同指标、Agent 反馈、`compare_to_baseline(tier=...)`、`promotion_decision`、`failure_attribution`；
+- `scripts/story_flywheel.py` 单房间分档报告；`scripts/flywheel_baseline.py` 支持 `--tier` 与反馈读取；
+- 前端每个 Agent 输出气泡右下角 👍/👎 反馈；`POST /api/v1/feedback/agent-message` 按 `agent_type` 归因写入 `Feedback`。
+
+### 当前已知质量缺口（真实 LLM 深度评审 8 条）
+1. `duplicate_npc_function`：两名 NPC 作用、回避句式雷同；
+2. `antagonist_absent`：关键反派缺少 NPC 条目/外貌/欲望；
+3. `protagonist_stake_missing`：主角自身没有欲望/恐惧/代价；
+4. `prop_provenance_gap`：终局关键道具缺少前两幕埋设/来源；
+5. `notebook_owner_unclear`：采访笔记本归属/获取路径不清；
+6. `payoff_without_setup`：敲击声 reveal 缺少前置 setup；
+7. `tide_phase_ambiguity`：退潮/涨潮时间锚与旧夜时间混用；
+8. `info_overload_per_scene`：单幕必须事实与伏笔操作过密。
+
+### 当前回归
+- 全量测试 **871 passed**；
+- 分层检查 **PASS**（11 层 / 133 app 模块 / 0 未归属）。
+
+## 二、P0：补正式真实模型飞轮基线（F2 收尾）
+
+目标：当前只有单房间冒烟基线 `story_30_smoke_20261216.json`；需要正式分档与 Agent 基线。
+
+### P0-1 四档正式基线
+- 新增/完善基线批量脚本（建议 `scripts/story_tier_baseline.py`）：
+  - 每个房间新库/新房间；禁止复用历史房间；
+  - 真实模型 `deepseek-flash`；若额度/网络失败如实记录，不 mock 伪造；
+  - 自动对局动作按当前节点标题生成并选择**可用**终局路线（`available_ending_choices`）；
+  - 每局结束后输出 `flywheel_service.summarize_room` 指标并聚合为档位 summary；
+  - 支持 `--tier story_30|story_45|story_60|story_long --rooms N --out ...`。
+- 采样：
+  - `story_30`：3 个新房间；
+  - `story_45`：2–3 个新房间；
+  - `story_60`：2 个新房间；
+  - `story_long`：先定义结构，成本允许后补 1–2 个。
+- 固化文件：
+  - `data/golden/flywheel/v4_story_30.json`
+  - `data/golden/flywheel/v4_story_45.json`
+  - `data/golden/flywheel/v4_story_60.json`
+  - `data/golden/flywheel/v4_story_long.json`（可选）
+- 验收：每档 `hard_flywheel_passed=true`；`promotion` 规则可执行；报告中包含 v4 深度/规划/审查/伏笔/协同/Agent 记分卡。
+
+### P0-2 Agent 独立飞轮基线
+- `agent_kp.json`：
+  - 指标：故事结构/审查、事实召回、线索可见性、GM 辅助采纳率、KP 反馈 `helpful_rate`、泄露/工具失败；
+  - 建议样本：至少 3 个真实房间（可复用档位基线的房间数据重新按 Agent 切分，注意保持归因清晰）。
+- `agent_ai_player.json`：
+  - 指标：AI 提议总数/接受率/拒绝率/未处理率、AI 玩家发言、角色一致性人工/LLM 诊断、AI 玩家反馈 `helpful_rate`；
+  - 需要至少一组包含 AI 同伴/AI 玩家提议的真实新房间验收。
+- 验收：两个子飞轮独立输出分数、独立比较基线；不合并为一个总分。
+
+## 三、P1：反馈与协同采集深化
+
+### P1-1 反馈入口增强
+- 当前 👍/👎 只写 `score=5/1`，comment 为空；增加：
+  - 点击后可选原因标签：`跳戏`、`重复`、`解释腔`、`事实错误`、`节奏太快/太慢`、`NPC 不一致`、`AI 越权`、`有帮助`；
+  - 可选一句话备注；
+  - 前端仍保持右下角紧凑样式，不破坏气泡点击记笔记；
+  - 后端沿用 `Feedback` / `target_id=agent:<type>:<message_id>`，可把原因写入 `comment` 结构化前缀或新增字段（优先不改表结构）。
+- 验收：KP/AI 玩家/角色 Agent 反馈均可按原因聚合。
+
+### P1-2 协同事件采样补齐
+- 采集：
+  - 真人 GM 修改 `story_brief` / 批准故事草稿的次数与后续采用；
+  - 玩家拒绝/采纳 AI 提议后的下一回合结果；
+  - 玩家纠偏/编辑次数、失败/重试/恢复回合；
+  - `ask_player` 回答率、终局等待信息/代价响应；
+  - 多人房间轮转与 AI 同伴不抢话/不代答违规计数。
+- 接入 `summarize_collaboration` 与 `report_markdown`；
+- 给 `kp_agent` / `ai_player_agent` 各自补充独立 penalty/reward 规则。
+
+## 四、P1：消化真实 LLM 评审的 8 条问题
+
+把 8 条 review warning 转为生成器/校验器可执行改进：
+
+1. **NPC 差异化**：为两张 NPC 卡片强制不同：
+   - 不同欲望/恐惧/弱点/口癖/句式；
+   - 同一场景不能都只用“岔开话题/别急着下结论”回避；
+   - 生成后 `story_review` 检查 NPC 对话/秘密/目标重复度。
+2. **反派实体化**：事件中的幕后人物必须落入 `npcs` 或明确的 `antagonist` 字段，带目标/手段/声音/压力。
+3. **主角 stakes**：`protagonist_profile` 强制包含个人代价、恐惧与关系绑定，并进入场景简报。
+4. **关键道具来源**：终局/节点 `key_items` 生成 `key_item_provenance` 或纳入伏笔 records，确保前文有 setup。
+5. **物品归属/获取路径**：角色物品与节点道具来源不混用；`required_facts` 明确“谁持有/如何获得”。
+6. **reveal 前必须有 setup**：`foreshadowing_plan` 中 `reveal` 前必须有同 id 的 `plant/advance`，否则审查 error。
+7. **时间锚一致性**：多夜/多时间段故事必须生成 `timeline_anchors` 区分；数字时间/日期进入确定性时间校验。
+8. **单幕信息密度**：限制单节点 `required_facts` + `foreshadow_ops` 总量（按档位/幕配置），超出 warning/拆分场景。
+
+验收：
+- 真实模型新房间生成 + 真实 LLM 评审（`max_tokens>=8192`）复测，8 类问题至少显著减少；
+- 对应确定性单测（构造错误样本被审查拦截/修复）与真实新房间验收记录。
+
+## 五、P1/P2：LLM 深度评审可选闭环
+
+- 默认仍 `STORY_REVIEW_LLM_ENABLED=false`；真实模型验证通过后可作为可选软评审。
+- 配置/调用注意：`deepseek-flash` reasoning 需要 `max_tokens>=8192`；空正文/解析失败只记 warning，不阻断确定性硬门槛。
+- 在 `story_review` 中记录 `llm_issues`、`revision_count`、`revision_diff`；
+- 可选：将 LLM 评审的 warning 回灌为下一次生成的提示/模板修订，但只做软优化，不覆盖硬事实。
+
+## 六、P2：分层 LLM 生成延迟与默认策略
+
+当前分层生成：
+- 六阶段真实模型验收通过（约 107.7s 与 166.7s），字段完整性/规划/审查/eval/gates 通过；
+- 仍默认关闭，主要瓶颈为 outline/world/characters/scene_cards 阶段耗时。
+后续：
+1. 阶段缓存/增量缓存：相同上游与请求签名复用阶段产物；
+2. 异步预生成：房间创建/等待阶段后台生成，开始游戏时只等未完成阶段；
+3. 默认策略：仅对长故事/用户选择开启分层 LLM；30 分钟短局继续确定性 fallback；
+4. 验证模型产物主导 v4 字段（而非全部依赖 fallback）：对比模型字段输出率，必要时强化阶段 prompt/schema。
+验收：
+- 新房间分层生成耗时显著下降；
+- 真实模型下 story_depth/story_planning/story_review 仍完整通过，无额外 drift/gates 失败。
+
+## 七、P2/F3：未来长档、实验管理与可选训练
+
+1. **`story_long` 档位**
+   - 定义 90–120 分钟单局的幕/序列预算与采样成本；
+   - 先 1–2 个新房间真实模型验收，观察超长上下文、RAG、伏笔超期与协同；
+   - 仍不含跨局记忆/跨会话延续。
+2. **实验管理与晋升闭环**
+   - 报告记录代码版本/模型/档位/样本/基线/指标变化；
+   - 输出 promote/reject/rollback 建议；
+   - 增加 CI/定时飞轮入口；结合 `failure_attribution` 做问题归类。
+3. **可选训练**
+   - 先积累真实房间与反馈数据资产；
+   - 用校准后的 LLM 软评审/人类偏好训练奖励排序器；
+   - 数据稳定后再评估 planner/narrator 微调，不先押注训练设施。
+
+## 八、工程收尾
+
+- 保持 `pytest` 全量与 `layers.py check` 回归；
+- 文档/验收产物整理索引（本计划、v4、四档飞轮计划、评估修订清单）；
+- 每次变更按需提交；未经用户确认不 `git push`；
+- 不在仓库外修改任何同级项目；共享资源不清理/不重启。

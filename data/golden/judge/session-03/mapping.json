@@ -1,0 +1,9 @@
+{
+  "pair_03": {
+    "a": "data/golden/stories/the_sleepless_castle_20261216.json",
+    "b": "data/golden/stories/the_sleepless_castle_room3.json",
+    "source_a": "data/golden/stories/the_sleepless_castle_room3.json",
+    "source_b": "data/golden/stories/the_sleepless_castle_20261216.json",
+    "context": "黑鸦堡的雨夜，45 分钟 CoC：用户偏好基线 room3 vs 2026-12-16 当前代码新样本"
+  }
+}

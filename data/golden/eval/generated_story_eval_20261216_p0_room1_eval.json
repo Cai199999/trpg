@@ -1,0 +1,448 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 1,
+    "code": "2KKDB7",
+    "title": "《雾中旧灯塔》",
+    "module_id": "generated_516463",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 04:07:46.003390",
+    "ended_at": "2026-12-16 04:08:52.603190"
+  },
+  "observed": {
+    "actions": 9,
+    "public_checks": 7,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "ai_messages_per_narrative": [],
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "clues": [
+      "clue_02",
+      "clue_03"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "unresolved_nodes": [],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02",
+        "next": "kn_03",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "离开，把事件留在身后",
+      "kind": "preset",
+      "summary": "你选择离开，把这起事件留在身后。",
+      "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "choice": "leave",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你决定不再深入，带着已有的见闻离开都市怪谈的现场。"
+    },
+    "terminal_wait": {
+      "events": 2,
+      "measured_events": 2,
+      "with_info_or_cost": 2,
+      "info_or_cost_rate": 1.0,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 2
+    },
+    "snapshot_count": 10,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 10,
+    "missing_required_facts": 0,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 6,
+      "move": 1,
+      "rest": 1,
+      "session_start": 1,
+      "social": 1
+    },
+    "rag_hits": 15,
+    "rag_used": 0,
+    "rag_used_rate": 0.0
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我靠在门边休息一下，先不急着调查。",
+        "response_events": [
+          {
+            "seq": 6,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 1,
+        "action": "我蹲在入口处，用手电照看地面的水渍、脚印和划痕，比较新旧和方向。",
+        "response_events": [
+          {
+            "seq": 12,
+            "type": "state.changed"
+          },
+          {
+            "seq": 17,
+            "type": "state.changed"
+          },
+          {
+            "seq": 19,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 2,
+        "action": "我沿着墙角逐一查看，检查窗台、门框和旧物上有没有被挪动过的痕迹。",
+        "response_events": [
+          {
+            "seq": 24,
+            "type": "item.created"
+          },
+          {
+            "seq": 26,
+            "type": "state.changed"
+          },
+          {
+            "seq": 28,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 30,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 3,
+        "action": "我拿出笔记本核对现场细节，把可疑的地方按位置逐条记下来。",
+        "response_events": [
+          {
+            "seq": 38,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 4,
+        "action": "我翻看散落的纸页和记录，寻找与失踪者有关的字迹和日期。",
+        "response_events": [
+          {
+            "seq": 45,
+            "type": "state.changed"
+          },
+          {
+            "seq": 47,
+            "type": "world.change"
+          },
+          {
+            "seq": 48,
+            "type": "world.change"
+          },
+          {
+            "seq": 49,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 5,
+        "action": "我贴近石壁听里面的动静，分辨声音是从哪个方向传来的。",
+        "response_events": [
+          {
+            "seq": 53,
+            "type": "item.created"
+          },
+          {
+            "seq": 54,
+            "type": "state.changed"
+          },
+          {
+            "seq": 56,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 58,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 6,
+        "action": "我再次查看现场，确认还有没有遗漏的细节。",
+        "response_events": [
+          {
+            "seq": 65,
+            "type": "state.changed"
+          },
+          {
+            "seq": 67,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 7,
+        "action": "我问身边的人周围还有什么变化。",
+        "response_events": [
+          {
+            "seq": 73,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 8,
+        "action": "我选择离开这里，把事件留在身后。",
+        "response_events": [
+          {
+            "seq": 80,
+            "type": "adventure.rollback_triggered"
+          },
+          {
+            "seq": 83,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 84,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 9,
+      "responded": 9,
+      "meaningful": 9,
+      "npc": 0,
+      "environment": 5,
+      "time": 9,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 10,
+    "actions": 9,
+    "narration_chars_avg": 127.2,
+    "narration_chars_p95": 196,
+    "narration_chars_max": 196,
+    "action_chars_avg": 23.7,
+    "dialogue_char_rate": 0.072,
+    "npc_mentions": {
+      "知情者": 0
+    },
+    "checks_per_action": 0.78,
+    "scene_transitions": 0,
+    "ending_chars": 16
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.125,
+        "arousal": 0.35,
+        "sentences": 3
+      },
+      {
+        "valence": -0.04,
+        "arousal": 0.235,
+        "sentences": 5
+      },
+      {
+        "valence": 0.066,
+        "arousal": 0.284,
+        "sentences": 4
+      },
+      {
+        "valence": -0.079,
+        "arousal": 0.318,
+        "sentences": 6
+      },
+      {
+        "valence": -0.038,
+        "arousal": 0.275,
+        "sentences": 2
+      },
+      {
+        "valence": -0.062,
+        "arousal": 0.287,
+        "sentences": 2
+      },
+      {
+        "valence": -0.175,
+        "arousal": 0.3,
+        "sentences": 1
+      },
+      {
+        "valence": -0.062,
+        "arousal": 0.275,
+        "sentences": 2
+      },
+      {
+        "valence": -0.062,
+        "arousal": 0.287,
+        "sentences": 2
+      },
+      {
+        "valence": -0.058,
+        "arousal": 0.275,
+        "sentences": 6
+      }
+    ],
+    "sentence_count": 33,
+    "coverage": 0.673,
+    "mean_valence": -0.053,
+    "mean_arousal": 0.287,
+    "arousal_std": 0.077,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.03
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 3,
+    "link_count": 2,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_03"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 3,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 0
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [],
+  "status": "pass"
+}

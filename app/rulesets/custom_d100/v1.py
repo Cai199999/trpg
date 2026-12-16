@@ -153,6 +153,7 @@ class CustomD100V1:
             "clues": [],
             "ending": None,
             "clock_min": 0,
+            "world_clock_min": 0,
             "turn_count": 0,
         }
 
@@ -215,6 +216,10 @@ class CustomD100V1:
                 rejected.append({"effect": effect.kind, "reason": "不支持的效果类型"})
                 continue
             field = effect.target
+            # 叙事/道具效果常用 derived.san 作为路径，经 EffectService 归一
+            # 后可能得到 san；自定义规则的角色字段是 sanity，这里做同义映射。
+            if field == "san":
+                field = "sanity"
             if field not in {"hp", "sanity"}:
                 rejected.append({"effect": field, "reason": "不支持的字段"})
                 continue
@@ -372,14 +377,97 @@ class CustomD100V1:
                 handler_key="effect",
             ),
             ToolSpec(
+                name="form_conclusion",
+                description=(
+                    "玩家主动推理后提交结论；evidence_clue_ids 必须是已发现的线索 id。"
+                    "引擎校验证据数量与独立来源，通过后解锁路径/结局；"
+                    "证据不足时返回缺失信息，不直接给答案。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "conclusion_id": {"type": "string"},
+                        "evidence_clue_ids": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                        },
+                        "reasoning": {"type": "string"},
+                    },
+                    "required": ["conclusion_id", "evidence_clue_ids"],
+                    "additionalProperties": True,
+                },
+                handler_key="form_conclusion",
+                brief="提交玩家推理并校验证据。",
+            ),
+            ToolSpec(
+                name="use_item",
+                description="使用背包中的道具：校验归属/可见性/次数，应用效果并扣次数。",
+                parameters={
+                    "type": "object",
+                    "properties": {"item_id": {"type": "integer"}},
+                    "required": ["item_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="use_item",
+                brief="使用个人或公共道具；扣次数并应用效果。",
+            ),
+            ToolSpec(
+                name="share_item",
+                description=(
+                    "把当前玩家的个人道具公开到公共背包；同一件道具只改"
+                    "个人/公共标签，不复制。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {"item_id": {"type": "integer"}},
+                    "required": ["item_id"],
+                    "additionalProperties": True,
+                },
+                handler_key="share_item",
+                brief="公开个人道具：个人→公共，只改标签。",
+            ),
+            ToolSpec(
                 name="resolve_node",
-                description="标记关键节点已解决，并按链接推进或结束本局。",
+                description=(
+                    "标记关键节点已解决，并按链接推进或结束本局。"
+                    "可选携带 dynamic_node/dynamic_ending 提议运行期新场景或兜底结局。"
+                ),
                 parameters={
                     "type": "object",
                     "properties": {
                         "node_id": {"type": "string"},
                         "outcome": {"type": "string"},
-                    },
+                    
+                        "dynamic_node": {
+                            "type": "object",
+                            "description": (
+                                "可选：玩家明确转入剧本外的新场景/支线、且当前节点仍有既有后续路径时，"
+                                "LLM 可提议一个中间场景；只填 title/summary/guidance，"
+                                "不得新增线索、物品或已确认事实；服务端会限次、校验并记录。"
+                            ),
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "guidance": {"type": "string"},
+                            },
+                            "additionalProperties": True,
+                        },
+                        "dynamic_ending": {
+                            "type": "object",
+                            "description": (
+                                "可选：仅当 world.current_node.ending_choices 为空且无预设结局可套用时，"
+                                "提议一个收束结局；服务端只在没有既有结局匹配时采用并记录为 generated。"
+                            ),
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "epilogue": {"type": "string"},
+                                "theme_axis": {"type": "string"},
+                                "value_tradeoff": {"type": "string"},
+                            },
+                            "additionalProperties": True,
+                        },
+},
                     "additionalProperties": True,
                 },
                 handler_key="resolve_node",

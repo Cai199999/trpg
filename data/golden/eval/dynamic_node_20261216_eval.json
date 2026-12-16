@@ -1,0 +1,292 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 1,
+    "code": "QGD280",
+    "title": "关于线索的潮湿记录",
+    "module_id": "generated_652726",
+    "ruleset_id": "custom_d100",
+    "status": "playing",
+    "started_at": "2026-12-16 07:53:17.275324",
+    "ended_at": ""
+  },
+  "observed": {
+    "actions": 2,
+    "public_checks": 2,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "visible_tool_errors": 0,
+    "items_created": 1,
+    "items_used": 0,
+    "clues": [
+      "clue_01"
+    ],
+    "resolved_nodes": [
+      "kn_01"
+    ],
+    "unresolved_nodes": [
+      "kn_02a",
+      "kn_02b",
+      "kn_03",
+      "dynamic__kn_01__1"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "dynamic__kn_01__1",
+        "outcome": "success",
+        "ending_id": null
+      }
+    ],
+    "ending": {},
+    "terminal_wait": {
+      "events": 0,
+      "measured_events": 0,
+      "with_info_or_cost": 0,
+      "info_or_cost_rate": null,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 0
+    },
+    "hook_lifecycle": {
+      "hooks_triggered": 2,
+      "hooks_followed_up": 0,
+      "hooks_resolved": 0,
+      "followup_rate": 0.0,
+      "resolution_rate": 0.0
+    },
+    "case_fact_specificity": {
+      "available": true,
+      "causal_chain_length": 4,
+      "complete_fact_count": 4,
+      "complete_fact_rate": 1.0,
+      "clue_specificity_rate": 1.0,
+      "npc_knowledge_specificity_rate": 1.0,
+      "worldbook_specificity_rate": 1.0,
+      "conclusion_specificity_rate": 1.0,
+      "method": "exact fact term or character-bigram overlap >= 0.15 with case_facts; diagnostic only"
+    },
+    "narrative_depth": {
+      "npc_count": 2,
+      "npc_with_relations": 2,
+      "npc_relation_edges": 2,
+      "npc_knowledge_tier_count": 6,
+      "clue_count": 5,
+      "misleading_clue_count": 1,
+      "misleading_clue_ids": [
+        "clue_red_herring"
+      ],
+      "conclusion_count": 2,
+      "conclusion_with_evidence_groups": 2,
+      "max_evidence_groups": 3,
+      "ending_count": 7,
+      "ending_theme_axes": [
+        "alliance",
+        "bond",
+        "containment",
+        "failure",
+        "self_preservation",
+        "truth"
+      ],
+      "ending_theme_axis_count": 6
+    },
+    "item_usage_rate": 0.0,
+    "snapshot_count": 3,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 3,
+    "clue_source_visibility_avg": 1.0,
+    "clue_source_visibility_samples": 2,
+    "missing_required_facts": 0,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 2,
+      "session_start": 1
+    },
+    "rag_hits": 3,
+    "rag_used": 0,
+    "rag_used_rate": 0.0
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我暂时离开主线，在检查「引子：海洋」后转入灯塔屋顶这个新场景查看湿脚印，把它作为剧本外的新调查点，之后再回到原调查线",
+        "response_events": [
+          {
+            "seq": 8,
+            "type": "state.changed"
+          },
+          {
+            "seq": 13,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 1,
+        "action": "我继续在「引子：海洋」检查现场痕迹，然后转入灯塔屋顶的新场景调查，之后再回到原调查线",
+        "response_events": [
+          {
+            "seq": 21,
+            "type": "item.created"
+          },
+          {
+            "seq": 25,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 27,
+            "type": "state.changed"
+          },
+          {
+            "seq": 29,
+            "type": "world.change"
+          },
+          {
+            "seq": 30,
+            "type": "world.change"
+          },
+          {
+            "seq": 31,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 2,
+      "responded": 2,
+      "meaningful": 2,
+      "npc": 0,
+      "environment": 1,
+      "time": 2,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 3,
+    "actions": 2,
+    "narration_chars_avg": 165.7,
+    "narration_chars_p95": 174,
+    "narration_chars_max": 174,
+    "action_chars_avg": 50.0,
+    "dialogue_char_rate": 0.0,
+    "npc_mentions": {
+      "知情者": 2,
+      "沉默的见证人": 0
+    },
+    "checks_per_action": 1.0,
+    "scene_transitions": 0,
+    "ending_chars": 0
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.017,
+        "arousal": 0.233,
+        "sentences": 2
+      },
+      {
+        "valence": -0.094,
+        "arousal": 0.237,
+        "sentences": 4
+      },
+      {
+        "valence": -0.004,
+        "arousal": 0.233,
+        "sentences": 4
+      }
+    ],
+    "sentence_count": 10,
+    "coverage": 0.588,
+    "mean_valence": -0.043,
+    "mean_arousal": 0.235,
+    "arousal_std": 0.062,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 5,
+    "link_count": 6,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "dynamic__kn_01__1",
+      "kn_01",
+      "kn_02a",
+      "kn_02b",
+      "kn_03"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_03"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 4,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 0
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [],
+  "status": "pass"
+}

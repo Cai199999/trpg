@@ -77,6 +77,12 @@ def parse_args() -> argparse.Namespace:
         help="角色 Agent 基线；提供后做回归比较",
     )
     parser.add_argument(
+        "--tier",
+        choices=["story_30", "story_45", "story_60", "story_long"],
+        default="",
+        help="四档故事飞轮档位；提供后使用该档阈值做基线比较",
+    )
+    parser.add_argument(
         "--out",
         default="",
         help="当前报告输出路径；默认只打印",
@@ -114,8 +120,12 @@ def main() -> int:
         report_markdown,
         summarize_room,
     )
+    from app.domain.story_flywheel import (  # noqa: E402
+        failure_attribution,
+        promotion_decision,
+    )
     from app.config import settings  # noqa: E402
-    from app.infrastructure.db.models import Room, TurnSnapshot  # noqa: E402
+    from app.infrastructure.db.models import Feedback, Room, TurnSnapshot  # noqa: E402
     from app.infrastructure.db.repository import GameRepository  # noqa: E402
     from app.infrastructure.db.session import db_session, init_db  # noqa: E402
 
@@ -149,6 +159,19 @@ def main() -> int:
                 events = repo.list_events(session, room_id)
                 state = dict(room.state_json or {})
                 run_sheet = dict(room.run_sheet_json or {})
+                duration_min = int(getattr(room, "time_target_min", 30) or 30)
+                feedback_rows = [
+                    {
+                        "target_type": row.target_type,
+                        "target_id": row.target_id,
+                        "dimension": row.dimension,
+                        "score": row.score,
+                        "comment": row.comment,
+                    }
+                    for row in session.scalars(
+                        select(Feedback).where(Feedback.room_id == room_id)
+                    ).all()
+                ]
             room_metrics.append(
                 summarize_room(
                     room_report,
@@ -156,6 +179,8 @@ def main() -> int:
                     events=events,
                     state=state,
                     run_sheet=run_sheet,
+                    feedback_rows=feedback_rows,
+                    duration_min=duration_min,
                 )
             )
         scenario_rows.append(
@@ -195,6 +220,7 @@ def main() -> int:
 
     report = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "tier": args.tier or (summary.get("story_tier") or ""),
         "provider": settings.llm_provider,
         "model": settings.deepseek_model,
         "effort": settings.llm_reasoning_effort,
@@ -212,9 +238,17 @@ def main() -> int:
         comparison = compare_to_baseline(
             summary,
             baseline.get("summary") or {},
+            tier=args.tier or None,
             require_replay=not args.real,
         )
+        baseline_summary = baseline.get("summary") or {}
         report["comparison"] = comparison
+        report["promotion"] = promotion_decision(
+            summary, baseline_summary, comparison
+        )
+        report["failure_attribution"] = failure_attribution(
+            summary, baseline_summary
+        )
         report["baseline"] = str(baseline_path)
 
     markdown = report_markdown(report)

@@ -1,0 +1,500 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 1,
+    "code": "E97Z2X",
+    "title": "闭馆钟声之后",
+    "module_id": "generated_871266",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 06:38:45.019023",
+    "ended_at": "2026-12-16 06:40:28.759200"
+  },
+  "observed": {
+    "actions": 10,
+    "public_checks": 8,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0
+    ],
+    "ai_messages_per_narrative": [],
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "clues": [
+      "clue_01",
+      "clue_02a",
+      "clue_03",
+      "clue_04"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03",
+      "kn_04"
+    ],
+    "unresolved_nodes": [
+      "kn_02b"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": "kn_04",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_04",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "带着钟声离开",
+      "kind": "preset",
+      "summary": "你选择离开，把钟声与夹层都留在身后。",
+      "epilogue": "第二天馆照常开门。登记册上那一页的水渍干了，空白归还栏还在。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "ending_outcome_source": "explicit_choice",
+      "choice": "leave",
+      "choice_id": "leave",
+      "choice_source": "explicit",
+      "choice_label": "在第九响前离开，把这件事留在身后",
+      "choice_narrative": "你合上登记册，把钥匙放回抽屉，从侧门走出去。身后钟声还在响。"
+    },
+    "terminal_wait": {
+      "events": 1,
+      "measured_events": 1,
+      "with_info_or_cost": 1,
+      "info_or_cost_rate": 1.0,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 1
+    },
+    "hook_lifecycle": {
+      "hooks_triggered": 3,
+      "hooks_followed_up": 1,
+      "hooks_resolved": 0,
+      "followup_rate": 0.333,
+      "resolution_rate": 0.0
+    },
+    "case_fact_specificity": {
+      "available": true,
+      "causal_chain_length": 5,
+      "complete_fact_count": 5,
+      "complete_fact_rate": 1.0,
+      "clue_specificity_rate": 1.0,
+      "npc_knowledge_specificity_rate": 0.938,
+      "worldbook_specificity_rate": 1.0,
+      "conclusion_specificity_rate": 1.0,
+      "method": "exact fact term or character-bigram overlap >= 0.15 with case_facts; diagnostic only"
+    },
+    "item_usage_rate": 0.0,
+    "snapshot_count": 11,
+    "required_fact_recall_avg": 0.151,
+    "required_fact_samples": 11,
+    "missing_required_facts": 28,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 6,
+      "session_start": 1,
+      "social": 3,
+      "unclassified": 1
+    },
+    "rag_hits": 17,
+    "rag_used": 1,
+    "rag_used_rate": 0.059
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我检查借阅台登记册上的红笔圈注，核对最后几行记录。",
+        "response_events": [
+          {
+            "seq": 11,
+            "type": "state.changed"
+          },
+          {
+            "seq": 13,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 1,
+        "action": "我查看阅览区地面和书架之间有没有被挪动过的痕迹。",
+        "response_events": [
+          {
+            "seq": 18,
+            "type": "item.created"
+          },
+          {
+            "seq": 21,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 23,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 2,
+        "action": "我向夜班馆员询问最后一位失踪读者离开的时间和方向。",
+        "response_events": [
+          {
+            "seq": 30,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 3,
+        "action": "我翻看闭馆巡查记录和签阅簿，核对签名与行号。",
+        "response_events": [
+          {
+            "seq": 37,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 39,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 4,
+        "action": "我检查消防梯中段的铁门和锁牌编号，确认是否有人动过。",
+        "response_events": [
+          {
+            "seq": 44,
+            "type": "state.changed"
+          },
+          {
+            "seq": 49,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 5,
+        "action": "我检查闭架书库入口和签阅簿，寻找与旧案有关的卷宗。",
+        "response_events": [
+          {
+            "seq": 56,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 6,
+        "action": "我向知情者追问旧案名单和最近几夜失踪者的共同点。",
+        "response_events": [
+          {
+            "seq": 62,
+            "type": "item.created"
+          },
+          {
+            "seq": 64,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 65,
+            "type": "state.changed"
+          },
+          {
+            "seq": 67,
+            "type": "state.changed"
+          },
+          {
+            "seq": 68,
+            "type": "character.hook.followup"
+          },
+          {
+            "seq": 69,
+            "type": "system.message"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 7,
+        "action": "我再次检查现场，确认是否还有遗漏的证据。",
+        "response_events": [
+          {
+            "seq": 75,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 8,
+        "action": "我问夜班馆员钟声之后还会发生什么。",
+        "response_events": [
+          {
+            "seq": 79,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 9,
+        "action": "我选择离开这里，把事件留在身后。",
+        "response_events": [
+          {
+            "seq": 86,
+            "type": "adventure.rollback_triggered"
+          },
+          {
+            "seq": 89,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 90,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 10,
+      "responded": 10,
+      "meaningful": 10,
+      "npc": 0,
+      "environment": 3,
+      "time": 10,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 11,
+    "actions": 10,
+    "narration_chars_avg": 134.1,
+    "narration_chars_p95": 207,
+    "narration_chars_max": 207,
+    "action_chars_avg": 22.4,
+    "dialogue_char_rate": 0.043,
+    "npc_mentions": {
+      "知情者": 1,
+      "沈砚秋": 3,
+      "周慕文": 1,
+      "许迟": 0
+    },
+    "checks_per_action": 0.8,
+    "scene_transitions": 0,
+    "ending_chars": 18
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.069,
+        "arousal": 0.323,
+        "sentences": 4
+      },
+      {
+        "valence": -0.019,
+        "arousal": 0.275,
+        "sentences": 4
+      },
+      {
+        "valence": 0.003,
+        "arousal": 0.197,
+        "sentences": 4
+      },
+      {
+        "valence": -0.062,
+        "arousal": 0.273,
+        "sentences": 4
+      },
+      {
+        "valence": 0.05,
+        "arousal": 0.267,
+        "sentences": 3
+      },
+      {
+        "valence": -0.047,
+        "arousal": 0.275,
+        "sentences": 3
+      },
+      {
+        "valence": 0.1,
+        "arousal": 0.25,
+        "sentences": 1
+      },
+      {
+        "valence": -0.025,
+        "arousal": 0.25,
+        "sentences": 2
+      },
+      {
+        "valence": -0.167,
+        "arousal": 0.3,
+        "sentences": 3
+      },
+      {
+        "valence": -0.075,
+        "arousal": 0.3,
+        "sentences": 2
+      },
+      {
+        "valence": -0.036,
+        "arousal": 0.214,
+        "sentences": 6
+      }
+    ],
+    "sentence_count": 36,
+    "coverage": 0.59,
+    "mean_valence": -0.039,
+    "mean_arousal": 0.262,
+    "arousal_std": 0.072,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 5,
+    "link_count": 5,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_02b",
+      "kn_03",
+      "kn_04"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_04"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 15,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 0
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": false,
+      "value": 0.151
+    }
+  },
+  "failed_gates": [
+    "required_fact_recall"
+  ],
+  "status": "fail"
+}

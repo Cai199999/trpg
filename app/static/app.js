@@ -33,6 +33,8 @@ const state = {
   questionEditCount: 0,
   feedbackScores: {},
   feedbackSubmittedRoomId: null,
+  // 单条 Agent 输出反馈（赞/踩）：key = roomId:agentType:messageId -> up/down。
+  agentMessageFeedback: {},
   retainedRoomIds: new Set(),
   characterData: null,
   characterSheet: null,
@@ -1702,20 +1704,149 @@ async function openStoryPrep() {
   await sendStoryPrep("");
 }
 
+// ==================== Agent 输出消息反馈（赞/踩） ====================
+
+function agentFeedbackKey(agentType, messageId) {
+  const roomKey = state.sessionId ? String(state.sessionId) : "global";
+  return `${roomKey}:${agentType}:${messageId}`;
+}
+
+function feedbackIconSvg(kind) {
+  const wrap = document.createElement("span");
+  wrap.className = "agent-feedback-icon";
+  wrap.innerHTML =
+    kind === "up"
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4V10h3zm2 11h7.5c.8 0 1.5-.5 1.8-1.2l2.2-5.2c.4-1-.3-2.1-1.4-2.1H15l.7-3.5A2 2 0 0 0 13.8 6L9 10.5V21z"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 14V3h3v11h-3zm-2-11H7.5c-.8 0-1.5.5-1.8 1.2L3.5 9.4C3.1 10.4 3.8 11.5 4.9 11.5H9l-.7 3.5A2 2 0 0 0 10.2 18L15 13.5V3z"/></svg>';
+  return wrap;
+}
+
+async function submitAgentMessageFeedback(agentType, messageId, rating) {
+  if (!state.activeProfile) {
+    showToast("请先登录并选择档案");
+    return false;
+  }
+  const basePayload = {
+    profile_id: state.activeProfile.id,
+    agent_type: agentType,
+    message_id: String(messageId),
+    rating,
+    comment: "",
+  };
+  const trySend = async (roomId) =>
+    request("/api/v1/feedback/agent-message", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...basePayload, room_id: roomId }),
+    });
+  try {
+    try {
+      await trySend(state.sessionId ? Number(state.sessionId) : null);
+    } catch (error) {
+      // 角色创建等非房间上下文可能没有房间成员身份；退回全局反馈。
+      if (state.sessionId && [403, 404, 409].includes(Number(error?.status))) {
+        await trySend(null);
+      } else {
+        throw error;
+      }
+    }
+    showToast(
+      rating === "up"
+        ? "感谢反馈：这条回复有帮助"
+        : "感谢反馈：已记录需要改进"
+    );
+    return true;
+  } catch (error) {
+    showToast(error?.message || "反馈提交失败");
+    return false;
+  }
+}
+
+function appendAgentFeedbackControl(bubble, { agentType, messageId }) {
+  if (!bubble || !agentType) return;
+  const key = agentFeedbackKey(agentType, messageId);
+  const current = state.agentMessageFeedback[key] || "";
+  bubble.classList.add("has-agent-feedback");
+  const toolbar = document.createElement("div");
+  toolbar.className = "agent-feedback";
+  if (current) toolbar.classList.add("has-active");
+  toolbar.setAttribute("role", "group");
+  toolbar.setAttribute("aria-label", "这条回复有帮助吗？");
+  const makeButton = (rating, label) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `agent-feedback-btn ${rating}`;
+    if (current === rating) button.classList.add("active");
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", current === rating ? "true" : "false");
+    button.appendChild(feedbackIconSvg(rating));
+    button.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      const prev = state.agentMessageFeedback[key] || "";
+      state.agentMessageFeedback[key] = rating;
+      toolbar.classList.add("has-active");
+      toolbar.querySelectorAll(".agent-feedback-btn").forEach((item) => {
+        const active = item.classList.contains(rating);
+        item.classList.toggle("active", active);
+        item.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      const ok = await submitAgentMessageFeedback(
+        agentType,
+        messageId,
+        rating
+      );
+      if (!ok) {
+        state.agentMessageFeedback[key] = prev;
+        toolbar.querySelectorAll(".agent-feedback-btn").forEach((item) => {
+          const active = prev && item.classList.contains(prev);
+          item.classList.toggle("active", Boolean(active));
+          item.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      }
+    });
+    return button;
+  };
+  toolbar.appendChild(makeButton("up", "有帮助"));
+  toolbar.appendChild(makeButton("down", "没帮助 / 需要改进"));
+  bubble.appendChild(toolbar);
+}
+
+function agentFeedbackTypeForMessage(message, session) {
+  if (!message) return "";
+  if (["narration", "gm", "hint"].includes(message.kind)) return "kp_agent";
+  if (message.kind === "chat") {
+    const aiNames = new Set(
+      (session?.members || [])
+        .filter((member) => member.is_ai)
+        .map((member) => member.display_name)
+        .filter(Boolean)
+    );
+    if (aiNames.has(message.role)) return "ai_player_agent";
+  }
+  return "";
+}
+
 function renderStoryPrepMessages() {
   el.storyPrepMessages.replaceChildren();
   const masterLabel = gmLabel(
     modeFromRuleset(String(state.session?.ruleset?.id || ""))
   );
-  for (const message of state.storyPrepMessages) {
+  state.storyPrepMessages.forEach((message, index) => {
     const bubble = document.createElement("div");
     bubble.className = `agent-msg ${message.role}`;
     const who = document.createElement("span");
     who.className = "who";
     who.textContent = message.role === "user" ? masterLabel : "故事 Agent";
     bubble.append(who, document.createTextNode(message.content));
+    if (message.role === "assistant") {
+      appendAgentFeedbackControl(bubble, {
+        agentType: "kp_agent",
+        messageId: message.feedbackId || `story-prep-${index}`,
+      });
+    }
     el.storyPrepMessages.appendChild(bubble);
-  }
+  });
   el.storyPrepMessages.scrollTop = el.storyPrepMessages.scrollHeight;
 }
 
@@ -1774,7 +1905,7 @@ function renderGmAssist() {
   const masterLabel = gmLabel(
     modeFromRuleset(String(state.session?.ruleset?.id || ""))
   );
-  for (const message of state.gmAssistMessages) {
+  state.gmAssistMessages.forEach((message, index) => {
     const bubble = document.createElement("div");
     bubble.className = `agent-msg ${message.role}`;
     const who = document.createElement("span");
@@ -1790,9 +1921,13 @@ function renderGmAssist() {
         sendGmAssistToTable(message.content, message.eventSeq)
       );
       bubble.appendChild(send);
+      appendAgentFeedbackControl(bubble, {
+        agentType: "kp_agent",
+        messageId: message.feedbackId || `gm-assist-${message.eventSeq || index}`,
+      });
     }
     el.gmAssistMessages.appendChild(bubble);
-  }
+  });
   el.gmAssistMessages.scrollTop = el.gmAssistMessages.scrollHeight;
 }
 
@@ -3472,7 +3607,7 @@ function renderMessages(messages, narrationNouns = []) {
     el.messages.appendChild(empty);
     return;
   }
-  for (const message of visible) {
+  visible.forEach((message, index) => {
     const bubble = document.createElement("div");
     bubble.className = `message ${message.kind}`;
     bubble.title = "点击记入笔记本";
@@ -3545,6 +3680,13 @@ function renderMessages(messages, narrationNouns = []) {
       actions.appendChild(badge);
       bubble.appendChild(actions);
     }
+    const feedbackAgent = agentFeedbackTypeForMessage(message, session);
+    if (feedbackAgent) {
+      appendAgentFeedbackControl(bubble, {
+        agentType: feedbackAgent,
+        messageId: message.id || `message-${index}`,
+      });
+    }
     bubble.addEventListener("click", () => {
       // 用户正在选中复制文本时不记录，避免误触。
       if (window.getSelection()?.toString()) return;
@@ -3558,7 +3700,7 @@ function renderMessages(messages, narrationNouns = []) {
       );
     });
     el.messages.appendChild(bubble);
-  }
+  });
   // 只有首次渲染或用户本来就在底部时才跟随新消息，避免把人从上面拽下来。
   if (firstRender || (hasNewMessage && nearBottom)) {
     el.messages.scrollTop = el.messages.scrollHeight;
@@ -4202,6 +4344,7 @@ function resetRoomUi(loadNotes = true) {
   state.gmAssistSessionId = null;
   state.feedbackScores = {};
   state.feedbackSubmittedRoomId = null;
+  state.agentMessageFeedback = {};
   state.actionStartedAt = null;
   state.actionEditCount = 0;
   state.questionPromptId = null;
@@ -6377,7 +6520,7 @@ function renderAgentMessages() {
     el.agentMessages.appendChild(empty);
     return;
   }
-  for (const message of state.agentMessages) {
+  state.agentMessages.forEach((message, index) => {
     const bubble = document.createElement("div");
     bubble.className = `agent-msg ${message.role}${
       message.pending ? " pending" : ""
@@ -6392,8 +6535,14 @@ function renderAgentMessages() {
       meta.textContent = message.meta;
       bubble.appendChild(meta);
     }
+    if (message.role === "assistant" && !message.pending) {
+      appendAgentFeedbackControl(bubble, {
+        agentType: "character_agent",
+        messageId: message.feedbackId || `character-agent-${index}`,
+      });
+    }
     el.agentMessages.appendChild(bubble);
-  }
+  });
   el.agentMessages.scrollTop = el.agentMessages.scrollHeight;
 }
 

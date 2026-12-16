@@ -1,0 +1,322 @@
+"""逐阶段 LLM 故事生成处理器（Phase C-2）。
+
+每个阶段只接收上游已批准产物与玩家请求，输出 JSON；与确定性 fallback 按
+白名单字段合并，确保 story 结构完整可投影，失败由 StoryPipelineService 只重试当前阶段。
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from typing import Any, Callable
+
+import httpx
+
+from app.application.story_pipeline_service import StageHandler
+from app.config import settings
+from app.domain.prompt_layers import render_rtco
+from app.domain.story_inputs import (
+    ADVENTURE_LLM_PROMPT_MAX_CHARS,
+    clip_adventure,
+)
+from app.infrastructure.llm.base import reasoning_effort_param
+
+STAGE_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
+    "theme": (
+        "title",
+        "premise",
+        "opening",
+        "genre",
+        "tone",
+        "content_rating",
+        "difficulty",
+        "controlling_idea",
+        "dramatic_question",
+        "tone_constraints",
+    ),
+    "world": (
+        "worldbook",
+        "style_guide",
+        "pacing",
+        "world_facts",
+        "information_boundaries",
+    ),
+    "characters": (
+        "npcs",
+        "character_requirements",
+        "protagonist_profile",
+        "character_arcs",
+    ),
+    "outline": (
+        "case_facts",
+        "gm_truth",
+        "key_nodes",
+        "clues",
+        "conclusions",
+        "endings",
+        "hook_events",
+        "narrative_signals",
+        "event_graph",
+        "desire_conflict_events",
+        "acts",
+        "sequences",
+        "foreshadowing_records",
+        "foreshadowing_plan",
+        "compass",
+        "rolling_plan",
+        "fabula",
+        "syuzhet",
+        "consistency_check",
+    ),
+    "scene_cards": ("cards",),
+    "prose": ("drafts",),
+}
+
+STAGE_INSTRUCTIONS: dict[str, str] = {
+    "theme": (
+        "生成立意：标题、梗概、开场白、题材/基调与难度；补充 controlling_idea（控制性主题思想）、"
+        "dramatic_question（核心戏剧问题）与 tone_constraints；标题不要使用序号式命名。"
+    ),
+    "world": (
+        "生成世界观补充：可选世界书条目、文风约束与节奏设置；补充 world_facts（不可变世界硬事实）"
+        "与 information_boundaries（各角色/队伍初始可知与禁止知道的边界）。"
+    ),
+    "characters": (
+        "生成人物/角色：NPC 目标、态度、知识、knowledge_tiers、秘密、口吻、隐瞒点与 relations 关系边"
+        "（至少两名有关联的 NPC）；每个主要角色补齐 public/hidden identity、traits、desire、fear、flaw、"
+        "belief、mask、voice、分幕 arc 与 suppressed_pressure 压抑情绪；另给 protagonist_profile 与 character_arcs。"
+    ),
+    "outline": (
+        "生成全书大纲：关键节点、线索、结论、结局、钩子与叙事信号；"
+        "补充 event_graph（时间/地点/参与者/因果边/knowledge_effect/foreshadow_refs 的事件图）、"
+        "desire_conflict_events（每条事件的欲望→冲突→事件）、acts/sequences（含 entering_value/leaving_value）、"
+        "foreshadowing_records（显式生命周期与 expected_payoff）与 foreshadowing_plan（每节点 plant/advance/reveal）；"
+        "每个节点必须写 required_facts（当前场景必须成立的事实），"
+        "case_facts 使用结构化字段记录 who/when/where/what/why/evidence 与因果链，"
+        "并生成 gm_truth（只给 GM 的内部完整真相，必须与 case_facts、线索、"
+        "NPC 秘密和结局一致，不得在公开叙事中直接点破）；"
+        "线索、结论、世界书与 NPC 知识都应从具体事实派生而不是抽象套话；"
+        "每条线索应写 source_group、source_note、reveal_terms、truth_status（true/partial/misleading/forged）与 clue_role，"
+        "并在来源为证词/物品时写 source_npc / requires_item；至少包含一条不进入真结论证据池的误导线索；"
+        "每条结论写 evidence_groups（独立证据组）与 evidence_pool，且应与 source_group 对齐；"
+        "recommended_capabilities 提供多个可接受能力而不是只锁单一技能；"
+        "每条线索正文必须具体且彼此不同，不得共用模板句，并覆盖所有线索的结论引用；"
+        "结局必须有 title、theme_axis 与 value_tradeoff，并在合适路线提供 choice/choice_label/choice_narrative；"
+        "至少覆盖 4 个不同 theme_axis（如 truth/bond/alliance/self_preservation/containment/failure）；"
+        "真结局条件必须体现 gm_truth 对应的结论/证据门槛；"
+        "钩子事件用 node_id 或 node_ids 绑定到实际必定经过的节点。"
+    ),
+    "scene_cards": (
+        "生成场景卡：每张卡绑定节点 id，写清 scene_goal、conflict、entering_value/leaving_value、"
+        "character_briefs（当前目标/已知信息/隐瞒议程/suppressed_pressure/口吻）、foreshadow_ops、"
+        "information_allowed/forbidden、关键事实与关键帧。"
+    ),
+    "prose": "生成长文草稿段落（可选）：按场景列 drafts；不进入实时回合短字数限制。",
+}
+
+
+class StoryStageLLM:
+    def __init__(
+        self,
+        *,
+        call_llm: Callable[[str, dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None,
+        model: str = "",
+    ) -> None:
+        self.call_llm = call_llm
+        self.model = (
+            model
+            or settings.story_pipeline_model
+            or settings.story_draft_model
+            or settings.deepseek_model
+        )
+
+    def _prompt_payload(
+        self,
+        stage: str,
+        upstream: dict[str, Any],
+        request: dict[str, Any],
+        fallback: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        return {
+            "stage": stage,
+            "instruction": STAGE_INSTRUCTIONS.get(stage, ""),
+            "upstream": upstream,
+            "player_adventure": clip_adventure(
+                request.get("adventure"), limit=ADVENTURE_LLM_PROMPT_MAX_CHARS
+            ),
+            "party": list(request.get("party") or []),
+            "tags": list(request.get("tags") or []),
+            "ruleset_id": str(request.get("ruleset_id") or ""),
+            "duration_min": request.get("duration_min"),
+            "required_shape": {
+                "fields": list(STAGE_ALLOWED_FIELDS.get(stage, ())),
+                "fallback_keys": sorted((fallback or {}).keys()),
+            },
+            "fallback": fallback or {},
+            "rules": (
+                "只输出 JSON 对象；必须延续上游设定，不得新增与上游矛盾的事实；"
+                "你只需返回打算改写的允许字段，未返回的字段沿用 fallback；"
+                "不要重复输出 fallback 中无需改动的完整长列表；"
+                "只输出 required_shape.fields 中列出的顶层字段，不要添加额外字段；"
+                "单个阶段 JSON 尽量控制在 3500 字以内，避免输出被截断。"
+            ),
+        }
+
+    def _call_http(self, payload: dict[str, Any]) -> dict[str, Any]:
+        system = render_rtco(
+            role="你是跑团故事分阶段生成器。",
+            task=STAGE_INSTRUCTIONS.get(str(payload.get("stage") or ""), ""),
+            context="",
+            output="只输出一个 JSON 对象，不要 Markdown。",
+        )
+        body = {
+            "model": self.model,
+            "temperature": 0.8,
+            "max_tokens": int(settings.story_pipeline_max_tokens),
+            "messages": [
+                {"role": "system", "content": system},
+                {
+                    "role": "user",
+                    "content": json.dumps(payload, ensure_ascii=False),
+                },
+            ],
+            **reasoning_effort_param(),
+        }
+        headers = {
+            "Authorization": f"Bearer {settings.deepseek_api_key}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=float(settings.story_pipeline_timeout_seconds)) as client:
+            response = client.post(
+                f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+                json=body,
+                headers=headers,
+            )
+            response.raise_for_status()
+            choice = response.json()["choices"][0]
+            finish_reason = str(choice.get("finish_reason") or "")
+            content = choice["message"]["content"]
+        if finish_reason == "length":
+            raise ValueError("阶段模型输出被 token 上限截断")
+        if not content:
+            raise ValueError("阶段模型未返回正文（可能只产生了 reasoning tokens）")
+        start = content.find("{")
+        end = content.rfind("}")
+        if start < 0 or end <= start:
+            raise ValueError("阶段模型未返回 JSON 对象")
+        parsed = json.loads(content[start : end + 1])
+        if not isinstance(parsed, dict):
+            raise ValueError("阶段模型输出不是 JSON 对象")
+        return parsed
+
+    def generate_stage(
+        self,
+        stage: str,
+        upstream: dict[str, Any],
+        request: dict[str, Any],
+        *,
+        fallback: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if (
+            stage == "prose"
+            and not bool(settings.story_pipeline_prose_llm_enabled)
+            and isinstance(fallback, dict)
+            and fallback.get("format") == "short_form_run"
+            and not fallback.get("drafts")
+        ):
+            return copy.deepcopy(fallback)
+        payload = self._prompt_payload(stage, upstream, request, fallback)
+        if self.call_llm is not None:
+            result = self.call_llm(stage, copy.deepcopy(upstream), copy.deepcopy(request))
+        else:
+            result = self._call_http(payload)
+        if not isinstance(result, dict):
+            raise ValueError(f"阶段 {stage} 模型输出不是对象")
+        allowed = STAGE_ALLOWED_FIELDS.get(stage, ())
+        merged = copy.deepcopy(fallback or {})
+        for key in allowed:
+            if key not in result:
+                continue
+            value = result[key]
+            if value is None:
+                continue
+            if isinstance(value, str) and not value.strip():
+                continue
+            if isinstance(value, (list, dict)) and not value:
+                continue
+            merged[key] = copy.deepcopy(value)
+        if stage == "characters":
+            from app.domain.story_depth import ensure_story_depth
+
+            # 只补角色/弧光结构；outline 尚未合并时用空 key_nodes 生成原型兜底。
+            if isinstance(merged.get("npcs"), list):
+                merged = ensure_story_depth(
+                    {
+                        **merged,
+                        "case_facts": (request.get("run_sheet") or {}).get(
+                            "case_facts"
+                        )
+                        or {},
+                    }
+                )
+                for key in (
+                    "npcs",
+                    "character_requirements",
+                    "protagonist_profile",
+                    "character_arcs",
+                ):
+                    if key in merged:
+                        pass
+                # ensure_story_depth 可能补了其他阶段字段；characters 阶段只保留
+                # 白名单字段，避免把 outline 字段提前塞进 characters。
+                merged = {
+                    key: merged[key]
+                    for key in STAGE_ALLOWED_FIELDS["characters"]
+                    if key in merged
+                }
+        if stage == "outline":
+            from app.domain.story_planning import ensure_story_planning
+            from app.domain.story_graph import normalize_generated_outline
+
+            tools = request.get("available_tools")
+            merged = normalize_generated_outline(
+                merged,
+                available_tools=set(tools) if isinstance(tools, (list, tuple, set)) else None,
+            )
+            merged = ensure_story_planning(
+                {
+                    **merged,
+                    "npcs": (upstream.get("characters") or {}).get("npcs")
+                    or [],
+                    "protagonist_profile": (
+                        upstream.get("characters") or {}
+                    ).get("protagonist_profile")
+                    or {},
+                }
+            )
+            merged = {
+                key: merged[key]
+                for key in STAGE_ALLOWED_FIELDS["outline"]
+                if key in merged
+            }
+        return merged
+
+    def handlers(
+        self, fallbacks: dict[str, dict[str, Any]] | None = None
+    ) -> dict[str, StageHandler]:
+        fallback_map = fallbacks or {}
+
+        def make(stage: str) -> StageHandler:
+            def handler(
+                upstream: dict[str, Any], request: dict[str, Any]
+            ) -> dict[str, Any]:
+                return self.generate_stage(
+                    stage,
+                    upstream,
+                    request,
+                    fallback=fallback_map.get(stage),
+                )
+
+            return handler
+
+        return {stage: make(stage) for stage in STAGE_ALLOWED_FIELDS}

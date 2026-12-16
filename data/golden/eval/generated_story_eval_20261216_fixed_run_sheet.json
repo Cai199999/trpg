@@ -1,0 +1,2003 @@
+{
+  "schema_version": "1.0",
+  "id": "generated_418495",
+  "title": "雾中灯塔",
+  "genre": "都市怪谈",
+  "tone": "黑暗",
+  "content_rating": "teen",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "custom_d100",
+    "version": "2.0",
+    "character_schema_version": "2.0"
+  },
+  "duration": {
+    "target_min": 30,
+    "hard_max_min": 45,
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 7
+      },
+      {
+        "id": "act2",
+        "budget_min": 15
+      },
+      {
+        "id": "act3",
+        "budget_min": 7
+      }
+    ]
+  },
+  "players": {
+    "min": 1,
+    "recommended": 2,
+    "max": 4
+  },
+  "premise": "玩家的冒险设想：海边的雾夜灯塔附近连续有人失踪，调查者需要在潮水涨满前查清真相。在此前提下，一场都市怪谈风格的故事：现代城市里的异常传闻。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「记者」的过去有关。 角色背景：你是一名地方记者，为了追查守塔人失踪案来到岛上。 角色剧情钩子：重要之人：失踪的守塔人；意义深长之地：海边的旧灯塔；珍贵之物：采访笔记本",
+  "opening": "玩家的冒险设想：海边的雾夜灯塔附近连续有人失踪，调查者需要在潮水涨满前查清真相。在此前提下，一场都市怪谈风格的故事：现代城市里的异常传闻。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「记者」的过去有关。 角色背景：你是一名地方记者，为了追查守塔人失踪案来到岛上。 角色剧情钩子：重要之人：失踪的守塔人；意义深长之地：海边的旧灯塔；珍贵之物：采访笔记本 你站在故事的入口，周围的一切都在暗示这里发生过什么。（本局细节：月亮被云压得很低，影子比人先动。）你下一步做什么？",
+  "npc_events": [
+    {
+      "id": "informant_ally_help",
+      "npc_id": "informant",
+      "min_trust": 3,
+      "at_world_minutes": 15,
+      "text": "知情者在拐角等你，塞给你一张写着地址的纸条。",
+      "flags": [
+        "informant_helped"
+      ],
+      "grant_item": {
+        "item_type": "session_item",
+        "target_container": "personal",
+        "name": "地址纸条",
+        "description": "知情者塞给你的纸条，上面写着一个地址。",
+        "uses": 1
+      },
+      "reveal_zones": [
+        "start"
+      ]
+    }
+  ],
+  "npc_trust_policy": {
+    "decay_after_world_minutes": 20,
+    "decay_amount": 1,
+    "repair_trust": 2,
+    "decay_text": "「{npc}」对你的态度比之前冷淡了一些。",
+    "betrayal": {
+      "on_abandon_hook": true,
+      "on_critical_failure": true,
+      "on_trust_zero": true
+    },
+    "social_modifiers": {
+      "high_trust_at": 3,
+      "bonus_dice": 1,
+      "low_trust_at": 0,
+      "penalty_dice": 1
+    },
+    "behaviors": [
+      {
+        "id": "ally",
+        "min_trust": 3,
+        "text": "「{npc}」开始主动替你留意四周。",
+        "flags": [
+          "npc_ally"
+        ]
+      },
+      {
+        "id": "cold",
+        "max_trust": 0,
+        "text": "「{npc}」不再主动和你说话。",
+        "flags": [
+          "npc_hostile"
+        ]
+      }
+    ],
+    "repair_actions": {
+      "apologize": {
+        "trust_delta": 1,
+        "requires_betrayed": true
+      },
+      "compensate": {
+        "trust_delta": 2,
+        "requires_betrayed": true,
+        "consume_item": true
+      },
+      "favor": {
+        "trust_delta": 1
+      }
+    }
+  },
+  "npcs": [
+    {
+      "id": "informant",
+      "name": "知情者",
+      "role": "了解都市怪谈内情的人",
+      "avatar": "/static/images/avatar-informant.svg",
+      "goal": "保护都市怪谈的秘密，同时试探调查者是否可信。",
+      "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。",
+      "knowledge": [
+        "这件事和都市怪谈有关。",
+        "想推进就必须面对调查。",
+        "知情者似乎认识「记者」，知道一些与角色过去有关的隐情。"
+      ],
+      "secret": "知情者隐瞒了都市怪谈最关键的一部分。",
+      "reply": "知情者低声说：别急着下结论。都市怪谈的线索不会自己说话。"
+    }
+  ],
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "引子：都市怪谈",
+      "scene_id": "start",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "先确认入口处留下的第一处痕迹。"
+      ],
+      "links": [
+        {
+          "to": "kn_02",
+          "kind": "clue",
+          "bridge": "线索把你推向汇合：都市怪谈的阴影",
+          "condition": "kn_01_resolved"
+        }
+      ],
+      "flags_by_outcome": {},
+      "failure_effects": {
+        "sanity": -1
+      },
+      "key_items": [
+        {
+          "name": "现场的物证",
+          "description": "在「引子：都市怪谈」里找到的物件，也许能拿给知情者看。",
+          "clue_id": "clue_01"
+        }
+      ],
+      "session_items": [],
+      "beats_required": 2,
+      "pressure": "normal",
+      "guidance": {
+        "story": "先确认入口处留下的第一处痕迹。",
+        "standard": "需要调查或调查能力推进。",
+        "hardcore": "失败会带来资源或剧情代价。"
+      },
+      "scene_card": {
+        "narrative_direction": "先确认入口处留下的第一处痕迹。",
+        "scene_setting": "start",
+        "key_points": [
+          "引子：都市怪谈",
+          "先确认入口处留下的第一处痕迹。"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "normal",
+          "beats_required": 2
+        }
+      }
+    },
+    {
+      "id": "kn_02",
+      "title": "汇合：都市怪谈的阴影",
+      "scene_id": "clue",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "athletics",
+              "gte": 50
+            },
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "两条线索在这里汇合，事件的轮廓开始清晰。"
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "线索把你推向终局：都市怪谈的抉择",
+          "condition": "kn_02_resolved"
+        }
+      ],
+      "flags_by_outcome": {},
+      "failure_effects": {
+        "sanity": -1
+      },
+      "key_items": [],
+      "session_items": [
+        {
+          "name": "镇静剂",
+          "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+          "uses": 1,
+          "effects": [
+            {
+              "path": "derived.san",
+              "op": "add",
+              "value_expr": "1d3"
+            }
+          ]
+        }
+      ],
+      "beats_required": 3,
+      "pressure": "high",
+      "guidance": {
+        "story": "两条线索在这里汇合，事件的轮廓开始清晰。",
+        "standard": "需要调查或调查能力推进。",
+        "hardcore": "失败会带来资源或剧情代价。"
+      },
+      "scene_card": {
+        "narrative_direction": "两条线索在这里汇合，事件的轮廓开始清晰。",
+        "scene_setting": "clue",
+        "key_points": [
+          "汇合：都市怪谈的阴影",
+          "两条线索在这里汇合，事件的轮廓开始清晰。"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "high",
+          "beats_required": 3
+        }
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "终局：都市怪谈的抉择",
+      "scene_id": "final",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "psychology",
+              "gte": 50
+            },
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "你必须决定如何结束这一切：封印、摧毁，还是离开。"
+      ],
+      "links": [],
+      "flags_by_outcome": {},
+      "failure_effects": {
+        "sanity": -2
+      },
+      "key_items": [],
+      "session_items": [],
+      "beats_required": 3,
+      "pressure": "high",
+      "guidance": {
+        "story": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+        "standard": "需要调查或调查能力推进。",
+        "hardcore": "失败会带来资源或剧情代价。"
+      },
+      "scene_card": {
+        "narrative_direction": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+        "scene_setting": "final",
+        "key_points": [
+          "终局：都市怪谈的抉择",
+          "你必须决定如何结束这一切：封印、摧毁，还是离开。"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "high",
+          "beats_required": 3
+        }
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "在「引子：都市怪谈」的积尘和划痕之间，你找到一件与这起事件直接相关的实物：入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场。",
+      "critical_detail": "入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场；实物边缘的磨损与现场痕迹吻合，说明它被留在这里并不久。",
+      "node_id": "kn_01",
+      "tier": "core",
+      "source_group": "physical",
+      "conclusion_ids": [
+        "concl_generated_source"
+      ]
+    },
+    {
+      "id": "clue_02",
+      "text": "你留意到「汇合：都市怪谈的阴影」的细节与别处不同，异常痕迹沿着这里延伸：两条线在现场汇合，留下的痕迹都指向同一处源头。",
+      "critical_detail": "两条线在现场汇合，留下的痕迹都指向同一处源头；这些细节与入口处的发现互为补充，并非偶然。",
+      "node_id": "kn_02",
+      "tier": "core",
+      "source_group": "observation",
+      "conclusion_ids": [
+        "concl_generated_source"
+      ]
+    },
+    {
+      "id": "clue_03",
+      "text": "在「终局：都市怪谈的抉择」翻到的纸页和记号断续提到这桩怪事，其中最关键的一行写着：终局现场就是源头的入口，所有线索在此闭合。",
+      "critical_detail": "终局现场就是源头的入口，所有线索在此闭合；纸页上的记号与现场实景可以相互印证，缺了哪一处都拼不完整。",
+      "node_id": "kn_03",
+      "tier": "core",
+      "source_group": "document",
+      "conclusion_ids": [
+        "concl_generated_source"
+      ]
+    }
+  ],
+  "conclusions": [
+    {
+      "id": "concl_generated_source",
+      "text": "你确认了都市怪谈事件背后的源头。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_01",
+        "clue_02",
+        "clue_03"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_generated_source"
+        ]
+      },
+      "hint": "你还缺一个来自不同来源的线索。"
+    }
+  ],
+  "hook_events": [
+    {
+      "id": "hook_generated_person",
+      "node_id": "kn_01",
+      "node_ids": [
+        "kn_01"
+      ],
+      "field": "important_person",
+      "text": "你在现场看见与「{value}」有关的痕迹，对方似乎也在这里。",
+      "flags": [
+        "hook_person_endangered"
+      ],
+      "san_loss": "1",
+      "npc_id": "informant",
+      "npc_trust_delta": 1,
+      "trust_text": [
+        {
+          "min_trust": 2,
+          "text": "知情者看见你盯着那处痕迹，沉默了一会儿，主动说出了与「{value}」有关的一个名字。"
+        }
+      ],
+      "followup": {
+        "after_world_minutes": 3,
+        "text": "你听见「{value}」的声音从背后传来；回头时，那里只有你自己的脚印。",
+        "san_loss": "1d2",
+        "flags": [
+          "hook_person_in_danger"
+        ]
+      }
+    },
+    {
+      "id": "hook_generated_item",
+      "node_id": "kn_01",
+      "node_ids": [
+        "kn_01"
+      ],
+      "field": "precious_item",
+      "text": "你发现「{value}」被动过，留下了一个不该出现的缺口。",
+      "flags": [
+        "hook_item_at_risk"
+      ]
+    },
+    {
+      "id": "hook_generated_place",
+      "node_id": "kn_03",
+      "node_ids": [
+        "kn_03"
+      ],
+      "field": "meaningful_place",
+      "text": "终局所在的「{value}」与都市怪谈的源头重合了。",
+      "flags": [
+        "hook_place_claimed"
+      ]
+    }
+  ],
+  "worldbook": [
+    {
+      "id": "wb_generated_source",
+      "keywords": [
+        "都市怪谈",
+        "调查"
+      ],
+      "text": "这起事件的线索彼此呼应，所有异常都指向同一处源头；把不同现场的痕迹互相对照，才能看清它的轮廓。"
+    },
+    {
+      "id": "wb_generated_mechanic",
+      "keywords": [
+        "调查"
+      ],
+      "text": "推进调查依赖调查；重复出现的人、物或地点不是巧合，而是源头留下的回声。"
+    },
+    {
+      "id": "wb_generated_important_person",
+      "keywords": [
+        "失踪的守塔人"
+      ],
+      "text": "与「失踪的守塔人」有关的线索会牵动角色动机，并成为推进事件的代价。"
+    },
+    {
+      "id": "wb_generated_meaningful_place",
+      "keywords": [
+        "海边的旧灯塔"
+      ],
+      "text": "「海边的旧灯塔」会在调查后段被卷入，成为终局前的关键地点。"
+    },
+    {
+      "id": "wb_generated_precious_item",
+      "keywords": [
+        "采访笔记本"
+      ],
+      "text": "「采访笔记本」的缺口或异常会成为线索，提醒角色它并不安全。"
+    }
+  ],
+  "san_triggers": [
+    {
+      "id": "san_kn_01",
+      "node_id": "kn_01",
+      "beat": 2,
+      "trigger": "在「引子：都市怪谈」直面都市怪谈留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn_02",
+      "node_id": "kn_02",
+      "beat": 2,
+      "trigger": "在「汇合：都市怪谈的阴影」直面都市怪谈留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn_03",
+      "node_id": "kn_03",
+      "beat": 2,
+      "trigger": "在「终局：都市怪谈的抉择」直面都市怪谈留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    }
+  ],
+  "narrative_signals": {
+    "schema_version": "narrative_signals.v1",
+    "story_arc": {
+      "id": "rising",
+      "label": "逐步升级",
+      "description": "冲突逐步升级，在高潮处收束；允许玩家改变节奏。"
+    },
+    "turning_points": [
+      {
+        "id": "hook",
+        "label": "入场钩子",
+        "role": "hook",
+        "position": 0.15
+      },
+      {
+        "id": "midpoint",
+        "label": "中点反转",
+        "role": "reversal",
+        "position": 0.5
+      },
+      {
+        "id": "climax",
+        "label": "高潮抉择",
+        "role": "climax",
+        "position": 0.85
+      }
+    ],
+    "conflict": {
+      "goal": "查明都市怪谈的来由并作出选择",
+      "opposition": "围绕都市怪谈的阻力与隐瞒",
+      "stakes": "调查者的安全、重要之人或真相",
+      "complication": "调查会让行动产生代价",
+      "resolution_options": [
+        "正面解决",
+        "付出代价",
+        "暂时退场"
+      ]
+    },
+    "plot_functions": [],
+    "target_duration_min": 30
+  },
+  "world_events": [
+    {
+      "id": "we_1",
+      "at_min": 10,
+      "text": "天色进一步暗下去，都市怪谈的迹象变得更明显。"
+    },
+    {
+      "id": "we_2",
+      "at_min": 20,
+      "text": "你听见远处传来与都市怪谈有关的动静，时间不多了。"
+    },
+    {
+      "id": "we_3",
+      "at_min": 25,
+      "text": "都市怪谈的源头开始收拢，局势即将失控。"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_true",
+      "title": "揭开并封印源头",
+      "choice": "seal",
+      "choice_label": "直面源头，揭开并封印它",
+      "choice_narrative": "你们带着足够的线索直面都市怪谈的源头，决定在此把它封印。",
+      "condition": "clues>=2",
+      "keywords": [
+        "真相",
+        "源头",
+        "封印",
+        "揭开",
+        "解决",
+        "彻底"
+      ],
+      "summary": "你揭开并封印了这起事件的源头。",
+      "epilogue": "黑暗的余韵还在，但故事真正结束了。"
+    },
+    {
+      "id": "ending_bond",
+      "title": "先救出重要之人",
+      "choice": "rescue",
+      "choice_label": "先救出被卷入的人，再回头处理源头",
+      "choice_narrative": "你把被卷进都市怪谈事件的人带到安全处，然后再回头面对留下的东西。",
+      "condition": {
+        "all": [
+          "flag:hook_person_endangered",
+          "flag:hook_rescued:important_person"
+        ]
+      },
+      "keywords": [
+        "先救",
+        "救出",
+        "带她",
+        "带他",
+        "保护",
+        "带离"
+      ],
+      "summary": "你先把被卷入事件的人带离，再回头处理留下的东西。",
+      "epilogue": "那个人活了下来；有些代价，你们都没有再提。"
+    },
+    {
+      "id": "ending_ally",
+      "title": "与知情者并肩",
+      "choice": "ally",
+      "choice_label": "与知情者并肩，一起控制局面",
+      "choice_narrative": "你选择信任知情者，与对方一起控制住都市怪谈的蔓延。",
+      "condition": {
+        "any": [
+          "flag:route_ally",
+          "trust:informant>=2",
+          "flag:npc_ally:informant"
+        ]
+      },
+      "keywords": [
+        "一起",
+        "合作",
+        "帮手",
+        "并肩",
+        "知情者"
+      ],
+      "summary": "在知情者的帮助下，你控制住了局面。",
+      "epilogue": "你们一起走出阴影，但都清楚代价还在。"
+    },
+    {
+      "id": "ending_escape",
+      "title": "离开，把事件留在身后",
+      "choice": "leave",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你决定不再深入，带着已有的见闻离开都市怪谈的现场。",
+      "condition": null,
+      "keywords": [
+        "逃",
+        "离开",
+        "撤退",
+        "撤",
+        "放弃",
+        "退出"
+      ],
+      "summary": "你选择离开，把这起事件留在身后。",
+      "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。"
+    },
+    {
+      "id": "ending_cost",
+      "title": "暂时稳住局面",
+      "choice": "hold",
+      "choice_label": "不再深入，按现有线索稳住局面",
+      "choice_narrative": "你没有继续追到根源，只把都市怪谈的蔓延暂时挡在门外。",
+      "condition": null,
+      "default": true,
+      "keywords": [
+        "稳住",
+        "按兵不动",
+        "暂时",
+        "自己的选择"
+      ],
+      "summary": "你做出了自己的选择，局面暂时稳住了。",
+      "epilogue": "你知道这件事还没有真正结束。"
+    },
+    {
+      "id": "ending_doom",
+      "title": "源头吞没一切",
+      "condition": "outcome:critical_failure",
+      "summary": "你的尝试彻底失败，这里被吞没了。",
+      "epilogue": "没有人知道最后一刻发生了什么。"
+    },
+    {
+      "id": "ending_failure",
+      "title": "没能解决事件",
+      "condition": "outcome:failure",
+      "guaranteed": true,
+      "summary": "你没能解决这起事件，代价留了下来。",
+      "epilogue": "你带着未完成的线索离开了这里。"
+    }
+  ],
+  "character_requirements": {
+    "minimums": {
+      "str": 10,
+      "dex": 8,
+      "int": 10,
+      "con": 8,
+      "cha": 8
+    },
+    "recommended": {
+      "str": 12,
+      "dex": 8,
+      "int": 12,
+      "con": 8,
+      "cha": 8
+    },
+    "party": [
+      {
+        "attribute": "int",
+        "min": 12,
+        "at_least": 1
+      },
+      {
+        "attribute": "str",
+        "min": 12,
+        "at_least": 1
+      }
+    ],
+    "notes": "所有人 INT ≥ 10、STR ≥ 10；队伍中至少 1 人 INT ≥ 12、1 人 STR ≥ 12"
+  },
+  "scene": {
+    "id": "generated_418495",
+    "name": "都市怪谈的故事",
+    "map_mode": "zone",
+    "zones": [
+      {
+        "id": "start",
+        "name": "入口",
+        "kind": "town",
+        "visible": true,
+        "detail": "都市怪谈故事的入口，线索从这里开始。"
+      },
+      {
+        "id": "clue",
+        "name": "现场",
+        "kind": "event",
+        "visible": false,
+        "detail": "与都市怪谈或调查有关的地点。"
+      },
+      {
+        "id": "final",
+        "name": "终局",
+        "kind": "event",
+        "visible": false,
+        "detail": "与都市怪谈或调查有关的地点。"
+      }
+    ],
+    "tokens": [
+      {
+        "id": "player",
+        "name": "你",
+        "position": "start",
+        "visible": true
+      }
+    ]
+  },
+  "mock_script": {
+    "stages": [
+      {
+        "id": "start",
+        "when": {
+          "mode": "start"
+        },
+        "narration": "玩家的冒险设想：海边的雾夜灯塔附近连续有人失踪，调查者需要在潮水涨满前查清真相。在此前提下，一场都市怪谈风格的故事：现代城市里的异常传闻。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「记者」的过去有关。 角色背景：你是一名地方记者，为了追查守塔人失踪案来到岛上。 角色剧情钩子：重要之人：失踪的守塔人；意义深长之地：海边的旧灯塔；珍贵之物：采访笔记本 你站在故事的入口，周围的一切都在暗示这里发生过什么。你下一步做什么？"
+      },
+      {
+        "id": "kn_01",
+        "when": {
+          "current_node_id": "kn_01"
+        },
+        "narration": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了都市怪谈更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了都市怪谈的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "investigation",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "clue"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_01",
+              "outcome": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "id": "kn_02",
+        "when": {
+          "current_node_id": "kn_02"
+        },
+        "narration": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了都市怪谈更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了都市怪谈的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "athletics",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "clue"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_02",
+              "outcome": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "id": "kn_03",
+        "when": {
+          "current_node_id": "kn_03"
+        },
+        "narration": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了都市怪谈更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了都市怪谈的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "psychology",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "final"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_03",
+              "outcome": "pending"
+            }
+          }
+        ]
+      }
+    ],
+    "fallback": "都市怪谈的线索还在暗处。你可以继续调查，或向知情者提问。"
+  },
+  "tags": [
+    "urban_legend",
+    "investigation",
+    "dark"
+  ],
+  "tag_labels": [
+    "都市怪谈",
+    "调查",
+    "黑暗"
+  ],
+  "instance": {
+    "id": "generated_418495-166276",
+    "seed": 166276,
+    "detail": "月亮被云压得很低，影子比人先动。"
+  },
+  "blueprint": {
+    "schema_version": "story_blueprint.v1",
+    "blueprint_version": 2,
+    "id": "bp:generated_418495",
+    "title": "雾中灯塔",
+    "source": "generated",
+    "status": "approved",
+    "stage_order": [
+      "theme",
+      "world",
+      "characters",
+      "outline",
+      "scene_cards",
+      "prose"
+    ],
+    "stages": {
+      "theme": {
+        "stage": "theme",
+        "id": "generated_418495:theme",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 2,
+        "parent_stages": [],
+        "content": {
+          "schema_version": "1.0",
+          "id": "generated_418495",
+          "title": "雾中灯塔",
+          "premise": "玩家的冒险设想：海边的雾夜灯塔附近连续有人失踪，调查者需要在潮水涨满前查清真相。在此前提下，一场都市怪谈风格的故事：现代城市里的异常传闻。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「记者」的过去有关。 角色背景：你是一名地方记者，为了追查守塔人失踪案来到岛上。 角色剧情钩子：重要之人：失踪的守塔人；意义深长之地：海边的旧灯塔；珍贵之物：采访笔记本",
+          "opening": "玩家的冒险设想：海边的雾夜灯塔附近连续有人失踪，调查者需要在潮水涨满前查清真相。在此前提下，一场都市怪谈风格的故事：现代城市里的异常传闻。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「记者」的过去有关。 角色背景：你是一名地方记者，为了追查守塔人失踪案来到岛上。 角色剧情钩子：重要之人：失踪的守塔人；意义深长之地：海边的旧灯塔；珍贵之物：采访笔记本 你站在故事的入口，周围的一切都在暗示这里发生过什么。（本局细节：月亮被云压得很低，影子比人先动。）你下一步做什么？",
+          "genre": "都市怪谈",
+          "tone": "黑暗",
+          "content_rating": "teen",
+          "difficulty": "standard",
+          "ruleset": {
+            "id": "custom_d100",
+            "version": "2.0",
+            "character_schema_version": "2.0"
+          },
+          "duration": {
+            "target_min": 30,
+            "hard_max_min": 45,
+            "acts": [
+              {
+                "id": "act1",
+                "budget_min": 7
+              },
+              {
+                "id": "act2",
+                "budget_min": 15
+              },
+              {
+                "id": "act3",
+                "budget_min": 7
+              }
+            ]
+          },
+          "players": {
+            "min": 1,
+            "recommended": 2,
+            "max": 4
+          },
+          "tags": [
+            "urban_legend",
+            "investigation",
+            "dark"
+          ],
+          "tag_labels": [
+            "都市怪谈",
+            "调查",
+            "黑暗"
+          ]
+        },
+        "content_hash": "3ac13adef34d8619"
+      },
+      "world": {
+        "stage": "world",
+        "id": "generated_418495:world",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 2,
+        "parent_stages": [
+          "theme"
+        ],
+        "content": {
+          "scene": {
+            "id": "generated_418495",
+            "name": "都市怪谈的故事",
+            "map_mode": "zone",
+            "zones": [
+              {
+                "id": "start",
+                "name": "入口",
+                "kind": "town",
+                "visible": true,
+                "detail": "都市怪谈故事的入口，线索从这里开始。"
+              },
+              {
+                "id": "clue",
+                "name": "现场",
+                "kind": "event",
+                "visible": false,
+                "detail": "与都市怪谈或调查有关的地点。"
+              },
+              {
+                "id": "final",
+                "name": "终局",
+                "kind": "event",
+                "visible": false,
+                "detail": "与都市怪谈或调查有关的地点。"
+              }
+            ],
+            "tokens": [
+              {
+                "id": "player",
+                "name": "你",
+                "position": "start",
+                "visible": true
+              }
+            ]
+          },
+          "worldbook": [
+            {
+              "id": "wb_generated_source",
+              "keywords": [
+                "都市怪谈",
+                "调查"
+              ],
+              "text": "这起事件的线索彼此呼应，所有异常都指向同一处源头；把不同现场的痕迹互相对照，才能看清它的轮廓。"
+            },
+            {
+              "id": "wb_generated_mechanic",
+              "keywords": [
+                "调查"
+              ],
+              "text": "推进调查依赖调查；重复出现的人、物或地点不是巧合，而是源头留下的回声。"
+            },
+            {
+              "id": "wb_generated_important_person",
+              "keywords": [
+                "失踪的守塔人"
+              ],
+              "text": "与「失踪的守塔人」有关的线索会牵动角色动机，并成为推进事件的代价。"
+            },
+            {
+              "id": "wb_generated_meaningful_place",
+              "keywords": [
+                "海边的旧灯塔"
+              ],
+              "text": "「海边的旧灯塔」会在调查后段被卷入，成为终局前的关键地点。"
+            },
+            {
+              "id": "wb_generated_precious_item",
+              "keywords": [
+                "采访笔记本"
+              ],
+              "text": "「采访笔记本」的缺口或异常会成为线索，提醒角色它并不安全。"
+            }
+          ],
+          "world_events": [
+            {
+              "id": "we_1",
+              "at_min": 10,
+              "text": "天色进一步暗下去，都市怪谈的迹象变得更明显。"
+            },
+            {
+              "id": "we_2",
+              "at_min": 20,
+              "text": "你听见远处传来与都市怪谈有关的动静，时间不多了。"
+            },
+            {
+              "id": "we_3",
+              "at_min": 25,
+              "text": "都市怪谈的源头开始收拢，局势即将失控。"
+            }
+          ],
+          "npc_events": [
+            {
+              "id": "informant_ally_help",
+              "npc_id": "informant",
+              "min_trust": 3,
+              "at_world_minutes": 15,
+              "text": "知情者在拐角等你，塞给你一张写着地址的纸条。",
+              "flags": [
+                "informant_helped"
+              ],
+              "grant_item": {
+                "item_type": "session_item",
+                "target_container": "personal",
+                "name": "地址纸条",
+                "description": "知情者塞给你的纸条，上面写着一个地址。",
+                "uses": 1
+              },
+              "reveal_zones": [
+                "start"
+              ]
+            }
+          ],
+          "san_triggers": [
+            {
+              "id": "san_kn_01",
+              "node_id": "kn_01",
+              "beat": 2,
+              "trigger": "在「引子：都市怪谈」直面都市怪谈留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            },
+            {
+              "id": "san_kn_02",
+              "node_id": "kn_02",
+              "beat": 2,
+              "trigger": "在「汇合：都市怪谈的阴影」直面都市怪谈留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            },
+            {
+              "id": "san_kn_03",
+              "node_id": "kn_03",
+              "beat": 2,
+              "trigger": "在「终局：都市怪谈的抉择」直面都市怪谈留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            }
+          ],
+          "npc_trust_policy": {
+            "decay_after_world_minutes": 20,
+            "decay_amount": 1,
+            "repair_trust": 2,
+            "decay_text": "「{npc}」对你的态度比之前冷淡了一些。",
+            "betrayal": {
+              "on_abandon_hook": true,
+              "on_critical_failure": true,
+              "on_trust_zero": true
+            },
+            "social_modifiers": {
+              "high_trust_at": 3,
+              "bonus_dice": 1,
+              "low_trust_at": 0,
+              "penalty_dice": 1
+            },
+            "behaviors": [
+              {
+                "id": "ally",
+                "min_trust": 3,
+                "text": "「{npc}」开始主动替你留意四周。",
+                "flags": [
+                  "npc_ally"
+                ]
+              },
+              {
+                "id": "cold",
+                "max_trust": 0,
+                "text": "「{npc}」不再主动和你说话。",
+                "flags": [
+                  "npc_hostile"
+                ]
+              }
+            ],
+            "repair_actions": {
+              "apologize": {
+                "trust_delta": 1,
+                "requires_betrayed": true
+              },
+              "compensate": {
+                "trust_delta": 2,
+                "requires_betrayed": true,
+                "consume_item": true
+              },
+              "favor": {
+                "trust_delta": 1
+              }
+            }
+          }
+        },
+        "content_hash": "663e32561b206c1b"
+      },
+      "characters": {
+        "stage": "characters",
+        "id": "generated_418495:characters",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 2,
+        "parent_stages": [
+          "theme",
+          "world"
+        ],
+        "content": {
+          "npcs": [
+            {
+              "id": "informant",
+              "name": "知情者",
+              "role": "了解都市怪谈内情的人",
+              "avatar": "/static/images/avatar-informant.svg",
+              "goal": "保护都市怪谈的秘密，同时试探调查者是否可信。",
+              "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。",
+              "knowledge": [
+                "这件事和都市怪谈有关。",
+                "想推进就必须面对调查。",
+                "知情者似乎认识「记者」，知道一些与角色过去有关的隐情。"
+              ],
+              "secret": "知情者隐瞒了都市怪谈最关键的一部分。",
+              "reply": "知情者低声说：别急着下结论。都市怪谈的线索不会自己说话。"
+            }
+          ],
+          "character_requirements": {
+            "minimums": {
+              "str": 10,
+              "dex": 8,
+              "int": 10,
+              "con": 8,
+              "cha": 8
+            },
+            "recommended": {
+              "str": 12,
+              "dex": 8,
+              "int": 12,
+              "con": 8,
+              "cha": 8
+            },
+            "party": [
+              {
+                "attribute": "int",
+                "min": 12,
+                "at_least": 1
+              },
+              {
+                "attribute": "str",
+                "min": 12,
+                "at_least": 1
+              }
+            ],
+            "notes": "所有人 INT ≥ 10、STR ≥ 10；队伍中至少 1 人 INT ≥ 12、1 人 STR ≥ 12"
+          }
+        },
+        "content_hash": "73ad57173b5cb13b"
+      },
+      "outline": {
+        "stage": "outline",
+        "id": "generated_418495:outline",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 2,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters"
+        ],
+        "content": {
+          "key_nodes": [
+            {
+              "id": "kn_01",
+              "title": "引子：都市怪谈",
+              "scene_id": "start",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "先确认入口处留下的第一处痕迹。"
+              ],
+              "links": [
+                {
+                  "to": "kn_02",
+                  "kind": "clue",
+                  "bridge": "线索把你推向汇合：都市怪谈的阴影",
+                  "condition": "kn_01_resolved"
+                }
+              ],
+              "flags_by_outcome": {},
+              "failure_effects": {
+                "sanity": -1
+              },
+              "key_items": [
+                {
+                  "name": "现场的物证",
+                  "description": "在「引子：都市怪谈」里找到的物件，也许能拿给知情者看。",
+                  "clue_id": "clue_01"
+                }
+              ],
+              "session_items": [],
+              "beats_required": 2,
+              "pressure": "normal",
+              "guidance": {
+                "story": "先确认入口处留下的第一处痕迹。",
+                "standard": "需要调查或调查能力推进。",
+                "hardcore": "失败会带来资源或剧情代价。"
+              },
+              "scene_card": {
+                "narrative_direction": "先确认入口处留下的第一处痕迹。",
+                "scene_setting": "start",
+                "key_points": [
+                  "引子：都市怪谈",
+                  "先确认入口处留下的第一处痕迹。"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "normal",
+                  "beats_required": 2
+                }
+              }
+            },
+            {
+              "id": "kn_02",
+              "title": "汇合：都市怪谈的阴影",
+              "scene_id": "clue",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "athletics",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "两条线索在这里汇合，事件的轮廓开始清晰。"
+              ],
+              "links": [
+                {
+                  "to": "kn_03",
+                  "kind": "clue",
+                  "bridge": "线索把你推向终局：都市怪谈的抉择",
+                  "condition": "kn_02_resolved"
+                }
+              ],
+              "flags_by_outcome": {},
+              "failure_effects": {
+                "sanity": -1
+              },
+              "key_items": [],
+              "session_items": [
+                {
+                  "name": "镇静剂",
+                  "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+                  "uses": 1,
+                  "effects": [
+                    {
+                      "path": "derived.san",
+                      "op": "add",
+                      "value_expr": "1d3"
+                    }
+                  ]
+                }
+              ],
+              "beats_required": 3,
+              "pressure": "high",
+              "guidance": {
+                "story": "两条线索在这里汇合，事件的轮廓开始清晰。",
+                "standard": "需要调查或调查能力推进。",
+                "hardcore": "失败会带来资源或剧情代价。"
+              },
+              "scene_card": {
+                "narrative_direction": "两条线索在这里汇合，事件的轮廓开始清晰。",
+                "scene_setting": "clue",
+                "key_points": [
+                  "汇合：都市怪谈的阴影",
+                  "两条线索在这里汇合，事件的轮廓开始清晰。"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            },
+            {
+              "id": "kn_03",
+              "title": "终局：都市怪谈的抉择",
+              "scene_id": "final",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "psychology",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "你必须决定如何结束这一切：封印、摧毁，还是离开。"
+              ],
+              "links": [],
+              "flags_by_outcome": {},
+              "failure_effects": {
+                "sanity": -2
+              },
+              "key_items": [],
+              "session_items": [],
+              "beats_required": 3,
+              "pressure": "high",
+              "guidance": {
+                "story": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+                "standard": "需要调查或调查能力推进。",
+                "hardcore": "失败会带来资源或剧情代价。"
+              },
+              "scene_card": {
+                "narrative_direction": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+                "scene_setting": "final",
+                "key_points": [
+                  "终局：都市怪谈的抉择",
+                  "你必须决定如何结束这一切：封印、摧毁，还是离开。"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            }
+          ],
+          "clues": [
+            {
+              "id": "clue_01",
+              "text": "在「引子：都市怪谈」的积尘和划痕之间，你找到一件与这起事件直接相关的实物：入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场。",
+              "critical_detail": "入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场；实物边缘的磨损与现场痕迹吻合，说明它被留在这里并不久。",
+              "node_id": "kn_01",
+              "tier": "core",
+              "source_group": "physical",
+              "conclusion_ids": [
+                "concl_generated_source"
+              ]
+            },
+            {
+              "id": "clue_02",
+              "text": "你留意到「汇合：都市怪谈的阴影」的细节与别处不同，异常痕迹沿着这里延伸：两条线在现场汇合，留下的痕迹都指向同一处源头。",
+              "critical_detail": "两条线在现场汇合，留下的痕迹都指向同一处源头；这些细节与入口处的发现互为补充，并非偶然。",
+              "node_id": "kn_02",
+              "tier": "core",
+              "source_group": "observation",
+              "conclusion_ids": [
+                "concl_generated_source"
+              ]
+            },
+            {
+              "id": "clue_03",
+              "text": "在「终局：都市怪谈的抉择」翻到的纸页和记号断续提到这桩怪事，其中最关键的一行写着：终局现场就是源头的入口，所有线索在此闭合。",
+              "critical_detail": "终局现场就是源头的入口，所有线索在此闭合；纸页上的记号与现场实景可以相互印证，缺了哪一处都拼不完整。",
+              "node_id": "kn_03",
+              "tier": "core",
+              "source_group": "document",
+              "conclusion_ids": [
+                "concl_generated_source"
+              ]
+            }
+          ],
+          "conclusions": [
+            {
+              "id": "concl_generated_source",
+              "text": "你确认了都市怪谈事件背后的源头。",
+              "core": true,
+              "min_evidence": 2,
+              "independent_groups": 2,
+              "evidence_pool": [
+                "clue_01",
+                "clue_02",
+                "clue_03"
+              ],
+              "unlocks": {
+                "flags": [
+                  "knows_generated_source"
+                ]
+              },
+              "hint": "你还缺一个来自不同来源的线索。"
+            }
+          ],
+          "endings": [
+            {
+              "id": "ending_true",
+              "title": "揭开并封印源头",
+              "choice": "seal",
+              "choice_label": "直面源头，揭开并封印它",
+              "choice_narrative": "你们带着足够的线索直面都市怪谈的源头，决定在此把它封印。",
+              "condition": "clues>=2",
+              "keywords": [
+                "真相",
+                "源头",
+                "封印",
+                "揭开",
+                "解决",
+                "彻底"
+              ],
+              "summary": "你揭开并封印了这起事件的源头。",
+              "epilogue": "黑暗的余韵还在，但故事真正结束了。"
+            },
+            {
+              "id": "ending_bond",
+              "title": "先救出重要之人",
+              "choice": "rescue",
+              "choice_label": "先救出被卷入的人，再回头处理源头",
+              "choice_narrative": "你把被卷进都市怪谈事件的人带到安全处，然后再回头面对留下的东西。",
+              "condition": {
+                "all": [
+                  "flag:hook_person_endangered",
+                  "flag:hook_rescued:important_person"
+                ]
+              },
+              "keywords": [
+                "先救",
+                "救出",
+                "带她",
+                "带他",
+                "保护",
+                "带离"
+              ],
+              "summary": "你先把被卷入事件的人带离，再回头处理留下的东西。",
+              "epilogue": "那个人活了下来；有些代价，你们都没有再提。"
+            },
+            {
+              "id": "ending_ally",
+              "title": "与知情者并肩",
+              "choice": "ally",
+              "choice_label": "与知情者并肩，一起控制局面",
+              "choice_narrative": "你选择信任知情者，与对方一起控制住都市怪谈的蔓延。",
+              "condition": {
+                "any": [
+                  "flag:route_ally",
+                  "trust:informant>=2",
+                  "flag:npc_ally:informant"
+                ]
+              },
+              "keywords": [
+                "一起",
+                "合作",
+                "帮手",
+                "并肩",
+                "知情者"
+              ],
+              "summary": "在知情者的帮助下，你控制住了局面。",
+              "epilogue": "你们一起走出阴影，但都清楚代价还在。"
+            },
+            {
+              "id": "ending_escape",
+              "title": "离开，把事件留在身后",
+              "choice": "leave",
+              "choice_label": "离开这里，把这件事留在身后",
+              "choice_narrative": "你决定不再深入，带着已有的见闻离开都市怪谈的现场。",
+              "condition": null,
+              "keywords": [
+                "逃",
+                "离开",
+                "撤退",
+                "撤",
+                "放弃",
+                "退出"
+              ],
+              "summary": "你选择离开，把这起事件留在身后。",
+              "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。"
+            },
+            {
+              "id": "ending_cost",
+              "title": "暂时稳住局面",
+              "choice": "hold",
+              "choice_label": "不再深入，按现有线索稳住局面",
+              "choice_narrative": "你没有继续追到根源，只把都市怪谈的蔓延暂时挡在门外。",
+              "condition": null,
+              "default": true,
+              "keywords": [
+                "稳住",
+                "按兵不动",
+                "暂时",
+                "自己的选择"
+              ],
+              "summary": "你做出了自己的选择，局面暂时稳住了。",
+              "epilogue": "你知道这件事还没有真正结束。"
+            },
+            {
+              "id": "ending_doom",
+              "title": "源头吞没一切",
+              "condition": "outcome:critical_failure",
+              "summary": "你的尝试彻底失败，这里被吞没了。",
+              "epilogue": "没有人知道最后一刻发生了什么。"
+            },
+            {
+              "id": "ending_failure",
+              "title": "没能解决事件",
+              "condition": "outcome:failure",
+              "guaranteed": true,
+              "summary": "你没能解决这起事件，代价留了下来。",
+              "epilogue": "你带着未完成的线索离开了这里。"
+            }
+          ],
+          "hook_events": [
+            {
+              "id": "hook_generated_person",
+              "node_id": "kn_01",
+              "node_ids": [
+                "kn_01"
+              ],
+              "field": "important_person",
+              "text": "你在现场看见与「{value}」有关的痕迹，对方似乎也在这里。",
+              "flags": [
+                "hook_person_endangered"
+              ],
+              "san_loss": "1",
+              "npc_id": "informant",
+              "npc_trust_delta": 1,
+              "trust_text": [
+                {
+                  "min_trust": 2,
+                  "text": "知情者看见你盯着那处痕迹，沉默了一会儿，主动说出了与「{value}」有关的一个名字。"
+                }
+              ],
+              "followup": {
+                "after_world_minutes": 3,
+                "text": "你听见「{value}」的声音从背后传来；回头时，那里只有你自己的脚印。",
+                "san_loss": "1d2",
+                "flags": [
+                  "hook_person_in_danger"
+                ]
+              }
+            },
+            {
+              "id": "hook_generated_item",
+              "node_id": "kn_01",
+              "node_ids": [
+                "kn_01"
+              ],
+              "field": "precious_item",
+              "text": "你发现「{value}」被动过，留下了一个不该出现的缺口。",
+              "flags": [
+                "hook_item_at_risk"
+              ]
+            },
+            {
+              "id": "hook_generated_place",
+              "node_id": "kn_03",
+              "node_ids": [
+                "kn_03"
+              ],
+              "field": "meaningful_place",
+              "text": "终局所在的「{value}」与都市怪谈的源头重合了。",
+              "flags": [
+                "hook_place_claimed"
+              ]
+            }
+          ],
+          "narrative_signals": {
+            "schema_version": "narrative_signals.v1",
+            "story_arc": {
+              "id": "rising",
+              "label": "逐步升级",
+              "description": "冲突逐步升级，在高潮处收束；允许玩家改变节奏。"
+            },
+            "turning_points": [
+              {
+                "id": "hook",
+                "label": "入场钩子",
+                "role": "hook",
+                "position": 0.15
+              },
+              {
+                "id": "midpoint",
+                "label": "中点反转",
+                "role": "reversal",
+                "position": 0.5
+              },
+              {
+                "id": "climax",
+                "label": "高潮抉择",
+                "role": "climax",
+                "position": 0.85
+              }
+            ],
+            "conflict": {
+              "goal": "查明都市怪谈的来由并作出选择",
+              "opposition": "围绕都市怪谈的阻力与隐瞒",
+              "stakes": "调查者的安全、重要之人或真相",
+              "complication": "调查会让行动产生代价",
+              "resolution_options": [
+                "正面解决",
+                "付出代价",
+                "暂时退场"
+              ]
+            },
+            "plot_functions": [],
+            "target_duration_min": 30
+          }
+        },
+        "content_hash": "061ada66899cfd22"
+      },
+      "scene_cards": {
+        "stage": "scene_cards",
+        "id": "generated_418495:scene_cards",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 2,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline"
+        ],
+        "content": {
+          "cards": [
+            {
+              "node_id": "kn_01",
+              "title": "引子：都市怪谈",
+              "scene_id": "start",
+              "has_scene_card": true,
+              "scene_card": {
+                "narrative_direction": "先确认入口处留下的第一处痕迹。",
+                "scene_setting": "start",
+                "key_points": [
+                  "引子：都市怪谈",
+                  "先确认入口处留下的第一处痕迹。"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "normal",
+                  "beats_required": 2
+                }
+              }
+            },
+            {
+              "node_id": "kn_02",
+              "title": "汇合：都市怪谈的阴影",
+              "scene_id": "clue",
+              "has_scene_card": true,
+              "scene_card": {
+                "narrative_direction": "两条线索在这里汇合，事件的轮廓开始清晰。",
+                "scene_setting": "clue",
+                "key_points": [
+                  "汇合：都市怪谈的阴影",
+                  "两条线索在这里汇合，事件的轮廓开始清晰。"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            },
+            {
+              "node_id": "kn_03",
+              "title": "终局：都市怪谈的抉择",
+              "scene_id": "final",
+              "has_scene_card": true,
+              "scene_card": {
+                "narrative_direction": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+                "scene_setting": "final",
+                "key_points": [
+                  "终局：都市怪谈的抉择",
+                  "你必须决定如何结束这一切：封印、摧毁，还是离开。"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            }
+          ]
+        },
+        "content_hash": "032822bf454af922"
+      },
+      "prose": {
+        "stage": "prose",
+        "id": "generated_418495:prose",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 2,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline",
+          "scene_cards"
+        ],
+        "content": {
+          "format": "short_form_run",
+          "drafts": []
+        },
+        "content_hash": "11d7d8e5bfd90224"
+      }
+    },
+    "extra_fields": {
+      "mock_script": {
+        "stages": [
+          {
+            "id": "start",
+            "when": {
+              "mode": "start"
+            },
+            "narration": "玩家的冒险设想：海边的雾夜灯塔附近连续有人失踪，调查者需要在潮水涨满前查清真相。在此前提下，一场都市怪谈风格的故事：现代城市里的异常传闻。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「记者」的过去有关。 角色背景：你是一名地方记者，为了追查守塔人失踪案来到岛上。 角色剧情钩子：重要之人：失踪的守塔人；意义深长之地：海边的旧灯塔；珍贵之物：采访笔记本 你站在故事的入口，周围的一切都在暗示这里发生过什么。你下一步做什么？"
+          },
+          {
+            "id": "kn_01",
+            "when": {
+              "current_node_id": "kn_01"
+            },
+            "narration": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了都市怪谈更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了都市怪谈的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "investigation",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "clue"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_01",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          },
+          {
+            "id": "kn_02",
+            "when": {
+              "current_node_id": "kn_02"
+            },
+            "narration": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了都市怪谈更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了都市怪谈的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "athletics",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "clue"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_02",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          },
+          {
+            "id": "kn_03",
+            "when": {
+              "current_node_id": "kn_03"
+            },
+            "narration": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，都市怪谈的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了都市怪谈更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了都市怪谈的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "psychology",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "final"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_03",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          }
+        ],
+        "fallback": "都市怪谈的线索还在暗处。你可以继续调查，或向知情者提问。"
+      },
+      "instance": {
+        "id": "generated_418495-166276",
+        "seed": 166276,
+        "detail": "月亮被云压得很低，影子比人先动。"
+      }
+    },
+    "source_run_sheet_hash": "e1c67115bbf46d4d",
+    "pipeline_trace": [
+      {
+        "stage": "theme",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [],
+        "input_hash": "44136fa355b3678a",
+        "output_hash": "3ac13adef34d8619",
+        "elapsed_ms": 0.0,
+        "error": "",
+        "retry_errors": [],
+        "model": "deterministic"
+      },
+      {
+        "stage": "world",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme"
+        ],
+        "input_hash": "4c40737909c71110",
+        "output_hash": "663e32561b206c1b",
+        "elapsed_ms": 0.1,
+        "error": "",
+        "retry_errors": [],
+        "model": "deterministic"
+      },
+      {
+        "stage": "characters",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world"
+        ],
+        "input_hash": "7bd20f79724012dd",
+        "output_hash": "73ad57173b5cb13b",
+        "elapsed_ms": 0.1,
+        "error": "",
+        "retry_errors": [],
+        "model": "deterministic"
+      },
+      {
+        "stage": "outline",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters"
+        ],
+        "input_hash": "06e69b9a3c50591e",
+        "output_hash": "061ada66899cfd22",
+        "elapsed_ms": 0.3,
+        "error": "",
+        "retry_errors": [],
+        "model": "deterministic"
+      },
+      {
+        "stage": "scene_cards",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline"
+        ],
+        "input_hash": "b566dd9960f3daef",
+        "output_hash": "032822bf454af922",
+        "elapsed_ms": 0.2,
+        "error": "",
+        "retry_errors": [],
+        "model": "deterministic"
+      },
+      {
+        "stage": "prose",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline",
+          "scene_cards"
+        ],
+        "input_hash": "92273098927a3640",
+        "output_hash": "11d7d8e5bfd90224",
+        "elapsed_ms": 0.2,
+        "error": "",
+        "retry_errors": [],
+        "model": "deterministic"
+      }
+    ],
+    "blueprint_hash": "af75dd580437b13a"
+  }
+}

@@ -20,6 +20,10 @@ from app.domain.coc_skills import social_profile
 from app.domain.content import ContentPack
 from app.domain.item_visibility import public_item_visible
 from app.domain.narration_pacing import scene_pressure_for
+from app.domain.narrative_keyframe import enrich_scene_keyframe
+from app.domain.narrative_signals import evaluate_narrative_signals
+from app.domain.story_foreshadow import foreshadow_context_summary
+from app.domain.story_ledgers import build_story_ledgers
 from app.domain.rulesets.base import RuleSet
 from app.domain.story_graph import available_ending_choices
 from app.domain.tags import tag_labels
@@ -116,6 +120,7 @@ class ContextService:
         actor_character: Any = None,
         viewer_profile_id: int | None = None,
         state_override: dict[str, Any] | None = None,
+        visibility: str = "table",
     ) -> dict[str, Any]:
         ruleset = ruleset or CustomD100V1()
         # 只注入当前行动玩家自己的 GM 密语频道；其他玩家的密语不进入本回合上下文。
@@ -169,6 +174,7 @@ class ContextService:
             "replan_count",
             "action_options",
             "replan_log",
+            "pending_dynamic_node",
             "npc_trust",
         ):
             state.pop(internal_key, None)
@@ -224,6 +230,35 @@ class ContextService:
         gm_truth = str(run_sheet.get("gm_truth") or "").strip()
         if gm_truth:
             story_bible["gm_truth"] = gm_truth
+        # v4 故事深度结构：主题控制思想/戏剧问题/世界硬事实/主角档案摘要。
+        if str(run_sheet.get("controlling_idea") or "").strip():
+            story_bible["controlling_idea"] = str(run_sheet["controlling_idea"])
+        if str(run_sheet.get("dramatic_question") or "").strip():
+            story_bible["dramatic_question"] = str(run_sheet["dramatic_question"])
+        world_facts = [
+            str(item.get("text") or "").strip()
+            for item in (run_sheet.get("world_facts") or [])
+            if isinstance(item, dict) and str(item.get("text") or "").strip()
+        ]
+        if world_facts:
+            story_bible["world_facts"] = world_facts[:12]
+        open_foreshadowing = foreshadow_context_summary(run_sheet, state)
+        if open_foreshadowing:
+            story_bible["open_foreshadowing"] = open_foreshadowing
+        protagonist = run_sheet.get("protagonist_profile")
+        if isinstance(protagonist, dict) and protagonist:
+            story_bible["protagonist_profile"] = {
+                key: protagonist.get(key)
+                for key in (
+                    "name",
+                    "desire",
+                    "fear",
+                    "flaw",
+                    "mask",
+                    "suppressed_pressure",
+                )
+                if protagonist.get(key) not in (None, "", [], {})
+            }
         story_brief = state.get("story_brief") or {}
         if isinstance(story_brief, dict) and story_brief.get("synopsis"):
             story_bible["gm_agreed_synopsis"] = story_brief.get("synopsis", "")
@@ -303,6 +338,12 @@ class ContextService:
             )
             if required_facts
             else 1.0
+        )
+        clue_source_visibility = self._clue_source_visibility(
+            run_sheet,
+            state,
+            str((current_node or {}).get("id") or ""),
+            discovered_clues,
         )
 
         hook_events_context = self._triggered_hooks_for_context(
@@ -429,6 +470,10 @@ class ContextService:
             # 不重复完整 47 项技能表，叙事阶段也不需要。
             character_context = dict(character_context)
             character_context["social"] = social_profile(character_context)
+        actors = self._party_inventory_for_context(session, room)
+        worldbook_context = self._worldbook_for_context(
+            run_sheet, state, action, current_node
+        )
         ledgers = self._context_ledgers(
             session,
             room,
@@ -438,8 +483,11 @@ class ContextService:
             resolved=resolved,
             discovered_clues=discovered_clues,
             hook_events=hook_events_context,
+            actors=actors,
+            npcs=world["npcs"],
+            scene_json=scene_json,
+            worldbook=worldbook_context,
         )
-        actors = self._party_inventory_for_context(session, room)
         keyframe = self._scene_keyframe(
             run_sheet=run_sheet,
             state=state,
@@ -451,6 +499,16 @@ class ContextService:
             npcs=world["npcs"],
             discovered_clues=discovered_clues,
             required_facts=required_facts,
+            visibility=visibility,
+        )
+        narrative_signal_state = evaluate_narrative_signals(
+            run_sheet.get("narrative_signals"),
+            run_sheet,
+            state,
+            foreshadowing_summary=(ledgers.get("foreshadowing") or {}).get(
+                "summary"
+            )
+            or {},
         )
         return {
             "mode": mode,
@@ -506,16 +564,18 @@ class ContextService:
                 },
             },
             "knowledge_ledger": ledgers["knowledge"],
+            "character_ledger": ledgers["characters"],
+            "fact_ledger": ledgers["facts"],
+            "world_ledger": ledgers["world"],
             "foreshadowing_ledger": ledgers["foreshadowing"],
+            "narrative_signals": narrative_signal_state,
             "scene_keyframe": keyframe,
             "style_guide": (
                 run_sheet.get("style_guide")
                 if isinstance(run_sheet.get("style_guide"), dict)
                 else {}
             ),
-            "worldbook": self._worldbook_for_context(
-                run_sheet, state, action, current_node
-            ),
+            "worldbook": worldbook_context,
             "context_meta": {
                 **message_meta,
                 "summary_count": len(summaries),
@@ -538,9 +598,55 @@ class ContextService:
                 "required_facts_missing": missing_required_facts,
                 "required_fact_recall": required_fact_recall,
                 "required_fact_sources": required_fact_sources,
+                # 阶段 D：当前节点线索来源是否带可消费元数据并进入上下文。
+                "clue_source_visibility": clue_source_visibility,
                 "ruleset_id": ruleset_info["id"],
                 "ruleset_version": ruleset_info["version"],
             },
+        }
+
+    @staticmethod
+    def _clue_source_visibility(
+        run_sheet: dict[str, Any],
+        state: dict[str, Any],
+        current_node_id: str,
+        discovered_clues: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """线索来源可见性：当前节点/已发现线索有多少带明确来源说明。"""
+        source_fields = (
+            "source_group",
+            "source_npc",
+            "source_character",
+            "requires_item",
+            "source_note",
+        )
+
+        def has_source(clue: dict[str, Any]) -> bool:
+            return any(str(clue.get(key) or "").strip() for key in source_fields)
+
+        node_clues = [
+            clue
+            for clue in (run_sheet.get("clues") or [])
+            if isinstance(clue, dict)
+            and str(clue.get("node_id") or "") == current_node_id
+        ]
+        with_meta = [clue for clue in node_clues if has_source(clue)]
+        discovered_meta = [clue for clue in discovered_clues if has_source(clue)]
+        return {
+            "current_node_clues": len(node_clues),
+            "with_source_metadata": len(with_meta),
+            "source_visible_in_context": len(with_meta),
+            "source_visible_rate": (
+                round(len(with_meta) / len(node_clues), 3) if node_clues else None
+            ),
+            "discovered_clues": len(discovered_clues),
+            "discovered_with_source": len(discovered_meta),
+            "discovered_source_rate": (
+                round(len(discovered_meta) / len(discovered_clues), 3)
+                if discovered_clues
+                else None
+            ),
+            "fields": list(source_fields),
         }
 
     def _inventory_for_context(
@@ -673,117 +779,64 @@ class ContextService:
         resolved: list[str],
         discovered_clues: list[dict[str, Any]],
         hook_events: list[dict[str, Any]],
+        actors: list[dict[str, Any]] | None = None,
+        npcs: list[dict[str, Any]] | None = None,
+        scene_json: dict[str, Any] | None = None,
+        worldbook: list[dict[str, Any]] | None = None,
     ) -> dict[str, dict[str, Any]]:
-        """确定性派生：角色已知矩阵 + 伏笔/开放线索台账。
+        """确定性派生四本台账：人物 / 事实 / 世界观 / 伏笔。
 
-        这里只搬运已有状态与 run sheet，不发明内容、不泄露未发现线索原文。
+        只搬运已有状态与 run sheet，不发明内容、不泄露未发现线索/秘密原文。
         """
-        members: dict[int, str] = {}
+        items_by_profile: dict[int, list[str]] = {}
+        for actor in actors or []:
+            profile_id = actor.get("profile_id")
+            if profile_id is None:
+                continue
+            items_by_profile[int(profile_id)] = list(actor.get("items") or [])
+        member_rows: list[dict[str, Any]] = []
         for member in self.repo.list_members(session, room.id):
-            if member.role == "gm" or not member.profile_id:
+            if member.role == "gm":
                 continue
             room_character = self.repo.get_room_character_for_member(
                 session, room.id, member.id
             )
-            sheet = active_sheet(room_character) if room_character else {}
-            members[member.profile_id] = str(sheet.get("name") or "角色")
-        all_names = list(members.values())
-        participants = state.get("clue_participants") or {}
-        public_facts: list[dict[str, Any]] = []
-        discovered_ids = {str(item.get("id")) for item in discovered_clues}
-        for clue in discovered_clues:
-            clue_id = str(clue.get("id") or "")
-            pids = [
-                int(item)
-                for item in (participants.get(clue_id) or [])
-                if isinstance(item, (int, str)) and str(item).isdigit()
-            ]
-            known_by = [members[pid] for pid in pids if pid in members] or all_names
-            public_facts.append(
+            if room_character is None:
+                continue
+            sheet = active_sheet(room_character)
+            profile_id = member.profile_id
+            items = (
+                list(items_by_profile.get(int(profile_id), []))
+                if profile_id is not None
+                else [
+                    str(item).strip()
+                    for item in (sheet.get("inventory") or [])
+                    if str(item).strip()
+                ]
+            )
+            member_rows.append(
                 {
-                    "id": clue_id,
-                    "kind": "clue",
-                    "text": str(clue.get("text") or ""),
-                    "source_group": str(clue.get("source_group") or ""),
-                    "known_by": known_by,
+                    "member_id": member.id,
+                    "profile_id": profile_id,
+                    "name": str(sheet.get("name") or "角色"),
+                    "occupation": str(sheet.get("occupation") or ""),
+                    "is_ai": bool(member.is_ai),
+                    "conditions": list(sheet.get("conditions") or []),
+                    "items": items,
                 }
             )
-        conclusions_state = state.get("conclusions") or {}
-        if isinstance(conclusions_state, dict):
-            for conclusion in run_sheet.get("conclusions") or []:
-                cid = str(conclusion.get("id") or "")
-                if cid in conclusions_state:
-                    public_facts.append(
-                        {
-                            "id": cid,
-                            "kind": "conclusion",
-                            "text": str(conclusion.get("text") or ""),
-                            "source_group": "conclusion",
-                            "known_by": all_names,
-                        }
-                    )
-        shared_ids = [str(item.get("id")) for item in public_facts]
-        character_known = [
-            {
-                "profile_id": profile_id,
-                "name": name,
-                "shared_fact_ids": shared_ids,
-            }
-            for profile_id, name in members.items()
-        ]
-        open_clues = [
-            {
-                "id": str(clue.get("id") or ""),
-                "node_id": str(clue.get("node_id") or ""),
-                "tier": str(clue.get("tier") or "core"),
-                "source_group": str(clue.get("source_group") or ""),
-                "discovered": str(clue.get("id") or "") in discovered_ids,
-            }
-            for clue in run_sheet.get("clues") or []
-        ]
-        pending_conclusions = [
-            {
-                "id": str(item.get("id") or ""),
-                "text": str(item.get("text") or ""),
-                "formed": str(item.get("id") or "") in conclusions_state,
-            }
-            for item in run_sheet.get("conclusions") or []
-        ]
-        open_hooks = [
-            {
-                "id": str(item.get("id") or ""),
-                "field": str(item.get("field") or ""),
-                "status": str(item.get("status") or "active"),
-                "resolved": bool(item.get("resolved")),
-            }
-            for item in hook_events
-            if not item.get("resolved")
-        ]
-        node_titles = {
-            str(node.get("id") or ""): str(node.get("title") or "")
-            for node in run_sheet.get("key_nodes") or []
-        }
-        remaining_beats = [
-            node_titles[node_id]
-            for node_id in node_ids
-            if node_id in node_titles and node_id not in set(resolved)
-        ]
-        knowledge = {
-            "public_facts": public_facts,
-            "character_known": character_known,
-            "boundaries": [
-                "只有 public_facts 与当前角色自己的 secret_line 可被该角色当作已知。",
-                "未发现线索、gm_truth、其他角色的暗线不得作为已知事实。",
-                "需要分享秘密时通过私密频道或玩家明确行动。",
-            ],
-        }
-        foreshadowing = {
-            "open_clues": open_clues,
-            "conclusions": pending_conclusions,
-            "open_hooks": open_hooks,
-            "remaining_beats": remaining_beats,
-        }
-        return {"knowledge": knowledge, "foreshadowing": foreshadowing}
+        return build_story_ledgers(
+            run_sheet=run_sheet,
+            state=state,
+            discovered_clues=discovered_clues,
+            hook_events=hook_events,
+            node_ids=node_ids,
+            resolved=resolved,
+            members=member_rows,
+            npcs=npcs or [],
+            scene_json=scene_json or {},
+            worldbook=worldbook or [],
+        )
 
     def _scene_keyframe(
         self,
@@ -798,6 +851,7 @@ class ContextService:
         npcs: list[dict[str, Any]],
         discovered_clues: list[dict[str, Any]],
         required_facts: list[str],
+        visibility: str = "table",
     ) -> dict[str, Any]:
         node = current_node or {}
         links = node.get("links") or []
@@ -823,7 +877,20 @@ class ContextService:
             if voice:
                 speakers.append({"name": npc.get("name", ""), "voice": voice})
         guidance = node.get("guidance") or {}
-        return {
+        max_chars: int | None = None
+        if settings.narration_pressure_cap_enabled:
+            if phase == "ending":
+                max_chars = int(settings.narration_ending_max_chars)
+            else:
+                max_chars = int(
+                    {
+                        "high": settings.narration_high_max_chars,
+                        "normal": settings.narration_normal_max_chars,
+                        "low": settings.narration_low_max_chars,
+                    }.get(scene_pressure, settings.narration_normal_max_chars)
+                )
+        raw_keyframe = {
+            "node_id": str(node.get("id") or ""),
             "location": str(
                 scene_json.get("name") or node.get("title") or ""
             ),
@@ -858,6 +925,14 @@ class ContextService:
             ],
             "pressure": scene_pressure,
             "speakers": speakers,
+            "character_briefs": list(
+                (
+                    node.get("scene_card")
+                    if isinstance(node.get("scene_card"), dict)
+                    else {}
+                ).get("character_briefs")
+                or []
+            ),
             "closing_rule": (
                 "结局叙事完整收束，不抛问句"
                 if phase == "ending"
@@ -869,6 +944,12 @@ class ContextService:
                 else {}
             ),
         }
+        return enrich_scene_keyframe(
+            raw_keyframe,
+            phase=phase,
+            visibility=visibility,
+            max_chars=max_chars,
+        )
 
     def _party_inventory_for_context(
         self, session: Session, room: Room
@@ -977,6 +1058,9 @@ class ContextService:
                         "secret": npc.get("secret", ""),
                         "items": list(npc.get("items") or []),
                         "reluctance": list(npc.get("reluctance") or []),
+                        "relations": list(npc.get("relations") or []),
+                        "knowledge_tiers": list(npc.get("knowledge_tiers") or []),
+                        "truth_ref": str(npc.get("truth_ref") or ""),
                         "voice": (
                             dict(npc.get("voice"))
                             if isinstance(npc.get("voice"), dict)
@@ -1010,6 +1094,8 @@ class ContextService:
                     # NPC 实际持有的物品（如钥匙）；叙事不得凭空转移。
                     "items": list(npc.get("items") or []),
                     "reluctance": list(npc.get("reluctance") or []),
+                    "relations": list(npc.get("relations") or []),
+                    "truth_ref": str(npc.get("truth_ref") or ""),
                     "voice": (
                         dict(npc.get("voice"))
                         if isinstance(npc.get("voice"), dict)
@@ -1053,6 +1139,12 @@ class ContextService:
                                 clue.get("source_character") or ""
                             ),
                             "requires_item": str(clue.get("requires_item") or ""),
+                            "source_note": str(clue.get("source_note") or ""),
+                            "reveal_terms": [
+                                str(item)
+                                for item in (clue.get("reveal_terms") or [])
+                                if str(item).strip()
+                            ],
                             "discovered": str(clue.get("id"))
                             in set(state.get("clues") or []),
                         }
@@ -1066,6 +1158,22 @@ class ContextService:
                         available_ending_choices(run_sheet, state)
                         if not node.get("links")
                         else []
+                    ),
+                    # 运行期受控扩展能力：提示规划器何时可以提议 dynamic_node/ending。
+                    "dynamic_node_available": bool(node.get("links"))
+                    and max(
+                        0,
+                        int(settings.story_dynamic_node_max or 0)
+                        - len(state.get("dynamic_nodes_created") or []),
+                    )
+                    > 0,
+                    "dynamic_nodes_remaining": max(
+                        0,
+                        int(settings.story_dynamic_node_max or 0)
+                        - len(state.get("dynamic_nodes_created") or []),
+                    ),
+                    "dynamic_ending_available": (
+                        not node.get("links") and not run_sheet.get("endings")
                     ),
                     "guidance": node.get("guidance", {}),
                     "san_triggers": [

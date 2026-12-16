@@ -1,0 +1,432 @@
+"""四档故事飞轮与 Agent 协同/反馈归因指标。"""
+
+from __future__ import annotations
+
+from app.application.flywheel_service import (
+    aggregate,
+    compare_to_baseline,
+    summarize_room,
+)
+from app.application.story_generator_service import StoryGeneratorService
+from app.domain.story_flywheel import (
+    STORY_TIERS,
+    get_tier_config,
+    summarize_agent_feedback,
+    summarize_collaboration,
+    tier_for_duration,
+)
+
+
+def _run_sheet() -> dict:
+    sheet = StoryGeneratorService().generate(
+        ruleset_id="custom_d100",
+        ruleset_version="2.0",
+        character_schema_version="2.0",
+        tags=["ocean", "investigation", "dark"],
+        difficulty="standard",
+        duration_min=45,
+        character={"name": "记者", "important_person": "失踪者", "meaningful_place": "旧灯塔"},
+        seed=3,
+    )
+    sheet["story_review"] = {
+        "ok": True,
+        "error_count": 0,
+        "warning_count": 1,
+        "revision_count": 1,
+        "llm_review_used": False,
+    }
+    return sheet
+
+
+def test_tier_mapping_and_config() -> None:
+    assert set(STORY_TIERS) == {"story_30", "story_45", "story_60", "story_long"}
+    assert tier_for_duration(30) == "story_30"
+    assert tier_for_duration(45) == "story_45"
+    assert tier_for_duration(60) == "story_60"
+    assert tier_for_duration(90) == "story_long"
+    assert get_tier_config("story_45")["duration_min"] == 45
+    assert get_tier_config("story_long")["thresholds"]["max_contradiction_increase"] == 2
+    assert get_tier_config("story_30")["thresholds"]["max_contradiction_increase"] == 1
+
+
+def test_summarize_room_includes_v4_and_collaboration_metrics() -> None:
+    sheet = _run_sheet()
+    events = [
+        {"type": "question.asked", "payload": {"question_id": "q1"}},
+        {"type": "question.answered", "payload": {"question_id": "q1"}},
+        {
+            "type": "room.chat",
+            "payload": {"ai": True, "proposal_id": "p1", "text": "提议：调查灯塔"},
+        },
+        {
+            "type": "room.chat",
+            "payload": {"ai": True, "proposal_id": "p2", "text": "提议：询问见证人"},
+        },
+        {"type": "room.chat", "payload": {"ai": True, "text": "AI 玩家发言"}},
+        {"type": "gm.assist", "payload": {"reply": "辅助"}},
+        {"type": "narrative.completed", "payload": {"text": "GM 旁白", "assist_seq": 5}},
+        {"type": "node.choice_required", "payload": {"node_id": "kn_01"}},
+        {
+            "type": "ending.reached",
+            "payload": {"ending_id": "ending_escape", "choice_source": "explicit"},
+        },
+    ]
+    state = {
+        "ai_proposals": {
+            "p1": {"status": "accepted"},
+            "p2": {"status": "rejected"},
+        },
+        "current_node_id": "kn_01",
+        "resolved_nodes": [],
+        "clues": [],
+        "ending_id": "ending_escape",
+    }
+    feedback_rows = [
+        {"target_type": "message", "dimension": "helpful", "target_id": "agent:kp_agent:m1", "score": 5},
+        {"target_type": "message", "dimension": "helpful", "target_id": "agent:kp_agent:m2", "score": 1},
+        {"target_type": "message", "dimension": "helpful", "target_id": "agent:ai_player_agent:m3", "score": 5},
+        {"target_type": "room", "dimension": "overall", "target_id": "1", "score": 4},
+    ]
+    snapshots = [
+        {
+            "required_fact_recall": 1.0,
+            "clue_source_visibility": {"source_visible_rate": 1.0},
+            "narration_validation": {"issues": [], "semantic": {"issues": []}},
+        }
+    ]
+    room = summarize_room(
+        {
+            "room_id": 1,
+            "completed": True,
+            "turns": 4,
+            "extra_turns": 0,
+            "errors": 0,
+            "llm_errors": 0,
+            "fallbacks": 0,
+            "secret_leaks": [],
+            "secret_line_leaks": [],
+            "node_leaks": [],
+            "ending_leaks": [],
+            "dm_leaks": [],
+        },
+        snapshots=snapshots,
+        events=events,
+        state=state,
+        run_sheet=sheet,
+        feedback_rows=feedback_rows,
+        duration_min=45,
+    )
+    assert room["story_tier"] == "story_45"
+    assert room["clue_source_visibility_avg"] == 1.0
+    assert room["story_depth_profile_complete_rate"] == 1.0
+    assert room["story_event_graph_orphans"] == 0
+    assert room["story_planning_consistency_ok"] is True
+    assert room["story_review_ok"] is True
+    assert room["story_review_warning_count"] == 1
+    assert room["foreshadowing_total"] >= 1
+    assert room["narrative_misleading_clues"] == 1
+    collab = room["collaboration"]
+    assert collab["questions_asked"] == 1
+    assert collab["questions_answered"] == 1
+    assert collab["ask_answer_rate"] == 1.0
+    assert collab["terminal_wait_turns"] == 1
+    assert collab["explicit_ending"] is True
+    assert collab["ai_proposals"]["accepted"] == 1
+    assert collab["ai_proposals"]["rejected"] == 1
+    assert collab["ai_proposals"]["acceptance_rate"] == 0.5
+    assert collab["ai_player_messages"] == 3
+    assert collab["ai_proposal_messages"] == 2
+    assert collab["gm_assist_queries"] == 1
+    assert collab["gm_assist_adopted"] == 1
+    assert collab["gm_assist_adoption_rate"] == 1.0
+    feedback = collab["feedback"]
+    assert feedback["total"] == 3
+    assert feedback["helpful_rate"] == 0.667
+    assert feedback["by_agent"]["kp_agent"]["total"] == 2
+    assert feedback["by_agent"]["kp_agent"]["helpful_rate"] == 0.5
+    assert feedback["by_agent"]["ai_player_agent"]["helpful_rate"] == 1.0
+    assert collab["collaboration_score"] is not None
+
+
+def test_aggregate_keeps_story_flywheel_and_agent_feedback() -> None:
+    base = {
+        "room_id": 1,
+        "completed": True,
+        "ending_reached": True,
+        "turns": 2,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "required_fact_recall_avg": 1.0,
+        "required_fact_samples": 1,
+        "missing_required_facts": 0,
+        "contradictions": 0,
+        "validation_blocked": 0,
+        "flagged_turns": 0,
+        "guide_attempts": {"0": 2},
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "routing_sources": {"llm": 2},
+        "intents": {"investigate": 2},
+        "tool_failures": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "key_nodes": 1,
+        "resolved_nodes": 1,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_planning_consistency_ok": True,
+        "story_review_ok": True,
+        "story_review_warning_count": 0,
+        "foreshadowing_overdue": 0,
+        "signature": {"state": {}, "events": []},
+        "collaboration": {
+            "questions_asked": 1,
+            "questions_answered": 1,
+            "terminal_wait_turns": 0,
+            "gm_assist_queries": 1,
+            "gm_assist_adopted": 1,
+            "collaboration_score": 0.9,
+            "ai_proposals": {"accepted": 1, "rejected": 0, "pending": 0},
+            "feedback": {
+                "total": 1,
+                "up": 1,
+                "down": 0,
+                "helpful_rate": 1.0,
+                "by_agent": {
+                    "kp_agent": {"total": 1, "up": 1, "down": 0, "helpful_rate": 1.0}
+                },
+            },
+        },
+    }
+    other = dict(base, room_id=2)
+    summary = aggregate([base, other])
+    assert summary["story_depth_profile_complete_rate"] == 1.0
+    assert summary["clue_source_visibility_avg"] == 1.0
+    assert summary["story_planning_consistency_ok"] is True
+    assert summary["story_review_ok"] is True
+    assert summary["collaboration"]["questions_asked"] == 2
+    assert summary["collaboration"]["ai_proposal_accepted"] == 2
+    assert summary["collaboration"]["agent_feedback"]["by_agent"]["kp_agent"]["total"] == 2
+    assert summary["collaboration"]["collaboration_score_avg"] == 0.9
+    assert summary["helpful_rate"] == 1.0
+
+
+def test_tier_baseline_compare_and_v4_regression_rules() -> None:
+    baseline = {
+        "completion_rate": 1.0,
+        "required_fact_recall_avg": 1.0,
+        "anchor_hit_rate": 1.0,
+        "contradictions": 1,
+        "tool_failures": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "foreshadowing_overdue": 0,
+        "story_review_warning_count": 0,
+        "story_planning_consistency_ok": True,
+        "story_event_graph_orphans": 0,
+        "story_review_error_count": 0,
+        "story_review_ok": True,
+    }
+    clean = {
+        **baseline,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "errors": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "replay_consistent": True,
+    }
+    assert compare_to_baseline(clean, baseline, tier="story_30")["regression"] is False
+
+    # 同档阈值：长局档允许矛盾 +2，短局档只允许 +1。
+    contradictions_plus_2 = dict(clean, contradictions=3)
+    assert compare_to_baseline(
+        contradictions_plus_2, baseline, tier="story_30"
+    )["regression"] is True
+    assert compare_to_baseline(
+        contradictions_plus_2, baseline, tier="story_long"
+    )["regression"] is False
+
+    degraded = dict(
+        clean,
+        story_planning_consistency_ok=False,
+        story_event_graph_orphans=1,
+        story_review_error_count=1,
+        story_review_ok=False,
+        clue_source_visibility_avg=0.8,
+        story_depth_profile_complete_rate=0.8,
+        foreshadowing_overdue=3,
+    )
+    result = compare_to_baseline(degraded, baseline, tier="story_30")
+    assert result["regression"] is True
+    reasons = " ".join(result["reasons"])
+    assert "规划一致性" in reasons
+    assert "orphan" in reasons
+    assert "审查存在 error" in reasons
+    assert "线索来源可见性" in reasons
+    assert "角色档案深度" in reasons
+    assert "伏笔超期" in reasons
+
+
+def test_agent_feedback_summary_only_counts_helpful_message_rows() -> None:
+    summary = summarize_agent_feedback(
+        [
+            {"target_type": "message", "dimension": "helpful", "target_id": "agent:kp_agent:1", "score": 5},
+            {"target_type": "message", "dimension": "helpful", "target_id": "agent:ai_player_agent:2", "score": 1},
+            {"target_type": "room", "dimension": "helpful", "target_id": "1", "score": 5},
+            {"target_type": "message", "dimension": "overall", "target_id": "agent:kp_agent:3", "score": 5},
+        ]
+    )
+    assert summary["total"] == 2
+    assert summary["up"] == 1
+    assert summary["down"] == 1
+    assert summary["helpful_rate"] == 0.5
+    assert summary["by_agent"]["kp_agent"]["total"] == 1
+    assert summary["by_agent"]["ai_player_agent"]["total"] == 1
+
+
+def test_agent_flywheels_and_promotion_decision() -> None:
+    from app.domain.story_flywheel import (
+        failure_attribution,
+        flywheel_quality_score,
+        promotion_decision,
+        summarize_agent_flywheels,
+    )
+
+    collaboration = {
+        "gm_assist_queries": 2,
+        "gm_assist_adopted": 1,
+        "gm_assist_adoption_rate": 0.5,
+        "ai_player_messages": 2,
+        "ai_proposals": {"total": 2, "accepted": 1, "rejected": 1, "pending": 0, "acceptance_rate": 0.5, "resolution_rate": 1.0},
+        "feedback": {
+            "total": 3,
+            "up": 2,
+            "down": 1,
+            "helpful_rate": 0.667,
+            "by_agent": {
+                "kp_agent": {"total": 2, "up": 1, "down": 1, "helpful_rate": 0.5},
+                "ai_player_agent": {"total": 1, "up": 1, "down": 0, "helpful_rate": 1.0},
+                "character_agent": {"total": 0, "up": 0, "down": 0, "helpful_rate": None},
+            },
+        },
+    }
+    metrics = {
+        "required_fact_recall_avg": 1.0,
+        "clue_source_visibility_avg": 1.0,
+        "story_review_ok": True,
+        "secret_leaks": [],
+        "secret_line_leaks": [],
+        "node_leaks": [],
+        "ending_leaks": [],
+        "dm_leaks": [],
+    }
+    agents = summarize_agent_flywheels(collaboration, metrics)
+    assert agents["kp_agent"]["agent_type"] == "kp_agent"
+    assert agents["kp_agent"]["feedback"]["helpful_rate"] == 0.5
+    assert agents["kp_agent"]["score"] is not None
+    assert agents["ai_player_agent"]["proposals"]["acceptance_rate"] == 0.5
+    assert agents["ai_player_agent"]["score"] is not None
+    assert agents["character_agent"]["feedback"]["total"] == 0
+
+    good = {
+        "completion_rate": 1.0,
+        "required_fact_recall_avg": 1.0,
+        "anchor_hit_rate": 1.0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_review_ok": True,
+        "story_review_error_count": 0,
+        "story_planning_consistency_ok": True,
+        "story_event_graph_orphans": 0,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "errors": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "collaboration": {"collaboration_score_avg": 0.8},
+    }
+    base = dict(good, collaboration={"collaboration_score_avg": 0.7})
+    decision = promotion_decision(good, base, {"regression": False, "reasons": []})
+    assert decision["decision"] == "promote"
+    assert flywheel_quality_score(good) > flywheel_quality_score(base)
+
+    rejected = promotion_decision(
+        {**good, "story_review_error_count": 1},
+        base,
+        {"regression": False, "reasons": []},
+    )
+    assert rejected["decision"] == "reject"
+    assert rejected["hard_pass"] is False
+    assert any("审查" in reason for reason in rejected["reasons"])
+
+    regressed = promotion_decision(
+        good,
+        base,
+        {"regression": True, "reasons": ["工具失败数增加超过阈值"]},
+    )
+    assert regressed["decision"] == "reject"
+    assert regressed["regression"] is True
+
+    attributed = failure_attribution(
+        {
+            **good,
+            "secret_leaks": 1,
+            "story_review_warning_count": 2,
+            "foreshadowing_overdue": 1,
+            "helpful_rate": 0.5,
+            "collaboration": {
+                "ai_proposals": {"rejected": 1, "pending": 1},
+                "gm_assist_queries": 2,
+                "gm_assist_adopted": 0,
+            },
+        },
+        base,
+    )
+    categories = {item["category"] for item in attributed}
+    assert {"knowledge", "structure", "foreshadowing", "collaboration"} <= categories
+    assert any(item["code"] == "knowledge.leaks" for item in attributed)
+
+
+def test_story_flywheel_report_includes_agent_flywheels() -> None:
+    sheet = _run_sheet()
+    room = summarize_room(
+        {
+            "room_id": 1,
+            "completed": True,
+            "turns": 1,
+            "errors": 0,
+            "llm_errors": 0,
+            "fallbacks": 0,
+            "secret_leaks": [],
+            "secret_line_leaks": [],
+            "node_leaks": [],
+            "ending_leaks": [],
+            "dm_leaks": [],
+        },
+        snapshots=[],
+        events=[],
+        state={},
+        run_sheet=sheet,
+        feedback_rows=[
+            {"target_type": "message", "dimension": "helpful", "target_id": "agent:kp_agent:m1", "score": 5}
+        ],
+        duration_min=30,
+    )
+    assert "agent_flywheels" in room
+    assert room["agent_flywheels"]["kp_agent"]["feedback"]["helpful_rate"] == 1.0
+    assert room["agent_flywheels"]["ai_player_agent"]["feedback"]["total"] == 0

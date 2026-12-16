@@ -9,8 +9,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 _NUMBER_RE = re.compile(
@@ -53,6 +55,27 @@ _TIME_RE = re.compile(
     r"过了\s*(?P<count>\d+|[两三四五六七八九十]+)\s*个?\s*(?P<unit>分钟|小时|天)"
 )
 _NIGHT_RE = re.compile(r"天亮了|第二天|过了整整一夜")
+_LOCATION_TERMS_PATH = (
+    Path(__file__).resolve().parents[1] / "content/eval/location_terms_zh.json"
+)
+_LOCATION_TERMS_CACHE: list[str] | None = None
+
+
+def _load_location_terms() -> list[str]:
+    global _LOCATION_TERMS_CACHE
+    if _LOCATION_TERMS_CACHE is not None:
+        return _LOCATION_TERMS_CACHE
+    try:
+        data = json.loads(_LOCATION_TERMS_PATH.read_text(encoding="utf-8"))
+        terms = [
+            str(item).strip()
+            for item in data.get("terms") or []
+            if str(item).strip()
+        ]
+    except Exception:
+        terms = []
+    _LOCATION_TERMS_CACHE = list(dict.fromkeys(terms))
+    return _LOCATION_TERMS_CACHE
 
 _CN_NUMBERS = {
     "一": 1,
@@ -123,6 +146,8 @@ class NarrationValidator:
         state: dict[str, Any],
         run_sheet: dict[str, Any] | None = None,
         clock_min: int | None = None,
+        ending: bool = False,
+        known_text: str = "",
     ) -> ValidationResult:
         content = str(text or "")
         result = ValidationResult()
@@ -186,8 +211,38 @@ class NarrationValidator:
                 }
             )
 
-        # 3) 时间一致性。
+        # 3) 时间一致性。结局/尾声允许收束到之后的时间（例如离开后
+        # 天光泛白），此时剧情时钟不再作为硬矛盾依据。
         clock = int(clock_min or 0)
+        if ending:
+            # 结局场景词软检查：只提示未在前文/故事场景中建立的地点词，
+            # 不硬拦截；由修订流程尝试修正明显场景漂移（如“井口”）。
+            established = (
+                json.dumps(run_sheet or {}, ensure_ascii=False)
+                + "\n"
+                + str(known_text or "")
+            )
+            drift_terms = [
+                term
+                for term in _load_location_terms()
+                if term in content and term not in established
+            ]
+            if drift_terms:
+                result.assertions.append(
+                    {"type": "scene_location_drift", "terms": drift_terms}
+                )
+                result.issues.append(
+                    {
+                        "code": "scene.location_drift",
+                        "severity": "warning",
+                        "detail": (
+                            "结局叙事出现未在前文/故事场景中建立的地点词："
+                            + "、".join(drift_terms[:4])
+                        ),
+                    }
+                )
+            result.hard = any(issue["severity"] == "error" for issue in result.issues)
+            return result
         for match in _TIME_RE.finditer(content):
             amount = _number(match.group("count"))
             unit = match.group("unit")

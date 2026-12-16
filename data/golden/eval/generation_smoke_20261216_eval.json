@@ -1,0 +1,680 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 1,
+    "code": "MI3N3O",
+    "title": "无声的档案",
+    "module_id": "generated_931259",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 08:52:11.613855",
+    "ended_at": "2026-12-16 08:53:10.503164"
+  },
+  "observed": {
+    "actions": 8,
+    "public_checks": 7,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "ai_messages_per_narrative": [],
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "clues": [
+      "clue_01",
+      "clue_03",
+      "clue_04"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02b",
+      "kn_03",
+      "kn_04"
+    ],
+    "unresolved_nodes": [
+      "kn_02a"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02b",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02b",
+        "next": "kn_03",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": "kn_04",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_04",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "离开，把事件留在身后",
+      "kind": "preset",
+      "source": "preset",
+      "summary": "你选择离开，把这起事件留在身后。",
+      "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "ending_outcome_source": "explicit_choice",
+      "choice": "leave",
+      "choice_id": "leave",
+      "choice_source": "explicit",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你决定不再深入，带着已有的见闻离开海洋的现场。"
+    },
+    "terminal_wait": {
+      "events": 0,
+      "measured_events": 0,
+      "with_info_or_cost": 0,
+      "info_or_cost_rate": null,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 0
+    },
+    "hook_lifecycle": {
+      "hooks_triggered": 3,
+      "hooks_followed_up": 1,
+      "hooks_resolved": 0,
+      "followup_rate": 0.333,
+      "resolution_rate": 0.0
+    },
+    "case_fact_specificity": {
+      "available": true,
+      "causal_chain_length": 5,
+      "complete_fact_count": 5,
+      "complete_fact_rate": 1.0,
+      "clue_specificity_rate": 1.0,
+      "npc_knowledge_specificity_rate": 1.0,
+      "worldbook_specificity_rate": 1.0,
+      "conclusion_specificity_rate": 1.0,
+      "method": "exact fact term or character-bigram overlap >= 0.15 with case_facts; diagnostic only"
+    },
+    "narrative_depth": {
+      "npc_count": 2,
+      "npc_with_relations": 2,
+      "npc_relation_edges": 2,
+      "npc_knowledge_tier_count": 6,
+      "clue_count": 6,
+      "misleading_clue_count": 1,
+      "misleading_clue_ids": [
+        "clue_red_herring"
+      ],
+      "conclusion_count": 2,
+      "conclusion_with_evidence_groups": 2,
+      "max_evidence_groups": 4,
+      "ending_count": 7,
+      "ending_theme_axes": [
+        "alliance",
+        "bond",
+        "containment",
+        "failure",
+        "self_preservation",
+        "truth"
+      ],
+      "ending_theme_axis_count": 6
+    },
+    "story_depth": {
+      "controlling_idea_present": true,
+      "dramatic_question_present": true,
+      "world_facts_count": 6,
+      "information_boundaries_count": 3,
+      "character_profile_count": 3,
+      "character_profile_complete_count": 3,
+      "character_profile_complete_rate": 1.0,
+      "character_arc_count": 3,
+      "acts_count": 3,
+      "sequences_count": 4,
+      "event_graph_count": 5,
+      "event_graph_node_coverage": 1.0,
+      "event_graph_orphans": 0,
+      "desire_conflict_event_count": 5,
+      "desire_conflict_coverage": 1.0,
+      "desire_conflict_complete_rate": 1.0,
+      "scene_plan_count": 5,
+      "scene_plan_coverage": 1.0,
+      "foreshadowing_record_count": 4,
+      "foreshadowing_planned_count": 4,
+      "foreshadowing_paid_count": 0,
+      "foreshadowing_unresolved_rate": 1.0,
+      "foreshadowing_plan_node_count": 4
+    },
+    "story_planning": {
+      "compass_present": true,
+      "rolling_plan_waves": 2,
+      "rolling_plan_sequences_per_wave": 2,
+      "rolling_plan_complete": true,
+      "fabula_event_count": 5,
+      "fabula_actor_view_count": 15,
+      "syuzhet_entry_count": 5,
+      "consistency_ok": true,
+      "consistency_error_count": 0,
+      "consistency_warning_count": 0
+    },
+    "story_review": {
+      "ok": true,
+      "error_count": 0,
+      "warning_count": 0,
+      "revision_count": 0,
+      "llm_review_used": false,
+      "rubric": {
+        "theme": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "characters": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "plot": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "pacing": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "style": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "foreshadowing": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "knowledge": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "consistency": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "llm": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        }
+      },
+      "segmented_quality": {
+        "segments": [
+          {
+            "segment": "front",
+            "node_count": 1,
+            "node_ids": [
+              "kn_01"
+            ],
+            "clue_count": 1,
+            "event_count": 1,
+            "scene_plan_complete_rate": 1.0,
+            "character_brief_count": 2,
+            "foreshadow_op_count": 1
+          },
+          {
+            "segment": "middle",
+            "node_count": 2,
+            "node_ids": [
+              "kn_02a",
+              "kn_02b"
+            ],
+            "clue_count": 2,
+            "event_count": 2,
+            "scene_plan_complete_rate": 1.0,
+            "character_brief_count": 4,
+            "foreshadow_op_count": 6
+          },
+          {
+            "segment": "back",
+            "node_count": 2,
+            "node_ids": [
+              "kn_03",
+              "kn_04"
+            ],
+            "clue_count": 3,
+            "event_count": 2,
+            "scene_plan_complete_rate": 1.0,
+            "character_brief_count": 4,
+            "foreshadow_op_count": 5
+          }
+        ],
+        "degradation_flagged": false
+      }
+    },
+    "foreshadowing_lifecycle": {
+      "total_records": 4,
+      "status_counts": {
+        "overdue": 1,
+        "paid": 3
+      },
+      "paid_count": 3,
+      "overdue_count": 1,
+      "dropped_count": 0,
+      "unresolved_count": 1,
+      "unresolved_rate": 0.25,
+      "event_counts": {
+        "foreshadow.planted": 1,
+        "foreshadow.updated": 5,
+        "foreshadow.paid_off": 3,
+        "foreshadow.overdue": 1
+      },
+      "records": [
+        {
+          "foreshadow_id": "fs_gm_truth",
+          "tier": "strategic",
+          "status": "overdue",
+          "expected_payoff_node": "kn_04",
+          "deferred_reason": "linked_conclusion_missing"
+        },
+        {
+          "foreshadow_id": "fs_hook_generated_person",
+          "tier": "tactical",
+          "status": "paid",
+          "expected_payoff_node": "kn_04",
+          "deferred_reason": ""
+        },
+        {
+          "foreshadow_id": "fs_hook_generated_item",
+          "tier": "tactical",
+          "status": "paid",
+          "expected_payoff_node": "kn_04",
+          "deferred_reason": ""
+        },
+        {
+          "foreshadow_id": "fs_hook_generated_place",
+          "tier": "tactical",
+          "status": "paid",
+          "expected_payoff_node": "kn_04",
+          "deferred_reason": ""
+        }
+      ]
+    },
+    "item_usage_rate": 0.0,
+    "snapshot_count": 9,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 9,
+    "clue_source_visibility_avg": 1.0,
+    "clue_source_visibility_samples": 8,
+    "missing_required_facts": 0,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 7,
+      "session_start": 1,
+      "unclassified": 1
+    },
+    "rag_hits": 31,
+    "rag_used": 5,
+    "rag_used_rate": 0.161
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我检查「引子：海洋」现场留下的痕迹，仔细搜索线索",
+        "response_events": [
+          {
+            "seq": 11,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 1,
+        "action": "我观察「引子：海洋」的环境细节，并向知情者询问情况",
+        "response_events": [
+          {
+            "seq": 18,
+            "type": "item.created"
+          },
+          {
+            "seq": 21,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 23,
+            "type": "state.changed"
+          },
+          {
+            "seq": 25,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 2,
+        "action": "我沿着「人物线：知情者」留下的线索继续追查，核对物证",
+        "response_events": [
+          {
+            "seq": 29,
+            "type": "state.changed"
+          },
+          {
+            "seq": 34,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 3,
+        "action": "我搜查「人物线：知情者」附近，检查门窗、地面和可用物品",
+        "response_events": [
+          {
+            "seq": 44,
+            "type": "state.changed"
+          },
+          {
+            "seq": 46,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 48,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 4,
+        "action": "我整理「汇合：海洋的阴影」里已经发现的事实，寻找矛盾之处",
+        "response_events": [
+          {
+            "seq": 56,
+            "type": "state.changed"
+          },
+          {
+            "seq": 58,
+            "type": "world.change"
+          },
+          {
+            "seq": 59,
+            "type": "state.changed"
+          },
+          {
+            "seq": 60,
+            "type": "character.hook.followup"
+          },
+          {
+            "seq": 61,
+            "type": "system.message"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 5,
+        "action": "我检查「汇合：海洋的阴影」现场留下的痕迹，仔细搜索线索",
+        "response_events": [
+          {
+            "seq": 67,
+            "type": "state.changed"
+          },
+          {
+            "seq": 69,
+            "type": "world.change"
+          },
+          {
+            "seq": 70,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 6,
+        "action": "我观察「汇合：海洋的阴影」的环境细节，并向知情者询问情况",
+        "response_events": [
+          {
+            "seq": 74,
+            "type": "item.created"
+          },
+          {
+            "seq": 76,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 78,
+            "type": "state.changed"
+          },
+          {
+            "seq": 80,
+            "type": "world.change"
+          },
+          {
+            "seq": 81,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 7,
+        "action": "我面对「终局：海洋的抉择」做出选择：离开这里，把这件事留在身后",
+        "response_events": [
+          {
+            "seq": 92,
+            "type": "adventure.rollback_triggered"
+          },
+          {
+            "seq": 95,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 97,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 8,
+      "responded": 8,
+      "meaningful": 8,
+      "npc": 0,
+      "environment": 4,
+      "time": 8,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 9,
+    "actions": 8,
+    "narration_chars_avg": 160.7,
+    "narration_chars_p95": 238,
+    "narration_chars_max": 238,
+    "action_chars_avg": 27.0,
+    "dialogue_char_rate": 0.062,
+    "npc_mentions": {
+      "知情者": 10,
+      "沉默的见证人": 1
+    },
+    "checks_per_action": 0.88,
+    "scene_transitions": 0,
+    "ending_chars": 16
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.06,
+        "arousal": 0.285,
+        "sentences": 5
+      },
+      {
+        "valence": -0.134,
+        "arousal": 0.279,
+        "sentences": 2
+      },
+      {
+        "valence": -0.044,
+        "arousal": 0.244,
+        "sentences": 4
+      },
+      {
+        "valence": -0.042,
+        "arousal": 0.215,
+        "sentences": 5
+      },
+      {
+        "valence": -0.025,
+        "arousal": 0.188,
+        "sentences": 2
+      },
+      {
+        "valence": -0.042,
+        "arousal": 0.325,
+        "sentences": 2
+      },
+      {
+        "valence": 0.0,
+        "arousal": 0.3,
+        "sentences": 1
+      },
+      {
+        "valence": -0.057,
+        "arousal": 0.281,
+        "sentences": 6
+      }
+    ],
+    "sentence_count": 27,
+    "coverage": 0.509,
+    "mean_valence": -0.053,
+    "mean_arousal": 0.261,
+    "arousal_std": 0.059,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 5,
+    "link_count": 5,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_02b",
+      "kn_03",
+      "kn_04"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_04"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 5,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 0
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [],
+  "status": "pass"
+}

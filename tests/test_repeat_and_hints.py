@@ -104,9 +104,12 @@ def test_idle_hint_is_a_separate_message(monkeypatch) -> None:
     hints = [message for message in view.messages if message.kind == "hint"]
     assert hints
     assert view.messages[-1].kind == "hint"
-    assert hints[-1].text.startswith("你注意到")
-    assert hints[-1].text.endswith("吗？")
+    # 提示使用具体场景文案，不出现“需要 XX 能力推进”或内部 reason 字段。
+    assert hints[-1].text.strip()
+    assert "需要调查" not in hints[-1].text
+    assert "能力推进" not in hints[-1].text
     assert "kn_" not in hints[-1].text
+    assert set((hints[-1].payload or {}).keys()) == {"text"}
     assert "pending_hint" not in view.state
 
 

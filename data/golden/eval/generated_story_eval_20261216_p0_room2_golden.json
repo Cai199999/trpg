@@ -1,0 +1,2828 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 2,
+    "code": "CMB7Z6",
+    "title": "终夜列车",
+    "module_id": "generated_482942",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 04:09:01.439742",
+    "ended_at": "2026-12-16 04:10:09.142086"
+  },
+  "observed": {
+    "actions": 9,
+    "event_counts": {
+      "a2a.requested": 1,
+      "a2a.responded": 1,
+      "action.declared": 9,
+      "adventure.rollback_triggered": 1,
+      "agent.tool_call": 13,
+      "character.hook": 3,
+      "check.resolved": 7,
+      "clue.discovered": 3,
+      "ending.reached": 1,
+      "hint.offered": 1,
+      "item.created": 2,
+      "item.expired": 2,
+      "memory.highlight": 3,
+      "memory.summary": 1,
+      "narrative.completed": 10,
+      "node.beat": 3,
+      "node.choice_required": 2,
+      "node.resolved": 3,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 11,
+      "story.finalized": 1,
+      "world.change": 2
+    },
+    "public_checks": 7,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "items_expired": 2,
+    "clues": [
+      "clue_01",
+      "clue_02a",
+      "clue_03"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03"
+    ],
+    "unresolved_nodes": [
+      "kn_02b"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "离开，把事件留在身后",
+      "kind": "preset",
+      "summary": "你选择离开，把这起事件留在身后。",
+      "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "choice": "leave",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你决定不再深入，带着已有的见闻离开列车的现场。"
+    },
+    "quality_flags": [
+      "存在未解决节点：kn_02b"
+    ]
+  },
+  "expectations": {
+    "completed": true,
+    "ending_id": "ending_escape",
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "70724c87e0be",
+      "action": "我望了一眼窗外的雪，靠着车门休息一下，暂时不想追查。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "霜纹在你们呼出的白气里淡淡化开，窗外的雪不见停，只把荒原一层层抹平。你们靠着的车门传来一阵极轻的震动，像有人在另一侧把耳朵贴了上去，又很快收了回去。\n\n斜对面那位没有再看你们，却把膝上的手慢慢松开，像是终于等到了你们的停顿。他压着声音开口：“你们手上那本本子……不是路局发的吧？”你们打算让他把这句话说完吗？"
+      ],
+      "checks": [],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        5,
+        8
+      ]
+    },
+    {
+      "index": 1,
+      "turn_id": "8c0e4a31b44f",
+      "action": "我观察车厢连接处和乘客神色，记下有哪些不对劲的地方。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们扫过连接处与乘客的神色，灯影晃动、人影叠在一起，反倒越看越乱——这一趟没看出什么新东西。就在分神的一瞬，那位知情者往前挪了半步，压低声音说：“你们那本子，刚被人翻过吧？”\n\n你们低头，调查记录本页缘确实多了一道不该有的缺口，纸页被匆匆揭走了一页。他没有看本子，只看你们的脸，像在等一个答案。你们打算怎么回他？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 73,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 73 ≤ 95（DC 60），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "列车调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "failure",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [],
+          "turn_id": "8c0e4a31b44f"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        9,
+        20
+      ]
+    },
+    {
+      "index": 2,
+      "turn_id": "2542ae430f22",
+      "action": "我检查最近一节卧铺车厢的门锁、行李架和窗台，寻找被翻动过的痕迹。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们沿着车厢一路看过去：最近一节卧铺的门锁没有撬痕，可锁舌内侧留着一条新鲜的刮亮；行李架上的灰尘被抹出一块齐整的空位，像是有人把什么取了下来；窗台的霜只余一角未化，其余都被什么温热的东西压过。\n\n这些痕迹太干净，干净得像是有人刻意保住它们，好让后来的人找得到门。知情者站在几步外，没有靠近，只淡淡说了一句：“看来你们不打算装作没看见。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 26,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 26 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "2542ae430f22"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 3,
+            "room_id": 2,
+            "owner_profile_id": null,
+            "owner_member_id": null,
+            "container": "public",
+            "item_type": "key_item",
+            "name": "现场的物证",
+            "description": "在「引子：列车」里找到的物件，也许能拿给知情者看。",
+            "uses_remaining": null,
+            "effects": [],
+            "visibility": "table",
+            "status": "active",
+            "created_at": "2026-12-16T04:09:22.017708+00:00"
+          }
+        }
+      ],
+      "event_seq_range": [
+        21,
+        32
+      ]
+    },
+    {
+      "index": 3,
+      "turn_id": "036a9a1272cf",
+      "action": "我蹲下查看过道地毯上的泥点和鞋印，比较新旧与走向。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "地毯上的泥点分作两层：旧泥已干成灰，新的还带潮，一路朝车厢深处延伸，鞋底纹与入口那道擦痕同出一处，走向分明地指向行李车厢那头。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 49,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "outcome": "success",
+          "beats_done": 1,
+          "beats_required": 3,
+          "clues_gained": [
+            "clue_02a"
+          ],
+          "turn_id": "036a9a1272cf"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        33,
+        40
+      ]
+    },
+    {
+      "index": 4,
+      "turn_id": "0500f042eadb",
+      "action": "我向乘务员询问最后一次见到失踪乘客的时间和位置。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "知情者往车厢深处瞟了一眼，才压低声音：“最后见他是三号卧铺那头，雪停前半个多小时。”他顿了顿，“只是有人提过，那会儿连接处的门开着——这话我没敢往上写。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "outcome": "success",
+          "beats_done": 2,
+          "beats_required": 3,
+          "clues_gained": [],
+          "turn_id": "0500f042eadb"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        41,
+        47
+      ]
+    },
+    {
+      "index": 5,
+      "turn_id": "a523eb80e69d",
+      "action": "我翻看乘务记录和乘客名单，核对时间与车厢号。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "乘务记录上的那处缺口，正对着“换班下车”四个字；时间与车厢号却严丝合缝。知情者瞥了眼你们的手，喉结动了动，没出声。你们打算先撬开他的嘴，还是顺着这份记录再往下查？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 37,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 37 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "next": "kn_03",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "a523eb80e69d"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 4,
+            "room_id": 2,
+            "owner_profile_id": 3,
+            "owner_member_id": null,
+            "container": "personal",
+            "item_type": "session_item",
+            "name": "镇静剂",
+            "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+            "uses_remaining": 1,
+            "effects": [
+              {
+                "path": "derived.san",
+                "op": "add",
+                "value_expr": "1d3"
+              }
+            ],
+            "visibility": "player:3",
+            "status": "active",
+            "created_at": "2026-12-16T04:09:44.585424+00:00"
+          },
+          "source": "grant"
+        }
+      ],
+      "event_seq_range": [
+        48,
+        56
+      ]
+    },
+    {
+      "index": 6,
+      "turn_id": "924a3f394a81",
+      "action": "我再次查看现场，确认还有没有遗漏的细节。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "知情者退开半步，声音压得极低：“三号卧铺那头——源头就在那儿，你们早就走过去过了。”他话刚落，车厢尽头的门便缓缓自己合上，漏进的风雪里传来拖沓的脚步声，正朝这边回来。\n\n你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        57,
+        64
+      ]
+    },
+    {
+      "index": 7,
+      "turn_id": "432fa44758d1",
+      "action": "我问身边的人周围还有什么变化。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "知情者忽然安静下来，声音压得极低：“车轮的声音停了——这车已经不再听人摆布了。”车厢深处传来一声熟悉的呼唤，是那名失踪的列车员的嗓音；你们回头，地板上只有自己的脚印。他退向门边，攥紧了袖口。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 47,
+          "target": 50,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 47 ≤ 50（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        65,
+        72
+      ]
+    },
+    {
+      "index": 8,
+      "turn_id": "f33a998f8741",
+      "action": "我选择离开这里，把事件留在身后。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把列车调查员借来的手电还了回去，合上那本缺了一页的记录本，把“换班下车”那一行留在原位，没有再追问。知情者靠在门边，看你们从行李车厢一侧退出去，始终没有松开攥着的袖口；在他的目光下，门像是被一只看不见的手轻轻带上了。站台上雪已经积到脚踝，回头时，整列车黑乎乎的一片，没有一扇车窗亮着灯，只有连接处那扇门开着一条缝，又被风推着合拢了。你们沿着铁轨走出很远，才听见身后极轻的一声鸣笛——像有人在喊一个名字，又像只是风穿过车厢。你们活了下来，但有些夜晚，仍会听见那声音。"
+      ],
+      "checks": [],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "auto",
+          "auto": true,
+          "link_kind": null,
+          "ending_id": "ending_escape",
+          "expired_traits": [],
+          "turn_id": ""
+        }
+      ],
+      "items": [
+        {
+          "item_id": 3,
+          "item_name": "现场的物证",
+          "container": "public",
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        },
+        {
+          "item_id": 4,
+          "item_name": "镇静剂",
+          "container": "personal",
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        }
+      ],
+      "event_seq_range": [
+        73,
+        82
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:01.401073",
+      "payload": {
+        "title": "终夜列车",
+        "code": "CMB7Z6",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_873564"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:01.438616",
+      "payload": {
+        "title": "终夜列车",
+        "nodes": 4
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:01.440668",
+      "payload": {
+        "title": "终夜列车"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:04.480419",
+      "payload": {
+        "text": "暴雪把夜行列车钉在荒原上，车厢灯比平日暗了一截。你们踏进车厢连接处的入口，脚下的铁板蒙着一层薄霜，门框边缘却有一道被谁刻意保住、没被抹去的浅灰擦痕，像袖子被拖过。\n\n这时，斜对面座位上有人抬头，视线在你们身上停了很久才移开。他似乎认得你们，却只是把双手叠在膝上，没有先开口。入口处这道痕迹究竟指向什么？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:04.537856",
+      "payload": {
+        "text": "我望了一眼窗外的雪，靠着车门休息一下，暂时不想追查。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "70724c87e0be",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:11.811956",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "70724c87e0be"
+      }
+    },
+    {
+      "seq": 7,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:11.816013",
+      "payload": {
+        "text": "霜纹在你们呼出的白气里淡淡化开，窗外的雪不见停，只把荒原一层层抹平。你们靠着的车门传来一阵极轻的震动，像有人在另一侧把耳朵贴了上去，又很快收了回去。\n\n斜对面那位没有再看你们，却把膝上的手慢慢松开，像是终于等到了你们的停顿。他压着声音开口：“你们手上那本本子……不是路局发的吧？”你们打算让他把这句话说完吗？",
+        "check_state": null,
+        "check_detail": "",
+        "flagged": [],
+        "turn_id": "70724c87e0be",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": null,
+          "fallback": false,
+          "status": "flavor",
+          "label": "氛围互动"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 8,
+      "type": "hint.offered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:11.816016",
+      "payload": {
+        "text": "先确认入口处留下的第一处痕迹。",
+        "turns_since_progress": 1,
+        "idle_seconds": 0.0,
+        "reason": "deviation",
+        "guide_trigger": "deviation",
+        "guide_strategy": "standard",
+        "guide_action": "info",
+        "npc_id": "",
+        "guide_attempt": 1
+      }
+    },
+    {
+      "seq": 9,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:11.873989",
+      "payload": {
+        "text": "我观察车厢连接处和乘客神色，记下有哪些不对劲的地方。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "8c0e4a31b44f",
+        "ai": false
+      }
+    },
+    {
+      "seq": 10,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:13.485772",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 73,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 73 ≤ 95（DC 60），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "列车调查员"
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:13.485775",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 73,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 73 ≤ 95（DC 60），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "列车调查员"
+          }
+        },
+        "turn_id": "8c0e4a31b44f"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:13.485776",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 54,
+        "reason": "hook_cost",
+        "hook_event_id": "hook_generated_person"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:13.487722",
+      "payload": {
+        "event_id": "hook_generated_person",
+        "node_id": "kn_01",
+        "field": "important_person",
+        "value": "失踪的列车员",
+        "text": "你在现场看见与「失踪的列车员」有关的痕迹，对方似乎也在这里。",
+        "flags": [
+          "hook_person_endangered"
+        ],
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "before": 55,
+            "after": 54
+          },
+          "npc_trust": {
+            "npc_id": "informant",
+            "before": 0,
+            "after": 1,
+            "delta": 1
+          }
+        }
+      }
+    },
+    {
+      "seq": 14,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:13.487724",
+      "payload": {
+        "event_id": "hook_generated_item",
+        "node_id": "kn_01",
+        "field": "precious_item",
+        "value": "调查记录本",
+        "text": "你发现「调查记录本」被动过，留下了一个不该出现的缺口。",
+        "flags": [
+          "hook_item_at_risk"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 15,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:13.489247",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "failure",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [],
+        "turn_id": "8c0e4a31b44f"
+      }
+    },
+    {
+      "seq": 16,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:13.489249",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": null,
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [
+            {
+              "id": "hook_generated_person",
+              "field": "important_person",
+              "value": "失踪的列车员",
+              "text": "你在现场看见与「失踪的列车员」有关的痕迹，对方似乎也在这里。",
+              "consequences": {
+                "san": {
+                  "expr": "1",
+                  "loss": 1,
+                  "before": 55,
+                  "after": 54
+                },
+                "npc_trust": {
+                  "npc_id": "informant",
+                  "before": 0,
+                  "after": 1,
+                  "delta": 1
+                }
+              }
+            },
+            {
+              "id": "hook_generated_item",
+              "field": "precious_item",
+              "value": "调查记录本",
+              "text": "你发现「调查记录本」被动过，留下了一个不该出现的缺口。",
+              "consequences": {}
+            }
+          ],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "8c0e4a31b44f"
+      }
+    },
+    {
+      "seq": 17,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:17.586795",
+      "payload": {
+        "field": "clock_min",
+        "before": 1,
+        "after": 2,
+        "reason": "turn_tick",
+        "turn_id": "8c0e4a31b44f"
+      }
+    },
+    {
+      "seq": 18,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:17.590722",
+      "payload": {
+        "text": "你们扫过连接处与乘客的神色，灯影晃动、人影叠在一起，反倒越看越乱——这一趟没看出什么新东西。就在分神的一瞬，那位知情者往前挪了半步，压低声音说：“你们那本子，刚被人翻过吧？”\n\n你们低头，调查记录本页缘确实多了一道不该有的缺口，纸页被匆匆揭走了一页。他没有看本子，只看你们的脸，像在等一个答案。你们打算怎么回他？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 73 ≤ 95（DC 60），失败",
+        "flagged": [],
+        "turn_id": "8c0e4a31b44f",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 19,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:17.590725",
+      "payload": {
+        "kind": "npc",
+        "description": "知情者从原来的位置往前挪了半步，靠近调查者队伍。",
+        "zone_id": "",
+        "npc_id": "知情者",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "8c0e4a31b44f"
+      }
+    },
+    {
+      "seq": 20,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:17.590725",
+      "payload": {
+        "kind": "item",
+        "description": "调查记录本被人翻过，页缘多了一道不该有的缺口，纸页被匆匆揭走了一页。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "8c0e4a31b44f"
+      }
+    },
+    {
+      "seq": 21,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:17.648815",
+      "payload": {
+        "text": "我检查最近一节卧铺车厢的门锁、行李架和窗台，寻找被翻动过的痕迹。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "2542ae430f22",
+        "ai": false
+      }
+    },
+    {
+      "seq": 22,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.018820",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 26,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 26 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "列车调查员"
+        }
+      }
+    },
+    {
+      "seq": 23,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.018827",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 26,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 26 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        },
+        "turn_id": "2542ae430f22"
+      }
+    },
+    {
+      "seq": 24,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.018828",
+      "payload": {
+        "clue": {
+          "id": "clue_01",
+          "text": "在「引子：列车」的积尘和划痕之间，你找到一件与这起事件直接相关的实物：入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场。",
+          "critical_detail": "入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场；实物边缘的磨损与现场痕迹吻合，说明它被留在这里并不久。",
+          "tier": "core",
+          "source_group": "physical"
+        },
+        "source": "node_resolution",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 25,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.018830",
+      "payload": {
+        "trace_id": "room:2:item:2542ae430f22:2b1edfaa",
+        "request_id": "item:2542ae430f22:2b1edfaa",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "input": {
+          "item_type": "key_item",
+          "scene": "列车的故事",
+          "name": "现场的物证",
+          "description": "在「引子：列车」里找到的物件，也许能拿给知情者看。",
+          "uses": null,
+          "node_id": "kn_01",
+          "clue_id": "clue_01"
+        }
+      }
+    },
+    {
+      "seq": 26,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.021311",
+      "payload": {
+        "item": {
+          "id": 3,
+          "room_id": 2,
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "container": "public",
+          "item_type": "key_item",
+          "name": "现场的物证",
+          "description": "在「引子：列车」里找到的物件，也许能拿给知情者看。",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "table",
+          "status": "active",
+          "created_at": "2026-12-16T04:09:22.017708+00:00"
+        }
+      }
+    },
+    {
+      "seq": 27,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.021313",
+      "payload": {
+        "trace_id": "room:2:item:2542ae430f22:2b1edfaa",
+        "request_id": "item:2542ae430f22:2b1edfaa",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "status": "ok",
+        "latency_ms": 2226.23,
+        "usage": {
+          "prompt_tokens": 274,
+          "completion_tokens": 299,
+          "total_tokens": 573,
+          "prompt_tokens_details": {
+            "cached_tokens": 128
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 232
+          },
+          "prompt_cache_hit_tokens": 128,
+          "prompt_cache_miss_tokens": 146
+        },
+        "validator": {
+          "ok": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "seq": 28,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.023514",
+      "payload": {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "2542ae430f22"
+      }
+    },
+    {
+      "seq": 29,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.023516",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_01",
+        "title": "引子：列车",
+        "clue_ids": [
+          "clue_01"
+        ],
+        "text": "关键节点解决：引子：列车"
+      }
+    },
+    {
+      "seq": 30,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:22.023517",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_check_result": null,
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "resolved": [
+            "kn_01"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "2542ae430f22"
+      }
+    },
+    {
+      "seq": 31,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:26.864538",
+      "payload": {
+        "field": "clock_min",
+        "before": 2,
+        "after": 3,
+        "reason": "turn_tick",
+        "turn_id": "2542ae430f22"
+      }
+    },
+    {
+      "seq": 32,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:26.868742",
+      "payload": {
+        "text": "你们沿着车厢一路看过去：最近一节卧铺的门锁没有撬痕，可锁舌内侧留着一条新鲜的刮亮；行李架上的灰尘被抹出一块齐整的空位，像是有人把什么取了下来；窗台的霜只余一角未化，其余都被什么温热的东西压过。\n\n这些痕迹太干净，干净得像是有人刻意保住它们，好让后来的人找得到门。知情者站在几步外，没有靠近，只淡淡说了一句：“看来你们不打算装作没看见。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 26 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "2542ae430f22",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 33,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:26.908185",
+      "payload": {
+        "text": "我蹲下查看过道地毯上的泥点和鞋印，比较新旧与走向。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "036a9a1272cf",
+        "ai": false
+      }
+    },
+    {
+      "seq": 34,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:28.774895",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 49,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "列车调查员"
+        }
+      }
+    },
+    {
+      "seq": 35,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:28.774899",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 49,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        },
+        "turn_id": "036a9a1272cf"
+      }
+    },
+    {
+      "seq": 36,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:28.774899",
+      "payload": {
+        "clue": {
+          "id": "clue_02a",
+          "text": "你留意到「追查线：调查」的细节与别处不同，异常痕迹沿着这里延伸：追查线在现场留下了与调查有关的新鲜痕迹，这与入口处的痕迹属于同一来源。",
+          "critical_detail": "追查线在现场留下了与调查有关的新鲜痕迹，这与入口处的痕迹属于同一来源；这些细节与入口处的发现互为补充，并非偶然。",
+          "tier": "core",
+          "source_group": "observation"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 37,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:28.777073",
+      "payload": {
+        "node_id": "kn_02a",
+        "outcome": "success",
+        "beats_done": 1,
+        "beats_required": 3,
+        "clues_gained": [
+          "clue_02a"
+        ],
+        "turn_id": "036a9a1272cf"
+      }
+    },
+    {
+      "seq": 38,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:28.777077",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_02a"
+          ]
+        },
+        "turn_id": "036a9a1272cf"
+      }
+    },
+    {
+      "seq": 39,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:33.801724",
+      "payload": {
+        "field": "clock_min",
+        "before": 3,
+        "after": 4,
+        "reason": "turn_tick",
+        "turn_id": "036a9a1272cf"
+      }
+    },
+    {
+      "seq": 40,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:33.805891",
+      "payload": {
+        "text": "地毯上的泥点分作两层：旧泥已干成灰，新的还带潮，一路朝车厢深处延伸，鞋底纹与入口那道擦痕同出一处，走向分明地指向行李车厢那头。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "036a9a1272cf",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_02a"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/3 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 41,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:33.863260",
+      "payload": {
+        "text": "我向乘务员询问最后一次见到失踪乘客的时间和位置。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "0500f042eadb",
+        "ai": false
+      }
+    },
+    {
+      "seq": 42,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:36.403357",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 10,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "列车调查员"
+        }
+      }
+    },
+    {
+      "seq": 43,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:36.403360",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        },
+        "turn_id": "0500f042eadb"
+      }
+    },
+    {
+      "seq": 44,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:36.405181",
+      "payload": {
+        "node_id": "kn_02a",
+        "outcome": "success",
+        "beats_done": 2,
+        "beats_required": 3,
+        "clues_gained": [],
+        "turn_id": "0500f042eadb"
+      }
+    },
+    {
+      "seq": 45,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:36.405184",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 2,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "0500f042eadb"
+      }
+    },
+    {
+      "seq": 46,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:41.322160",
+      "payload": {
+        "field": "clock_min",
+        "before": 4,
+        "after": 5,
+        "reason": "turn_tick",
+        "turn_id": "0500f042eadb"
+      }
+    },
+    {
+      "seq": 47,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:41.326188",
+      "payload": {
+        "text": "知情者往车厢深处瞟了一眼，才压低声音：“最后见他是三号卧铺那头，雪停前半个多小时。”他顿了顿，“只是有人提过，那会儿连接处的门开着——这话我没敢往上写。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "0500f042eadb",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 2/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 48,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:41.386046",
+      "payload": {
+        "text": "我翻看乘务记录和乘客名单，核对时间与车厢号。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "a523eb80e69d",
+        "ai": false
+      }
+    },
+    {
+      "seq": 49,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:44.583721",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 37,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 37 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "列车调查员"
+        }
+      }
+    },
+    {
+      "seq": 50,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:44.583726",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 37,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 37 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        },
+        "turn_id": "a523eb80e69d"
+      }
+    },
+    {
+      "seq": 51,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:44.586870",
+      "payload": {
+        "item": {
+          "id": 4,
+          "room_id": 2,
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "container": "personal",
+          "item_type": "session_item",
+          "name": "镇静剂",
+          "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+          "uses_remaining": 1,
+          "effects": [
+            {
+              "path": "derived.san",
+              "op": "add",
+              "value_expr": "1d3"
+            }
+          ],
+          "visibility": "player:3",
+          "status": "active",
+          "created_at": "2026-12-16T04:09:44.585424+00:00"
+        },
+        "source": "grant"
+      }
+    },
+    {
+      "seq": 52,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:44.589875",
+      "payload": {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "a523eb80e69d"
+      }
+    },
+    {
+      "seq": 53,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:44.589879",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_02a",
+        "title": "追查线：调查",
+        "clue_ids": [
+          "clue_02a"
+        ],
+        "text": "关键节点解决：追查线：调查"
+      }
+    },
+    {
+      "seq": 54,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:44.589879",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": "kn_03",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_check_result": null,
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01",
+            "kn_02a"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "a523eb80e69d"
+      }
+    },
+    {
+      "seq": 55,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:50.110596",
+      "payload": {
+        "field": "clock_min",
+        "before": 5,
+        "after": 6,
+        "reason": "turn_tick",
+        "turn_id": "a523eb80e69d"
+      }
+    },
+    {
+      "seq": 56,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:50.115161",
+      "payload": {
+        "text": "乘务记录上的那处缺口，正对着“换班下车”四个字；时间与车厢号却严丝合缝。知情者瞥了眼你们的手，喉结动了动，没出声。你们打算先撬开他的嘴，还是顺着这份记录再往下查？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 37 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "a523eb80e69d",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 57,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:50.156927",
+      "payload": {
+        "text": "我再次查看现场，确认还有没有遗漏的细节。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "924a3f394a81",
+        "ai": false
+      }
+    },
+    {
+      "seq": 58,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:51.567699",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 10,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "列车调查员"
+        }
+      }
+    },
+    {
+      "seq": 59,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:51.567702",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        },
+        "turn_id": "924a3f394a81"
+      }
+    },
+    {
+      "seq": 60,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:51.567703",
+      "payload": {
+        "clue": {
+          "id": "clue_03",
+          "text": "在「终局：列车的抉择」的追问里，有人压低声音提到失踪者的去向：终局现场就是源头的入口，所有线索在此闭合。",
+          "critical_detail": "终局现场就是源头的入口，所有线索在此闭合；证词里的犹豫与现场痕迹吻合，说明对方隐瞒了关键的一环。",
+          "tier": "core",
+          "source_group": "testimony"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 61,
+      "type": "node.choice_required",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:51.569520",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "success",
+        "ending_choices": [
+          {
+            "choice": "seal",
+            "label": "直面源头，揭开并封印它",
+            "narrative": "你们带着足够的线索直面列车的源头，决定在此把它封印。",
+            "ending_id": "ending_true",
+            "title": "揭开并封印源头",
+            "available": true,
+            "reason": ""
+          },
+          {
+            "choice": "rescue",
+            "label": "先救出被卷入的人，再回头处理源头",
+            "narrative": "",
+            "ending_id": "ending_bond",
+            "title": "",
+            "available": false,
+            "reason": "尚未掌握足够的线索或条件"
+          },
+          {
+            "choice": "ally",
+            "label": "与知情者并肩，一起控制局面",
+            "narrative": "",
+            "ending_id": "ending_ally",
+            "title": "",
+            "available": false,
+            "reason": "尚未掌握足够的线索或条件"
+          },
+          {
+            "choice": "leave",
+            "label": "离开这里，把这件事留在身后",
+            "narrative": "你决定不再深入，带着已有的见闻离开列车的现场。",
+            "ending_id": "ending_escape",
+            "title": "离开，把事件留在身后",
+            "available": true,
+            "reason": ""
+          },
+          {
+            "choice": "hold",
+            "label": "不再深入，按现有线索稳住局面",
+            "narrative": "你没有继续追到根源，只把列车的蔓延暂时挡在门外。",
+            "ending_id": "ending_cost",
+            "title": "暂时稳住局面",
+            "available": true,
+            "reason": ""
+          }
+        ],
+        "ending_choices_changed": true,
+        "ending_choices_summary": {
+          "available": [
+            {
+              "choice": "seal",
+              "label": "直面源头，揭开并封印它",
+              "ending_id": "ending_true"
+            },
+            {
+              "choice": "leave",
+              "label": "离开这里，把这件事留在身后",
+              "ending_id": "ending_escape"
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，按现有线索稳住局面",
+              "ending_id": "ending_cost"
+            }
+          ],
+          "total": 5
+        },
+        "terminal_wait": {
+          "wait_index": 1,
+          "options_changed": true,
+          "new_info": [
+            {
+              "kind": "beats_completed",
+              "beats_done": 3,
+              "beats_required": 3
+            },
+            {
+              "kind": "clue",
+              "clue_ids": [
+                "clue_03"
+              ]
+            }
+          ],
+          "consequence": null,
+          "clues_gained": [
+            "clue_03"
+          ],
+          "beats_done": 3,
+          "beats_required": 3
+        },
+        "turn_id": "924a3f394a81"
+      }
+    },
+    {
+      "seq": 62,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:51.569523",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "needs_choice": true,
+          "beats_done": 3,
+          "beats_required": 3,
+          "ending_choices": [
+            {
+              "choice": "seal",
+              "label": "直面源头，揭开并封印它",
+              "narrative": "你们带着足够的线索直面列车的源头，决定在此把它封印。",
+              "ending_id": "ending_true",
+              "title": "揭开并封印源头",
+              "available": true,
+              "reason": ""
+            },
+            {
+              "choice": "rescue",
+              "label": "先救出被卷入的人，再回头处理源头",
+              "narrative": "",
+              "ending_id": "ending_bond",
+              "title": "",
+              "available": false,
+              "reason": "尚未掌握足够的线索或条件"
+            },
+            {
+              "choice": "ally",
+              "label": "与知情者并肩，一起控制局面",
+              "narrative": "",
+              "ending_id": "ending_ally",
+              "title": "",
+              "available": false,
+              "reason": "尚未掌握足够的线索或条件"
+            },
+            {
+              "choice": "leave",
+              "label": "离开这里，把这件事留在身后",
+              "narrative": "你决定不再深入，带着已有的见闻离开列车的现场。",
+              "ending_id": "ending_escape",
+              "title": "离开，把事件留在身后",
+              "available": true,
+              "reason": ""
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，按现有线索稳住局面",
+              "narrative": "你没有继续追到根源，只把列车的蔓延暂时挡在门外。",
+              "ending_id": "ending_cost",
+              "title": "暂时稳住局面",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "ending_choices_changed": true,
+          "ending_choices_available": [
+            "seal",
+            "leave",
+            "hold"
+          ],
+          "terminal_wait": {
+            "wait_index": 1,
+            "options_changed": true,
+            "new_info": [
+              {
+                "kind": "beats_completed",
+                "beats_done": 3,
+                "beats_required": 3
+              },
+              {
+                "kind": "clue",
+                "clue_ids": [
+                  "clue_03"
+                ]
+              }
+            ],
+            "consequence": null,
+            "clues_gained": [
+              "clue_03"
+            ],
+            "beats_done": 3,
+            "beats_required": 3
+          },
+          "wait_index": 1,
+          "new_info": [
+            {
+              "kind": "beats_completed",
+              "beats_done": 3,
+              "beats_required": 3
+            },
+            {
+              "kind": "clue",
+              "clue_ids": [
+                "clue_03"
+              ]
+            }
+          ],
+          "consequence": null,
+          "clues_gained": [
+            "clue_03"
+          ],
+          "hook_events": [],
+          "note": "终局节点需要玩家明确选择结局路线后才能收束；当前为第 1 次等待选择。"
+        },
+        "turn_id": "924a3f394a81"
+      }
+    },
+    {
+      "seq": 63,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:56.871497",
+      "payload": {
+        "field": "clock_min",
+        "before": 6,
+        "after": 7,
+        "reason": "turn_tick",
+        "turn_id": "924a3f394a81"
+      }
+    },
+    {
+      "seq": 64,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:56.875516",
+      "payload": {
+        "text": "知情者退开半步，声音压得极低：“三号卧铺那头——源头就在那儿，你们早就走过去过了。”他话刚落，车厢尽头的门便缓缓自己合上，漏进的风雪里传来拖沓的脚步声，正朝这边回来。\n\n你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "924a3f394a81",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_03"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 3/3 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 65,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:09:56.918875",
+      "payload": {
+        "text": "我问身边的人周围还有什么变化。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "432fa44758d1",
+        "ai": false
+      }
+    },
+    {
+      "seq": 66,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:00.526100",
+      "payload": {
+        "kind": "skill",
+        "skill": "listen",
+        "roll": 47,
+        "target": 50,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "listen 检定（v2/regular，×1）：掷出 47 ≤ 50（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "列车调查员"
+        }
+      }
+    },
+    {
+      "seq": 67,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:00.526104",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "listen",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 47,
+          "target": 50,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 47 ≤ 50（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "列车调查员"
+          }
+        },
+        "turn_id": "432fa44758d1"
+      }
+    },
+    {
+      "seq": 68,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:00.533804",
+      "payload": {
+        "field": "clock_min",
+        "before": 7,
+        "after": 8,
+        "reason": "terminal_wait_pressure",
+        "node_id": "kn_03",
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 69,
+      "type": "node.choice_required",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:00.533807",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "success",
+        "ending_choices": [],
+        "ending_choices_changed": false,
+        "ending_choices_summary": {
+          "available": [
+            {
+              "choice": "seal",
+              "label": "直面源头，揭开并封印它",
+              "ending_id": "ending_true"
+            },
+            {
+              "choice": "leave",
+              "label": "离开这里，把这件事留在身后",
+              "ending_id": "ending_escape"
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，按现有线索稳住局面",
+              "ending_id": "ending_cost"
+            }
+          ],
+          "total": 5
+        },
+        "terminal_wait": {
+          "wait_index": 2,
+          "options_changed": false,
+          "new_info": [
+            {
+              "kind": "time_pressure",
+              "clock_min_delta": 1,
+              "pressure": 1
+            }
+          ],
+          "consequence": {
+            "kind": "time_pressure",
+            "node_id": "kn_03",
+            "clock_before": 7,
+            "clock_after": 8,
+            "clock_min_delta": 1,
+            "pressure": 1,
+            "narrative_hint": "等待终局抉择期间局势继续收紧：本轮必须写出一个新的可见变化或代价（环境、NPC、时间或危险逼近），不要重复罗列终局选项，也不要只说“请做决定”。"
+          },
+          "clues_gained": [],
+          "beats_done": 3,
+          "beats_required": 3
+        },
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 70,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:06.753892",
+      "payload": {
+        "field": "clock_min",
+        "before": 8,
+        "after": 9,
+        "reason": "turn_tick",
+        "turn_id": "432fa44758d1"
+      }
+    },
+    {
+      "seq": 71,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:06.758090",
+      "payload": {
+        "text": "知情者忽然安静下来，声音压得极低：“车轮的声音停了——这车已经不再听人摆布了。”车厢深处传来一声熟悉的呼唤，是那名失踪的列车员的嗓音；你们回头，地板上只有自己的脚印。他退向门边，攥紧了袖口。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "listen 检定（v2/regular，×1）：掷出 47 ≤ 50（DC 50），成功",
+        "flagged": [],
+        "turn_id": "432fa44758d1",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 3/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 72,
+      "type": "memory.summary",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:06.759728",
+      "payload": {
+        "text": "当前目标：终局：列车的抉择\n已推进：引子：列车、追查线：调查\n已发现：在「引子：列车」的积尘和划痕之间，你找到一件与这起事件直接相关的实物：入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场。；你留意到「追查线：调查」的细节与别处不同，异常痕迹沿着这里延伸：追查线在现场留下了与调查有关的新鲜痕迹，这与入口处的痕迹属于同一来源。；在「终局：列车的抉择」的追问里，有人压低声音提到失踪者的去向：终局现场就是源头的入口，所有线索在此闭合。\nGM：你们沿着车厢一路看过去：最近一节卧铺的门锁没有撬痕，可锁舌内侧留着一条新鲜的刮亮；行李架上的灰尘被抹出一块齐整的空位，像是有人把什么取了下来；窗台的霜只余一角未…\n测试玩家·自定义：我蹲下查看过道地毯上的泥点和鞋印，比较新旧与走向。\n系统：investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 60），成功\nGM：地毯上的泥点分作两层：旧泥已干成灰，新的还带潮，一路朝车厢深处延伸，鞋底纹与入口那道擦痕同出一处，走向分明地指向行李车厢那头。  接下来，你们准备怎么做？\n测试玩家·自定义：我向乘务员询问最后一次见到失踪乘客的时间和位置。\n系统：investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功\nGM：知情者往车厢深处瞟了一眼，才压低声音：“最后见他是三号卧铺那头，雪停前半个多小时。”他顿了顿，“只是有人提过，那会儿连接处的门开着——这话我没敢往上写。”  接…\n测试玩家·自定义：我翻看乘务记录和乘客名单，核对时间与车厢号。\n系统：investigation 检定（v2/regular，×1）：掷出 37 ≤ 95（DC 60），成功\nGM：乘务记录上的那处缺口，正对着“换班下车”四个字；时间与车厢号却严丝合缝。知情者瞥了眼你们的手，喉结动了动，没出声。你们打算先撬开他的嘴，还是顺着这份记录再往下查…\n测试玩家·自定义：我再次查看现场，确认还有没有遗漏的细节。\n系统：investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 60），成功\nGM：知情者退开半步，声音压得极低：“三号卧铺那头——源头就在那儿，你们早就走过去过了。”他话刚落，车厢尽头的门便缓缓自己合上，漏进的风雪里传来拖沓的脚步声，正朝这边…\n测试玩家·自定义：我问身边的人周围还有什么变化。\n系统：listen 检定（v2/regular，×1）：掷出 47 ≤ 50（DC 50），成功\nGM：知情者忽然安静下来，声音压得极低：“车轮的声音停了——这车已经不再听人摆布了。”车厢深处传来一声熟悉的呼唤，是那名失踪的列车员的嗓音；你们回头，地板上只有自己的…",
+        "turn_from": 1,
+        "turn_to": 8,
+        "current_node_id": "kn_03",
+        "resolved_nodes": [
+          "kn_01",
+          "kn_02a"
+        ],
+        "clue_ids": [
+          "clue_01",
+          "clue_02a",
+          "clue_03"
+        ]
+      }
+    },
+    {
+      "seq": 73,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:06.815421",
+      "payload": {
+        "text": "我选择离开这里，把事件留在身后。",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "f33a998f8741",
+        "ai": false
+      }
+    },
+    {
+      "seq": 74,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:09.142416",
+      "payload": {
+        "event_id": "hook_generated_place",
+        "node_id": "kn_03",
+        "field": "meaningful_place",
+        "value": "行李车厢",
+        "text": "终局所在的「行李车厢」与列车的源头重合了。",
+        "flags": [
+          "hook_place_claimed"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 75,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:09.145477",
+      "payload": {
+        "item_id": 3,
+        "item_name": "现场的物证",
+        "container": "public",
+        "owner_profile_id": null,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 76,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:09.145479",
+      "payload": {
+        "item_id": 4,
+        "item_name": "镇静剂",
+        "container": "personal",
+        "owner_profile_id": 3,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 77,
+      "type": "adventure.rollback_triggered",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:09.145479",
+      "payload": {
+        "reason": "room_ended",
+        "item_count": 2,
+        "rolled_back": 0,
+        "failed": 0,
+        "item_ids": [
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "seq": 78,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:09.147708",
+      "payload": {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "auto",
+        "auto": true,
+        "link_kind": null,
+        "ending_id": "ending_escape",
+        "expired_traits": [],
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 79,
+      "type": "ending.reached",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:09.147710",
+      "payload": {
+        "ending_id": "ending_escape",
+        "title": "离开，把事件留在身后",
+        "kind": "preset",
+        "summary": "你选择离开，把这起事件留在身后。",
+        "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+        "outcome": "auto",
+        "check_result": "auto",
+        "ending_outcome": "success",
+        "choice": "leave",
+        "choice_label": "离开这里，把这件事留在身后",
+        "choice_narrative": "你决定不再深入，带着已有的见闻离开列车的现场。"
+      }
+    },
+    {
+      "seq": 80,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:09.147711",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_03",
+        "title": "终局：列车的抉择",
+        "clue_ids": [
+          "clue_03"
+        ],
+        "text": "关键节点解决：终局：列车的抉择"
+      }
+    },
+    {
+      "seq": 81,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:13.333397",
+      "payload": {
+        "field": "clock_min",
+        "before": 9,
+        "after": 10,
+        "reason": "turn_tick",
+        "turn_id": "f33a998f8741"
+      }
+    },
+    {
+      "seq": 82,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:10:13.337448",
+      "payload": {
+        "text": "你们把列车调查员借来的手电还了回去，合上那本缺了一页的记录本，把“换班下车”那一行留在原位，没有再追问。知情者靠在门边，看你们从行李车厢一侧退出去，始终没有松开攥着的袖口；在他的目光下，门像是被一只看不见的手轻轻带上了。站台上雪已经积到脚踝，回头时，整列车黑乎乎的一片，没有一扇车窗亮着灯，只有连接处那扇门开着一条缝，又被风推着合拢了。你们沿着铁轨走出很远，才听见身后极轻的一声鸣笛——像有人在喊一个名字，又像只是风穿过车厢。你们活了下来，但有些夜晚，仍会听见那声音。",
+        "check_state": null,
+        "check_detail": "",
+        "flagged": [],
+        "turn_id": "f33a998f8741",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": null,
+          "fallback": false,
+          "status": "ending",
+          "label": "抵达结局"
+        },
+        "proposed": true,
+        "ending": true,
+        "ending_id": "ending_escape",
+        "ending_title": "离开，把事件留在身后",
+        "ending_kind": "preset",
+        "ending_choice": "leave"
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_p0_final2.db",
+  "note": "P0 终局等待与提示修复新房间验收"
+}

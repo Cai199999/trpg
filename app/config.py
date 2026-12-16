@@ -59,6 +59,15 @@ class Settings(BaseSettings):
     action_option_cache_max_entries: int = 32
     # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
     story_draft_model: str = "deepseek-chat"
+    # Phase C-2：分层故事生成流水线逐阶段 LLM 生成（默认关闭；关闭时走确定性投影）。
+    story_pipeline_llm_enabled: bool = False
+    story_pipeline_model: str = ""
+    story_pipeline_max_attempts: int = 2
+    story_pipeline_max_tokens: int = 16384
+    story_pipeline_timeout_seconds: float = 180.0
+    # 短篇实时故事不需要长文 prose 草稿阶段调用模型；保留阶段记录但
+    # 直接复用确定性 fallback，节省一次 reasoning 调用（长文/草稿可显式开启）。
+    story_pipeline_prose_llm_enabled: bool = False
     # 道具 Agent 独立模型层；空字符串时回退主模型。
     item_agent_model: str = ""
     item_agent_max_tokens: int = 800
@@ -132,6 +141,10 @@ class Settings(BaseSettings):
     semantic_review_model: str = ""
     semantic_review_max_tokens: int = 512
     semantic_review_timeout_seconds: float = 20.0
+    # LLM Judge 配对评测：deepseek-flash 会先消耗 reasoning tokens，
+    # 800 的小预算容易只产出 reasoning 而没有 JSON 正文。
+    story_judge_max_tokens: int = 8192
+    story_judge_timeout_seconds: float = 120.0
     # 叙事节奏：按 scene_pressure 控制长度；硬截断只在句子边界发生。
     narration_pressure_cap_enabled: bool = True
     narration_high_max_chars: int = 100
@@ -174,9 +187,18 @@ class Settings(BaseSettings):
     recovery_max_nodes: int = 4
     # 进入 recovery 节点时推进的剧情时钟（分钟），作为明确代价。
     recovery_clock_min: int = 5
+    # 单个房间最多由 LLM 在局中提议物化的 dynamic 场景节点数。
+    story_dynamic_node_max: int = 3
+    # 生成后深度评审默认只走确定性检查；开启后才调用 LLM 软评审/修订。
+    story_review_llm_enabled: bool = False
     # CoC 失败前进：节点没有配置 failure_effects 时，用时间与压力作为代价。
     coc_failure_forward_enabled: bool = True
-    coc_failure_clock_min: int = 10
+    # 普通失败（常规压力）的基础时间代价；低/高压力覆盖值见下。
+    coc_failure_clock_min: int = 3
+    coc_failure_low_clock_min: int = 2
+    coc_failure_high_clock_min: int = 5
+    # 大失败在普通失败基础上乘以该倍率。
+    coc_critical_failure_clock_multiplier: int = 2
     # CoC 大失败额外世界时间代价（可由节点 critical_failure_world_minutes 覆写）。
     coc_critical_failure_world_minutes: int = 3
     context_recent_messages: int = 12

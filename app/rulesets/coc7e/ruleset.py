@@ -1373,7 +1373,37 @@ class CoC7eRuleSet:
                                 "ending_choices；非终局节点可省略。"
                             ),
                         },
-                    },
+                    
+                        "dynamic_node": {
+                            "type": "object",
+                            "description": (
+                                "可选：玩家明确转入剧本外的新场景/支线、且当前节点仍有既有后续路径时，"
+                                "LLM 可提议一个中间场景；只填 title/summary/guidance，"
+                                "不得新增线索、物品或已确认事实；服务端会限次、校验并记录。"
+                            ),
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "guidance": {"type": "string"},
+                            },
+                            "additionalProperties": True,
+                        },
+                        "dynamic_ending": {
+                            "type": "object",
+                            "description": (
+                                "可选：仅当 world.current_node.ending_choices 为空且无预设结局可套用时，"
+                                "提议一个收束结局；服务端只在没有既有结局匹配时采用并记录为 generated。"
+                            ),
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "epilogue": {"type": "string"},
+                                "theme_axis": {"type": "string"},
+                                "value_tradeoff": {"type": "string"},
+                            },
+                            "additionalProperties": True,
+                        },
+},
                     "additionalProperties": True,
                 },
                 handler_key="resolve_node",
@@ -1384,6 +1414,8 @@ class CoC7eRuleSet:
                 description=(
                     "与模组中的 NPC 深入交涉：按 approach 做社交检定，"
                     "并按信任分层返回 NPC 愿意透露的信息。"
+                    "只用于 world.npcs 中的模组 NPC；队伍中的真人/AI 同伴属于 party，"
+                    "不是 NPC，不要用本工具替同伴回答或发放其暗线/未发现线索。"
                     "涉及 NPC 问答时优先使用本工具，不要自行发放 knowledge 或秘密。"
                     "approach 应根据 character.social 的数值选择最高项；"
                     "不确定时省略，服务端会自动选择最高社交技能。"

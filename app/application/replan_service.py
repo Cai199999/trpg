@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 from typing import Any
 
@@ -271,3 +272,115 @@ def consume_recovery_availability(
         return None
     state["flags"] = [flag for flag in flags if flag != availability]
     return availability
+
+
+# ---- 运行期 LLM 提议动态节点（受控扩展） ----
+
+DYNAMIC_KIND = "dynamic"
+
+
+def is_dynamic_node(node: dict[str, Any] | None) -> bool:
+    if not isinstance(node, dict):
+        return False
+    return str(node.get("kind") or "") == DYNAMIC_KIND
+
+
+def dynamic_node_id(source_node_id: str, index: int) -> str:
+    return f"dynamic__{_slug(source_node_id)}__{max(1, int(index))}"
+
+
+def materialize_dynamic_node(
+    run_sheet: dict[str, Any],
+    source_node: dict[str, Any],
+    target_link: dict[str, Any],
+    payload: dict[str, Any],
+    *,
+    turn_id: str = "",
+    max_nodes: int = 3,
+) -> dict[str, Any] | None:
+    """把 LLM 提议的新场景物化为可重放 dynamic 节点。
+
+    边界（平台特性）：
+    - 只生成一个中间场景节点，不新增线索/物品/旗标，不覆写已确认事实；
+    - 必须有一条既有目标边作为返回路径，不能凭空跳过既有主线；
+    - 每个房间有物化上限，节点带确定性 id 与事件，可被蓝图漂移检查忽略；
+    - 内容只来自 LLM 的 title/summary/guidance 提议，由规则层校验长度后落库。
+    """
+    if not isinstance(run_sheet, dict) or not isinstance(source_node, dict):
+        return None
+    if not isinstance(payload, dict) or not isinstance(target_link, dict):
+        return None
+    target_id = str(target_link.get("to") or "")
+    if not target_id:
+        return None
+    title = str(payload.get("title") or "").strip()[:80]
+    summary = str(payload.get("summary") or "").strip()[:300]
+    guidance = str(payload.get("guidance") or "").strip()[:400]
+    if not title or not summary:
+        return None
+    nodes = list(run_sheet.get("key_nodes") or [])
+    by_id = {str(item.get("id") or ""): item for item in nodes if isinstance(item, dict)}
+    target = by_id.get(target_id)
+    if target is None or is_recovery_node(target) or is_dynamic_node(target):
+        return None
+    existing = [item for item in nodes if is_dynamic_node(item)]
+    if max_nodes >= 0 and len(existing) >= max_nodes:
+        return None
+    source_id = str(source_node.get("id") or "")
+    source_current = by_id.get(source_id)
+    if not source_id or source_current is None:
+        return None
+    same_source = [
+        item
+        for item in existing
+        if str((item.get("dynamic") or {}).get("source_node_id") or "") == source_id
+    ]
+    index = len(same_source) + 1
+    node_id = dynamic_node_id(source_id, index)
+    while node_id in by_id:
+        index += 1
+        node_id = dynamic_node_id(source_id, index)
+    capabilities = [
+        copy.deepcopy(item)
+        for item in (source_current.get("recommended_capabilities") or [])
+        if isinstance(item, dict)
+    ]
+    node = {
+        "id": node_id,
+        "title": title,
+        "kind": DYNAMIC_KIND,
+        "scene_id": source_current.get("scene_id"),
+        "summary": summary,
+        "recommended_capabilities": capabilities,
+        "required_facts": [],
+        "links": [
+            {
+                "to": target_id,
+                "kind": str(target_link.get("kind") or "clue"),
+                "bridge": f"从「{title}」回到原本的调查线",
+            }
+        ],
+        "beats_required": 1,
+        "pressure": source_current.get("pressure") or "normal",
+        "guidance": {
+            "story": guidance or summary,
+            "standard": summary,
+            "hardcore": "探索这条新线索会立即回到原调查线，不改变既有事实。",
+        },
+        "dynamic": {
+            "source_node_id": source_id,
+            "target_node_id": target_id,
+            "proposed_by": "llm_dynamic_node",
+            "turn_id": turn_id,
+        },
+    }
+    source_current["links"] = list(source_current.get("links") or []) + [
+        {
+            "to": node_id,
+            "kind": DYNAMIC_KIND,
+            "bridge": f"临时转入新场景：{title}",
+        }
+    ]
+    nodes.append(node)
+    run_sheet["key_nodes"] = nodes
+    return {"run_sheet": run_sheet, "node": node}

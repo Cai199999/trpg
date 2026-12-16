@@ -81,7 +81,8 @@ def test_guide_hint_text_uses_existing_content() -> None:
             "hardcore": "只有一次机会，失败会惊动下面的东西。",
         },
     }
-    assert hint_text_for(node, "standard").startswith("铁门锈死")
+    # 提示优先使用具体剧情引导，避免把机制模板句直接念给玩家。
+    assert hint_text_for(node, "standard").startswith("仓库里")
     assert hint_text_for(node, "story").startswith("仓库里")
     assert hint_text_for(node, "spotlight").startswith("当前目标是「地下室铁门」")
     assert hint_text_for(node, "escalate").startswith("只有一次机会")
@@ -124,8 +125,7 @@ def test_render_guidance_action() -> None:
     node = {"guidance": {"hardcore": "钟声会带走你的名字"}}
     npc = {"id": "keeper", "name": "守塔人"}
     info = render_guidance_action("info", "去仓库找撬棍")
-    assert info.startswith("你注意到")
-    assert "你们准备先确认这一点吗" in info
+    assert info == "去仓库找撬棍"
     assert "守塔人" in render_guidance_action("npc", "去仓库找撬棍", npc=npc)
     assert "钟声会带走" in render_guidance_action("consequence", "whatever", node=node)
     assert consequence_available(node) is True

@@ -264,6 +264,7 @@ def test_failure_gives_no_core_clue_and_success_gives_clue() -> None:
     _force_node(service2, ok_room, "kn_04", resolved=["kn_01", "kn_03"])
     ctx2, room2, db2 = _with_ctx(service2, ok_room, profile["id"])
     try:
+        ctx2.action = "我仔细听录音带里的声音并查看纸页上的字迹"
         result = service2.tools.execute(
             ctx2, "resolve_node", {"node_id": "kn_04", "outcome": "success"}
         )
@@ -281,6 +282,7 @@ def test_failure_gives_no_core_clue_and_success_gives_clue() -> None:
     _force_node(service3, crit_room, "kn_04", resolved=["kn_01", "kn_03"])
     ctx3, room3, db3 = _with_ctx(service3, crit_room, profile["id"])
     try:
+        ctx3.action = "我仔细听录音带里的声音并查看纸页上的字迹"
         result = service3.tools.execute(
             ctx3, "resolve_node", {"node_id": "kn_04", "outcome": "critical_success"}
         )
@@ -293,6 +295,64 @@ def test_failure_gives_no_core_clue_and_success_gives_clue() -> None:
         db3.__exit__(None, None, None)
 
 
+def test_clue_04_source_matches_tape_and_paper_transcription() -> None:
+    module = (
+        ContentPackLoader().get("core_coc7e", "1.0.0").module("the_sleepless_castle")
+    )
+    clue04 = next(c for c in module.data["clues"] if c["id"] == "clue_04")
+    assert "纸页" in clue04["source_keywords"]
+    assert "转写" in clue04["source_note"]
+
+    # 与录音带/纸页转写无关的行动：kn_04 成功也不发放 clue_04。
+    room_id, profile = _room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+    _force_node(service, room_id, "kn_04", resolved=["kn_01", "kn_03"])
+    ctx, room, db = _with_ctx(service, room_id, profile["id"])
+    try:
+        ctx.action = "我观察窗台上的压痕和灰尘厚度"
+        result = service.tools.execute(
+            ctx, "resolve_node", {"node_id": "kn_04", "outcome": "success"}
+        )
+        assert result["ok"] is True, result
+        state = dict(room.state_json or {})
+        assert "clue_04" not in (state.get("clues") or [])
+    finally:
+        db.__exit__(None, None, None)
+    events = service.get_events(room_id)
+    assert any(
+        event["type"] == "clue.source_rejected"
+        and (event.get("payload") or {}).get("clue_id") == "clue_04"
+        for event in events
+    )
+
+    # 辨认纸页并结合已听磁带内容：纸页转写来源匹配，发放 clue_04。
+    room2, profile2 = _room()
+    service2 = GameService()
+    service2.start(room2, profile_id=profile2["id"])
+    _force_node(service2, room2, "kn_04", resolved=["kn_01", "kn_03"])
+    ctx2, room2_row, db2 = _with_ctx(service2, room2, profile2["id"])
+    try:
+        ctx2.action = (
+            "我定下心仔细辨认那张纸页上的字迹，并结合已经听过的磁带内容整理线索。"
+        )
+        result = service2.tools.execute(
+            ctx2, "resolve_node", {"node_id": "kn_04", "outcome": "success"}
+        )
+        assert result["ok"] is True, result
+        state = dict(room2_row.state_json or {})
+        assert "clue_04" in (state.get("clues") or [])
+    finally:
+        db2.__exit__(None, None, None)
+    public_event = next(
+        event
+        for event in service2.get_events(room2)
+        if event["type"] == "clue.discovered"
+        and (event.get("payload") or {}).get("clue", {}).get("id") == "clue_04"
+    )
+    assert "source_note" not in public_event["payload"]["clue"]
+
+
 def test_failed_roll_cannot_discover_clue() -> None:
     room_id, profile = _room()
     service = GameService()
@@ -300,6 +360,7 @@ def test_failed_roll_cannot_discover_clue() -> None:
     _force_node(service, room_id, "kn_04", resolved=["kn_01", "kn_03"])
     ctx, room, db = _with_ctx(service, room_id, profile["id"])
     try:
+        ctx.action = "我查看录音带和纸页上的字迹"
         ctx.check_states = ["failure"]
         result = service.tools.execute(
             ctx, "discover_clue", {"clue_id": "clue_04"}

@@ -1,0 +1,1007 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 1,
+    "code": "QGD280",
+    "title": "关于线索的潮湿记录",
+    "module_id": "generated_652726",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "playing",
+    "started_at": "2026-12-16 07:53:17.275324",
+    "ended_at": ""
+  },
+  "observed": {
+    "actions": 2,
+    "event_counts": {
+      "a2a.requested": 1,
+      "a2a.responded": 1,
+      "action.declared": 2,
+      "agent.tool_call": 4,
+      "character.hook": 2,
+      "check.resolved": 2,
+      "clue.discovered": 1,
+      "hint.offered": 1,
+      "item.created": 1,
+      "memory.highlight": 1,
+      "narrative.completed": 3,
+      "node.beat": 1,
+      "node.resolved": 1,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 3,
+      "story.finalized": 1,
+      "story.node.generated": 1,
+      "world.change": 3
+    },
+    "public_checks": 2,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 1,
+    "items_used": 0,
+    "items_expired": 0,
+    "clues": [
+      "clue_01"
+    ],
+    "resolved_nodes": [
+      "kn_01"
+    ],
+    "unresolved_nodes": [
+      "kn_02a",
+      "kn_02b",
+      "kn_03",
+      "dynamic__kn_01__1"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "dynamic__kn_01__1",
+        "outcome": "success",
+        "ending_id": null
+      }
+    ],
+    "ending": {},
+    "quality_flags": [
+      "存在未解决节点：kn_02a, kn_02b, kn_03, dynamic__kn_01__1"
+    ]
+  },
+  "expectations": {
+    "completed": false,
+    "ending_id": null,
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "1fa359c80dee",
+      "action": "我暂时离开主线，在检查「引子：海洋」后转入灯塔屋顶这个新场景查看湿脚印，把它作为剧本外的新调查点，之后再回到原调查线",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们绕上灯塔屋顶，锈死的铁门被撞开时发出一声闷响。雨水顺着铁皮沟槽淌过，脚印只剩下一片断续的湿痕，手电照过去，痕迹的尽头模糊成一片，这一趟没能留下可用的记载。\n\n更糟的是，屋顶的响动传到了塔下，知情者仰起头朝上瞥了一眼，那目光不像欢迎。你们再翻笔记本时，纸页间那道缺口仍在，指尖却先沾上一层湿泥。是先应付塔下那道目光，还是贴着水痕继续往屋顶边缘查？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 85,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 85 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "failure",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [],
+          "turn_id": "1fa359c80dee"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        5,
+        15
+      ]
+    },
+    {
+      "index": 1,
+      "turn_id": "c9a04e146bec",
+      "action": "我继续在「引子：海洋」检查现场痕迹，然后转入灯塔屋顶的新场景调查，之后再回到原调查线",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们顺着排水口往下摸，湿痕在出口处拐了个不起眼的小弯——不是雨水冲出来的走向，而是有人贴着墙根把潮水引偏了半尺。铁壁上蹭着几道新鲜的划痕，指甲抠出来的，一直往下延伸到水面以下。\n\n塔下那道目光没有散去，知情者还站在石阶边，仰头望着；潮水逼近的声音越来越沉，还有一线缝隙留给你们。你们打算继续贴着塔身下水去探，还是先把手里那片碎片亮给塔下的人看？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 17,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "next": "dynamic__kn_01__1",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "dynamic",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "c9a04e146bec"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 1,
+            "room_id": 1,
+            "owner_profile_id": null,
+            "owner_member_id": null,
+            "container": "public",
+            "item_type": "key_item",
+            "name": "现场的物证",
+            "description": "在「引子：海洋」里找到的物件，也许能拿给知情者看。",
+            "uses_remaining": null,
+            "effects": [],
+            "visibility": "table",
+            "status": "active",
+            "created_at": "2026-12-16T07:53:42.880214+00:00"
+          },
+          "turn_id": "c9a04e146bec"
+        }
+      ],
+      "event_seq_range": [
+        16,
+        31
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:17.231725",
+      "payload": {
+        "title": "关于线索的潮湿记录",
+        "code": "QGD280",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_782899"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:17.272722",
+      "payload": {
+        "title": "关于线索的潮湿记录",
+        "nodes": 4
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:17.278177",
+      "payload": {
+        "title": "关于线索的潮湿记录"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:23.289092",
+      "payload": {
+        "text": "潮水正一寸寸往上涨。你们踩着湿滑的石阶走上旧码头，木板缝里渗出海水，空气潮湿得反常——采访笔记本的纸页软垂，像刚从水里捞出来。\n\n灯塔在不远处的海雾里立着，塔身一半隐没。岸上聚着两个熟人模样的人影：一个站得靠前，打量着你们；另一个靠在缆桩旁，背过脸去。潮水涨满前，只剩半个小时了。你们打算先从哪里入手？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:23.373252",
+      "payload": {
+        "text": "我暂时离开主线，在检查「引子：海洋」后转入灯塔屋顶这个新场景查看湿脚印，把它作为剧本外的新调查点，之后再回到原调查线",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "1fa359c80dee",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:27.887230",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 85,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 85 ≤ 95（DC 50），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:27.887233",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 85,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 85 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "1fa359c80dee"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:27.887234",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 54,
+        "reason": "hook_cost",
+        "hook_event_id": "hook_generated_person"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:27.890512",
+      "payload": {
+        "event_id": "hook_generated_person",
+        "node_id": "kn_01",
+        "field": "important_person",
+        "value": "失踪的守塔人",
+        "text": "你在现场看见与「失踪的守塔人」有关的痕迹，对方似乎也在这里。",
+        "flags": [
+          "hook_person_endangered"
+        ],
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "before": 55,
+            "after": 54
+          },
+          "npc_trust": {
+            "npc_id": "informant",
+            "before": 0,
+            "after": 1,
+            "delta": 1
+          }
+        }
+      }
+    },
+    {
+      "seq": 10,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:27.890515",
+      "payload": {
+        "event_id": "hook_generated_item",
+        "node_id": "kn_01",
+        "field": "precious_item",
+        "value": "采访笔记本",
+        "text": "你发现「采访笔记本」被动过，留下了一个不该出现的缺口。",
+        "flags": [
+          "hook_item_at_risk"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 11,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:27.892338",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "failure",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [],
+        "turn_id": "1fa359c80dee"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:27.892340",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending",
+          "dynamic_node": {
+            "title": "灯塔屋顶：湿脚印",
+            "summary": "离开主线现场的短暂插曲：你们攀上旧灯塔的螺旋铁梯，在潮湿的屋顶石板上找到一串尚未被风吹干的脚印，它不属于潮水的方向。此处不新增主线线索或物品，只提供一次受控的观察机会。",
+            "guidance": "看完屋顶的痕迹后沿原路下塔，回到旧码头与灯塔脚下，主线调查（引子：海洋 → 追查线/人物线）照常继续。"
+          }
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": null,
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [
+            {
+              "id": "hook_generated_person",
+              "field": "important_person",
+              "value": "失踪的守塔人",
+              "text": "你在现场看见与「失踪的守塔人」有关的痕迹，对方似乎也在这里。",
+              "consequences": {
+                "san": {
+                  "expr": "1",
+                  "loss": 1,
+                  "before": 55,
+                  "after": 54
+                },
+                "npc_trust": {
+                  "npc_id": "informant",
+                  "before": 0,
+                  "after": 1,
+                  "delta": 1
+                }
+              }
+            },
+            {
+              "id": "hook_generated_item",
+              "field": "precious_item",
+              "value": "采访笔记本",
+              "text": "你发现「采访笔记本」被动过，留下了一个不该出现的缺口。",
+              "consequences": {}
+            }
+          ],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "1fa359c80dee"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:36.646891",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "1fa359c80dee"
+      }
+    },
+    {
+      "seq": 14,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:36.654629",
+      "payload": {
+        "text": "你们绕上灯塔屋顶，锈死的铁门被撞开时发出一声闷响。雨水顺着铁皮沟槽淌过，脚印只剩下一片断续的湿痕，手电照过去，痕迹的尽头模糊成一片，这一趟没能留下可用的记载。\n\n更糟的是，屋顶的响动传到了塔下，知情者仰起头朝上瞥了一眼，那目光不像欢迎。你们再翻笔记本时，纸页间那道缺口仍在，指尖却先沾上一层湿泥。是先应付塔下那道目光，还是贴着水痕继续往屋顶边缘查？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 85 ≤ 95（DC 50），失败",
+        "flagged": [],
+        "turn_id": "1fa359c80dee",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 15,
+      "type": "hint.offered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:36.654632",
+      "payload": {
+        "text": "潮水涨满前的半小时内，失踪的守塔人与「引子：海洋」发现的沾着泥水的衣物碎片有关：失踪的守塔人在海边的旧灯塔附近失踪，现场痕迹被人刻意保留。 先确认「引子：海洋」里的具体痕迹。",
+        "turns_since_progress": 0,
+        "idle_seconds": 0.0,
+        "reason": "deviation",
+        "guide_trigger": "deviation",
+        "guide_strategy": "standard",
+        "guide_action": "info",
+        "npc_id": "",
+        "guide_attempt": 1
+      }
+    },
+    {
+      "seq": 16,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:36.713587",
+      "payload": {
+        "text": "我继续在「引子：海洋」检查现场痕迹，然后转入灯塔屋顶的新场景调查，之后再回到原调查线",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "c9a04e146bec",
+        "ai": false
+      }
+    },
+    {
+      "seq": 17,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.880730",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 17,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 18,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.880733",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 17,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 19,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.880734",
+      "payload": {
+        "clue": {
+          "id": "clue_01",
+          "text": "在「引子：海洋」的积尘和划痕之间，你找到一件实物：潮水涨满前的半小时内，失踪的守塔人在海边的旧灯塔附近留下沾着泥水的衣物碎片；失踪的守塔人在海边的旧灯塔附近失踪，现场痕迹被人刻意保留。",
+          "critical_detail": "潮水涨满前的半小时内，失踪的守塔人在海边的旧灯塔附近留下沾着泥水的衣物碎片；失踪的守塔人在海边的旧灯塔附近失踪，现场痕迹被人刻意保留；有人想让调查者看到其中一部分线索。",
+          "tier": "core",
+          "source_group": "physical",
+          "truth_status": "true",
+          "clue_role": "direct",
+          "reveal_terms": [
+            "沾着泥水的衣物碎片",
+            "采访笔记本",
+            "失踪的守塔人"
+          ]
+        },
+        "source": "node_resolution",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 20,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.880734",
+      "payload": {
+        "trace_id": "room:1:item:c9a04e146bec:a279adf3",
+        "request_id": "item:c9a04e146bec:a279adf3",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "input": {
+          "item_type": "key_item",
+          "scene": "海洋的故事",
+          "name": "现场的物证",
+          "description": "在「引子：海洋」里找到的物件，也许能拿给知情者看。",
+          "uses": null,
+          "node_id": "kn_01",
+          "clue_id": "clue_01"
+        }
+      }
+    },
+    {
+      "seq": 21,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.887107",
+      "payload": {
+        "item": {
+          "id": 1,
+          "room_id": 1,
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "container": "public",
+          "item_type": "key_item",
+          "name": "现场的物证",
+          "description": "在「引子：海洋」里找到的物件，也许能拿给知情者看。",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "table",
+          "status": "active",
+          "created_at": "2026-12-16T07:53:42.880214+00:00"
+        },
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 22,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.887111",
+      "payload": {
+        "trace_id": "room:1:item:c9a04e146bec:a279adf3",
+        "request_id": "item:c9a04e146bec:a279adf3",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "status": "ok",
+        "latency_ms": 1323.21,
+        "usage": {
+          "prompt_tokens": 274,
+          "completion_tokens": 145,
+          "total_tokens": 419,
+          "prompt_tokens_details": {
+            "cached_tokens": 128
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 78
+          },
+          "prompt_cache_hit_tokens": 128,
+          "prompt_cache_miss_tokens": 146
+        },
+        "validator": {
+          "ok": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "seq": 23,
+      "type": "story.node.generated",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.887111",
+      "payload": {
+        "node_id": "dynamic__kn_01__1",
+        "source_node_id": "kn_01",
+        "target_node_id": "kn_02a",
+        "title": "灯塔屋顶的湿脚印",
+        "summary": "玩家在检查「引子：海洋」现场的痕迹后，转入灯塔屋顶，追查雨水与潮气之间那道断续湿痕；此处作为剧本外的中间调查点，不推进主线线索。",
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 24,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.891849",
+      "payload": {
+        "node_id": "kn_01",
+        "next": "dynamic__kn_01__1",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "dynamic",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 25,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.891852",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_01",
+        "title": "引子：海洋",
+        "clue_ids": [
+          "clue_01"
+        ],
+        "text": "关键节点解决：引子：海洋"
+      }
+    },
+    {
+      "seq": 26,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:42.891853",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending",
+          "dynamic_node": {
+            "title": "灯塔屋顶的湿脚印",
+            "summary": "玩家在检查「引子：海洋」现场的痕迹后，转入灯塔屋顶，追查雨水与潮气之间那道断续湿痕；此处作为剧本外的中间调查点，不推进主线线索。",
+            "guidance": "屋顶湿痕只能反推现场进出的先后顺序；沿铁梯回到塔下,或顺水痕贴着边缘再看一遭，即可回到原调查线。"
+          }
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": "dynamic__kn_01__1",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "resolved": [
+            "kn_01"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 27,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:50.964026",
+      "payload": {
+        "field": "clock_min",
+        "before": 1,
+        "after": 2,
+        "reason": "turn_tick",
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 28,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:50.969578",
+      "payload": {
+        "text": "你们顺着排水口往下摸，湿痕在出口处拐了个不起眼的小弯——不是雨水冲出来的走向，而是有人贴着墙根把潮水引偏了半尺。铁壁上蹭着几道新鲜的划痕，指甲抠出来的，一直往下延伸到水面以下。\n\n塔下那道目光没有散去，知情者还站在石阶边，仰头望着；潮水逼近的声音越来越沉，还有一线缝隙留给你们。你们打算继续贴着塔身下水去探，还是先把手里那片碎片亮给塔下的人看？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "c9a04e146bec",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 29,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:50.969580",
+      "payload": {
+        "kind": "environment",
+        "description": "排水口附近的湿痕在出口处被人刻意拐偏，未按雨水自然冲刷方向流动，且铁壁上留有几道新鲜指甲划痕并向下延伸至水面以下。",
+        "zone_id": "start",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 30,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:50.969581",
+      "payload": {
+        "kind": "npc",
+        "description": "知情者仍站在塔下石阶边，仰头望着塔上方向。",
+        "zone_id": "start",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "c9a04e146bec"
+      }
+    },
+    {
+      "seq": 31,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:53:50.969581",
+      "payload": {
+        "kind": "time",
+        "description": "潮水继续逼近，声音渐沉，现场留给调查的时间正在收窄。",
+        "zone_id": "start",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "c9a04e146bec"
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_dynamic_acceptance3.db",
+  "note": "动态节点真实模型验收（新房间，dynamic_node由真实模型触发）"
+}

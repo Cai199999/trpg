@@ -38,7 +38,7 @@ INPUT_TYPES = {
 PLAYER_INPUT_TYPES = {"free_text", "option", "quick_action"}
 # 这些输入默认只保留元数据，不落原文。
 PRIVATE_INPUT_TYPES = {"secret_reply", "gm_assist", "gm_narration"}
-FEEDBACK_TARGETS = {"room", "node", "check"}
+FEEDBACK_TARGETS = {"room", "node", "check", "message"}
 FEEDBACK_DIMENSIONS = {
     "overall",
     "coherence",
@@ -48,7 +48,11 @@ FEEDBACK_DIMENSIONS = {
     "fairness",
     "atmosphere",
     "replay",
+    "helpful",
 }
+# Agent 飞轮层级的反馈主体：AI 辅助 KP 与 AI 玩家分别独立，
+# character_agent 作为同一 agent 层的辅助子类保留。
+AGENT_FEEDBACK_TYPES = {"kp_agent", "ai_player_agent", "character_agent"}
 
 
 def _elapsed_ms(started_at: Any) -> int | None:
@@ -274,6 +278,67 @@ class AnalyticsService:
         else:
             row.score = int(score)
             row.comment = text
+        return row
+
+    def submit_agent_feedback(
+        self,
+        session: Session,
+        *,
+        profile_id: int,
+        room_id: int,
+        agent_type: str,
+        message_id: str,
+        rating: str,
+        comment: str = "",
+    ) -> Feedback:
+        """记录单条 Agent 输出反馈（赞/踩），供 Agent 飞轮分别归因。
+
+        - target_type=message，dimension=helpful；
+        - score: 5=up, 1=down；
+        - target_id 编码 agent_type 与消息 id，便于后续拆出
+          kp_agent / ai_player_agent / character_agent 独立飞轮。
+        """
+        if not self.enabled:
+            raise GameError("ANALYTICS_DISABLED", "分析埋点已关闭，暂不能提交反馈", 409)
+        agent_type = str(agent_type or "").strip()
+        if agent_type not in AGENT_FEEDBACK_TYPES:
+            raise GameError("FEEDBACK_AGENT_INVALID", "反馈的 Agent 类型不合法", 422)
+        rating = str(rating or "").strip().lower()
+        if rating not in {"up", "down"}:
+            raise GameError("FEEDBACK_RATING_INVALID", "反馈只能是 up 或 down", 422)
+        message_id = str(message_id or "").strip()[:32]
+        if not message_id:
+            raise GameError("FEEDBACK_MESSAGE_REQUIRED", "缺少反馈消息 id", 422)
+        comment = (comment or "").strip()
+        if len(comment) > 2000:
+            raise GameError("FEEDBACK_COMMENT_TOO_LONG", "反馈最多 2000 字", 422)
+        score = 5 if rating == "up" else 1
+        profile_hash = self.profile_hash(profile_id)
+        target_id = f"agent:{agent_type}:{message_id}"[:64]
+        row = session.scalar(
+            select(Feedback).where(
+                Feedback.room_id == int(room_id or 0),
+                Feedback.profile_id_hash == profile_hash,
+                Feedback.target_type == "message",
+                Feedback.target_id == target_id,
+                Feedback.dimension == "helpful",
+            )
+        )
+        if row is None:
+            row = Feedback(
+                room_id=int(room_id or 0),
+                profile_id_hash=profile_hash,
+                target_type="message",
+                target_id=target_id,
+                dimension="helpful",
+                score=score,
+                comment=comment,
+            )
+            session.add(row)
+        else:
+            row.score = score
+            row.comment = comment
+        session.flush()
         return row
 
     def list_feedback(self, session: Session, room: Room) -> list[dict[str, Any]]:

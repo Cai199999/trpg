@@ -878,13 +878,46 @@ class DnD5eRuleSet:
             ),
             ToolSpec(
                 name="resolve_node",
-                description="标记关键节点已解决，并按链接推进或结束本局。",
+                description=(
+                    "标记关键节点已解决，并按链接推进或结束本局。"
+                    "可选携带 dynamic_node/dynamic_ending 提议运行期新场景或兜底结局。"
+                ),
                 parameters={
                     "type": "object",
                     "properties": {
                         "node_id": {"type": "string"},
                         "outcome": {"type": "string"},
-                    },
+                    
+                        "dynamic_node": {
+                            "type": "object",
+                            "description": (
+                                "可选：玩家明确转入剧本外的新场景/支线、且当前节点仍有既有后续路径时，"
+                                "LLM 可提议一个中间场景；只填 title/summary/guidance，"
+                                "不得新增线索、物品或已确认事实；服务端会限次、校验并记录。"
+                            ),
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "guidance": {"type": "string"},
+                            },
+                            "additionalProperties": True,
+                        },
+                        "dynamic_ending": {
+                            "type": "object",
+                            "description": (
+                                "可选：仅当 world.current_node.ending_choices 为空且无预设结局可套用时，"
+                                "提议一个收束结局；服务端只在没有既有结局匹配时采用并记录为 generated。"
+                            ),
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                                "epilogue": {"type": "string"},
+                                "theme_axis": {"type": "string"},
+                                "value_tradeoff": {"type": "string"},
+                            },
+                            "additionalProperties": True,
+                        },
+},
                     "additionalProperties": True,
                 },
                 handler_key="resolve_node",

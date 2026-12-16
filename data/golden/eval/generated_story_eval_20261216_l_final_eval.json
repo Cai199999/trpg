@@ -1,0 +1,1084 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 1,
+    "code": "UIQF7H",
+    "title": "潮汐前的灯塔笔记",
+    "module_id": "generated_610085",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 05:26:02.468312",
+    "ended_at": "2026-12-16 05:31:35.862249"
+  },
+  "observed": {
+    "actions": 28,
+    "public_checks": 27,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "ai_messages_per_narrative": [
+      1,
+      1,
+      1
+    ],
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "clues": [
+      "clue_02a",
+      "clue_03a",
+      "clue_04",
+      "clue_06",
+      "clue_07",
+      "clue_08",
+      "clue_09",
+      "clue_10",
+      "clue_12",
+      "clue_13"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03a",
+      "kn_04",
+      "kn_05",
+      "kn_06",
+      "kn_07",
+      "kn_08",
+      "kn_09",
+      "kn_10",
+      "kn_11",
+      "kn_12",
+      "kn_13"
+    ],
+    "unresolved_nodes": [
+      "kn_02b",
+      "kn_03b"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03a",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03a",
+        "next": "kn_04",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_04",
+        "next": "kn_05",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_05",
+        "next": "kn_06",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_06",
+        "next": "kn_07",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_07",
+        "next": "kn_08",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_08",
+        "next": "kn_09",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_09",
+        "next": "kn_10",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_10",
+        "next": "kn_11",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_11",
+        "next": "kn_12",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_12",
+        "next": "kn_13",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_13",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "离开，把事件留在身后",
+      "kind": "preset",
+      "summary": "你选择离开，把这起事件留在身后。",
+      "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "ending_outcome_source": "explicit_choice",
+      "choice": "leave",
+      "choice_id": "leave",
+      "choice_source": "explicit",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你决定不再深入，带着已有的见闻离开都市怪谈的现场。"
+    },
+    "terminal_wait": {
+      "events": 2,
+      "measured_events": 2,
+      "with_info_or_cost": 2,
+      "info_or_cost_rate": 1.0,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 2
+    },
+    "hook_lifecycle": {
+      "hooks_triggered": 3,
+      "hooks_followed_up": 1,
+      "hooks_resolved": 0,
+      "followup_rate": 0.333,
+      "resolution_rate": 0.0
+    },
+    "case_fact_specificity": {
+      "available": true,
+      "causal_chain_length": 15,
+      "complete_fact_count": 15,
+      "complete_fact_rate": 1.0,
+      "clue_specificity_rate": 1.0,
+      "npc_knowledge_specificity_rate": 1.0,
+      "worldbook_specificity_rate": 1.0,
+      "conclusion_specificity_rate": 1.0
+    },
+    "item_usage_rate": 0.0,
+    "snapshot_count": 29,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 29,
+    "missing_required_facts": 0,
+    "validation_issues": 1,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 22,
+      "move": 1,
+      "session_start": 1,
+      "social": 5
+    },
+    "rag_hits": 105,
+    "rag_used": 35,
+    "rag_used_rate": 0.333
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我检查灯塔入口的铁门和地面灰尘，确认闭馆后有没有人进出。",
+        "response_events": [
+          {
+            "seq": 12,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 1,
+        "action": "我沿走廊查看墙面的水痕和门框划痕，寻找被挪动过的痕迹。",
+        "response_events": [
+          {
+            "seq": 18,
+            "type": "item.created"
+          },
+          {
+            "seq": 20,
+            "type": "state.changed"
+          },
+          {
+            "seq": 22,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 24,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 2,
+        "action": "我查看借阅台后的登记簿，核对最后几位来访者的时间。",
+        "response_events": [
+          {
+            "seq": 30,
+            "type": "state.changed"
+          },
+          {
+            "seq": 34,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 3,
+        "action": "我检查一楼仓库的门锁和货架，看有没有被翻乱的区域。",
+        "response_events": [
+          {
+            "seq": 40,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 42,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 4,
+        "action": "我蹲下查看楼梯转角的地面与鞋印，比较新旧与方向。",
+        "response_events": [
+          {
+            "seq": 49,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 5,
+        "action": "我提议用手电沿浅沟一路照到后墙仓门，检查门锁和门轴缝隙里有没有被反复开关留下的磨损痕迹。",
+        "response_events": [
+          {
+            "seq": 58,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 60,
+            "type": "state.changed"
+          },
+          {
+            "seq": 62,
+            "type": "state.changed"
+          },
+          {
+            "seq": 63,
+            "type": "character.hook.followup"
+          },
+          {
+            "seq": 64,
+            "type": "system.message"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 6,
+        "action": "我向值夜的知情者打听最后一次见到失踪守塔人的时间和位置。",
+        "response_events": [
+          {
+            "seq": 71,
+            "type": "state.changed"
+          },
+          {
+            "seq": 73,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 7,
+        "action": "我翻看巡查记录，核对楼层与钥匙领用签名。",
+        "response_events": [
+          {
+            "seq": 77,
+            "type": "state.changed"
+          },
+          {
+            "seq": 79,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 81,
+            "type": "state.changed"
+          },
+          {
+            "seq": 83,
+            "type": "world.change"
+          },
+          {
+            "seq": 84,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 8,
+        "action": "我检查档案柜的锁扣和封条，寻找被撬动或调换的迹象。",
+        "response_events": [
+          {
+            "seq": 91,
+            "type": "state.changed"
+          },
+          {
+            "seq": 93,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 9,
+        "action": "我留意灯塔通风井和窗台，看看有没有异常出口。",
+        "response_events": [
+          {
+            "seq": 97,
+            "type": "state.changed"
+          },
+          {
+            "seq": 99,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 101,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 10,
+        "action": "我对照几位证人的说法，找出时间线上的矛盾。",
+        "response_events": [
+          {
+            "seq": 108,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 11,
+        "action": "我检查地下储藏区的门锁、灯绳和积灰，确认是否有人进去过。",
+        "response_events": [
+          {
+            "seq": 115,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 117,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 12,
+        "action": "我向知情者追问失踪者最近有没有异常举动或争执。",
+        "response_events": [
+          {
+            "seq": 125,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 13,
+        "action": "我查看维修间的工具和配电箱，确认设备是否被动过。",
+        "response_events": [
+          {
+            "seq": 131,
+            "type": "state.changed"
+          },
+          {
+            "seq": 133,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 135,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 14,
+        "action": "我回到入口，把登记簿上的涂改处与巡查记录对照。",
+        "response_events": [
+          {
+            "seq": 138,
+            "type": "map.token_moved"
+          },
+          {
+            "seq": 145,
+            "type": "state.changed"
+          },
+          {
+            "seq": 147,
+            "type": "world.change"
+          },
+          {
+            "seq": 148,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 15,
+        "action": "我先用相机逐处拍下七处涂改和签名，再请知情者辨认笔迹。",
+        "response_events": [
+          {
+            "seq": 155,
+            "type": "state.changed"
+          },
+          {
+            "seq": 157,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 159,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 16,
+        "action": "我沿灯塔深处的通道检查每一扇门，留意门后的声音。",
+        "response_events": [
+          {
+            "seq": 168,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 17,
+        "action": "我查看旧档案里夹带的便条和撕口，寻找与失踪者有关的字迹。",
+        "response_events": [
+          {
+            "seq": 174,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 176,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 18,
+        "action": "我询问知情者为什么对地下储藏区的事避而不谈。",
+        "response_events": [
+          {
+            "seq": 183,
+            "type": "state.changed"
+          },
+          {
+            "seq": 185,
+            "type": "world.change"
+          },
+          {
+            "seq": 186,
+            "type": "world.change"
+          },
+          {
+            "seq": 187,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 19,
+        "action": "我观察通风井口的灰尘和绳痕，判断最近有没有人经过。",
+        "response_events": [
+          {
+            "seq": 193,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 195,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 20,
+        "action": "我核对登记册上被划掉的名字与当天的访客名单。",
+        "response_events": [
+          {
+            "seq": 203,
+            "type": "state.changed"
+          },
+          {
+            "seq": 205,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 21,
+        "action": "我检查储藏室的箱柜和遗留物，确认有没有不属于这里的东西。",
+        "response_events": [
+          {
+            "seq": 209,
+            "type": "state.changed"
+          },
+          {
+            "seq": 211,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 213,
+            "type": "state.changed"
+          },
+          {
+            "seq": 215,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 22,
+        "action": "我把已发现的线索按时间顺序排开，确认还缺哪一环的证据。",
+        "response_events": [
+          {
+            "seq": 222,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 23,
+        "action": "我再次检查地下储藏区的角落，寻找新的痕迹或物件。",
+        "response_events": [
+          {
+            "seq": 229,
+            "type": "state.changed"
+          },
+          {
+            "seq": 231,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 24,
+        "action": "我向值夜知情者确认潮水涨满前还有没有其他入口可走。",
+        "response_events": [
+          {
+            "seq": 236,
+            "type": "item.created"
+          },
+          {
+            "seq": 237,
+            "type": "state.changed"
+          },
+          {
+            "seq": 239,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 241,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 25,
+        "action": "我再次查看现场，确认还有没有遗漏的细节。",
+        "response_events": [
+          {
+            "seq": 248,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 26,
+        "action": "我问知情者潮水与周围环境还有什么变化。",
+        "response_events": [
+          {
+            "seq": 253,
+            "type": "state.changed"
+          },
+          {
+            "seq": 255,
+            "type": "state.changed"
+          },
+          {
+            "seq": 257,
+            "type": "world.change"
+          },
+          {
+            "seq": 258,
+            "type": "world.change"
+          },
+          {
+            "seq": 259,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 27,
+        "action": "我选择离开这里，把事件留在身后。",
+        "response_events": [
+          {
+            "seq": 265,
+            "type": "adventure.rollback_triggered"
+          },
+          {
+            "seq": 268,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 269,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 28,
+      "responded": 28,
+      "meaningful": 28,
+      "npc": 0,
+      "environment": 11,
+      "time": 28,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 29,
+    "actions": 28,
+    "narration_chars_avg": 158.0,
+    "narration_chars_p95": 195,
+    "narration_chars_max": 248,
+    "action_chars_avg": 24.8,
+    "dialogue_char_rate": 0.046,
+    "npc_mentions": {
+      "知情者": 21
+    },
+    "checks_per_action": 0.96,
+    "scene_transitions": 1,
+    "ending_chars": 16
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.021,
+        "arousal": 0.271,
+        "sentences": 4
+      },
+      {
+        "valence": -0.05,
+        "arousal": 0.29,
+        "sentences": 5
+      },
+      {
+        "valence": -0.065,
+        "arousal": 0.221,
+        "sentences": 4
+      },
+      {
+        "valence": 0.117,
+        "arousal": 0.292,
+        "sentences": 3
+      },
+      {
+        "valence": 0.011,
+        "arousal": 0.258,
+        "sentences": 4
+      },
+      {
+        "valence": -0.042,
+        "arousal": 0.292,
+        "sentences": 3
+      },
+      {
+        "valence": -0.056,
+        "arousal": 0.265,
+        "sentences": 5
+      },
+      {
+        "valence": -0.04,
+        "arousal": 0.279,
+        "sentences": 3
+      },
+      {
+        "valence": 0.075,
+        "arousal": 0.225,
+        "sentences": 2
+      },
+      {
+        "valence": 0.033,
+        "arousal": 0.261,
+        "sentences": 3
+      },
+      {
+        "valence": -0.108,
+        "arousal": 0.31,
+        "sentences": 4
+      },
+      {
+        "valence": -0.03,
+        "arousal": 0.287,
+        "sentences": 4
+      },
+      {
+        "valence": 0.013,
+        "arousal": 0.254,
+        "sentences": 3
+      },
+      {
+        "valence": -0.057,
+        "arousal": 0.364,
+        "sentences": 3
+      },
+      {
+        "valence": -0.047,
+        "arousal": 0.225,
+        "sentences": 5
+      },
+      {
+        "valence": -0.025,
+        "arousal": 0.25,
+        "sentences": 2
+      },
+      {
+        "valence": 0.025,
+        "arousal": 0.312,
+        "sentences": 2
+      },
+      {
+        "valence": -0.083,
+        "arousal": 0.272,
+        "sentences": 3
+      },
+      {
+        "valence": -0.013,
+        "arousal": 0.225,
+        "sentences": 4
+      },
+      {
+        "valence": 0.036,
+        "arousal": 0.271,
+        "sentences": 4
+      },
+      {
+        "valence": -0.221,
+        "arousal": 0.312,
+        "sentences": 3
+      },
+      {
+        "valence": -0.2,
+        "arousal": 0.35,
+        "sentences": 1
+      },
+      {
+        "valence": -0.083,
+        "arousal": 0.208,
+        "sentences": 3
+      },
+      {
+        "valence": 0.05,
+        "arousal": 0.275,
+        "sentences": 2
+      },
+      {
+        "valence": -0.042,
+        "arousal": 0.225,
+        "sentences": 2
+      },
+      {
+        "valence": -0.125,
+        "arousal": 0.35,
+        "sentences": 2
+      },
+      {
+        "valence": -0.225,
+        "arousal": 0.375,
+        "sentences": 1
+      },
+      {
+        "valence": -0.061,
+        "arousal": 0.272,
+        "sentences": 3
+      },
+      {
+        "valence": -0.045,
+        "arousal": 0.274,
+        "sentences": 6
+      }
+    ],
+    "sentence_count": 93,
+    "coverage": 0.646,
+    "mean_valence": -0.038,
+    "mean_arousal": 0.272,
+    "arousal_std": 0.062,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 15,
+    "link_count": 17,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_02b",
+      "kn_03a",
+      "kn_03b",
+      "kn_04",
+      "kn_05",
+      "kn_06",
+      "kn_07",
+      "kn_08",
+      "kn_09",
+      "kn_10",
+      "kn_11",
+      "kn_12",
+      "kn_13"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_13"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 15,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 1
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [],
+  "status": "pass"
+}

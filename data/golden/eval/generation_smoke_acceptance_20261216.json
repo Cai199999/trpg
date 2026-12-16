@@ -1,0 +1,257 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/gen_eval_20261216_generation_smoke.db",
+  "room_id": 1,
+  "title": "无声的档案",
+  "story_depth": {
+    "controlling_idea_present": true,
+    "dramatic_question_present": true,
+    "world_facts_count": 6,
+    "information_boundaries_count": 3,
+    "character_profile_count": 3,
+    "character_profile_complete_count": 3,
+    "character_profile_complete_rate": 1.0,
+    "character_arc_count": 3,
+    "acts_count": 3,
+    "sequences_count": 4,
+    "event_graph_count": 5,
+    "event_graph_node_coverage": 1.0,
+    "event_graph_orphans": 0,
+    "desire_conflict_event_count": 5,
+    "desire_conflict_coverage": 1.0,
+    "desire_conflict_complete_rate": 1.0,
+    "scene_plan_count": 5,
+    "scene_plan_coverage": 1.0,
+    "foreshadowing_record_count": 4,
+    "foreshadowing_planned_count": 4,
+    "foreshadowing_paid_count": 0,
+    "foreshadowing_unresolved_rate": 1.0,
+    "foreshadowing_plan_node_count": 4
+  },
+  "story_planning": {
+    "compass_present": true,
+    "rolling_plan_waves": 2,
+    "rolling_plan_sequences_per_wave": 2,
+    "rolling_plan_complete": true,
+    "fabula_event_count": 5,
+    "fabula_actor_view_count": 15,
+    "syuzhet_entry_count": 5,
+    "consistency_ok": true,
+    "consistency_error_count": 0,
+    "consistency_warning_count": 0
+  },
+  "story_review": {
+    "ok": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "revision_count": 0,
+    "llm_review_used": false
+  },
+  "context_depth": {
+    "controlling_idea": "在「失踪者被带入潮线以下的暗道，潮水掩盖了进出痕迹」的阴影下，面对「有人利用潮汐和孤岛地形隐藏见不得光的交易」，调查者必须在真相与安全之间作出选择。",
+    "dramatic_question": "调查者能否及时确认「失踪的守塔人」在海边的旧灯塔失踪的真相，并承担揭开它所需的代价？",
+    "character_brief_count": 2
+  },
+  "actions": 8,
+  "room_status": "ended",
+  "ending_id": "ending_escape",
+  "ending_title": "离开，把事件留在身后",
+  "resolved_nodes": [
+    "kn_01",
+    "kn_02b",
+    "kn_03",
+    "kn_04"
+  ],
+  "clues": [
+    "clue_01",
+    "clue_03",
+    "clue_04"
+  ],
+  "narrative_depth": {
+    "npc_count": 2,
+    "npc_with_relations": 2,
+    "npc_relation_edges": 2,
+    "npc_knowledge_tier_count": 6,
+    "clue_count": 6,
+    "misleading_clue_count": 1,
+    "misleading_clue_ids": [
+      "clue_red_herring"
+    ],
+    "conclusion_count": 2,
+    "conclusion_with_evidence_groups": 2,
+    "max_evidence_groups": 4,
+    "ending_count": 7,
+    "ending_theme_axes": [
+      "alliance",
+      "bond",
+      "containment",
+      "failure",
+      "self_preservation",
+      "truth"
+    ],
+    "ending_theme_axis_count": 6
+  },
+  "story_planning_final": {
+    "compass_present": true,
+    "rolling_plan_waves": 2,
+    "rolling_plan_sequences_per_wave": 2,
+    "rolling_plan_complete": true,
+    "fabula_event_count": 5,
+    "fabula_actor_view_count": 15,
+    "syuzhet_entry_count": 5,
+    "consistency_ok": true,
+    "consistency_error_count": 0,
+    "consistency_warning_count": 0
+  },
+  "foreshadowing_lifecycle": {
+    "total_records": 4,
+    "status_counts": {
+      "overdue": 1,
+      "paid": 3
+    },
+    "paid_count": 3,
+    "overdue_count": 1,
+    "dropped_count": 0,
+    "unresolved_count": 1,
+    "unresolved_rate": 0.25,
+    "event_counts": {
+      "foreshadow.planted": 1,
+      "foreshadow.updated": 5,
+      "foreshadow.paid_off": 3,
+      "foreshadow.overdue": 1
+    },
+    "records": [
+      {
+        "foreshadow_id": "fs_gm_truth",
+        "tier": "strategic",
+        "status": "overdue",
+        "expected_payoff_node": "kn_04",
+        "deferred_reason": "linked_conclusion_missing"
+      },
+      {
+        "foreshadow_id": "fs_hook_generated_person",
+        "tier": "tactical",
+        "status": "paid",
+        "expected_payoff_node": "kn_04",
+        "deferred_reason": ""
+      },
+      {
+        "foreshadow_id": "fs_hook_generated_item",
+        "tier": "tactical",
+        "status": "paid",
+        "expected_payoff_node": "kn_04",
+        "deferred_reason": ""
+      },
+      {
+        "foreshadow_id": "fs_hook_generated_place",
+        "tier": "tactical",
+        "status": "paid",
+        "expected_payoff_node": "kn_04",
+        "deferred_reason": ""
+      }
+    ]
+  },
+  "required_fact_recall_avg": 1.0,
+  "clue_source_visibility_avg": 1.0,
+  "eval_status": "pass",
+  "failed_gates": [],
+  "action_log": [
+    {
+      "turn": 1,
+      "node_before": "kn_01",
+      "node_title": "引子：海洋",
+      "action": "我检查「引子：海洋」现场留下的痕迹，仔细搜索线索",
+      "choice": null,
+      "error": "",
+      "node_after": "kn_01",
+      "ending_id": null,
+      "clues": 1,
+      "narrative_tail": "你们蹲在栈板缝边，用指尖挑起那片沾着泥水的衣物碎片——布料纤维被什么拖拽过，边缘断口整齐得反常，像是被人刻意压回缝里，而非被潮水冲来的。你们翻开采访笔记本核对先前的记录，日期那一行有反复描改的痕迹，正是与失踪的守塔人最后一次现身旧灯塔相合的那半天。\n\n知情者在几步外看着你们的手，伞沿微微压低，什么也没说；\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "turn": 2,
+      "node_before": "kn_01",
+      "node_title": "引子：海洋",
+      "action": "我观察「引子：海洋」的环境细节，并向知情者询问情况",
+      "choice": null,
+      "error": "",
+      "node_after": "kn_02b",
+      "ending_id": null,
+      "clues": 1,
+      "narrative_tail": "你们沿着栈板往回走了几步，脚下木板间有一道细细的刮痕，一直延伸到水线以下；被雨水冲刷过，却仍在泥里露出半截。知情者的伞沿轻轻偏了偏，像是想遮住那道痕。\n\n你们把那片衣物碎片递过去问。知情者没有立刻接，只盯着断口看了几息，才低声说：「别急着下结论。你们得先证明自己不是来替人封口的。」\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "turn": 3,
+      "node_before": "kn_02b",
+      "node_title": "人物线：知情者",
+      "action": "我沿着「人物线：知情者」留下的线索继续追查，核对物证",
+      "choice": null,
+      "error": "",
+      "node_after": "kn_02b",
+      "ending_id": null,
+      "clues": 1,
+      "narrative_tail": "你们把物证摊在伞下逐一核对，数字与日期怎么也对不上，越理越乱。知情者没有接话，只把伞沿又压低一点：「现场的东西前后被动过不止一次，光凭这一件，说明不了什么。」\n\n一直没出声的见证人，直到你们翻开某人，才像被什么刺了一下似的移开视线——某一页的边缘少了一小块，撕口很新，不是你们自己留下的。等你们回头再看那道刮痕，潮水已经漫上木板，泥里那半截也模糊了。\n\n潮线正在往上爬。接下来，你们打算怎么追？"
+    },
+    {
+      "turn": 4,
+      "node_before": "kn_02b",
+      "node_title": "人物线：知情者",
+      "action": "我搜查「人物线：知情者」附近，检查门窗、地面和可用物品",
+      "choice": null,
+      "error": "",
+      "node_after": "kn_03",
+      "ending_id": null,
+      "clues": 1,
+      "narrative_tail": "你们把知情者那间屋子翻了个遍：门闩早已锈住，窗户内侧的钉孔有新有旧，地面被潮气泡得发软，却只剩一层混着沙粒的湿泥。东西少得反常，抽屉空着，架上的位置却留着几处干净的方痕，像是被临时收走。你们的手电扫过墙角的旧钉，光一晃，墙纸后像压着什么东西，再照时却只剩潮声。知情者把伞收拢，靠在门边：「这屋子经不起查。你们要找的东西，不在明面上。」见证人始终没动，只在你们抬头时，把视线挪到了门外涨起的海水上。\n\n水线已经漫上台阶的第三级。既然屋里只有收拾过的痕迹，你们打算把眼睛放向哪里？"
+    },
+    {
+      "turn": 5,
+      "node_before": "kn_03",
+      "node_title": "汇合：海洋的阴影",
+      "action": "我整理「汇合：海洋的阴影」里已经发现的事实，寻找矛盾之处",
+      "choice": null,
+      "error": "",
+      "node_after": "kn_03",
+      "ending_id": null,
+      "clues": 2,
+      "narrative_tail": "你们把已知的痕迹并排摊开，矛盾浮出水面：现场的日期与签名被反复描改，笔迹一次比一次重，像是有人想把某个时间抹掉。知情者的伞沿轻轻一动，没说话。\n\n水线又涨了一级，你们打算拿这道描改去逼谁开口？"
+    },
+    {
+      "turn": 6,
+      "node_before": "kn_03",
+      "node_title": "汇合：海洋的阴影",
+      "action": "我检查「汇合：海洋的阴影」现场留下的痕迹，仔细搜索线索",
+      "choice": null,
+      "error": "",
+      "node_after": "kn_03",
+      "ending_id": null,
+      "clues": 2,
+      "narrative_tail": "你们蹲下细看，那道被反复描改的日期与签名旁，泥里露出半截刮痕，一路通向涨起的潮线。背后忽然响起守塔人的声音——回头时，那里只有你们自己的脚印。潮水还在往上舔，你们打算顺着哪道痕迹往下探？"
+    },
+    {
+      "turn": 7,
+      "node_before": "kn_03",
+      "node_title": "汇合：海洋的阴影",
+      "action": "我观察「汇合：海洋的阴影」的环境细节，并向知情者询问情况",
+      "choice": null,
+      "error": "",
+      "node_after": "kn_04",
+      "ending_id": null,
+      "clues": 2,
+      "narrative_tail": "你们顺着那道刮痕摸到潮线，水正一点点吞没它。知情者没回头，只低声说：“别下结论。”说话时，他递来一支用旧的注射剂：“手抖的时候用。”水声盖过了他的尾音。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "turn": 8,
+      "node_before": "kn_04",
+      "node_title": "终局：海洋的抉择",
+      "action": "我面对「终局：海洋的抉择」做出选择：离开这里，把这件事留在身后",
+      "choice": "leave",
+      "error": "",
+      "node_after": "kn_04",
+      "ending_id": "ending_escape",
+      "clues": 3,
+      "narrative_tail": "潮水漫过木栈板，把半枚沾灰的鞋印一点点抹成浑影。你们站在旧灯塔下的同一处入口前，泥里那行被反复描改的日期与签名正被水吞掉，像有人替这起失踪案落下最后一笔。知情者把伞压低，只说了三个字：“别回头。”沉默的见证人退进雨里，没再开口。你们合上采访笔记本，把沾着泥水的衣物碎片留在原处，沿栈道走回岸上。身后的灯塔与那处入口一同沉进灰色的水线；回到城里，稿件写到一半就停了。后来许多个夜里，你们仍会听见那声音——像潮水，也像有人隔着一层水低声喊人。灯一关，它就贴得更近。"
+    }
+  ]
+}

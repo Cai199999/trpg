@@ -86,3 +86,24 @@ def test_score_ratings_reads_exported_files(tmp_path: Path) -> None:
     assert report["pairs"] == 1
     assert report["human_votes"] == 2
     assert report["human_agreement"] == 1.0
+
+
+def test_export_and_score_1to5_scores(tmp_path: Path) -> None:
+    pairs = _write_pairs(tmp_path)
+    session = tmp_path / "session"
+    export_pairs(str(pairs), str(session), seed=3)
+    assert (session / "ratings_1to5.csv").exists()
+    assert (session / "rubric-1to5.md").exists()
+    score_file = session / "ratings_1to5_rater1.csv"
+    score_file.write_text(
+        "pair_id,rater,side,overall,coherence,consistency,relevance,engagement,empathy,surprise,complexity,character_development,world_atmosphere\n"
+        "pair_01,rater1,A,4,4,5,4,4,3,4,4,4,5\n"
+        "pair_01,rater1,B,2,3,3,2,2,2,2,2,2,3\n",
+        encoding="utf-8",
+    )
+    report = score_ratings(str(session))
+    summary = report["score_summary"]
+    assert summary["rated_rows"] == 2
+    assert summary["pairs_with_scores"] == 1
+    assert summary["fields"]["overall"]["A_mean"] == 4.0
+    assert summary["fields"]["overall"]["B_mean"] == 2.0

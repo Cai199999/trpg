@@ -78,19 +78,42 @@ def pressure_instruction(pressure: str | None) -> str:
     return INSTRUCTIONS.get(_valid(pressure) or "normal", INSTRUCTIONS["normal"])
 
 
+_SENTENCE_ENDS = ("。", "！", "？", "；", "\n", ".", "!", "?")
+_CLAUSE_ENDS = ("，", ",", "、", "：", ":", "—")
+_CLOSING_MARKS = "”’」』）)】] \t\r\n"
+
+
+def _extend_closing(content: str, end: int) -> int:
+    while end < len(content) and content[end] in _CLOSING_MARKS:
+        end += 1
+    return end
+
+
 def cap_text(text: str, cap: int) -> str:
-    """按字数硬截断：优先切在句子边界，避免截断半个句子。"""
+    """按字数截断：优先切在句界，其次修饰/分句边界，句尾保持完整。"""
     content = str(text or "")
     cap = max(1, int(cap))
     if len(content) <= cap:
         return content
     window = content[: cap + 1]
-    boundary = max(
-        window.rfind(mark) for mark in ("。", "！", "？", "；", "\n", ".", "!", "?")
-    )
+    boundary = max(window.rfind(mark) for mark in _SENTENCE_ENDS)
     if boundary >= int(cap * 0.55):
-        return content[: boundary + 1].rstrip()
-    return content[:cap].rstrip() + "……"
+        end = _extend_closing(content, boundary + 1)
+        return content[:end].rstrip()
+    if boundary >= max(1, int(cap * 0.3)):
+        end = _extend_closing(content, boundary + 1)
+        return content[:end].rstrip()
+    clause = max(window.rfind(mark) for mark in _CLAUSE_ENDS)
+    if clause >= max(1, int(cap * 0.3)):
+        kept = content[:clause].rstrip()
+        if kept:
+            return kept + "。"
+    kept = content[:cap].rstrip(" \t\r\n，,、：:；;—-")
+    if not kept:
+        kept = content[:cap]
+    if kept.endswith(("。", "！", "？", "；", ".", "!", "?")):
+        return kept
+    return kept + "。"
 
 
 def cap_narration(

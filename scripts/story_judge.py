@@ -59,11 +59,11 @@ def _call_model(messages: list[dict[str, str]]) -> str:
     payload = {
         "model": model,
         "temperature": 0,
-        "max_tokens": 800,
+        "max_tokens": int(settings.story_judge_max_tokens),
         "messages": messages,
         **reasoning_effort_param(),
     }
-    with httpx.Client(timeout=60) as client:
+    with httpx.Client(timeout=float(settings.story_judge_timeout_seconds)) as client:
         response = client.post(
             f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
             json=payload,

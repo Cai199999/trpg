@@ -10,6 +10,7 @@ from app.api.deps import profile_header
 from app.api.schemas import (
     A2AFeedbackRequest,
     ActionRequest,
+    AgentMessageFeedbackRequest,
     ActiveProfileRequest,
     AICharacterRequest,
     AIChatRequest,
@@ -47,6 +48,12 @@ from app.api.schemas import (
     StoryInjectionRequest,
     WarehouseDepositRequest,
     WarehouseWithdrawRequest,
+    BlueprintStageUpdateRequest,
+    BlueprintStageDecisionRequest,
+    BlueprintApproveRequest,
+    LongformStartRequest,
+    LongformStageRecordRequest,
+    LongformStageDecisionRequest,
 )
 from app.application.auth_service import AuthService
 from app.application.catalog_service import CatalogService
@@ -708,6 +715,95 @@ def story_chat(room_id: int, payload: StoryChatRequest) -> dict:
     return service.story_chat(room_id, payload.profile_id, payload.messages)
 
 
+@router.get("/rooms/{room_id}/blueprint")
+def get_story_blueprint(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
+    return service.blueprint_view(room_id, profile_id)
+
+
+@router.put("/rooms/{room_id}/blueprint/stages/{stage}")
+def update_story_blueprint_stage(
+    room_id: int, stage: str, payload: BlueprintStageUpdateRequest
+) -> dict:
+    return service.update_blueprint_stage(
+        room_id,
+        payload.profile_id,
+        stage,
+        payload.content,
+        note=payload.note,
+    )
+
+
+@router.post("/rooms/{room_id}/blueprint/stages/{stage}/approve")
+def approve_story_blueprint_stage(
+    room_id: int, stage: str, payload: BlueprintStageDecisionRequest
+) -> dict:
+    return service.approve_blueprint_stage(
+        room_id, payload.profile_id, stage, note=payload.note
+    )
+
+
+@router.post("/rooms/{room_id}/blueprint/stages/{stage}/reject")
+def reject_story_blueprint_stage(
+    room_id: int, stage: str, payload: BlueprintStageDecisionRequest
+) -> dict:
+    return service.reject_blueprint_stage(
+        room_id, payload.profile_id, stage, note=payload.note
+    )
+
+
+@router.post("/rooms/{room_id}/blueprint/approve")
+def approve_story_blueprint(
+    room_id: int, payload: BlueprintApproveRequest
+) -> dict:
+    return service.approve_blueprint(
+        room_id, payload.profile_id, lock=payload.lock
+    )
+
+
+@router.post("/rooms/{room_id}/blueprint/lock")
+def lock_story_blueprint(
+    room_id: int, payload: BlueprintStageDecisionRequest
+) -> dict:
+    return service.lock_blueprint(room_id, payload.profile_id)
+
+
+@router.get("/rooms/{room_id}/longform")
+def get_story_longform(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
+    return service.longform_view(room_id, profile_id)
+
+
+@router.post("/rooms/{room_id}/longform/start")
+def start_story_longform(room_id: int, payload: LongformStartRequest) -> dict:
+    return service.start_longform(room_id, payload.profile_id, title=payload.title)
+
+
+@router.put("/rooms/{room_id}/longform/stages/{stage}")
+def record_story_longform_stage(
+    room_id: int, stage: str, payload: LongformStageRecordRequest
+) -> dict:
+    return service.record_longform_stage(
+        room_id, payload.profile_id, stage, payload.content
+    )
+
+
+@router.post("/rooms/{room_id}/longform/stages/{stage}/approve")
+def approve_story_longform_stage(
+    room_id: int, stage: str, payload: LongformStageDecisionRequest
+) -> dict:
+    return service.approve_longform_stage(
+        room_id, payload.profile_id, stage, note=payload.note
+    )
+
+
+@router.post("/rooms/{room_id}/longform/stages/{stage}/reject")
+def reject_story_longform_stage(
+    room_id: int, stage: str, payload: LongformStageDecisionRequest
+) -> dict:
+    return service.reject_longform_stage(
+        room_id, payload.profile_id, stage, note=payload.note
+    )
+
+
 @router.post("/rooms/{room_id}/publish")
 def publish_room(room_id: int, payload: PublishRoomRequest) -> dict:
     return asdict(service.publish_gm_room(room_id, payload.profile_id, payload.brief))
@@ -1090,6 +1186,19 @@ def submit_feedback(room_id: int, payload: FeedbackRequest) -> dict:
         payload.dimension,
         payload.score,
         payload.comment,
+    )
+
+
+@router.post("/feedback/agent-message")
+def submit_agent_message_feedback(payload: AgentMessageFeedbackRequest) -> dict:
+    """单条 Agent 输出反馈（赞/踩）；可按 kp_agent / ai_player_agent 等归因。"""
+    return service.submit_agent_message_feedback(
+        profile_id=payload.profile_id,
+        room_id=payload.room_id,
+        agent_type=payload.agent_type,
+        message_id=payload.message_id,
+        rating=payload.rating,
+        comment=payload.comment,
     )
 
 

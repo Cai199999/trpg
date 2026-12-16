@@ -37,6 +37,32 @@
       "ending_id": "ending_cost",
       "captured_at": "2026-12-10",
       "note": "候选：短叙事 + 行动选项 + 名词高亮；重放 room3 行动后补完，待盲评"
+    },
+    {
+      "id": "the_sleepless_castle_20261216",
+      "path": "the_sleepless_castle_20261216.json",
+      "module_id": "the_sleepless_castle",
+      "title": "黑鸦堡的雨夜",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "actions": 11,
+      "ending_id": "ending_cut",
+      "captured_at": "2026-12-16",
+      "note": "2026-12-16 当前代码真实模型新跑整局（11 回合，ending_cut）；含 AI 同伴 npc_talk 失败、第 9 回合截断省略号、kn_02 未解决等已记录偏差"
     }
-  ]
+  ],
+  "golden_story": {
+    "id": "the_sleepless_castle",
+    "title": "黑鸦堡的雨夜",
+    "role": "canonical_golden_story",
+    "pack_id": "core_coc7e",
+    "module_id": "the_sleepless_castle",
+    "module_path": "app/content/packs/core_coc7e/modules/the_sleepless_castle.json",
+    "story_bible": "data/golden/stories/the_sleepless_castle_story_bible.md",
+    "preferred_run_id": "the_sleepless_castle_room3",
+    "quant_report": "data/golden/eval/the_sleepless_castle_quant_20261216.json",
+    "test_inputs": "docs/memory/2026-12-15_sleepless_castle_test_inputs.md",
+    "note": "黑鸦堡的雨夜作为故事 Agent 的金故事回归基线：模组结构/边界 + 真实模型黄金对局 + 量化指标分层观测；历史黄金集不改写事件流。",
+    "latest_run_id": "the_sleepless_castle_20261216"
+  }
 }

@@ -1,0 +1,109 @@
+{
+  "schema_version": "story_judge.v1",
+  "a": "data/golden/eval/generated_story_eval_20261216_p1_facts_room2_golden.json",
+  "b": "data/golden/stories/the_sleepless_castle_room3.json",
+  "context": "短篇调查故事玩家可见体验比较：生成式新房间（雪原/雪原观测站，30 分钟目标，自定义 d100）vs 预设基线（内部偏好基线，45 分钟 CoC）；只看体验，不因篇幅或文采单独加分。",
+  "verdict": {
+    "dimensions": {
+      "coherence": "A",
+      "consistency": "A",
+      "relevance": "A",
+      "engagement": "A",
+      "empathy": "tie",
+      "surprise": "tie",
+      "complexity": "A",
+      "character_development": "A",
+      "world_atmosphere": "A"
+    },
+    "overall": "A",
+    "reason": "A的线索前后相扣、行动回应具体且结尾保留代价与余悸；B虽氛围和超自然转折丰富，但重复行动与角色指代混乱削弱了连贯与推进。",
+    "votes": [
+      {
+        "dimensions": {
+          "coherence": "A",
+          "consistency": "A",
+          "relevance": "A",
+          "engagement": "A",
+          "empathy": "A",
+          "surprise": "A",
+          "complexity": "A",
+          "character_development": "A",
+          "world_atmosphere": "A"
+        },
+        "overall": "A",
+        "reason": "A的线索前后相扣、行动回应具体且结尾保留代价与余悸；B虽氛围和超自然转折丰富，但重复行动与角色指代混乱削弱了连贯与推进。"
+      },
+      {
+        "dimensions": {
+          "coherence": "B",
+          "consistency": "B",
+          "relevance": "B",
+          "engagement": "B",
+          "empathy": "A",
+          "surprise": "A",
+          "complexity": "B",
+          "character_development": "B",
+          "world_atmosphere": "B"
+        },
+        "overall": "B",
+        "reason": "B更贴合雪原观测站设定且线索递进一致；A氛围与惊喜突出，但场景偏离、动作重复循环且人物指代混乱，削弱了连贯性与指令遵循。"
+      }
+    ]
+  },
+  "aggregate": {
+    "samples": 1,
+    "overall": {
+      "A": 1,
+      "B": 0,
+      "tie": 0
+    },
+    "overall_a_win_rate": 1.0,
+    "dimensions": {
+      "coherence": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "consistency": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "relevance": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "engagement": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "empathy": {
+        "A": 0,
+        "B": 0,
+        "tie": 1
+      },
+      "surprise": {
+        "A": 0,
+        "B": 0,
+        "tie": 1
+      },
+      "complexity": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "character_development": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "world_atmosphere": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      }
+    }
+  }
+}

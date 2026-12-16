@@ -1,0 +1,4565 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 1,
+    "code": "OP6O9A",
+    "title": "湿灭的日期戳",
+    "module_id": "generated_174074",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 04:55:18.333535",
+    "ended_at": "2026-12-16 04:57:26.854474"
+  },
+  "observed": {
+    "actions": 14,
+    "event_counts": {
+      "a2a.requested": 1,
+      "a2a.responded": 1,
+      "action.declared": 14,
+      "adventure.rollback_triggered": 1,
+      "agent.tool_call": 26,
+      "character.hook": 3,
+      "character.hook.followup": 1,
+      "check.resolved": 13,
+      "clue.discovered": 6,
+      "ending.reached": 1,
+      "item.created": 2,
+      "item.expired": 2,
+      "map.token_moved": 1,
+      "memory.highlight": 7,
+      "memory.summary": 1,
+      "narrative.completed": 15,
+      "node.beat": 6,
+      "node.choice_required": 2,
+      "node.resolved": 6,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 18,
+      "story.finalized": 1,
+      "system.message": 1,
+      "world.change": 5
+    },
+    "public_checks": 13,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "items_expired": 2,
+    "clues": [
+      "clue_01",
+      "clue_02a",
+      "clue_03a",
+      "clue_04b",
+      "clue_05a",
+      "clue_06"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03a",
+      "kn_04b",
+      "kn_05a",
+      "kn_06"
+    ],
+    "unresolved_nodes": [
+      "kn_02b",
+      "kn_03b",
+      "kn_04a",
+      "kn_05b"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03a",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03a",
+        "next": "kn_04b",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_04b",
+        "next": "kn_05a",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_05a",
+        "next": "kn_06",
+        "outcome": "critical_success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_06",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "离开，把事件留在身后",
+      "kind": "preset",
+      "summary": "你选择离开，把这起事件留在身后。",
+      "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "ending_outcome_source": "explicit_choice",
+      "choice": "leave",
+      "choice_id": "leave",
+      "choice_source": "explicit",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你决定不再深入，带着已有的见闻离开悬疑的现场。"
+    },
+    "quality_flags": [
+      "存在未解决节点：kn_02b, kn_03b, kn_04a, kn_05b"
+    ]
+  },
+  "expectations": {
+    "completed": true,
+    "ending_id": "ending_escape",
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "082fa02f4edf",
+      "action": "我检查档案馆大门的门锁和地面灰尘，确认闭馆后有没有人进出。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "门锁没有被撬的痕迹，锁舌却被人从里面拨开又合上，划痕还很新。你们蹲下去看门内侧的积尘，灰尘被压出一道窄缝——有人刻意扫过浮尘，只留下该留下的东西。\n\n门槛缝里夹着一小块沾泥的衣物碎片，落点不像是偶然。走廊深处那道泥痕与它同一种暗红泥色。借阅台旁的人没有靠近，只把手从登记册上挪开，目光落在碎片上。\n\n“你们是打算带着它离开，还是先问问这地方最近少了谁？”"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 54,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 54 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "success",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "turn_id": "082fa02f4edf"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        5,
+        12
+      ]
+    },
+    {
+      "index": 1,
+      "turn_id": "8343e170aaf9",
+      "action": "我沿一楼走廊查看墙上的水痕和门框划痕，寻找被挪动过的痕迹。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们沿走廊逐段比对：墙面下半截的水痕新旧不一，靠近第三扇门的门框底部，刮痕更深、更密，木屑被压在漆里，像是重物贴着门框拖过。门轴旁的螺丝有新近旋动的亮痕，又被一层薄灰草草盖住。\n\n那道暗红泥色在这里断了，断点正对着门框的缝隙。走廊尽头，借阅台旁的人始终没有跟来，只把手按在登记册的封面上，像在掂量你们会看出多少。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 17,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "8343e170aaf9"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 1,
+            "room_id": 1,
+            "owner_profile_id": null,
+            "owner_member_id": null,
+            "container": "public",
+            "item_type": "key_item",
+            "name": "现场的物证",
+            "description": "在「引子：悬疑」里找到的物件，边缘沾着不易察觉的灰痕。也许能拿给知情者看。",
+            "uses_remaining": null,
+            "effects": [],
+            "visibility": "table",
+            "status": "active",
+            "created_at": "2026-12-16T04:55:32.478896+00:00"
+          },
+          "turn_id": "8343e170aaf9"
+        }
+      ],
+      "event_seq_range": [
+        13,
+        23
+      ]
+    },
+    {
+      "index": 2,
+      "turn_id": "dd6abf20e933",
+      "action": "我查看借阅台后的登记簿，核对最后几位读者的入馆时间。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们翻到最近三周那几页，日期戳被潮气泡得发晕，唯独三行入馆时间被人用同色墨水重新描过，笔画比旁边粗出一层。纸页背面还压着一点未干的泥印。\n\n借阅台旁那人把册子往自己这边挪了半寸，说这几页早该归库，不该再翻。他的指节始终没离开封面，却没有把册子合上；指尖压着的地方，正是那三行之一。\n\n你们打算先验那三行描过的字，还是先问他为什么护着这几页？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 29,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 29 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "outcome": "success",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [
+            "clue_02a"
+          ],
+          "turn_id": "dd6abf20e933"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        24,
+        33
+      ]
+    },
+    {
+      "index": 3,
+      "turn_id": "352a7c7db728",
+      "action": "我检查二楼书库的门牌和书架排列，看有没有被人翻乱的区域。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "二楼书库的门牌看着整齐，可你们逐块比对编号，发现有一处被人调过——原本连号的第三排被挪去了别的位置。沿那排往里走，靠墙书架的排列也乱了：多数书脊积着均匀的灰，唯独窄缝里几卷旧案册子被抽出又塞回，边缘灰迹被蹭净。\n\n你们从缝里摸出一页被撕去一角的纸，纸边粘着干透的泥。知情者的脚步声在楼梯口停住，没有上来。你们是先追出去堵住他，还是先看清这页纸剩下的字？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 52,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "next": "kn_03a",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "352a7c7db728"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        34,
+        44
+      ]
+    },
+    {
+      "index": 4,
+      "turn_id": "524648edc830",
+      "action": "我蹲下查看楼梯转角的地毯和鞋印，比较新旧与方向。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们蹲下比对手电光里的鞋印：地毯绒毛上压着两道方向相反的痕，一道鞋底纹路深、泥还湿，自楼梯口向走廊深处；另一道被粗鲁蹭去半截，只剩鞋跟的斜印，像是有人边走边用脚抹平。两层泥色，与那页撕角纸上干透的泥是同一色调。\n\n再往转角内侧看，被踩塌的绒毛下露出一截纸角，上面是反复描改的日期与签名，墨迹叠了三四层——最近三次案发前后的半小时内，都落在同一格上。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 1,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "critical",
+          "state": "critical_success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03a",
+          "outcome": "critical_success",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [
+            "clue_03a"
+          ],
+          "turn_id": "524648edc830"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        45,
+        57
+      ]
+    },
+    {
+      "index": 5,
+      "turn_id": "d02899a862f6",
+      "action": "我向值夜的老馆员打听最后一次见到失踪管理员的时间和位置。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "楼梯转角那片压在鞋印上的纸角还没收起来，你们背后忽然传来一声极轻的呼唤——是那失踪的档案管理员惯常唤人的声调。回头，走廊空着，灯下的旧席上只有你们自己那串脚印，一直通到你们脚边；耳膜里那点余音，比手电更早冷下来。\n\n值夜的老馆员没有立刻答话。他先把指间的捺印泥擦净，才说那晚他困得厉害，只记得闭馆铃响过一回，究竟是哪一天、人在哪一层，他推说是记岔了；\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 97,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 97 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03a",
+          "next": "kn_04b",
+          "outcome": "failure",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "d02899a862f6"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        58,
+        66
+      ]
+    },
+    {
+      "index": 6,
+      "turn_id": "04bad4907b51",
+      "action": "我翻看闭馆巡查记录，核对楼层与钥匙领用签名。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们翻开闭馆巡查记录，纸页被潮气浸得发软，日期戳的墨迹晕成一片，楼层那一栏和钥匙领用的签名只剩几道认不出的笔画。值夜的老馆员伸手把本子朝自己那边挪了半寸，低声说这几页一向都潮，他也没细看。\n\n就在他挪开纸页的瞬间，借阅登记册的封里露出一处不该有的缺口，像被整齐裁去了一页，边缘整齐得不像是撕的。你们是先追问老馆员那几页的去向，还是先看那道缺口？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 89,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 89 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_04b",
+          "outcome": "failure",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [],
+          "turn_id": "04bad4907b51"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        67,
+        74
+      ]
+    },
+    {
+      "index": 7,
+      "turn_id": "0fca9438cf52",
+      "action": "我检查档案柜的锁扣和封条，寻找被撬动或调换的迹象。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把档案柜的锁扣对着手电光翻过来看：锁舌没有撬痕，却是被人细心拨回原位的；封条上的日期戳比同排柜子的新了一层，背面蜡还发黏，像是有人在不久前重新贴上的。柜门一开，冷风从隔层里涌出来。\n\n柜底压着一块卷起的衣物碎片，泥水浸透的边角已经干硬，还带着旧城档案馆外那条石阶的潮气。知情者看见它，喉头动了一下，把手缩回大衣口袋里，声音压得很低：“这东西不该在这层。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_04b",
+          "next": "kn_05a",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "0fca9438cf52"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        75,
+        84
+      ]
+    },
+    {
+      "index": 8,
+      "turn_id": "14a1066af2cb",
+      "action": "我留意旧城档案馆的通风井和窗台，看看有没有异常出口。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "通风井的铁栅锈死，窗台积着厚灰，你们没找到可用的出口——倒有一处栅缝被新撬过，指尖探进去只摸到冷风。知情者把大衣领竖起来，退进暗处。\n\n你们打算先守住这处缝隙，还是先问他为什么退了半步？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 88,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_05a",
+          "outcome": "failure",
+          "beats_done": 1,
+          "beats_required": 3,
+          "clues_gained": [],
+          "turn_id": "14a1066af2cb"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        85,
+        92
+      ]
+    },
+    {
+      "index": 9,
+      "turn_id": "64de5ded4168",
+      "action": "我对照几位馆员的证词，找出时间线上的矛盾。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把几份证词摊在灯下比对，时间却彼此咬得严丝合缝，找不出可对证的破绽。知情者按住纸角，声音压得很低：“别数了，他们早对过口径。”他袖口的手指一直在抖。你们要追问他这一句，还是换个角度逼他开口？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 61,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 61 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_05a",
+          "outcome": "failure",
+          "beats_done": 2,
+          "beats_required": 3,
+          "clues_gained": [],
+          "turn_id": "64de5ded4168"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        93,
+        99
+      ]
+    },
+    {
+      "index": 10,
+      "turn_id": "4b8f4f3331c9",
+      "action": "我检查地下藏书区的门锁、灯绳和积灰，确认是否有人进去过。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "地下藏书区的门锁完好，锁芯却转过了——从里面锁上的。灯绳末端的积灰被指腹抹开一小块，地上浮尘压出一道笔直的拖痕，直通最里侧书架。知情者从袖里滑出一支用旧的镇静剂塞进你们掌心，手还在抖。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 1,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "critical",
+          "state": "critical_success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_05a",
+          "next": "kn_06",
+          "outcome": "critical_success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "4b8f4f3331c9"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 2,
+            "room_id": 1,
+            "owner_profile_id": 3,
+            "owner_member_id": null,
+            "container": "personal",
+            "item_type": "session_item",
+            "name": "镇静剂",
+            "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+            "uses_remaining": 1,
+            "effects": [
+              {
+                "path": "derived.san",
+                "op": "add",
+                "value_expr": "1d3"
+              }
+            ],
+            "visibility": "player:3",
+            "status": "active",
+            "created_at": "2026-12-16T04:56:57.880728+00:00"
+          },
+          "source": "grant",
+          "turn_id": "4b8f4f3331c9"
+        }
+      ],
+      "event_seq_range": [
+        100,
+        109
+      ]
+    },
+    {
+      "index": 11,
+      "turn_id": "28470dca9260",
+      "action": "我再次检查眼前的现场，确认还有没有遗漏的细节。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把反复描改的日期与签名对齐，笔迹的落点全收在同一处入口；门缝下新蹭出的泥迹还没干，里面传来拖拽声。知情者贴墙站着，低声说那扇门从里面被人锁过。\n\n听着那声音，你们打算怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 19,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 19 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        110,
+        117
+      ]
+    },
+    {
+      "index": 12,
+      "turn_id": "bd90d4278c12",
+      "action": "我问知情者周围还有什么变化，潮水或时间是否逼近。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "知情者侧耳片刻，只摇头，答不上来。走廊那头忽然传来落锁的钝响，湿冷的泥水正顺着门缝漫进来，一点点漫过鞋尖。你们还站在原地，打算怎么应对？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 82,
+          "target": 50,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "listen 检定（v2/regular，×1）：掷出 82 ≤ 50（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        118,
+        126
+      ]
+    },
+    {
+      "index": 13,
+      "turn_id": "4fd58c73ad6e",
+      "action": "我选择离开这里，把事件留在身后。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "泥水已经漫过鞋尖，冷得发疼。你们把笔记本合上，那几页反复描改的日期与签名还留在纸上，墨迹叠了三四层，像一道谁也说不清的伤口。知情者贴在墙边没有再劝，只是侧过身，让出那条朝外的窄路。走廊尽头那扇门依旧从里面锁着，水正从门缝里渗出来，把地毯的绒毛一绺绺泡塌——里面的声音，你们没有再听。\n\n门在身后合上时，夜风一吹，湿透的裤脚贴在腿上，才觉出冷来。旧城档案馆的灯还亮着，那扇门上的锁却再没有为你们转过。后来日子恢复了原样：借阅登记册照旧摊开在桌上，只是某一页的缺口永远空着。有些夜晚，你们仍会听见门外渗水一样的声响——很轻，像有人用手指，又一次描改了一个日期。"
+      ],
+      "checks": [],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_06",
+          "next": null,
+          "outcome": "auto",
+          "auto": true,
+          "link_kind": null,
+          "ending_id": "ending_escape",
+          "expired_traits": [],
+          "turn_id": ""
+        }
+      ],
+      "items": [
+        {
+          "item_id": 1,
+          "item_name": "现场的物证",
+          "container": "public",
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        },
+        {
+          "item_id": 2,
+          "item_name": "镇静剂",
+          "container": "personal",
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        }
+      ],
+      "event_seq_range": [
+        127,
+        136
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:18.255435",
+      "payload": {
+        "title": "湿灭的日期戳",
+        "code": "OP6O9A",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_928465"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:18.331995",
+      "payload": {
+        "title": "湿灭的日期戳",
+        "nodes": 10
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:18.334838",
+      "payload": {
+        "title": "湿灭的日期戳"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:21.011324",
+      "payload": {
+        "text": "旧城档案馆的门厅里，闭馆的铃已经响过，灯只亮着半数。潮气从石阶渗进来，档案柜深处传来一声很轻的响动，像谁翻过了一页又匆匆按住。你们注意到门槛内侧的地砖上有几道拖擦的泥痕，方向朝着走廊深处。\n\n一个穿旧大衣的人站在借阅台旁，没有抬头。他手边压着一本登记册的边角，听见脚步声才慢慢把手收回去，警惕而谨慎地打量着你们。\n\n“闭馆之后，这地方不该有人。”他低声说。\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:21.113781",
+      "payload": {
+        "text": "我检查档案馆大门的门锁和地面灰尘，确认闭馆后有没有人进出。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "082fa02f4edf",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:23.042949",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 54,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 54 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:23.042952",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 54,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 54 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "082fa02f4edf"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:23.042953",
+      "payload": {
+        "clue": {
+          "id": "clue_01",
+          "text": "在「引子：悬疑」的积尘和划痕之间，你找到一件实物：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下沾着泥水的衣物碎片；失踪的档案管理员在旧城档案馆附近失踪，现场痕迹被人刻意保留。",
+          "critical_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下沾着泥水的衣物碎片；失踪的档案管理员在旧城档案馆附近失踪，现场痕迹被人刻意保留；有人想让调查者看到其中一部分线索。",
+          "tier": "core",
+          "source_group": "physical"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:23.045884",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "success",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [
+          "clue_01"
+        ],
+        "turn_id": "082fa02f4edf"
+      }
+    },
+    {
+      "seq": 10,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:23.045888",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_01"
+          ]
+        },
+        "turn_id": "082fa02f4edf"
+      }
+    },
+    {
+      "seq": 11,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:28.689764",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "082fa02f4edf"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:28.695466",
+      "payload": {
+        "text": "门锁没有被撬的痕迹，锁舌却被人从里面拨开又合上，划痕还很新。你们蹲下去看门内侧的积尘，灰尘被压出一道窄缝——有人刻意扫过浮尘，只留下该留下的东西。\n\n门槛缝里夹着一小块沾泥的衣物碎片，落点不像是偶然。走廊深处那道泥痕与它同一种暗红泥色。借阅台旁的人没有靠近，只把手从登记册上挪开，目光落在碎片上。\n\n“你们是打算带着它离开，还是先问问这地方最近少了谁？”",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 54 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "082fa02f4edf",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 13,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:28.767600",
+      "payload": {
+        "text": "我沿一楼走廊查看墙上的水痕和门框划痕，寻找被挪动过的痕迹。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "8343e170aaf9",
+        "ai": false
+      }
+    },
+    {
+      "seq": 14,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.479356",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 17,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 15,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.479360",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 17,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "8343e170aaf9"
+      }
+    },
+    {
+      "seq": 16,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.479361",
+      "payload": {
+        "trace_id": "room:1:item:8343e170aaf9:fd84155b",
+        "request_id": "item:8343e170aaf9:fd84155b",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "input": {
+          "item_type": "key_item",
+          "scene": "悬疑的故事",
+          "name": "现场的物证",
+          "description": "在「引子：悬疑」里找到的物件，也许能拿给知情者看。",
+          "uses": null,
+          "node_id": "kn_01",
+          "clue_id": "clue_01"
+        }
+      }
+    },
+    {
+      "seq": 17,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.481897",
+      "payload": {
+        "item": {
+          "id": 1,
+          "room_id": 1,
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "container": "public",
+          "item_type": "key_item",
+          "name": "现场的物证",
+          "description": "在「引子：悬疑」里找到的物件，边缘沾着不易察觉的灰痕。也许能拿给知情者看。",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "table",
+          "status": "active",
+          "created_at": "2026-12-16T04:55:32.478896+00:00"
+        },
+        "turn_id": "8343e170aaf9"
+      }
+    },
+    {
+      "seq": 18,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.481899",
+      "payload": {
+        "trace_id": "room:1:item:8343e170aaf9:fd84155b",
+        "request_id": "item:8343e170aaf9:fd84155b",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "status": "ok",
+        "latency_ms": 1626.2,
+        "usage": {
+          "prompt_tokens": 276,
+          "completion_tokens": 142,
+          "total_tokens": 418,
+          "prompt_tokens_details": {
+            "cached_tokens": 128
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 65
+          },
+          "prompt_cache_hit_tokens": 128,
+          "prompt_cache_miss_tokens": 148
+        },
+        "validator": {
+          "ok": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "seq": 19,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.485919",
+      "payload": {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "8343e170aaf9"
+      }
+    },
+    {
+      "seq": 20,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.485922",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_01",
+        "title": "引子：悬疑",
+        "clue_ids": [
+          "clue_01"
+        ],
+        "text": "关键节点解决：引子：悬疑"
+      }
+    },
+    {
+      "seq": 21,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:32.485923",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "8343e170aaf9"
+      }
+    },
+    {
+      "seq": 22,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:36.449201",
+      "payload": {
+        "field": "clock_min",
+        "before": 1,
+        "after": 2,
+        "reason": "turn_tick",
+        "turn_id": "8343e170aaf9"
+      }
+    },
+    {
+      "seq": 23,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:36.454674",
+      "payload": {
+        "text": "你们沿走廊逐段比对：墙面下半截的水痕新旧不一，靠近第三扇门的门框底部，刮痕更深、更密，木屑被压在漆里，像是重物贴着门框拖过。门轴旁的螺丝有新近旋动的亮痕，又被一层薄灰草草盖住。\n\n那道暗红泥色在这里断了，断点正对着门框的缝隙。走廊尽头，借阅台旁的人始终没有跟来，只把手按在登记册的封面上，像在掂量你们会看出多少。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 17 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "8343e170aaf9",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 24,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:36.524552",
+      "payload": {
+        "text": "我查看借阅台后的登记簿，核对最后几位读者的入馆时间。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "dd6abf20e933",
+        "ai": false
+      }
+    },
+    {
+      "seq": 25,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:38.395892",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 29,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 29 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 26,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:38.395895",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 29,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 29 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "dd6abf20e933"
+      }
+    },
+    {
+      "seq": 27,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:38.395895",
+      "payload": {
+        "clue": {
+          "id": "clue_02a",
+          "text": "你留意到「追查线：调查」有一处细节与别处不同：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被撕去一角的纸页；失踪者都在同一处旧案现场出现过，随后被人约走。",
+          "critical_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被撕去一角的纸页；失踪者都在同一处旧案现场出现过，随后被人约走；有人为掩盖旧案中的错误判断而继续制造失踪。",
+          "tier": "core",
+          "source_group": "observation"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 28,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:38.395896",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 54,
+        "reason": "hook_cost",
+        "hook_event_id": "hook_generated_person"
+      }
+    },
+    {
+      "seq": 29,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:38.398601",
+      "payload": {
+        "event_id": "hook_generated_person",
+        "node_id": "kn_02a",
+        "field": "important_person",
+        "value": "失踪的档案管理员",
+        "text": "你在现场看见与「失踪的档案管理员」有关的痕迹，对方似乎也在这里。",
+        "flags": [
+          "hook_person_endangered"
+        ],
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "before": 55,
+            "after": 54
+          },
+          "npc_trust": {
+            "npc_id": "informant",
+            "before": 0,
+            "after": 1,
+            "delta": 1
+          }
+        }
+      }
+    },
+    {
+      "seq": 30,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:38.400697",
+      "payload": {
+        "node_id": "kn_02a",
+        "outcome": "success",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [
+          "clue_02a"
+        ],
+        "turn_id": "dd6abf20e933"
+      }
+    },
+    {
+      "seq": 31,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:38.400699",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [
+            {
+              "id": "hook_generated_person",
+              "field": "important_person",
+              "value": "失踪的档案管理员",
+              "text": "你在现场看见与「失踪的档案管理员」有关的痕迹，对方似乎也在这里。",
+              "consequences": {
+                "san": {
+                  "expr": "1",
+                  "loss": 1,
+                  "before": 55,
+                  "after": 54
+                },
+                "npc_trust": {
+                  "npc_id": "informant",
+                  "before": 0,
+                  "after": 1,
+                  "delta": 1
+                }
+              }
+            }
+          ],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_02a"
+          ]
+        },
+        "turn_id": "dd6abf20e933"
+      }
+    },
+    {
+      "seq": 32,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:43.946167",
+      "payload": {
+        "field": "clock_min",
+        "before": 2,
+        "after": 3,
+        "reason": "turn_tick",
+        "turn_id": "dd6abf20e933"
+      }
+    },
+    {
+      "seq": 33,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:43.952282",
+      "payload": {
+        "text": "你们翻到最近三周那几页，日期戳被潮气泡得发晕，唯独三行入馆时间被人用同色墨水重新描过，笔画比旁边粗出一层。纸页背面还压着一点未干的泥印。\n\n借阅台旁那人把册子往自己这边挪了半寸，说这几页早该归库，不该再翻。他的指节始终没离开封面，却没有把册子合上；指尖压着的地方，正是那三行之一。\n\n你们打算先验那三行描过的字，还是先问他为什么护着这几页？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 29 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "dd6abf20e933",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_02a"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 34,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:44.040044",
+      "payload": {
+        "text": "我检查二楼书库的门牌和书架排列，看有没有被人翻乱的区域。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "352a7c7db728",
+        "ai": false
+      }
+    },
+    {
+      "seq": 35,
+      "type": "map.token_moved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.698876",
+      "payload": {
+        "token_id": "player",
+        "requested_token_id": "player",
+        "from": "start",
+        "to": "clue"
+      }
+    },
+    {
+      "seq": 36,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.698879",
+      "payload": {
+        "kind": "scene_reveal",
+        "zone_id": "clue",
+        "title": "现场",
+        "text": "场景揭示：现场"
+      }
+    },
+    {
+      "seq": 37,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.698879",
+      "payload": {
+        "phase": "execute",
+        "tool": "move_token",
+        "args": {
+          "token_id": "player",
+          "to": "clue"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "token_id": "player",
+          "from": "start",
+          "to": "clue"
+        },
+        "turn_id": "352a7c7db728"
+      }
+    },
+    {
+      "seq": 38,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.698880",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 52,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 39,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.698880",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 52,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "352a7c7db728"
+      }
+    },
+    {
+      "seq": 40,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.702479",
+      "payload": {
+        "node_id": "kn_02a",
+        "next": "kn_03a",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "352a7c7db728"
+      }
+    },
+    {
+      "seq": 41,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.702482",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_02a",
+        "title": "追查线：调查",
+        "clue_ids": [
+          "clue_02a"
+        ],
+        "text": "关键节点解决：追查线：调查"
+      }
+    },
+    {
+      "seq": 42,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:46.702483",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": "kn_03a",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01",
+            "kn_02a"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "352a7c7db728"
+      }
+    },
+    {
+      "seq": 43,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:51.654022",
+      "payload": {
+        "field": "clock_min",
+        "before": 3,
+        "after": 4,
+        "reason": "turn_tick",
+        "turn_id": "352a7c7db728"
+      }
+    },
+    {
+      "seq": 44,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:51.659614",
+      "payload": {
+        "text": "二楼书库的门牌看着整齐，可你们逐块比对编号，发现有一处被人调过——原本连号的第三排被挪去了别的位置。沿那排往里走，靠墙书架的排列也乱了：多数书脊积着均匀的灰，唯独窄缝里几卷旧案册子被抽出又塞回，边缘灰迹被蹭净。\n\n你们从缝里摸出一页被撕去一角的纸，纸边粘着干透的泥。知情者的脚步声在楼梯口停住，没有上来。你们是先追出去堵住他，还是先看清这页纸剩下的字？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "352a7c7db728",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 45,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:51.743724",
+      "payload": {
+        "text": "我蹲下查看楼梯转角的地毯和鞋印，比较新旧与方向。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "524648edc830",
+        "ai": false
+      }
+    },
+    {
+      "seq": 46,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:53.655964",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 1,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "critical",
+        "state": "critical_success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 47,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:53.655967",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 1,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "critical",
+          "state": "critical_success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "524648edc830"
+      }
+    },
+    {
+      "seq": 48,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:53.655967",
+      "payload": {
+        "clue": {
+          "id": "clue_03a",
+          "text": "在「追查线：调查」的追问里，有人低声说出证词：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被反复描改的日期与签名；失踪者都在同一处旧案现场出现过，随后被人约走。",
+          "critical_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被反复描改的日期与签名；失踪者都在同一处旧案现场出现过，随后被人约走；有人为掩盖旧案中的错误判断而继续制造失踪。",
+          "tier": "core",
+          "source_group": "testimony"
+        },
+        "source": "node_beat",
+        "outcome": "critical_success",
+        "quality": "critical",
+        "bonus_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被反复描改的日期与签名；失踪者都在同一处旧案现场出现过，随后被人约走；有人为掩盖旧案中的错误判断而继续制造失踪。"
+      }
+    },
+    {
+      "seq": 49,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:53.658147",
+      "payload": {
+        "node_id": "kn_03a",
+        "outcome": "critical_success",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [
+          "clue_03a"
+        ],
+        "turn_id": "524648edc830"
+      }
+    },
+    {
+      "seq": 50,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:53.658150",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03a",
+          "next": null,
+          "outcome": "critical_success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_03a"
+          ]
+        },
+        "turn_id": "524648edc830"
+      }
+    },
+    {
+      "seq": 51,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.221229",
+      "payload": {
+        "field": "clock_min",
+        "before": 4,
+        "after": 5,
+        "reason": "turn_tick",
+        "turn_id": "524648edc830"
+      }
+    },
+    {
+      "seq": 52,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.226972",
+      "payload": {
+        "text": "你们蹲下比对手电光里的鞋印：地毯绒毛上压着两道方向相反的痕，一道鞋底纹路深、泥还湿，自楼梯口向走廊深处；另一道被粗鲁蹭去半截，只剩鞋跟的斜印，像是有人边走边用脚抹平。两层泥色，与那页撕角纸上干透的泥是同一色调。\n\n再往转角内侧看，被踩塌的绒毛下露出一截纸角，上面是反复描改的日期与签名，墨迹叠了三四层——最近三次案发前后的半小时内，都落在同一格上。\n\n接下来，你们准备怎么做？",
+        "check_state": "critical_success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "524648edc830",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_03a"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "critical_success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 53,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.226988",
+      "payload": {
+        "kind": "environment",
+        "description": "楼梯转角地毯绒毛上有两道方向相反的鞋印泥痕，一道鞋底纹路浅且已干，走向走廊深处；另一道被蹭去半截，只剩鞋跟斜印。",
+        "zone_id": "stage_3",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "524648edc830"
+      }
+    },
+    {
+      "seq": 54,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.226988",
+      "payload": {
+        "kind": "item",
+        "description": "转角内侧被踩塌的绒毛下露出一截纸角，上有反复描改的日期与签名，墨迹叠了三四层。",
+        "zone_id": "stage_3",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "524648edc830"
+      }
+    },
+    {
+      "seq": 55,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.315156",
+      "payload": {
+        "field": "sanity",
+        "before": 54,
+        "after": 53,
+        "reason": "hook_cost",
+        "hook_event_id": ""
+      }
+    },
+    {
+      "seq": 56,
+      "type": "character.hook.followup",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.315159",
+      "payload": {
+        "id": "hook_generated_person:followup",
+        "event_id": "hook_generated_person",
+        "field": "important_person",
+        "value": "失踪的档案管理员",
+        "text": "你听见「失踪的档案管理员」的声音从背后传来；回头时，那里只有你自己的脚印。",
+        "consequences": {
+          "san": {
+            "expr": "1d2",
+            "loss": 1,
+            "before": 54,
+            "after": 53
+          }
+        },
+        "due_turn": null,
+        "due_world_clock_min": 5
+      }
+    },
+    {
+      "seq": 57,
+      "type": "system.message",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.315160",
+      "payload": {
+        "text": "你听见「失踪的档案管理员」的声音从背后传来；回头时，那里只有你自己的脚印。",
+        "hook_followup": true
+      }
+    },
+    {
+      "seq": 58,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:55:58.318034",
+      "payload": {
+        "text": "我向值夜的老馆员打听最后一次见到失踪管理员的时间和位置。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "d02899a862f6",
+        "ai": false
+      }
+    },
+    {
+      "seq": 59,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:01.945356",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 97,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 97 ≤ 95（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 60,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:01.945359",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55,
+          "target_key": "档案调查员"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 97,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 97 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "d02899a862f6"
+      }
+    },
+    {
+      "seq": 61,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:01.945359",
+      "payload": {
+        "field": "sanity",
+        "before": 53,
+        "after": 52,
+        "reason": "failure_cost"
+      }
+    },
+    {
+      "seq": 62,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:01.948882",
+      "payload": {
+        "node_id": "kn_03a",
+        "next": "kn_04b",
+        "outcome": "failure",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "d02899a862f6"
+      }
+    },
+    {
+      "seq": 63,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:01.948885",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_03a",
+        "title": "追查线：调查",
+        "clue_ids": [
+          "clue_03a"
+        ],
+        "text": "关键节点解决：追查线：调查"
+      }
+    },
+    {
+      "seq": 64,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:01.948885",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03a",
+          "next": "kn_04b",
+          "outcome": "failure",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01",
+            "kn_02a",
+            "kn_03a"
+          ],
+          "replan": {},
+          "failure_consequence": {
+            "mode": "configured",
+            "kind": "effects",
+            "node_id": "kn_03a",
+            "outcome": "failure",
+            "effects": {
+              "sanity": -1
+            }
+          },
+          "expired_traits": []
+        },
+        "turn_id": "d02899a862f6"
+      }
+    },
+    {
+      "seq": 65,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:06.869598",
+      "payload": {
+        "field": "clock_min",
+        "before": 5,
+        "after": 6,
+        "reason": "turn_tick",
+        "turn_id": "d02899a862f6"
+      }
+    },
+    {
+      "seq": 66,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:06.875884",
+      "payload": {
+        "text": "楼梯转角那片压在鞋印上的纸角还没收起来，你们背后忽然传来一声极轻的呼唤——是那失踪的档案管理员惯常唤人的声调。回头，走廊空着，灯下的旧席上只有你们自己那串脚印，一直通到你们脚边；耳膜里那点余音，比手电更早冷下来。\n\n值夜的老馆员没有立刻答话。他先把指间的捺印泥擦净，才说那晚他困得厉害，只记得闭馆铃响过一回，究竟是哪一天、人在哪一层，他推说是记岔了；\n\n接下来，你们准备怎么做？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 97 ≤ 95（DC 55），失败",
+        "flagged": [],
+        "turn_id": "d02899a862f6",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 67,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:06.995234",
+      "payload": {
+        "text": "我翻看闭馆巡查记录，核对楼层与钥匙领用签名。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "04bad4907b51",
+        "ai": false
+      }
+    },
+    {
+      "seq": 68,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:09.744434",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 89,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 89 ≤ 95（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 69,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:09.744437",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55,
+          "target_key": "int"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 89,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 89 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "04bad4907b51"
+      }
+    },
+    {
+      "seq": 70,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:09.744438",
+      "payload": {
+        "event_id": "hook_generated_item",
+        "node_id": "kn_04b",
+        "field": "precious_item",
+        "value": "借阅登记册",
+        "text": "你发现「借阅登记册」被动过，留下了一个不该出现的缺口。",
+        "flags": [
+          "hook_item_at_risk"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 71,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:10.082003",
+      "payload": {
+        "node_id": "kn_04b",
+        "outcome": "failure",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [],
+        "turn_id": "04bad4907b51"
+      }
+    },
+    {
+      "seq": 72,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:10.082006",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_04b",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_04b",
+          "next": null,
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [
+            {
+              "id": "hook_generated_item",
+              "field": "precious_item",
+              "value": "借阅登记册",
+              "text": "你发现「借阅登记册」被动过，留下了一个不该出现的缺口。",
+              "consequences": {}
+            }
+          ],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "04bad4907b51"
+      }
+    },
+    {
+      "seq": 73,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:23.576222",
+      "payload": {
+        "field": "clock_min",
+        "before": 6,
+        "after": 7,
+        "reason": "turn_tick",
+        "turn_id": "04bad4907b51"
+      }
+    },
+    {
+      "seq": 74,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:23.581980",
+      "payload": {
+        "text": "你们翻开闭馆巡查记录，纸页被潮气浸得发软，日期戳的墨迹晕成一片，楼层那一栏和钥匙领用的签名只剩几道认不出的笔画。值夜的老馆员伸手把本子朝自己那边挪了半寸，低声说这几页一向都潮，他也没细看。\n\n就在他挪开纸页的瞬间，借阅登记册的封里露出一处不该有的缺口，像被整齐裁去了一页，边缘整齐得不像是撕的。你们是先追问老馆员那几页的去向，还是先看那道缺口？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 89 ≤ 95（DC 55），失败",
+        "flagged": [],
+        "turn_id": "04bad4907b51",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 75,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:27.960987",
+      "payload": {
+        "text": "我检查档案柜的锁扣和封条，寻找被撬动或调换的迹象。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "0fca9438cf52",
+        "ai": false
+      }
+    },
+    {
+      "seq": 76,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:34.496367",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 10,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 77,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:34.496370",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "0fca9438cf52"
+      }
+    },
+    {
+      "seq": 78,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:34.496371",
+      "payload": {
+        "clue": {
+          "id": "clue_04b",
+          "text": "在「人物线：知情者」翻到的纸页上可辨认出一行记录：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下沾着泥水的衣物碎片；有人看见失踪的档案管理员失踪前被带到旧城档案馆附近，并提到「有人为掩盖旧案中的错误判断而继续制造失踪」。",
+          "critical_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下沾着泥水的衣物碎片；有人看见失踪的档案管理员失踪前被带到旧城档案馆附近，并提到「有人为掩盖旧案中的错误判断而继续制造失踪」；有人为掩盖旧案中的错误判断而继续制造失踪。",
+          "tier": "core",
+          "source_group": "document"
+        },
+        "source": "node_resolution",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 79,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:34.499765",
+      "payload": {
+        "node_id": "kn_04b",
+        "next": "kn_05a",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "0fca9438cf52"
+      }
+    },
+    {
+      "seq": 80,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:34.499768",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_04b",
+        "title": "人物线：知情者",
+        "clue_ids": [
+          "clue_04b"
+        ],
+        "text": "关键节点解决：人物线：知情者"
+      }
+    },
+    {
+      "seq": 81,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:34.499768",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_04b",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_04b",
+          "next": "kn_05a",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [
+            "clue_04b"
+          ],
+          "resolved": [
+            "kn_01",
+            "kn_02a",
+            "kn_03a",
+            "kn_04b"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "0fca9438cf52"
+      }
+    },
+    {
+      "seq": 82,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:41.954881",
+      "payload": {
+        "field": "clock_min",
+        "before": 7,
+        "after": 8,
+        "reason": "turn_tick",
+        "turn_id": "0fca9438cf52"
+      }
+    },
+    {
+      "seq": 83,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:41.963006",
+      "payload": {
+        "text": "你们把档案柜的锁扣对着手电光翻过来看：锁舌没有撬痕，却是被人细心拨回原位的；封条上的日期戳比同排柜子的新了一层，背面蜡还发黏，像是有人在不久前重新贴上的。柜门一开，冷风从隔层里涌出来。\n\n柜底压着一块卷起的衣物碎片，泥水浸透的边角已经干硬，还带着旧城档案馆外那条石阶的潮气。知情者看见它，喉头动了一下，把手缩回大衣口袋里，声音压得很低：“这东西不该在这层。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "0fca9438cf52",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [
+            "clue_04b"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 84,
+      "type": "memory.summary",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:41.964882",
+      "payload": {
+        "text": "当前目标：深处：悬疑的追查线\n已推进：引子：悬疑、追查线：调查、追查线：调查、人物线：知情者\n已发现：在「引子：悬疑」的积尘和划痕之间，你找到一件实物：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下沾着泥水的衣物碎片；失踪的档案管理员在旧城档案馆附近失踪，现场痕迹被人刻意保留。；你留意到「追查线：调查」有一处细节与别处不同：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被撕去一角的纸页；失踪者都在同一处旧案现场出现过，随后被人约走。；在「追查线：调查」的追问里，有人低声说出证词：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被反复描改的日期与签名；失踪者都在同一处旧案现场出现过，随后被人约走。；在「人物线：知情者」翻到的纸页上可辨认出一行记录：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下沾着泥水的衣物碎片；有人看见失踪的档案管理员失踪前被带到旧城档案馆附近，并提到「有人为掩盖旧案中的错误判断而继续制造失踪」。\n测试玩家·自定义：我检查二楼书库的门牌和书架排列，看有没有被人翻乱的区域。\n系统：investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 55），成功\nGM：二楼书库的门牌看着整齐，可你们逐块比对编号，发现有一处被人调过——原本连号的第三排被挪去了别的位置。沿那排往里走，靠墙书架的排列也乱了：多数书脊积着均匀的灰，唯…\n测试玩家·自定义：我蹲下查看楼梯转角的地毯和鞋印，比较新旧与方向。\n系统：investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功\nGM：你们蹲下比对手电光里的鞋印：地毯绒毛上压着两道方向相反的痕，一道鞋底纹路深、泥还湿，自楼梯口向走廊深处；另一道被粗鲁蹭去半截，只剩鞋跟的斜印，像是有人边走边用脚…\n系统：你听见「失踪的档案管理员」的声音从背后传来；回头时，那里只有你自己的脚印。\n测试玩家·自定义：我向值夜的老馆员打听最后一次见到失踪管理员的时间和位置。\n系统：investigation 检定（v2/regular，×1）：掷出 97 ≤ 95（DC 55），失败\nGM：楼梯转角那片压在鞋印上的纸角还没收起来，你们背后忽然传来一声极轻的呼唤——是那失踪的档案管理员惯常唤人的声调。回头，走廊空着，灯下的旧席上只有你们自己那串脚印，…\n测试玩家·自定义：我翻看闭馆巡查记录，核对楼层与钥匙领用签名。\n系统：investigation 检定（v2/regular，×1）：掷出 89 ≤ 95（DC 55），失败\nGM：你们翻开闭馆巡查记录，纸页被潮气浸得发软，日期戳的墨迹晕成一片，楼层那一栏和钥匙领用的签名只剩几道认不出的笔画。值夜的老馆员伸手把本子朝自己那边挪了半寸，低声说…\n测试玩家·自",
+        "turn_from": 1,
+        "turn_to": 8,
+        "current_node_id": "kn_05a",
+        "resolved_nodes": [
+          "kn_01",
+          "kn_02a",
+          "kn_03a",
+          "kn_04b"
+        ],
+        "clue_ids": [
+          "clue_01",
+          "clue_02a",
+          "clue_03a",
+          "clue_04b"
+        ]
+      }
+    },
+    {
+      "seq": 85,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:42.060328",
+      "payload": {
+        "text": "我留意旧城档案馆的通风井和窗台，看看有没有异常出口。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "14a1066af2cb",
+        "ai": false
+      }
+    },
+    {
+      "seq": 86,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:44.125547",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 88,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 87,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:44.125551",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 88,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "14a1066af2cb"
+      }
+    },
+    {
+      "seq": 88,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:44.128035",
+      "payload": {
+        "node_id": "kn_05a",
+        "outcome": "failure",
+        "beats_done": 1,
+        "beats_required": 3,
+        "clues_gained": [],
+        "turn_id": "14a1066af2cb"
+      }
+    },
+    {
+      "seq": 89,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:44.128038",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_05a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_05a",
+          "next": null,
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "14a1066af2cb"
+      }
+    },
+    {
+      "seq": 90,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:47.874186",
+      "payload": {
+        "field": "clock_min",
+        "before": 8,
+        "after": 9,
+        "reason": "turn_tick",
+        "turn_id": "14a1066af2cb"
+      }
+    },
+    {
+      "seq": 91,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:47.880400",
+      "payload": {
+        "text": "通风井的铁栅锈死，窗台积着厚灰，你们没找到可用的出口——倒有一处栅缝被新撬过，指尖探进去只摸到冷风。知情者把大衣领竖起来，退进暗处。\n\n你们打算先守住这处缝隙，还是先问他为什么退了半步？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 88 ≤ 95（DC 55），失败",
+        "flagged": [],
+        "turn_id": "14a1066af2cb",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 92,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:47.880403",
+      "payload": {
+        "kind": "npc",
+        "description": "知情者竖起大衣领，退进暗处。",
+        "zone_id": "deep",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "14a1066af2cb"
+      }
+    },
+    {
+      "seq": 93,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:47.966055",
+      "payload": {
+        "text": "我对照几位馆员的证词，找出时间线上的矛盾。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "64de5ded4168",
+        "ai": false
+      }
+    },
+    {
+      "seq": 94,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:51.209711",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 61,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 61 ≤ 95（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 95,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:51.209714",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 61,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 61 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "64de5ded4168"
+      }
+    },
+    {
+      "seq": 96,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:51.212729",
+      "payload": {
+        "node_id": "kn_05a",
+        "outcome": "failure",
+        "beats_done": 2,
+        "beats_required": 3,
+        "clues_gained": [],
+        "turn_id": "64de5ded4168"
+      }
+    },
+    {
+      "seq": 97,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:51.212733",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_05a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_05a",
+          "next": null,
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 2,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "64de5ded4168"
+      }
+    },
+    {
+      "seq": 98,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:55.053217",
+      "payload": {
+        "field": "clock_min",
+        "before": 9,
+        "after": 10,
+        "reason": "turn_tick",
+        "turn_id": "64de5ded4168"
+      }
+    },
+    {
+      "seq": 99,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:55.061424",
+      "payload": {
+        "text": "你们把几份证词摊在灯下比对，时间却彼此咬得严丝合缝，找不出可对证的破绽。知情者按住纸角，声音压得很低：“别数了，他们早对过口径。”他袖口的手指一直在抖。你们要追问他这一句，还是换个角度逼他开口？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 61 ≤ 95（DC 55），失败",
+        "flagged": [],
+        "turn_id": "64de5ded4168",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 2/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 100,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:55.160349",
+      "payload": {
+        "text": "我检查地下藏书区的门锁、灯绳和积灰，确认是否有人进去过。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "4b8f4f3331c9",
+        "ai": false
+      }
+    },
+    {
+      "seq": 101,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:57.878671",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 1,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "critical",
+        "state": "critical_success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 102,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:57.878675",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 1,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "critical",
+          "state": "critical_success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "4b8f4f3331c9"
+      }
+    },
+    {
+      "seq": 103,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:57.878675",
+      "payload": {
+        "clue": {
+          "id": "clue_05a",
+          "text": "在「深处：悬疑的追查线」的追问里，有人低声说出证词：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被撕去一角的纸页；失踪者都在同一处旧案现场出现过，随后被人约走。",
+          "critical_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被撕去一角的纸页；失踪者都在同一处旧案现场出现过，随后被人约走；有人为掩盖旧案中的错误判断而继续制造失踪。",
+          "tier": "core",
+          "source_group": "testimony"
+        },
+        "source": "node_resolution",
+        "outcome": "critical_success",
+        "quality": "critical",
+        "bonus_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被撕去一角的纸页；失踪者都在同一处旧案现场出现过，随后被人约走；有人为掩盖旧案中的错误判断而继续制造失踪。"
+      }
+    },
+    {
+      "seq": 104,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:57.881528",
+      "payload": {
+        "item": {
+          "id": 2,
+          "room_id": 1,
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "container": "personal",
+          "item_type": "session_item",
+          "name": "镇静剂",
+          "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+          "uses_remaining": 1,
+          "effects": [
+            {
+              "path": "derived.san",
+              "op": "add",
+              "value_expr": "1d3"
+            }
+          ],
+          "visibility": "player:3",
+          "status": "active",
+          "created_at": "2026-12-16T04:56:57.880728+00:00"
+        },
+        "source": "grant",
+        "turn_id": "4b8f4f3331c9"
+      }
+    },
+    {
+      "seq": 105,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:57.884972",
+      "payload": {
+        "node_id": "kn_05a",
+        "next": "kn_06",
+        "outcome": "critical_success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "4b8f4f3331c9"
+      }
+    },
+    {
+      "seq": 106,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:57.884975",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_05a",
+        "title": "深处：悬疑的追查线",
+        "clue_ids": [
+          "clue_05a"
+        ],
+        "text": "关键节点解决：深处：悬疑的追查线"
+      }
+    },
+    {
+      "seq": 107,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:56:57.884975",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_05a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_05a",
+          "next": "kn_06",
+          "outcome": "critical_success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [
+            "clue_05a"
+          ],
+          "resolved": [
+            "kn_01",
+            "kn_02a",
+            "kn_03a",
+            "kn_04b",
+            "kn_05a"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "4b8f4f3331c9"
+      }
+    },
+    {
+      "seq": 108,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:04.489231",
+      "payload": {
+        "field": "clock_min",
+        "before": 10,
+        "after": 11,
+        "reason": "turn_tick",
+        "turn_id": "4b8f4f3331c9"
+      }
+    },
+    {
+      "seq": 109,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:04.497412",
+      "payload": {
+        "text": "地下藏书区的门锁完好，锁芯却转过了——从里面锁上的。灯绳末端的积灰被指腹抹开一小块，地上浮尘压出一道笔直的拖痕，直通最里侧书架。知情者从袖里滑出一支用旧的镇静剂塞进你们掌心，手还在抖。\n\n接下来，你们准备怎么做？",
+        "check_state": "critical_success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "4b8f4f3331c9",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [
+            "clue_05a"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "critical_success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 110,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:04.591704",
+      "payload": {
+        "text": "我再次检查眼前的现场，确认还有没有遗漏的细节。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "28470dca9260",
+        "ai": false
+      }
+    },
+    {
+      "seq": 111,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:07.056471",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 19,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 19 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 112,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:07.056474",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 19,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 19 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "28470dca9260"
+      }
+    },
+    {
+      "seq": 113,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:07.056474",
+      "payload": {
+        "clue": {
+          "id": "clue_06",
+          "text": "你留意到「终局：悬疑的抉择」有一处细节与别处不同：最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被反复描改的日期与签名；失踪的档案管理员的失踪并非意外，所有痕迹都指向旧城档案馆的同一处入口。",
+          "critical_detail": "最近三次案发前后的半小时内，失踪的档案管理员在旧城档案馆附近留下被反复描改的日期与签名；失踪的档案管理员的失踪并非意外，所有痕迹都指向旧城档案馆的同一处入口；有人为掩盖旧案中的错误判断而继续制造失踪。",
+          "tier": "core",
+          "source_group": "observation"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 114,
+      "type": "node.choice_required",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:07.058840",
+      "payload": {
+        "node_id": "kn_06",
+        "outcome": "success",
+        "ending_choices": [
+          {
+            "choice": "seal",
+            "label": "直面源头，揭开并封印它",
+            "narrative": "你们带着足够的线索直面悬疑的源头，决定在此把它封印。",
+            "ending_id": "ending_true",
+            "title": "揭开并封印源头",
+            "available": true,
+            "reason": ""
+          },
+          {
+            "choice": "rescue",
+            "label": "先救出被卷入的人，再回头处理源头",
+            "narrative": "",
+            "ending_id": "ending_bond",
+            "title": "",
+            "available": false,
+            "reason": "尚未掌握足够的线索或条件"
+          },
+          {
+            "choice": "ally",
+            "label": "与知情者并肩，一起控制局面",
+            "narrative": "",
+            "ending_id": "ending_ally",
+            "title": "",
+            "available": false,
+            "reason": "尚未掌握足够的线索或条件"
+          },
+          {
+            "choice": "leave",
+            "label": "离开这里，把这件事留在身后",
+            "narrative": "你决定不再深入，带着已有的见闻离开悬疑的现场。",
+            "ending_id": "ending_escape",
+            "title": "离开，把事件留在身后",
+            "available": true,
+            "reason": ""
+          },
+          {
+            "choice": "hold",
+            "label": "不再深入，按现有线索稳住局面",
+            "narrative": "你没有继续追到根源，只把悬疑的蔓延暂时挡在门外。",
+            "ending_id": "ending_cost",
+            "title": "暂时稳住局面",
+            "available": true,
+            "reason": ""
+          }
+        ],
+        "ending_choices_changed": true,
+        "ending_choices_summary": {
+          "available": [
+            {
+              "choice": "seal",
+              "label": "直面源头，揭开并封印它",
+              "ending_id": "ending_true"
+            },
+            {
+              "choice": "leave",
+              "label": "离开这里，把这件事留在身后",
+              "ending_id": "ending_escape"
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，按现有线索稳住局面",
+              "ending_id": "ending_cost"
+            }
+          ],
+          "total": 5
+        },
+        "terminal_wait": {
+          "wait_index": 1,
+          "options_changed": true,
+          "new_info": [
+            {
+              "kind": "beats_completed",
+              "beats_done": 3,
+              "beats_required": 3
+            },
+            {
+              "kind": "clue",
+              "clue_ids": [
+                "clue_06"
+              ]
+            }
+          ],
+          "consequence": null,
+          "clues_gained": [
+            "clue_06"
+          ],
+          "beats_done": 3,
+          "beats_required": 3
+        },
+        "turn_id": "28470dca9260"
+      }
+    },
+    {
+      "seq": 115,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:07.058843",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_06",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_06",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "needs_choice": true,
+          "beats_done": 3,
+          "beats_required": 3,
+          "ending_choices": [
+            {
+              "choice": "seal",
+              "label": "直面源头，揭开并封印它",
+              "narrative": "你们带着足够的线索直面悬疑的源头，决定在此把它封印。",
+              "ending_id": "ending_true",
+              "title": "揭开并封印源头",
+              "available": true,
+              "reason": ""
+            },
+            {
+              "choice": "rescue",
+              "label": "先救出被卷入的人，再回头处理源头",
+              "narrative": "",
+              "ending_id": "ending_bond",
+              "title": "",
+              "available": false,
+              "reason": "尚未掌握足够的线索或条件"
+            },
+            {
+              "choice": "ally",
+              "label": "与知情者并肩，一起控制局面",
+              "narrative": "",
+              "ending_id": "ending_ally",
+              "title": "",
+              "available": false,
+              "reason": "尚未掌握足够的线索或条件"
+            },
+            {
+              "choice": "leave",
+              "label": "离开这里，把这件事留在身后",
+              "narrative": "你决定不再深入，带着已有的见闻离开悬疑的现场。",
+              "ending_id": "ending_escape",
+              "title": "离开，把事件留在身后",
+              "available": true,
+              "reason": ""
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，按现有线索稳住局面",
+              "narrative": "你没有继续追到根源，只把悬疑的蔓延暂时挡在门外。",
+              "ending_id": "ending_cost",
+              "title": "暂时稳住局面",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "ending_choices_changed": true,
+          "ending_choices_available": [
+            "seal",
+            "leave",
+            "hold"
+          ],
+          "terminal_wait": {
+            "wait_index": 1,
+            "options_changed": true,
+            "new_info": [
+              {
+                "kind": "beats_completed",
+                "beats_done": 3,
+                "beats_required": 3
+              },
+              {
+                "kind": "clue",
+                "clue_ids": [
+                  "clue_06"
+                ]
+              }
+            ],
+            "consequence": null,
+            "clues_gained": [
+              "clue_06"
+            ],
+            "beats_done": 3,
+            "beats_required": 3
+          },
+          "wait_index": 1,
+          "new_info": [
+            {
+              "kind": "beats_completed",
+              "beats_done": 3,
+              "beats_required": 3
+            },
+            {
+              "kind": "clue",
+              "clue_ids": [
+                "clue_06"
+              ]
+            }
+          ],
+          "consequence": null,
+          "clues_gained": [
+            "clue_06"
+          ],
+          "hook_events": [],
+          "note": "终局节点需要玩家明确选择结局路线后才能收束；当前为第 1 次等待选择。"
+        },
+        "turn_id": "28470dca9260"
+      }
+    },
+    {
+      "seq": 116,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:13.090698",
+      "payload": {
+        "field": "clock_min",
+        "before": 11,
+        "after": 12,
+        "reason": "turn_tick",
+        "turn_id": "28470dca9260"
+      }
+    },
+    {
+      "seq": 117,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:13.121266",
+      "payload": {
+        "text": "你们把反复描改的日期与签名对齐，笔迹的落点全收在同一处入口；门缝下新蹭出的泥迹还没干，里面传来拖拽声。知情者贴墙站着，低声说那扇门从里面被人锁过。\n\n听着那声音，你们打算怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 19 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "28470dca9260",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_06"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 3/3 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 118,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:15.844905",
+      "payload": {
+        "text": "我问知情者周围还有什么变化，潮水或时间是否逼近。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "bd90d4278c12",
+        "ai": false
+      }
+    },
+    {
+      "seq": 119,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:20.172111",
+      "payload": {
+        "kind": "skill",
+        "skill": "listen",
+        "roll": 82,
+        "target": 50,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "listen 检定（v2/regular，×1）：掷出 82 ≤ 50（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "档案调查员"
+        }
+      }
+    },
+    {
+      "seq": 120,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:20.172114",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "listen",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 82,
+          "target": 50,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "listen 检定（v2/regular，×1）：掷出 82 ≤ 50（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "档案调查员"
+          }
+        },
+        "turn_id": "bd90d4278c12"
+      }
+    },
+    {
+      "seq": 121,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:20.180930",
+      "payload": {
+        "field": "clock_min",
+        "before": 12,
+        "after": 13,
+        "reason": "terminal_wait_pressure",
+        "node_id": "kn_06",
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 122,
+      "type": "node.choice_required",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:20.180933",
+      "payload": {
+        "node_id": "kn_06",
+        "outcome": "failure",
+        "ending_choices": [],
+        "ending_choices_changed": false,
+        "ending_choices_summary": {
+          "available": [
+            {
+              "choice": "seal",
+              "label": "直面源头，揭开并封印它",
+              "ending_id": "ending_true"
+            },
+            {
+              "choice": "leave",
+              "label": "离开这里，把这件事留在身后",
+              "ending_id": "ending_escape"
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，按现有线索稳住局面",
+              "ending_id": "ending_cost"
+            }
+          ],
+          "total": 5
+        },
+        "terminal_wait": {
+          "wait_index": 2,
+          "options_changed": false,
+          "new_info": [
+            {
+              "kind": "time_pressure",
+              "clock_min_delta": 1,
+              "pressure": 1
+            }
+          ],
+          "consequence": {
+            "kind": "time_pressure",
+            "node_id": "kn_06",
+            "clock_before": 12,
+            "clock_after": 13,
+            "clock_min_delta": 1,
+            "pressure": 1,
+            "narrative_hint": "等待终局抉择期间局势继续收紧：本轮必须写出一个新的可见变化或代价（环境、NPC、时间或危险逼近），不要重复罗列终局选项，也不要只说“请做决定”。"
+          },
+          "clues_gained": [],
+          "beats_done": 3,
+          "beats_required": 3
+        },
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 123,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:24.610789",
+      "payload": {
+        "field": "clock_min",
+        "before": 13,
+        "after": 14,
+        "reason": "turn_tick",
+        "turn_id": "bd90d4278c12"
+      }
+    },
+    {
+      "seq": 124,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:24.616705",
+      "payload": {
+        "text": "知情者侧耳片刻，只摇头，答不上来。走廊那头忽然传来落锁的钝响，湿冷的泥水正顺着门缝漫进来，一点点漫过鞋尖。你们还站在原地，打算怎么应对？",
+        "check_state": "failure",
+        "check_detail": "listen 检定（v2/regular，×1）：掷出 82 ≤ 50（DC 55），失败",
+        "flagged": [],
+        "turn_id": "bd90d4278c12",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 3/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 125,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:24.616709",
+      "payload": {
+        "kind": "door",
+        "description": "走廊尽头传来落锁的钝响，那处的门已被锁上。",
+        "zone_id": "final",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "bd90d4278c12"
+      }
+    },
+    {
+      "seq": 126,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:24.616709",
+      "payload": {
+        "kind": "environment",
+        "description": "湿冷的泥水顺着门缝漫进走廊并已漫过鞋尖，水位正在上升。",
+        "zone_id": "final",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "bd90d4278c12"
+      }
+    },
+    {
+      "seq": 127,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:24.720318",
+      "payload": {
+        "text": "我选择离开这里，把事件留在身后。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "4fd58c73ad6e",
+        "ai": false
+      }
+    },
+    {
+      "seq": 128,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:26.854737",
+      "payload": {
+        "event_id": "hook_generated_place",
+        "node_id": "kn_06",
+        "field": "meaningful_place",
+        "value": "旧城档案馆",
+        "text": "终局所在的「旧城档案馆」与悬疑的源头重合了。",
+        "flags": [
+          "hook_place_claimed"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 129,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:26.859559",
+      "payload": {
+        "item_id": 1,
+        "item_name": "现场的物证",
+        "container": "public",
+        "owner_profile_id": null,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 130,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:26.859560",
+      "payload": {
+        "item_id": 2,
+        "item_name": "镇静剂",
+        "container": "personal",
+        "owner_profile_id": 3,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 131,
+      "type": "adventure.rollback_triggered",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:26.859561",
+      "payload": {
+        "reason": "room_ended",
+        "item_count": 2,
+        "rolled_back": 0,
+        "failed": 0,
+        "item_ids": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "seq": 132,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:26.862619",
+      "payload": {
+        "node_id": "kn_06",
+        "next": null,
+        "outcome": "auto",
+        "auto": true,
+        "link_kind": null,
+        "ending_id": "ending_escape",
+        "expired_traits": [],
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 133,
+      "type": "ending.reached",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:26.862621",
+      "payload": {
+        "ending_id": "ending_escape",
+        "title": "离开，把事件留在身后",
+        "kind": "preset",
+        "summary": "你选择离开，把这起事件留在身后。",
+        "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+        "outcome": "auto",
+        "check_result": "auto",
+        "ending_outcome": "success",
+        "ending_outcome_source": "explicit_choice",
+        "choice": "leave",
+        "choice_id": "leave",
+        "choice_source": "explicit",
+        "choice_label": "离开这里，把这件事留在身后",
+        "choice_narrative": "你决定不再深入，带着已有的见闻离开悬疑的现场。"
+      }
+    },
+    {
+      "seq": 134,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:26.862621",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_06",
+        "title": "终局：悬疑的抉择",
+        "clue_ids": [
+          "clue_06"
+        ],
+        "text": "关键节点解决：终局：悬疑的抉择"
+      }
+    },
+    {
+      "seq": 135,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:31.792512",
+      "payload": {
+        "field": "clock_min",
+        "before": 14,
+        "after": 15,
+        "reason": "turn_tick",
+        "turn_id": "4fd58c73ad6e"
+      }
+    },
+    {
+      "seq": 136,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T04:57:31.800020",
+      "payload": {
+        "text": "泥水已经漫过鞋尖，冷得发疼。你们把笔记本合上，那几页反复描改的日期与签名还留在纸上，墨迹叠了三四层，像一道谁也说不清的伤口。知情者贴在墙边没有再劝，只是侧过身，让出那条朝外的窄路。走廊尽头那扇门依旧从里面锁着，水正从门缝里渗出来，把地毯的绒毛一绺绺泡塌——里面的声音，你们没有再听。\n\n门在身后合上时，夜风一吹，湿透的裤脚贴在腿上，才觉出冷来。旧城档案馆的灯还亮着，那扇门上的锁却再没有为你们转过。后来日子恢复了原样：借阅登记册照旧摊开在桌上，只是某一页的缺口永远空着。有些夜晚，你们仍会听见门外渗水一样的声响——很轻，像有人用手指，又一次描改了一个日期。",
+        "check_state": null,
+        "check_detail": "",
+        "flagged": [],
+        "turn_id": "4fd58c73ad6e",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": null,
+          "fallback": false,
+          "status": "ending",
+          "label": "抵达结局"
+        },
+        "proposed": true,
+        "ending": true,
+        "ending_id": "ending_escape",
+        "ending_title": "离开，把事件留在身后",
+        "ending_kind": "preset",
+        "ending_choice": "leave"
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_m_long.db",
+  "note": "M 45分钟目标新房间验收（P1/P2 后）"
+}

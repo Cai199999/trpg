@@ -1,0 +1,500 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 1,
+    "code": "84KBDB",
+    "title": "旧矿区的最后一封信",
+    "module_id": "generated_429634",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "playing",
+    "started_at": "2026-12-16 08:15:36.811424",
+    "ended_at": ""
+  },
+  "observed": {
+    "actions": 1,
+    "event_counts": {
+      "action.declared": 1,
+      "agent.tool_call": 2,
+      "character.hook": 2,
+      "check.resolved": 1,
+      "clue.discovered": 1,
+      "narrative.completed": 2,
+      "node.beat": 1,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 2,
+      "story.finalized": 1
+    },
+    "public_checks": 1,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 0,
+    "items_used": 0,
+    "items_expired": 0,
+    "clues": [
+      "clue_01"
+    ],
+    "resolved_nodes": [],
+    "unresolved_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "node_path": [],
+    "ending": {},
+    "quality_flags": []
+  },
+  "expectations": {
+    "completed": false,
+    "ending_id": null,
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "4bfbe40ef026",
+      "action": "我检查「引子：海洋」现场留下的痕迹，并询问知情者的看法",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "泥水糊住的布料摊开，边缘整齐得不像浪送的——那是沾着泥水的衣物碎片，压在它底下的沙面被人刻意抹平过。你们翻看采访笔记本，纸页一侧多了个不该出现的缺口，被撕走的一角正对着灯塔那边。\n\n知情者一直没靠近，等你们抬头才开口：“别急着下结论。”他脚下没往灯塔方向偏，反倒往码头里侧退了半步。\n\n你们打算先追那道缺口，还是先问清他退这一步是躲什么？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 6,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 6 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "success",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "turn_id": "4bfbe40ef026"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        5,
+        15
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:36.754208",
+      "payload": {
+        "title": "旧矿区的最后一封信",
+        "code": "84KBDB",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_880019"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:36.809177",
+      "payload": {
+        "title": "旧矿区的最后一封信",
+        "nodes": 3
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:36.812922",
+      "payload": {
+        "title": "旧矿区的最后一封信"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:43.241691",
+      "payload": {
+        "text": "潮雾贴着码头爬上来，风里全是咸腥。旧灯塔的方向只剩一截灰影，木栈道板缝里渗着水，纸页和木头都像刚泡过，摸上去发潮。滩涂边缘压着一角深色布料，泥水糊着，边角却干净得不像随浪冲上岸的；几道鞋印只在离水线两步处中断，像有人把乱的部分抹平了。\n\n知情者隔着一段距离站着，声音压得很低：“别急着下结论。”\n\n接下来，你们准备怎么做？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:44.017879",
+      "payload": {
+        "text": "我检查「引子：海洋」现场留下的痕迹，并询问知情者的看法",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "4bfbe40ef026",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.675444",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 6,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 6 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.675448",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 6,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 6 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "4bfbe40ef026"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.675449",
+      "payload": {
+        "clue": {
+          "id": "clue_01",
+          "text": "在「引子：海洋」的积尘和划痕之间，你找到一件实物：潮水涨满前的半小时内，失踪的守塔人在海边的旧灯塔附近留下沾着泥水的衣物碎片；失踪的守塔人在海边的旧灯塔附近失踪，现场痕迹被人刻意保留。",
+          "critical_detail": "潮水涨满前的半小时内，失踪的守塔人在海边的旧灯塔附近留下沾着泥水的衣物碎片；失踪的守塔人在海边的旧灯塔附近失踪，现场痕迹被人刻意保留；有人想让调查者看到其中一部分线索。",
+          "tier": "core",
+          "source_group": "physical",
+          "truth_status": "true",
+          "clue_role": "direct",
+          "reveal_terms": [
+            "沾着泥水的衣物碎片",
+            "采访笔记本",
+            "失踪的守塔人"
+          ]
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.675449",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 54,
+        "reason": "hook_cost",
+        "hook_event_id": "hook_generated_person"
+      }
+    },
+    {
+      "seq": 10,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.701863",
+      "payload": {
+        "event_id": "hook_generated_person",
+        "node_id": "kn_01",
+        "field": "important_person",
+        "value": "失踪的守塔人",
+        "text": "你在现场看见与「失踪的守塔人」有关的痕迹，对方似乎也在这里。",
+        "flags": [
+          "hook_person_endangered"
+        ],
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "before": 55,
+            "after": 54
+          },
+          "npc_trust": {
+            "npc_id": "informant",
+            "before": 0,
+            "after": 1,
+            "delta": 1
+          }
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.701868",
+      "payload": {
+        "event_id": "hook_generated_item",
+        "node_id": "kn_01",
+        "field": "precious_item",
+        "value": "采访笔记本",
+        "text": "你发现「采访笔记本」被动过，留下了一个不该出现的缺口。",
+        "flags": [
+          "hook_item_at_risk"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 12,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.706546",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "success",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [
+          "clue_01"
+        ],
+        "turn_id": "4bfbe40ef026"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:45.706550",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [
+            {
+              "id": "hook_generated_person",
+              "field": "important_person",
+              "value": "失踪的守塔人",
+              "text": "你在现场看见与「失踪的守塔人」有关的痕迹，对方似乎也在这里。",
+              "consequences": {
+                "san": {
+                  "expr": "1",
+                  "loss": 1,
+                  "before": 55,
+                  "after": 54
+                },
+                "npc_trust": {
+                  "npc_id": "informant",
+                  "before": 0,
+                  "after": 1,
+                  "delta": 1
+                }
+              }
+            },
+            {
+              "id": "hook_generated_item",
+              "field": "precious_item",
+              "value": "采访笔记本",
+              "text": "你发现「采访笔记本」被动过，留下了一个不该出现的缺口。",
+              "consequences": {}
+            }
+          ],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_01"
+          ]
+        },
+        "turn_id": "4bfbe40ef026"
+      }
+    },
+    {
+      "seq": 14,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:50.507848",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "4bfbe40ef026"
+      }
+    },
+    {
+      "seq": 15,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:15:50.516415",
+      "payload": {
+        "text": "泥水糊住的布料摊开，边缘整齐得不像浪送的——那是沾着泥水的衣物碎片，压在它底下的沙面被人刻意抹平过。你们翻看采访笔记本，纸页一侧多了个不该出现的缺口，被撕走的一角正对着灯塔那边。\n\n知情者一直没靠近，等你们抬头才开口：“别急着下结论。”他脚下没往灯塔方向偏，反倒往码头里侧退了半步。\n\n你们打算先追那道缺口，还是先问清他退这一步是躲什么？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 6 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "4bfbe40ef026",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2 · 线索+1"
+        },
+        "proposed": true
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_story_depth4.db",
+  "note": "v4 D0-D4 深度结构/规划/审查 真实模型验收（新房间）"
+}

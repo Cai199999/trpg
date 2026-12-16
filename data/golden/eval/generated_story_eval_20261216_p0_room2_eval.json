@@ -1,0 +1,430 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 2,
+    "code": "CMB7Z6",
+    "title": "终夜列车",
+    "module_id": "generated_482942",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 04:09:01.439742",
+    "ended_at": "2026-12-16 04:10:09.142086"
+  },
+  "observed": {
+    "actions": 9,
+    "public_checks": 7,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "ai_messages_per_narrative": [],
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "clues": [
+      "clue_01",
+      "clue_02a",
+      "clue_03"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03"
+    ],
+    "unresolved_nodes": [
+      "kn_02b"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "离开，把事件留在身后",
+      "kind": "preset",
+      "summary": "你选择离开，把这起事件留在身后。",
+      "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "choice": "leave",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你决定不再深入，带着已有的见闻离开列车的现场。"
+    },
+    "terminal_wait": {
+      "events": 2,
+      "measured_events": 2,
+      "with_info_or_cost": 2,
+      "info_or_cost_rate": 1.0,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 2
+    },
+    "snapshot_count": 10,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 10,
+    "missing_required_facts": 0,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 5,
+      "rest": 1,
+      "session_start": 1,
+      "social": 3
+    },
+    "rag_hits": 15,
+    "rag_used": 0,
+    "rag_used_rate": 0.0
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我望了一眼窗外的雪，靠着车门休息一下，暂时不想追查。",
+        "response_events": [
+          {
+            "seq": 6,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 1,
+        "action": "我观察车厢连接处和乘客神色，记下有哪些不对劲的地方。",
+        "response_events": [
+          {
+            "seq": 12,
+            "type": "state.changed"
+          },
+          {
+            "seq": 17,
+            "type": "state.changed"
+          },
+          {
+            "seq": 19,
+            "type": "world.change"
+          },
+          {
+            "seq": 20,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 2,
+        "action": "我检查最近一节卧铺车厢的门锁、行李架和窗台，寻找被翻动过的痕迹。",
+        "response_events": [
+          {
+            "seq": 26,
+            "type": "item.created"
+          },
+          {
+            "seq": 29,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 31,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 3,
+        "action": "我蹲下查看过道地毯上的泥点和鞋印，比较新旧与走向。",
+        "response_events": [
+          {
+            "seq": 39,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 4,
+        "action": "我向乘务员询问最后一次见到失踪乘客的时间和位置。",
+        "response_events": [
+          {
+            "seq": 46,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 5,
+        "action": "我翻看乘务记录和乘客名单，核对时间与车厢号。",
+        "response_events": [
+          {
+            "seq": 51,
+            "type": "item.created"
+          },
+          {
+            "seq": 53,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 55,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 6,
+        "action": "我再次查看现场，确认还有没有遗漏的细节。",
+        "response_events": [
+          {
+            "seq": 63,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 7,
+        "action": "我问身边的人周围还有什么变化。",
+        "response_events": [
+          {
+            "seq": 68,
+            "type": "state.changed"
+          },
+          {
+            "seq": 70,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 8,
+        "action": "我选择离开这里，把事件留在身后。",
+        "response_events": [
+          {
+            "seq": 77,
+            "type": "adventure.rollback_triggered"
+          },
+          {
+            "seq": 80,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 81,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 9,
+      "responded": 9,
+      "meaningful": 9,
+      "npc": 0,
+      "environment": 3,
+      "time": 9,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 10,
+    "actions": 9,
+    "narration_chars_avg": 132.8,
+    "narration_chars_p95": 234,
+    "narration_chars_max": 234,
+    "action_chars_avg": 22.9,
+    "dialogue_char_rate": 0.111,
+    "npc_mentions": {
+      "知情者": 7
+    },
+    "checks_per_action": 0.78,
+    "scene_transitions": 0,
+    "ending_chars": 16
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": 0.025,
+        "arousal": 0.25,
+        "sentences": 2
+      },
+      {
+        "valence": -0.019,
+        "arousal": 0.24,
+        "sentences": 4
+      },
+      {
+        "valence": 0.025,
+        "arousal": 0.275,
+        "sentences": 3
+      },
+      {
+        "valence": -0.011,
+        "arousal": 0.232,
+        "sentences": 5
+      },
+      {
+        "valence": -0.062,
+        "arousal": 0.287,
+        "sentences": 2
+      },
+      {
+        "valence": 0.0,
+        "arousal": 0.1,
+        "sentences": 1
+      },
+      {
+        "valence": -0.075,
+        "arousal": 0.296,
+        "sentences": 2
+      },
+      {
+        "valence": -0.136,
+        "arousal": 0.304,
+        "sentences": 4
+      },
+      {
+        "valence": -0.02,
+        "arousal": 0.269,
+        "sentences": 6
+      }
+    ],
+    "sentence_count": 29,
+    "coverage": 0.617,
+    "mean_valence": -0.033,
+    "mean_arousal": 0.26,
+    "arousal_std": 0.062,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 4,
+    "link_count": 4,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_02b",
+      "kn_03"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_03"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 4,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 0
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [],
+  "status": "pass"
+}

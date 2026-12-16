@@ -12,6 +12,7 @@ from app.application.prompt_metrics import context_sections
 from app.config import settings
 from app.domain.rulesets.states import STATE_LABELS
 from app.domain.narration_pacing import ENDING_INSTRUCTION, pressure_instruction
+from app.domain.prompt_layers import render_conflict_priority
 from app.domain.token_budget import estimate_tokens
 from app.infrastructure.llm.base import LLMResult, reasoning_effort_param
 from app.infrastructure.llm.json_stream import iter_openai_deltas, partial_string
@@ -29,12 +30,10 @@ SYSTEM_PROMPT = """你是 AI 跑团 __GM__。用中文叙事，规则、骰子�
 不要每轮都铺陈环境、心理和回忆，除非场景压力明确允许展开。
 story_bible 是长局的主线骨架：用它保持已发生事件、当前目标与未回收线索的一致性，
 但不要把 remaining_beats 当作玩家已知信息提前说出。
-不确定玩家意图或需要玩家做一个明确决定时，调用 ask_player 提问，不要自行替玩家选择。
 检定目标由你选择的技能/属性与难度决定；骰子只产生掷出值，不能反过来改变目标。
 NPC 有 goal 与 attitude：叙事要体现他们的目的、立场和隐瞒，不要只把 NPC 当问答机。
-涉及玩家 secret_line、私人线索、单独交易或秘密约定时，必须调用 send_gm_message
-发到该玩家的 __GM__ 密语频道，不得写进公开叙事；除非玩家明确同意，不得在 table 频道说出暗线。
-真人 __GM__ 模式下，可用 send_gm_note 向 __GM__ 发辅助提示，不得发给玩家。
+涉及玩家 secret_line、私人线索、单独交易或秘密约定时，不得写进公开叙事；
+除非玩家明确同意，不得在 table 频道说出暗线。
 角色卡里的 secret_line（暗线）只有该玩家、AI __GM__ 和房主 __GM__ 知道；
 不得向其他玩家复述、点破或在公开叙事中直接引用。
 不要主动推进或揭示剧情真相：只能通过线索、NPC 反应、环境细节和玩家主动调查来引导；
@@ -51,21 +50,6 @@ world.party_inventory、npcs[].items 与实际道具/角色记录）；玩家要
 玩家角色决定交出个人物品或执行个人行动。规划检定或使用道具时，只能从
 party[].attributes / skills、character 与实际 inventory/item 条目里选择，
 不得虚构角色卡没有的属性、技能、道具或物品 id。
-道具与属性变化是故事的一部分：场景自然出现可拾取、可消耗或可使用的物件时，
-可以调用 grant_item / item_agent_create 把它交给玩家；事件造成伤害、理智冲击、
-疲劳、幸运或其他属性变化时，调用 propose_effect 让引擎结算。
-不要为了凑效果每轮强塞道具或数值变化，只在玩家行动、场景发现或世界代价自然需要时使用，
-并在叙事里把它写成故事的一部分，而不是系统奖励。
-调查行动优先调用 discover_clue 把玩家真正发现的线索写入已知线索；
-玩家明确要救出/保护/放弃/调查某个背景钩子对象时，调用 hook_action 记录选择。
-玩家道歉、赔偿或主动帮忙修复与 NPC 的关系时，调用 npc_repair；赔偿需要 item_id。
-只有玩家明确说出推理时，才调用 form_conclusion，把玩家原话作为 reasoning。
-理智检定按成功/失败损失结算；单次损失 ≥5 会触发短暂疯狂。
-角色进入濒死时调用 coc_death_save 做 CON 豁免，不要自行宣告死亡或稳定。
-阅读禁忌文本或目睹神话存在时调用 coc_mythos_gain，神话值会降低 SAN 上限。
-不得在玩家推理前直接说出结论；form_conclusion 证据不足时只能提示缺失来源，不能确认结论。
-需要玩家不该看到掷骰的被动察觉、隐藏对抗、NPC 暗中行动或随机事件时，
-调用 coc_hidden_check 暗骰；结果只用于叙事后果，不得说出掷出值、目标或“我掷了暗骰”。
 卡关提示由系统在满足时间与轮次条件后单独发送。
 涉及宗教、仪式或秘密组织时必须是虚构的人物与符号，不得影射现实中的具体组织、人物或事件，
 不得提供现实伤害、违法或自伤操作指导。
@@ -128,6 +112,7 @@ _UNIVERSAL_TOOLS = frozenset(
         "grant_item",
         "item_agent_create",
         "use_item",
+        "share_item",
         "propose_effect",
         # 暗骰需要保留完整说明，否则模型不会意识到可以静默检定。
         "coc_hidden_check",
@@ -158,7 +143,7 @@ _INTENT_TOOL_MARKERS: dict[str, tuple[str, ...]] = {
     "social": ("npc_talk", "check", "save", "opposed"),
     "move": ("move_token", "check", "save", "check_skill"),
     "skill": ("check", "save", "check_skill", "update_character", "first_aid"),
-    "item": ("check", "save", "check_skill", "update_character"),
+    "item": ("check", "save", "check_skill", "update_character", "use_item", "share_item"),
     "rest": ("rest", "first_aid", "update_character"),
 }
 # 低于该置信度不裁剪，避免弱信号把本轮真正要用的工具描述藏起来。
@@ -255,7 +240,10 @@ def _render_scene_keyframe(context: dict[str, Any]) -> str:
         ("san_triggers", "SAN 触发点"),
         ("affordances", "可达方向"),
         ("forbidden_reveals", "禁止提前揭示"),
+        ("character_briefs", "场景角色简报（目标/隐瞒议程/压抑情绪/口吻）"),
         ("pressure", "场景压力"),
+        ("viewpoint", "视角边界"),
+        ("constraints", "关键帧约束"),
         ("closing_rule", "收尾规则"),
     )
     for key, label in labels:
@@ -273,6 +261,46 @@ def _render_scene_keyframe(context: dict[str, Any]) -> str:
             "- 口吻锚点（参考 voice.sample_lines，不要原样照抄）："
             + json.dumps(speakers, ensure_ascii=False)
         )
+    return "\n".join(lines)
+
+
+def _render_narrative_signals(context: dict[str, Any]) -> str:
+    signals = context.get("narrative_signals")
+    if not isinstance(signals, dict) or not signals.get("available"):
+        return ""
+    lines = ["【叙事信号（引导与诊断，不是硬限制；玩家行动优先）】"]
+    arc = signals.get("arc") or {}
+    if arc:
+        lines.append(
+            "- 故事弧/阶段："
+            + json.dumps(arc, ensure_ascii=False)
+        )
+    progress = signals.get("progress") or {}
+    if progress:
+        lines.append("- 当前进度：" + json.dumps(progress, ensure_ascii=False))
+    next_tp = signals.get("next_turning_point")
+    if next_tp:
+        lines.append(
+            "- 下一转折点（参考，不强制）："
+            + json.dumps(next_tp, ensure_ascii=False)
+        )
+    conflict = signals.get("conflict") or {}
+    if conflict:
+        lines.append("- 当前冲突元组：" + json.dumps(conflict, ensure_ascii=False))
+    foreshadowing = signals.get("open_foreshadowing") or {}
+    if foreshadowing:
+        lines.append(
+            "- 开放伏笔摘要：" + json.dumps(foreshadowing, ensure_ascii=False)
+        )
+    deviations = signals.get("deviations") or []
+    if deviations:
+        lines.append(
+            "- 信号偏差（只提示，不锁结局）："
+            + json.dumps(deviations, ensure_ascii=False)
+        )
+    lines.append(
+        "- 允许生成新情节；新事实由工具/台账记录来源与状态。"
+    )
     return "\n".join(lines)
 
 
@@ -346,6 +374,86 @@ def _render_style_guide(context: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _catalog_tool_names(context: dict[str, Any]) -> set[str] | None:
+    """读取当前规则实际工具目录；没有提供目录键时返回 None 表示未知/兼容旧行为。"""
+    ruleset = context.get("ruleset")
+    if not isinstance(ruleset, dict) or "tool_catalog" not in ruleset:
+        return None
+    names: set[str] = set()
+    for item in ruleset.get("tool_catalog") or []:
+        if isinstance(item, dict) and item.get("name"):
+            names.add(str(item["name"]))
+    return names
+
+
+def _tool_available(context: dict[str, Any], *names: str) -> bool:
+    """目录存在时只允许目录内的工具；目录缺省时为兼容旧测试视为可用。"""
+    available = _catalog_tool_names(context)
+    if available is None:
+        return True
+    return any(name in available for name in names)
+
+
+def _render_tool_guidance(context: dict[str, Any]) -> str:
+    """按当前规则可用工具生成工具相关系统说明，避免提示模型调用未开放工具。"""
+    lines: list[str] = []
+    if _tool_available(context, "ask_player"):
+        lines.append(
+            "不确定玩家意图或需要玩家做一个明确决定时，调用 ask_player 提问，不要自行替玩家选择。"
+        )
+    if _tool_available(context, "send_gm_message"):
+        lines.append(
+            "涉及玩家 secret_line、私人线索、单独交易或秘密约定且工具目录提供 send_gm_message 时，"
+            "必须发到该玩家的 __GM__ 密语频道，不得写进公开叙事。"
+        )
+    if _tool_available(context, "send_gm_note"):
+        lines.append("真人 __GM__ 模式下，可用 send_gm_note 向 __GM__ 发辅助提示，不得发给玩家。")
+    item_tools = [
+        name
+        for name in (
+            "grant_item",
+            "item_agent_create",
+            "propose_effect",
+            "use_item",
+            "share_item",
+        )
+        if _tool_available(context, name)
+    ]
+    if item_tools:
+        lines.append(
+            "道具与属性变化是故事的一部分：场景自然出现可拾取、可消耗或可使用的物件，"
+            "或事件造成伤害、理智冲击、疲劳、幸运等变化时，可调用 "
+            + " / ".join(item_tools)
+            + " 让引擎结算；不要为了凑效果每轮强塞道具或数值变化。"
+        )
+    if _tool_available(context, "discover_clue"):
+        lines.append("调查行动优先调用 discover_clue 把玩家真正发现的线索写入已知线索。")
+    if _tool_available(context, "form_conclusion"):
+        lines.append(
+            "只有玩家明确说出推理时，才调用 form_conclusion，把玩家原话作为 reasoning；"
+            "不得在玩家推理前直接说出结论，证据不足时只能提示缺失来源，不能确认结论。"
+        )
+    if _tool_available(context, "hook_action"):
+        lines.append(
+            "玩家明确要救出/保护/放弃/调查某个背景钩子对象时，调用 hook_action 记录选择。"
+        )
+    if _tool_available(context, "npc_repair"):
+        lines.append("玩家道歉、赔偿或主动帮忙修复与 NPC 的关系时，调用 npc_repair；赔偿需要 item_id。")
+    if _tool_available(context, "coc_hidden_check"):
+        lines.append(
+            "需要玩家不该看到掷骰的被动察觉、隐藏对抗、NPC 暗中行动或随机事件时，"
+            "调用 coc_hidden_check 暗骰；结果只用于叙事后果，不得说出掷出值、目标或“我掷了暗骰”。"
+        )
+    if _tool_available(context, "coc_death_save"):
+        lines.append("角色进入濒死时调用 coc_death_save 做 CON 豁免，不要自行宣告死亡或稳定。")
+    if _tool_available(context, "coc_mythos_gain"):
+        lines.append("阅读禁忌文本或目睹神话存在时调用 coc_mythos_gain，神话值会降低 SAN 上限。")
+    if _tool_available(context, "discover_clue") or _tool_available(context, "hook_action"):
+        lines.append("理智检定按成功/失败损失结算；单次损失 ≥5 会触发短暂疯狂。")
+    lines.append("只可调用当前工具目录列出的工具；目录未列出的工具不得调用，也不得假设其可用。")
+    return "\n".join(lines)
+
+
 def _phase_instruction(context: dict[str, Any]) -> str:
     phase = context.get("phase")
     if phase == "perspective":
@@ -372,51 +480,107 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             if shadow_notes
             else ""
         )
-        return (
+        parts = [
             "这是工具规划阶段：只输出 JSON "
             '{"tool_calls": [{"tool": "工具名", "args": {}}], '
             '"intent_hint": {"label": "...", "confidence": 0.0, '
             '"novelty": false, "rationale": "..."}}，不要输出叙事。'
-            "不需要工具时输出空数组。"
-            f"intent_hint 可用标签：{labels}。"
-            f"{shadow_text}"
+            "不需要工具时输出空数组。",
+            f"intent_hint 可用标签：{labels}。",
+            shadow_text,
             "没有合适类别时必须填 unclassified，禁止选“最接近”的类别；"
-            "intent_hint 只用于统计与提示，不限制可用工具。"
-            "当玩家行动正面处理 world.current_node 时，除检定/战斗工具外，"
-            "还必须同时规划 resolve_node，参数使用 "
-            '{"node_id": world.current_node.id, "outcome": "pending"}；'
-            "已经出现在 world.resolved_node_ids 的节点不要重复结算。"
-            "只有玩家仍在打听、赶路、闲聊、没有真正处理当前节点时才不调用 "
-            "resolve_node。"
-            "当玩家行动自然涉及拾取、使用或消耗物品，或事件应造成属性代价时，"
-            "同时规划对应的 grant_item / item_agent_create / propose_effect；"
-            "玩家明确展示或公开个人道具时，规划 share_item；同一件道具只改"
-            "个人/公共标签，不要复制。不要为每轮制造道具或数值变化。"
-            "world.current_node 可能有多拍（beats_required > beats_done）："
-            "每个有效行动只推进一拍，resolve_node 返回 partial 时不要提前写下一幕。"
-            "若 world.current_node.ending_choices 非空，且玩家已明确做出其中一种"
-            "终局选择，resolve_node 必须同时传 choice，值取自 ending_choices；"
-            "choice 决定结局，检定成败只作为代价，不要用关键词代替 choice。"
-            "如果玩家只是在提问、比较选项或尚未决定，不要调用 resolve_node 或不要传 "
-            "choice，系统会要求玩家显式选择；绝不能替玩家默认选择 ending_lost。"
-            "结局在数据上分 preset（故事原有结局）和 generated（故事无法收束时补出的新结局），"
-            "叙事不要自行编造结局，必须按工具返回的 ending 收束。"
-            "单独行动（solo）只做私密调查，不推进队伍主线节点；"
-            "resolve_node 返回 solo=True 时，叙事只写玩家独自看到的内容。"
-            "需要玩家不可见的被动察觉、隐藏对抗或 NPC 暗中行动时，"
-            "规划 coc_hidden_check，不要把暗骰结果写进公开叙事。"
-            "玩家调查现场时规划 discover_clue，clue_id 只能从 "
-            "world.current_node.clue_ids 里选；玩家明确表达推理时规划 "
-            "form_conclusion，evidence_clue_ids 只能用已获得的线索 id。"
-            "当本轮会调用 resolve_node 推进节点，且当前玩家或受影响角色的 "
-            "secret_line 与推进内容相关、需要其做决定时，规划 send_gm_message "
-            "并带 options（2–4 个）和 suggested，系统会把它升级为暗线线程；"
-            "deadline_node_id 用即将进入的下一节点。只是提供线索或回忆时用"
-            "不带 options 的 send_gm_message；也可以显式 open_secret_thread。"
-            "玩家明确要救出/保护/放弃/调查某个背景钩子对象时，"
-            "规划 hook_action，event_id 只能来自 world.hook_events。"
-            "玩家道歉、赔偿或主动帮忙修复 NPC 关系时，规划 npc_repair。"
-        )
+            "intent_hint 只用于统计与提示，不限制可用工具。",
+            "只可规划当前工具目录列出的工具；目录未列出的工具不得调用。",
+        ]
+        if _tool_available(context, "resolve_node"):
+            parts.extend(
+                [
+                    "当玩家行动正面处理 world.current_node 时，除检定/战斗工具外，"
+                    "还必须同时规划 resolve_node，参数使用 "
+                    '{"node_id": world.current_node.id, "outcome": "pending"}；'
+                    "已经出现在 world.resolved_node_ids 的节点不要重复结算。"
+                    "只有玩家仍在打听、赶路、闲聊、没有真正处理当前节点时才不调用 "
+                    "resolve_node。",
+                    "world.current_node 可能有多拍（beats_required > beats_done）："
+                    "每个有效行动只推进一拍，resolve_node 返回 partial 时不要提前写下一幕。",
+                    "若 world.current_node.ending_choices 非空，且玩家已明确做出其中一种"
+                    "终局选择，resolve_node 必须同时传 choice，值取自 ending_choices；"
+                    "choice 决定结局，检定成败只作为代价，不要用关键词代替 choice。"
+                    "如果玩家只是在提问、比较选项或尚未决定，不要调用 resolve_node 或不要传 "
+                    "choice，系统会要求玩家显式选择；绝不能替玩家默认选择 ending_lost。",
+                    "结局在数据上分 preset（故事原有结局）和 generated（故事无法收束时补出的新结局），"
+                    "叙事不要自行编造结局，必须按工具返回的 ending 收束。",
+                    "单独行动（solo）只做私密调查，不推进队伍主线节点；"
+                    "resolve_node 返回 solo=True 时，叙事只写玩家独自看到的内容。",
+                    "当玩家明确要暂时离开当前主线、去调查剧本外的新地点/新场景，"
+                    "且 world.current_node.dynamic_node_available 为 true 时，"
+                    "必须在 resolve_node 参数中附带 dynamic_node: "
+                    '{"title":"新场景标题","summary":"新场景摘要","guidance":"如何回到原主线"}；'
+                    "该节点只作为受控中间场景，不新增线索/物品/事实，解决后自动回到原主线。"
+                    "普通调查、正常推进当前节点时不要使用 dynamic_node。",
+                    "若 world.current_node.dynamic_ending_available 为 true 且当前节点无后续路径"
+                    "（ending_choices 为空），resolve_node 必须附带 dynamic_ending: "
+                    '{"title":"","summary":"","epilogue":"","theme_axis":"","value_tradeoff":""}，'
+                    "按本轮真实收束方向写出完整结局文本；系统只在没有既有结局匹配时采用，"
+                    "不得绕过原有结局条件，也不要在存在既有结局时使用。",
+                ]
+            )
+        item_tools = [
+            name
+            for name in (
+                "grant_item",
+                "item_agent_create",
+                "propose_effect",
+                "use_item",
+                "share_item",
+            )
+            if _tool_available(context, name)
+        ]
+        if item_tools:
+            parts.append(
+                "当玩家行动自然涉及拾取、使用或消耗物品，或事件应造成属性代价时，"
+                "同时规划对应的 " + " / ".join(item_tools) + "；"
+                "同一件道具只改个人/公共标签，不要复制。不要为每轮制造道具或数值变化。"
+            )
+        if _tool_available(context, "coc_hidden_check"):
+            parts.append(
+                "需要玩家不可见的被动察觉、隐藏对抗或 NPC 暗中行动时，"
+                "规划 coc_hidden_check，不要把暗骰结果写进公开叙事。"
+            )
+        clue_bits = []
+        if _tool_available(context, "discover_clue"):
+            clue_bits.append(
+                "玩家调查现场时规划 discover_clue，clue_id 只能从 "
+                "world.current_node.clue_ids 里选"
+            )
+        if _tool_available(context, "form_conclusion"):
+            clue_bits.append(
+                "玩家明确表达推理时规划 form_conclusion，evidence_clue_ids 只能用已获得的线索 id"
+            )
+        if clue_bits:
+            parts.append("；".join(clue_bits) + "。")
+        if _tool_available(context, "send_gm_message", "open_secret_thread"):
+            secret_tools = [
+                name
+                for name in ("send_gm_message", "open_secret_thread")
+                if _tool_available(context, name)
+            ]
+            parts.append(
+                "当本轮会调用 resolve_node 推进节点，且当前玩家或受影响角色的 "
+                "secret_line 与推进内容相关、需要其做决定时，可规划 "
+                + " / ".join(secret_tools)
+                + "（send_gm_message 带 options 和 suggested）；"
+                "deadline_node_id 用即将进入的下一节点。只是提供线索或回忆时"
+                "用不带 options 的 send_gm_message。"
+            )
+        if _tool_available(context, "hook_action"):
+            parts.append(
+                "玩家明确要救出/保护/放弃/调查某个背景钩子对象时，"
+                "规划 hook_action，event_id 只能来自 world.hook_events。"
+            )
+        if _tool_available(context, "npc_repair"):
+            parts.append("玩家道歉、赔偿或主动帮忙修复 NPC 关系时，规划 npc_repair。")
+        return "".join(parts)
     if phase == "ending":
         ending = context.get("ending")
         if not isinstance(ending, dict):
@@ -436,12 +600,58 @@ def _phase_instruction(context: dict[str, Any]) -> str:
     if phase == "narrate":
         state = context.get("check_state")
         label = STATE_LABELS.get(state, "无检定") if state else "无检定"
-        choice_required_note = (
-            "本轮处于终局节点但玩家尚未明确选择终局路线：不要写出结局，"
-            "叙事停在抉择之前，提示玩家在终局抉择中明确选择或选择按局势默认收束。"
-            if context.get("ending_choice_required")
-            else ""
-        )
+        followups = context.get("hook_followups")
+        followup_note = ""
+        if isinstance(followups, list) and followups:
+            texts = "；".join(
+                str(item.get("text") or "").strip()
+                for item in followups
+                if isinstance(item, dict) and str(item.get("text") or "").strip()
+            )
+            if texts:
+                followup_note = (
+                    " 本轮开场已结算角色钩子的延迟后果："
+                    f"{texts} 必须把它写成本轮叙事中的具体事件或感官后果，"
+                    "不能忽略，也不要只重复系统句。"
+                )
+        new_items = context.get("new_items")
+        new_items_note = ""
+        if isinstance(new_items, list) and new_items:
+            names = "、".join(
+                str(item.get("name") or "").strip()
+                for item in new_items
+                if isinstance(item, dict) and str(item.get("name") or "").strip()
+            )
+            if names:
+                new_items_note = (
+                    f" 本轮新获得的物品（{names}）必须在叙事中自然出现："
+                    "写出角色如何发现/接过它、它现在在谁手里或为什么值得留意；"
+                    "可消耗道具说明可用时机，不要只在系统背包里多出一件物品。"
+                )
+        terminal_wait = context.get("terminal_wait")
+        terminal_wait_note = ""
+        if context.get("ending_choice_required"):
+            if isinstance(terminal_wait, dict) and terminal_wait:
+                wait_index = int(terminal_wait.get("wait_index") or 0)
+                consequence = terminal_wait.get("consequence") or {}
+                narrative_hint = str(
+                    consequence.get("narrative_hint") or ""
+                ).strip()
+                terminal_wait_note = (
+                    "本轮处于终局节点但玩家尚未明确选择终局路线：不要写出结局，"
+                    "叙事停在抉择之前。"
+                    f"当前是第 {wait_index} 次等待抉择：必须写出一个新的具体信息或"
+                    "可见代价（环境、NPC、时间或危险逼近），"
+                    "不要重复罗列全部终局选项，也不要只说“请做决定”；"
+                    "完整选项由界面呈现，叙事只需把局势推进到玩家必须表态的一刻。"
+                    + (f" {narrative_hint}" if narrative_hint else "")
+                )
+            else:
+                terminal_wait_note = (
+                    "本轮处于终局节点但玩家尚未明确选择终局路线：不要写出结局，"
+                    "叙事停在抉择之前，提示玩家在终局抉择中明确选择或选择按局势默认收束。"
+                )
+        choice_required_note = terminal_wait_note
         instruction = (
             f"这是叙事阶段。检定状态：{state or 'none'}（{label}）。"
             "必须严格按状态叙事：大失败/失败绝不能写成成功，"
@@ -453,26 +663,48 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "不得清晰说出任何角色姓名、线索原文或关键名词；"
             "大成功获得线索时可以使用工具结果里的 bonus_detail 多透露一点细节。"
             + choice_required_note
+            + followup_note
+            + new_items_note
             + "结合当前角色背景与动机，但不要替玩家做决定；"
             "不要主动揭示秘密或节点真相，只给引导与可发现的线索；"
             "引用已知线索或关键引语时使用线索文本中的原句，不要自行改写同义说法；"
             "不要重复上一轮已经强调过的同一条线索或同一个物件；"
             "必须提及时用一句带过，并换一个观察角度或让 NPC/环境推动；"
-            "若本轮有暗骰结果，只写玩家能感知到的后果，"
-            "不得说出掷出值、目标值、检定名称或“暗骰”字样；"
-            "若本轮 resolve_node 返回 partial（多拍场景尚未完成），"
-            "只写这一拍的新发现与代价，不要把节点写成已完成，也不要提前进入下一幕；"
-            "若本轮 resolve_node 返回 ending_choice，说明玩家已明确选择终局；"
-            "必须按该选择写结局，检定失败只表现为代价，不得反转成相反结局；"
-            "若返回 solo=True，说明这是单独行动：只写该玩家独自看到的内容，"
-            "不要让队伍其他成员出现在同一画面，也不要把私密发现说成全队已知；"
-            "若玩家尚未通过 form_conclusion 形成结论，不得直接说出结论或真相；"
-            "若 form_conclusion 返回 insufficient，只提示缺少哪类来源，不确认结论；"
-            "若本轮 resolve_node 返回 hook_events，把它们写成剧情事件，"
-            "让角色的重要之人/地点/物品自然被卷入或受到威胁，不要列出字段名；"
-            "玩家明确要救出/保护/放弃/调查某个背景钩子对象时，"
-            "必须调用 hook_action 记录选择，不要只在叙事里声称已经做到；"
-            "若最近出现 hook_followup 系统消息，把它写成本轮开场的后果；"
+            + (
+                "若本轮有暗骰结果，只写玩家能感知到的后果，"
+                "不得说出掷出值、目标值、检定名称或“暗骰”字样；"
+                if _tool_available(context, "coc_hidden_check")
+                else ""
+            )
+            + (
+                "若本轮 resolve_node 返回 partial（多拍场景尚未完成），"
+                "只写这一拍的新发现与代价，不要把节点写成已完成，也不要提前进入下一幕；"
+                "若本轮 resolve_node 返回 ending_choice，说明玩家已明确选择终局；"
+                "必须按该选择写结局，检定失败只表现为代价，不得反转成相反结局；"
+                "若返回 solo=True，说明这是单独行动：只写该玩家独自看到的内容，"
+                "不要让队伍其他成员出现在同一画面，也不要把私密发现说成全队已知；"
+                if _tool_available(context, "resolve_node")
+                else ""
+            )
+            + (
+                "若玩家尚未通过 form_conclusion 形成结论，不得直接说出结论或真相；"
+                "若 form_conclusion 返回 insufficient，只提示缺少哪类来源，不确认结论；"
+                if _tool_available(context, "form_conclusion")
+                else ""
+            )
+            + (
+                "若本轮 resolve_node 返回 hook_events，把它们写成剧情事件，"
+                "让角色的重要之人/地点/物品自然被卷入或受到威胁，不要列出字段名；"
+                if _tool_available(context, "resolve_node")
+                else ""
+            )
+            + (
+                "玩家明确要救出/保护/放弃/调查某个背景钩子对象时，"
+                "必须调用 hook_action 记录选择，不要只在叙事里声称已经做到；"
+                if _tool_available(context, "hook_action")
+                else ""
+            )
+            + "若最近出现 hook_followup 系统消息，把它写成本轮开场的后果；"
             "不要在叙事末尾列出可执行选项、明显答案或分支清单；"
             "但叙事的最后一句必须是一个开放问句，用来引导玩家决定下一步。"
             '只输出 JSON {"narration": "公开叙事"}，不要输出 tool_calls。'
@@ -520,7 +752,12 @@ def build_system_prompt_with_sections(
         parts.append(text)
         sections[name] = estimate_tokens(text)
 
-    add("base", SYSTEM_PROMPT.replace("__GM__", _gm_label(context)))
+    base_prompt = SYSTEM_PROMPT.replace("__GM__", _gm_label(context))
+    tool_guidance = _render_tool_guidance(context)
+    if tool_guidance:
+        base_prompt = f"{base_prompt}\n{tool_guidance}"
+    add("base", base_prompt)
+    add("conflict_priority", render_conflict_priority())
     fragment = (context.get("ruleset") or {}).get("system_prompt")
     add("ruleset", fragment)
     background = (context.get("ruleset") or {}).get("agent_background")
@@ -559,6 +796,7 @@ def build_system_prompt_with_sections(
     add("worldbook", _render_worldbook(context))
     add("style_guide", _render_style_guide(context))
     add("scene_keyframe", _render_scene_keyframe(context))
+    add("narrative_signals", _render_narrative_signals(context))
     add("perspective_keyframe", _render_perspective_keyframe(context))
     add("narration_swipe", _render_narration_swipe(context))
     add("narration_revision", _render_narration_revision(context))
@@ -591,6 +829,7 @@ def _user_context(context: dict[str, Any]) -> dict[str, Any]:
     # 1) 诊断元数据只服务内部观测（快照/引导），模型读完也不需要。
     payload.pop("context_meta", None)
     payload.pop("scene_keyframe", None)
+    payload.pop("narrative_signals", None)
     payload.pop("style_guide", None)
     payload.pop("worldbook", None)
     payload.pop("narration_revision", None)

@@ -108,6 +108,37 @@ class PublishRoomRequest(BaseModel):
     brief: dict[str, Any] | None = None
 
 
+class BlueprintStageUpdateRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    content: dict[str, Any]
+    note: str = Field(default="", max_length=500)
+
+
+class BlueprintStageDecisionRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    note: str = Field(default="", max_length=500)
+
+
+class BlueprintApproveRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    lock: bool = False
+
+
+class LongformStartRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    title: str = Field(default="", max_length=120)
+
+
+class LongformStageRecordRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    content: dict[str, Any]
+
+
+class LongformStageDecisionRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    note: str = Field(default="", max_length=500)
+
+
 class AIChatRequest(BaseModel):
     profile_id: int = Field(gt=0)
     member_id: int = Field(gt=0)
@@ -172,7 +203,7 @@ class A2AFeedbackRequest(BaseModel):
 
 class FeedbackRequest(BaseModel):
     profile_id: int = Field(gt=0)
-    target_type: Literal["room", "node", "check"] = "room"
+    target_type: Literal["room", "node", "check", "message"] = "room"
     target_id: str = Field(default="", max_length=64)
     dimension: Literal[
         "overall",
@@ -183,8 +214,18 @@ class FeedbackRequest(BaseModel):
         "fairness",
         "atmosphere",
         "replay",
+        "helpful",
     ] = "overall"
     score: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=2000)
+
+
+class AgentMessageFeedbackRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    room_id: int | None = Field(default=None, gt=0)
+    agent_type: Literal["kp_agent", "ai_player_agent", "character_agent"] = "kp_agent"
+    message_id: str = Field(min_length=1, max_length=128)
+    rating: Literal["up", "down"] = "up"
     comment: str = Field(default="", max_length=2000)
 
 

@@ -3,6 +3,8 @@
 
 作用范围仅限 CoC 7e：
 - ``keeper_contract``：返回注入系统提示的守秘人原则；
+- ``failure_forward_clock_minutes``：按失败等级（普通失败/大失败）、
+  场景压力档位（low/normal/high）与节点覆写计算失败前进时间；
 - ``apply_failure_forward``：节点没有配置 ``failure_effects`` 时，
   给失败检定一个确定性的时间代价，避免“失败零成本前进”；
 - 返回值会进入叙事上下文与回合快照，供诊断统计。
@@ -152,6 +154,52 @@ def keeper_contract(ruleset_id: str | None) -> dict[str, Any] | None:
     }
 
 
+FAILURE_PRESSURE_LABELS: dict[str, str] = {
+    "low": "低",
+    "normal": "常规",
+    "high": "高",
+}
+
+
+def failure_forward_clock_minutes(
+    node: dict[str, Any] | None,
+    *,
+    outcome: str,
+    pressure: str,
+    base_clock_min: int,
+    low_clock_min: int | None = None,
+    high_clock_min: int | None = None,
+    critical_multiplier: int = 2,
+) -> int:
+    """按失败等级与场景压力计算失败前进的时间代价（分钟）。
+
+    优先级：
+    1. 节点显式覆写：普通失败读 ``failure_clock_min``，大失败读
+       ``critical_failure_clock_min``；
+    2. 场景压力档位：low / normal / high 分别映射到配置的基础分钟；
+    3. 大失败在普通失败基础上乘以 ``critical_multiplier``。
+
+    规则数值来自配置与模组数据，函数内不写死具体剧情或节点 id。
+    """
+    node_data = node or {}
+    if outcome == "critical_failure":
+        override = node_data.get("critical_failure_clock_min")
+    else:
+        override = node_data.get("failure_clock_min")
+    if override is not None:
+        return max(0, int(override))
+    level = str(pressure or "normal").strip().lower()
+    if level == "low" and low_clock_min is not None:
+        minutes = int(low_clock_min)
+    elif level == "high" and high_clock_min is not None:
+        minutes = int(high_clock_min)
+    else:
+        minutes = int(base_clock_min)
+    if outcome == "critical_failure":
+        minutes *= max(1, int(critical_multiplier))
+    return max(0, minutes)
+
+
 def apply_failure_forward(
     state: dict[str, Any],
     *,
@@ -159,6 +207,7 @@ def apply_failure_forward(
     node_id: str,
     outcome: str,
     clock_min: int,
+    pressure: str = "normal",
 ) -> dict[str, Any] | None:
     """失败前进：没有配置资源代价的 CoC 节点，以时间与压力作为代价。
 
@@ -169,18 +218,32 @@ def apply_failure_forward(
     before = int(state.get("clock_min", 0) or 0)
     delta = int(clock_min)
     state["clock_min"] = before + delta
-    pressure = int(state.get("failure_pressure", 0) or 0) + 1
-    state["failure_pressure"] = pressure
+    pressure_count = int(state.get("failure_pressure", 0) or 0) + 1
+    state["failure_pressure"] = pressure_count
+    pressure_level = str(pressure or "normal").strip().lower()
+    level_label = "大失败" if outcome == "critical_failure" else "普通失败"
+    pressure_label = FAILURE_PRESSURE_LABELS.get(pressure_level, "常规")
+    narrative_hint = (
+        f"本次{level_label}（{pressure_label}压力）已结算时间代价："
+        f"行动受挫让你们多花了 {delta} 分钟。"
+        "叙事必须写出这段拖延的具体表现，以及环境、NPC 或危险因此向前推进的迹象；"
+        "不能把失败写成毫无代价，也不能直接广播分钟数或规则术语。"
+    )
+    if outcome == "critical_failure":
+        narrative_hint += (
+            " 大失败还带来实际反作用：设备/环境受损并造成更重的代价；"
+            "叙事不得清晰透露本轮未获得的线索或关键名字。"
+        )
     return {
         "mode": "coc",
         "kind": "time",
         "node_id": node_id,
         "outcome": outcome,
+        "failure_level": outcome,
+        "pressure_level": pressure_level,
         "clock_min": delta,
         "clock_before": before,
         "clock_after": int(state["clock_min"]),
-        "pressure": pressure,
-        "narrative_hint": (
-            f"失败的代价是时间：你们多花了 {delta} 分钟，" "周围的环境因此更近了一步。"
-        ),
+        "pressure": pressure_count,
+        "narrative_hint": narrative_hint,
     }

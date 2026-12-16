@@ -1,0 +1,418 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 1,
+    "code": "A72KL5",
+    "title": "潮线以下",
+    "module_id": "generated_199916",
+    "ruleset_id": "custom_d100",
+    "status": "playing",
+    "started_at": "2026-12-16 08:31:25.042925",
+    "ended_at": ""
+  },
+  "observed": {
+    "actions": 1,
+    "public_checks": 1,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "visible_tool_errors": 0,
+    "items_created": 0,
+    "items_used": 0,
+    "clues": [
+      "clue_01"
+    ],
+    "resolved_nodes": [],
+    "unresolved_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "node_path": [],
+    "ending": {},
+    "terminal_wait": {
+      "events": 0,
+      "measured_events": 0,
+      "with_info_or_cost": 0,
+      "info_or_cost_rate": null,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 0
+    },
+    "hook_lifecycle": {
+      "hooks_triggered": 2,
+      "hooks_followed_up": 0,
+      "hooks_resolved": 0,
+      "followup_rate": 0.0,
+      "resolution_rate": 0.0
+    },
+    "case_fact_specificity": {
+      "available": true,
+      "causal_chain_length": 3,
+      "complete_fact_count": 3,
+      "complete_fact_rate": 1.0,
+      "clue_specificity_rate": 1.0,
+      "npc_knowledge_specificity_rate": 1.0,
+      "worldbook_specificity_rate": 0.8,
+      "conclusion_specificity_rate": 1.0,
+      "method": "exact fact term or character-bigram overlap >= 0.15 with case_facts; diagnostic only"
+    },
+    "narrative_depth": {
+      "npc_count": 2,
+      "npc_with_relations": 2,
+      "npc_relation_edges": 2,
+      "npc_knowledge_tier_count": 6,
+      "clue_count": 5,
+      "misleading_clue_count": 1,
+      "misleading_clue_ids": [
+        "clue_red_herring"
+      ],
+      "conclusion_count": 2,
+      "conclusion_with_evidence_groups": 2,
+      "max_evidence_groups": 3,
+      "ending_count": 7,
+      "ending_theme_axes": [
+        "alliance",
+        "bond",
+        "containment",
+        "failure",
+        "self_preservation",
+        "truth"
+      ],
+      "ending_theme_axis_count": 6
+    },
+    "story_depth": {
+      "controlling_idea_present": true,
+      "dramatic_question_present": true,
+      "world_facts_count": 8,
+      "information_boundaries_count": 3,
+      "character_profile_count": 3,
+      "character_profile_complete_count": 3,
+      "character_profile_complete_rate": 1.0,
+      "character_arc_count": 3,
+      "acts_count": 3,
+      "sequences_count": 3,
+      "event_graph_count": 3,
+      "event_graph_node_coverage": 1.0,
+      "event_graph_orphans": 0,
+      "desire_conflict_event_count": 3,
+      "desire_conflict_coverage": 1.0,
+      "desire_conflict_complete_rate": 1.0,
+      "scene_plan_count": 3,
+      "scene_plan_coverage": 1.0,
+      "foreshadowing_record_count": 4,
+      "foreshadowing_planned_count": 4,
+      "foreshadowing_paid_count": 0,
+      "foreshadowing_unresolved_rate": 1.0,
+      "foreshadowing_plan_node_count": 3
+    },
+    "story_planning": {
+      "compass_present": true,
+      "rolling_plan_waves": 2,
+      "rolling_plan_sequences_per_wave": 2,
+      "rolling_plan_complete": true,
+      "fabula_event_count": 3,
+      "fabula_actor_view_count": 9,
+      "syuzhet_entry_count": 3,
+      "consistency_ok": true,
+      "consistency_error_count": 0,
+      "consistency_warning_count": 0
+    },
+    "story_review": {
+      "ok": true,
+      "error_count": 0,
+      "warning_count": 0,
+      "revision_count": 0,
+      "llm_review_used": false,
+      "rubric": {
+        "theme": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "characters": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "plot": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "pacing": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "style": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "foreshadowing": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "knowledge": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "consistency": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        },
+        "llm": {
+          "status": "pass",
+          "issue_count": 0,
+          "codes": []
+        }
+      },
+      "segmented_quality": {
+        "segments": [
+          {
+            "segment": "front",
+            "node_count": 1,
+            "node_ids": [
+              "kn_01"
+            ],
+            "clue_count": 1,
+            "event_count": 1,
+            "scene_plan_complete_rate": 1.0,
+            "character_brief_count": 2,
+            "foreshadow_op_count": 3
+          },
+          {
+            "segment": "middle",
+            "node_count": 1,
+            "node_ids": [
+              "kn_02"
+            ],
+            "clue_count": 4,
+            "event_count": 1,
+            "scene_plan_complete_rate": 1.0,
+            "character_brief_count": 2,
+            "foreshadow_op_count": 4
+          },
+          {
+            "segment": "back",
+            "node_count": 1,
+            "node_ids": [
+              "kn_03"
+            ],
+            "clue_count": 0,
+            "event_count": 1,
+            "scene_plan_complete_rate": 1.0,
+            "character_brief_count": 2,
+            "foreshadow_op_count": 4
+          }
+        ],
+        "degradation_flagged": false
+      }
+    },
+    "foreshadowing_lifecycle": {
+      "total_records": 4,
+      "status_counts": {
+        "planned": 4
+      },
+      "paid_count": 0,
+      "overdue_count": 0,
+      "dropped_count": 0,
+      "unresolved_count": 4,
+      "unresolved_rate": 1.0,
+      "event_counts": {
+        "foreshadow.planted": 0,
+        "foreshadow.updated": 0,
+        "foreshadow.paid_off": 0,
+        "foreshadow.overdue": 0
+      },
+      "records": [
+        {
+          "foreshadow_id": "fs_tide_truth",
+          "tier": "strategic",
+          "status": "planned",
+          "expected_payoff_node": "kn_03",
+          "deferred_reason": ""
+        },
+        {
+          "foreshadow_id": "fs_hook_person",
+          "tier": "tactical",
+          "status": "planned",
+          "expected_payoff_node": "kn_03",
+          "deferred_reason": ""
+        },
+        {
+          "foreshadow_id": "fs_hook_item",
+          "tier": "tactical",
+          "status": "planned",
+          "expected_payoff_node": "kn_03",
+          "deferred_reason": ""
+        },
+        {
+          "foreshadow_id": "fs_hook_place",
+          "tier": "tactical",
+          "status": "planned",
+          "expected_payoff_node": "kn_03",
+          "deferred_reason": ""
+        }
+      ]
+    },
+    "item_usage_rate": null,
+    "snapshot_count": 2,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 2,
+    "clue_source_visibility_avg": 1.0,
+    "clue_source_visibility_samples": 1,
+    "missing_required_facts": 0,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 1,
+      "session_start": 1
+    },
+    "rag_hits": 1,
+    "rag_used": 0,
+    "rag_used_rate": 0.0
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我检查「引子：潮线以下」现场留下的痕迹，并询问知情者",
+        "response_events": [
+          {
+            "seq": 9,
+            "type": "state.changed"
+          },
+          {
+            "seq": 14,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 1,
+      "responded": 1,
+      "meaningful": 1,
+      "npc": 0,
+      "environment": 0,
+      "time": 1,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 2,
+    "actions": 1,
+    "narration_chars_avg": 175.0,
+    "narration_chars_p95": 179,
+    "narration_chars_max": 179,
+    "action_chars_avg": 26.0,
+    "dialogue_char_rate": 0.071,
+    "npc_mentions": {
+      "老周": 2,
+      "林嫂": 2
+    },
+    "checks_per_action": 1.0,
+    "scene_transitions": 0,
+    "ending_chars": 0
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.015,
+        "arousal": 0.278,
+        "sentences": 4
+      },
+      {
+        "valence": -0.075,
+        "arousal": 0.225,
+        "sentences": 1
+      }
+    ],
+    "sentence_count": 5,
+    "coverage": 0.357,
+    "mean_valence": -0.027,
+    "mean_arousal": 0.267,
+    "arousal_std": 0.027,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 3,
+    "link_count": 2,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_03"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 11,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 0
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [],
+  "status": "pass"
+}

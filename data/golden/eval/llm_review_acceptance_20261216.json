@@ -1,0 +1,153 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "room_id": 1,
+  "title": "潮线以下",
+  "database_url": "sqlite:///./data/gen_eval_20261216_v4_layered2.db",
+  "llm_review_used": true,
+  "llm_review_status": "used",
+  "ok": true,
+  "error_count": 0,
+  "warning_count": 8,
+  "llm_issues": [
+    {
+      "code": "llm.duplicate_npc_function",
+      "dimension": "characters",
+      "severity": "warning",
+      "detail": "老周和林嫂的作用完全一样：都用自然现象岔开话题，都用“你要问…，先…”的句式回避，都知道暗道却不肯说；两场问话因此只是换词，没有形成不同阻力。应让二人的底线和会松口的条件彼此不同，并让他们在 kn_02 因不同理由分别松动。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    },
+    {
+      "code": "llm.antagonist_absent",
+      "dimension": "characters",
+      "severity": "warning",
+      "detail": "罗七没有 npcs 条目，阿顺也没有条目；结局场景里要对抗的罗七没有外貌、声音和自身欲望，终局压力只能由潮水来承担。缺少反派会削弱“合作/离开/救人”等选项的对手压力，也削弱“与罗七谈判”的可执行性。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    },
+    {
+      "code": "llm.protagonist_stake_missing",
+      "dimension": "characters",
+      "severity": "warning",
+      "detail": "调查者（记者）自身没有被定义欲望、恐惧或软肋，dilemma 的代价全部落在老周、林嫂、阿顺身上；作出选择对调查者个人没有成本，导致 desire_conflict_logic 只有外部权衡，缺少内外双重代价。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    },
+    {
+      "code": "llm.prop_provenance_gap",
+      "dimension": "plot",
+      "severity": "warning",
+      "detail": "终局必需的“旧钥匙”（kn_03 对应暗道铁门）在前两幕的必须事实和 foreshadowing_records 中都没有出现或埋下伏笔，等于凭空出现；需要为它指定来源场景和持有人。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    },
+    {
+      "code": "llm.notebook_owner_unclear",
+      "dimension": "plot",
+      "severity": "warning",
+      "detail": "“采访笔记本”的归属与获取路径没有建立：它属于沈桅还是调查者？kn_01 只说“被水泡皱的潮汐表”，kn_02 又要求“笔记本盐渍与暗道入口水痕对应”；调查者需在 kn_02 前持本并接触入口水痕，但前幕未交代这两点，且潮汐表与笔记本是同物还是两物含混。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    },
+    {
+      "code": "llm.payoff_without_setup",
+      "dimension": "plot",
+      "severity": "warning",
+      "detail": "fs_hook_person 声明以“暗道敲击声”做 reveal，但 kn_01、kn_02 的必须事实都没有声响起伏；同时沈桅生死未定，dramatic question 用“确认真相”而终局提供“救人”，却缺一条连续的存活信号（敲击声须在早段实际落场）。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    },
+    {
+      "code": "llm.tide_phase_ambiguity",
+      "dimension": "plot",
+      "severity": "warning",
+      "detail": "现场时间锚在退潮窗口尾声，却写脚印“中途被涨水抹去”，未说明这是前一夜涨潮所为；且灯塔日志压痕“17:35”与本次 17:20—17:50 窗口时间重合，未把两夜标清，容易被读成同一天。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    },
+    {
+      "code": "llm.info_overload_per_scene",
+      "dimension": "pacing",
+      "severity": "warning",
+      "detail": "每幕的必须事实与 foreshadow_ops 叠加到 7—8 条；kn_01 同时处理物证、日志缺页和两位证人回避，kn_03 又把全部 reveal 与多种终局出路并排。信息密度过高，缺少冷却和升级节拍，高潮被选项清单稀释。",
+      "evidence": {
+        "source": "llm_review"
+      }
+    }
+  ],
+  "rubric": {
+    "theme": {
+      "status": "pass",
+      "issue_count": 0,
+      "codes": []
+    },
+    "characters": {
+      "status": "warn",
+      "issue_count": 3,
+      "codes": [
+        "llm.antagonist_absent",
+        "llm.duplicate_npc_function",
+        "llm.protagonist_stake_missing"
+      ]
+    },
+    "plot": {
+      "status": "warn",
+      "issue_count": 4,
+      "codes": [
+        "llm.notebook_owner_unclear",
+        "llm.payoff_without_setup",
+        "llm.prop_provenance_gap",
+        "llm.tide_phase_ambiguity"
+      ]
+    },
+    "pacing": {
+      "status": "warn",
+      "issue_count": 1,
+      "codes": [
+        "llm.info_overload_per_scene"
+      ]
+    },
+    "style": {
+      "status": "pass",
+      "issue_count": 0,
+      "codes": []
+    },
+    "foreshadowing": {
+      "status": "pass",
+      "issue_count": 0,
+      "codes": []
+    },
+    "knowledge": {
+      "status": "pass",
+      "issue_count": 0,
+      "codes": []
+    },
+    "consistency": {
+      "status": "pass",
+      "issue_count": 0,
+      "codes": []
+    },
+    "llm": {
+      "status": "warn",
+      "issue_count": 8,
+      "codes": [
+        "llm.antagonist_absent",
+        "llm.duplicate_npc_function",
+        "llm.info_overload_per_scene",
+        "llm.notebook_owner_unclear",
+        "llm.payoff_without_setup",
+        "llm.prop_provenance_gap",
+        "llm.protagonist_stake_missing",
+        "llm.tide_phase_ambiguity"
+      ]
+    }
+  }
+}

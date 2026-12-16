@@ -19,6 +19,9 @@ from pathlib import Path
 from typing import Any
 
 from app.application.debug_snapshot import DebugSnapshotService
+from app.domain.story_depth import story_depth_report
+from app.domain.story_foreshadow import foreshadow_state_report
+from app.domain.story_planning import story_planning_report
 from app.config import settings
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
@@ -260,12 +263,34 @@ def _snapshot_metrics(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
         int((snapshot.get("payload") or {}).get("rag_used_count") or 0)
         for snapshot in snapshots
     )
+    clue_visibility_rates = [
+        float(visibility["source_visible_rate"])
+        for snapshot in snapshots
+        if isinstance(
+            (payload := (snapshot.get("payload") or {})).get(
+                "clue_source_visibility"
+            ),
+            dict,
+        )
+        and isinstance(
+            (visibility := payload.get("clue_source_visibility") or {}).get(
+                "source_visible_rate"
+            ),
+            (int, float),
+        )
+    ]
     return {
         "snapshot_count": len(snapshots),
         "required_fact_recall_avg": (
             round(sum(recalls) / len(recalls), 3) if recalls else None
         ),
         "required_fact_samples": len(recalls),
+        "clue_source_visibility_avg": (
+            round(sum(clue_visibility_rates) / len(clue_visibility_rates), 3)
+            if clue_visibility_rates
+            else None
+        ),
+        "clue_source_visibility_samples": len(clue_visibility_rates),
         "missing_required_facts": missing,
         "validation_issues": validation_issues,
         "validation_blocked_turns": blocked,
@@ -519,6 +544,251 @@ def _dialogue_chars(text: str) -> int:
             total += end - begin - 1
             start = end + 1
     return total
+
+
+def case_fact_report(run_sheet: dict[str, Any]) -> dict[str, Any]:
+    """生成式故事结构化事实覆盖率（非生成式/无 case_facts 时标记不可用）。"""
+    facts = (run_sheet or {}).get("case_facts")
+    if not isinstance(facts, dict) or not facts:
+        return {"available": False}
+    chain = [
+        item
+        for item in facts.get("causal_chain") or []
+        if isinstance(item, dict)
+    ]
+    required_fields = ("who", "when", "where", "what", "why", "evidence")
+    complete = sum(
+        1
+        for item in chain
+        if all(str(item.get(field) or "").strip() for field in required_fields)
+    )
+    subject = str(facts.get("subject") or "")
+    place = str(facts.get("place") or "")
+    evidence_values = {
+        str(item.get("evidence") or "")
+        for item in chain
+        if str(item.get("evidence") or "")
+    }
+    terms = {
+        term
+        for term in (
+            subject,
+            place,
+            str(facts.get("item") or ""),
+            str(facts.get("motive") or ""),
+            str(facts.get("cause") or ""),
+            *evidence_values,
+        )
+        if term
+    }
+
+    def _bigrams(text: str) -> set[str]:
+        chars = [char for char in str(text or "").lower() if char.isalnum()]
+        if len(chars) < 2:
+            return set()
+        return {
+            "".join(chars[index : index + 2])
+            for index in range(len(chars) - 1)
+        }
+
+    reference_text = json.dumps(facts, ensure_ascii=False)
+    reference_grams = _bigrams(reference_text)
+
+    def contains_any(text: str) -> bool:
+        value = str(text or "")
+        if any(term in value for term in terms):
+            return True
+        grams = _bigrams(value)
+        if not grams or not reference_grams:
+            return False
+        # 模型生成的结构化事实常会用同义复述而非原词；用字符 bigram
+        # 重合度作为诊断近似，避免把具体改写误判为“无具体事实”。
+        return len(grams & reference_grams) / len(grams) >= 0.15
+
+    clues = [c for c in run_sheet.get("clues") or [] if isinstance(c, dict)]
+    clue_specific = sum(
+        1
+        for clue in clues
+        if contains_any(str(clue.get("text") or ""))
+        or contains_any(str(clue.get("critical_detail") or ""))
+    )
+    npc_knowledge = [
+        str(item)
+        for npc in run_sheet.get("npcs") or []
+        if isinstance(npc, dict)
+        for item in (npc.get("knowledge") or [])
+    ]
+    npc_specific = sum(1 for text in npc_knowledge if contains_any(text))
+    worldbook = [
+        str(item.get("text") or "")
+        for item in run_sheet.get("worldbook") or []
+        if isinstance(item, dict)
+    ]
+    worldbook_specific = sum(1 for text in worldbook if contains_any(text))
+    conclusions = [
+        str(item.get("text") or "")
+        for item in run_sheet.get("conclusions") or []
+        if isinstance(item, dict)
+    ]
+    conclusion_specific = sum(1 for text in conclusions if contains_any(text))
+    return {
+        "available": True,
+        "causal_chain_length": len(chain),
+        "complete_fact_count": complete,
+        "complete_fact_rate": round(complete / len(chain), 3) if chain else None,
+        "clue_specificity_rate": (
+            round(clue_specific / len(clues), 3) if clues else None
+        ),
+        "npc_knowledge_specificity_rate": (
+            round(npc_specific / len(npc_knowledge), 3) if npc_knowledge else None
+        ),
+        "worldbook_specificity_rate": (
+            round(worldbook_specific / len(worldbook), 3) if worldbook else None
+        ),
+        "conclusion_specificity_rate": (
+            round(conclusion_specific / len(conclusions), 3)
+            if conclusions
+            else None
+        ),
+        "method": "exact fact term or character-bigram overlap >= 0.15 with case_facts; diagnostic only",
+    }
+
+
+def narrative_depth_report(run_sheet: dict[str, Any]) -> dict[str, Any]:
+    """P2 内容深度确定性统计：NPC 关系、误导线索、独立证据组、主题化结局。"""
+    sheet = run_sheet if isinstance(run_sheet, dict) else {}
+    npcs = [item for item in (sheet.get("npcs") or []) if isinstance(item, dict)]
+    relation_edges = sum(
+        len(item.get("relations") or [])
+        for item in npcs
+        if isinstance(item.get("relations"), list)
+    )
+    knowledge_tiers = sum(
+        len(item.get("knowledge_tiers") or [])
+        for item in npcs
+        if isinstance(item.get("knowledge_tiers"), list)
+    )
+    clues = [item for item in (sheet.get("clues") or []) if isinstance(item, dict)]
+    misleading = [
+        item
+        for item in clues
+        if str(item.get("truth_status") or "true")
+        in {"misleading", "forged"}
+    ]
+    conclusions = [
+        item for item in (sheet.get("conclusions") or []) if isinstance(item, dict)
+    ]
+    evidence_group_counts = [
+        len(item.get("evidence_groups") or [])
+        for item in conclusions
+        if isinstance(item.get("evidence_groups"), list)
+    ]
+    endings = [item for item in (sheet.get("endings") or []) if isinstance(item, dict)]
+    theme_axes = sorted(
+        {
+            str(item.get("theme_axis") or "").strip()
+            for item in endings
+            if str(item.get("theme_axis") or "").strip()
+        }
+    )
+    return {
+        "npc_count": len(npcs),
+        "npc_with_relations": sum(
+            1 for item in npcs if item.get("relations")
+        ),
+        "npc_relation_edges": relation_edges,
+        "npc_knowledge_tier_count": knowledge_tiers,
+        "clue_count": len(clues),
+        "misleading_clue_count": len(misleading),
+        "misleading_clue_ids": [
+            str(item.get("id") or "") for item in misleading
+        ],
+        "conclusion_count": len(conclusions),
+        "conclusion_with_evidence_groups": sum(
+            1 for count in evidence_group_counts if count > 0
+        ),
+        "max_evidence_groups": (
+            max(evidence_group_counts) if evidence_group_counts else 0
+        ),
+        "ending_count": len(endings),
+        "ending_theme_axes": theme_axes,
+        "ending_theme_axis_count": len(theme_axes),
+    }
+
+
+def hook_lifecycle_report(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """钩子生命周期确定性统计：触发 / 延迟后果 / 已处理。"""
+    triggered = sum(
+        1 for event in events if event.get("type") == "character.hook"
+    )
+    followed_up = sum(
+        1 for event in events if event.get("type") == "character.hook.followup"
+    )
+    resolved = sum(
+        1 for event in events if event.get("type") == "character.hook.resolved"
+    )
+    return {
+        "hooks_triggered": triggered,
+        "hooks_followed_up": followed_up,
+        "hooks_resolved": resolved,
+        "followup_rate": (
+            round(followed_up / triggered, 3) if triggered else None
+        ),
+        "resolution_rate": (
+            round(resolved / triggered, 3) if triggered else None
+        ),
+    }
+
+
+def terminal_wait_report(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """终局等待选择回合的信息增量/代价与重复选项统计。
+
+    只看确定性的等待事件，不评价文案好坏；用于验证“等待选择不空转”。
+    """
+    wait_events = [
+        event
+        for event in events
+        if event.get("type") == "node.choice_required"
+    ]
+    measured: list[dict[str, Any]] = []
+    for event in wait_events:
+        payload = _payload(event)
+        wait = payload.get("terminal_wait")
+        if not isinstance(wait, dict) or not wait:
+            continue
+        new_info = wait.get("new_info") or []
+        consequence = wait.get("consequence") or {}
+        has_delta = bool(new_info or consequence or payload.get("clues_gained"))
+        wait_index = int(wait.get("wait_index") or 0)
+        full_options = bool(payload.get("ending_choices"))
+        options_changed = bool(wait.get("options_changed"))
+        measured.append(
+            {
+                "wait_index": wait_index,
+                "has_delta": has_delta,
+                "full_options": full_options,
+                "options_changed": options_changed,
+                "repeated_full_options": (
+                    wait_index > 1 and full_options and not options_changed
+                ),
+            }
+        )
+    total = len(measured)
+    with_delta = sum(1 for item in measured if item["has_delta"])
+    empty = [item for item in measured if not item["has_delta"]]
+    return {
+        "events": len(wait_events),
+        "measured_events": total,
+        "with_info_or_cost": with_delta,
+        "info_or_cost_rate": round(with_delta / total, 3) if total else None,
+        "empty_wait_events": len(empty),
+        "repeated_full_option_events": sum(
+            1 for item in measured if item["repeated_full_options"]
+        ),
+        "max_wait_index": max(
+            (item["wait_index"] for item in measured), default=0
+        ),
+    }
 
 
 def style_report(
@@ -849,6 +1119,48 @@ def room_report(
             "unresolved_nodes": unresolved,
             "node_path": node_path,
             "ending": ending_event,
+            "terminal_wait": terminal_wait_report(events),
+            "hook_lifecycle": hook_lifecycle_report(events),
+            "case_fact_specificity": case_fact_report(run_sheet),
+            "narrative_depth": narrative_depth_report(run_sheet),
+            "story_depth": story_depth_report(run_sheet),
+            "story_planning": story_planning_report(run_sheet),
+            "story_review": {
+                key: (run_sheet.get("story_review") or {}).get(key)
+                for key in (
+                    "ok",
+                    "error_count",
+                    "warning_count",
+                    "revision_count",
+                    "llm_review_used",
+                    "rubric",
+                    "segmented_quality",
+                )
+                if isinstance(run_sheet.get("story_review"), dict)
+            },
+            "foreshadowing_lifecycle": foreshadow_state_report(
+                run_sheet, state, events
+            ),
+            "item_usage_rate": (
+                round(
+                    sum(
+                        1
+                        for event in events
+                        if event.get("type") == "item.used"
+                    )
+                    / max(
+                        1,
+                        sum(
+                            1
+                            for event in events
+                            if event.get("type") == "item.created"
+                        ),
+                    ),
+                    3,
+                )
+                if any(event.get("type") == "item.created" for event in events)
+                else None
+            ),
             **snapshot_metrics,
         },
         "element_integration": element_report,

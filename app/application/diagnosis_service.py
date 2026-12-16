@@ -113,6 +113,12 @@ def diagnose_snapshots(
     required_fact_missing = 0
     validation_blocked: list[str] = []
     validation_codes: Counter[str] = Counter()
+    keyframe_codes: Counter[str] = Counter()
+    keyframe_turns: list[str] = []
+    ledger_codes: Counter[str] = Counter()
+    ledger_turn_ids: dict[str, list[str]] = {}
+    signal_codes: Counter[str] = Counter()
+    signal_turn_ids: dict[str, list[str]] = {}
     llm_calls = 0
     prompt_tokens = 0
     completion_tokens = 0
@@ -255,6 +261,32 @@ def diagnose_snapshots(
                 validation_codes[
                     str(issue.get("code") or "semantic.contradiction")
                 ] += 1
+        keyframe = payload.get("narrative_keyframe") or {}
+        if isinstance(keyframe, dict):
+            violations = keyframe.get("violations") or []
+            if violations:
+                keyframe_turns.append(turn_id)
+            for issue in violations:
+                if isinstance(issue, dict):
+                    keyframe_codes[
+                        str(issue.get("code") or "keyframe.violation")
+                    ] += 1
+        for issue in payload.get("ledger_audit") or []:
+            if not isinstance(issue, dict):
+                continue
+            code = str(issue.get("code") or "ledger.audit")
+            ledger_codes[code] += 1
+            if turn_id:
+                ledger_turn_ids.setdefault(code, []).append(turn_id)
+        signal_state = payload.get("narrative_signals") or {}
+        if isinstance(signal_state, dict):
+            for issue in signal_state.get("deviations") or []:
+                if not isinstance(issue, dict):
+                    continue
+                code = str(issue.get("code") or "arc.deviation")
+                signal_codes[code] += 1
+                if turn_id:
+                    signal_turn_ids.setdefault(code, []).append(turn_id)
 
         guide = extra.get("guide") or {}
         attempt = int(
@@ -320,6 +352,37 @@ def diagnose_snapshots(
                 f"{len(validation_blocked)} 个回合的叙事与已确立状态矛盾，已被安全文本拦截。",
                 turn_ids=validation_blocked,
                 evidence={"codes": dict(validation_codes)},
+            )
+        )
+    if keyframe_codes:
+        findings.append(
+            _finding(
+                "keyframe.violation",
+                "warning",
+                f"{len(set(keyframe_turns))} 个回合出现关键帧约束告警，"
+                "请检查字数/收尾/必需事实/视角边界。",
+                turn_ids=keyframe_turns,
+                evidence={"codes": dict(keyframe_codes)},
+            )
+        )
+    for code, count in sorted(ledger_codes.items()):
+        findings.append(
+            _finding(
+                code,
+                "warning",
+                f"台账审计告警 {code}：{count} 次（只读提示，不锁结局）。",
+                turn_ids=ledger_turn_ids.get(code) or [],
+                evidence={"code": code, "count": count},
+            )
+        )
+    for code, count in sorted(signal_codes.items()):
+        findings.append(
+            _finding(
+                code,
+                "warning",
+                f"叙事信号偏差 {code}：{count} 次（只提示，不强行拉回）。",
+                turn_ids=signal_turn_ids.get(code) or [],
+                evidence={"code": code, "count": count},
             )
         )
 
@@ -753,6 +816,9 @@ def diagnose_snapshots(
             "required_fact_missing": required_fact_missing,
             "narration_validation_blocked": len(validation_blocked),
             "narration_validation_codes": dict(validation_codes),
+            "keyframe_violation_codes": dict(keyframe_codes),
+            "ledger_audit_codes": dict(ledger_codes),
+            "narrative_signal_deviation_codes": dict(signal_codes),
             "rag_covered_turns": rag_covered_turns,
             "rag_fallback_turns": rag_fallback_turns,
             "ending_reachability": {

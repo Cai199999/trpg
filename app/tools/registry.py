@@ -31,6 +31,7 @@ from app.domain.coc_skills import (
     best_social_approach,
 )
 from app.domain.content import ContentPack
+from app.domain.narration_pacing import scene_pressure_for
 from app.domain.effects import EffectChange, EffectProposal, proposal_from_payload
 from app.domain.coc_madness import pick_bout, pick_long_term
 from app.domain.item_visibility import (
@@ -62,6 +63,7 @@ from app.application.keeper_policy import (
     apply_failure_forward,
     behavior_flag_names,
     behavior_for_trust,
+    failure_forward_clock_minutes,
     knowledge_for_trust,
     trust_label,
 )
@@ -69,9 +71,17 @@ from app.application.replan_service import (
     apply_recovery_cost,
     choose_recovery_link,
     consume_recovery_availability,
+    is_dynamic_node,
     is_recovery_node,
+    materialize_dynamic_node,
     materialize_recovery_node,
     replan_eligible,
+)
+from app.domain.story_foreshadow import (
+    apply_foreshadow_ops,
+    check_foreshadow_overdue,
+    mark_foreshadow_paid_for_conclusions,
+    mark_foreshadow_paid_for_hook,
 )
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
@@ -573,13 +583,43 @@ class ToolRegistry:
             "reason": reason,
         }
 
+    def _find_companion_target(
+        self, ctx: GameContext, target: str
+    ) -> tuple[Any, dict[str, Any], str] | None:
+        """按 pregen id / member id / 角色名查找队伍成员（含 AI 同伴）。"""
+        key = str(target or "").strip()
+        if not key:
+            return None
+        for member in self.repo.list_members(ctx.session, ctx.room.id):
+            if member.id == ctx.member.id:
+                continue
+            room_character = self.repo.get_room_character_for_member(
+                ctx.session, ctx.room.id, member.id
+            )
+            if room_character is None:
+                continue
+            sheet = active_sheet(room_character)
+            name = str(sheet.get("name") or "角色")
+            aliases = {
+                str(member.id),
+                str(sheet.get("_pregen_id") or "").strip(),
+                name,
+                name.split("·", 1)[0].strip(),
+            }
+            aliases.discard("")
+            if key in aliases or key.lower() == name.lower():
+                return member, sheet, name
+        return None
+
     def _handle_npc_talk(self, ctx: GameContext, args: dict) -> dict:
         """NPC 交涉：社交检定 + 信任分层，只返回当前信任层允许的信息。
 
         这是 CoC 守秘人契约的确定性部分：
         - 社交结果决定 trust；trust 决定能拿到哪一层 knowledge；
         - 永远不返回 ``secret``，避免模型改写或暗示泄密；
-        - trust 存在房间状态 ``npc_trust``，跨回合/跨玩家共享。
+        - trust 存在房间状态 ``npc_trust``，跨回合/跨玩家共享；
+        - 队伍中的真人/AI 同伴不是模组 NPC，返回同伴边界提示而不掷社交检定、
+          不发放 NPC 知识或未发现线索。
         """
         npc_id = str(args.get("npc_id") or "").strip()
         npc = next(
@@ -591,6 +631,65 @@ class ToolRegistry:
             None,
         )
         if npc is None:
+            companion = self._find_companion_target(ctx, npc_id)
+            if companion is not None:
+                member, sheet, name = companion
+                payload = {
+                    "npc_id": npc_id,
+                    "npc_name": name,
+                    "role": str(sheet.get("occupation") or ""),
+                    "is_ai_companion": bool(member.is_ai),
+                    "is_player_character": not bool(member.is_ai),
+                    "companion": True,
+                    "approach": str(args.get("approach") or ""),
+                    "requested_approach": str(args.get("approach") or ""),
+                    "auto_selected": False,
+                    "skill": "",
+                    "check": {
+                        "kind": "companion",
+                        "state": "auto",
+                        "detail": "与队伍成员对话，不进行 NPC 知识分层检定",
+                    },
+                    "trust_before": 0,
+                    "trust_after": 0,
+                    "trust_label": "同伴",
+                    "refused": False,
+                    "betrayed": False,
+                    "betrayal_triggered": False,
+                    "repaired": False,
+                    "withheld": False,
+                    "repair_trust": 0,
+                    "behavior": None,
+                    "check_modifier": {},
+                    "new_knowledge": [],
+                    "allowed_knowledge": [],
+                    "has_secret": False,
+                    "note": (
+                        "该目标是队伍中的同伴角色，不是模组 NPC；"
+                        "不要替其决定行动、回答或透露暗线/秘密/未发现线索；"
+                        "只能基于公开叙事与角色已公开信息描写其反应。"
+                    ),
+                }
+                self.repo.append_event(
+                    ctx.session,
+                    ctx.room,
+                    "npc.talk",
+                    "dm",
+                    "dm",
+                    "ai",
+                    None,
+                    {
+                        "npc_id": npc_id,
+                        "npc_name": name,
+                        "companion": True,
+                        "is_ai_companion": bool(member.is_ai),
+                        "approach": str(args.get("approach") or ""),
+                        "outcome": "auto",
+                        "turn_id": ctx.turn_id,
+                    },
+                    canon=False,
+                )
+                return payload
             raise ValueError(f"NPC 不存在：{npc_id}")
 
         requested_approach = str(args.get("approach") or "").strip()
@@ -1144,7 +1243,15 @@ class ToolRegistry:
             event_id = str(event.get("id") or "")
             if not event_id or event_id in fired:
                 continue
-            if str(event.get("node_id") or "") not in {"", node_id}:
+            node_ids = [
+                str(item)
+                for item in (event.get("node_ids") or [])
+                if str(item)
+            ]
+            if node_ids:
+                if node_id not in node_ids:
+                    continue
+            elif str(event.get("node_id") or "") not in {"", node_id}:
                 continue
             if event.get("condition") is not None and not condition_matches(
                 event.get("condition"), state, "auto"
@@ -1207,7 +1314,10 @@ class ToolRegistry:
                             else None
                         ),
                         "due_world_clock_min": (
-                            int(state.get("world_clock_min", 0) or 0)
+                            max(
+                                int(state.get("world_clock_min", 0) or 0),
+                                int(state.get("clock_min", 0) or 0),
+                            )
                             + max(0, int(after_world))
                             if after_world is not None
                             else None
@@ -1671,6 +1781,7 @@ class ToolRegistry:
                 "conclusion_ids",
                 "source_npc",
                 "source_character",
+                "source_note",
             }
         }
         payload: dict[str, Any] = {
@@ -1940,6 +2051,21 @@ class ToolRegistry:
                     isinstance(item, dict) and str(item.get("event_id")) == event_id
                 )
             ]
+        foreshadow_events = mark_foreshadow_paid_for_hook(
+            ctx.run_sheet, state, event_id
+        )
+        for item in foreshadow_events:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                str(item.get("type") or "foreshadow.paid_off"),
+                "dm",
+                "dm",
+                "system",
+                None,
+                {**item.get("payload", {}), "turn_id": ctx.turn_id},
+                canon=True,
+            )
         self._save_scene_state(ctx, state)
         payload = {
             "event_id": event_id,
@@ -2011,14 +2137,36 @@ class ToolRegistry:
         min_evidence = max(1, int(conclusion.get("min_evidence") or 2))
         if len(evidence) < min_evidence:
             return reject("证据数量不足", need=min_evidence - len(evidence))
-        groups = {
-            str((item or {}).get("source_group") or "unknown")
-            for item in (ctx.run_sheet.get("clues") or [])
-            if str(item.get("id")) in evidence
-        }
+        evidence_groups = conclusion.get("evidence_groups")
+        if isinstance(evidence_groups, list) and evidence_groups:
+            group_by_clue: dict[str, str] = {}
+            for group in evidence_groups:
+                if not isinstance(group, dict):
+                    continue
+                group_id = str(
+                    group.get("id")
+                    or ",".join(str(item) for item in (group.get("source_groups") or []))
+                    or "group"
+                )
+                for clue_id in group.get("clue_ids") or []:
+                    group_by_clue[str(clue_id)] = group_id
+            groups = {
+                group_by_clue.get(clue_id, f"source:{clue_id}")
+                for clue_id in evidence
+            }
+        else:
+            groups = {
+                str((item or {}).get("source_group") or "unknown")
+                for item in (ctx.run_sheet.get("clues") or [])
+                if str(item.get("id")) in evidence
+            }
         need_groups = max(1, int(conclusion.get("independent_groups") or 2))
         if len(groups) < need_groups:
-            return reject("证据来源过于单一", need_groups=need_groups - len(groups))
+            return reject(
+                "证据来源过于单一",
+                need_groups=need_groups - len(groups),
+                groups=sorted(groups),
+            )
         formed[conclusion_id] = {
             "status": "inferred",
             "evidence": evidence,
@@ -2031,6 +2179,21 @@ class ToolRegistry:
         for flag in unlocks.get("flags") or []:
             flags.add(str(flag))
         state["flags"] = sorted(flags)
+        foreshadow_events = mark_foreshadow_paid_for_conclusions(
+            ctx.run_sheet, state, conclusion_id
+        )
+        for item in foreshadow_events:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                str(item.get("type") or "foreshadow.paid_off"),
+                "dm",
+                "dm",
+                "system",
+                None,
+                {**item.get("payload", {}), "turn_id": ctx.turn_id},
+                canon=True,
+            )
         self._save_scene_state(ctx, state)
         self.repo.append_event(
             ctx.session,
@@ -2244,7 +2407,7 @@ class ToolRegistry:
             visibility,
             "ai",
             None,
-            {"item": item_dict},
+            {"item": item_dict, "turn_id": ctx.turn_id},
             canon=True,
         )
         self._append_item_a2a(
@@ -2374,7 +2537,7 @@ class ToolRegistry:
             visibility,
             "system" if args.get("source_type") == "engine" else "ai",
             None,
-            {"item": item_dict, "source": "grant"},
+            {"item": item_dict, "source": "grant", "turn_id": ctx.turn_id},
             canon=True,
         )
         return {"item": item_dict}
@@ -3266,23 +3429,173 @@ class ToolRegistry:
             valid_choice_ids = {str(item.get("choice")) for item in terminal_choices}
             if choice not in valid_choice_ids:
                 choice = None
+        # P2 语义拆分：choice 记录“选了哪条路线 + 来源”，与检定结果分开。
+        if auto_default:
+            choice_source = "auto_default"
+        elif choice and choice == explicit_choice:
+            choice_source = "explicit"
+        elif choice and choice == inferred_choice:
+            choice_source = "inferred"
+        else:
+            choice_source = "none"
         beats_required = max(1, int(node.get("beats_required") or 1))
         node_beats = dict(state.get("node_beats") or {})
         beats_done = int(node_beats.get(node_id, 0) or 0)
 
         # 终局节点在玩家做出明确选择前不得自动收束；即使检定失败也停在抉择前。
+        # 等待选择期间每回合必须有新信息或代价，且不重复下发完整选项列表。
         if terminal_choices and not choice and not auto_default:
+            wait_state = dict(state.get("terminal_wait_state") or {})
+            previous_wait = wait_state.get(node_id)
+            previous_wait = (
+                previous_wait if isinstance(previous_wait, dict) else {}
+            )
+            wait_index = int(previous_wait.get("count", 0) or 0) + 1
+            previous_signature = str(
+                previous_wait.get("choice_signature", "") or ""
+            )
+            wait_updates: list[dict[str, Any]] = []
+            progressed_beats = False
             if beats_required > 1 and beats_done < beats_required:
                 beats_done = beats_required
                 node_beats[node_id] = beats_done
                 state["node_beats"] = node_beats
+                progressed_beats = True
+                wait_updates.append(
+                    {
+                        "kind": "beats_completed",
+                        "beats_done": beats_done,
+                        "beats_required": beats_required,
+                    }
+                )
             discovered_on_wait = self._reveal_node_clues(
                 ctx, node, node_id, state, outcome, source="node_beat"
             )
+            new_clue_ids = [
+                str(item["clue"].get("id")) for item in discovered_on_wait
+            ]
+            if new_clue_ids:
+                wait_updates.append(
+                    {"kind": "clue", "clue_ids": new_clue_ids}
+                )
+            wait_consequence: dict[str, Any] | None = None
+            if not new_clue_ids and not progressed_beats:
+                # 玩家迟迟不选择时，世界继续施压：用确定性的时间推进与
+                # 叙事提示保证每个等待回合都有新的变化/代价可写。
+                before_clock = int(state.get("clock_min", 0) or 0)
+                state["clock_min"] = before_clock + 1
+                pressure_count = (
+                    int(state.get("terminal_wait_pressure", 0) or 0) + 1
+                )
+                state["terminal_wait_pressure"] = pressure_count
+                wait_consequence = {
+                    "kind": "time_pressure",
+                    "node_id": node_id,
+                    "clock_before": before_clock,
+                    "clock_after": int(state["clock_min"]),
+                    "clock_min_delta": 1,
+                    "pressure": pressure_count,
+                    "narrative_hint": (
+                        "等待终局抉择期间局势继续收紧：本轮必须写出一个新的可见变化或代价"
+                        "（环境、NPC、时间或危险逼近），不要重复罗列终局选项，"
+                        "也不要只说“请做决定”。"
+                    ),
+                }
+                wait_updates.append(
+                    {
+                        "kind": "time_pressure",
+                        "clock_min_delta": 1,
+                        "pressure": pressure_count,
+                    }
+                )
             if outcome == "critical_failure":
-                self._apply_critical_failure_penalty(ctx, state, node_id, node)
-            self._save_scene_state(ctx, state)
+                penalty = self._apply_critical_failure_penalty(
+                    ctx, state, node_id, node
+                )
+                if wait_consequence is None:
+                    wait_consequence = {
+                        "kind": "critical_failure",
+                        "node_id": node_id,
+                        "outcome": outcome,
+                        **penalty,
+                        "narrative_hint": (
+                            "大失败带来实际反作用：设备/环境受损、时间推进并造成代价；"
+                            "叙事不得清晰透露本轮未获得的线索或关键名字。"
+                        ),
+                    }
+                else:
+                    wait_consequence["critical_failure"] = penalty
+                wait_updates.append(
+                    {"kind": "critical_failure", "outcome": outcome}
+                )
+            # 选项在发现线索/代价结算之后再计算，保证本轮新解锁的路线
+            # 能进入摘要，并避免下一轮被误判为“选项变化”。
             options = ending_choice_options(ctx.run_sheet, state)
+            choice_signature = "|".join(
+                f"{item.get('choice','')}:{int(bool(item.get('available')))}:"
+                f"{item.get('ending_id','')}"
+                for item in options
+            )
+            options_changed = (
+                wait_index == 1 or choice_signature != previous_signature
+            )
+            wait_state[node_id] = {
+                "count": wait_index,
+                "choice_signature": choice_signature,
+                "last_outcome": outcome,
+            }
+            state["terminal_wait_state"] = wait_state
+            self._save_scene_state(ctx, state)
+            if isinstance(wait_consequence, dict) and wait_consequence.get(
+                "kind"
+            ) == "time_pressure":
+                self.repo.append_event(
+                    ctx.session,
+                    ctx.room,
+                    "state.changed",
+                    "table",
+                    ctx.visibility or "table",
+                    "system",
+                    None,
+                    {
+                        "field": "clock_min",
+                        "before": wait_consequence.get("clock_before"),
+                        "after": wait_consequence.get("clock_after"),
+                        "reason": "terminal_wait_pressure",
+                        "node_id": node_id,
+                        "turn_id": ctx.turn_id,
+                    },
+                    canon=False,
+                )
+            terminal_wait = {
+                "wait_index": wait_index,
+                "options_changed": options_changed,
+                "new_info": wait_updates,
+                "consequence": wait_consequence,
+                "clues_gained": new_clue_ids,
+                "beats_done": beats_done,
+                "beats_required": beats_required,
+            }
+            event_payload: dict[str, Any] = {
+                "node_id": node_id,
+                "outcome": outcome,
+                "ending_choices": options if options_changed else [],
+                "ending_choices_changed": options_changed,
+                "ending_choices_summary": {
+                    "available": [
+                        {
+                            "choice": item.get("choice"),
+                            "label": item.get("label"),
+                            "ending_id": item.get("ending_id"),
+                        }
+                        for item in options
+                        if item.get("available")
+                    ],
+                    "total": len(options),
+                },
+                "terminal_wait": terminal_wait,
+                "turn_id": ctx.turn_id,
+            }
             self.repo.append_event(
                 ctx.session,
                 ctx.room,
@@ -3291,12 +3604,7 @@ class ToolRegistry:
                 "dm",
                 "system",
                 None,
-                {
-                    "node_id": node_id,
-                    "outcome": outcome,
-                    "ending_choices": options,
-                    "turn_id": ctx.turn_id,
-                },
+                event_payload,
                 canon=False,
             )
             return {
@@ -3307,12 +3615,24 @@ class ToolRegistry:
                 "needs_choice": True,
                 "beats_done": beats_done,
                 "beats_required": beats_required,
-                "ending_choices": options,
-                "clues_gained": [
-                    str(item["clue"].get("id")) for item in discovered_on_wait
+                # 完整选项只在首次进入或可用性变化时下发；重复等待只给摘要。
+                "ending_choices": options if options_changed else [],
+                "ending_choices_changed": options_changed,
+                "ending_choices_available": [
+                    str(item.get("choice"))
+                    for item in options
+                    if item.get("available")
                 ],
+                "terminal_wait": terminal_wait,
+                "wait_index": wait_index,
+                "new_info": wait_updates,
+                "consequence": wait_consequence,
+                "clues_gained": new_clue_ids,
                 "hook_events": [],
-                "note": "终局节点需要玩家明确选择结局路线后才能收束。",
+                "note": (
+                    "终局节点需要玩家明确选择结局路线后才能收束；"
+                    f"当前为第 {wait_index} 次等待选择。"
+                ),
             }
 
         # 多拍场景：一个关键节点需要多次有效行动才能结算。
@@ -3350,6 +3670,14 @@ class ToolRegistry:
                 }
             partial_hooks = self._trigger_hook_events(ctx, node_id, state)
             self._advance_pacing_clock(ctx, state, node_id)
+            pending_dynamic = args.get("dynamic_node")
+            if isinstance(pending_dynamic, dict) and pending_dynamic:
+                # 多拍节点尚未完成时，先记住 LLM 的 dynamic_node 提议，
+                # 等节点真正结算时再物化，避免提议在中间拍被静默丢弃。
+                state["pending_dynamic_node"] = {
+                    "source_node_id": node_id,
+                    "payload": copy.deepcopy(pending_dynamic),
+                }
             self._save_scene_state(ctx, state)
             self.repo.append_event(
                 ctx.session,
@@ -3399,6 +3727,23 @@ class ToolRegistry:
         discovered_clues = self._reveal_node_clues(
             ctx, node, node_id, state, outcome, source="node_resolution"
         )
+        # v4 D3：显式伏笔生命周期（plant/advance/reveal）与超期检查。
+        foreshadow_events = apply_foreshadow_ops(ctx.run_sheet, state, node_id)
+        foreshadow_events += check_foreshadow_overdue(
+            ctx.run_sheet, state, node_id
+        )
+        for item in foreshadow_events:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                str(item.get("type") or "foreshadow.updated"),
+                "dm",
+                "dm",
+                "system",
+                None,
+                {**item.get("payload", {}), "turn_id": ctx.turn_id},
+                canon=item.get("type") == "foreshadow.paid_off",
+            )
 
         # 记录参与该节点的角色，供公共关键道具做“相关角色”可见性。
         record_node_participant(state, node_id, ctx.member.profile_id)
@@ -3452,25 +3797,43 @@ class ToolRegistry:
                     "effects": effects,
                 }
             elif settings.coc_failure_forward_enabled:
-                # 没有配置资源代价时用时间/压力兜底；大失败时间代价翻倍。
+                # 没有配置资源代价时用时间/压力兜底：按失败等级、场景压力
+                # 与节点覆写计算时间，不再统一 +10 分钟。
+                pressure = scene_pressure_for(
+                    node, ctx.run_sheet.get("scene"), state
+                )
+                minutes = failure_forward_clock_minutes(
+                    node,
+                    outcome=outcome,
+                    pressure=pressure,
+                    base_clock_min=settings.coc_failure_clock_min,
+                    low_clock_min=settings.coc_failure_low_clock_min,
+                    high_clock_min=settings.coc_failure_high_clock_min,
+                    critical_multiplier=settings.coc_critical_failure_clock_multiplier,
+                )
                 failure_consequence = apply_failure_forward(
                     state,
                     ruleset_id=ctx.ruleset.descriptor.id,
                     node_id=node_id,
                     outcome=outcome,
-                    clock_min=settings.coc_failure_clock_min
-                    * (2 if outcome == "critical_failure" else 1),
+                    clock_min=minutes,
+                    pressure=pressure,
                 )
             if outcome == "critical_failure":
                 penalty = self._apply_critical_failure_penalty(
                     ctx, state, node_id, node
                 )
+                critical_hint = (
+                    "大失败带来实际反作用：设备/环境受损、时间推进并造成代价；"
+                    "叙事不得清晰透露本轮未获得的线索或关键名字。"
+                )
                 if isinstance(failure_consequence, dict):
                     failure_consequence["critical_failure"] = penalty
-                    failure_consequence.setdefault(
-                        "narrative_hint",
-                        "大失败带来实际反作用：设备/环境受损、时间推进并造成代价；"
-                        "叙事不得清晰透露本轮未获得的线索或关键名字。",
+                    existing_hint = str(
+                        failure_consequence.get("narrative_hint") or ""
+                    ).strip()
+                    failure_consequence["narrative_hint"] = (
+                        f"{existing_hint} {critical_hint}".strip()
                     )
                 else:
                     failure_consequence = {
@@ -3478,10 +3841,7 @@ class ToolRegistry:
                         "node_id": node_id,
                         "outcome": outcome,
                         **penalty,
-                        "narrative_hint": (
-                            "大失败带来实际反作用：设备/环境受损、时间推进并造成代价；"
-                            "叙事不得清晰透露本轮未获得的线索或关键名字。"
-                        ),
+                        "narrative_hint": critical_hint,
                     }
             if (
                 isinstance(failure_consequence, dict)
@@ -3503,6 +3863,12 @@ class ToolRegistry:
                         "clock_before": failure_consequence["clock_before"],
                         "clock_after": failure_consequence["clock_after"],
                         "pressure": failure_consequence["pressure"],
+                        "failure_level": failure_consequence.get(
+                            "failure_level", outcome
+                        ),
+                        "pressure_level": failure_consequence.get(
+                            "pressure_level", ""
+                        ),
                         "turn_id": ctx.turn_id,
                     },
                     canon=True,
@@ -3525,6 +3891,91 @@ class ToolRegistry:
                 )
 
         link = select_next_link(node, state, outcome, action)
+        original_link = link
+        dynamic_node: dict[str, Any] | None = None
+        dynamic_proposal = args.get("dynamic_node")
+        pending_dynamic = state.get("pending_dynamic_node")
+        if (
+            not (isinstance(dynamic_proposal, dict) and dynamic_proposal)
+            and isinstance(pending_dynamic, dict)
+            and str(pending_dynamic.get("source_node_id") or "") == node_id
+        ):
+            dynamic_proposal = pending_dynamic.get("payload")
+        if isinstance(pending_dynamic, dict) and str(
+            pending_dynamic.get("source_node_id") or ""
+        ) == node_id:
+            # 节点最终结算时只消费一次 pending 提议。
+            state.pop("pending_dynamic_node", None)
+        if (
+            isinstance(dynamic_proposal, dict)
+            and dynamic_proposal
+            and original_link is not None
+        ):
+            # LLM 局中提议的新中间场景：只允许在仍有既有后续路径时插入，
+            # 不新增线索/物品/事实；限次并把新节点/事件落库。
+            dynamic_sheet = copy.deepcopy(ctx.run_sheet)
+            source_node = next(
+                (
+                    item
+                    for item in dynamic_sheet.get("key_nodes", [])
+                    if isinstance(item, dict) and item.get("id") == node_id
+                ),
+                None,
+            )
+            materialized = (
+                materialize_dynamic_node(
+                    dynamic_sheet,
+                    source_node,
+                    original_link,
+                    dynamic_proposal,
+                    turn_id=ctx.turn_id,
+                    max_nodes=settings.story_dynamic_node_max,
+                )
+                if isinstance(source_node, dict)
+                else None
+            )
+            if materialized is not None:
+                ctx.run_sheet = dynamic_sheet
+                self.repo.update_run_sheet(ctx.session, ctx.room, dynamic_sheet)
+                dynamic_node = materialized["node"]
+                link = {"to": dynamic_node["id"], "kind": "dynamic"}
+                created = list(state.get("dynamic_nodes_created") or [])
+                created.append(dynamic_node["id"])
+                state["dynamic_nodes_created"] = created[-10:]
+                self.repo.append_event(
+                    ctx.session,
+                    ctx.room,
+                    "story.node.generated",
+                    "dm",
+                    "dm",
+                    "system",
+                    None,
+                    {
+                        "node_id": dynamic_node["id"],
+                        "source_node_id": node_id,
+                        "target_node_id": dynamic_node.get("links", [{}])[0].get("to"),
+                        "title": dynamic_node.get("title"),
+                        "summary": dynamic_node.get("summary"),
+                        "turn_id": ctx.turn_id,
+                    },
+                    canon=True,
+                )
+            else:
+                self.repo.append_event(
+                    ctx.session,
+                    ctx.room,
+                    "story.node.rejected",
+                    "dm",
+                    "dm",
+                    "system",
+                    None,
+                    {
+                        "source_node_id": node_id,
+                        "reason": "invalid_or_limit",
+                        "turn_id": ctx.turn_id,
+                    },
+                    canon=False,
+                )
         replan: dict[str, Any] = {}
         if link is None:
             # 正常路径全部不可用：只有“提示耗尽/重复失败”后才恢复。
@@ -3652,25 +4103,54 @@ class ToolRegistry:
             )
             if ending is None:
                 # 故事无法落入任何既有结局时的兜底：运行时生成结局（kind=generated），
-                # 与预设故事图中的 preset 结局区分展示；内容可被 run_sheet 覆写。
+                # 优先采用 LLM 在 resolve_node 中提议的 dynamic_ending 文本，其次
+                # run_sheet.generated_ending 模板，最后用通用默认收束。
                 template = ctx.run_sheet.get("generated_ending")
                 template = template if isinstance(template, dict) else {}
+                proposal = args.get("dynamic_ending")
+                proposal = proposal if isinstance(proposal, dict) else {}
                 node_title = str(node.get("title") or node_id)
+                ending_title_text = (
+                    str(proposal.get("title") or "").strip()[:80]
+                    or str(template.get("title") or "").strip()
+                    or "未预设的收束"
+                )
+                ending_summary_text = (
+                    str(proposal.get("summary") or "").strip()[:400]
+                    or str(template.get("summary") or "").strip()
+                    or f"故事在「{node_title}」处没有落入既有结局，选择在此收束。"
+                )
+                ending_epilogue_text = (
+                    str(proposal.get("epilogue") or "").strip()[:400]
+                    or str(template.get("epilogue") or "").strip()
+                )
                 ending = {
                     "id": "ending_generated",
                     "kind": "generated",
-                    "title": str(template.get("title") or "未预设的收束"),
-                    "summary": str(
-                        template.get("summary")
-                        or f"故事在「{node_title}」处没有落入既有结局，选择在此收束。"
+                    "source": (
+                        "llm_proposed"
+                        if proposal.get("title") or proposal.get("summary")
+                        else "runtime_template"
                     ),
-                    "epilogue": str(template.get("epilogue") or ""),
+                    "title": ending_title_text,
+                    "summary": ending_summary_text,
+                    "epilogue": ending_epilogue_text,
+                    "keywords": [],
                 }
+                if proposal.get("theme_axis"):
+                    ending["theme_axis"] = str(proposal.get("theme_axis"))[:40]
+                if proposal.get("value_tradeoff"):
+                    ending["value_tradeoff"] = str(
+                        proposal.get("value_tradeoff")
+                    )[:200]
             if ending:
                 state["ending"] = ending.get("summary", "")
                 state["ending_id"] = ending.get("id")
                 state["ending_title"] = ending_title(ending)
                 state["ending_kind"] = ending_kind(ending)
+                state["ending_source"] = str(
+                    ending.get("source") or "preset"
+                )
                 state["ending_epilogue"] = ending.get("epilogue", "")
                 state["ending_check_result"] = outcome
                 ending_keywords = [
@@ -3683,19 +4163,35 @@ class ToolRegistry:
                 )
                 # 结局是否成立与检定成败分开记录：显式选择/命中结局行动即使检定
                 # 失败也属于“付出代价后成功达成结局”。
-                state["ending_outcome"] = (
-                    "success"
-                    if (
-                        explicit_choice
-                        or auto_default
-                        or matched_action
-                        or not is_failure(outcome)
-                    )
-                    else "failure"
+                achieved = bool(
+                    explicit_choice
+                    or auto_default
+                    or matched_action
+                    or not is_failure(outcome)
                 )
+                if explicit_choice:
+                    ending_outcome_source = "explicit_choice"
+                elif auto_default:
+                    ending_outcome_source = "auto_default"
+                elif choice_source == "inferred":
+                    ending_outcome_source = "inferred_choice"
+                elif matched_action:
+                    ending_outcome_source = "matched_action"
+                elif not is_failure(outcome):
+                    ending_outcome_source = "check_result"
+                else:
+                    ending_outcome_source = "failure_check"
+                state["ending_outcome"] = "success" if achieved else "failure"
+                state["ending_outcome_source"] = ending_outcome_source
+                # legacy: ending_choice 保留 __auto__ 字符串兼容旧消费者；
+                # 新语义用 ending_choice_id + ending_choice_source 区分。
                 state["ending_choice"] = (
                     "__auto__" if auto_default else str(choice or "")
                 )
+                state["ending_choice_id"] = (
+                    choice if choice_source in {"explicit", "inferred"} else None
+                )
+                state["ending_choice_source"] = choice_source
                 state["ending_choice_label"] = str(
                     ending.get("choice_label") or ending.get("title") or ""
                 )
@@ -3717,6 +4213,10 @@ class ToolRegistry:
                             "ending_id": ending.get("id"),
                             "summary": ending.get("summary", ""),
                             "outcome": outcome,
+                            "check_result": outcome,
+                            "ending_outcome": state.get("ending_outcome", ""),
+                            "choice_id": state.get("ending_choice_id"),
+                            "choice_source": state.get("ending_choice_source"),
                             "node_id": node_id,
                             "turn_id": ctx.turn_id,
                         },
@@ -3795,12 +4295,21 @@ class ToolRegistry:
                     "ending_id": ending.get("id"),
                     "title": ending_title(ending),
                     "kind": ending_kind(ending),
+                    "source": state.get("ending_source", ""),
                     "summary": ending.get("summary", ""),
                     "epilogue": ending.get("epilogue", ""),
+                    # legacy outcome保留；新语义分开记录：
+                    # check_result=最后一轮检定；choice_id/source=结局路线；
+                    # ending_outcome/source=结局达成结果及依据。
                     "outcome": outcome,
                     "check_result": outcome,
                     "ending_outcome": state.get("ending_outcome", ""),
+                    "ending_outcome_source": state.get(
+                        "ending_outcome_source", ""
+                    ),
                     "choice": "__auto__" if auto_default else str(choice or ""),
+                    "choice_id": state.get("ending_choice_id"),
+                    "choice_source": choice_source,
                     "choice_label": str(
                         ending.get("choice_label") or ending.get("title") or ""
                     ),
@@ -3813,8 +4322,8 @@ class ToolRegistry:
             for clue in ctx.run_sheet.get("clues", [])
             if clue.get("node_id") == node_id
         ]
-        # recovery 是系统过渡节点，不进入“关键节点记忆”，避免污染剧情回顾。
-        if not is_recovery_node(node):
+        # recovery/dynamic 是运行期扩展节点，不进入“关键节点记忆”，避免污染剧情回顾。
+        if not is_recovery_node(node) and not is_dynamic_node(node):
             self.repo.append_event(
                 ctx.session,
                 ctx.room,
@@ -3853,12 +4362,22 @@ class ToolRegistry:
             "ending_title": ending_title(ending) if ending else "",
             "ending_kind": ending_kind(ending) if ending else "",
             "ending_outcome": state.get("ending_outcome") if ending else None,
+            "ending_outcome_source": (
+                state.get("ending_outcome_source") if ending else None
+            ),
             "ending_check_result": outcome if ending else None,
+            # canonical: choice 与 check_result / ending_outcome 拆分
+            "choice_id": state.get("ending_choice_id") if ending else None,
+            "choice_source": choice_source if ending else "none",
             # 叙事阶段需要知道玩家选了什么，避免检定失败被写成相反结局。
             "ending_choice": (
                 ("__auto__" if auto_default else choice) if ending else None
             ),
-            "choice": "__auto__" if auto_default else (choice if ending else None),
+            "choice": (
+                "__auto__"
+                if ending and auto_default
+                else (choice if ending else None)
+            ),
             "clues_gained": [
                 str(item["clue"].get("id")) for item in discovered_clues
             ],

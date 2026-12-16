@@ -1,0 +1,514 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 1,
+    "code": "8A3AHZ",
+    "title": "灯塔最后一夜",
+    "module_id": "lighthouse_30",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "playing",
+    "started_at": "2026-12-16 07:24:51.718318",
+    "ended_at": ""
+  },
+  "observed": {
+    "actions": 1,
+    "event_counts": {
+      "action.declared": 1,
+      "agent.tool_call": 2,
+      "check.resolved": 1,
+      "clue.discovered": 1,
+      "memory.highlight": 1,
+      "narrative.completed": 2,
+      "node.resolved": 1,
+      "recovery.node.created": 1,
+      "replan.applied": 1,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 2
+    },
+    "public_checks": 1,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 0,
+    "items_used": 0,
+    "items_expired": 0,
+    "clues": [
+      "clue_01"
+    ],
+    "resolved_nodes": [
+      "kn_01"
+    ],
+    "unresolved_nodes": [
+      "kn_02",
+      "kn_02b",
+      "kn_03",
+      "kn_04",
+      "kn_05",
+      "recovery__kn_01__1"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "recovery__kn_01__1",
+        "outcome": "success",
+        "ending_id": null
+      }
+    ],
+    "ending": {},
+    "quality_flags": [
+      "存在未解决节点：kn_02, kn_02b, kn_03, kn_04, kn_05, recovery__kn_01__1"
+    ]
+  },
+  "expectations": {
+    "completed": false,
+    "ending_id": null,
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "e71a51ee565d",
+      "action": "我处理地下室铁门，试着把门打开",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "铁门在湿滑的门轴里呻吟着退开，锈屑簌簌落了一地，那股凉气立刻涌上来，比先前更沉、更腥。门后的黑暗像水一样漫到脚边，敲门声停了。墙根那道潮线爬得极高，显然近来被什么反复蹭湿过。\n\n楼梯上方传来鞋底轻蹭的声响，守塔人的声音不疾不徐地飘下来：“那扇门……你们确定要开到底？”语气平得像在说天气，尾音却压得很低。你们这就要进去，还是先和他把话说清楚？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 42,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "next": "recovery__kn_01__1",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "recovery",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "e71a51ee565d"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        4,
+        15
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:51.693092",
+      "payload": {
+        "title": "灯塔最后一夜",
+        "code": "8A3AHZ",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "lighthouse_30"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:51.726159",
+      "payload": {
+        "title": "灯塔最后一夜"
+      }
+    },
+    {
+      "seq": 3,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:56.944815",
+      "payload": {
+        "text": "灯灭的那一刻，雨点密密砸在塔顶铁皮上。你们摸黑下到通往地下室的楼梯口，一扇锈得发黑的铁门横在面前，门缝里渗出凉气和潮湿的霉味。门后有东西在敲，闷响一声，停一下，又一声。\n\n墙边堆着木箱、渔网和旧工具，暗处隐约靠着一个长柄物件。这扇门不开，敲门的东西和那股冷气就一直悬在那儿。你们打算先翻找可用的东西，还是直接上手推门？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 4,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:56.983349",
+      "payload": {
+        "text": "我处理地下室铁门，试着把门打开",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "e71a51ee565d",
+        "ai": false
+      }
+    },
+    {
+      "seq": 5,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.157774",
+      "payload": {
+        "kind": "skill",
+        "skill": "athletics",
+        "roll": 42,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "athletics 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 6,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.157777",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "athletics",
+          "target_key": "str",
+          "dc": 60
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 42,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "e71a51ee565d"
+      }
+    },
+    {
+      "seq": 7,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.157777",
+      "payload": {
+        "clue": {
+          "id": "clue_01",
+          "text": "铁门后面的墙上有一道新鲜的抓痕。"
+        },
+        "source": "node_resolution",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "recovery.node.created",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.157778",
+      "payload": {
+        "node_id": "recovery__kn_01__1",
+        "source_node_id": "kn_01",
+        "target_node_id": "kn_02",
+        "reason": "guide_attempts_exhausted",
+        "scene_id": "basement",
+        "cost": {
+          "clock_min": 5,
+          "scars": 1,
+          "flags": [
+            "recovery_used"
+          ]
+        },
+        "turn_id": "e71a51ee565d"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.157778",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 5,
+        "reason": "recovery_cost"
+      }
+    },
+    {
+      "seq": 10,
+      "type": "replan.applied",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.161883",
+      "payload": {
+        "node_id": "kn_01",
+        "next": "recovery__kn_01__1",
+        "reason": "guide_attempts_exhausted",
+        "mode": "recovery_node",
+        "recovery_node_id": "recovery__kn_01__1",
+        "target_node_id": "kn_02",
+        "condition_met": false,
+        "link_kind": "clue",
+        "cost": {
+          "clock_min_before": 0,
+          "clock_min_delta": 5,
+          "clock_min_after": 5,
+          "flags_added": [
+            "recovery_open__kn_01__1"
+          ],
+          "scars": 1
+        },
+        "turn_id": "e71a51ee565d"
+      }
+    },
+    {
+      "seq": 11,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.161886",
+      "payload": {
+        "node_id": "kn_01",
+        "next": "recovery__kn_01__1",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "recovery",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "e71a51ee565d"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.161886",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_01",
+        "title": "地下室铁门",
+        "clue_ids": [
+          "clue_01"
+        ],
+        "text": "关键节点解决：地下室铁门"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:24:59.161887",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": "recovery__kn_01__1",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "resolved": [
+            "kn_01"
+          ],
+          "replan": {
+            "triggered": true,
+            "mode": "recovery_node",
+            "recovery_node_id": "recovery__kn_01__1",
+            "source_node_id": "kn_01",
+            "target_node_id": "kn_02",
+            "reason": "guide_attempts_exhausted",
+            "condition_met": false,
+            "link_kind": "clue",
+            "cost": {
+              "clock_min_before": 0,
+              "clock_min_delta": 5,
+              "clock_min_after": 5,
+              "flags_added": [
+                "recovery_open__kn_01__1"
+              ],
+              "scars": 1
+            }
+          },
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "e71a51ee565d"
+      }
+    },
+    {
+      "seq": 14,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:08.605195",
+      "payload": {
+        "field": "clock_min",
+        "before": 5,
+        "after": 6,
+        "reason": "turn_tick",
+        "turn_id": "e71a51ee565d"
+      }
+    },
+    {
+      "seq": 15,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:08.608894",
+      "payload": {
+        "text": "铁门在湿滑的门轴里呻吟着退开，锈屑簌簌落了一地，那股凉气立刻涌上来，比先前更沉、更腥。门后的黑暗像水一样漫到脚边，敲门声停了。墙根那道潮线爬得极高，显然近来被什么反复蹭湿过。\n\n楼梯上方传来鞋底轻蹭的声响，守塔人的声音不疾不徐地飘下来：“那扇门……你们确定要开到底？”语气平得像在说天气，尾音却压得很低。你们这就要进去，还是先和他把话说清楚？",
+        "check_state": "success",
+        "check_detail": "athletics 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "e71a51ee565d",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进 · 线索+1"
+        },
+        "proposed": true
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_p0_revision5.db",
+  "note": "P0真实模型验收-recovery节点触发（全新房间/夹具阻塞kn_01出口并同步蓝图哈希）"
+}

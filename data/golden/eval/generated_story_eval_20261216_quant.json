@@ -1,0 +1,640 @@
+{
+  "schema_version": "story_quant.v1",
+  "module": {
+    "path": "data/golden/eval/generated_story_eval_20261216_run_sheet.json",
+    "id": "generated_611358",
+    "title": "灯塔熄灯之后",
+    "corpus_meta": {
+      "entry_count": 54,
+      "unique_entry_count": 46,
+      "duplicate_entry_count": 8,
+      "kinds": {
+        "title": 1,
+        "premise": 1,
+        "opening": 1,
+        "node_title": 4,
+        "node_bridge": 4,
+        "node_guidance": 5,
+        "clue": 4,
+        "ending_summary": 7,
+        "ending_epilogue": 7,
+        "npc_reply": 1,
+        "npc_knowledge": 3,
+        "world_event": 3,
+        "hook": 3,
+        "hook_followup": 1,
+        "npc_event": 1
+      },
+      "excluded_private_fields": [
+        "gm_truth",
+        "npcs[].secret",
+        "pregens[].secret_line",
+        "conclusions(内部映射)",
+        "key_nodes[].flags_by_outcome(内部状态)"
+      ]
+    },
+    "text": {
+      "chars_total": 1249,
+      "cjk_chars": 990,
+      "sentence_count": 60,
+      "paragraph_count": 46,
+      "avg_sentence_chars": 18.35,
+      "sentence_stdev": 7.7,
+      "long_sentence_ratio_gt40": 0.0,
+      "max_sentence_chars": 39,
+      "mattr_char_w100": 0.691,
+      "mtld_char": 90.29,
+      "hapax_char_ratio": 0.355,
+      "hapax_bigram_ratio": 0.678,
+      "char_entropy_bits": 7.328,
+      "repetition_5gram": {
+        "n": 5,
+        "total": 986,
+        "unique": 782,
+        "repeated_occurrence_rate_5gram": 0.364,
+        "repeated_unique_rate_5gram": 0.198,
+        "top_repeated": [
+          {
+            "gram": "都市怪谈的",
+            "count": 9
+          },
+          {
+            "gram": "与都市怪谈",
+            "count": 6
+          },
+          {
+            "gram": "都市怪谈有",
+            "count": 6
+          },
+          {
+            "gram": "市怪谈有关",
+            "count": 6
+          },
+          {
+            "gram": "怪谈有关的",
+            "count": 5
+          },
+          {
+            "gram": "线索把你推",
+            "count": 4
+          },
+          {
+            "gram": "索把你推向",
+            "count": 4
+          },
+          {
+            "gram": "你找到了与",
+            "count": 4
+          }
+        ]
+      },
+      "sentence_start_repeated_rate": 0.4,
+      "dialogue_ratio": 0.051,
+      "dialogue_spans": 11,
+      "mix_profile": {
+        "sentence_count": 60,
+        "proportions": {
+          "dialogue": 0.186,
+          "psychological": 0.024,
+          "action": 0.511,
+          "description": 0.279
+        },
+        "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+      },
+      "common_chars": {
+        "common_char_count": 990,
+        "gb2312_level1_coverage": 1.0,
+        "gb2312_level2_rate": 0.0,
+        "outside_gb2312_rate": 0.0,
+        "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+      },
+      "entity_density": {
+        "entity_mentions": 0,
+        "unique_entities": 0,
+        "entity_mentions_per_1000_cjk": 0.0,
+        "top_entities": []
+      }
+    },
+    "structure": {
+      "graph_status": "pass",
+      "node_count": 4,
+      "link_count": 5,
+      "reachable_nodes": 4,
+      "cycles": 0,
+      "unknown_links": 0,
+      "terminal_nodes": [
+        "kn_03"
+      ],
+      "required_facts": 0,
+      "clue_count": 4,
+      "clue_tiers": {
+        "core": 4
+      },
+      "clue_source_groups": {
+        "physical": 1,
+        "observation": 1,
+        "document": 1,
+        "testimony": 1
+      },
+      "clue_to_conclusion_recovery": {
+        "referenced_clues": 3,
+        "total_clues": 4,
+        "rate": 0.75,
+        "unreferenced": [
+          "clue_03"
+        ]
+      },
+      "conclusions": [
+        {
+          "id": "concl_generated_source",
+          "evidence_pool": 3,
+          "independent_source_groups": 3,
+          "min_evidence": 2,
+          "independent_groups_required": 2
+        }
+      ],
+      "ending_count": 7,
+      "ending_choice_count": 0,
+      "ending_guaranteed": [
+        "ending_failure"
+      ],
+      "ending_default": [
+        "ending_cost"
+      ],
+      "hook_event_count": 3,
+      "world_event_count": 3,
+      "worldbook_entry_count": 0,
+      "san_trigger_count": 0,
+      "npc_count": 1,
+      "npc_knowledge_count": 3,
+      "npc_knowledge_tier_count": 0,
+      "total_beats_required": 11,
+      "average_beats_per_node": 2.75,
+      "target_duration_min": 30,
+      "hard_max_min": 45,
+      "preset_tier": null
+    },
+    "vad_profile": {
+      "available": true,
+      "lexicon_size": 226,
+      "sentence_count": 60,
+      "covered_sentence_rate": 0.717,
+      "mean_valence": -0.078,
+      "mean_arousal": 0.345,
+      "arousal_std": 0.09,
+      "note": "只覆盖词典命中的句子；词典覆盖低时仅作诊断。"
+    }
+  },
+  "golden_runs": {
+    "generated_story_eval_20261216_golden": {
+      "source": {
+        "room_id": 1,
+        "code": "EGM4GL",
+        "title": "灯塔熄灯之后",
+        "module_id": "generated_611358",
+        "content_pack_id": "custom_lighthouse",
+        "ruleset_id": "custom_d100",
+        "status": "ended",
+        "started_at": "2026-12-16 02:56:47.236238",
+        "ended_at": "2026-12-16 03:06:18.795149"
+      },
+      "observed": {
+        "actions": 20,
+        "public_checks": 20,
+        "hidden_checks": 0,
+        "checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 0,
+        "ai_messages": 0,
+        "ai_proposals": 0,
+        "event_counts": {
+          "a2a.requested": 1,
+          "a2a.responded": 1,
+          "action.declared": 20,
+          "adventure.rollback_triggered": 1,
+          "agent.tool_call": 33,
+          "check.resolved": 20,
+          "clue.discovered": 2,
+          "ending.guaranteed_entered": 1,
+          "ending.reached": 1,
+          "hint.offered": 1,
+          "item.created": 2,
+          "item.expired": 2,
+          "memory.highlight": 3,
+          "memory.summary": 2,
+          "narrative.completed": 21,
+          "node.beat": 5,
+          "node.resolved": 3,
+          "room.created": 1,
+          "session.started": 1,
+          "state.changed": 22,
+          "story.finalized": 1,
+          "system.message": 5,
+          "world.change": 19
+        },
+        "clues_discovered": 2,
+        "resolved_nodes": 3,
+        "unresolved_nodes": [
+          "kn_02b"
+        ],
+        "ending": {
+          "ending_id": "ending_failure",
+          "title": "你没能解决都市怪谈，代价留了下来。",
+          "kind": "preset",
+          "summary": "你没能解决都市怪谈，代价留了下来。",
+          "epilogue": "你带着未完成的线索离开了这里。",
+          "outcome": "failure",
+          "check_result": "failure",
+          "ending_outcome": "failure",
+          "choice": "",
+          "choice_label": "",
+          "choice_narrative": ""
+        },
+        "status": "pass",
+        "failed_gates": [],
+        "quality_flags": [
+          "行动数偏多：20 次",
+          "存在未解决节点：kn_02b"
+        ]
+      },
+      "text": {
+        "chars_total": 2245,
+        "cjk_chars": 1892,
+        "sentence_count": 93,
+        "paragraph_count": 34,
+        "avg_sentence_chars": 22.55,
+        "sentence_stdev": 13.99,
+        "long_sentence_ratio_gt40": 0.118,
+        "max_sentence_chars": 53,
+        "mattr_char_w100": 0.77,
+        "mtld_char": 140.4,
+        "hapax_char_ratio": 0.41,
+        "hapax_bigram_ratio": 0.841,
+        "char_entropy_bits": 7.897,
+        "repetition_5gram": {
+          "n": 5,
+          "total": 1888,
+          "unique": 1807,
+          "repeated_occurrence_rate_5gram": 0.055,
+          "repeated_unique_rate_5gram": 0.013,
+          "top_repeated": [
+            {
+              "gram": "接下来你们",
+              "count": 10
+            },
+            {
+              "gram": "下来你们准",
+              "count": 10
+            },
+            {
+              "gram": "来你们准备",
+              "count": 10
+            },
+            {
+              "gram": "你们准备怎",
+              "count": 10
+            },
+            {
+              "gram": "们准备怎么",
+              "count": 10
+            },
+            {
+              "gram": "准备怎么做",
+              "count": 10
+            },
+            {
+              "gram": "备怎么做你",
+              "count": 6
+            },
+            {
+              "gram": "怎么做你们",
+              "count": 6
+            }
+          ]
+        },
+        "sentence_start_repeated_rate": 0.602,
+        "dialogue_ratio": 0.115,
+        "dialogue_spans": 17,
+        "mix_profile": {
+          "sentence_count": 93,
+          "proportions": {
+            "dialogue": 0.038,
+            "psychological": 0.012,
+            "action": 0.662,
+            "description": 0.288
+          },
+          "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+        },
+        "common_chars": {
+          "common_char_count": 1892,
+          "gb2312_level1_coverage": 0.991,
+          "gb2312_level2_rate": 0.009,
+          "outside_gb2312_rate": 0.0,
+          "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+        },
+        "entity_density": {
+          "entity_mentions": 3,
+          "unique_entities": 2,
+          "entity_mentions_per_1000_cjk": 1.59,
+          "top_entities": [
+            [
+              "名字",
+              2
+            ],
+            [
+              "纸页",
+              1
+            ]
+          ]
+        }
+      },
+      "structure": {
+        "event_count": 168,
+        "events_per_1000_cjk": 88.79,
+        "turn_narration_chars": [
+          135,
+          174,
+          99,
+          97,
+          75,
+          82,
+          79,
+          109,
+          114,
+          98,
+          82,
+          107,
+          77,
+          100,
+          94,
+          81,
+          79,
+          95,
+          96,
+          184
+        ],
+        "turn_narration_mean": 102.8,
+        "turn_narration_stdev": 29.2,
+        "turn_narration_cv": 0.284,
+        "open_question_turn_rate": 0.75,
+        "check_state_distribution": {
+          "failure": 6,
+          "success": 13,
+          "critical_success": 1
+        },
+        "node_outcome_distribution": {
+          "failure": 2,
+          "success": 1
+        },
+        "failure_and_hook_cost_events": 2,
+        "foreshadowing": {
+          "hooks_triggered": 0,
+          "hooks_followed_up": 0,
+          "hooks_resolved": 0,
+          "foreshadowing_payoff_rate": null,
+          "premature_payoff_count": 0,
+          "overdue_open_count": null,
+          "note": "来自事件流；overdue_open_count 需要运行时状态，黄金集静态事件不推断。"
+        },
+        "clue_discovery_rate": 0.5,
+        "node_resolution_rate": 0.75,
+        "world_response": {
+          "turns": 20,
+          "responded": 20,
+          "meaningful": 20,
+          "npc": 0,
+          "environment": 12,
+          "time": 20,
+          "response_rate": 1.0,
+          "meaningful_rate": 1.0
+        },
+        "style": {
+          "narrations": 21,
+          "actions": 20,
+          "narration_chars_avg": 105.0,
+          "narration_chars_p95": 174,
+          "narration_chars_max": 184,
+          "action_chars_avg": 25.4,
+          "dialogue_char_rate": 0.117,
+          "npc_mentions": {},
+          "checks_per_action": 1.0,
+          "scene_transitions": 0,
+          "ending_chars": 17
+        },
+        "vad": {
+          "available": true,
+          "scenes": [
+            {
+              "valence": -0.025,
+              "arousal": 0.256,
+              "sentences": 4
+            },
+            {
+              "valence": -0.092,
+              "arousal": 0.292,
+              "sentences": 3
+            },
+            {
+              "valence": -0.046,
+              "arousal": 0.208,
+              "sentences": 4
+            },
+            {
+              "valence": -0.044,
+              "arousal": 0.244,
+              "sentences": 4
+            },
+            {
+              "valence": -0.1,
+              "arousal": 0.3,
+              "sentences": 2
+            },
+            {
+              "valence": -0.125,
+              "arousal": 0.4,
+              "sentences": 2
+            },
+            {
+              "valence": 0.008,
+              "arousal": 0.292,
+              "sentences": 3
+            },
+            {
+              "valence": -0.3,
+              "arousal": 0.3,
+              "sentences": 1
+            },
+            {
+              "valence": -0.237,
+              "arousal": 0.429,
+              "sentences": 2
+            },
+            {
+              "valence": -0.05,
+              "arousal": 0.4,
+              "sentences": 2
+            },
+            {
+              "valence": 0.0,
+              "arousal": 0.244,
+              "sentences": 2
+            },
+            {
+              "valence": -0.062,
+              "arousal": 0.237,
+              "sentences": 2
+            },
+            {
+              "valence": -0.025,
+              "arousal": 0.25,
+              "sentences": 2
+            },
+            {
+              "valence": -0.4,
+              "arousal": 0.5,
+              "sentences": 1
+            },
+            {
+              "valence": -0.013,
+              "arousal": 0.25,
+              "sentences": 2
+            },
+            {
+              "valence": 0.0,
+              "arousal": 0.1,
+              "sentences": 1
+            },
+            {
+              "valence": -0.175,
+              "arousal": 0.45,
+              "sentences": 1
+            },
+            {
+              "valence": -0.075,
+              "arousal": 0.3,
+              "sentences": 2
+            },
+            {
+              "valence": -0.225,
+              "arousal": 0.475,
+              "sentences": 2
+            },
+            {
+              "valence": -0.154,
+              "arousal": 0.331,
+              "sentences": 4
+            }
+          ],
+          "sentence_count": 46,
+          "coverage": 0.495,
+          "mean_valence": -0.088,
+          "mean_arousal": 0.301,
+          "arousal_std": 0.11,
+          "flat": false,
+          "high_valence_low_arousal_rate": 0.0
+        },
+        "vad_extra": {
+          "lexicon_size": 226,
+          "sentence_coverage": 0.495,
+          "turn_valence": [
+            -0.025,
+            -0.092,
+            -0.046,
+            -0.044,
+            -0.1,
+            -0.125,
+            0.008,
+            null,
+            -0.3,
+            -0.237,
+            -0.05,
+            0.0,
+            -0.062,
+            -0.025,
+            -0.4,
+            -0.013,
+            0.0,
+            -0.175,
+            -0.075,
+            -0.225,
+            -0.154
+          ],
+          "turn_arousal": [
+            0.256,
+            0.292,
+            0.208,
+            0.244,
+            0.3,
+            0.4,
+            0.292,
+            null,
+            0.3,
+            0.429,
+            0.4,
+            0.244,
+            0.237,
+            0.25,
+            0.5,
+            0.25,
+            0.1,
+            0.45,
+            0.3,
+            0.475,
+            0.331
+          ],
+          "valid_turn_count": 20,
+          "peak_turn_index": 14,
+          "first_third_arousal": 0.283,
+          "last_third_arousal": 0.318,
+          "curve_label_heuristic": "flat",
+          "note": "起步 VAD 词典覆盖有限，只做诊断，不下强质量结论。"
+        },
+        "character": {
+          "narration_mentions": {
+            "威廉·哈珀": 0,
+            "艾达·莫罗": 0,
+            "卢卡斯·费恩": 0,
+            "玛拉·沃斯": 0,
+            "维尔太太": 0
+          },
+          "narration_mention_shares": {
+            "威廉·哈珀": 0.0,
+            "艾达·莫罗": 0.0,
+            "卢卡斯·费恩": 0.0,
+            "玛拉·沃斯": 0.0,
+            "维尔太太": 0.0
+          },
+          "narration_mention_gini": 0.0,
+          "ai_dialogue_chars": {},
+          "ai_dialogue_shares": {}
+        },
+        "transcript_public_actions_chars": 25.4
+      },
+      "review": {},
+      "expectations": {
+        "completed": true,
+        "ending_id": "ending_failure",
+        "public_checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 1,
+        "visible_tool_errors": 0,
+        "unresolved_core_nodes": []
+      }
+    }
+  },
+  "quality_layer": {
+    "human_pairwise": {
+      "available": false,
+      "note": "生成式故事单次评估未采集人工盲评；无分项打分/一致性数据。"
+    },
+    "llm_judge": {
+      "available": false,
+      "note": "本次未运行独立 LLM Judge；仅用确定性代理指标评估。"
+    }
+  },
+  "reader_behavior_layer": {
+    "available": false,
+    "note": "无公开发表读者数据。",
+    "internal_proxies": {
+      "historical_runs_completed": "1/1（本局到达结局 ending_failure）"
+    }
+  }
+}

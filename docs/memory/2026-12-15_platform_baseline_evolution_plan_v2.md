@@ -1,11 +1,13 @@
 # 2026-12-15 平台基线与整合演进计划 v2
 
+> 脱敏说明：本计划面向通用平台演进，具体故事名称、人物、地名、道具与剧情描述已抽象化，仅保留在内部基准故事记录与黄金集中。
+
 ## 状态与基线
 
 - 基线日期：2026-12-15
 - 分支：`feat/coc-3a-item-container`
-- 最近提交：`4feaa3b feat: 完善黑鸦堡暗线、终局与准备阶段体验`
-- 当前模组：`core_coc7e / the_sleepless_castle`
+- 最近提交：`4feaa3b`（暗线、终局与准备阶段体验完善；提交说明中的具体故事名不在此复述）
+- 当前基准模组：预设故事模组（路径见黄金集 manifest `golden_story`）
 - 全量测试：`681 passed`
 - 当前平台范围：以当前工作树为准（包含本日已完成的边界、预设分级、确定性道具等改动）
 - 相关文档：
@@ -13,6 +15,7 @@
   - 叙事引导与上下文计划：`2026-12-15_narrative_guidance_evolution_plan.md`
   - 确定性约束经验：`2026-12-15_deterministic_constraints_experience.md`
   - 预设故事测试输入：`2026-12-15_sleepless_castle_test_inputs.md`
+  - 后续增量计划（2026-12-16，基于基准预设故事经验与量化，已脱敏）：`2026-12-16_story_agent_evolution_plan_v3.md`
 - 本文目标：把“神经-符号架构 / 延迟与流式 / 记忆与 RAG / 多人调度 / 体验层”的新调研结果，与既有后续演进计划合并为单一基线演进路线；**先固化计划，不改代码**。
 
 ## 一、当前平台已有能力（基线）
@@ -88,7 +91,7 @@
 
 #### A1 内容与体验遗留（来自 12-14 计划）
 
-- `concl_ritual_mechanism` 补第二条独立来源（现以 `clue_05` 物理来源为主）；
+- 核心机制结论补第二条独立来源（现以某物证来源线索为主）；
 - 落地表格式 SAN 触发点（哪一拍、什么行为、哪种 SAN 检定）；
 - 终局时机信息前置（`knows_bell_timing` 的可达性与叙事翻译）；
 - 明确每节点拍数上限与 30/45/60 分钟压缩预案；仪式时钟按节点/拍数推进；
@@ -176,10 +179,10 @@
 
 已完成：
 
-- Phase A1：`clue_12` 证词第二来源（覆盖仪式机制与钟声时机）；表格式 `san_triggers` 注入当前节点；终局 `choice_narrative` 叙事翻译；`pacing.beat_world_minutes` 按节点/拍推进世界时钟与压缩预案；暗线每节点最多 1 次且首条私聊提示默认结算。
+- Phase A1：某奖励线索补证词第二来源（覆盖仪式机制与关键时机判定）；表格式 `san_triggers` 注入当前节点；终局 `choice_narrative` 叙事翻译；`pacing.beat_world_minutes` 按节点/拍推进世界时钟与压缩预案；暗线每节点最多 1 次且首条私聊提示默认结算。
 - Phase A2：实时物品/线索/属性约束（`party_inventory`、`npcs[].items`、`requires_item`、属性/技能来自角色卡与工具校验）。
 - Phase A3 / NG-1~4：角色与 NPC `voice` 锚点注入；每回合 `scene_keyframe` 放在系统提示末尾；显式 `knowledge_ledger`（已知矩阵/边界）与 `foreshadowing_ledger`（开放线索/结论/钩子/剩余节点）；`style_guide`。
-- Phase B1（部分）：主对局 `POST /rooms/{id}/actions/stream` SSE 逐字推送 narration，前端流式预览与回退；流式 JSON 解析失败/网络异常自动回退普通响应链；阶段延迟埋点 `phase_timings_ms`（含流式 `first_token_ms`）；模型分级配置 `llm_plan_model` / `llm_narrate_model` / `llm_ending_model`（空值回退主模型）。真实模型实测：角色断言钥匙不归自己、由维尔太太保管；模型偶发忽略 JSON 约束时回退普通响应，仍能产出正常叙事。
+- Phase B1（部分）：主对局 `POST /rooms/{id}/actions/stream` SSE 逐字推送 narration，前端流式预览与回退；流式 JSON 解析失败/网络异常自动回退普通响应链；阶段延迟埋点 `phase_timings_ms`（含流式 `first_token_ms`）；模型分级配置 `llm_plan_model` / `llm_narrate_model` / `llm_ending_model`（空值回退主模型）。真实模型实测：角色对关键物品归属的断言与实时状态一致；模型偶发忽略 JSON 约束时回退普通响应，仍能产出正常叙事。
 - Phase B2：检索类别（npc/clue/system/narrative）与每类配额、线索事件纳入检索；四层记忆预算元数据；新增本地 bigram 哈希向量检索 `LocalHashingVectorRetriever`，默认关闭、`retrieval_vector_enabled` 开启时作为 BM25 补充召回并受 scope 过滤；新增跨局冷档案：房间结束时为每个参与者写入 `SessionArchive`（确定性摘要/角色快照/run sheet 摘要），新房间同档案/同内容包上下文注入 `world.cold_archive` 检索结果。
 - Phase B3：开局初始化 `turn_order` / `turn_member_id` / `turn_member_name`，主场景按座位严格轮转并拒绝越权行动（`NOT_YOUR_TURN`），每次主线行动后推进；单独行动不受主线顺序限制；前端行动防抖（300ms）+ 等待队列；服务端并发锁、讨论区 OOC 仅写入 `room.chat`（`ooc=true`，不进 GM 上下文）、可见性与暗线隔离沿用。
 - Phase B4 / NG-5：叙事校验失败时单次修订闭环 + 修订元数据；规则/语义复核后仍失败才回退；叙事后果审计与候选行动并行生成，缩短回合尾部延迟；候选预热缓存（`ActionOptionAgent.prefetch` 在叙事返回后立即后台预热 action_options，按叙事文本缓存并支持 TTL/容量上限；`generate` 命中缓存不重复调用模型；mock/关闭开关时跳过）。

@@ -1,0 +1,57 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/gen_eval_20261216_p0_revision5.db",
+  "recovery": {
+    "room_id": 1,
+    "title": "灯塔最后一夜",
+    "action_that_triggered": "我处理地下室铁门，试着把门打开",
+    "recovery_event": {
+      "node_id": "recovery__kn_01__1",
+      "source_node_id": "kn_01",
+      "target_node_id": "kn_02",
+      "reason": "guide_attempts_exhausted",
+      "scene_id": "basement",
+      "cost": {
+        "clock_min": 5,
+        "scars": 1,
+        "flags": [
+          "recovery_used"
+        ]
+      },
+      "turn_id": "e71a51ee565d"
+    },
+    "recovery_node_id": "recovery__kn_01__1",
+    "recovery_node_title": "绕行：地下室铁门",
+    "clock_min": 6,
+    "recovery_scars": 1,
+    "narrative_tail": "铁门在湿滑的门轴里呻吟着退开，锈屑簌簌落了一地，那股凉气立刻涌上来，比先前更沉、更腥。门后的黑暗像水一样漫到脚边，敲门声停了。墙根那道潮线爬得极高，显然近来被什么反复蹭湿过。\n\n楼梯上方传来鞋底轻蹭的声响，守塔人的声音不疾不徐地飘下来：“那扇门……你们确定要开到底？”语气平得像在说天气，尾音却压得很低。你们这就要进去，还是先和他把话说清楚？"
+  },
+  "ending_fallback": {
+    "room_id": 2,
+    "title": "最后一封档案",
+    "final_node_title": "终局：海洋的抉择",
+    "action_that_triggered": "我检查终局现场留下的所有痕迹，并做出最后决定",
+    "ending_event": {
+      "ending_id": "ending_generated",
+      "title": "未预设的收束",
+      "kind": "generated",
+      "summary": "故事在「终局：海洋的抉择」处没有落入既有结局，选择在此收束。",
+      "epilogue": "",
+      "outcome": "success",
+      "check_result": "success",
+      "ending_outcome": "success",
+      "ending_outcome_source": "check_result",
+      "choice": "",
+      "choice_id": null,
+      "choice_source": "none",
+      "choice_label": "未预设的收束",
+      "choice_narrative": ""
+    },
+    "room_status": "ended",
+    "ending_kind": "generated",
+    "ending_title": "未预设的收束",
+    "ending_epilogue": "",
+    "narrative_tail": "迹一件件摆开：泥污的衣物碎片、撕去一角的纸页，还有那把不该出现在这里的旧钥匙。它们互相对上了——灯室口的盐渍、暗道门轴上新鲜的机油，都在告诉你们同一个答案：守塔人那晚不是自己走出灯塔的，潮水把进出暗道的人抬走，也抹平了脚印。知情者盯着那把钥匙，终于不再绕话，只低声让出一个位置。\n\n潮水爬上了最后一级台阶。你们把钥匙插进灯室地面的旧锁，石门朝海的方向退开，冷得像深井的气流扑上脸。记者把采访笔记本按在胸口，那里面的名字一个都没少；你们在闸门彻底被淹之前，把本子塞进防水袋，连同那张撕角的纸，一起放回能被后来的人摸到的地方——有人把它们藏起来，也有人替它们记下来。\n\n退潮时，旧灯塔的灯亮了一下又熄灭。"
+  }
+}

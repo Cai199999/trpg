@@ -1258,3 +1258,63 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   display: inline-block;
   margin-top: 10px;
 }
+
+/* ---- Agent 输出消息反馈（赞/踩，右下角） ---- */
+.message.has-agent-feedback,
+.agent-msg.has-agent-feedback {
+  position: relative;
+  padding-bottom: 32px;
+}
+.agent-feedback {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(13, 17, 23, .35);
+  opacity: .72;
+  transition: opacity .15s ease;
+}
+.message:hover .agent-feedback,
+.agent-msg:hover .agent-feedback,
+.agent-feedback:focus-within,
+.agent-feedback.has-active {
+  opacity: 1;
+}
+.agent-feedback-icon { display: inline-flex; align-items: center; justify-content: center; }
+.agent-feedback-btn {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.agent-feedback-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  display: block;
+}
+.agent-feedback-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, .07);
+}
+.agent-feedback-btn.active.up {
+  color: #7ee2a8;
+  background: rgba(126, 226, 168, .13);
+  border-color: rgba(126, 226, 168, .35);
+}
+.agent-feedback-btn.active.down {
+  color: #ffb3ad;
+  background: rgba(255, 179, 173, .13);
+  border-color: rgba(255, 179, 173, .35);
+}

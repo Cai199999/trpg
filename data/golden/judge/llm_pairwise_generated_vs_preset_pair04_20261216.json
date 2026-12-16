@@ -1,0 +1,109 @@
+{
+  "schema_version": "story_judge.v1",
+  "a": "data/golden/eval/generated_story_eval_20261216_p1_facts_room1_golden.json",
+  "b": "data/golden/stories/the_sleepless_castle_room3.json",
+  "context": "短篇调查故事玩家可见体验比较：生成式新房间（海洋/雾港旧码头，30 分钟目标，自定义 d100）vs 预设基线（内部偏好基线，45 分钟 CoC）；只看体验，不因篇幅或文采单独加分。",
+  "verdict": {
+    "dimensions": {
+      "coherence": "A",
+      "consistency": "A",
+      "relevance": "A",
+      "engagement": "tie",
+      "empathy": "tie",
+      "surprise": "B",
+      "complexity": "tie",
+      "character_development": "A",
+      "world_atmosphere": "A"
+    },
+    "overall": "A",
+    "reason": "A 的线索、水位压力与离开选择前后接得上且每次行动都有对应回应；B 虽有更强的怪奇惊喜和氛围，但重复行动得到近乎相同的回应，观察威廉等玩家行动被错位处理，人物与因果一致性明显受损。",
+    "votes": [
+      {
+        "dimensions": {
+          "coherence": "A",
+          "consistency": "A",
+          "relevance": "A",
+          "engagement": "tie",
+          "empathy": "tie",
+          "surprise": "B",
+          "complexity": "tie",
+          "character_development": "A",
+          "world_atmosphere": "A"
+        },
+        "overall": "A",
+        "reason": "A 的线索、水位压力与离开选择前后接得上且每次行动都有对应回应；B 虽有更强的怪奇惊喜和氛围，但重复行动得到近乎相同的回应，观察威廉等玩家行动被错位处理，人物与因果一致性明显受损。"
+      },
+      {
+        "dimensions": {
+          "coherence": "B",
+          "consistency": "B",
+          "relevance": "B",
+          "engagement": "B",
+          "empathy": "A",
+          "surprise": "A",
+          "complexity": "B",
+          "character_development": "B",
+          "world_atmosphere": "B"
+        },
+        "overall": "B",
+        "reason": "B 更连贯且紧扣雾港码头调查，玩家的行动大多得到回应，潮汐与暗槽形成持续压力；A 的氛围和情感细节更强，但多次重复同一动作与回应、忽略玩家对威廉的观察，并偏离海洋码头场景，削弱了整体体验。"
+      }
+    ]
+  },
+  "aggregate": {
+    "samples": 1,
+    "overall": {
+      "A": 1,
+      "B": 0,
+      "tie": 0
+    },
+    "overall_a_win_rate": 1.0,
+    "dimensions": {
+      "coherence": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "consistency": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "relevance": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "engagement": {
+        "A": 0,
+        "B": 0,
+        "tie": 1
+      },
+      "empathy": {
+        "A": 0,
+        "B": 0,
+        "tie": 1
+      },
+      "surprise": {
+        "A": 0,
+        "B": 1,
+        "tie": 0
+      },
+      "complexity": {
+        "A": 0,
+        "B": 0,
+        "tie": 1
+      },
+      "character_development": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      },
+      "world_atmosphere": {
+        "A": 1,
+        "B": 0,
+        "tie": 0
+      }
+    }
+  }
+}

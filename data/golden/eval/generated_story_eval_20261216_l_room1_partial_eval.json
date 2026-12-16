@@ -1,0 +1,899 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 1,
+    "code": "Z1SZ1G",
+    "title": "《潮线之下》",
+    "module_id": "generated_990325",
+    "ruleset_id": "custom_d100",
+    "status": "playing",
+    "started_at": "2026-12-16 05:08:47.300846",
+    "ended_at": ""
+  },
+  "observed": {
+    "actions": 15,
+    "public_checks": 15,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "ai_messages_per_narrative": [
+      1,
+      2,
+      2
+    ],
+    "visible_tool_errors": 0,
+    "items_created": 1,
+    "items_used": 0,
+    "clues": [
+      "clue_01",
+      "clue_03a",
+      "clue_04",
+      "clue_05",
+      "clue_06",
+      "clue_07"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03a",
+      "kn_04",
+      "kn_05",
+      "kn_06",
+      "kn_07"
+    ],
+    "unresolved_nodes": [
+      "kn_02b",
+      "kn_03b",
+      "kn_08",
+      "kn_09",
+      "kn_10"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03a",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03a",
+        "next": "kn_04",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_04",
+        "next": "kn_05",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_05",
+        "next": "kn_06",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_06",
+        "next": "kn_07",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_07",
+        "next": "kn_08",
+        "outcome": "failure",
+        "ending_id": null
+      }
+    ],
+    "ending": {},
+    "terminal_wait": {
+      "events": 0,
+      "measured_events": 0,
+      "with_info_or_cost": 0,
+      "info_or_cost_rate": null,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 0
+    },
+    "hook_lifecycle": {
+      "hooks_triggered": 2,
+      "hooks_followed_up": 1,
+      "hooks_resolved": 0,
+      "followup_rate": 0.5,
+      "resolution_rate": 0.0
+    },
+    "case_fact_specificity": {
+      "available": true,
+      "causal_chain_length": 12,
+      "complete_fact_count": 12,
+      "complete_fact_rate": 1.0,
+      "clue_specificity_rate": 1.0,
+      "npc_knowledge_specificity_rate": 1.0,
+      "worldbook_specificity_rate": 1.0,
+      "conclusion_specificity_rate": 1.0
+    },
+    "item_usage_rate": 0.0,
+    "snapshot_count": 16,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 16,
+    "missing_required_facts": 0,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 13,
+      "session_start": 1,
+      "social": 2
+    },
+    "rag_hits": 48,
+    "rag_used": 15,
+    "rag_used_rate": 0.312
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我检查灯塔入口的铁门和地面灰尘，确认闭馆后有没有人进出。",
+        "response_events": [
+          {
+            "seq": 13,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 1,
+        "action": "我沿走廊查看墙面的水痕和门框划痕，寻找被挪动过的痕迹。",
+        "response_events": [
+          {
+            "seq": 19,
+            "type": "item.created"
+          },
+          {
+            "seq": 21,
+            "type": "state.changed"
+          },
+          {
+            "seq": 23,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 24,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 2,
+        "action": "我查看借阅台后的登记簿，核对最后几位来访者的时间。",
+        "response_events": [
+          {
+            "seq": 29,
+            "type": "state.changed"
+          },
+          {
+            "seq": 33,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 3,
+        "action": "我检查一楼仓库的门锁和货架，看有没有被翻乱的区域。",
+        "response_events": [
+          {
+            "seq": 38,
+            "type": "state.changed"
+          },
+          {
+            "seq": 40,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 42,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 4,
+        "action": "我蹲下查看楼梯转角的地面与鞋印，比较新旧与方向。",
+        "response_events": [
+          {
+            "seq": 50,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 5,
+        "action": "我蹲下用手电斜照，量那枚最深的鞋印长宽和步幅，再看它走向是否和楼梯折回处重合。",
+        "response_events": [
+          {
+            "seq": 57,
+            "type": "state.changed"
+          },
+          {
+            "seq": 59,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 61,
+            "type": "state.changed"
+          },
+          {
+            "seq": 63,
+            "type": "state.changed"
+          },
+          {
+            "seq": 64,
+            "type": "character.hook.followup"
+          },
+          {
+            "seq": 65,
+            "type": "system.message"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 6,
+        "action": "我向值夜的知情者打听最后一次见到失踪守塔人的时间和位置。",
+        "response_events": [
+          {
+            "seq": 72,
+            "type": "state.changed"
+          },
+          {
+            "seq": 74,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 7,
+        "action": "我翻看巡查记录，核对楼层与钥匙领用签名。",
+        "response_events": [
+          {
+            "seq": 78,
+            "type": "state.changed"
+          },
+          {
+            "seq": 80,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 82,
+            "type": "state.changed"
+          },
+          {
+            "seq": 84,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 8,
+        "action": "我检查档案柜的锁扣和封条，寻找被撬动或调换的迹象。",
+        "response_events": [
+          {
+            "seq": 91,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 9,
+        "action": "我留意灯塔通风井和窗台，看看有没有异常出口。",
+        "response_events": [
+          {
+            "seq": 98,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 100,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 10,
+        "action": "我对照几位证人的说法，找出时间线上的矛盾。",
+        "response_events": [
+          {
+            "seq": 108,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 11,
+        "action": "我检查地下储藏区的门锁、灯绳和积灰，确认是否有人进去过。",
+        "response_events": [
+          {
+            "seq": 114,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 116,
+            "type": "state.changed"
+          },
+          {
+            "seq": 118,
+            "type": "world.change"
+          },
+          {
+            "seq": 119,
+            "type": "world.change"
+          },
+          {
+            "seq": 120,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 12,
+        "action": "我向知情者追问失踪者最近有没有异常举动或争执。",
+        "response_events": [
+          {
+            "seq": 127,
+            "type": "state.changed"
+          },
+          {
+            "seq": 129,
+            "type": "world.change"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 13,
+        "action": "我蹲下拍清那两点泥渍的质地和走向，再顺着拖痕往走廊深处照一遍，不碰任何东西。",
+        "response_events": [
+          {
+            "seq": 135,
+            "type": "state.changed"
+          },
+          {
+            "seq": 137,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 139,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      },
+      {
+        "index": 14,
+        "action": "我查看维修间的工具和配电箱，确认设备是否被动过。",
+        "response_events": [
+          {
+            "seq": 147,
+            "type": "state.changed"
+          },
+          {
+            "seq": 149,
+            "type": "world.change"
+          },
+          {
+            "seq": 150,
+            "type": "system.message"
+          },
+          {
+            "seq": 153,
+            "type": "system.message"
+          },
+          {
+            "seq": 156,
+            "type": "system.message"
+          },
+          {
+            "seq": 159,
+            "type": "system.message"
+          },
+          {
+            "seq": 162,
+            "type": "system.message"
+          },
+          {
+            "seq": 165,
+            "type": "system.message"
+          },
+          {
+            "seq": 168,
+            "type": "system.message"
+          },
+          {
+            "seq": 171,
+            "type": "system.message"
+          },
+          {
+            "seq": 174,
+            "type": "system.message"
+          },
+          {
+            "seq": 177,
+            "type": "system.message"
+          },
+          {
+            "seq": 180,
+            "type": "system.message"
+          },
+          {
+            "seq": 183,
+            "type": "system.message"
+          },
+          {
+            "seq": 186,
+            "type": "system.message"
+          },
+          {
+            "seq": 189,
+            "type": "system.message"
+          },
+          {
+            "seq": 192,
+            "type": "system.message"
+          },
+          {
+            "seq": 195,
+            "type": "system.message"
+          },
+          {
+            "seq": 198,
+            "type": "system.message"
+          },
+          {
+            "seq": 201,
+            "type": "system.message"
+          },
+          {
+            "seq": 204,
+            "type": "system.message"
+          },
+          {
+            "seq": 207,
+            "type": "system.message"
+          },
+          {
+            "seq": 210,
+            "type": "system.message"
+          },
+          {
+            "seq": 213,
+            "type": "system.message"
+          },
+          {
+            "seq": 216,
+            "type": "system.message"
+          },
+          {
+            "seq": 219,
+            "type": "system.message"
+          },
+          {
+            "seq": 222,
+            "type": "system.message"
+          },
+          {
+            "seq": 225,
+            "type": "system.message"
+          },
+          {
+            "seq": 228,
+            "type": "system.message"
+          },
+          {
+            "seq": 231,
+            "type": "system.message"
+          },
+          {
+            "seq": 234,
+            "type": "system.message"
+          },
+          {
+            "seq": 237,
+            "type": "system.message"
+          },
+          {
+            "seq": 240,
+            "type": "system.message"
+          },
+          {
+            "seq": 243,
+            "type": "system.message"
+          },
+          {
+            "seq": 246,
+            "type": "system.message"
+          },
+          {
+            "seq": 249,
+            "type": "system.message"
+          },
+          {
+            "seq": 252,
+            "type": "system.message"
+          },
+          {
+            "seq": 255,
+            "type": "system.message"
+          },
+          {
+            "seq": 258,
+            "type": "system.message"
+          },
+          {
+            "seq": 261,
+            "type": "system.message"
+          },
+          {
+            "seq": 264,
+            "type": "system.message"
+          },
+          {
+            "seq": 267,
+            "type": "system.message"
+          },
+          {
+            "seq": 270,
+            "type": "system.message"
+          },
+          {
+            "seq": 273,
+            "type": "system.message"
+          },
+          {
+            "seq": 276,
+            "type": "system.message"
+          },
+          {
+            "seq": 279,
+            "type": "system.message"
+          },
+          {
+            "seq": 282,
+            "type": "system.message"
+          },
+          {
+            "seq": 285,
+            "type": "system.message"
+          },
+          {
+            "seq": 288,
+            "type": "system.message"
+          },
+          {
+            "seq": 291,
+            "type": "system.message"
+          },
+          {
+            "seq": 294,
+            "type": "system.message"
+          },
+          {
+            "seq": 297,
+            "type": "system.message"
+          },
+          {
+            "seq": 300,
+            "type": "system.message"
+          },
+          {
+            "seq": 303,
+            "type": "system.message"
+          },
+          {
+            "seq": 306,
+            "type": "system.message"
+          },
+          {
+            "seq": 309,
+            "type": "system.message"
+          },
+          {
+            "seq": 312,
+            "type": "system.message"
+          },
+          {
+            "seq": 315,
+            "type": "system.message"
+          },
+          {
+            "seq": 318,
+            "type": "system.message"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": true,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 15,
+      "responded": 15,
+      "meaningful": 15,
+      "npc": 0,
+      "environment": 6,
+      "time": 15,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 16,
+    "actions": 15,
+    "narration_chars_avg": 170.8,
+    "narration_chars_p95": 184,
+    "narration_chars_max": 187,
+    "action_chars_avg": 26.5,
+    "dialogue_char_rate": 0.1,
+    "npc_mentions": {
+      "知情者": 12
+    },
+    "checks_per_action": 1.0,
+    "scene_transitions": 0,
+    "ending_chars": 0
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.013,
+        "arousal": 0.272,
+        "sentences": 5
+      },
+      {
+        "valence": 0.0,
+        "arousal": 0.263,
+        "sentences": 4
+      },
+      {
+        "valence": -0.056,
+        "arousal": 0.294,
+        "sentences": 3
+      },
+      {
+        "valence": -0.045,
+        "arousal": 0.28,
+        "sentences": 5
+      },
+      {
+        "valence": -0.053,
+        "arousal": 0.275,
+        "sentences": 4
+      },
+      {
+        "valence": -0.106,
+        "arousal": 0.281,
+        "sentences": 4
+      },
+      {
+        "valence": -0.044,
+        "arousal": 0.203,
+        "sentences": 4
+      },
+      {
+        "valence": -0.058,
+        "arousal": 0.289,
+        "sentences": 3
+      },
+      {
+        "valence": 0.025,
+        "arousal": 0.325,
+        "sentences": 2
+      },
+      {
+        "valence": -0.033,
+        "arousal": 0.225,
+        "sentences": 4
+      },
+      {
+        "valence": -0.05,
+        "arousal": 0.29,
+        "sentences": 5
+      },
+      {
+        "valence": -0.025,
+        "arousal": 0.275,
+        "sentences": 2
+      },
+      {
+        "valence": -0.011,
+        "arousal": 0.25,
+        "sentences": 3
+      },
+      {
+        "valence": -0.05,
+        "arousal": 0.334,
+        "sentences": 4
+      },
+      {
+        "valence": -0.117,
+        "arousal": 0.244,
+        "sentences": 3
+      },
+      {
+        "valence": -0.019,
+        "arousal": 0.213,
+        "sentences": 2
+      }
+    ],
+    "sentence_count": 57,
+    "coverage": 0.663,
+    "mean_valence": -0.043,
+    "mean_arousal": 0.27,
+    "arousal_std": 0.068,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "pass",
+    "fail_reasons": [],
+    "warn_reasons": [],
+    "node_count": 12,
+    "link_count": 14,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_02b",
+      "kn_03a",
+      "kn_03b",
+      "kn_04",
+      "kn_05",
+      "kn_06",
+      "kn_07",
+      "kn_08",
+      "kn_09",
+      "kn_10"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_10"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 7,
+    "ending_ids": [
+      "ending_true",
+      "ending_bond",
+      "ending_ally",
+      "ending_escape",
+      "ending_cost",
+      "ending_doom",
+      "ending_failure"
+    ],
+    "guaranteed_endings": [
+      "ending_failure"
+    ],
+    "default_endings": [
+      "ending_cost"
+    ],
+    "required_fact_count": 12,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": true,
+      "status": "pass"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": false,
+      "max": 2
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [
+    "single_ai_message_per_narrative"
+  ],
+  "status": "fail"
+}

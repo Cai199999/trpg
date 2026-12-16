@@ -1,0 +1,16 @@
+{
+  "pairs": [
+    {
+      "id": "pair_04",
+      "context": "短篇调查故事玩家可见体验比较：生成式新房间（海洋/雾港旧码头，30 分钟目标，自定义 d100）vs 预设基线（内部偏好基线，45 分钟 CoC）。规则与篇幅不同，只看玩家阅读体验、因果、一致性与沉浸感，不因篇幅或文采单独加分。",
+      "a": "data/golden/eval/generated_story_eval_20261216_p1_facts_room1_golden.json",
+      "b": "data/golden/stories/the_sleepless_castle_room3.json"
+    },
+    {
+      "id": "pair_05",
+      "context": "短篇调查故事玩家可见体验比较：生成式新房间（雪原/雪原观测站，30 分钟目标，自定义 d100）vs 预设基线（内部偏好基线，45 分钟 CoC）。规则与篇幅不同，只看玩家阅读体验、因果、一致性与沉浸感，不因篇幅或文采单独加分。",
+      "a": "data/golden/eval/generated_story_eval_20261216_p1_facts_room2_golden.json",
+      "b": "data/golden/stories/the_sleepless_castle_room3.json"
+    }
+  ]
+}

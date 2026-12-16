@@ -13,6 +13,21 @@ from typing import Any
 
 import httpx
 
+from app.application.story_pipeline_service import StoryPipelineService
+from app.application.story_stage_llm_service import StoryStageLLM
+from app.domain.narrative_signals import default_narrative_signals
+from app.domain.story_blueprint import (
+    create_story_blueprint,
+    project_blueprint_to_run_sheet,
+)
+from app.domain.story_inputs import (
+    ADVENTURE_PREMISE_MAX_CHARS,
+    clip_adventure,
+)
+from app.application.story_review_service import review_and_revise_story
+from app.domain.story_depth import ensure_story_depth
+from app.domain.story_planning import ensure_story_planning
+from app.domain.story_truth import build_gm_truth, validate_clues_against_gm_truth
 from app.config import settings
 from app.domain.tags import TAG_LOOKUP, tag_labels, tags_by_category
 from app.infrastructure.llm.base import reasoning_effort_param
@@ -112,6 +127,80 @@ _TITLE_TEMPLATES = (
     "当{thing}再次响起",
 )
 
+# 每个规则通用可接受的调查能力：生成节点除了主技能外，还接受这些
+# 调查相关技能，避免玩家用同一类合理调查行动却因节点只认单一技能而卡关。
+# 这是规则适配数据，不是流程分支。
+_GENERAL_INVESTIGATION_SKILLS: dict[str, tuple[tuple[str, int], ...]] = {
+    "coc7e": (("spot_hidden", 50), ("library_use", 50), ("listen", 50)),
+    "dnd5e_srd": (("investigation", 12), ("perception", 13), ("insight", 12)),
+    "custom_d100": (("investigation", 50), ("listen", 50)),
+}
+
+# 线索正文按来源组生成不同句式，避免所有线索共用同一模板句。
+_CLUE_TEXT_TEMPLATES: dict[str, str] = {
+    "physical": "在「{title}」的积尘和划痕之间，你找到一件实物：{detail}。",
+    "observation": "你留意到「{title}」有一处细节与别处不同：{detail}。",
+    "document": "在「{title}」翻到的纸页上可辨认出一行记录：{detail}。",
+    "testimony": "在「{title}」的追问里，有人低声说出证词：{detail}。",
+}
+_CLUE_CRITICAL_TEMPLATES: dict[str, str] = {
+    "physical": "{detail}；实物边缘的磨损与现场痕迹吻合，说明它被留在这里并不久。",
+    "observation": "{detail}；这些细节与入口处的发现互为补充，并非偶然。",
+    "document": "{detail}；纸页上的记号与现场实景可以相互印证，缺了哪一处都拼不完整。",
+    "testimony": "{detail}；证词里的犹豫与现场痕迹吻合，说明对方隐瞒了关键的一环。",
+}
+
+# 结构化案件事实数据表：按题材标签给出具体时间锚点、动机与因果，
+# 让线索/结论/世界书/NPC 知识从“抽象源头”落到可推理的事实上。
+_CASE_TIME_ANCHORS: dict[str, str] = {
+    "urban_legend": "最近七个夜晚的同一时段",
+    "mystery": "最近三次案发前后的半小时内",
+    "castle": "暴雨封路后的第一个夜晚",
+    "train": "末班列车熄灯后的半小时内",
+    "snow": "暴风雪封路后的第一夜",
+    "ocean": "潮水涨满前的半小时内",
+    "cosmic_horror": "午夜前后的同一时刻",
+    "occult": "最近一次仪式前后的夜里",
+    "asylum": "最近三轮查房之间",
+    "ancient_relic": "遗物被重新取出后的第三天夜里",
+    "1920s": "最近三个雨夜的午夜前后",
+    "default": "最近几个夜晚的同一时段",
+}
+_CASE_MOTIVES: dict[str, str] = {
+    "urban_legend": "有人借都市传闻转移视线，掩盖一桩真实的人口失踪",
+    "mystery": "有人为掩盖旧案中的错误判断而继续制造失踪",
+    "castle": "家族中有人为保住继承秘密而把知情者带走",
+    "train": "车上有人冒用他人身份，并带走可能识破自己的人",
+    "snow": "被困者中有人为独占补给而隐瞒真相",
+    "ocean": "有人利用潮汐和孤岛地形隐藏见不得光的交易",
+    "cosmic_horror": "有人相信完成仪式才能阻止更大的灾祸",
+    "occult": "有人按禁忌记载收集见证者以完成仪式",
+    "asylum": "院内有人篡改病历以掩盖一次失控事故",
+    "ancient_relic": "有人想把遗物重新交回给它原本的守护者",
+    "default": "有人刻意隐瞒与失踪直接相关的秘密",
+}
+_CASE_CAUSES: dict[str, str] = {
+    "urban_legend": "失踪者先被诱导到封闭地点，再从那里被转移走",
+    "mystery": "失踪者都在同一处旧案现场出现过，随后被人约走",
+    "castle": "失踪者被带入旧宅深处，随后有人清理了沿途痕迹",
+    "train": "失踪者被带进停驶列车的行李车厢，随后门窗被从外锁死",
+    "snow": "失踪者被引到补给仓附近，脚印随后被人为扫乱",
+    "ocean": "失踪者被带入潮线以下的暗道，潮水掩盖了进出痕迹",
+    "cosmic_horror": "失踪者被带到同一处仪式现场，留下被刻意整理的痕迹",
+    "occult": "失踪者被逐一带到仪式地点，现场只留下经过筛选的证物",
+    "asylum": "失踪者被转进封闭病栋，记录随后被改写",
+    "ancient_relic": "失踪者被遗物引到同一处密室，随后从侧门离开",
+    "default": "失踪者先被引到封闭地点，随后被转移，现场痕迹被人为整理过",
+}
+_CASE_EVIDENCE_PIECES: tuple[str, ...] = (
+    "沾着泥水的衣物碎片",
+    "被撕去一角的纸页",
+    "不该出现在这里的旧钥匙",
+    "被反复描改的日期与签名",
+    "半枚沾灰的鞋印",
+    "一枚刻着记号的小铜片",
+)
+
 
 class StoryGeneratorService:
     def generate(
@@ -126,6 +215,7 @@ class StoryGeneratorService:
         title: str | None = None,
         adventure: str = "",
         character: dict[str, Any] | None = None,
+        party: list[dict[str, Any]] | None = None,
         story_brief: dict[str, Any] | None = None,
         seed: int | None = None,
     ) -> dict[str, Any]:
@@ -147,6 +237,13 @@ class StoryGeneratorService:
         story_title = title or self._generate_title(
             elements[0], styles[0], mechanics[0], seed
         )
+        # 多人房间的 party 注入策略：
+        # - 第一玩家完整卡保留为 character（兼容单人流程与案件锚点主来源）；
+        # - party 传入所有玩家的当前角色卡，共同决定案件事实、钩子群与
+        #   premise/世界书；不是“只取第一玩家，忽略其他人”。
+        party_sheets = self._normalize_party(character, party)
+        primary = dict(party_sheets[0]) if party_sheets else {}
+        character = primary or character
         character_name = ""
         character_background = ""
         if character:
@@ -176,16 +273,28 @@ class StoryGeneratorService:
             if value:
                 hook_parts.append(f"{label}：{value[:80]}")
         character_hooks = "；".join(hook_parts)
+        party_summary = self._party_summary(party_sheets)
+        case_facts = self._case_facts(
+            element_id=str(elements[0].get("id") or ""),
+            element_label=element_label,
+            mechanic_label=mechanic_label,
+            title=story_title,
+            character=character,
+            party=party_sheets,
+        )
         premise = (
             f"一场{element_label}风格的故事：{element_prompt}。"
             f"核心玩法围绕{mechanic_label}展开（{mechanic_prompt}），"
             f"整体基调{style_label}。"
         )
-        adventure_text = str(adventure or "").strip()
+        adventure_text = clip_adventure(
+            adventure, limit=ADVENTURE_PREMISE_MAX_CHARS
+        )
         if adventure_text:
             # 玩家文字优先于标签：先写入冒险设想，再补充标签方向。
             premise = (
-                f"玩家的冒险设想：{adventure_text[:300]}。" f"在此前提下，{premise}"
+                f"玩家的冒险设想：{adventure_text}。"
+                f"在此前提下，{premise}"
             )
         if character_name:
             premise += f" 本局故事与角色「{character_name}」的过去有关。"
@@ -193,6 +302,20 @@ class StoryGeneratorService:
             premise += f" 角色背景：{character_background[:120]}"
         if character_hooks:
             premise += f" 角色剧情钩子：{character_hooks}"
+        extra_members = party_summary[1:]
+        if extra_members:
+            # 多玩家房间：其余玩家角色以摘要进入 premise，确保所有角色
+            # 都在开局前被注入，而不是只使用第一玩家的完整卡。
+            other_parts = []
+            for member in extra_members[:5]:
+                parts = [str(member.get("name") or "一名调查者")]
+                if member.get("background"):
+                    parts.append(f"背景：{str(member['background'])[:80]}")
+                hook_text = str(member.get("hooks_text") or "").strip()
+                if hook_text:
+                    parts.append(hook_text[:160])
+                other_parts.append("（" + "；".join(parts) + "）")
+            premise += " 同行调查者：" + "、".join(other_parts) + "。"
         if isinstance(story_brief, dict):
             synopsis = str(story_brief.get("synopsis") or "").strip()
             notes = [
@@ -216,12 +339,52 @@ class StoryGeneratorService:
             element_label=element_label,
             mechanic_label=mechanic_label,
             style_label=style_label,
+            element_id=str(elements[0].get("id") or ""),
+            case_facts=case_facts,
+            character=character,
+            party=party_sheets,
         )
         node_specs = graph["nodes"]
+        case_facts = graph.get("case_facts") or case_facts
         key_nodes = graph["key_nodes"]
         clues = graph["clues"]
         conclusions = graph.get("conclusions") or []
         hook_events = graph.get("hook_events") or []
+        worldbook = list(graph.get("worldbook") or [])
+        hook_worldbook_texts = {
+            "important_person": "与「{value}」有关的线索会牵动角色动机，并成为推进事件的代价。",
+            "meaningful_place": "「{value}」会在调查后段被卷入，成为终局前的关键地点。",
+            "precious_item": "「{value}」的缺口或异常会成为线索，提醒角色它并不安全。",
+        }
+        seen_hooks: dict[str, set[str]] = {
+            "important_person": set(),
+            "meaningful_place": set(),
+            "precious_item": set(),
+        }
+        for sheet_index, member_sheet in enumerate(party_sheets or [character or {}]):
+            for key in ("important_person", "meaningful_place", "precious_item"):
+                text_value = str((member_sheet or {}).get(key) or "").strip()
+                if not text_value or text_value in seen_hooks[key]:
+                    continue
+                seen_hooks[key].add(text_value)
+                entry_id = (
+                    f"wb_generated_{key}"
+                    if len(seen_hooks[key]) == 1 and sheet_index == 0
+                    else f"wb_generated_{key}_{sheet_index + 1}_{len(seen_hooks[key])}"
+                )
+                worldbook.append(
+                    {
+                        "id": entry_id,
+                        "keywords": [text_value],
+                        "text": hook_worldbook_texts[key].format(value=text_value),
+                    }
+                )
+        gm_truth = str(graph.get("gm_truth") or "").strip() or build_gm_truth(
+            case_facts,
+            element_label=element_label,
+            mechanic_label=mechanic_label,
+        )
+        san_triggers = list(graph.get("san_triggers") or [])
         endings = graph["endings"]
         character_requirements = self._character_requirements(ruleset_id, node_specs)
         scene = {
@@ -255,7 +418,7 @@ class StoryGeneratorService:
             mechanic_label,
             style_label,
         )
-        return {
+        story = {
             "schema_version": "1.0",
             "id": f"generated_{seed:06d}",
             "title": story_title,
@@ -338,32 +501,25 @@ class StoryGeneratorService:
                     "favor": {"trust_delta": 1},
                 },
             },
-            "npcs": [
-                {
-                    "id": "informant",
-                    "name": "知情者",
-                    "role": f"了解{element_label}内情的人",
-                    "avatar": "/static/images/avatar-informant.svg",
-                    "goal": f"保护{element_label}的秘密，同时试探调查者是否可信。",
-                    "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。",
-                    "knowledge": [
-                        f"这件事和{element_label}有关。",
-                        f"想推进就必须面对{mechanic_label}。",
-                        (
-                            f"知情者似乎认识「{character_name}」，"
-                            "知道一些与角色过去有关的隐情。"
-                            if character_name
-                            else "知情者知道一些与调查者过去有关的隐情。"
-                        ),
-                    ],
-                    "secret": f"知情者隐瞒了{element_label}最关键的一部分。",
-                    "reply": f"知情者低声说：别急着下结论。{element_label}的线索不会自己说话。",
-                }
-            ],
+            "npcs": self._generated_npcs(case_facts, character_name),
+            "case_facts": case_facts,
+            "gm_truth": gm_truth,
+            "party_members": party_summary,
+            "gm_truth_validation": validate_clues_against_gm_truth(
+                {"gm_truth": gm_truth, "case_facts": case_facts, "clues": clues}
+            ),
             "key_nodes": key_nodes,
             "clues": clues,
             "conclusions": conclusions,
             "hook_events": hook_events,
+            "worldbook": worldbook,
+            "san_triggers": san_triggers,
+            "narrative_signals": default_narrative_signals(
+                element_label=element_label,
+                mechanic_label=mechanic_label,
+                duration_min=duration_min,
+                case_facts=case_facts,
+            ),
             # 世界独立推进：不依赖玩家行动的时间节点。
             "world_events": [
                 {
@@ -389,6 +545,16 @@ class StoryGeneratorService:
             "tags": selected,
             "tag_labels": tag_labels(selected),
         }
+        ensure_story_depth(
+            story,
+            element_label=element_label,
+            mechanic_label=mechanic_label,
+            style_label=style_label,
+            character=character,
+        )
+        ensure_story_planning(story)
+        story = review_and_revise_story(story)
+        return story
 
     def generate_draft(
         self,
@@ -402,6 +568,7 @@ class StoryGeneratorService:
         title: str | None = None,
         adventure: str = "",
         character: dict[str, Any] | None = None,
+        party: list[dict[str, Any]] | None = None,
         seed: int | None = None,
     ) -> dict[str, Any]:
         """生成故事 draft：只给方向、梗概与候选节拍，不含完整判定图。
@@ -420,6 +587,7 @@ class StoryGeneratorService:
             title=title,
             adventure=adventure,
             character=character,
+            party=party,
             seed=seed,
         )
         draft = {
@@ -440,6 +608,8 @@ class StoryGeneratorService:
             "tag_labels": full.get("tag_labels", {}),
             "story_stage": "draft",
             "beats": [node["title"] for node in full.get("key_nodes", [])][:6],
+            "narrative_signals": full.get("narrative_signals")
+            or default_narrative_signals(duration_min=duration_min),
         }
         if settings.llm_provider != "mock" and settings.deepseek_api_key:
             try:
@@ -449,6 +619,9 @@ class StoryGeneratorService:
                     duration_min=duration_min,
                     adventure=adventure,
                     base=draft,
+                    party=self._party_summary(
+                        self._normalize_party(character, party)
+                    ),
                 )
                 draft.update(
                     {
@@ -498,6 +671,93 @@ class StoryGeneratorService:
         }
         return draft
 
+    def generate_layered_story(
+        self,
+        *,
+        llm_call: Any = None,
+        model: str = "",
+        instantiate: bool = False,
+        blueprint_version: int = 1,
+        **generate_kwargs: Any,
+    ) -> dict[str, Any]:
+        """分层生成正式故事：默认确定性投影，启用配置或传入 llm_call 时逐阶段调用模型。"""
+        base = self.generate(**generate_kwargs)
+        if instantiate:
+            from app.application.story_service import StoryService
+
+            base = StoryService().instantiate(base)
+        base_blueprint = create_story_blueprint(
+            base, source="generated", status="approved"
+        )
+        fallbacks = {
+            stage: artifact["content"]
+            for stage, artifact in (base_blueprint.get("stages") or {}).items()
+        }
+        use_llm = llm_call is not None or bool(
+            settings.story_pipeline_llm_enabled
+            and settings.llm_provider != "mock"
+            and settings.deepseek_api_key
+        )
+        handlers = None
+        if use_llm:
+            handlers = StoryStageLLM(
+                call_llm=llm_call,
+                model=model
+                or settings.story_pipeline_model
+                or settings.story_draft_model
+                or settings.deepseek_model,
+            ).handlers(fallbacks)
+        pipeline = StoryPipelineService(
+            max_attempts=int(settings.story_pipeline_max_attempts or 2)
+        )
+        blueprint = pipeline.run(
+            run_sheet=base,
+            source="generated",
+            status="approved",
+            version=int(blueprint_version or 1),
+            handlers=handlers,
+            request_extra={
+                "adventure": str(generate_kwargs.get("adventure") or ""),
+                "party": self._party_summary(
+                    self._normalize_party(
+                        generate_kwargs.get("character"),
+                        generate_kwargs.get("party"),
+                    )
+                ),
+                "tags": list(generate_kwargs.get("tags") or []),
+                "ruleset_id": str(generate_kwargs.get("ruleset_id") or ""),
+                "available_tools": self._ruleset_tool_names(
+                    str(generate_kwargs.get("ruleset_id") or ""),
+                    str(generate_kwargs.get("ruleset_version") or ""),
+                ),
+                "duration_min": generate_kwargs.get("duration_min"),
+                "model": model
+                or settings.story_pipeline_model
+                or settings.story_draft_model
+                or settings.deepseek_model,
+            },
+        )
+        story = project_blueprint_to_run_sheet(blueprint)
+        ensure_story_planning(story)
+        story = review_and_revise_story(story)
+        from app.domain.story_blueprint import sync_outline_content_from_run_sheet
+
+        blueprint = sync_outline_content_from_run_sheet(blueprint, story)
+        story["blueprint"] = blueprint
+        return story
+
+    @staticmethod
+    def _ruleset_tool_names(ruleset_id: str, ruleset_version: str = "") -> list[str]:
+        if not ruleset_id:
+            return []
+        try:
+            from app.rulesets.factory import default_registry
+
+            ruleset = default_registry().resolve(ruleset_id, ruleset_version or "0.1.0")
+            return [str(spec.name) for spec in ruleset.tool_specs()]
+        except Exception:
+            return []
+
     @staticmethod
     def _character_hook_text(character: dict[str, Any] | None) -> str:
         if not character:
@@ -522,6 +782,7 @@ class StoryGeneratorService:
         duration_min: int,
         adventure: str = "",
         base: dict[str, Any],
+        party: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         system = (
             "你是跑团故事策划。只输出 JSON："
@@ -544,9 +805,12 @@ class StoryGeneratorService:
                     "content": json.dumps(
                         {
                             "ruleset_id": ruleset_id,
-                            "player_adventure": str(adventure or "")[:500],
+                            "player_adventure": clip_adventure(
+                                adventure, limit=ADVENTURE_LLM_PROMPT_MAX_CHARS
+                            ),
                             "tags": tags,
                             "duration_min": duration_min,
+                            "party": list(party or []),
                             "fallback_title": base.get("title", ""),
                             "fallback_premise": base.get("premise", ""),
                         },
@@ -613,6 +877,10 @@ class StoryGeneratorService:
         element_label: str,
         mechanic_label: str,
         style_label: str,
+        element_id: str = "",
+        case_facts: dict[str, Any] | None = None,
+        character: dict[str, Any] | None = None,
+        party: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """按时长预算构建“入口 + 若干单点/双线步骤 + 终局”的剧情图。
 
@@ -623,9 +891,17 @@ class StoryGeneratorService:
         middle = max(1, node_budget - 2)
         step_shapes: list[int] = []
         remaining = middle
+        # 较长故事（定义节点数 >= 9）最多保留两组双线分支；其余用单点
+        # 推进，避免“总节点数看似很多、单局路径却只有 6 个节点”的缩水。
+        branch_groups = 0
         while remaining >= 2:
+            if node_budget >= 9 and branch_groups >= 2:
+                step_shapes.append(1)
+                remaining -= 1
+                continue
             step_shapes.append(2)
             remaining -= 2
+            branch_groups += 1
         if remaining == 1:
             step_shapes.append(1)
 
@@ -639,7 +915,8 @@ class StoryGeneratorService:
                 # 引子解决后移动到第一个现场，揭示第一个隐藏区域。
                 "move_zone": "clue",
                 "skill_index": 0,
-                "guidance": f"先确认{element_label}留下的第一处痕迹。",
+                "guidance": "先确认入口处留下的第一处痕迹。",
+                "clue_detail": "入口处留下的痕迹被人刻意保留下来，指向下一个必须追查的现场",
                 "pressure": "normal",
             }
         ]
@@ -667,6 +944,11 @@ class StoryGeneratorService:
                         zone_name = (
                             "现场" if step_index == 1 else f"第 {step_index + 1} 处"
                         )
+                        guidance = (
+                            f"追查线已逼近「{title}」的核心，再往前就没有退路了。"
+                            if is_last and step_index > 1
+                            else "沿着追查线确认这片现场留下的去向。"
+                        )
                     else:
                         title = "人物线：知情者"
                         keywords = [
@@ -686,10 +968,19 @@ class StoryGeneratorService:
                             if step_index == 1
                             else f"第 {step_index + 1} 处"
                         )
+                        guidance = (
+                            f"人物线已把「{title}」的真相推到面前，再往前就没有退路了。"
+                            if is_last and step_index > 1
+                            else "向知情者打听隐情，确认对方在回避什么。"
+                        )
                     # 30 分钟只有一组双线，它本身就是终局前的最后一步，
                     # 仍保留“现场/知情者”区域，供地图揭示与行动关键词分流。
                     if is_last and step_index > 1:
-                        title = f"深处：{element_label}的源头"
+                        title = (
+                            f"深处：{element_label}的追查线"
+                            if branch == 0
+                            else f"深处：{element_label}的人物线"
+                        )
                         zone = "deep"
                         zone_name = "深处"
                     spec: dict[str, Any] = {
@@ -699,10 +990,13 @@ class StoryGeneratorService:
                         "zone_name": zone_name,
                         "skill_index": skill_index,
                         "keywords": keywords,
-                        "guidance": (
-                            "再往前就没有退路了，源头就在下面。"
-                            if is_last
-                            else f"沿着{element_label}的线索继续追查。"
+                        "guidance": guidance,
+                        "clue_detail": (
+                            f"追查线在{zone_name}留下了与{mechanic_label}有关的新鲜痕迹，"
+                            "这与入口处的痕迹属于同一来源"
+                            if branch == 0
+                            else "知情者在追问中说漏了事件的一角，"
+                            "证词与其他现场的痕迹互相印证"
                         ),
                     }
                     # 节奏：终局前最后一步收紧；人物线允许更长的关系互动。
@@ -743,7 +1037,8 @@ class StoryGeneratorService:
                         "zone": zone,
                         "zone_name": zone_name,
                         "skill_index": skill_index,
-                        "guidance": f"两条线索在这里汇合，{element_label}的轮廓开始清晰。",
+                        "guidance": "两条线索在这里汇合，事件的轮廓开始清晰。",
+                        "clue_detail": f"两条线在{zone_name}汇合，留下的痕迹都指向同一处源头",
                         "pressure": "high" if is_last else "normal",
                     }
                 )
@@ -759,8 +1054,24 @@ class StoryGeneratorService:
                 "zone_name": "终局",
                 "skill_index": skill_index,
                 "guidance": "你必须决定如何结束这一切：封印、摧毁，还是离开。",
+                "clue_detail": "终局现场就是源头的入口，所有线索在此闭合",
                 "pressure": "high",
             }
+        )
+
+        # 把结构化案件事实挂到每个节点，驱动必需事实/线索/世界书/NPC 知识。
+        case_facts = dict(case_facts or {})
+        self._attach_case_facts(
+            specs,
+            case_facts,
+            finale_id=finale_id,
+            element_label=element_label,
+            mechanic_label=mechanic_label,
+        )
+        gm_truth = build_gm_truth(
+            case_facts,
+            element_label=element_label,
+            mechanic_label=mechanic_label,
         )
 
         # 2) 连线：每组节点指向下一组所有节点；下组为双线时附带关键词与默认回退。
@@ -781,52 +1092,91 @@ class StoryGeneratorService:
                     }
                     if target.get("keywords"):
                         link["keywords"] = target["keywords"]
+                    # 双线分支：主目标在关键词均未命中时作为默认回退边，
+                    # 直接复用同一条 link，避免生成重复边。
+                    if len(next_group) > 1 and target_id == next_group[0]:
+                        link["fallback"] = True
                     links.append(link)
-                if len(next_group) > 1:
-                    links.append(
-                        {
-                            "to": next_group[0],
-                            "kind": "clue",
-                            "bridge": "线索把你推向下一处",
-                            "condition": f"{node_id}_resolved",
-                        }
-                    )
                 node["links"] = links
 
         # 3) 线索与关键节点。
-        clues = [
-            {
-                "id": f"clue_{spec['id'][3:]}",
-                "text": f"在「{spec['title']}」，你找到了与{element_label}有关的线索。",
-                "node_id": spec["id"],
-                "tier": "core",
-                "source_group": (
-                    "physical",
-                    "observation",
-                    "document",
-                    "testimony",
-                )[index % 4],
-            }
-            for index, spec in enumerate(specs)
-        ]
+        clues = []
+        primary_npc = "informant"
+        key_item_name = "现场的物证"
+        for index, spec in enumerate(specs):
+            fact = spec.get("case_fact") or {}
+            source_group = self._clue_source_group(
+                spec, index=index, total=len(specs), finale_id=finale_id
+            )
+            detail = str(
+                spec.get("clue_detail") or spec["guidance"]
+            ).rstrip("。！？!? ")
+            template = _CLUE_TEXT_TEMPLATES.get(
+                source_group, _CLUE_TEXT_TEMPLATES["observation"]
+            )
+            why = str(fact.get("why") or "").strip()
+            critical_detail = f"{detail}；" + (
+                f"{why}。" if why else f"这一点可以与其他来源的线索互相印证。"
+            )
+            clue_id = f"clue_{spec['id'][3:]}"
+            metadata = self._clue_source_metadata(
+                source_group=source_group,
+                spec=spec,
+                case_facts=case_facts,
+                fact=fact,
+                primary_npc=primary_npc,
+                key_item_name=key_item_name,
+                is_entry=index == 0,
+            )
+            clues.append(
+                {
+                    "id": clue_id,
+                    "text": template.format(
+                        title=spec["title"],
+                        element=element_label,
+                        detail=detail,
+                    ),
+                    "critical_detail": critical_detail,
+                    "node_id": spec["id"],
+                    "tier": "core",
+                    "source_group": source_group,
+                    "truth_status": "true",
+                    "clue_role": (
+                        "corroborating" if index % 2 == 1 else "direct"
+                    ),
+                    **metadata,
+                }
+            )
         conclusions = []
         if len(clues) >= 3:
-            source_ids = [
-                clue["id"] for clue in clues[:3]
-            ]
+            source_ids = [clue["id"] for clue in clues]
             for clue in clues:
                 if clue["id"] in source_ids:
                     clue["conclusion_ids"] = ["concl_generated_source"]
             conclusions.append(
                 {
                     "id": "concl_generated_source",
-                    "text": f"你确认了{element_label}事件背后的源头。",
+                    "text": (
+                        f"你确认了：{case_facts.get('time_anchor','最近几个夜晚')}，"
+                        f"{case_facts.get('subject','失踪者')}在"
+                        f"{case_facts.get('place','主要现场')}失踪并非意外；"
+                        f"{case_facts.get('cause','现场痕迹被人为整理过')}，"
+                        f"起因是{case_facts.get('motive','有人隐瞒了真相')}。"
+                    ),
                     "core": True,
                     "min_evidence": 2,
                     "independent_groups": 2,
                     "evidence_pool": source_ids,
+                    # 独立证据组：运行时形成结论必须跨越至少 2 组来源。
+                    "evidence_groups": self._evidence_groups_for_clues(
+                        clues, source_ids
+                    ),
                     "unlocks": {"flags": ["knows_generated_source"]},
-                    "hint": "你还缺一个来自不同来源的线索。",
+                    "hint": (
+                        f"还缺一条能独立印证"
+                        f"「{case_facts.get('place','主要现场')}」现场的证据。"
+                    ),
+                    "truth_ref": "gm_generated_truth",
                 }
             )
         if len(clues) >= 6:
@@ -839,27 +1189,117 @@ class StoryGeneratorService:
             conclusions.append(
                 {
                     "id": "concl_generated_accomplice",
-                    "text": f"你确认了有人在暗中协助{element_label}事件。",
+                    "text": (
+                        f"你确认了有人协助掩盖{case_facts.get('subject','失踪者')}"
+                        f"失踪的真相：{case_facts.get('cause','现场痕迹被人为整理过')}。"
+                    ),
                     "core": True,
                     "min_evidence": 2,
                     "independent_groups": 2,
                     "evidence_pool": accomplice_ids,
+                    "evidence_groups": self._evidence_groups_for_clues(
+                        clues, accomplice_ids
+                    ),
                     "unlocks": {"flags": ["knows_generated_accomplice"]},
                     "hint": "你还缺一个能独立指向协助者的来源。",
+                    "truth_ref": "gm_generated_truth",
                 }
             )
+
+        # 误导线索：放在终局前一个节点，由沉默的见证人转述的流言/半真说法；
+        # 不进入真结局证据池，只作为可被核心证据反证的红鲱鱼。
+        red_spec = specs[-2] if len(specs) >= 3 else specs[-1]
+        red_piece = _CASE_EVIDENCE_PIECES[
+            (len(specs) + 1) % len(_CASE_EVIDENCE_PIECES)
+        ]
+        red_id = "clue_red_herring"
+        red_subject = str(case_facts.get("subject") or "失踪者")
+        red_place = str(case_facts.get("place") or "主要现场")
+        red_clue = {
+            "id": red_id,
+            "text": (
+                f"在「{red_spec['title']}」附近流传着一种说法："
+                f"{red_subject}在{red_place}的失踪只是一场意外，"
+                f"与{red_piece}有关，而不是有人刻意为之。"
+            ),
+            "critical_detail": (
+                f"这种说法刻意把{red_subject}的失踪解释为意外，"
+                f"却解释不了{red_place}现场被整理过的痕迹。"
+            ),
+            "node_id": red_spec["id"],
+            "tier": "reward",
+            "source_group": "testimony",
+            "source_npc": "witness",
+            "source_note": (
+                "来自沉默的见证人转述的流言；需要先与见证人成功交涉，"
+                "并留意其说法与现场证据的矛盾。"
+            ),
+            "reveal_terms": list(
+                dict.fromkeys(
+                    term
+                    for term in (red_piece, red_subject, red_place)
+                    if term
+                )
+            )[:3],
+            "trigger_keywords": [
+                "传闻",
+                "流言",
+                "传闻说法",
+                "见证人",
+                "假线索",
+                "误导",
+            ],
+            "truth_status": "misleading",
+            "clue_role": "red_herring",
+            "contradicts": ["concl_generated_source"],
+            "disproof_clue_ids": [clue["id"] for clue in clues[:2]],
+            "conclusion_ids": ["concl_generated_red_herring"],
+        }
+        clues.append(red_clue)
+        conclusions.append(
+            {
+                "id": "concl_generated_red_herring",
+                "text": (
+                    f"你记录了一个传闻：{red_subject}在{red_place}的失踪被解释为意外；"
+                    "但这条说法与现场核心证据并不一致，需要另行反证。"
+                ),
+                "core": False,
+                "red_herring": True,
+                "min_evidence": 1,
+                "independent_groups": 1,
+                "evidence_pool": [red_id],
+                "evidence_groups": self._evidence_groups_for_clues(
+                    clues, [red_id]
+                ),
+                "unlocks": {},
+                "hint": "这条传闻还不能解释现场痕迹，需要找核心证据反驳。",
+                "truth_ref": "gm_generated_truth",
+            }
+        )
         key_nodes = []
         for spec in specs:
             node_skill, threshold = self._node_skill(
                 ruleset_id, min(spec["skill_index"], 4)
             )
+            capability_options = [{"skill": node_skill, "gte": threshold}]
+            for alt_skill, alt_threshold in _GENERAL_INVESTIGATION_SKILLS.get(
+                ruleset_id, ()
+            ):
+                if any(item.get("skill") == alt_skill for item in capability_options):
+                    continue
+                capability_options.append(
+                    {"skill": alt_skill, "gte": alt_threshold}
+                )
             key_nodes.append(
                 {
                     "id": spec["id"],
                     "title": spec["title"],
                     "scene_id": spec["zone"],
                     "recommended_capabilities": [
-                        {"any_of": [{"skill": node_skill, "gte": threshold}]}
+                        {"any_of": capability_options}
+                    ],
+                    "required_facts": [
+                        spec.get("case_statement") or spec["guidance"]
                     ],
                     "links": spec.get("links", []),
                     "flags_by_outcome": spec.get("flags_by_outcome", {}),
@@ -884,7 +1324,12 @@ class StoryGeneratorService:
                     "pressure": spec.get("pressure", "normal"),
                     "guidance": {
                         "story": spec["guidance"],
-                        "standard": f"需要{mechanic_label}或调查能力推进。",
+                        "standard": (
+                            str(spec.get("case_statement") or spec.get("clue_detail") or spec["guidance"]).rstrip(
+                                "。！？!? "
+                            )
+                            + "。"
+                        ),
                         "hardcore": "失败会带来资源或剧情代价。",
                     },
                     "scene_card": {
@@ -911,69 +1356,139 @@ class StoryGeneratorService:
         # 4) 结局：单局路径越长，真相结局需要的线索越多。
         playthrough_length = 2 + len(step_shapes)
         truth_clues = max(2, playthrough_length - 1)
+        # 终局显式选择：选择决定路线，检定成败作为代价记录；
+        # guaranteed 失败结局保留为无显式选择/自动收束时的保底。
         endings = [
             {
-                "id": "ending_escape",
-                "condition": "outcome:success",
-                "keywords": ["逃", "离开", "撤退", "放弃", "退出"],
-                "summary": f"你选择离开，把{element_label}留在身后。",
-                "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
-            },
-            {
-                "id": "ending_doom",
-                "condition": "outcome:critical_failure",
-                "summary": f"你的尝试彻底失败，{element_label}吞没了这里。",
-                "epilogue": "没有人知道最后一刻发生了什么。",
-            },
-            {
-                "id": "ending_ally",
+                "id": "ending_true",
+                "title": "揭开并封印源头",
+                "choice": "seal",
+                "choice_label": "直面源头，揭开并封印它",
+                "choice_narrative": (
+                    f"你们带着足够的线索直面{element_label}的源头，"
+                    "决定在此把它封印。"
+                ),
+                # 真结局同时要求证据数量与形成真相结论：由 gm_truth 驱动的
+                # 结论旗标确认调查者确实拼出了真相，而不是只捡够线索数量。
                 "condition": {
-                    "any": [
-                        {"all": ["outcome:success", "flag:route_ally"]},
-                        {"all": ["outcome:success", "trust:informant>=2"]},
-                        {
-                            "all": [
-                                "outcome:success",
-                                "flag:npc_ally:informant",
-                            ]
-                        },
+                    "all": [
+                        f"clues>={truth_clues}",
+                        "flag:knows_generated_source",
                     ]
                 },
-                "keywords": ["一起", "合作", "帮手"],
-                "summary": f"在知情者的帮助下，你控制住了{element_label}。",
-                "epilogue": "你们一起走出阴影，但都清楚代价还在。",
+                "truth_ref": "gm_generated_truth",
+                "theme_axis": "truth",
+                "value_tradeoff": "用公开真相换取安全，但必须承担知道真相的代价。",
+                "choice_requirements": {
+                    "truth_flag": "knows_generated_source",
+                    "min_clues": truth_clues,
+                    "evidence_groups": 2,
+                },
+                "keywords": ["真相", "源头", "封印", "揭开", "解决", "彻底"],
+                "summary": "你揭开并封印了这起事件的源头。",
+                "epilogue": f"{style_label}的余韵还在，但故事真正结束了。",
             },
             {
                 "id": "ending_bond",
+                "title": "先救出重要之人",
+                "choice": "rescue",
+                "choice_label": "先救出被卷入的人，再回头处理源头",
+                "choice_narrative": (
+                    f"你把被卷进{element_label}事件的人带到安全处，"
+                    "然后再回头面对留下的东西。"
+                ),
                 "condition": {
                     "all": [
-                        "outcome:success",
                         "flag:hook_person_endangered",
                         "flag:hook_rescued:important_person",
                     ]
                 },
-                "keywords": ["先救", "救出", "带她", "带他", "保护"],
-                "summary": f"你先把被卷进{element_label}的人带离，再回头处理留下的东西。",
+                "theme_axis": "bond",
+                "value_tradeoff": "先保护具体的人，再回头处理更大的真相。",
+                "choice_requirements": {
+                    "hook_events": ["hook_generated_person"],
+                    "flags": ["hook_rescued:important_person"],
+                },
+                "keywords": ["先救", "救出", "带她", "带他", "保护", "带离"],
+                "summary": "你先把被卷入事件的人带离，再回头处理留下的东西。",
                 "epilogue": "那个人活了下来；有些代价，你们都没有再提。",
             },
             {
-                "id": "ending_true",
-                "condition": {"all": ["outcome:success", f"clues>={truth_clues}"]},
-                "summary": f"你揭开并封印了{element_label}的源头。",
-                "epilogue": f"{style_label}的余韵还在，但故事真正结束了。",
+                "id": "ending_ally",
+                "title": "与知情者并肩",
+                "choice": "ally",
+                "choice_label": "与知情者并肩，一起控制局面",
+                "choice_narrative": (
+                    f"你选择信任知情者，与对方一起控制住{element_label}的蔓延。"
+                ),
+                "condition": {
+                    "any": [
+                        "flag:route_ally",
+                        "trust:informant>=2",
+                        "trust:witness>=2",
+                        "flag:npc_ally:informant",
+                    ]
+                },
+                "theme_axis": "alliance",
+                "value_tradeoff": "选择信任知情者，用合作换取控制局面的力量。",
+                "choice_requirements": {
+                    "npc_relations": ["informant", "witness"],
+                    "min_trust": 2,
+                },
+                "keywords": ["一起", "合作", "帮手", "并肩", "知情者", "见证人"],
+                "summary": "在知情者的帮助下，你控制住了局面。",
+                "epilogue": "你们一起走出阴影，但都清楚代价还在。",
+            },
+            {
+                "id": "ending_escape",
+                "title": "离开，把事件留在身后",
+                "choice": "leave",
+                "choice_label": "离开这里，把这件事留在身后",
+                "choice_narrative": (
+                    f"你决定不再深入，带着已有的见闻离开{element_label}的现场。"
+                ),
+                "condition": None,
+                "theme_axis": "self_preservation",
+                "value_tradeoff": "保住自己与队伍，但把未解决的真相留在身后。",
+                "choice_requirements": {"no_truth_required": True},
+                "keywords": ["逃", "离开", "撤退", "撤", "放弃", "退出"],
+                "summary": "你选择离开，把这起事件留在身后。",
+                "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
             },
             {
                 "id": "ending_cost",
-                "condition": "outcome:success",
+                "title": "暂时稳住局面",
+                "choice": "hold",
+                "choice_label": "不再深入，按现有线索稳住局面",
+                "choice_narrative": (
+                    f"你没有继续追到根源，只把{element_label}的蔓延暂时挡在门外。"
+                ),
+                "condition": None,
                 "default": True,
-                "summary": f"你做出了自己的选择，{element_label}暂时退去。",
+                "theme_axis": "containment",
+                "value_tradeoff": "接受不完整的答案，先把危害挡在门外。",
+                "choice_requirements": {"accept_partial_truth": True},
+                "keywords": ["稳住", "按兵不动", "暂时", "自己的选择"],
+                "summary": "你做出了自己的选择，局面暂时稳住了。",
                 "epilogue": "你知道这件事还没有真正结束。",
             },
             {
+                "id": "ending_doom",
+                "title": "源头吞没一切",
+                "theme_axis": "failure",
+                "value_tradeoff": "代价压过选择，局面被更大的力量吞没。",
+                "condition": "outcome:critical_failure",
+                "summary": "你的尝试彻底失败，这里被吞没了。",
+                "epilogue": "没有人知道最后一刻发生了什么。",
+            },
+            {
                 "id": "ending_failure",
+                "title": "没能解决事件",
+                "theme_axis": "failure",
+                "value_tradeoff": "未能形成有效选择，只能带着未完成的线索离场。",
                 "condition": "outcome:failure",
                 "guaranteed": True,
-                "summary": f"你没能解决{element_label}，代价留了下来。",
+                "summary": "你没能解决这起事件，代价留了下来。",
                 "epilogue": "你带着未完成的线索离开了这里。",
             },
         ]
@@ -1004,12 +1519,19 @@ class StoryGeneratorService:
                 }
             )
 
+        step_groups = [
+            [spec["id"] for spec in specs if spec["id"].startswith(f"kn_{index:02d}")]
+            for index in range(2, 1 + len(step_shapes))
+        ]
+        first_group = step_groups[0] if step_groups else [specs[0]["id"]]
+        last_group = step_groups[-1] if step_groups else [specs[0]["id"]]
         hook_events = []
         if len(specs) >= 3:
             hook_events = [
                 {
                     "id": "hook_generated_person",
-                    "node_id": specs[len(specs) // 2]["id"],
+                    "node_id": first_group[0],
+                    "node_ids": first_group,
                     "field": "important_person",
                     "text": f"你在现场看见与「{{value}}」有关的痕迹，对方似乎也在这里。",
                     "flags": ["hook_person_endangered"],
@@ -1037,7 +1559,8 @@ class StoryGeneratorService:
                 },
                 {
                     "id": "hook_generated_item",
-                    "node_id": specs[-2]["id"],
+                    "node_id": last_group[0],
+                    "node_ids": last_group,
                     "field": "precious_item",
                     "text": f"你发现「{{value}}」被动过，留下了一个不该出现的缺口。",
                     "flags": ["hook_item_at_risk"],
@@ -1045,21 +1568,491 @@ class StoryGeneratorService:
                 {
                     "id": "hook_generated_place",
                     "node_id": specs[-1]["id"],
+                    "node_ids": [specs[-1]["id"]],
                     "field": "meaningful_place",
                     "text": f"终局所在的「{{value}}」与{element_label}的源头重合了。",
                     "flags": ["hook_place_claimed"],
                 },
             ]
+        worldbook = [
+            {
+                "id": "wb_generated_source",
+                "keywords": [
+                    str(case_facts.get("subject") or element_label),
+                    str(case_facts.get("place") or element_label),
+                    element_label,
+                ],
+                "text": (
+                    f"{case_facts.get('time_anchor','最近几个夜晚')}，"
+                    f"{case_facts.get('subject','失踪者')}在"
+                    f"{case_facts.get('place','主要现场')}附近失踪；"
+                    f"现场痕迹与「{case_facts.get('item','现场遗留物')}」的异常"
+                    f"互相印证：{case_facts.get('cause','现场痕迹被人为整理过')}，"
+                    f"起因是{case_facts.get('motive','有人隐瞒了真相')}。"
+                ),
+            },
+            {
+                "id": "wb_generated_mechanic",
+                "keywords": [mechanic_label],
+                "text": (
+                    f"围绕{case_facts.get('place','主要现场')}的{mechanic_label}"
+                    f"需要把现场时间线与「{case_facts.get('subject','失踪者')}」"
+                    "相关人员的行踪对照，才能确认每一次痕迹出现的先后因果。"
+                ),
+            },
+        ]
+        san_triggers = []
+        if ruleset_id != "dnd5e_srd":
+            san_triggers = [
+                {
+                    "id": f"san_{spec['id']}",
+                    "node_id": spec["id"],
+                    "beat": 2,
+                    "trigger": (
+                        f"在「{spec['title']}」直面{element_label}留下的异常痕迹"
+                    ),
+                    "check_kind": "sanity",
+                    "success_loss": 0,
+                    "failure_loss": 1,
+                }
+                for spec in specs
+            ]
         return {
             "nodes": specs,
+            "case_facts": case_facts,
+            "gm_truth": gm_truth,
             "key_nodes": key_nodes,
             "clues": clues,
             "conclusions": conclusions,
             "hook_events": hook_events,
+            "worldbook": worldbook,
+            "san_triggers": san_triggers,
             "endings": endings,
             "zones": zones,
             "playthrough_length": playthrough_length,
         }
+
+    @staticmethod
+    def _character_background(character: dict[str, Any] | None) -> str:
+        if not isinstance(character, dict):
+            return ""
+        background = character.get("background")
+        if isinstance(background, dict):
+            text = (
+                background.get("personal_description")
+                or background.get("ideology")
+                or ""
+            )
+        elif isinstance(background, str):
+            text = background
+        else:
+            text = ""
+        return str(text or character.get("story") or "").strip()
+
+    @classmethod
+    def _hooks_text(cls, character: dict[str, Any] | None) -> str:
+        if not isinstance(character, dict):
+            return ""
+        parts = []
+        for key, label in (
+            ("important_person", "重要之人"),
+            ("meaningful_place", "意义深长之地"),
+            ("precious_item", "珍贵之物"),
+            ("key_connections", "关键连接"),
+        ):
+            value = str(character.get(key) or "").strip()
+            if value:
+                parts.append(f"{label}：{value[:80]}")
+        return "；".join(parts)
+
+    @classmethod
+    def _normalize_party(
+        cls,
+        character: dict[str, Any] | None,
+        party: list[dict[str, Any]] | None,
+    ) -> list[dict[str, Any]]:
+        """整理所有玩家角色卡：character 优先，其次 party，按角色去重。"""
+        candidates: list[dict[str, Any]] = []
+        if isinstance(character, dict) and character:
+            candidates.append(dict(character))
+        if isinstance(party, list):
+            candidates.extend(dict(item) for item in party if isinstance(item, dict))
+        sheets: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for sheet in candidates:
+            if not sheet:
+                continue
+            key = "|".join(
+                part
+                for part in (
+                    str(sheet.get("_profile_id") or ""),
+                    str(sheet.get("_member_id") or ""),
+                    str(sheet.get("_pregen_id") or ""),
+                    str(sheet.get("name") or ""),
+                )
+                if part
+            )
+            if not key:
+                key = f"sheet:{len(sheets)}"
+            if key in seen:
+                continue
+            seen.add(key)
+            sheets.append(sheet)
+        return sheets
+
+    @classmethod
+    def _party_summary(
+        cls, party_sheets: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        summary: list[dict[str, Any]] = []
+        for sheet in party_sheets:
+            if not isinstance(sheet, dict):
+                continue
+            summary.append(
+                {
+                    "name": str(sheet.get("name") or "").strip(),
+                    "background": cls._character_background(sheet)[:120],
+                    "hooks_text": cls._hooks_text(sheet),
+                    "profile_id": sheet.get("_profile_id"),
+                    "member_id": sheet.get("_member_id"),
+                }
+            )
+        return summary
+
+    @staticmethod
+    def _generated_npcs(
+        case_facts: dict[str, Any], character_name: str = ""
+    ) -> list[dict[str, Any]]:
+        """生成至少两名有关系的 NPC，避免生成故事长期只有单个知情者。
+
+        第一位知情者承接证词与证物线；第二位见证人承接隐瞒与关系冲突线。
+        两人的知识分层、隐瞒秘密与互相关系都从同一组 case_facts/gm_truth
+        派生，口吻和隐瞒方式不同，后续可按信任逐层解锁。
+        """
+        subject = str(case_facts.get("subject") or "失踪者")
+        place = str(case_facts.get("place") or "主要现场")
+        item = str(case_facts.get("item") or "现场遗留物")
+        when = str(case_facts.get("time_anchor") or "最近几个夜晚")
+        motive = str(case_facts.get("motive") or "有人刻意隐瞒真相")
+        cause = str(case_facts.get("cause") or "现场痕迹被人为整理过")
+        informant_knowledge = [
+            f"{when}，{subject}最后一次出现在{place}附近。",
+            f"现场留下的{item}被人动过；{cause}。",
+            (
+                f"知情者似乎认识「{character_name}」，"
+                f"知道一些与「{motive}」有关的隐情。"
+                if character_name
+                else f"知情者知道一些与「{motive}」有关的隐情。"
+            ),
+            f"只有把现场痕迹与其他来源的证词交叉印证，才能确认：{cause}。",
+        ]
+        witness_knowledge = [
+            f"{when}之前，{place}附近有人提前出现过，像是在等{subject}。",
+            f"关于{item}被移动过的事，见证人一直回避细节；这与「{motive}」有关。",
+            f"见证人知道{subject}的失踪并非意外，也清楚有人希望它被当成意外。",
+            f"只有让见证人放下戒心，才能把「{cause}」与证词里的隐瞒对上。",
+        ]
+        return [
+            {
+                "id": "informant",
+                "name": "知情者",
+                "role": f"了解「{subject}」事件内情的人",
+                "avatar": "/static/images/avatar-informant.svg",
+                "goal": (
+                    f"保护与{place}有关的秘密，同时试探调查者是否可信。"
+                ),
+                "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。",
+                "knowledge": informant_knowledge,
+                # 显式知识分层：trust=1 给第一层，trust=2 给前两层，trust=3 给全部。
+                "knowledge_tiers": [
+                    informant_knowledge[:1],
+                    informant_knowledge[1:3],
+                    informant_knowledge[3:],
+                ],
+                # 秘密从内部 gm_truth 派生，保持未公开状态。
+                "secret": (
+                    f"知情者知道「{subject}」的失踪并非意外，"
+                    f"真正原因是：{motive}；"
+                    f"但不敢说出「{cause}」这一环。"
+                ),
+                "reply": (
+                    f"知情者低声说：别急着下结论。「{subject}」的事，"
+                    f"要先从{place}留下的具体痕迹查起。"
+                ),
+                "reluctance": [
+                    "不愿意在公开场合直接点名另一个人",
+                    "担心说出全部隐情会把自己也拖进去",
+                ],
+                "relations": [
+                    {
+                        "npc_id": "witness",
+                        "type": "conflict",
+                        "public": "知情者与沉默的见证人对旧案的说法互相矛盾。",
+                        "secret": (
+                            "知情者知道见证人见过更早的现场痕迹，"
+                            "却一直替对方隐瞒这一点。"
+                        ),
+                    }
+                ],
+                "truth_ref": "gm_generated_truth",
+            },
+            {
+                "id": "witness",
+                "name": "沉默的见证人",
+                "role": f"在「{subject}」事件前后见过异常却回避作证的人",
+                "avatar": "/static/images/avatar-informant.svg",
+                "goal": (
+                    "避免自己与旧案扯上关系，同时观察调查者是否值得托付真相。"
+                ),
+                "attitude": "戒备、回避，常用含糊和转移话题保护自己。",
+                "knowledge": witness_knowledge,
+                "knowledge_tiers": [
+                    witness_knowledge[:1],
+                    witness_knowledge[1:3],
+                    witness_knowledge[3:],
+                ],
+                "secret": (
+                    f"见证人更早就在{place}附近见过{subject}，"
+                    f"也猜到了{subject}的失踪并非意外，"
+                    f"但害怕承认自己当时没有出手阻止。"
+                ),
+                "reply": (
+                    "见证人避开目光低声说：有些事不是意外，"
+                    "但你们得先证明自己不是来替人封口的。"
+                ),
+                "reluctance": [
+                    "没有建立基本信任前只谈传闻，不谈亲眼所见",
+                    "不愿承认自己与旧案有牵连",
+                ],
+                "relations": [
+                    {
+                        "npc_id": "informant",
+                        "type": "conflict",
+                        "public": "见证人指责知情者把旧案说成了另一套版本。",
+                        "secret": (
+                            "见证人知道知情者隐瞒了部分真相，"
+                            "但两人都不愿先开口。"
+                        ),
+                    }
+                ],
+                "truth_ref": "gm_generated_truth",
+            },
+        ]
+
+    @staticmethod
+    def _evidence_groups_for_clues(
+        clues: list[dict[str, Any]], pool_ids: list[str]
+    ) -> list[dict[str, Any]]:
+        """按 source_group 把证据池拆成独立证据组，供结论校验使用。"""
+        pool = set(str(item) for item in pool_ids)
+        grouped: dict[str, list[str]] = {}
+        for clue in clues:
+            clue_id = str(clue.get("id") or "")
+            if clue_id not in pool:
+                continue
+            group = str(clue.get("source_group") or "unknown")
+            grouped.setdefault(group, []).append(clue_id)
+        labels = {
+            "physical": "现场实物",
+            "observation": "现场观察",
+            "document": "书面记录",
+            "testimony": "人物证词",
+            "unknown": "其他来源",
+        }
+        return [
+            {
+                "id": f"gp_{group}",
+                "label": labels.get(group, group),
+                "source_groups": [group],
+                "clue_ids": ids,
+            }
+            for group, ids in grouped.items()
+        ]
+
+    @staticmethod
+    def _clue_source_group(
+        spec: dict[str, Any],
+        *,
+        index: int,
+        total: int,
+        finale_id: str,
+    ) -> str:
+        """按节点性质选择线索来源组，确保生成故事覆盖多种来源类型。"""
+        node_id = str(spec.get("id") or "")
+        title = str(spec.get("title") or "")
+        zone = str(spec.get("zone") or "")
+        if index == 0:
+            return "physical"
+        if node_id == finale_id:
+            return "document"
+        if "人物线" in title or zone == "social":
+            return "testimony"
+        # 30 分钟 3 节点：中段作为人物证词线，避免来源组退化。
+        if total <= 3:
+            return "testimony"
+        return ("observation", "document", "physical")[index % 3]
+
+    @staticmethod
+    def _clue_source_metadata(
+        *,
+        source_group: str,
+        spec: dict[str, Any],
+        case_facts: dict[str, Any],
+        fact: dict[str, Any],
+        primary_npc: str,
+        key_item_name: str,
+        is_entry: bool,
+    ) -> dict[str, Any]:
+        """生成线索来源元数据，供运行时来源校验与叙事泄密防护消费。"""
+        node_title = str(spec.get("title") or "")
+        source_note_templates = {
+            "physical": (
+                f"来自「{node_title}」现场遗留的实物与痕迹；"
+                "需要检查现场并成功完成对应调查检定。"
+            ),
+            "observation": (
+                f"来自调查者对「{node_title}」现场细节的直接观察；"
+                "不需要额外道具，但需要成功完成调查检定。"
+            ),
+            "document": (
+                f"来自「{node_title}」可翻阅的纸页与记录；"
+                "需要先取得现场物证并成功完成调查检定。"
+            ),
+            "testimony": (
+                f"来自知情者对「{node_title}」的证词；"
+                "需要先与知情者成功交涉或当面询问后才能取得。"
+            ),
+        }
+        evidence = str(fact.get("evidence") or "").strip()
+        item = str(case_facts.get("item") or "").strip()
+        subject = str(case_facts.get("subject") or "").strip()
+        terms = [term for term in (evidence, item, subject) if term]
+        terms = list(dict.fromkeys(terms))[:3]
+        if len(terms) < 2:
+            cause = str(case_facts.get("cause") or "").strip()
+            if cause:
+                terms.append(cause[:16])
+        metadata: dict[str, Any] = {
+            "source_note": source_note_templates.get(
+                source_group, source_note_templates["observation"]
+            ),
+            "reveal_terms": terms,
+        }
+        if source_group == "testimony":
+            metadata["source_npc"] = primary_npc
+        if source_group == "document" and not is_entry:
+            metadata["requires_item"] = key_item_name
+        return metadata
+
+    @staticmethod
+    def _case_facts(
+        *,
+        element_id: str,
+        element_label: str,
+        mechanic_label: str,
+        title: str,
+        character: dict[str, Any] | None = None,
+        party: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """生成结构化案件事实（谁/何时/何地/何物/动机/因果）。
+
+        多人房间按角色顺序取非空钩子：第一玩家优先，缺失时由其他玩家补位，
+        不让第二玩家的重要之人/地点/物品在生成阶段被静默忽略。
+        """
+        sheets = [item for item in (party or [character] or []) if isinstance(item, dict)]
+        if not sheets and isinstance(character, dict):
+            sheets = [character]
+
+        def first_hook(key: str) -> str:
+            for sheet in sheets:
+                value = str(sheet.get(key) or "").strip()
+                if value:
+                    return value
+            return ""
+
+        subject = first_hook("important_person") or "失踪者"
+        place = first_hook("meaningful_place") or f"「{title}」中的主要现场"
+        item = first_hook("precious_item") or "一件现场遗留物"
+        return {
+            "id": "case_generated",
+            "subject": subject,
+            "place": place,
+            "item": item,
+            "time_anchor": _CASE_TIME_ANCHORS.get(
+                element_id, _CASE_TIME_ANCHORS["default"]
+            ),
+            "motive": _CASE_MOTIVES.get(element_id, _CASE_MOTIVES["default"]),
+            "cause": _CASE_CAUSES.get(element_id, _CASE_CAUSES["default"]),
+            "element": element_label,
+            "mechanic": mechanic_label,
+            "causal_chain": [],
+        }
+
+    @staticmethod
+    def _attach_case_facts(
+        specs: list[dict[str, Any]],
+        case_facts: dict[str, Any],
+        *,
+        finale_id: str,
+        element_label: str,
+        mechanic_label: str,
+    ) -> None:
+        """给每个节点挂载具体事实，并让 required_facts/线索复用同一事实。"""
+        subject = str(case_facts.get("subject") or "失踪者")
+        place = str(case_facts.get("place") or "主要现场")
+        time_anchor = str(
+            case_facts.get("time_anchor") or "最近几个夜晚的同一时段"
+        )
+        motive = str(case_facts.get("motive") or "有人刻意隐瞒与失踪有关的秘密")
+        cause = str(case_facts.get("cause") or "失踪者先被引到封闭地点，随后被转移")
+        chain: list[dict[str, Any]] = []
+        for index, spec in enumerate(specs):
+            is_entry = index == 0
+            is_finale = str(spec.get("id") or "") == finale_id
+            piece = _CASE_EVIDENCE_PIECES[index % len(_CASE_EVIDENCE_PIECES)]
+            if is_entry:
+                what = f"{subject}在{place}附近失踪，现场痕迹被人刻意保留"
+                why = "有人想让调查者看到其中一部分线索"
+            elif is_finale:
+                what = (
+                    f"{subject}的失踪并非意外，所有痕迹都指向"
+                    f"{place}的同一处入口"
+                )
+                why = motive
+            elif index % 2 == 1:
+                what = cause
+                why = motive
+            else:
+                what = (
+                    f"有人看见{subject}失踪前被带到{place}附近，"
+                    f"并提到「{motive}」"
+                )
+                why = motive
+            detail = (
+                f"{time_anchor}，{subject}在{place}附近留下{piece}；{what}"
+            )
+            statement = (
+                f"{time_anchor}，{subject}与「{spec.get('title','')}」发现的"
+                f"{piece}有关：{what}。"
+            )
+            fact = {
+                "id": f"fact_{spec.get('id','')}",
+                "node_id": spec.get("id"),
+                "who": subject,
+                "when": time_anchor,
+                "where": place,
+                "what": what,
+                "why": why,
+                "evidence": piece,
+            }
+            spec["case_fact"] = fact
+            spec["case_statement"] = statement
+            spec["clue_detail"] = detail
+            spec["guidance"] = (
+                f"{statement} 先确认「{spec.get('title','')}」里的具体痕迹。"
+            )
+            chain.append(fact)
+        case_facts["causal_chain"] = chain
 
     def _node_key_items(
         self, spec: dict[str, Any], *, clue_id: str

@@ -1,0 +1,57 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/gen_eval_20261216_p2_content.db",
+  "room_id": 1,
+  "title": "潮湿山腰疗养院",
+  "depth": {
+    "npc_count": 2,
+    "npc_with_relations": 2,
+    "npc_relation_edges": 2,
+    "npc_knowledge_tier_count": 6,
+    "clue_count": 5,
+    "misleading_clue_count": 1,
+    "misleading_clue_ids": [
+      "clue_red_herring"
+    ],
+    "conclusion_count": 2,
+    "conclusion_with_evidence_groups": 2,
+    "max_evidence_groups": 3,
+    "ending_count": 7,
+    "ending_theme_axes": [
+      "alliance",
+      "bond",
+      "containment",
+      "failure",
+      "self_preservation",
+      "truth"
+    ],
+    "ending_theme_axis_count": 6
+  },
+  "gm_truth_present": true,
+  "gm_truth_validation": {
+    "gm_truth_present": true,
+    "gm_truth_chars": 269,
+    "clue_count": 5,
+    "anchored_clues": 5,
+    "unanchored_clue_ids": [],
+    "anchor_rate": 1.0,
+    "method": "exact case_facts anchor term in clue text/critical_detail"
+  },
+  "dynamic_nodes_created": [],
+  "actions": [
+    {
+      "action": "我检查「引子：海洋」现场，并想暂时转入灯塔屋顶查看新出现的湿脚印，把这当作主线外的新场景来调查",
+      "dynamic_node_triggered": false,
+      "dynamic_node_events": [],
+      "narrative_tail": "你们俯身查看码头石阶内侧的积尘与划痕，从碎石间捏起一块沾着泥水的衣物碎片——布料边缘的泥色偏深，像是从潮线以下带上的。旁边的雨棚投下阴影，知情者目光在碎片上停了一瞬，垂下眼，没有开口；沉默的见证人则往后退了半步，把脸转开。\n\n翻到采访笔记本那一页，纸角被人动过，留着一个不该出现的缺口，边缘还带着湿痕。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "action": "我向沉默的见证人打听现场流传的说法，核实这是否是误导人的传闻",
+      "dynamic_node_triggered": false,
+      "dynamic_node_events": [],
+      "narrative_tail": "你们把话头递过去，沉默的见证人却只盯着自己脚下的水洼，含含糊糊地推说听来的说法不过是雨夜里几句醉话——声音低得几乎被浪盖住，你们听不真切，反倒觉得胸口发闷，像有什么压在喉头。\n\n雨棚那头传来一声轻咳，知情者把视线移向潮线上涨的石阶，手指在袖口里慢慢收拢。潮水已经漫过第三级台阶。\n\n接下来，你们准备怎么做？"
+    }
+  ],
+  "story_eval_export_hint": "room_id=1"
+}

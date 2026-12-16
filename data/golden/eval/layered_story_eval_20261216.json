@@ -1,0 +1,2727 @@
+{
+  "schema_version": "1.0",
+  "id": "generated_20261216",
+  "title": "闭馆钟声之前",
+  "premise": "旧城图书馆近期在闭馆后频繁发生人员失踪，所有线索都指向一本看似普通的借阅登记册。调查者必须在闭馆钟声敲响前，查清谁在利用图书馆的夜间规则，以及那些失踪者究竟去了哪里。随着调查深入，夜班馆员讳莫如深的过去与失踪案之间，一条隐蔽的联系逐渐浮现。",
+  "opening": "闭馆的钟声尚未敲响，图书馆的灯光已在阅览区之间次第熄灭。你手中握着一本借阅登记册，其中一行被馆员用红笔圈出：昨晚，一位读者登记借阅后，再未离开。空气里弥漫着旧纸与微尘的气息，书架投下的阴影比平时更长。夜班馆员站在服务台后，将另一本黑皮册子推向你，只低声说了一句：“有些记录，只有在钟响之前才看得清。”外面，闭馆的准备铃已经开始倒数。",
+  "genre": "悬疑",
+  "tone": "黑暗",
+  "content_rating": "teen",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "custom_d100",
+    "version": "2.0",
+    "character_schema_version": "2.0"
+  },
+  "duration": {
+    "target_min": 30,
+    "hard_max_min": 45,
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 7
+      },
+      {
+        "id": "act2",
+        "budget_min": 15
+      },
+      {
+        "id": "act3",
+        "budget_min": 7
+      }
+    ]
+  },
+  "players": {
+    "min": 1,
+    "recommended": 2,
+    "max": 4
+  },
+  "tags": [
+    "mystery",
+    "investigation",
+    "dark"
+  ],
+  "tag_labels": [
+    "悬疑",
+    "调查",
+    "黑暗"
+  ],
+  "scene": {
+    "id": "generated_20261216",
+    "name": "悬疑的故事",
+    "map_mode": "zone",
+    "zones": [
+      {
+        "id": "start",
+        "name": "入口",
+        "kind": "town",
+        "visible": true,
+        "detail": "悬疑故事的入口，线索从这里开始。"
+      },
+      {
+        "id": "clue",
+        "name": "现场",
+        "kind": "event",
+        "visible": false,
+        "detail": "与悬疑或调查有关的地点。"
+      },
+      {
+        "id": "final",
+        "name": "终局",
+        "kind": "event",
+        "visible": false,
+        "detail": "与悬疑或调查有关的地点。"
+      }
+    ],
+    "tokens": [
+      {
+        "id": "player",
+        "name": "你",
+        "position": "start",
+        "visible": true
+      }
+    ]
+  },
+  "worldbook": [
+    {
+      "id": "wb_clock_rule",
+      "keywords": [
+        "闭馆钟声",
+        "钟响",
+        "倒数",
+        "闭馆"
+      ],
+      "text": "旧城图书馆有一条从建馆起就没人敢写进规章的规矩：闭馆钟声连响三声，仍在馆内的人将被视为「已离馆」。钟声一旦落下，各阅览区的门会从内锁死，登记册上最后一行由钟声本身写下。夜班馆员几乎不在钟声前后说话——他们只在钟响前才肯读册子，钟响之后，册子里的字迹会变得难以辨认。调查者在钟响前离开或躲藏的选择，会直接影响终局走向。"
+    },
+    {
+      "id": "wb_register",
+      "keywords": [
+        "借阅登记册",
+        "红笔",
+        "黑皮册子",
+        "登记"
+      ],
+      "text": "借阅登记册并非普通账本，它同时充当「谁在馆内」的存根。失踪者的那一行由红笔圈出，边缘有轻微洇墨，说明圈注是在钟响之后才添的。黑皮册子是馆员私用的对照本，只记录与失踪者有关的行号，字迹与登记册不同，且总比登记册少一行。将两册行号并置，缺口会指向同一个位置——那一处正是他们被带离的方向。"
+    },
+    {
+      "id": "wb_layout",
+      "keywords": [
+        "旧城图书馆",
+        "闭架书库",
+        "地下",
+        "阅览区",
+        "楼层"
+      ],
+      "text": "旧城图书馆分为三层阅览区与地下一层闭架书库。闭架书库的电梯只在白天运转，夜间只能走消防梯，梯道中段有一道加了新锁的铁门，锁牌编号与夜班馆员的工号相近。阅览区熄灯后，书架间距会被临时书架压缩，形成比白天更长的走廊；熟悉这份布局的人，能在钟响前带着人走一条登记册上不存在的路。"
+    },
+    {
+      "id": "wb_night_staff",
+      "keywords": [
+        "夜班馆员",
+        "馆员",
+        "过去",
+        "讳莫如深"
+      ],
+      "text": "夜班馆员在旧城图书馆工作了近二十年，其间有一次长达半年的离岗记录，理由一栏是空白。那次离岗前后正逢馆内第一次出现「读者登记后未离开」的事件。他不否认那件事，也不愿解释；若调查者以不带指控的方式提起旧案，他会在犹豫后给出一个具体的地点或人名。他的态度决定了钟响前他愿不愿意打开闭架书库的门。"
+    },
+    {
+      "id": "wb_missing",
+      "keywords": [
+        "失踪者",
+        "失踪",
+        "去向",
+        "名单"
+      ],
+      "text": "失踪的人并未离开城区。所有失踪者在案发前都曾借阅同一类馆藏——与旧案判定有关的卷宗或地方志，并在闭架书库的签阅簿上留下同一笔迹的陪同签名。他们被带走的理由是「还账」：旧案里被误判的人需要有人替他们坐在原位。这个说法不会被公开承认，但会在钟响前被某个知情人低声说出。"
+    },
+    {
+      "id": "wb_tone_anchor",
+      "keywords": [
+        "旧纸",
+        "微尘",
+        "阴影",
+        "灯光",
+        "气息"
+      ],
+      "text": "旧城图书馆的气味是旧纸、微尘与暖气管道积灰混合的味道；夜间的光源只余应急灯与手电，书架投下的阴影比白天长出一截。这里的异常不靠血腥或怪物呈现，而是靠声音、字迹、被挪动过的物件和记不清的时间。所见细节应先于解释发生，解释应当在钟响前才被允许出现。"
+    }
+  ],
+  "world_events": [
+    {
+      "id": "we_1",
+      "at_min": 10,
+      "text": "天色进一步暗下去，悬疑的迹象变得更明显。"
+    },
+    {
+      "id": "we_2",
+      "at_min": 20,
+      "text": "你听见远处传来与悬疑有关的动静，时间不多了。"
+    },
+    {
+      "id": "we_3",
+      "at_min": 25,
+      "text": "悬疑的源头开始收拢，局势即将失控。"
+    }
+  ],
+  "npc_events": [
+    {
+      "id": "informant_ally_help",
+      "npc_id": "informant",
+      "min_trust": 3,
+      "at_world_minutes": 15,
+      "text": "知情者在拐角等你，塞给你一张写着地址的纸条。",
+      "flags": [
+        "informant_helped"
+      ],
+      "grant_item": {
+        "item_type": "session_item",
+        "target_container": "personal",
+        "name": "地址纸条",
+        "description": "知情者塞给你的纸条，上面写着一个地址。",
+        "uses": 1
+      },
+      "reveal_zones": [
+        "start"
+      ]
+    }
+  ],
+  "san_triggers": [
+    {
+      "id": "san_kn_01",
+      "node_id": "kn_01",
+      "beat": 2,
+      "trigger": "在「引子：悬疑」直面悬疑留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn_02",
+      "node_id": "kn_02",
+      "beat": 2,
+      "trigger": "在「汇合：悬疑的阴影」直面悬疑留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn_03",
+      "node_id": "kn_03",
+      "beat": 2,
+      "trigger": "在「终局：悬疑的抉择」直面悬疑留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    }
+  ],
+  "npc_trust_policy": {
+    "decay_after_world_minutes": 20,
+    "decay_amount": 1,
+    "repair_trust": 2,
+    "decay_text": "「{npc}」对你的态度比之前冷淡了一些。",
+    "betrayal": {
+      "on_abandon_hook": true,
+      "on_critical_failure": true,
+      "on_trust_zero": true
+    },
+    "social_modifiers": {
+      "high_trust_at": 3,
+      "bonus_dice": 1,
+      "low_trust_at": 0,
+      "penalty_dice": 1
+    },
+    "behaviors": [
+      {
+        "id": "ally",
+        "min_trust": 3,
+        "text": "「{npc}」开始主动替你留意四周。",
+        "flags": [
+          "npc_ally"
+        ]
+      },
+      {
+        "id": "cold",
+        "max_trust": 0,
+        "text": "「{npc}」不再主动和你说话。",
+        "flags": [
+          "npc_hostile"
+        ]
+      }
+    ],
+    "repair_actions": {
+      "apologize": {
+        "trust_delta": 1,
+        "requires_betrayed": true
+      },
+      "compensate": {
+        "trust_delta": 2,
+        "requires_betrayed": true,
+        "consume_item": true
+      },
+      "favor": {
+        "trust_delta": 1
+      }
+    }
+  },
+  "style_guide": {
+    "register": "克制、书面、近景第三人称或第二人称叙述；用具体物件与动作说话，避免形容词堆叠。",
+    "tone": "黑暗但不猎奇。恐怖来自规则、时间压力与信息缺失，不来自血腥描写；适合青少年读者。",
+    "sentence": "中短句为主，长句用于铺陈环境；每段至少留下一个可被追问的细节或疑点。",
+    "dialogue": "对白简省，馆员与知情人的回答往往只说一半；关键信息通过打断、沉默或物件交接传递。",
+    "rule_voice": "守则与登记册文字使用正式、无人称的书面语，与角色对白形成对照；这类文字可单独成段呈现。",
+    "dice_voice": "检定结果用叙述化方式呈现：成功给出可用的线索或路径，失败给出代价（时间流逝、目击、信任下降、异常痕迹扩散）。",
+    "avoid": "不解释超自然机制的全貌；不使用血腥、性、极端自伤描写；不让角色替玩家做决定。",
+    "sensory_anchors": [
+      "旧纸与微尘的气味",
+      "闭馆钟声的倒数",
+      "应急灯下的长影",
+      "红笔圈出的行号",
+      "消防梯上段的铁门与新锁"
+    ],
+    "clue_principle": "每条关键线索至少有两种获取路径（观察、问询、查阅、跟踪），且失败路径应留下可被后续利用的痕迹。"
+  },
+  "pacing": {
+    "total_min": 30,
+    "hard_max_min": 45,
+    "clock_device": "以「闭馆钟声倒数」作为全局计时器：开场约剩十分钟（叙事时间），中段时钟声渐近，终局在钟响前完成抉择；每幕结束提示剩余时间与一次可见的环境变化。",
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 7,
+        "goal": "确认红笔圈注的异常与黑皮册子的存在，锁定至少一个可追查的人或地点。",
+        "beats": [
+          "接触夜班馆员并观察其反应",
+          "比对登记册与黑皮册子的行号缺口",
+          "决定第一步调查方向"
+        ],
+        "pressure": "第一次熄灯延迟或应急灯闪烁，暗示馆内有人在配合熄灯节奏。"
+      },
+      {
+        "id": "act2",
+        "budget_min": 15,
+        "goal": "进入闭架书库或追踪知情人，拼出失踪者的去向与旧案的联系。",
+        "beats": [
+          "通过消防梯与加锁铁门",
+          "查阅签阅簿与地方志卷宗",
+          "与知情人交换信息并承担代价",
+          "发现钟声规则与登记册的关联"
+        ],
+        "pressure": "钟声倒数推进；信任值随拖延下降，馆员可能锁门或不再配合。"
+      },
+      {
+        "id": "act3",
+        "budget_min": 7,
+        "goal": "在钟响前做出选择：带出证据、带回失踪者，或换取夜班馆员的证词。",
+        "beats": [
+          "面对知情人或安保人员的最后阻拦",
+          "利用登记册写下或抹去一行",
+          "钟响前离馆或留在馆内"
+        ],
+        "pressure": "钟声连响三声，每响一次给出一次不可逆后果；超时则按留在馆内结算。"
+      }
+    ],
+    "scene_rhythm": "紧张段（追查、锁门、钟声临近）与喘息段（查阅、对白、观察）交替；每两场紧张段之间必须插一个可交换线索的喘息段。",
+    "clock_prompts": [
+      {
+        "at_min": 7,
+        "text": "第一声预备铃响过，服务台后的灯被关掉。馆员把黑皮册子翻到新的一页，笔尖停着没动。"
+      },
+      {
+        "at_min": 14,
+        "text": "应急灯闪了一下；书架间传来相近的脚步声，像有人跟着，又像只是回声。"
+      },
+      {
+        "at_min": 22,
+        "text": "闭馆铃开始正式倒数；消防梯方向的门锁发出被转动的声音。"
+      },
+      {
+        "at_min": 27,
+        "text": "钟声第一响。登记册的最后一行出现新的墨痕，墨迹尚未干。"
+      },
+      {
+        "at_min": 30,
+        "text": "钟声第二响。所有阅览区的门同时落锁；留在馆内的人被计入「已离馆」。"
+      }
+    ],
+    "hard_stop": "钟声第三响后不再接受新的调查行动，直接进入终局结算；超时内容以「留在馆内」的后果呈现。"
+  },
+  "npcs": [
+    {
+      "id": "night_clerk",
+      "name": "周秉文",
+      "role": "旧城图书馆夜班馆员，在馆近二十年，负责闭馆前后的登记与巡查。",
+      "avatar": "/static/images/avatar-night-clerk.svg",
+      "goal": "在闭馆钟声连响前，把不该留在馆内的人送出去，同时守住登记册与黑皮册子的对照规则。",
+      "attitude": "克制、试探，不主动解释。对调查者既不驱赶也不信任，只给出足以让人自己发现缺口的半截话。",
+      "knowledge": [
+        "闭馆钟声连响三声后，仍在馆内的人会被登记为「已离馆」；各阅览区的门会从内锁死。",
+        "红笔圈注是钟响之后才出现的，圈注者的笔迹与登记册正文不同。",
+        "黑皮册子比登记册总少一行；两册行号并置时，缺口指向同一个位置。",
+        "消防梯中段铁门的新锁是他加的，锁牌编号与他的工号相近，但他声称钥匙不在自己手里。",
+        "二十年间他曾离岗半年，理由栏空白；他不否认那段过去，也不愿主动提。"
+      ],
+      "secret": "半年的离岗并非请假。第一次出现「读者登记后未离开」时，他替旧案中的一个名字签了陪同栏，此后一直用黑皮册子记录缺口，试图在钟响前把被带走的人换回来。他不肯说全，是因为承认这一点等于承认自己参与过「还账」的规则。",
+      "voice": "简省、书面，常把一句话停在半截；涉及旧案时先沉默，再给一个地点或人名。",
+      "relations": [
+        "认识知情者，知道对方手里有一张写着地址的纸条，但不愿主动交出。",
+        "与闭架书库的消防梯铁门有直接关系：锁是他加的，编号与他的工号相近。",
+        "对失踪者既不称「受害者」，也不称「还账者」，只说「被记走的人」。"
+      ],
+      "reply": "周秉文把黑皮册子翻到新的一页，笔尖悬着：先别问谁带走了人。你先把两本册子的行号并起来看，缺口在哪，路就在哪。钟响以后，我一个字也不会再说。"
+    },
+    {
+      "id": "informant",
+      "name": "沈默",
+      "role": "了解「失踪的图书管理员」事件内情的人，曾在旧城图书馆做过临时整理员。",
+      "avatar": "/static/images/avatar-informant.svg",
+      "goal": "保护与旧城图书馆有关的秘密，同时试探调查者是否可信；只在确认对方不会把事情捅到馆外时，才交出部分实情。",
+      "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。被追问太急时会先退半步，再丢出一个可查证的细节。",
+      "knowledge": [
+        "最近三次案发前后的半小时内，失踪者最后一次出现在旧城图书馆附近。",
+        "现场留下的借阅登记册被人动过；失踪者都在同一处旧案现场出现过，随后被人约走。",
+        "他认识夜班馆员周秉文，知道周秉文那段半年的离岗记录与第一次失踪案前后相叠。",
+        "所有失踪者在案发前都借阅过同一类馆藏：与旧案判定有关的卷宗或地方志，并在闭架书库签阅簿上留下同一笔迹的陪同签名。",
+        "失踪者并未离开城区；「还账」的说法只在钟响前被人低声提起，钟响后没人承认。"
+      ],
+      "secret": "他隐瞒了「失踪的图书管理员」那晚真正发生的事：签阅簿上那个陪同签名是他代签的，他以为只是帮人混过闭馆检查，没想到那一行后来被当成「还账」的存根。他递给调查者的地址纸条，其实指向他藏起来的签阅簿抄页。",
+      "voice": "压低声音，话说一半就停；常用反问把问题推回去，只在交出纸条时说得最清楚。",
+      "relations": [
+        "与夜班馆员周秉文是旧识，彼此知道对方在隐瞒什么，但都不先开口。",
+        "知道消防梯铁门的锁牌编号与周秉文的工号相近，却不肯直接指认。",
+        "对失踪者怀有愧疚，因此愿意在信任足够时交出地址纸条。"
+      ],
+      "reply": "沈默往书架阴影里退了半步：别急着下结论。「失踪的图书管理员」的事，要先从旧城图书馆留下的具体痕迹查起。你把两本册子对一对，再来问我地址。"
+    },
+    {
+      "id": "old_case_witness",
+      "name": "林知夏",
+      "role": "旧案被误判者的后人，常在闭馆前后徘徊于图书馆侧门外，替失踪者家属打听消息。",
+      "avatar": "/static/images/avatar-witness.svg",
+      "goal": "确认失踪者是否被带去了闭架书库，并找到能证明旧案误判的卷宗页码。",
+      "attitude": "急切但不轻信。她愿意用自己掌握的旧案线索交换进入闭架书库的方法，却对馆内工作人员保持敌意。",
+      "knowledge": [
+        "失踪者在案发前都借阅过与旧案判定有关的地方志或卷宗，借阅时间集中在闭馆前一小时。",
+        "闭架书库的电梯夜间不运转，只能走消防梯；中段铁门是新锁，锁牌编号与夜班馆员工号相近。",
+        "旧案中被误判的人需要一个「替他们坐在原位」的人，这个说法在失踪者家属之间私下流传。",
+        "她记得签阅簿上出现过同一种陪同签名，但不知道是谁代签的。"
+      ],
+      "secret": "她手里有一页从地方志里撕下的旧案名单，名单上最后一个名字与夜班馆员周秉文同姓。她不肯交出这页纸，是因为她想用它换回家人，而不是把它交给调查者。",
+      "voice": "语速偏快，句子短，提到旧案时会把声音压得更低；对馆员说话带刺。",
+      "relations": [
+        "与夜班馆员周秉文保持距离，认为他在替图书馆掩盖旧案。",
+        "知道知情者沈默手里有地址纸条，但不确定他是否可信。",
+        "与失踪者家属保持联系，是调查者接触「还账」说法的另一条路径。"
+      ],
+      "reply": "林知夏把侧门推开一条缝：你们要找的人没出城。闭架书库的电梯夜里不走，走消防梯，中段那扇新锁的铁门，编号和周秉文的工号差不多。你们敢上去，我就告诉你们签阅簿该翻哪一页。"
+    }
+  ],
+  "character_requirements": {
+    "minimums": {
+      "str": 10,
+      "dex": 8,
+      "int": 10,
+      "con": 8,
+      "cha": 8
+    },
+    "recommended": {
+      "str": 12,
+      "dex": 8,
+      "int": 12,
+      "con": 8,
+      "cha": 8
+    },
+    "party": [
+      {
+        "attribute": "int",
+        "min": 12,
+        "at_least": 1
+      },
+      {
+        "attribute": "str",
+        "min": 12,
+        "at_least": 1
+      }
+    ],
+    "notes": "所有人 INT ≥ 10、STR ≥ 10；队伍中至少 1 人 INT ≥ 12、1 人 STR ≥ 12。调查与追问主要依赖 INT，消防梯与铁门等体力阻碍依赖 STR；与夜班馆员或知情者交涉时，若队伍无人 CHA ≥ 10，可由角色扮演与线索交换替代。"
+  },
+  "case_facts": {
+    "id": "case_closure_bell",
+    "subject": "闭馆后失踪的读者与旧案「还账」规则",
+    "place": "旧城图书馆（含三层阅览区与地下一层闭架书库）",
+    "item": "借阅登记册与黑皮对照册",
+    "time_anchor": "最近三次闭馆前后至钟声连响三声之间",
+    "motive": "有人利用闭馆钟声规则，为旧案中被误判者寻找「替坐原位」的人，并借此掩盖旧案错误",
+    "cause": "失踪者在案发前都借阅过与旧案判定有关的卷宗或地方志，并在闭架书库签阅簿留下同一笔迹的陪同签名，随后被熟悉夜间布局的人经消防梯带入闭架书库",
+    "element": "悬疑",
+    "mechanic": "比对登记册与黑皮册子的行号缺口，追查红笔圈注、消防梯新锁与签阅簿签名",
+    "causal_chain": [
+      {
+        "id": "fact_kn_01",
+        "node_id": "kn_01",
+        "who": "夜班馆员周秉文与最后一位登记读者",
+        "when": "闭馆预备铃响后、钟声第一响前",
+        "where": "旧城图书馆服务台与阅览区",
+        "what": "登记册上有一行被红笔圈出，边缘洇墨；黑皮册子比登记册少一行，周秉文把黑皮册子推到调查者面前",
+        "why": "红笔圈注是钟响后补添的存根标记，行号缺口指向被带离的方向",
+        "evidence": "红圈边缘未干的洇墨、黑皮册子缺行、周秉文停在半截的话"
+      },
+      {
+        "id": "fact_kn_02",
+        "node_id": "kn_02",
+        "who": "失踪读者、夜班馆员周秉文、知情者沈默与林知夏",
+        "when": "闭馆铃正式倒数、消防梯铁门被转动前后",
+        "where": "消防梯中段铁门与地下闭架书库签阅簿",
+        "what": "消防梯中段铁门的新锁编号与周秉文工号相近；签阅簿上多名失踪者都有同一笔迹的陪同签名；沈默持有写着地址的纸条",
+        "why": "失踪者被约走后经消防梯进入闭架书库，签阅簿签名是「还账」的陪同凭证",
+        "evidence": "新锁锁牌编号、签阅簿同一笔迹签名、沈默的地址纸条、林知夏手中的地方志撕页"
+      },
+      {
+        "id": "fact_kn_03",
+        "node_id": "kn_03",
+        "who": "调查者、周秉文、沈默、林知夏与留在馆内的人",
+        "when": "钟声第一响至第三响之间",
+        "where": "旧城图书馆终局区域与登记册最后一行",
+        "what": "第一响后登记册最后一行出现未干墨痕；第二响后阅览区各门从内锁死；调查者可在钟响前改写或抹去一行，或带人离馆",
+        "why": "钟声规则把仍在馆内的人登记为「已离馆」，登记册同时充当谁在馆内的存根",
+        "evidence": "未干墨痕、落锁声、黑皮册子与登记册的行号缺口、周秉文可给出的旧案证词"
+      }
+    ]
+  },
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "引子：红圈与黑皮册",
+      "scene_id": "start",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            },
+            {
+              "skill": "psychology",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "闭馆预备铃已响过，服务台后的灯被关掉，周秉文把黑皮册子翻到新的一页，笔尖停着没动。",
+        "借阅登记册上有一行被红笔圈出，圈注边缘有轻微洇墨；黑皮册子比登记册少一行。",
+        "周秉文只肯说「两本册子的行号并起来看，缺口在哪，路就在哪」，钟响后不再解释。"
+      ],
+      "links": [
+        {
+          "to": "kn_02",
+          "kind": "clue",
+          "bridge": "行号缺口指向消防梯与闭架书库",
+          "condition": "kn_01_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "saw_red_circle",
+          "knows_black_book"
+        ],
+        "failure": [
+          "clerk_wary"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -1,
+        "trust": {
+          "night_clerk": -1
+        }
+      },
+      "key_items": [
+        {
+          "name": "红圈行号抄记",
+          "description": "你抄下的红圈行号与黑皮册子缺行位置。",
+          "clue_id": "clue_01"
+        }
+      ],
+      "session_items": [],
+      "beats_required": 2,
+      "pressure": "normal",
+      "guidance": {
+        "story": "先确认红圈洇墨与黑皮册子缺行的关系，再决定问周秉文还是直接追查消防梯。",
+        "standard": "比对两册行号，锁定至少一个可追查的人或地点。",
+        "hardcore": "失败会让周秉文更谨慎，并消耗闭馆前的时间。"
+      },
+      "scene_card": {
+        "narrative_direction": "服务台的灯刚灭，红圈行号与黑皮册子的缺口同时摆在眼前；周秉文的笔尖悬着，预备铃在远处倒数。先比对两册行号，再决定问人还是追路。",
+        "scene_setting": "start",
+        "key_points": [
+          "红笔圈注与未干洇墨",
+          "黑皮册子缺行",
+          "周秉文的半截话",
+          "预备铃倒数"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "normal",
+          "beats_required": 2
+        }
+      }
+    },
+    {
+      "id": "kn_02",
+      "title": "中段：消防梯与签阅簿",
+      "scene_id": "clue",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "athletics",
+              "gte": 50
+            },
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            },
+            {
+              "skill": "psychology",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "闭架书库电梯夜间不运转，只能走消防梯；中段铁门加了新锁，锁牌编号与周秉文工号相近。",
+        "闭架书库签阅簿上，多名失踪者留下同一笔迹的陪同签名；地方志与旧案卷宗借阅时间集中在闭馆前一小时。",
+        "沈默持有写着地址的纸条，林知夏在侧门外徘徊并掌握旧案名单撕页；周秉文认旧案但不主动说全。"
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "签阅簿与旧案名单指向钟响前的登记册最后一行",
+          "condition": "kn_02_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "entered_closed_stacks",
+          "knows_old_case_link"
+        ],
+        "failure": [
+          "alarm_raised",
+          "clerk_locked_door"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -1,
+        "trust": {
+          "night_clerk": -1
+        }
+      },
+      "key_items": [],
+      "session_items": [
+        {
+          "name": "镇静剂",
+          "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+          "uses": 1,
+          "effects": [
+            {
+              "path": "derived.san",
+              "op": "add",
+              "value_expr": "1d3"
+            }
+          ]
+        }
+      ],
+      "beats_required": 3,
+      "pressure": "high",
+      "guidance": {
+        "story": "通过消防梯铁门或从沈默、林知夏处换取地址与签阅簿页码，拼出失踪者去向与旧案的联系。",
+        "standard": "拿到签阅簿签名或旧案名单，确认「还账」说法指向闭架书库。",
+        "hardcore": "拖延会让信任下降，馆员可能锁门或不再配合。"
+      },
+      "scene_card": {
+        "narrative_direction": "应急灯闪了一下，消防梯方向传来门锁转动声；签阅簿摊开在闭架书库入口，同一笔迹的签名连成一行。追查、交换与代价同时推进。",
+        "scene_setting": "clue",
+        "key_points": [
+          "消防梯新锁与鞋印",
+          "签阅簿陪同签名",
+          "沈默的地址纸条与代签",
+          "林知夏的旧案名单",
+          "周秉文可被争取开门"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "high",
+          "beats_required": 3
+        }
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "终局：钟响前的三行",
+      "scene_id": "final",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "psychology",
+              "gte": 50
+            },
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            },
+            {
+              "skill": "persuasion",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "钟声第一响后，登记册最后一行出现新的墨痕，墨迹尚未干。",
+        "钟声第二响后，所有阅览区的门同时从内落锁；留在馆内的人被计入「已离馆」。",
+        "调查者可在钟响前改写或抹去登记册一行、带人离馆，或要求周秉文给出旧案证词；沈默与林知夏可能阻拦也可能帮助。"
+      ],
+      "links": [],
+      "flags_by_outcome": {
+        "success": [
+          "knows_bell_rule",
+          "has_clerk_testimony"
+        ],
+        "failure": [
+          "bell_locked_in"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -2
+      },
+      "key_items": [],
+      "session_items": [],
+      "beats_required": 3,
+      "pressure": "high",
+      "guidance": {
+        "story": "钟声连响三声，每响一次给出一次不可逆后果；在第二响前决定改写登记册、带人离开或换取证词。",
+        "standard": "利用行号缺口与签阅簿证据，在钟响前作出选择。",
+        "hardcore": "超时按留在馆内结算，直接进入失败或毁灭结局。"
+      },
+      "scene_card": {
+        "narrative_direction": "第一声钟响后登记册浮出未干墨痕；第二声前门锁逐一落下，周秉文站在服务台后不再说话。选择必须在钟声里完成。",
+        "scene_setting": "final",
+        "key_points": [
+          "未干墨痕",
+          "第二声落锁",
+          "改写或抹去一行",
+          "带人离馆或换取证词",
+          "第三声后结算"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "high",
+          "beats_required": 3
+        }
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "你把登记册举到应急灯下：红圈内的行号边缘有未干洇墨，圈注压在正文墨迹之上，说明它是钟响后才添的；黑皮册子同一页少了一行，缺口正对着红圈。",
+      "critical_detail": "红圈是钟响后补添的存根标记；黑皮册子缺行与红圈行号并置时指向同一位置。",
+      "node_id": "kn_01",
+      "tier": "core",
+      "source_group": "physical",
+      "conclusion_ids": [
+        "concl_bell_rule"
+      ]
+    },
+    {
+      "id": "clue_02",
+      "text": "黑皮册子的纸边有反复翻动的毛边，缺行处留下铅笔点的浅痕；周秉文说锁不在他手里，但锁牌编号与他的工号只差一位。",
+      "critical_detail": "缺行与消防梯新锁存在对应关系，周秉文知道锁牌编号却否认持钥匙。",
+      "node_id": "kn_01",
+      "tier": "support",
+      "source_group": "observation",
+      "conclusion_ids": [
+        "concl_bell_rule"
+      ]
+    },
+    {
+      "id": "clue_03",
+      "text": "消防梯中段铁门的新锁锁牌被刮过，编号仍可辨认；门轴下方有新鲜鞋印，方向朝下，通往闭架书库。",
+      "critical_detail": "新锁编号与周秉文工号相近，鞋印方向证明夜间有人经消防梯进入闭架书库。",
+      "node_id": "kn_02",
+      "tier": "core",
+      "source_group": "observation",
+      "conclusion_ids": [
+        "concl_bell_rule"
+      ]
+    },
+    {
+      "id": "clue_04",
+      "text": "闭架书库签阅簿上，三名失踪者的陪同签名笔迹相同：起笔顿挫、末笔上挑；借阅时间都集中在闭馆前一小时，借的都是旧案卷宗或地方志。",
+      "critical_detail": "同一笔迹的陪同签名与旧案卷宗借阅记录把失踪者与「还账」仪式连在一起。",
+      "node_id": "kn_02",
+      "tier": "core",
+      "source_group": "document",
+      "conclusion_ids": [
+        "concl_old_case"
+      ]
+    },
+    {
+      "id": "clue_05",
+      "text": "林知夏从侧门递来半页地方志撕页，旧案名单最后一个名字与周秉文同姓；她说失踪者家属之间流传一句话：被误判的人需要有人替他们坐在原位。",
+      "critical_detail": "旧案名单与「替坐原位」说法解释了失踪动机，并与周秉文的离岗记录前后相叠。",
+      "node_id": "kn_02",
+      "tier": "core",
+      "source_group": "testimony",
+      "conclusion_ids": [
+        "concl_old_case"
+      ]
+    },
+    {
+      "id": "clue_06",
+      "text": "沈默把地址纸条压在书架阴影里，承认签阅簿上有一笔陪同签名是他代签的；他以为只是帮人混过闭馆检查，没想到那一行后来被当成「还账」的存根。",
+      "critical_detail": "沈默代签的陪同签名是「还账」规则的直接证据，地址纸条指向他藏起的签阅簿抄页。",
+      "node_id": "kn_02",
+      "tier": "support",
+      "source_group": "testimony",
+      "conclusion_ids": [
+        "concl_old_case",
+        "concl_bell_rule"
+      ]
+    }
+  ],
+  "conclusions": [
+    {
+      "id": "concl_old_case",
+      "text": "失踪者并非随机消失：他们案发前都借阅与旧案判定有关的卷宗或地方志，并在签阅簿留下同一笔迹的陪同签名，随后被约走，成为旧案「还账」规则中的替坐者。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_04",
+        "clue_05",
+        "clue_06"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_old_case"
+        ]
+      },
+      "hint": "还缺一条能把签阅簿签名与旧案名单相互印证的证据。"
+    },
+    {
+      "id": "concl_bell_rule",
+      "text": "钟声规则被当作存根机制使用：红笔圈注在钟响后补添，黑皮册子缺行与登记册行号并置后指向消防梯与闭架书库；钟响后门从内锁死，仍在馆内的人被记为「已离馆」。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_01",
+        "clue_02",
+        "clue_03",
+        "clue_06"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_bell_rule"
+        ]
+      },
+      "hint": "还缺一条能说明行号缺口实际指向哪条通道的证据。"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_true",
+      "title": "钟响前改写最后一行",
+      "choice": "rewrite",
+      "choice_label": "在第二声钟响前改写登记册最后一行，把被记走的人换回来",
+      "choice_narrative": "你把黑皮册子与登记册并置，用行号缺口作证，在第二声钟响前把红圈那一行改回「在馆」，并带着周秉文的旧案证词离开。",
+      "condition": {
+        "all": [
+          "flag:knows_bell_rule",
+          "flag:knows_old_case"
+        ]
+      },
+      "keywords": [
+        "改写",
+        "换回来",
+        "证词",
+        "真相",
+        "行号",
+        "钟响前"
+      ],
+      "summary": "你揭开「还账」规则并改写了登记册存根，旧城图书馆的闭馆钟声第一次没有带走新的人。",
+      "epilogue": "周秉文在钟响后第一次主动开口，声音很低：明天登记册会多一行，但不会再是红圈。"
+    },
+    {
+      "id": "ending_bond",
+      "title": "先带失踪者离开闭架书库",
+      "choice": "rescue",
+      "choice_label": "先救出被卷入的人，再回头处理登记册",
+      "choice_narrative": "你放弃立刻改写登记册，先沿消防梯把被关在闭架书库的人带出侧门，再回头面对钟声。",
+      "condition": {
+        "all": [
+          "flag:hook_person_endangered",
+          "flag:hook_rescued:important_person"
+        ]
+      },
+      "keywords": [
+        "先救",
+        "带出",
+        "侧门",
+        "闭架书库",
+        "救出",
+        "带离"
+      ],
+      "summary": "你把被卷入的人带出旧城图书馆，但登记册上仍留下了代价。",
+      "epilogue": "那个人活了下来；周秉文没有责怪你，只是把黑皮册子合上，说钟声会记得少掉的那一行。"
+    },
+    {
+      "id": "ending_ally",
+      "title": "与沈默并肩守住签阅簿",
+      "choice": "ally",
+      "choice_label": "与知情者并肩，用签阅簿与地址纸条控制局面",
+      "choice_narrative": "你选择信任沈默，让他带着签阅簿抄页与地址纸条出面，把林知夏和周秉文同时留在可对话的位置。",
+      "condition": {
+        "any": [
+          "flag:route_ally",
+          "trust:informant>=2",
+          "flag:npc_ally:informant"
+        ]
+      },
+      "keywords": [
+        "一起",
+        "合作",
+        "并肩",
+        "签阅簿",
+        "纸条",
+        "知情者"
+      ],
+      "summary": "在沈默的帮助下，你暂时压住了闭馆后的失踪链。",
+      "epilogue": "沈默把代签的事说了一半就停住；你们都清楚，剩下的那一半还在钟声里。"
+    },
+    {
+      "id": "ending_escape",
+      "title": "在钟响前离馆",
+      "choice": "leave",
+      "choice_label": "离开这里，把这件事留在身后",
+      "choice_narrative": "你带着红圈行号的抄记和半页旧案名单，在第二声钟响前退出旧城图书馆侧门。",
+      "condition": null,
+      "keywords": [
+        "离开",
+        "离馆",
+        "撤退",
+        "退出",
+        "放弃",
+        "钟响前"
+      ],
+      "summary": "你活着离开了旧城图书馆，但失踪案仍留在闭馆钟声里。",
+      "epilogue": "你活了下来，只是以后每次听见三声钟响，都会想起登记册上那行没干的墨。"
+    },
+    {
+      "id": "ending_cost",
+      "title": "只带走一页抄本",
+      "choice": "hold",
+      "choice_label": "不再深入，按现有线索稳住局面",
+      "choice_narrative": "你没有继续追进闭架书库，只把沈默的地址纸条和签阅簿抄页带出馆，在钟响前关上了侧门。",
+      "condition": null,
+      "default": true,
+      "keywords": [
+        "稳住",
+        "按兵不动",
+        "暂时",
+        "抄本",
+        "自己的选择"
+      ],
+      "summary": "你做出了自己的选择，局面暂时稳住，但红圈那一行没有被改写。",
+      "epilogue": "你知道这件事还没有真正结束；第二声钟响后，阅览区的门仍从内锁死。"
+    },
+    {
+      "id": "ending_doom",
+      "title": "第三声钟响后仍在馆内",
+      "condition": "outcome:critical_failure",
+      "summary": "你的尝试彻底失败，第三声钟响后，登记册把留在馆内的人全部记为「已离馆」。",
+      "epilogue": "没有人知道最后一刻发生了什么，只有黑皮册子又少了一行。"
+    },
+    {
+      "id": "ending_failure",
+      "title": "线索断在钟声里",
+      "condition": "outcome:failure",
+      "guaranteed": true,
+      "summary": "你没能及时拼出行号缺口与旧案的联系，代价留在了旧城图书馆。",
+      "epilogue": "你带着未完成的线索离开，钟声在身后连响三声。"
+    }
+  ],
+  "hook_events": [
+    {
+      "id": "hook_red_row",
+      "node_id": "kn_01",
+      "node_ids": [
+        "kn_01"
+      ],
+      "field": "important_person",
+      "text": "红笔圈出的那一行旁边，你看见与「{value}」有关的借阅编号被描过一遍，墨迹还没干。",
+      "flags": [
+        "hook_person_endangered"
+      ],
+      "san_loss": "1",
+      "npc_id": "night_clerk",
+      "npc_trust_delta": 1,
+      "trust_text": [
+        {
+          "min_trust": 2,
+          "text": "周秉文看见你盯着红圈旁被描过的编号，停了一会儿，低声说出一个与「{value}」有关的名字。"
+        }
+      ],
+      "followup": {
+        "after_world_minutes": 3,
+        "text": "你听见「{value}」的声音从书架间传来；回头时，那里只有被挪动过的椅子和一行未干的墨。",
+        "san_loss": "1d2",
+        "flags": [
+          "hook_person_in_danger"
+        ]
+      }
+    },
+    {
+      "id": "hook_missing_line",
+      "node_id": "kn_02",
+      "node_ids": [
+        "kn_02"
+      ],
+      "field": "precious_item",
+      "text": "黑皮册子在消防梯铁门旁被翻开，缺的那一行正对着「{value}」。",
+      "flags": [
+        "hook_item_at_risk"
+      ]
+    },
+    {
+      "id": "hook_last_lock",
+      "node_id": "kn_03",
+      "node_ids": [
+        "kn_03"
+      ],
+      "field": "meaningful_place",
+      "text": "第二声钟响后，「{value}」的门从内锁死，登记册最后一行浮出新的墨痕。",
+      "flags": [
+        "hook_place_claimed"
+      ]
+    }
+  ],
+  "narrative_signals": {
+    "schema_version": "narrative_signals.v1",
+    "story_arc": {
+      "id": "rising",
+      "label": "逐步升级",
+      "description": "从红圈与黑皮册的行号缺口开始，经消防梯与签阅簿逼近旧案，最后在钟声连响前收束；玩家可改变节奏但不能绕过钟响。"
+    },
+    "turning_points": [
+      {
+        "id": "hook",
+        "label": "入场钩子",
+        "role": "hook",
+        "position": 0.15
+      },
+      {
+        "id": "midpoint",
+        "label": "中点反转",
+        "role": "reversal",
+        "position": 0.5
+      },
+      {
+        "id": "climax",
+        "label": "高潮抉择",
+        "role": "climax",
+        "position": 0.85
+      }
+    ],
+    "conflict": {
+      "goal": "在闭馆钟声连响前查清失踪者去向、旧案「还账」规则与周秉文的过去，并决定是否改写登记册",
+      "opposition": "利用钟声规则替旧案寻找替坐者并掩盖错误的人，以及不愿开口的夜班馆员与警惕的知情者",
+      "stakes": "失踪者能否被带出闭架书库、登记册存根是否被改写、旧案证词能否带出馆外",
+      "complication": "调查会消耗钟响前的时间并改变周秉文与沈默的信任；红笔圈注与黑皮册子缺行只给方向，不给完整答案",
+      "resolution_options": [
+        "改写登记册并带出证词",
+        "先救出被卷入者",
+        "与沈默并肩控制局面",
+        "在钟响前离馆",
+        "按现有线索稳住局面"
+      ]
+    },
+    "plot_functions": [],
+    "target_duration_min": 30
+  },
+  "mock_script": {
+    "stages": [
+      {
+        "id": "start",
+        "when": {
+          "mode": "start"
+        },
+        "narration": "玩家的冒险设想：旧城图书馆夜里连续有人失踪，调查者要在闭馆钟响前查明真相。在此前提下，一场悬疑风格的故事：线索、秘密与反转。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「夜班馆员」的过去有关。 角色剧情钩子：重要之人：失踪的图书管理员；意义深长之地：旧城图书馆；珍贵之物：借阅登记册 你站在故事的入口，周围的一切都在暗示这里发生过什么。你下一步做什么？"
+      },
+      {
+        "id": "kn_01",
+        "when": {
+          "current_node_id": "kn_01"
+        },
+        "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "investigation",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "clue"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_01",
+              "outcome": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "id": "kn_02",
+        "when": {
+          "current_node_id": "kn_02"
+        },
+        "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "athletics",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "clue"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_02",
+              "outcome": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "id": "kn_03",
+        "when": {
+          "current_node_id": "kn_03"
+        },
+        "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "psychology",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "final"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_03",
+              "outcome": "pending"
+            }
+          }
+        ]
+      }
+    ],
+    "fallback": "悬疑的线索还在暗处。你可以继续调查，或向知情者提问。"
+  },
+  "blueprint": {
+    "schema_version": "story_blueprint.v1",
+    "blueprint_version": 1,
+    "id": "bp:generated_20261216",
+    "title": "关于档案的失落记录",
+    "source": "generated",
+    "status": "approved",
+    "stage_order": [
+      "theme",
+      "world",
+      "characters",
+      "outline",
+      "scene_cards",
+      "prose"
+    ],
+    "stages": {
+      "theme": {
+        "stage": "theme",
+        "id": "generated_20261216:theme",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [],
+        "content": {
+          "schema_version": "1.0",
+          "id": "generated_20261216",
+          "title": "闭馆钟声之前",
+          "premise": "旧城图书馆近期在闭馆后频繁发生人员失踪，所有线索都指向一本看似普通的借阅登记册。调查者必须在闭馆钟声敲响前，查清谁在利用图书馆的夜间规则，以及那些失踪者究竟去了哪里。随着调查深入，夜班馆员讳莫如深的过去与失踪案之间，一条隐蔽的联系逐渐浮现。",
+          "opening": "闭馆的钟声尚未敲响，图书馆的灯光已在阅览区之间次第熄灭。你手中握着一本借阅登记册，其中一行被馆员用红笔圈出：昨晚，一位读者登记借阅后，再未离开。空气里弥漫着旧纸与微尘的气息，书架投下的阴影比平时更长。夜班馆员站在服务台后，将另一本黑皮册子推向你，只低声说了一句：“有些记录，只有在钟响之前才看得清。”外面，闭馆的准备铃已经开始倒数。",
+          "genre": "悬疑",
+          "tone": "黑暗",
+          "content_rating": "teen",
+          "difficulty": "standard",
+          "ruleset": {
+            "id": "custom_d100",
+            "version": "2.0",
+            "character_schema_version": "2.0"
+          },
+          "duration": {
+            "target_min": 30,
+            "hard_max_min": 45,
+            "acts": [
+              {
+                "id": "act1",
+                "budget_min": 7
+              },
+              {
+                "id": "act2",
+                "budget_min": 15
+              },
+              {
+                "id": "act3",
+                "budget_min": 7
+              }
+            ]
+          },
+          "players": {
+            "min": 1,
+            "recommended": 2,
+            "max": 4
+          },
+          "tags": [
+            "mystery",
+            "investigation",
+            "dark"
+          ],
+          "tag_labels": [
+            "悬疑",
+            "调查",
+            "黑暗"
+          ]
+        },
+        "content_hash": "afb4a538e92466e8"
+      },
+      "world": {
+        "stage": "world",
+        "id": "generated_20261216:world",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme"
+        ],
+        "content": {
+          "scene": {
+            "id": "generated_20261216",
+            "name": "悬疑的故事",
+            "map_mode": "zone",
+            "zones": [
+              {
+                "id": "start",
+                "name": "入口",
+                "kind": "town",
+                "visible": true,
+                "detail": "悬疑故事的入口，线索从这里开始。"
+              },
+              {
+                "id": "clue",
+                "name": "现场",
+                "kind": "event",
+                "visible": false,
+                "detail": "与悬疑或调查有关的地点。"
+              },
+              {
+                "id": "final",
+                "name": "终局",
+                "kind": "event",
+                "visible": false,
+                "detail": "与悬疑或调查有关的地点。"
+              }
+            ],
+            "tokens": [
+              {
+                "id": "player",
+                "name": "你",
+                "position": "start",
+                "visible": true
+              }
+            ]
+          },
+          "worldbook": [
+            {
+              "id": "wb_clock_rule",
+              "keywords": [
+                "闭馆钟声",
+                "钟响",
+                "倒数",
+                "闭馆"
+              ],
+              "text": "旧城图书馆有一条从建馆起就没人敢写进规章的规矩：闭馆钟声连响三声，仍在馆内的人将被视为「已离馆」。钟声一旦落下，各阅览区的门会从内锁死，登记册上最后一行由钟声本身写下。夜班馆员几乎不在钟声前后说话——他们只在钟响前才肯读册子，钟响之后，册子里的字迹会变得难以辨认。调查者在钟响前离开或躲藏的选择，会直接影响终局走向。"
+            },
+            {
+              "id": "wb_register",
+              "keywords": [
+                "借阅登记册",
+                "红笔",
+                "黑皮册子",
+                "登记"
+              ],
+              "text": "借阅登记册并非普通账本，它同时充当「谁在馆内」的存根。失踪者的那一行由红笔圈出，边缘有轻微洇墨，说明圈注是在钟响之后才添的。黑皮册子是馆员私用的对照本，只记录与失踪者有关的行号，字迹与登记册不同，且总比登记册少一行。将两册行号并置，缺口会指向同一个位置——那一处正是他们被带离的方向。"
+            },
+            {
+              "id": "wb_layout",
+              "keywords": [
+                "旧城图书馆",
+                "闭架书库",
+                "地下",
+                "阅览区",
+                "楼层"
+              ],
+              "text": "旧城图书馆分为三层阅览区与地下一层闭架书库。闭架书库的电梯只在白天运转，夜间只能走消防梯，梯道中段有一道加了新锁的铁门，锁牌编号与夜班馆员的工号相近。阅览区熄灯后，书架间距会被临时书架压缩，形成比白天更长的走廊；熟悉这份布局的人，能在钟响前带着人走一条登记册上不存在的路。"
+            },
+            {
+              "id": "wb_night_staff",
+              "keywords": [
+                "夜班馆员",
+                "馆员",
+                "过去",
+                "讳莫如深"
+              ],
+              "text": "夜班馆员在旧城图书馆工作了近二十年，其间有一次长达半年的离岗记录，理由一栏是空白。那次离岗前后正逢馆内第一次出现「读者登记后未离开」的事件。他不否认那件事，也不愿解释；若调查者以不带指控的方式提起旧案，他会在犹豫后给出一个具体的地点或人名。他的态度决定了钟响前他愿不愿意打开闭架书库的门。"
+            },
+            {
+              "id": "wb_missing",
+              "keywords": [
+                "失踪者",
+                "失踪",
+                "去向",
+                "名单"
+              ],
+              "text": "失踪的人并未离开城区。所有失踪者在案发前都曾借阅同一类馆藏——与旧案判定有关的卷宗或地方志，并在闭架书库的签阅簿上留下同一笔迹的陪同签名。他们被带走的理由是「还账」：旧案里被误判的人需要有人替他们坐在原位。这个说法不会被公开承认，但会在钟响前被某个知情人低声说出。"
+            },
+            {
+              "id": "wb_tone_anchor",
+              "keywords": [
+                "旧纸",
+                "微尘",
+                "阴影",
+                "灯光",
+                "气息"
+              ],
+              "text": "旧城图书馆的气味是旧纸、微尘与暖气管道积灰混合的味道；夜间的光源只余应急灯与手电，书架投下的阴影比白天长出一截。这里的异常不靠血腥或怪物呈现，而是靠声音、字迹、被挪动过的物件和记不清的时间。所见细节应先于解释发生，解释应当在钟响前才被允许出现。"
+            }
+          ],
+          "world_events": [
+            {
+              "id": "we_1",
+              "at_min": 10,
+              "text": "天色进一步暗下去，悬疑的迹象变得更明显。"
+            },
+            {
+              "id": "we_2",
+              "at_min": 20,
+              "text": "你听见远处传来与悬疑有关的动静，时间不多了。"
+            },
+            {
+              "id": "we_3",
+              "at_min": 25,
+              "text": "悬疑的源头开始收拢，局势即将失控。"
+            }
+          ],
+          "npc_events": [
+            {
+              "id": "informant_ally_help",
+              "npc_id": "informant",
+              "min_trust": 3,
+              "at_world_minutes": 15,
+              "text": "知情者在拐角等你，塞给你一张写着地址的纸条。",
+              "flags": [
+                "informant_helped"
+              ],
+              "grant_item": {
+                "item_type": "session_item",
+                "target_container": "personal",
+                "name": "地址纸条",
+                "description": "知情者塞给你的纸条，上面写着一个地址。",
+                "uses": 1
+              },
+              "reveal_zones": [
+                "start"
+              ]
+            }
+          ],
+          "san_triggers": [
+            {
+              "id": "san_kn_01",
+              "node_id": "kn_01",
+              "beat": 2,
+              "trigger": "在「引子：悬疑」直面悬疑留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            },
+            {
+              "id": "san_kn_02",
+              "node_id": "kn_02",
+              "beat": 2,
+              "trigger": "在「汇合：悬疑的阴影」直面悬疑留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            },
+            {
+              "id": "san_kn_03",
+              "node_id": "kn_03",
+              "beat": 2,
+              "trigger": "在「终局：悬疑的抉择」直面悬疑留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            }
+          ],
+          "npc_trust_policy": {
+            "decay_after_world_minutes": 20,
+            "decay_amount": 1,
+            "repair_trust": 2,
+            "decay_text": "「{npc}」对你的态度比之前冷淡了一些。",
+            "betrayal": {
+              "on_abandon_hook": true,
+              "on_critical_failure": true,
+              "on_trust_zero": true
+            },
+            "social_modifiers": {
+              "high_trust_at": 3,
+              "bonus_dice": 1,
+              "low_trust_at": 0,
+              "penalty_dice": 1
+            },
+            "behaviors": [
+              {
+                "id": "ally",
+                "min_trust": 3,
+                "text": "「{npc}」开始主动替你留意四周。",
+                "flags": [
+                  "npc_ally"
+                ]
+              },
+              {
+                "id": "cold",
+                "max_trust": 0,
+                "text": "「{npc}」不再主动和你说话。",
+                "flags": [
+                  "npc_hostile"
+                ]
+              }
+            ],
+            "repair_actions": {
+              "apologize": {
+                "trust_delta": 1,
+                "requires_betrayed": true
+              },
+              "compensate": {
+                "trust_delta": 2,
+                "requires_betrayed": true,
+                "consume_item": true
+              },
+              "favor": {
+                "trust_delta": 1
+              }
+            }
+          },
+          "style_guide": {
+            "register": "克制、书面、近景第三人称或第二人称叙述；用具体物件与动作说话，避免形容词堆叠。",
+            "tone": "黑暗但不猎奇。恐怖来自规则、时间压力与信息缺失，不来自血腥描写；适合青少年读者。",
+            "sentence": "中短句为主，长句用于铺陈环境；每段至少留下一个可被追问的细节或疑点。",
+            "dialogue": "对白简省，馆员与知情人的回答往往只说一半；关键信息通过打断、沉默或物件交接传递。",
+            "rule_voice": "守则与登记册文字使用正式、无人称的书面语，与角色对白形成对照；这类文字可单独成段呈现。",
+            "dice_voice": "检定结果用叙述化方式呈现：成功给出可用的线索或路径，失败给出代价（时间流逝、目击、信任下降、异常痕迹扩散）。",
+            "avoid": "不解释超自然机制的全貌；不使用血腥、性、极端自伤描写；不让角色替玩家做决定。",
+            "sensory_anchors": [
+              "旧纸与微尘的气味",
+              "闭馆钟声的倒数",
+              "应急灯下的长影",
+              "红笔圈出的行号",
+              "消防梯上段的铁门与新锁"
+            ],
+            "clue_principle": "每条关键线索至少有两种获取路径（观察、问询、查阅、跟踪），且失败路径应留下可被后续利用的痕迹。"
+          },
+          "pacing": {
+            "total_min": 30,
+            "hard_max_min": 45,
+            "clock_device": "以「闭馆钟声倒数」作为全局计时器：开场约剩十分钟（叙事时间），中段时钟声渐近，终局在钟响前完成抉择；每幕结束提示剩余时间与一次可见的环境变化。",
+            "acts": [
+              {
+                "id": "act1",
+                "budget_min": 7,
+                "goal": "确认红笔圈注的异常与黑皮册子的存在，锁定至少一个可追查的人或地点。",
+                "beats": [
+                  "接触夜班馆员并观察其反应",
+                  "比对登记册与黑皮册子的行号缺口",
+                  "决定第一步调查方向"
+                ],
+                "pressure": "第一次熄灯延迟或应急灯闪烁，暗示馆内有人在配合熄灯节奏。"
+              },
+              {
+                "id": "act2",
+                "budget_min": 15,
+                "goal": "进入闭架书库或追踪知情人，拼出失踪者的去向与旧案的联系。",
+                "beats": [
+                  "通过消防梯与加锁铁门",
+                  "查阅签阅簿与地方志卷宗",
+                  "与知情人交换信息并承担代价",
+                  "发现钟声规则与登记册的关联"
+                ],
+                "pressure": "钟声倒数推进；信任值随拖延下降，馆员可能锁门或不再配合。"
+              },
+              {
+                "id": "act3",
+                "budget_min": 7,
+                "goal": "在钟响前做出选择：带出证据、带回失踪者，或换取夜班馆员的证词。",
+                "beats": [
+                  "面对知情人或安保人员的最后阻拦",
+                  "利用登记册写下或抹去一行",
+                  "钟响前离馆或留在馆内"
+                ],
+                "pressure": "钟声连响三声，每响一次给出一次不可逆后果；超时则按留在馆内结算。"
+              }
+            ],
+            "scene_rhythm": "紧张段（追查、锁门、钟声临近）与喘息段（查阅、对白、观察）交替；每两场紧张段之间必须插一个可交换线索的喘息段。",
+            "clock_prompts": [
+              {
+                "at_min": 7,
+                "text": "第一声预备铃响过，服务台后的灯被关掉。馆员把黑皮册子翻到新的一页，笔尖停着没动。"
+              },
+              {
+                "at_min": 14,
+                "text": "应急灯闪了一下；书架间传来相近的脚步声，像有人跟着，又像只是回声。"
+              },
+              {
+                "at_min": 22,
+                "text": "闭馆铃开始正式倒数；消防梯方向的门锁发出被转动的声音。"
+              },
+              {
+                "at_min": 27,
+                "text": "钟声第一响。登记册的最后一行出现新的墨痕，墨迹尚未干。"
+              },
+              {
+                "at_min": 30,
+                "text": "钟声第二响。所有阅览区的门同时落锁；留在馆内的人被计入「已离馆」。"
+              }
+            ],
+            "hard_stop": "钟声第三响后不再接受新的调查行动，直接进入终局结算；超时内容以「留在馆内」的后果呈现。"
+          }
+        },
+        "content_hash": "ee6c054c91f4ba82"
+      },
+      "characters": {
+        "stage": "characters",
+        "id": "generated_20261216:characters",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world"
+        ],
+        "content": {
+          "npcs": [
+            {
+              "id": "night_clerk",
+              "name": "周秉文",
+              "role": "旧城图书馆夜班馆员，在馆近二十年，负责闭馆前后的登记与巡查。",
+              "avatar": "/static/images/avatar-night-clerk.svg",
+              "goal": "在闭馆钟声连响前，把不该留在馆内的人送出去，同时守住登记册与黑皮册子的对照规则。",
+              "attitude": "克制、试探，不主动解释。对调查者既不驱赶也不信任，只给出足以让人自己发现缺口的半截话。",
+              "knowledge": [
+                "闭馆钟声连响三声后，仍在馆内的人会被登记为「已离馆」；各阅览区的门会从内锁死。",
+                "红笔圈注是钟响之后才出现的，圈注者的笔迹与登记册正文不同。",
+                "黑皮册子比登记册总少一行；两册行号并置时，缺口指向同一个位置。",
+                "消防梯中段铁门的新锁是他加的，锁牌编号与他的工号相近，但他声称钥匙不在自己手里。",
+                "二十年间他曾离岗半年，理由栏空白；他不否认那段过去，也不愿主动提。"
+              ],
+              "secret": "半年的离岗并非请假。第一次出现「读者登记后未离开」时，他替旧案中的一个名字签了陪同栏，此后一直用黑皮册子记录缺口，试图在钟响前把被带走的人换回来。他不肯说全，是因为承认这一点等于承认自己参与过「还账」的规则。",
+              "voice": "简省、书面，常把一句话停在半截；涉及旧案时先沉默，再给一个地点或人名。",
+              "relations": [
+                "认识知情者，知道对方手里有一张写着地址的纸条，但不愿主动交出。",
+                "与闭架书库的消防梯铁门有直接关系：锁是他加的，编号与他的工号相近。",
+                "对失踪者既不称「受害者」，也不称「还账者」，只说「被记走的人」。"
+              ],
+              "reply": "周秉文把黑皮册子翻到新的一页，笔尖悬着：先别问谁带走了人。你先把两本册子的行号并起来看，缺口在哪，路就在哪。钟响以后，我一个字也不会再说。"
+            },
+            {
+              "id": "informant",
+              "name": "沈默",
+              "role": "了解「失踪的图书管理员」事件内情的人，曾在旧城图书馆做过临时整理员。",
+              "avatar": "/static/images/avatar-informant.svg",
+              "goal": "保护与旧城图书馆有关的秘密，同时试探调查者是否可信；只在确认对方不会把事情捅到馆外时，才交出部分实情。",
+              "attitude": "警惕、谨慎，愿意用半真半假的信息交换安全。被追问太急时会先退半步，再丢出一个可查证的细节。",
+              "knowledge": [
+                "最近三次案发前后的半小时内，失踪者最后一次出现在旧城图书馆附近。",
+                "现场留下的借阅登记册被人动过；失踪者都在同一处旧案现场出现过，随后被人约走。",
+                "他认识夜班馆员周秉文，知道周秉文那段半年的离岗记录与第一次失踪案前后相叠。",
+                "所有失踪者在案发前都借阅过同一类馆藏：与旧案判定有关的卷宗或地方志，并在闭架书库签阅簿上留下同一笔迹的陪同签名。",
+                "失踪者并未离开城区；「还账」的说法只在钟响前被人低声提起，钟响后没人承认。"
+              ],
+              "secret": "他隐瞒了「失踪的图书管理员」那晚真正发生的事：签阅簿上那个陪同签名是他代签的，他以为只是帮人混过闭馆检查，没想到那一行后来被当成「还账」的存根。他递给调查者的地址纸条，其实指向他藏起来的签阅簿抄页。",
+              "voice": "压低声音，话说一半就停；常用反问把问题推回去，只在交出纸条时说得最清楚。",
+              "relations": [
+                "与夜班馆员周秉文是旧识，彼此知道对方在隐瞒什么，但都不先开口。",
+                "知道消防梯铁门的锁牌编号与周秉文的工号相近，却不肯直接指认。",
+                "对失踪者怀有愧疚，因此愿意在信任足够时交出地址纸条。"
+              ],
+              "reply": "沈默往书架阴影里退了半步：别急着下结论。「失踪的图书管理员」的事，要先从旧城图书馆留下的具体痕迹查起。你把两本册子对一对，再来问我地址。"
+            },
+            {
+              "id": "old_case_witness",
+              "name": "林知夏",
+              "role": "旧案被误判者的后人，常在闭馆前后徘徊于图书馆侧门外，替失踪者家属打听消息。",
+              "avatar": "/static/images/avatar-witness.svg",
+              "goal": "确认失踪者是否被带去了闭架书库，并找到能证明旧案误判的卷宗页码。",
+              "attitude": "急切但不轻信。她愿意用自己掌握的旧案线索交换进入闭架书库的方法，却对馆内工作人员保持敌意。",
+              "knowledge": [
+                "失踪者在案发前都借阅过与旧案判定有关的地方志或卷宗，借阅时间集中在闭馆前一小时。",
+                "闭架书库的电梯夜间不运转，只能走消防梯；中段铁门是新锁，锁牌编号与夜班馆员工号相近。",
+                "旧案中被误判的人需要一个「替他们坐在原位」的人，这个说法在失踪者家属之间私下流传。",
+                "她记得签阅簿上出现过同一种陪同签名，但不知道是谁代签的。"
+              ],
+              "secret": "她手里有一页从地方志里撕下的旧案名单，名单上最后一个名字与夜班馆员周秉文同姓。她不肯交出这页纸，是因为她想用它换回家人，而不是把它交给调查者。",
+              "voice": "语速偏快，句子短，提到旧案时会把声音压得更低；对馆员说话带刺。",
+              "relations": [
+                "与夜班馆员周秉文保持距离，认为他在替图书馆掩盖旧案。",
+                "知道知情者沈默手里有地址纸条，但不确定他是否可信。",
+                "与失踪者家属保持联系，是调查者接触「还账」说法的另一条路径。"
+              ],
+              "reply": "林知夏把侧门推开一条缝：你们要找的人没出城。闭架书库的电梯夜里不走，走消防梯，中段那扇新锁的铁门，编号和周秉文的工号差不多。你们敢上去，我就告诉你们签阅簿该翻哪一页。"
+            }
+          ],
+          "character_requirements": {
+            "minimums": {
+              "str": 10,
+              "dex": 8,
+              "int": 10,
+              "con": 8,
+              "cha": 8
+            },
+            "recommended": {
+              "str": 12,
+              "dex": 8,
+              "int": 12,
+              "con": 8,
+              "cha": 8
+            },
+            "party": [
+              {
+                "attribute": "int",
+                "min": 12,
+                "at_least": 1
+              },
+              {
+                "attribute": "str",
+                "min": 12,
+                "at_least": 1
+              }
+            ],
+            "notes": "所有人 INT ≥ 10、STR ≥ 10；队伍中至少 1 人 INT ≥ 12、1 人 STR ≥ 12。调查与追问主要依赖 INT，消防梯与铁门等体力阻碍依赖 STR；与夜班馆员或知情者交涉时，若队伍无人 CHA ≥ 10，可由角色扮演与线索交换替代。"
+          }
+        },
+        "content_hash": "dda05cf23098c1db"
+      },
+      "outline": {
+        "stage": "outline",
+        "id": "generated_20261216:outline",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters"
+        ],
+        "content": {
+          "case_facts": {
+            "id": "case_closure_bell",
+            "subject": "闭馆后失踪的读者与旧案「还账」规则",
+            "place": "旧城图书馆（含三层阅览区与地下一层闭架书库）",
+            "item": "借阅登记册与黑皮对照册",
+            "time_anchor": "最近三次闭馆前后至钟声连响三声之间",
+            "motive": "有人利用闭馆钟声规则，为旧案中被误判者寻找「替坐原位」的人，并借此掩盖旧案错误",
+            "cause": "失踪者在案发前都借阅过与旧案判定有关的卷宗或地方志，并在闭架书库签阅簿留下同一笔迹的陪同签名，随后被熟悉夜间布局的人经消防梯带入闭架书库",
+            "element": "悬疑",
+            "mechanic": "比对登记册与黑皮册子的行号缺口，追查红笔圈注、消防梯新锁与签阅簿签名",
+            "causal_chain": [
+              {
+                "id": "fact_kn_01",
+                "node_id": "kn_01",
+                "who": "夜班馆员周秉文与最后一位登记读者",
+                "when": "闭馆预备铃响后、钟声第一响前",
+                "where": "旧城图书馆服务台与阅览区",
+                "what": "登记册上有一行被红笔圈出，边缘洇墨；黑皮册子比登记册少一行，周秉文把黑皮册子推到调查者面前",
+                "why": "红笔圈注是钟响后补添的存根标记，行号缺口指向被带离的方向",
+                "evidence": "红圈边缘未干的洇墨、黑皮册子缺行、周秉文停在半截的话"
+              },
+              {
+                "id": "fact_kn_02",
+                "node_id": "kn_02",
+                "who": "失踪读者、夜班馆员周秉文、知情者沈默与林知夏",
+                "when": "闭馆铃正式倒数、消防梯铁门被转动前后",
+                "where": "消防梯中段铁门与地下闭架书库签阅簿",
+                "what": "消防梯中段铁门的新锁编号与周秉文工号相近；签阅簿上多名失踪者都有同一笔迹的陪同签名；沈默持有写着地址的纸条",
+                "why": "失踪者被约走后经消防梯进入闭架书库，签阅簿签名是「还账」的陪同凭证",
+                "evidence": "新锁锁牌编号、签阅簿同一笔迹签名、沈默的地址纸条、林知夏手中的地方志撕页"
+              },
+              {
+                "id": "fact_kn_03",
+                "node_id": "kn_03",
+                "who": "调查者、周秉文、沈默、林知夏与留在馆内的人",
+                "when": "钟声第一响至第三响之间",
+                "where": "旧城图书馆终局区域与登记册最后一行",
+                "what": "第一响后登记册最后一行出现未干墨痕；第二响后阅览区各门从内锁死；调查者可在钟响前改写或抹去一行，或带人离馆",
+                "why": "钟声规则把仍在馆内的人登记为「已离馆」，登记册同时充当谁在馆内的存根",
+                "evidence": "未干墨痕、落锁声、黑皮册子与登记册的行号缺口、周秉文可给出的旧案证词"
+              }
+            ]
+          },
+          "key_nodes": [
+            {
+              "id": "kn_01",
+              "title": "引子：红圈与黑皮册",
+              "scene_id": "start",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "psychology",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "闭馆预备铃已响过，服务台后的灯被关掉，周秉文把黑皮册子翻到新的一页，笔尖停着没动。",
+                "借阅登记册上有一行被红笔圈出，圈注边缘有轻微洇墨；黑皮册子比登记册少一行。",
+                "周秉文只肯说「两本册子的行号并起来看，缺口在哪，路就在哪」，钟响后不再解释。"
+              ],
+              "links": [
+                {
+                  "to": "kn_02",
+                  "kind": "clue",
+                  "bridge": "行号缺口指向消防梯与闭架书库",
+                  "condition": "kn_01_resolved"
+                }
+              ],
+              "flags_by_outcome": {
+                "success": [
+                  "saw_red_circle",
+                  "knows_black_book"
+                ],
+                "failure": [
+                  "clerk_wary"
+                ]
+              },
+              "failure_effects": {
+                "sanity": -1,
+                "trust": {
+                  "night_clerk": -1
+                }
+              },
+              "key_items": [
+                {
+                  "name": "红圈行号抄记",
+                  "description": "你抄下的红圈行号与黑皮册子缺行位置。",
+                  "clue_id": "clue_01"
+                }
+              ],
+              "session_items": [],
+              "beats_required": 2,
+              "pressure": "normal",
+              "guidance": {
+                "story": "先确认红圈洇墨与黑皮册子缺行的关系，再决定问周秉文还是直接追查消防梯。",
+                "standard": "比对两册行号，锁定至少一个可追查的人或地点。",
+                "hardcore": "失败会让周秉文更谨慎，并消耗闭馆前的时间。"
+              },
+              "scene_card": {
+                "narrative_direction": "服务台的灯刚灭，红圈行号与黑皮册子的缺口同时摆在眼前；周秉文的笔尖悬着，预备铃在远处倒数。",
+                "scene_setting": "start",
+                "key_points": [
+                  "红笔圈注",
+                  "黑皮册子缺行",
+                  "周秉文的半截话"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "normal",
+                  "beats_required": 2
+                }
+              }
+            },
+            {
+              "id": "kn_02",
+              "title": "中段：消防梯与签阅簿",
+              "scene_id": "clue",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "athletics",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "psychology",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "闭架书库电梯夜间不运转，只能走消防梯；中段铁门加了新锁，锁牌编号与周秉文工号相近。",
+                "闭架书库签阅簿上，多名失踪者留下同一笔迹的陪同签名；地方志与旧案卷宗借阅时间集中在闭馆前一小时。",
+                "沈默持有写着地址的纸条，林知夏在侧门外徘徊并掌握旧案名单撕页；周秉文认旧案但不主动说全。"
+              ],
+              "links": [
+                {
+                  "to": "kn_03",
+                  "kind": "clue",
+                  "bridge": "签阅簿与旧案名单指向钟响前的登记册最后一行",
+                  "condition": "kn_02_resolved"
+                }
+              ],
+              "flags_by_outcome": {
+                "success": [
+                  "entered_closed_stacks",
+                  "knows_old_case_link"
+                ],
+                "failure": [
+                  "alarm_raised",
+                  "clerk_locked_door"
+                ]
+              },
+              "failure_effects": {
+                "sanity": -1,
+                "trust": {
+                  "night_clerk": -1
+                }
+              },
+              "key_items": [],
+              "session_items": [
+                {
+                  "name": "镇静剂",
+                  "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+                  "uses": 1,
+                  "effects": [
+                    {
+                      "path": "derived.san",
+                      "op": "add",
+                      "value_expr": "1d3"
+                    }
+                  ]
+                }
+              ],
+              "beats_required": 3,
+              "pressure": "high",
+              "guidance": {
+                "story": "通过消防梯铁门或从沈默、林知夏处换取地址与签阅簿页码，拼出失踪者去向与旧案的联系。",
+                "standard": "拿到签阅簿签名或旧案名单，确认「还账」说法指向闭架书库。",
+                "hardcore": "拖延会让信任下降，馆员可能锁门或不再配合。"
+              },
+              "scene_card": {
+                "narrative_direction": "应急灯闪了一下，消防梯方向传来门锁转动声；签阅簿摊开在闭架书库入口，同一笔迹的签名连成一行。",
+                "scene_setting": "clue",
+                "key_points": [
+                  "消防梯新锁",
+                  "签阅簿陪同签名",
+                  "沈默的地址纸条",
+                  "林知夏的旧案名单"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            },
+            {
+              "id": "kn_03",
+              "title": "终局：钟响前的三行",
+              "scene_id": "final",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "psychology",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "persuasion",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "钟声第一响后，登记册最后一行出现新的墨痕，墨迹尚未干。",
+                "钟声第二响后，所有阅览区的门同时从内落锁；留在馆内的人被计入「已离馆」。",
+                "调查者可在钟响前改写或抹去登记册一行、带人离馆，或要求周秉文给出旧案证词；沈默与林知夏可能阻拦也可能帮助。"
+              ],
+              "links": [],
+              "flags_by_outcome": {
+                "success": [
+                  "knows_bell_rule",
+                  "has_clerk_testimony"
+                ],
+                "failure": [
+                  "bell_locked_in"
+                ]
+              },
+              "failure_effects": {
+                "sanity": -2
+              },
+              "key_items": [],
+              "session_items": [],
+              "beats_required": 3,
+              "pressure": "high",
+              "guidance": {
+                "story": "钟声连响三声，每响一次给出一次不可逆后果；在第二响前决定改写登记册、带人离开或换取证词。",
+                "standard": "利用行号缺口与签阅簿证据，在钟响前作出选择。",
+                "hardcore": "超时按留在馆内结算，直接进入失败或毁灭结局。"
+              },
+              "scene_card": {
+                "narrative_direction": "第一声钟响后登记册浮出未干墨痕；第二声前门锁逐一落下，周秉文站在服务台后不再说话。",
+                "scene_setting": "final",
+                "key_points": [
+                  "未干墨痕",
+                  "第二声落锁",
+                  "改写或抹去一行",
+                  "带人离馆或换取证词"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            }
+          ],
+          "clues": [
+            {
+              "id": "clue_01",
+              "text": "你把登记册举到应急灯下：红圈内的行号边缘有未干洇墨，圈注压在正文墨迹之上，说明它是钟响后才添的；黑皮册子同一页少了一行，缺口正对着红圈。",
+              "critical_detail": "红圈是钟响后补添的存根标记；黑皮册子缺行与红圈行号并置时指向同一位置。",
+              "node_id": "kn_01",
+              "tier": "core",
+              "source_group": "physical",
+              "conclusion_ids": [
+                "concl_bell_rule"
+              ]
+            },
+            {
+              "id": "clue_02",
+              "text": "黑皮册子的纸边有反复翻动的毛边，缺行处留下铅笔点的浅痕；周秉文说锁不在他手里，但锁牌编号与他的工号只差一位。",
+              "critical_detail": "缺行与消防梯新锁存在对应关系，周秉文知道锁牌编号却否认持钥匙。",
+              "node_id": "kn_01",
+              "tier": "support",
+              "source_group": "observation",
+              "conclusion_ids": [
+                "concl_bell_rule"
+              ]
+            },
+            {
+              "id": "clue_03",
+              "text": "消防梯中段铁门的新锁锁牌被刮过，编号仍可辨认；门轴下方有新鲜鞋印，方向朝下，通往闭架书库。",
+              "critical_detail": "新锁编号与周秉文工号相近，鞋印方向证明夜间有人经消防梯进入闭架书库。",
+              "node_id": "kn_02",
+              "tier": "core",
+              "source_group": "observation",
+              "conclusion_ids": [
+                "concl_bell_rule"
+              ]
+            },
+            {
+              "id": "clue_04",
+              "text": "闭架书库签阅簿上，三名失踪者的陪同签名笔迹相同：起笔顿挫、末笔上挑；借阅时间都集中在闭馆前一小时，借的都是旧案卷宗或地方志。",
+              "critical_detail": "同一笔迹的陪同签名与旧案卷宗借阅记录把失踪者与「还账」仪式连在一起。",
+              "node_id": "kn_02",
+              "tier": "core",
+              "source_group": "document",
+              "conclusion_ids": [
+                "concl_old_case"
+              ]
+            },
+            {
+              "id": "clue_05",
+              "text": "林知夏从侧门递来半页地方志撕页，旧案名单最后一个名字与周秉文同姓；她说失踪者家属之间流传一句话：被误判的人需要有人替他们坐在原位。",
+              "critical_detail": "旧案名单与「替坐原位」说法解释了失踪动机，并与周秉文的离岗记录前后相叠。",
+              "node_id": "kn_02",
+              "tier": "core",
+              "source_group": "testimony",
+              "conclusion_ids": [
+                "concl_old_case"
+              ]
+            },
+            {
+              "id": "clue_06",
+              "text": "沈默把地址纸条压在书架阴影里，承认签阅簿上有一笔陪同签名是他代签的；他以为只是帮人混过闭馆检查，没想到那一行后来被当成「还账」的存根。",
+              "critical_detail": "沈默代签的陪同签名是「还账」规则的直接证据，地址纸条指向他藏起的签阅簿抄页。",
+              "node_id": "kn_02",
+              "tier": "support",
+              "source_group": "testimony",
+              "conclusion_ids": [
+                "concl_old_case",
+                "concl_bell_rule"
+              ]
+            }
+          ],
+          "conclusions": [
+            {
+              "id": "concl_old_case",
+              "text": "失踪者并非随机消失：他们案发前都借阅与旧案判定有关的卷宗或地方志，并在签阅簿留下同一笔迹的陪同签名，随后被约走，成为旧案「还账」规则中的替坐者。",
+              "core": true,
+              "min_evidence": 2,
+              "independent_groups": 2,
+              "evidence_pool": [
+                "clue_04",
+                "clue_05",
+                "clue_06"
+              ],
+              "unlocks": {
+                "flags": [
+                  "knows_old_case"
+                ]
+              },
+              "hint": "还缺一条能把签阅簿签名与旧案名单相互印证的证据。"
+            },
+            {
+              "id": "concl_bell_rule",
+              "text": "钟声规则被当作存根机制使用：红笔圈注在钟响后补添，黑皮册子缺行与登记册行号并置后指向消防梯与闭架书库；钟响后门从内锁死，仍在馆内的人被记为「已离馆」。",
+              "core": true,
+              "min_evidence": 2,
+              "independent_groups": 2,
+              "evidence_pool": [
+                "clue_01",
+                "clue_02",
+                "clue_03",
+                "clue_06"
+              ],
+              "unlocks": {
+                "flags": [
+                  "knows_bell_rule"
+                ]
+              },
+              "hint": "还缺一条能说明行号缺口实际指向哪条通道的证据。"
+            }
+          ],
+          "endings": [
+            {
+              "id": "ending_true",
+              "title": "钟响前改写最后一行",
+              "choice": "rewrite",
+              "choice_label": "在第二声钟响前改写登记册最后一行，把被记走的人换回来",
+              "choice_narrative": "你把黑皮册子与登记册并置，用行号缺口作证，在第二声钟响前把红圈那一行改回「在馆」，并带着周秉文的旧案证词离开。",
+              "condition": {
+                "all": [
+                  "flag:knows_bell_rule",
+                  "flag:knows_old_case"
+                ]
+              },
+              "keywords": [
+                "改写",
+                "换回来",
+                "证词",
+                "真相",
+                "行号",
+                "钟响前"
+              ],
+              "summary": "你揭开「还账」规则并改写了登记册存根，旧城图书馆的闭馆钟声第一次没有带走新的人。",
+              "epilogue": "周秉文在钟响后第一次主动开口，声音很低：明天登记册会多一行，但不会再是红圈。"
+            },
+            {
+              "id": "ending_bond",
+              "title": "先带失踪者离开闭架书库",
+              "choice": "rescue",
+              "choice_label": "先救出被卷入的人，再回头处理登记册",
+              "choice_narrative": "你放弃立刻改写登记册，先沿消防梯把被关在闭架书库的人带出侧门，再回头面对钟声。",
+              "condition": {
+                "all": [
+                  "flag:hook_person_endangered",
+                  "flag:hook_rescued:important_person"
+                ]
+              },
+              "keywords": [
+                "先救",
+                "带出",
+                "侧门",
+                "闭架书库",
+                "救出",
+                "带离"
+              ],
+              "summary": "你把被卷入的人带出旧城图书馆，但登记册上仍留下了代价。",
+              "epilogue": "那个人活了下来；周秉文没有责怪你，只是把黑皮册子合上，说钟声会记得少掉的那一行。"
+            },
+            {
+              "id": "ending_ally",
+              "title": "与沈默并肩守住签阅簿",
+              "choice": "ally",
+              "choice_label": "与知情者并肩，用签阅簿与地址纸条控制局面",
+              "choice_narrative": "你选择信任沈默，让他带着签阅簿抄页与地址纸条出面，把林知夏和周秉文同时留在可对话的位置。",
+              "condition": {
+                "any": [
+                  "flag:route_ally",
+                  "trust:informant>=2",
+                  "flag:npc_ally:informant"
+                ]
+              },
+              "keywords": [
+                "一起",
+                "合作",
+                "并肩",
+                "签阅簿",
+                "纸条",
+                "知情者"
+              ],
+              "summary": "在沈默的帮助下，你暂时压住了闭馆后的失踪链。",
+              "epilogue": "沈默把代签的事说了一半就停住；你们都清楚，剩下的那一半还在钟声里。"
+            },
+            {
+              "id": "ending_escape",
+              "title": "在钟响前离馆",
+              "choice": "leave",
+              "choice_label": "离开这里，把这件事留在身后",
+              "choice_narrative": "你带着红圈行号的抄记和半页旧案名单，在第二声钟响前退出旧城图书馆侧门。",
+              "condition": null,
+              "keywords": [
+                "离开",
+                "离馆",
+                "撤退",
+                "退出",
+                "放弃",
+                "钟响前"
+              ],
+              "summary": "你活着离开了旧城图书馆，但失踪案仍留在闭馆钟声里。",
+              "epilogue": "你活了下来，只是以后每次听见三声钟响，都会想起登记册上那行没干的墨。"
+            },
+            {
+              "id": "ending_cost",
+              "title": "只带走一页抄本",
+              "choice": "hold",
+              "choice_label": "不再深入，按现有线索稳住局面",
+              "choice_narrative": "你没有继续追进闭架书库，只把沈默的地址纸条和签阅簿抄页带出馆，在钟响前关上了侧门。",
+              "condition": null,
+              "default": true,
+              "keywords": [
+                "稳住",
+                "按兵不动",
+                "暂时",
+                "抄本",
+                "自己的选择"
+              ],
+              "summary": "你做出了自己的选择，局面暂时稳住，但红圈那一行没有被改写。",
+              "epilogue": "你知道这件事还没有真正结束；第二声钟响后，阅览区的门仍从内锁死。"
+            },
+            {
+              "id": "ending_doom",
+              "title": "第三声钟响后仍在馆内",
+              "condition": "outcome:critical_failure",
+              "summary": "你的尝试彻底失败，第三声钟响后，登记册把留在馆内的人全部记为「已离馆」。",
+              "epilogue": "没有人知道最后一刻发生了什么，只有黑皮册子又少了一行。"
+            },
+            {
+              "id": "ending_failure",
+              "title": "线索断在钟声里",
+              "condition": "outcome:failure",
+              "guaranteed": true,
+              "summary": "你没能及时拼出行号缺口与旧案的联系，代价留在了旧城图书馆。",
+              "epilogue": "你带着未完成的线索离开，钟声在身后连响三声。"
+            }
+          ],
+          "hook_events": [
+            {
+              "id": "hook_red_row",
+              "node_id": "kn_01",
+              "node_ids": [
+                "kn_01"
+              ],
+              "field": "important_person",
+              "text": "红笔圈出的那一行旁边，你看见与「{value}」有关的借阅编号被描过一遍，墨迹还没干。",
+              "flags": [
+                "hook_person_endangered"
+              ],
+              "san_loss": "1",
+              "npc_id": "night_clerk",
+              "npc_trust_delta": 1,
+              "trust_text": [
+                {
+                  "min_trust": 2,
+                  "text": "周秉文看见你盯着红圈旁被描过的编号，停了一会儿，低声说出一个与「{value}」有关的名字。"
+                }
+              ],
+              "followup": {
+                "after_world_minutes": 3,
+                "text": "你听见「{value}」的声音从书架间传来；回头时，那里只有被挪动过的椅子和一行未干的墨。",
+                "san_loss": "1d2",
+                "flags": [
+                  "hook_person_in_danger"
+                ]
+              }
+            },
+            {
+              "id": "hook_missing_line",
+              "node_id": "kn_02",
+              "node_ids": [
+                "kn_02"
+              ],
+              "field": "precious_item",
+              "text": "黑皮册子在消防梯铁门旁被翻开，缺的那一行正对着「{value}」。",
+              "flags": [
+                "hook_item_at_risk"
+              ]
+            },
+            {
+              "id": "hook_last_lock",
+              "node_id": "kn_03",
+              "node_ids": [
+                "kn_03"
+              ],
+              "field": "meaningful_place",
+              "text": "第二声钟响后，「{value}」的门从内锁死，登记册最后一行浮出新的墨痕。",
+              "flags": [
+                "hook_place_claimed"
+              ]
+            }
+          ],
+          "narrative_signals": {
+            "schema_version": "narrative_signals.v1",
+            "story_arc": {
+              "id": "rising",
+              "label": "逐步升级",
+              "description": "从红圈与黑皮册的行号缺口开始，经消防梯与签阅簿逼近旧案，最后在钟声连响前收束；玩家可改变节奏但不能绕过钟响。"
+            },
+            "turning_points": [
+              {
+                "id": "hook",
+                "label": "入场钩子",
+                "role": "hook",
+                "position": 0.15
+              },
+              {
+                "id": "midpoint",
+                "label": "中点反转",
+                "role": "reversal",
+                "position": 0.5
+              },
+              {
+                "id": "climax",
+                "label": "高潮抉择",
+                "role": "climax",
+                "position": 0.85
+              }
+            ],
+            "conflict": {
+              "goal": "在闭馆钟声连响前查清失踪者去向、旧案「还账」规则与周秉文的过去，并决定是否改写登记册",
+              "opposition": "利用钟声规则替旧案寻找替坐者并掩盖错误的人，以及不愿开口的夜班馆员与警惕的知情者",
+              "stakes": "失踪者能否被带出闭架书库、登记册存根是否被改写、旧案证词能否带出馆外",
+              "complication": "调查会消耗钟响前的时间并改变周秉文与沈默的信任；红笔圈注与黑皮册子缺行只给方向，不给完整答案",
+              "resolution_options": [
+                "改写登记册并带出证词",
+                "先救出被卷入者",
+                "与沈默并肩控制局面",
+                "在钟响前离馆",
+                "按现有线索稳住局面"
+              ]
+            },
+            "plot_functions": [],
+            "target_duration_min": 30
+          }
+        },
+        "content_hash": "385565a1c209f40a"
+      },
+      "scene_cards": {
+        "stage": "scene_cards",
+        "id": "generated_20261216:scene_cards",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline"
+        ],
+        "content": {
+          "cards": [
+            {
+              "node_id": "kn_01",
+              "title": "引子：红圈与黑皮册",
+              "scene_id": "start",
+              "has_scene_card": true,
+              "goal": "确认借阅登记册红圈行号的异常与黑皮册子的缺行关系，并从周秉文的反应中锁定第一个可追查方向。",
+              "conflict": "周秉文只给半截话且不愿在钟响前解释；预备铃已响，服务台后的灯刚灭，时间与信任同时收紧。",
+              "key_facts": [
+                "登记册有一行被红笔圈出，圈注边缘洇墨，压在正文墨迹之上，是钟响后补添的存根标记。",
+                "黑皮册子比登记册少一行；两册行号并置时，缺口指向同一位置。",
+                "周秉文说“两本册子的行号并起来看，缺口在哪，路就在哪”，钟响后不再解释。",
+                "预备铃已响过，服务台后的灯被关掉，周秉文的笔尖停在黑皮册新页上没动。"
+              ],
+              "key_frames": [
+                "红圈行号在应急灯下显出未干洇墨",
+                "黑皮册缺行处留下铅笔点的浅痕",
+                "周秉文把黑皮册子推过来又停住话头",
+                "远处预备铃倒数，阅览区灯次第熄灭"
+              ],
+              "scene_card": {
+                "narrative_direction": "服务台的灯刚灭，红圈行号与黑皮册子的缺口同时摆在眼前；周秉文的笔尖悬着，预备铃在远处倒数。先比对两册行号，再决定问人还是追路。",
+                "scene_setting": "start",
+                "key_points": [
+                  "红笔圈注与未干洇墨",
+                  "黑皮册子缺行",
+                  "周秉文的半截话",
+                  "预备铃倒数"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "normal",
+                  "beats_required": 2
+                }
+              }
+            },
+            {
+              "node_id": "kn_02",
+              "title": "中段：消防梯与签阅簿",
+              "scene_id": "clue",
+              "has_scene_card": true,
+              "goal": "通过消防梯铁门或从沈默、林知夏处换取信息，拼出失踪者去向及与旧案“还账”规则的联系。",
+              "conflict": "闭架书库电梯夜间不运转，消防梯中段新锁挡住去路；沈默警惕试探，林知夏对馆员怀有敌意；拖延会让周秉文信任下降甚至锁门。",
+              "key_facts": [
+                "消防梯中段铁门加了新锁，锁牌编号与周秉文工号相近；门轴下方新鲜鞋印朝下通往闭架书库。",
+                "闭架书库签阅簿上，多名失踪者留下同一笔迹的陪同签名；借阅时间集中在闭馆前一小时，借的是旧案卷宗或地方志。",
+                "沈默承认签阅簿上一笔陪同签名是他代签的，他以为只是帮人混过闭馆检查。",
+                "林知夏持有地方志撕页，旧案名单最后一个名字与周秉文同姓；她说失踪者家属间流传“替坐在原位”的说法。",
+                "周秉文认旧案但不主动说全；钟响前他可能愿意打开闭架书库的门。"
+              ],
+              "key_frames": [
+                "应急灯闪一下，消防梯方向传来门锁转动声",
+                "新锁锁牌被刮过，编号仍可辨认",
+                "签阅簿摊开，同一笔迹的签名连成一行",
+                "沈默把地址纸条压在书架阴影里",
+                "林知夏从侧门递来半页地方志撕页"
+              ],
+              "scene_card": {
+                "narrative_direction": "应急灯闪了一下，消防梯方向传来门锁转动声；签阅簿摊开在闭架书库入口，同一笔迹的签名连成一行。追查、交换与代价同时推进。",
+                "scene_setting": "clue",
+                "key_points": [
+                  "消防梯新锁与鞋印",
+                  "签阅簿陪同签名",
+                  "沈默的地址纸条与代签",
+                  "林知夏的旧案名单",
+                  "周秉文可被争取开门"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            },
+            {
+              "node_id": "kn_03",
+              "title": "终局：钟响前的三行",
+              "scene_id": "final",
+              "has_scene_card": true,
+              "goal": "在钟声连响前利用行号缺口与签阅簿证据作出选择：改写或抹去登记册一行、带人离馆，或换取周秉文的旧案证词。",
+              "conflict": "钟声每响一次给出不可逆后果；第二响后阅览区各门从内锁死，留在馆内的人被记为“已离馆”；沈默与林知夏可能阻拦也可能帮助。",
+              "key_facts": [
+                "第一声钟响后，登记册最后一行出现新的墨痕，墨迹尚未干。",
+                "第二声钟响后，所有阅览区的门同时从内落锁；留在馆内的人被计入“已离馆”。",
+                "调查者可在钟响前改写或抹去登记册一行、带人离馆，或要求周秉文给出旧案证词。",
+                "第三声钟响后不再接受新的调查行动，直接进入终局结算。"
+              ],
+              "key_frames": [
+                "第一声钟响，登记册浮出未干墨痕",
+                "第二声前门锁逐一落下，周秉文站在服务台后不再说话",
+                "黑皮册子与登记册的行号缺口被并置作证",
+                "侧门在钟响前开合一次，决定谁被带出"
+              ],
+              "scene_card": {
+                "narrative_direction": "第一声钟响后登记册浮出未干墨痕；第二声前门锁逐一落下，周秉文站在服务台后不再说话。选择必须在钟声里完成。",
+                "scene_setting": "final",
+                "key_points": [
+                  "未干墨痕",
+                  "第二声落锁",
+                  "改写或抹去一行",
+                  "带人离馆或换取证词",
+                  "第三声后结算"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            }
+          ]
+        },
+        "content_hash": "8570af8e41d107f0"
+      },
+      "prose": {
+        "stage": "prose",
+        "id": "generated_20261216:prose",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline",
+          "scene_cards"
+        ],
+        "content": {
+          "format": "short_form_run",
+          "drafts": [
+            {
+              "scene_id": "start",
+              "node_id": "kn_01",
+              "title": "引子：红圈与黑皮册",
+              "paragraphs": [
+                "阅览区的灯从最里一排列起，一盏接一盏地灭下去。你站在服务台前，手里那本借阅登记册还带着别处的体温。旧纸、微尘，还有暖气管道里积年的灰，在灯灭之后反而更清楚了。应急灯在头顶亮起来，把你的影子拖到书架那头，比白天长出整整一截。",
+                "红笔圈出的那一行在应急灯下并不安分。圈线压着正文的墨迹，边缘有一圈轻微的洇，像刚写完不久就被人合上了册子。你把纸页凑近，圈内的行号却没有被划掉——它还在，只是被另一个人标记过。",
+                "周秉文从服务台后把黑皮册子推过来，动作很轻，像怕惊动什么。册子翻开到同一页，纸边有反复翻动的毛边。你逐行对下去，对到红圈那一行时，两边并不到一处：黑皮册子少了一行，缺口的上下行号在那里空着，只留一个被铅笔点过的浅痕。",
+                "远处，预备铃已经开始倒数。他握着笔，笔尖悬在新的一页上，没有落下。",
+                "「有些记录，只有在钟响之前才看得清。」他说，「两本行号并起来看。缺口在哪，路就在哪。」",
+                "你问他锁的事，他把话停在一半，只答了半句：锁不在他手里。他垂下眼的时候，你注意到他工牌翻了过去，背面朝外，编号被身体挡住了。"
+              ]
+            },
+            {
+              "scene_id": "clue",
+              "node_id": "kn_02",
+              "title": "中段：消防梯与签阅簿",
+              "paragraphs": [
+                "应急灯闪了一下，很短，像有人在那头按了开关又松开。闭架书库的电梯停在原处，指示灯不亮——夜里它不运转。消防梯的门虚掩着，门后是窄而陡的梯道，灯是声控的，你踏上第一级，光才从上面亮起来，追着你的脚步往下走。",
+                "梯道中段的铁门是新的。锁牌被人用硬物刮过，编号仍有几笔可辨；你把它和周秉文工牌上的号码在心里并排放了一下，只差一位。门轴下方有一枚鞋印，鞋头朝下，边缘还湿着，通往闭架书库的方向。门后没有回声，只有纸张被穿堂风翻动的声音。",
+                "签阅簿摊在闭架书库入口的矮桌上，翻到被折过角的那一页。三名失踪者的名字各占一行，陪同栏里却是同一种笔迹：起笔顿挫，末笔上挑。借阅时间都挤在闭馆前一小时，借的东西也相似——旧案卷宗，地方志，与判决有关的那些薄册子。",
+                "书架投下的阴影在通道里交叠，尽头有人影退开半步。沈默把一张纸条压在书脊下面，声音压得很低：名单上有一笔陪同签名是他代签的，他当时以为只是帮人混过闭馆检查；他不知道那一行后来会被人当成别的什么。",
+                "侧门那边，林知夏递来半页从地方志上撕下的纸，纸口毛糙。旧案名单最后的名字与周秉文同姓。她说失踪者家属之间私下传一句话：被误判的人需要一个替他们坐在原位的人。她把纸收回一半，等你说出接下来要做什么。",
+                "应急灯又闪了一次。这一次，消防梯方向传来了门锁被转动的声音——很慢，像有人在确认里面还有没有人。"
+              ]
+            },
+            {
+              "scene_id": "final",
+              "node_id": "kn_03",
+              "title": "终局：钟响前的三行",
+              "paragraphs": [
+                "第一声钟响。声音不高，却在书架之间走得很远，回来时像是多了几重回音。登记册摊在服务台上，最后一行不知什么时候多了一道墨痕，字迹尚未干，映着应急灯泛一点湿光。你伸手去碰，指尖在离纸面半寸处停住。",
+                "周秉文站在台后，不再解释，也不再拦。他只是把黑皮册子往你这边推了推，推到一起，两册的行号缺口并排躺着，指向同一个位置。他的工牌还是翻着的。",
+                "第二声钟响之前，阅览区的门开始一扇扇落锁。声音从远到近，像有人在你身后数着数。沈默把抄页按在桌上没有松手；林知夏的侧门开着一条缝，风从那里进来，吹得册页翻了一下。",
+                "你可以改。黑皮册子和登记册都在这张台上，行号缺口是证据，签阅簿的笔迹是证据，周秉文半截的沉默也是证据。改写一行，抹去一行，或者把一个人从这条路上带出去——钟声不会等你想清楚，它只负责数数。",
+                "第二声钟响。所有的门同时落定。登记册上的墨迹这一刻已经干了。"
+              ]
+            }
+          ]
+        },
+        "content_hash": "1cb0a7ddd6debcef"
+      }
+    },
+    "extra_fields": {
+      "mock_script": {
+        "stages": [
+          {
+            "id": "start",
+            "when": {
+              "mode": "start"
+            },
+            "narration": "玩家的冒险设想：旧城图书馆夜里连续有人失踪，调查者要在闭馆钟响前查明真相。在此前提下，一场悬疑风格的故事：线索、秘密与反转。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「夜班馆员」的过去有关。 角色剧情钩子：重要之人：失踪的图书管理员；意义深长之地：旧城图书馆；珍贵之物：借阅登记册 你站在故事的入口，周围的一切都在暗示这里发生过什么。你下一步做什么？"
+          },
+          {
+            "id": "kn_01",
+            "when": {
+              "current_node_id": "kn_01"
+            },
+            "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "investigation",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "clue"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_01",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          },
+          {
+            "id": "kn_02",
+            "when": {
+              "current_node_id": "kn_02"
+            },
+            "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "athletics",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "clue"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_02",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          },
+          {
+            "id": "kn_03",
+            "when": {
+              "current_node_id": "kn_03"
+            },
+            "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "psychology",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "final"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_03",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          }
+        ],
+        "fallback": "悬疑的线索还在暗处。你可以继续调查，或向知情者提问。"
+      }
+    },
+    "source_run_sheet_hash": "5166439a39845b68",
+    "pipeline_trace": [
+      {
+        "stage": "theme",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [],
+        "input_hash": "44136fa355b3678a",
+        "output_hash": "afb4a538e92466e8",
+        "elapsed_ms": 5361.9,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "world",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme"
+        ],
+        "input_hash": "373c1af126eb511a",
+        "output_hash": "ee6c054c91f4ba82",
+        "elapsed_ms": 11022.3,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "characters",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world"
+        ],
+        "input_hash": "25141ded801e247d",
+        "output_hash": "dda05cf23098c1db",
+        "elapsed_ms": 25085.9,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "outline",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters"
+        ],
+        "input_hash": "a8e3a0de5d3ac9a5",
+        "output_hash": "385565a1c209f40a",
+        "elapsed_ms": 32333.8,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "scene_cards",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline"
+        ],
+        "input_hash": "c9dac6aa62b7334e",
+        "output_hash": "8570af8e41d107f0",
+        "elapsed_ms": 10848.1,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "prose",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline",
+          "scene_cards"
+        ],
+        "input_hash": "39c7fd047c65038a",
+        "output_hash": "1cb0a7ddd6debcef",
+        "elapsed_ms": 14260.3,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      }
+    ],
+    "blueprint_hash": "d1bd8234ccc881e2"
+  }
+}

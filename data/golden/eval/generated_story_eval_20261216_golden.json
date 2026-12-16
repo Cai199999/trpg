@@ -1,0 +1,5159 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 1,
+    "code": "EGM4GL",
+    "title": "灯塔熄灯之后",
+    "module_id": "generated_611358",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 02:56:47.236238",
+    "ended_at": "2026-12-16 03:06:18.795149"
+  },
+  "observed": {
+    "actions": 20,
+    "event_counts": {
+      "a2a.requested": 1,
+      "a2a.responded": 1,
+      "action.declared": 20,
+      "adventure.rollback_triggered": 1,
+      "agent.tool_call": 33,
+      "check.resolved": 20,
+      "clue.discovered": 2,
+      "ending.guaranteed_entered": 1,
+      "ending.reached": 1,
+      "hint.offered": 1,
+      "item.created": 2,
+      "item.expired": 2,
+      "memory.highlight": 3,
+      "memory.summary": 2,
+      "narrative.completed": 21,
+      "node.beat": 5,
+      "node.resolved": 3,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 22,
+      "story.finalized": 1,
+      "system.message": 5,
+      "world.change": 19
+    },
+    "public_checks": 20,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 2,
+    "items_used": 0,
+    "items_expired": 2,
+    "clues": [
+      "clue_02a",
+      "clue_03"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03"
+    ],
+    "unresolved_nodes": [
+      "kn_02b"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "failure",
+        "ending_id": "ending_failure"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_failure",
+      "title": "你没能解决都市怪谈，代价留了下来。",
+      "kind": "preset",
+      "summary": "你没能解决都市怪谈，代价留了下来。",
+      "epilogue": "你带着未完成的线索离开了这里。",
+      "outcome": "failure",
+      "check_result": "failure",
+      "ending_outcome": "failure",
+      "choice": "",
+      "choice_label": "",
+      "choice_narrative": ""
+    },
+    "quality_flags": [
+      "行动数偏多：20 次",
+      "存在未解决节点：kn_02b"
+    ]
+  },
+  "expectations": {
+    "completed": true,
+    "ending_id": "ending_failure",
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "8ea9f2e00d37",
+      "action": "我蹲在入口处，用手电照看地面的痕迹，比较新旧和方向。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "手电的光在地面来回扫了几遍，石缝里的水渍泡得脚印发糊，深浅与朝向搅成一团，没人说得清哪一行是新的。蹲得久了，膝盖也觉出凉意。\n\n栏杆边的旧雨衣动了一下，他没有过来，只把帽檐压得更低。“看得太细的人，往往踩进同一行里。”声音闷在布里，“你们想先听完话，还是先自己找答案？”"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 64,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 64 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "failure",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [],
+          "turn_id": "8ea9f2e00d37"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        5,
+        13
+      ]
+    },
+    {
+      "index": 1,
+      "turn_id": "f1c75edb37db",
+      "action": "我检查最近的窗台、门框和墙角，寻找有没有被挪动或擦拭过的物件。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "窗框的漆面被海雾泡得起皮，墙角积着一层薄盐霜，手电扫过去只看得见浮灰，看不出哪里被人动过。钉子锈得发红，门闩松松垮垮，像是久无人来。你们蹲久了，脊背发凉，心里无端浮起一股说不清的滞闷。\n\n雨衣下的身影终于挪近半步，鞋跟磕在石阶上。“看样子，这里留下的东西不太愿意给你们看。”他偏过头，帽檐仍遮着眼，“那你们是想继续在这墙根上耗着，还是换个法子问？”"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 52,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "failure",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "f1c75edb37db"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 1,
+            "room_id": 1,
+            "owner_profile_id": null,
+            "owner_member_id": null,
+            "container": "public",
+            "item_type": "key_item",
+            "name": "现场的物证",
+            "description": "在「引子：都市怪谈」里捡到的一件小物，边缘还沾着说不清的灰。它似乎不属于任何一位讲述者，却和流传的那则故事对得上。也许该拿给知情者看看。",
+            "uses_remaining": null,
+            "effects": [],
+            "visibility": "table",
+            "status": "active",
+            "created_at": "2026-12-16T02:57:02.728873+00:00"
+          }
+        }
+      ],
+      "event_seq_range": [
+        14,
+        29
+      ]
+    },
+    {
+      "index": 2,
+      "turn_id": "73fe0ab7892c",
+      "action": "我拿出纸笔记录现场布局，再把大家看到的现象逐条核对。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "纸笔摊开，逐条核对下来，石缝的水渍、窗台的灰、断掉的脚印竟指向同一个方向——不是往外，是往下。知情者的帽檐抬了一线，像是没料到你们算得出来。“你们真打算下去？”他低声问。潮水声近了，你们要怎么回他？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 12,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 12 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        30,
+        35
+      ]
+    },
+    {
+      "index": 3,
+      "turn_id": "37c76f2e4cdd",
+      "action": "我小声询问同伴刚才注意到什么，并观察周围有没有回应。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们压低声问完，石阶缝里传回一声轻响，像下面有人应了一下，随即被潮水吞没。知情者侧过脸，帽檐下的目光钉在台阶深处，手僵在半空。他低声说：“我说过，再往前就没退路了。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 16,
+          "target": 50,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 16 ≤ 50（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        36,
+        42
+      ]
+    },
+    {
+      "index": 4,
+      "turn_id": "eba313b26e9b",
+      "action": "我在现场寻找隐藏的夹层、暗格或松动的木板。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "木板撬开，缝里透出湿冷的往下风，手电照不见底，只映出一段陡窄的石阶和疑似拖拽的刮痕。知情者的手搭上你们的肩，忽然停止说话。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        43,
+        48
+      ]
+    },
+    {
+      "index": 5,
+      "turn_id": "9e6b9b000dfe",
+      "action": "我关掉多余光源，静静听一会周围的声音。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "灯灭后只剩潮声。暗口里浮出另一种响动，缓慢、有节，像指甲一下下刮过石面，和潮水的涨落合不上拍。知情者的呼吸停了，攥着帽檐退了半步。这声音是冲着你们来的，还是冲着他？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 40,
+          "target": 50,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 40 ≤ 50（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        49,
+        55
+      ]
+    },
+    {
+      "index": 6,
+      "turn_id": "0f03d4b81470",
+      "action": "我查看现场留下的物品和字迹，辨认它们之间的先后关系。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们蹲着辨认，纸上的字被盐霜泡透，只剩几道糊痕，先后看不出，光与工夫全白费。潮水声已贴到脚边。知情者压低嗓子：“别在这上头耗了，问我也可以——你们拿什么换？”"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 58,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 58 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        56,
+        61
+      ]
+    },
+    {
+      "index": 7,
+      "turn_id": "7b4683deef3a",
+      "action": "我沿着现场的动线走一圈，确认有没有第二个人留下的痕迹。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们绕回暗口，另一串脚掌更窄的痕迹浮在盐霜里，绕着石阶口兜了半圈才往下，还带着被水浸散的边。潮水漫过鞋沿，冷得刺骨。知情者盯着它，帽檐压得更低，喉结动了一下：“这双鞋……不该在这时候回来。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        62,
+        68
+      ]
+    },
+    {
+      "index": 8,
+      "turn_id": "f6310d21f507",
+      "action": "我尝试轻推可疑的门窗或机关，留意它的反应。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们合力去推那扇发涩的木门，门轴尖叫一声，门却纹丝未动，反作用把肩膀撞得发麻。暗口下的刮擦声骤然停了，像被这声响惊动。知情者贴到你们耳边压低声音：“别惊动下面……你们真想下去，就得先让我信得过你们。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 98,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 98 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "outcome": "failure",
+          "beats_done": 1,
+          "beats_required": 3,
+          "clues_gained": [],
+          "turn_id": "f6310d21f507"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        69,
+        77
+      ]
+    },
+    {
+      "index": 9,
+      "turn_id": "c7973da10607",
+      "action": "我重新整理目前找到的线索，找出彼此矛盾的地方。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把笔记摊在膝边，一条对着一条指向同一处说不通的地方。知情者盯着纸页，帽檐下的呼吸慢了半拍，忽然伸手按住其中一行，又像烫到般缩回。潮水已经没过脚踝，他的声音很轻：“这处矛盾，你们是从哪听来的？”"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 48,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 48 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        78,
+        83
+      ]
+    },
+    {
+      "index": 10,
+      "turn_id": "4be9d711e117",
+      "action": "我向知情人追问刚刚提到却回避的话题。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "知情者把帽檐压低，只丢下一句“这处矛盾不该你们先看见”，便往石阶口挪了半步，踩进水里。潮水已没过脚踝，他脚下像在数着什么。这半步是要挡住你们，还是示意你们跟着下去？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 51,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 51 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        84,
+        90
+      ]
+    },
+    {
+      "index": 11,
+      "turn_id": "5bfdec33f7af",
+      "action": "我做好防护，谨慎面对前方可能出现的危险。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们压低身形踩上石阶，鞋底在湿苔上稳稳吃住，没发出一点声响。手电贴近地面扫过，最底两级石阶的苔被刮得干净，边缘留着新鲜白痕——有人不久前才下去过。知情者落在你们身后，帽檐压低，一声不吭。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 1,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "critical",
+          "state": "critical_success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "outcome": "critical_success",
+          "beats_done": 2,
+          "beats_required": 3,
+          "clues_gained": [
+            "clue_02a"
+          ],
+          "turn_id": "5bfdec33f7af"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        91,
+        98
+      ]
+    },
+    {
+      "index": 12,
+      "turn_id": "3dee08b57645",
+      "action": "我举起光源照亮高处，检查天花和梁柱之间的阴影。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把光打向高处，梁柱交错的阴影里，一枚铁环被撬松了，链子断口还是新亮，另半截被人齐整割走。知情者在你们身后屏住了呼吸，帽檐下的脸抬了一半。他还想说什么？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 22,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        99,
+        103
+      ]
+    },
+    {
+      "index": 13,
+      "turn_id": "533c77032783",
+      "action": "我检查地面排水口与石缝，看看有没有被水冲过的痕迹。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把手电贴近排水口，石缝里凝着一层新盐，缝底却被水冲得干净发亮，像有什么被急急冲走了。知情者踩着水挪近半步，帽檐下那句低语被潮声掩去一半：“别看了——再退，水就封口了。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 49,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        104,
+        109
+      ]
+    },
+    {
+      "index": 14,
+      "turn_id": "83f012fcfd00",
+      "action": "我回忆故事开场时听到的传闻，尝试和眼前的景象对应。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把开场听到的传闻摊开来，与眼前的痕迹一一对上：灯塔该亮时不亮，脚印走到半途就断，拖痕往同一处去。话头刚起，知情者却抢在前面开口：“想听下去，先站到水里来。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 22,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        110,
+        115
+      ]
+    },
+    {
+      "index": 15,
+      "turn_id": "d480d9d0ca0c",
+      "action": "我退后一步观察整体布局，寻找不协调的地方。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "潮水已漫过小腿。你们退上两级台阶回望，暗口竟不在最低处，海水却朝它那边倒灌，像底下有什么在抽水。知情者背对石阶站着，一动不动。他要等你们先下水，还是在等别的什么？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 42,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        116,
+        124
+      ]
+    },
+    {
+      "index": 16,
+      "turn_id": "a41201e478c3",
+      "action": "我深吸一口气，抓住湿滑的石壁和绳索，用力攀下石阶深处，稳稳落到底部。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们稳稳落到底部，脚下的水只到脚踝，拖痕在这里断掉，指向一道被海水磨钝的铁栅。头顶传来知情者压低的喘息——他还在上面，没有跟下来。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 3,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 3 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "next": "kn_03",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "a41201e478c3"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 2,
+            "room_id": 1,
+            "owner_profile_id": 3,
+            "owner_member_id": null,
+            "container": "personal",
+            "item_type": "session_item",
+            "name": "镇静剂",
+            "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+            "uses_remaining": 1,
+            "effects": [
+              {
+                "path": "derived.san",
+                "op": "add",
+                "value_expr": "1d3"
+              }
+            ],
+            "visibility": "player:3",
+            "status": "active",
+            "created_at": "2026-12-16T03:06:03.276785+00:00"
+          },
+          "source": "grant"
+        }
+      ],
+      "event_seq_range": [
+        125,
+        136
+      ]
+    },
+    {
+      "index": 17,
+      "turn_id": "49a7b8cb7b93",
+      "action": "我仔细辨认墙上的符文、刻痕和仪式图案，尝试解读这场都市怪谈背后的规则。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们贴近墙面，手电扫过：那些刻痕并非随手划下，一圈圈围着环的符号顺着潮位高低排列，最低的一道正落在铁栅上方。知情者在石阶上压低嗓子，声音发紧：“别把光停在那儿。”\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "occult",
+          "roll": 9,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "occult 检定（v2/regular，×1）：掷出 9 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "outcome": "success",
+          "beats_done": 1,
+          "beats_required": 3,
+          "clues_gained": [
+            "clue_03"
+          ],
+          "turn_id": "49a7b8cb7b93"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        137,
+        146
+      ]
+    },
+    {
+      "index": 18,
+      "turn_id": "d59bf38a9878",
+      "action": "我继续解读墙上的神秘符文，回想类似都市怪谈的传说来确认仪式含义。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "潮位刻痕一圈圈收拢，最低一道正压在铁栅上——它不像封印，更像某种交换的界线。知情者在石阶上方哑声喘着：“别数到最底下那道。”水又漫上一寸，他知道些什么，却不肯先说。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "occult",
+          "roll": 22,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "occult 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "outcome": "success",
+          "beats_done": 2,
+          "beats_required": 3,
+          "clues_gained": [],
+          "turn_id": "d59bf38a9878"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        147,
+        154
+      ]
+    },
+    {
+      "index": 19,
+      "turn_id": "7322eaca8081",
+      "action": "我沉着地面对眼前的真相，辨认仪式的核心图案并判断下一步。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们贴着石壁辨认，符文在光里只对上一半，每一道环都歪开一指。潮水灌进铁栅，格栅后传来一声闷长的拖响，从底下回应。头顶的知情者终于开口，嗓音打颤：别数了，最底下那道，还没刻上。水没到腰，你们攥着湿透的笔记本退上石阶，回头时铁栅已被水光吞没。天亮时雾散了，灯塔仍没亮，失踪名单没有添上你们的名字。可从那以后，每逢涨潮，你们总能在潮声里听见自己的脚步声，数到最底那一格才停。"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "occult",
+          "roll": 74,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "occult 检定（v2/regular，×1）：掷出 74 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "failure",
+          "auto": false,
+          "link_kind": null,
+          "ending_id": "ending_failure",
+          "expired_traits": [],
+          "turn_id": "7322eaca8081"
+        }
+      ],
+      "items": [
+        {
+          "item_id": 1,
+          "item_name": "现场的物证",
+          "container": "public",
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        },
+        {
+          "item_id": 2,
+          "item_name": "镇静剂",
+          "container": "personal",
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        }
+      ],
+      "event_seq_range": [
+        155,
+        168
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:47.197973",
+      "payload": {
+        "title": "灯塔熄灯之后",
+        "code": "EGM4GL",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_464095"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:47.234404",
+      "payload": {
+        "title": "灯塔熄灯之后",
+        "nodes": 4
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:47.237448",
+      "payload": {
+        "title": "灯塔熄灯之后"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:50.852077",
+      "payload": {
+        "text": "雾压低到码头边，月亮被云挤成一条缝。你们登上岛时，潮水还没漫过礁石，灯塔本该亮着的那一格黑着。石阶上有脚印，却在半途断掉，像有人被什么拖走了。\n\n一个披着旧雨衣的人靠着栏杆没走，眼睛先落在你们的手电上，才慢慢抬起脸。“这季节不该有人上岛，”他说，“你们找守塔人，还是找那些没人肯念出名字的传闻？”",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:50.886452",
+      "payload": {
+        "text": "我蹲在入口处，用手电照看地面的痕迹，比较新旧和方向。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "8ea9f2e00d37",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:52.570412",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 64,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 64 ≤ 95（DC 50），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:52.570415",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 64,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 64 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "8ea9f2e00d37"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:52.570416",
+      "payload": {
+        "phase": "deferred_clue",
+        "tool": "discover_clue",
+        "args": {
+          "clue_id": "clue_01"
+        },
+        "ok": false,
+        "error": "当前规则不允许工具：discover_clue",
+        "result": null,
+        "turn_id": "8ea9f2e00d37"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "system.message",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:52.570416",
+      "payload": {
+        "text": "工具 discover_clue 失败：当前规则不允许工具：discover_clue",
+        "tool_error": true
+      }
+    },
+    {
+      "seq": 10,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:52.573535",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "failure",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [],
+        "turn_id": "8ea9f2e00d37"
+      }
+    },
+    {
+      "seq": 11,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:52.573538",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": null,
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "8ea9f2e00d37"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:57.819075",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "8ea9f2e00d37"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:57.823004",
+      "payload": {
+        "text": "手电的光在地面来回扫了几遍，石缝里的水渍泡得脚印发糊，深浅与朝向搅成一团，没人说得清哪一行是新的。蹲得久了，膝盖也觉出凉意。\n\n栏杆边的旧雨衣动了一下，他没有过来，只把帽檐压得更低。“看得太细的人，往往踩进同一行里。”声音闷在布里，“你们想先听完话，还是先自己找答案？”",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 64 ≤ 95（DC 50），失败",
+        "flagged": [],
+        "turn_id": "8ea9f2e00d37",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 14,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:56:57.872297",
+      "payload": {
+        "text": "我检查最近的窗台、门框和墙角，寻找有没有被挪动或擦拭过的物件。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "f1c75edb37db",
+        "ai": false
+      }
+    },
+    {
+      "seq": 15,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.730322",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 52,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 50），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 16,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.730328",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 52,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "f1c75edb37db"
+      }
+    },
+    {
+      "seq": 17,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.730332",
+      "payload": {
+        "phase": "deferred_clue",
+        "tool": "discover_clue",
+        "args": {
+          "clue_id": "clue_01"
+        },
+        "ok": false,
+        "error": "当前规则不允许工具：discover_clue",
+        "result": null,
+        "turn_id": "f1c75edb37db"
+      }
+    },
+    {
+      "seq": 18,
+      "type": "system.message",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.730333",
+      "payload": {
+        "text": "工具 discover_clue 失败：当前规则不允许工具：discover_clue",
+        "tool_error": true
+      }
+    },
+    {
+      "seq": 19,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.730334",
+      "payload": {
+        "trace_id": "room:1:item:f1c75edb37db:c5ff2828",
+        "request_id": "item:f1c75edb37db:c5ff2828",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "input": {
+          "item_type": "key_item",
+          "scene": "都市怪谈的故事",
+          "name": "现场的物证",
+          "description": "在「引子：都市怪谈」里找到的物件，也许能拿给知情者看。",
+          "uses": null,
+          "node_id": "kn_01",
+          "clue_id": "clue_01"
+        }
+      }
+    },
+    {
+      "seq": 20,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.734166",
+      "payload": {
+        "item": {
+          "id": 1,
+          "room_id": 1,
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "container": "public",
+          "item_type": "key_item",
+          "name": "现场的物证",
+          "description": "在「引子：都市怪谈」里捡到的一件小物，边缘还沾着说不清的灰。它似乎不属于任何一位讲述者，却和流传的那则故事对得上。也许该拿给知情者看看。",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "table",
+          "status": "active",
+          "created_at": "2026-12-16T02:57:02.728873+00:00"
+        }
+      }
+    },
+    {
+      "seq": 21,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.734168",
+      "payload": {
+        "trace_id": "room:1:item:f1c75edb37db:c5ff2828",
+        "request_id": "item:f1c75edb37db:c5ff2828",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "status": "ok",
+        "latency_ms": 1765.3,
+        "usage": {
+          "prompt_tokens": 278,
+          "completion_tokens": 250,
+          "total_tokens": 528,
+          "prompt_tokens_details": {
+            "cached_tokens": 128
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 153
+          },
+          "prompt_cache_hit_tokens": 128,
+          "prompt_cache_miss_tokens": 150
+        },
+        "validator": {
+          "ok": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "seq": 22,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.734169",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 54,
+        "reason": "failure_cost"
+      }
+    },
+    {
+      "seq": 23,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.737185",
+      "payload": {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "failure",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "f1c75edb37db"
+      }
+    },
+    {
+      "seq": 24,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.737187",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_01",
+        "title": "引子：都市怪谈",
+        "clue_ids": [
+          "clue_01"
+        ],
+        "text": "关键节点解决：引子：都市怪谈"
+      }
+    },
+    {
+      "seq": 25,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:02.737188",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "failure",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_check_result": null,
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01"
+          ],
+          "replan": {},
+          "failure_consequence": {
+            "mode": "configured",
+            "kind": "effects",
+            "node_id": "kn_01",
+            "outcome": "failure",
+            "effects": {
+              "sanity": -1
+            }
+          },
+          "expired_traits": []
+        },
+        "turn_id": "f1c75edb37db"
+      }
+    },
+    {
+      "seq": 26,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:08.078955",
+      "payload": {
+        "field": "clock_min",
+        "before": 1,
+        "after": 2,
+        "reason": "turn_tick",
+        "turn_id": "f1c75edb37db"
+      }
+    },
+    {
+      "seq": 27,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:08.083355",
+      "payload": {
+        "text": "窗框的漆面被海雾泡得起皮，墙角积着一层薄盐霜，手电扫过去只看得见浮灰，看不出哪里被人动过。钉子锈得发红，门闩松松垮垮，像是久无人来。你们蹲久了，脊背发凉，心里无端浮起一股说不清的滞闷。\n\n雨衣下的身影终于挪近半步，鞋跟磕在石阶上。“看样子，这里留下的东西不太愿意给你们看。”他偏过头，帽檐仍遮着眼，“那你们是想继续在这墙根上耗着，还是换个法子问？”",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 52 ≤ 95（DC 50），失败",
+        "flagged": [],
+        "turn_id": "f1c75edb37db",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 28,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:08.083359",
+      "payload": {
+        "kind": "npc",
+        "description": "雨衣下的身影从原处挪近半步，站到石阶上，帽檐仍遮着眼，鞋跟磕在石阶上。",
+        "zone_id": "start",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "f1c75edb37db"
+      }
+    },
+    {
+      "seq": 29,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:08.083360",
+      "payload": {
+        "kind": "time",
+        "description": "你们在墙根蹲久了，时间明显过去了一段时间。",
+        "zone_id": "start",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "f1c75edb37db"
+      }
+    },
+    {
+      "seq": 30,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:08.141538",
+      "payload": {
+        "text": "我拿出纸笔记录现场布局，再把大家看到的现象逐条核对。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "73fe0ab7892c",
+        "ai": false
+      }
+    },
+    {
+      "seq": 31,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:11.554506",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 12,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 12 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 32,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:11.554509",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "target_key": "investigation",
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 12,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 12 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "73fe0ab7892c"
+      }
+    },
+    {
+      "seq": 33,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:18.386230",
+      "payload": {
+        "field": "clock_min",
+        "before": 2,
+        "after": 3,
+        "reason": "turn_tick",
+        "turn_id": "73fe0ab7892c"
+      }
+    },
+    {
+      "seq": 34,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:18.389952",
+      "payload": {
+        "text": "纸笔摊开，逐条核对下来，石缝的水渍、窗台的灰、断掉的脚印竟指向同一个方向——不是往外，是往下。知情者的帽檐抬了一线，像是没料到你们算得出来。“你们真打算下去？”他低声问。潮水声近了，你们要怎么回他？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 12 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "73fe0ab7892c",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 35,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:18.389955",
+      "payload": {
+        "kind": "environment",
+        "description": "潮水声比之前更近，潮水正在上涨逼近。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "73fe0ab7892c"
+      }
+    },
+    {
+      "seq": 36,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:18.454902",
+      "payload": {
+        "text": "我小声询问同伴刚才注意到什么，并观察周围有没有回应。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "37c76f2e4cdd",
+        "ai": false
+      }
+    },
+    {
+      "seq": 37,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:20.836270",
+      "payload": {
+        "kind": "skill",
+        "skill": "listen",
+        "roll": 16,
+        "target": 50,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "listen 检定（v2/regular，×1）：掷出 16 ≤ 50（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 38,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:20.836274",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "listen",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 16,
+          "target": 50,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 16 ≤ 50（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "37c76f2e4cdd"
+      }
+    },
+    {
+      "seq": 39,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:20.836274",
+      "payload": {
+        "phase": "execute",
+        "tool": "coc_hidden_check",
+        "args": {
+          "reason": "周围是否有人或什么在暗中回应",
+          "kind": "skill",
+          "skill": "listen"
+        },
+        "ok": false,
+        "error": "当前规则不允许工具：coc_hidden_check",
+        "result": null,
+        "turn_id": "37c76f2e4cdd"
+      }
+    },
+    {
+      "seq": 40,
+      "type": "system.message",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:20.836275",
+      "payload": {
+        "text": "工具 coc_hidden_check 失败：当前规则不允许工具：coc_hidden_check",
+        "tool_error": true
+      }
+    },
+    {
+      "seq": 41,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:24.879294",
+      "payload": {
+        "field": "clock_min",
+        "before": 3,
+        "after": 4,
+        "reason": "turn_tick",
+        "turn_id": "37c76f2e4cdd"
+      }
+    },
+    {
+      "seq": 42,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:24.883236",
+      "payload": {
+        "text": "你们压低声问完，石阶缝里传回一声轻响，像下面有人应了一下，随即被潮水吞没。知情者侧过脸，帽檐下的目光钉在台阶深处，手僵在半空。他低声说：“我说过，再往前就没退路了。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "listen 检定（v2/regular，×1）：掷出 16 ≤ 50（DC 50），成功",
+        "flagged": [],
+        "turn_id": "37c76f2e4cdd",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 43,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:24.933743",
+      "payload": {
+        "text": "我在现场寻找隐藏的夹层、暗格或松动的木板。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "eba313b26e9b",
+        "ai": false
+      }
+    },
+    {
+      "seq": 44,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:26.737849",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 10,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 45,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:26.737855",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "eba313b26e9b"
+      }
+    },
+    {
+      "seq": 46,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:33.678850",
+      "payload": {
+        "field": "clock_min",
+        "before": 4,
+        "after": 5,
+        "reason": "turn_tick",
+        "turn_id": "eba313b26e9b"
+      }
+    },
+    {
+      "seq": 47,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:33.682959",
+      "payload": {
+        "text": "木板撬开，缝里透出湿冷的往下风，手电照不见底，只映出一段陡窄的石阶和疑似拖拽的刮痕。知情者的手搭上你们的肩，忽然停止说话。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "eba313b26e9b",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 48,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:33.682962",
+      "payload": {
+        "kind": "environment",
+        "description": "现场一块木板被撬开，露出通往下方的狭窄暗口，冷风从缝隙涌出，暗口内可见陡窄石阶与拖拽刮痕。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "eba313b26e9b"
+      }
+    },
+    {
+      "seq": 49,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:37.300859",
+      "payload": {
+        "text": "我关掉多余光源，静静听一会周围的声音。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "9e6b9b000dfe",
+        "ai": false
+      }
+    },
+    {
+      "seq": 50,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:40.227319",
+      "payload": {
+        "kind": "skill",
+        "skill": "listen",
+        "roll": 40,
+        "target": 50,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "listen 检定（v2/regular，×1）：掷出 40 ≤ 50（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 51,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:40.227322",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "listen",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 40,
+          "target": 50,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 40 ≤ 50（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "9e6b9b000dfe"
+      }
+    },
+    {
+      "seq": 52,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:48.354155",
+      "payload": {
+        "field": "clock_min",
+        "before": 5,
+        "after": 6,
+        "reason": "turn_tick",
+        "turn_id": "9e6b9b000dfe"
+      }
+    },
+    {
+      "seq": 53,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:48.358042",
+      "payload": {
+        "text": "灯灭后只剩潮声。暗口里浮出另一种响动，缓慢、有节，像指甲一下下刮过石面，和潮水的涨落合不上拍。知情者的呼吸停了，攥着帽檐退了半步。这声音是冲着你们来的，还是冲着他？",
+        "check_state": "success",
+        "check_detail": "listen 检定（v2/regular，×1）：掷出 40 ≤ 50（DC 50），成功",
+        "flagged": [],
+        "turn_id": "9e6b9b000dfe",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 54,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:48.358046",
+      "payload": {
+        "kind": "light",
+        "description": "玩家关闭了多余的光源，四周只剩潮声与黑暗。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "9e6b9b000dfe"
+      }
+    },
+    {
+      "seq": 55,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:48.358046",
+      "payload": {
+        "kind": "npc",
+        "description": "知情者攥着帽檐向后退了半步，呼吸停住。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "9e6b9b000dfe"
+      }
+    },
+    {
+      "seq": 56,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:48.405057",
+      "payload": {
+        "text": "我查看现场留下的物品和字迹，辨认它们之间的先后关系。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "0f03d4b81470",
+        "ai": false
+      }
+    },
+    {
+      "seq": 57,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:49.960272",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 58,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 58 ≤ 95（DC 50），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 58,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:49.960275",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 58,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 58 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "0f03d4b81470"
+      }
+    },
+    {
+      "seq": 59,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:53.108886",
+      "payload": {
+        "field": "clock_min",
+        "before": 6,
+        "after": 7,
+        "reason": "turn_tick",
+        "turn_id": "0f03d4b81470"
+      }
+    },
+    {
+      "seq": 60,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:53.113161",
+      "payload": {
+        "text": "你们蹲着辨认，纸上的字被盐霜泡透，只剩几道糊痕，先后看不出，光与工夫全白费。潮水声已贴到脚边。知情者压低嗓子：“别在这上头耗了，问我也可以——你们拿什么换？”",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 58 ≤ 95（DC 50），失败",
+        "flagged": [],
+        "turn_id": "0f03d4b81470",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "cost",
+          "label": "检定失败"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 61,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:53.113164",
+      "payload": {
+        "kind": "environment",
+        "description": "潮水已经涨到众人脚边，现场下部被水浸近。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "0f03d4b81470"
+      }
+    },
+    {
+      "seq": 62,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:53.150846",
+      "payload": {
+        "text": "我沿着现场的动线走一圈，确认有没有第二个人留下的痕迹。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "7b4683deef3a",
+        "ai": false
+      }
+    },
+    {
+      "seq": 63,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:55.173995",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 10,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 64,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:57:55.173999",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 10,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "7b4683deef3a"
+      }
+    },
+    {
+      "seq": 65,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:01.985834",
+      "payload": {
+        "field": "clock_min",
+        "before": 7,
+        "after": 8,
+        "reason": "turn_tick",
+        "turn_id": "7b4683deef3a"
+      }
+    },
+    {
+      "seq": 66,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:01.990188",
+      "payload": {
+        "text": "你们绕回暗口，另一串脚掌更窄的痕迹浮在盐霜里，绕着石阶口兜了半圈才往下，还带着被水浸散的边。潮水漫过鞋沿，冷得刺骨。知情者盯着它，帽檐压得更低，喉结动了一下：“这双鞋……不该在这时候回来。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "7b4683deef3a",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 67,
+      "type": "hint.offered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:01.990191",
+      "payload": {
+        "text": "你注意到：需要调查或调查能力推进。 你们准备先确认这一点吗？",
+        "turns_since_progress": 6,
+        "idle_seconds": 53.9,
+        "reason": "deviation",
+        "guide_trigger": "deviation",
+        "guide_strategy": "standard",
+        "guide_action": "info",
+        "npc_id": "",
+        "guide_attempt": 1
+      }
+    },
+    {
+      "seq": 68,
+      "type": "memory.summary",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:01.992739",
+      "payload": {
+        "text": "当前目标：追查线：调查\n已推进：引子：都市怪谈\n测试玩家·自定义：我小声询问同伴刚才注意到什么，并观察周围有没有回应。\n系统：listen 检定（v2/regular，×1）：掷出 16 ≤ 50（DC 50），成功\nGM：你们压低声问完，石阶缝里传回一声轻响，像下面有人应了一下，随即被潮水吞没。知情者侧过脸，帽檐下的目光钉在台阶深处，手僵在半空。他低声说：“我说过，再往前就没退路…\n测试玩家·自定义：我在现场寻找隐藏的夹层、暗格或松动的木板。\n系统：investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功\nGM：木板撬开，缝里透出湿冷的往下风，手电照不见底，只映出一段陡窄的石阶和疑似拖拽的刮痕。知情者的手搭上你们的肩，忽然停止说话。  接下来，你们准备怎么做？\n测试玩家·自定义：我关掉多余光源，静静听一会周围的声音。\n系统：listen 检定（v2/regular，×1）：掷出 40 ≤ 50（DC 50），成功\nGM：灯灭后只剩潮声。暗口里浮出另一种响动，缓慢、有节，像指甲一下下刮过石面，和潮水的涨落合不上拍。知情者的呼吸停了，攥着帽檐退了半步。这声音是冲着你们来的，还是冲着…\n测试玩家·自定义：我查看现场留下的物品和字迹，辨认它们之间的先后关系。\n系统：investigation 检定（v2/regular，×1）：掷出 58 ≤ 95（DC 50），失败\nGM：你们蹲着辨认，纸上的字被盐霜泡透，只剩几道糊痕，先后看不出，光与工夫全白费。潮水声已贴到脚边。知情者压低嗓子：“别在这上头耗了，问我也可以——你们拿什么换？”\n测试玩家·自定义：我沿着现场的动线走一圈，确认有没有第二个人留下的痕迹。\n系统：investigation 检定（v2/regular，×1）：掷出 10 ≤ 95（DC 50），成功\nGM：你们绕回暗口，另一串脚掌更窄的痕迹浮在盐霜里，绕着石阶口兜了半圈才往下，还带着被水浸散的边。潮水漫过鞋沿，冷得刺骨。知情者盯着它，帽檐压得更低，喉结动了一下：“…\n提示：你注意到：需要调查或调查能力推进。 你们准备先确认这一点吗？",
+        "turn_from": 1,
+        "turn_to": 8,
+        "current_node_id": "kn_02a",
+        "resolved_nodes": [
+          "kn_01"
+        ],
+        "clue_ids": []
+      }
+    },
+    {
+      "seq": 69,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:02.028250",
+      "payload": {
+        "text": "我尝试轻推可疑的门窗或机关，留意它的反应。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "f6310d21f507",
+        "ai": false
+      }
+    },
+    {
+      "seq": 70,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:06.041225",
+      "payload": {
+        "kind": "skill",
+        "skill": "athletics",
+        "roll": 98,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "athletics 检定（v2/regular，×1）：掷出 98 ≤ 95（DC 50），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 71,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:06.041230",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "athletics",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 98,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 98 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "f6310d21f507"
+      }
+    },
+    {
+      "seq": 72,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:06.041230",
+      "payload": {
+        "phase": "deferred_clue",
+        "tool": "discover_clue",
+        "args": {
+          "clue_id": "clue_02a"
+        },
+        "ok": false,
+        "error": "当前规则不允许工具：discover_clue",
+        "result": null,
+        "turn_id": "f6310d21f507"
+      }
+    },
+    {
+      "seq": 73,
+      "type": "system.message",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:06.041231",
+      "payload": {
+        "text": "工具 discover_clue 失败：当前规则不允许工具：discover_clue",
+        "tool_error": true
+      }
+    },
+    {
+      "seq": 74,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:06.043443",
+      "payload": {
+        "node_id": "kn_02a",
+        "outcome": "failure",
+        "beats_done": 1,
+        "beats_required": 3,
+        "clues_gained": [],
+        "turn_id": "f6310d21f507"
+      }
+    },
+    {
+      "seq": 75,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:06.043446",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": null,
+          "outcome": "failure",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "f6310d21f507"
+      }
+    },
+    {
+      "seq": 76,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:10.207327",
+      "payload": {
+        "field": "clock_min",
+        "before": 8,
+        "after": 9,
+        "reason": "turn_tick",
+        "turn_id": "f6310d21f507"
+      }
+    },
+    {
+      "seq": 77,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:10.211696",
+      "payload": {
+        "text": "你们合力去推那扇发涩的木门，门轴尖叫一声，门却纹丝未动，反作用把肩膀撞得发麻。暗口下的刮擦声骤然停了，像被这声响惊动。知情者贴到你们耳边压低声音：“别惊动下面……你们真想下去，就得先让我信得过你们。”\n\n接下来，你们准备怎么做？",
+        "check_state": "failure",
+        "check_detail": "athletics 检定（v2/regular，×1）：掷出 98 ≤ 95（DC 50），失败",
+        "flagged": [],
+        "turn_id": "f6310d21f507",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 78,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:10.244939",
+      "payload": {
+        "text": "我重新整理目前找到的线索，找出彼此矛盾的地方。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "c7973da10607",
+        "ai": false
+      }
+    },
+    {
+      "seq": 79,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:11.945145",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 48,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 48 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 80,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:11.945148",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50,
+          "target_key": "regular"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 48,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 48 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "c7973da10607"
+      }
+    },
+    {
+      "seq": 81,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:18.191216",
+      "payload": {
+        "field": "clock_min",
+        "before": 9,
+        "after": 10,
+        "reason": "turn_tick",
+        "turn_id": "c7973da10607"
+      }
+    },
+    {
+      "seq": 82,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:18.195290",
+      "payload": {
+        "text": "你们把笔记摊在膝边，一条对着一条指向同一处说不通的地方。知情者盯着纸页，帽檐下的呼吸慢了半拍，忽然伸手按住其中一行，又像烫到般缩回。潮水已经没过脚踝，他的声音很轻：“这处矛盾，你们是从哪听来的？”",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 48 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "c7973da10607",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 83,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:18.195293",
+      "payload": {
+        "kind": "environment",
+        "description": "潮水已经没过脚踝，水位明显上涨。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "c7973da10607"
+      }
+    },
+    {
+      "seq": 84,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:18.228134",
+      "payload": {
+        "text": "我向知情人追问刚刚提到却回避的话题。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "4be9d711e117",
+        "ai": false
+      }
+    },
+    {
+      "seq": 85,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:25.509578",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 51,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 51 ≤ 95（DC 50），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 86,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:25.509581",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 51,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 51 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "4be9d711e117"
+      }
+    },
+    {
+      "seq": 87,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:29.263567",
+      "payload": {
+        "field": "clock_min",
+        "before": 10,
+        "after": 11,
+        "reason": "turn_tick",
+        "turn_id": "4be9d711e117"
+      }
+    },
+    {
+      "seq": 88,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:29.267640",
+      "payload": {
+        "text": "知情者把帽檐压低，只丢下一句“这处矛盾不该你们先看见”，便往石阶口挪了半步，踩进水里。潮水已没过脚踝，他脚下像在数着什么。这半步是要挡住你们，还是示意你们跟着下去？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 51 ≤ 95（DC 50），失败",
+        "flagged": [],
+        "turn_id": "4be9d711e117",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "cost",
+          "label": "检定失败"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 89,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:29.267643",
+      "payload": {
+        "kind": "environment",
+        "description": "潮水上涨，已没过脚踝",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "4be9d711e117"
+      }
+    },
+    {
+      "seq": 90,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:29.267643",
+      "payload": {
+        "kind": "npc",
+        "description": "知情人压低帽檐，向石阶口挪动半步并踩入水中，挡在石阶口前",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "4be9d711e117"
+      }
+    },
+    {
+      "seq": 91,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:29.333119",
+      "payload": {
+        "text": "我做好防护，谨慎面对前方可能出现的危险。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "5bfdec33f7af",
+        "ai": false
+      }
+    },
+    {
+      "seq": 92,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:32.970335",
+      "payload": {
+        "kind": "skill",
+        "skill": "athletics",
+        "roll": 1,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "athletics 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "critical",
+        "state": "critical_success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 93,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:32.970340",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "athletics",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 1,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "critical",
+          "state": "critical_success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "5bfdec33f7af"
+      }
+    },
+    {
+      "seq": 94,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:32.970341",
+      "payload": {
+        "clue": {
+          "id": "clue_02a",
+          "text": "在「追查线：调查」，你找到了与都市怪谈有关的线索。",
+          "tier": "core",
+          "source_group": "observation"
+        },
+        "source": "node_beat",
+        "outcome": "critical_success",
+        "quality": "critical"
+      }
+    },
+    {
+      "seq": 95,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:32.972342",
+      "payload": {
+        "node_id": "kn_02a",
+        "outcome": "critical_success",
+        "beats_done": 2,
+        "beats_required": 3,
+        "clues_gained": [
+          "clue_02a"
+        ],
+        "turn_id": "5bfdec33f7af"
+      }
+    },
+    {
+      "seq": 96,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:32.972345",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": null,
+          "outcome": "critical_success",
+          "partial": true,
+          "beats_done": 2,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_02a"
+          ]
+        },
+        "turn_id": "5bfdec33f7af"
+      }
+    },
+    {
+      "seq": 97,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:39.757510",
+      "payload": {
+        "field": "clock_min",
+        "before": 11,
+        "after": 12,
+        "reason": "turn_tick",
+        "turn_id": "5bfdec33f7af"
+      }
+    },
+    {
+      "seq": 98,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:39.761779",
+      "payload": {
+        "text": "你们压低身形踩上石阶，鞋底在湿苔上稳稳吃住，没发出一点声响。手电贴近地面扫过，最底两级石阶的苔被刮得干净，边缘留着新鲜白痕——有人不久前才下去过。知情者落在你们身后，帽檐压低，一声不吭。\n\n接下来，你们准备怎么做？",
+        "check_state": "critical_success",
+        "check_detail": "athletics 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "5bfdec33f7af",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_02a"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "critical_success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 2/3 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 99,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:39.809906",
+      "payload": {
+        "text": "我举起光源照亮高处，检查天花和梁柱之间的阴影。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "3dee08b57645",
+        "ai": false
+      }
+    },
+    {
+      "seq": 100,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:40.985092",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 22,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 101,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:40.985095",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 22,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "3dee08b57645"
+      }
+    },
+    {
+      "seq": 102,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:43.860001",
+      "payload": {
+        "field": "clock_min",
+        "before": 12,
+        "after": 13,
+        "reason": "turn_tick",
+        "turn_id": "3dee08b57645"
+      }
+    },
+    {
+      "seq": 103,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:43.863836",
+      "payload": {
+        "text": "你们把光打向高处，梁柱交错的阴影里，一枚铁环被撬松了，链子断口还是新亮，另半截被人齐整割走。知情者在你们身后屏住了呼吸，帽檐下的脸抬了一半。他还想说什么？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "3dee08b57645",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 104,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:43.898892",
+      "payload": {
+        "text": "我检查地面排水口与石缝，看看有没有被水冲过的痕迹。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "533c77032783",
+        "ai": false
+      }
+    },
+    {
+      "seq": 105,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:45.075563",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 49,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 106,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:45.075566",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 49,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "533c77032783"
+      }
+    },
+    {
+      "seq": 107,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:50.221206",
+      "payload": {
+        "field": "clock_min",
+        "before": 13,
+        "after": 14,
+        "reason": "turn_tick",
+        "turn_id": "533c77032783"
+      }
+    },
+    {
+      "seq": 108,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:50.225381",
+      "payload": {
+        "text": "你们把手电贴近排水口，石缝里凝着一层新盐，缝底却被水冲得干净发亮，像有什么被急急冲走了。知情者踩着水挪近半步，帽檐下那句低语被潮声掩去一半：“别看了——再退，水就封口了。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "533c77032783",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 109,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:50.225384",
+      "payload": {
+        "kind": "npc",
+        "description": "知情者踩着水挪近了半步，站得更靠近排水口。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "533c77032783"
+      }
+    },
+    {
+      "seq": 110,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:50.276758",
+      "payload": {
+        "text": "我回忆故事开场时听到的传闻，尝试和眼前的景象对应。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "83f012fcfd00",
+        "ai": false
+      }
+    },
+    {
+      "seq": 111,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:51.754357",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 22,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 112,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:51.754368",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 22,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "83f012fcfd00"
+      }
+    },
+    {
+      "seq": 113,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:54.109097",
+      "payload": {
+        "field": "clock_min",
+        "before": 14,
+        "after": 15,
+        "reason": "turn_tick",
+        "turn_id": "83f012fcfd00"
+      }
+    },
+    {
+      "seq": 114,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:54.113069",
+      "payload": {
+        "text": "你们把开场听到的传闻摊开来，与眼前的痕迹一一对上：灯塔该亮时不亮，脚印走到半途就断，拖痕往同一处去。话头刚起，知情者却抢在前面开口：“想听下去，先站到水里来。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "83f012fcfd00",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 115,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:54.113072",
+      "payload": {
+        "kind": "environment",
+        "description": "潮水持续上涨，石阶最下一级已被海水淹没。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "83f012fcfd00"
+      }
+    },
+    {
+      "seq": 116,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:54.145168",
+      "payload": {
+        "text": "我退后一步观察整体布局，寻找不协调的地方。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "d480d9d0ca0c",
+        "ai": false
+      }
+    },
+    {
+      "seq": 117,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:55.446443",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 42,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 118,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:58:55.446447",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 42,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "d480d9d0ca0c"
+      }
+    },
+    {
+      "seq": 119,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:59:01.462424",
+      "payload": {
+        "field": "clock_min",
+        "before": 15,
+        "after": 16,
+        "reason": "turn_tick",
+        "turn_id": "d480d9d0ca0c"
+      }
+    },
+    {
+      "seq": 120,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:59:01.466863",
+      "payload": {
+        "text": "潮水已漫过小腿。你们退上两级台阶回望，暗口竟不在最低处，海水却朝它那边倒灌，像底下有什么在抽水。知情者背对石阶站着，一动不动。他要等你们先下水，还是在等别的什么？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "d480d9d0ca0c",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "check",
+          "label": "检定成功"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 121,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:59:01.466866",
+      "payload": {
+        "kind": "environment",
+        "description": "潮水已漫过小腿，水位上涨至台阶处。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "d480d9d0ca0c"
+      }
+    },
+    {
+      "seq": 122,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:59:01.466867",
+      "payload": {
+        "kind": "environment",
+        "description": "海水朝暗口方向倒灌，像底下有东西在抽水。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "d480d9d0ca0c"
+      }
+    },
+    {
+      "seq": 123,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:59:01.466867",
+      "payload": {
+        "kind": "npc",
+        "description": "知情者背对石阶站着，一动不动。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "d480d9d0ca0c"
+      }
+    },
+    {
+      "seq": 124,
+      "type": "memory.summary",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T02:59:01.469092",
+      "payload": {
+        "text": "当前目标：追查线：调查\n已推进：引子：都市怪谈\n已发现：在「追查线：调查」，你找到了与都市怪谈有关的线索。\nGM：知情者把帽檐压低，只丢下一句“这处矛盾不该你们先看见”，便往石阶口挪了半步，踩进水里。潮水已没过脚踝，他脚下像在数着什么。这半步是要挡住你们，还是示意你们跟着下…\n测试玩家·自定义：我做好防护，谨慎面对前方可能出现的危险。\n系统：athletics 检定（v2/regular，×1）：掷出 1 ≤ 95（DC 50），成功\nGM：你们压低身形踩上石阶，鞋底在湿苔上稳稳吃住，没发出一点声响。手电贴近地面扫过，最底两级石阶的苔被刮得干净，边缘留着新鲜白痕——有人不久前才下去过。知情者落在你们…\n测试玩家·自定义：我举起光源照亮高处，检查天花和梁柱之间的阴影。\n系统：investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功\nGM：你们把光打向高处，梁柱交错的阴影里，一枚铁环被撬松了，链子断口还是新亮，另半截被人齐整割走。知情者在你们身后屏住了呼吸，帽檐下的脸抬了一半。他还想说什么？\n测试玩家·自定义：我检查地面排水口与石缝，看看有没有被水冲过的痕迹。\n系统：investigation 检定（v2/regular，×1）：掷出 49 ≤ 95（DC 50），成功\nGM：你们把手电贴近排水口，石缝里凝着一层新盐，缝底却被水冲得干净发亮，像有什么被急急冲走了。知情者踩着水挪近半步，帽檐下那句低语被潮声掩去一半：“别看了——再退，水…\n测试玩家·自定义：我回忆故事开场时听到的传闻，尝试和眼前的景象对应。\n系统：investigation 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功\nGM：你们把开场听到的传闻摊开来，与眼前的痕迹一一对上：灯塔该亮时不亮，脚印走到半途就断，拖痕往同一处去。话头刚起，知情者却抢在前面开口：“想听下去，先站到水里来。”…\n测试玩家·自定义：我退后一步观察整体布局，寻找不协调的地方。\n系统：investigation 检定（v2/regular，×1）：掷出 42 ≤ 95（DC 50），成功\nGM：潮水已漫过小腿。你们退上两级台阶回望，暗口竟不在最低处，海水却朝它那边倒灌，像底下有什么在抽水。知情者背对石阶站着，一动不动。他要等你们先下水，还是在等别的什么…",
+        "turn_from": 9,
+        "turn_to": 16,
+        "current_node_id": "kn_02a",
+        "resolved_nodes": [
+          "kn_01"
+        ],
+        "clue_ids": [
+          "clue_02a"
+        ]
+      }
+    },
+    {
+      "seq": 125,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:01.893772",
+      "payload": {
+        "text": "我深吸一口气，抓住湿滑的石壁和绳索，用力攀下石阶深处，稳稳落到底部。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "a41201e478c3",
+        "ai": false
+      }
+    },
+    {
+      "seq": 126,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:03.274920",
+      "payload": {
+        "kind": "skill",
+        "skill": "athletics",
+        "roll": 3,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "athletics 检定（v2/regular，×1）：掷出 3 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 127,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:03.274924",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "athletics",
+          "dc": 50,
+          "target_key": "athletics"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "athletics",
+          "roll": 3,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "athletics 检定（v2/regular，×1）：掷出 3 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "a41201e478c3"
+      }
+    },
+    {
+      "seq": 128,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:03.278161",
+      "payload": {
+        "item": {
+          "id": 2,
+          "room_id": 1,
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "container": "personal",
+          "item_type": "session_item",
+          "name": "镇静剂",
+          "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+          "uses_remaining": 1,
+          "effects": [
+            {
+              "path": "derived.san",
+              "op": "add",
+              "value_expr": "1d3"
+            }
+          ],
+          "visibility": "player:3",
+          "status": "active",
+          "created_at": "2026-12-16T03:06:03.276785+00:00"
+        },
+        "source": "grant"
+      }
+    },
+    {
+      "seq": 129,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:03.281523",
+      "payload": {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "a41201e478c3"
+      }
+    },
+    {
+      "seq": 130,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:03.281526",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_02a",
+        "title": "追查线：调查",
+        "clue_ids": [
+          "clue_02a"
+        ],
+        "text": "关键节点解决：追查线：调查"
+      }
+    },
+    {
+      "seq": 131,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:03.281526",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_02a",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_02a",
+          "next": "kn_03",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_check_result": null,
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01",
+            "kn_02a"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "a41201e478c3"
+      }
+    },
+    {
+      "seq": 132,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:06.615643",
+      "payload": {
+        "field": "clock_min",
+        "before": 16,
+        "after": 17,
+        "reason": "turn_tick",
+        "turn_id": "a41201e478c3"
+      }
+    },
+    {
+      "seq": 133,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:06.620874",
+      "payload": {
+        "text": "你们稳稳落到底部，脚下的水只到脚踝，拖痕在这里断掉，指向一道被海水磨钝的铁栅。头顶传来知情者压低的喘息——他还在上面，没有跟下来。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "athletics 检定（v2/regular，×1）：掷出 3 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "a41201e478c3",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 134,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:06.620878",
+      "payload": {
+        "kind": "environment",
+        "description": "队伍已下到石阶底部，脚下积水只到脚踝",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "a41201e478c3"
+      }
+    },
+    {
+      "seq": 135,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:06.620878",
+      "payload": {
+        "kind": "environment",
+        "description": "底部拖痕在此中断，指向一道被海水磨钝的铁栅",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "a41201e478c3"
+      }
+    },
+    {
+      "seq": 136,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:06.620879",
+      "payload": {
+        "kind": "npc",
+        "description": "知情者留在石阶上方未跟随下来，仍在上方压低喘息",
+        "zone_id": "",
+        "npc_id": "知情者",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "a41201e478c3"
+      }
+    },
+    {
+      "seq": 137,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:06.669291",
+      "payload": {
+        "text": "我仔细辨认墙上的符文、刻痕和仪式图案，尝试解读这场都市怪谈背后的规则。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "49a7b8cb7b93",
+        "ai": false
+      }
+    },
+    {
+      "seq": 138,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:09.561403",
+      "payload": {
+        "kind": "skill",
+        "skill": "occult",
+        "roll": 9,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "occult 检定（v2/regular，×1）：掷出 9 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 139,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:09.561407",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "occult",
+          "dc": 50,
+          "target_key": "kn_03"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "occult",
+          "roll": 9,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "occult 检定（v2/regular，×1）：掷出 9 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "49a7b8cb7b93"
+      }
+    },
+    {
+      "seq": 140,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:09.561408",
+      "payload": {
+        "phase": "deferred_clue",
+        "tool": "discover_clue",
+        "args": {
+          "clue_id": "clue_03"
+        },
+        "ok": false,
+        "error": "当前规则不允许工具：discover_clue",
+        "result": null,
+        "turn_id": "49a7b8cb7b93"
+      }
+    },
+    {
+      "seq": 141,
+      "type": "system.message",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:09.561408",
+      "payload": {
+        "text": "工具 discover_clue 失败：当前规则不允许工具：discover_clue",
+        "tool_error": true
+      }
+    },
+    {
+      "seq": 142,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:09.561408",
+      "payload": {
+        "clue": {
+          "id": "clue_03",
+          "text": "在「终局：都市怪谈的抉择」，你找到了与都市怪谈有关的线索。",
+          "tier": "core",
+          "source_group": "testimony"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 143,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:09.563161",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "success",
+        "beats_done": 1,
+        "beats_required": 3,
+        "clues_gained": [
+          "clue_03"
+        ],
+        "turn_id": "49a7b8cb7b93"
+      }
+    },
+    {
+      "seq": 144,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:09.563163",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_03"
+          ]
+        },
+        "turn_id": "49a7b8cb7b93"
+      }
+    },
+    {
+      "seq": 145,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:12.612169",
+      "payload": {
+        "field": "clock_min",
+        "before": 17,
+        "after": 18,
+        "reason": "turn_tick",
+        "turn_id": "49a7b8cb7b93"
+      }
+    },
+    {
+      "seq": 146,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:12.616237",
+      "payload": {
+        "text": "你们贴近墙面，手电扫过：那些刻痕并非随手划下，一圈圈围着环的符号顺着潮位高低排列，最低的一道正落在铁栅上方。知情者在石阶上压低嗓子，声音发紧：“别把光停在那儿。”\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "occult 检定（v2/regular，×1）：掷出 9 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "49a7b8cb7b93",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_03"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/3 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 147,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:12.650972",
+      "payload": {
+        "text": "我继续解读墙上的神秘符文，回想类似都市怪谈的传说来确认仪式含义。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "d59bf38a9878",
+        "ai": false
+      }
+    },
+    {
+      "seq": 148,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:13.703371",
+      "payload": {
+        "kind": "skill",
+        "skill": "occult",
+        "roll": 22,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "occult 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 149,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:13.703375",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "occult",
+          "dc": 50,
+          "target_key": "occult"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "occult",
+          "roll": 22,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "occult 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "d59bf38a9878"
+      }
+    },
+    {
+      "seq": 150,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:13.705044",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "success",
+        "beats_done": 2,
+        "beats_required": 3,
+        "clues_gained": [],
+        "turn_id": "d59bf38a9878"
+      }
+    },
+    {
+      "seq": 151,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:13.705047",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 2,
+          "beats_required": 3,
+          "hook_events": [],
+          "failure_consequence": null,
+          "clues_gained": []
+        },
+        "turn_id": "d59bf38a9878"
+      }
+    },
+    {
+      "seq": 152,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:16.681378",
+      "payload": {
+        "field": "clock_min",
+        "before": 18,
+        "after": 19,
+        "reason": "turn_tick",
+        "turn_id": "d59bf38a9878"
+      }
+    },
+    {
+      "seq": 153,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:16.686508",
+      "payload": {
+        "text": "潮位刻痕一圈圈收拢，最低一道正压在铁栅上——它不像封印，更像某种交换的界线。知情者在石阶上方哑声喘着：“别数到最底下那道。”水又漫上一寸，他知道些什么，却不肯先说。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "occult 检定（v2/regular，×1）：掷出 22 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "d59bf38a9878",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 2/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 154,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:16.686531",
+      "payload": {
+        "kind": "environment",
+        "description": "地面水位再次上涨，水又漫上一寸。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "d59bf38a9878"
+      }
+    },
+    {
+      "seq": 155,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:16.757051",
+      "payload": {
+        "text": "我沉着地面对眼前的真相，辨认仪式的核心图案并判断下一步。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "7322eaca8081",
+        "ai": false
+      }
+    },
+    {
+      "seq": 156,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.796172",
+      "payload": {
+        "kind": "skill",
+        "skill": "occult",
+        "roll": 74,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "occult 检定（v2/regular，×1）：掷出 74 ≤ 95（DC 50），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 157,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.796176",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "occult",
+          "dc": 50
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "occult",
+          "roll": 74,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "occult 检定（v2/regular，×1）：掷出 74 ≤ 95（DC 50），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "7322eaca8081"
+      }
+    },
+    {
+      "seq": 158,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.796176",
+      "payload": {
+        "field": "sanity",
+        "before": 54,
+        "after": 52,
+        "reason": "failure_cost"
+      }
+    },
+    {
+      "seq": 159,
+      "type": "ending.guaranteed_entered",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.796177",
+      "payload": {
+        "ending_id": "ending_failure",
+        "summary": "你没能解决都市怪谈，代价留了下来。",
+        "outcome": "failure",
+        "node_id": "kn_03",
+        "turn_id": "7322eaca8081"
+      }
+    },
+    {
+      "seq": 160,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.804638",
+      "payload": {
+        "item_id": 1,
+        "item_name": "现场的物证",
+        "container": "public",
+        "owner_profile_id": null,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 161,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.804640",
+      "payload": {
+        "item_id": 2,
+        "item_name": "镇静剂",
+        "container": "personal",
+        "owner_profile_id": 3,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 162,
+      "type": "adventure.rollback_triggered",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.804641",
+      "payload": {
+        "reason": "room_ended",
+        "item_count": 2,
+        "rolled_back": 0,
+        "failed": 0,
+        "item_ids": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "seq": 163,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.807707",
+      "payload": {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "failure",
+        "auto": false,
+        "link_kind": null,
+        "ending_id": "ending_failure",
+        "expired_traits": [],
+        "turn_id": "7322eaca8081"
+      }
+    },
+    {
+      "seq": 164,
+      "type": "ending.reached",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.807710",
+      "payload": {
+        "ending_id": "ending_failure",
+        "title": "你没能解决都市怪谈，代价留了下来。",
+        "kind": "preset",
+        "summary": "你没能解决都市怪谈，代价留了下来。",
+        "epilogue": "你带着未完成的线索离开了这里。",
+        "outcome": "failure",
+        "check_result": "failure",
+        "ending_outcome": "failure",
+        "choice": "",
+        "choice_label": "",
+        "choice_narrative": ""
+      }
+    },
+    {
+      "seq": 165,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.807711",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_03",
+        "title": "终局：都市怪谈的抉择",
+        "clue_ids": [
+          "clue_03"
+        ],
+        "text": "关键节点解决：终局：都市怪谈的抉择"
+      }
+    },
+    {
+      "seq": 166,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:18.807711",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "failure",
+          "auto": false,
+          "hook_events": [],
+          "ending": "你没能解决都市怪谈，代价留了下来。",
+          "ending_id": "ending_failure",
+          "ending_title": "你没能解决都市怪谈，代价留了下来。",
+          "ending_kind": "preset",
+          "ending_outcome": "failure",
+          "ending_check_result": "failure",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01",
+            "kn_02a",
+            "kn_03"
+          ],
+          "replan": {},
+          "failure_consequence": {
+            "mode": "configured",
+            "kind": "effects",
+            "node_id": "kn_03",
+            "outcome": "failure",
+            "effects": {
+              "sanity": -2
+            }
+          },
+          "expired_traits": []
+        },
+        "turn_id": "7322eaca8081"
+      }
+    },
+    {
+      "seq": 167,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:22.058799",
+      "payload": {
+        "field": "clock_min",
+        "before": 19,
+        "after": 20,
+        "reason": "turn_tick",
+        "turn_id": "7322eaca8081"
+      }
+    },
+    {
+      "seq": 168,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T03:06:22.062626",
+      "payload": {
+        "text": "你们贴着石壁辨认，符文在光里只对上一半，每一道环都歪开一指。潮水灌进铁栅，格栅后传来一声闷长的拖响，从底下回应。头顶的知情者终于开口，嗓音打颤：别数了，最底下那道，还没刻上。水没到腰，你们攥着湿透的笔记本退上石阶，回头时铁栅已被水光吞没。天亮时雾散了，灯塔仍没亮，失踪名单没有添上你们的名字。可从那以后，每逢涨潮，你们总能在潮声里听见自己的脚步声，数到最底那一格才停。",
+        "check_state": "failure",
+        "check_detail": "occult 检定（v2/regular，×1）：掷出 74 ≤ 95（DC 50），失败",
+        "flagged": [],
+        "turn_id": "7322eaca8081",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "ending",
+          "label": "抵达结局"
+        },
+        "proposed": true,
+        "ending": true,
+        "ending_id": "ending_failure",
+        "ending_title": "你没能解决都市怪谈，代价留了下来。",
+        "ending_kind": "preset",
+        "ending_choice": ""
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216.db",
+  "note": "2026-12-16 当前生成式故事 Agent 真实模型 deepseek-flash 评估样本（20 回合，ending_failure）"
+}

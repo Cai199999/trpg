@@ -24,9 +24,14 @@ from app.application.mode_agent import ensure_profile_mode
 from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_service import StoryService
+from app.application.story_pipeline_service import StoryPipelineService
 from app.config import settings
 from app.domain.content import ContentPack, ModuleData
 from app.domain.errors import GameError
+from app.domain.story_inputs import (
+    ADVENTURE_STORAGE_MAX_CHARS,
+    clip_adventure,
+)
 from app.domain.rulesets.base import RuleSet
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import (
@@ -1350,6 +1355,12 @@ class RoomService:
         code = self._room_code(session)
         # 预设模组只作为模板；每个房间实例化独立故事与细节。
         story_data = self.story_service.instantiate(module.data)
+        # StoryBlueprint v1：阶段化 SSOT；经分层流水线生成并记录阶段 trace。
+        story_data["blueprint"] = StoryPipelineService().run(
+            run_sheet=story_data,
+            source=story_source,
+            status="approved" if story_source == "preset" else "draft",
+        )
         scene_json = story_data.get("scene") or {}
         players = module.players or {"min": 1, "recommended": 1, "max": 4}
         title = spec.title or module.title
@@ -1362,7 +1373,10 @@ class RoomService:
         state["story_tags"] = [] if story_source == "preset" else list(spec.tags)
         state["story_source"] = story_source
         # 玩家冒险设想进入 GM 上下文；标签只作参考，文字优先级更高。
-        state["adventure_prompt"] = str(spec.adventure or "").strip()[:1000]
+        # 统一截断口径见 app/domain/story_inputs.py：房间保存 1000 字。
+        state["adventure_prompt"] = clip_adventure(
+            spec.adventure, limit=ADVENTURE_STORAGE_MAX_CHARS
+        )
         state["story_stage"] = "draft" if story_source == "generated" else "final"
         state["gm_mode"] = bool(spec.dm_mode)
         # GM 房间先私有，完成故事确认后再按原设置发布。

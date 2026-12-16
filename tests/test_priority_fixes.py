@@ -410,3 +410,54 @@ def test_kn_02_mirror_branch_clue_and_transition() -> None:
         assert state["current_node_id"] == "kn_04"
     finally:
         db.__exit__(None, None, None)
+
+
+def test_undiscovered_clue_leak_guard_detects_and_redacts() -> None:
+    module = (
+        ContentPackLoader().get("core_coc7e", "1.0.0").module("the_sleepless_castle")
+    )
+    state = {"clues": ["clue_01", "clue_03"]}
+    narration = (
+        "玛拉把手电往袖口里掩了掩，声音压得几乎听不见："
+        "夜里她见过维尔太太自己拿钥匙开塔楼的门，脚步轻得像怕惊动谁。"
+    )
+    terms, clue_ids = GameService._undiscovered_clue_leak_terms(
+        narration, module.data, state
+    )
+    assert "clue_06" in clue_ids
+    assert "钥匙" in terms
+    assert "塔楼的门" in terms
+    redacted = GameService._redact_undiscovered_clue_terms(
+        narration, terms, module.data, {}
+    )
+    assert "钥匙" not in redacted
+    assert "塔楼的门" not in redacted
+    # 已获得线索不再被视为泄露。
+    _, known_ids = GameService._undiscovered_clue_leak_terms(
+        narration, module.data, {"clues": ["clue_01", "clue_03", "clue_06"]}
+    )
+    assert "clue_06" not in known_ids
+
+
+def test_kn_01_mirror_branch_is_reachable_from_first_node() -> None:
+    from app.domain.story_graph import select_next_link
+
+    module = (
+        ContentPackLoader().get("core_coc7e", "1.0.0").module("the_sleepless_castle")
+    )
+    node = next(item for item in module.data["key_nodes"] if item["id"] == "kn_01")
+    state = {"resolved_nodes": ["kn_01"], "flags": ["saw_wet_tracks"]}
+    link = select_next_link(
+        node,
+        state,
+        "success",
+        "我穿过镜厅，检查那一排镜子有没有照出倒影",
+    )
+    assert link is not None
+    assert link["to"] == "kn_02"
+    # 明确去地窖的行动仍走 kn_03。
+    link_cellar = select_next_link(
+        node, state, "success", "我顺着侧廊的泥水去地窖查看脚印"
+    )
+    assert link_cellar is not None
+    assert link_cellar["to"] == "kn_03"

@@ -1,0 +1,2948 @@
+{
+  "schema_version": "1.0",
+  "id": "generated_20261217",
+  "title": "闭馆钟响之前",
+  "premise": "旧城图书馆连续数夜有人失踪，所有线索都指向闭馆后仍未离馆的人。调查者必须在闭馆钟响前查明真相：失踪者去了哪里，夜班馆员为何对借阅登记册讳莫如深，以及钟声之后图书馆究竟会变成什么。核心玩法围绕线索搜集、证词比对与现场推理展开，故事与角色「夜班馆员」的过去紧密相关——失踪的图书管理员、旧城图书馆与那本借阅登记册，都是揭开真相的关键。",
+  "opening": "夜里九点四十分，旧城图书馆只剩最后一盏阅览灯还亮着。闭馆钟将在二十分钟后敲响，而今晚又有一名读者没有走出大门。你在借阅台前发现一本摊开的登记册，最新一页被人撕去一半，墨迹未干。走廊深处传来书车滚轮的声音，随后戛然而止。夜班馆员站在阴影里，低声说：“钟响之前，你最好别去地下书库。”你下一步做什么？",
+  "genre": "悬疑",
+  "tone": "黑暗",
+  "content_rating": "teen",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "custom_d100",
+    "version": "2.0",
+    "character_schema_version": "2.0"
+  },
+  "duration": {
+    "target_min": 30,
+    "hard_max_min": 45,
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 7
+      },
+      {
+        "id": "act2",
+        "budget_min": 15
+      },
+      {
+        "id": "act3",
+        "budget_min": 7
+      }
+    ]
+  },
+  "players": {
+    "min": 1,
+    "recommended": 2,
+    "max": 4
+  },
+  "tags": [
+    "mystery",
+    "investigation",
+    "dark"
+  ],
+  "tag_labels": [
+    "悬疑",
+    "调查",
+    "黑暗"
+  ],
+  "scene": {
+    "id": "generated_20261217",
+    "name": "悬疑的故事",
+    "map_mode": "zone",
+    "zones": [
+      {
+        "id": "start",
+        "name": "入口",
+        "kind": "town",
+        "visible": true,
+        "detail": "悬疑故事的入口，线索从这里开始。"
+      },
+      {
+        "id": "clue",
+        "name": "现场",
+        "kind": "event",
+        "visible": false,
+        "detail": "与悬疑或调查有关的地点。"
+      },
+      {
+        "id": "social",
+        "name": "知情者所在",
+        "kind": "event",
+        "visible": false,
+        "detail": "与悬疑或调查有关的地点。"
+      },
+      {
+        "id": "final",
+        "name": "终局",
+        "kind": "event",
+        "visible": false,
+        "detail": "与悬疑或调查有关的地点。"
+      }
+    ],
+    "tokens": [
+      {
+        "id": "player",
+        "name": "你",
+        "position": "start",
+        "visible": true
+      }
+    ]
+  },
+  "worldbook": [
+    {
+      "id": "wb_clock_curfew",
+      "keywords": [
+        "闭馆钟",
+        "钟声",
+        "闭馆",
+        "九点四十",
+        "倒计时"
+      ],
+      "text": "旧城图书馆的闭馆钟在夜里十点整敲响，共十二下，声音闷而长，像从地下传上来的。钟响之后，馆内所有对外的门锁会自动落下，钥匙孔里会渗出极淡的霉味。老馆员们私下说，钟声不是催人离开，而是“把该留下的人留下来”。调查者若在钟响时仍在地下书库或走廊深处，将无法从正门离开，只能另寻出口。"
+    },
+    {
+      "id": "wb_register_book",
+      "keywords": [
+        "借阅登记册",
+        "登记册",
+        "借阅记录",
+        "撕去的一半",
+        "墨迹"
+      ],
+      "text": "借阅登记册按夜班时段分册，每册封底都贴着一张泛黄的旧书标。自三年前起，登记册的最后一页会在闭馆钟前被撕去一半，剩下的半边写着当夜未离馆者的姓名与借阅号，却从未有人来补全。夜班馆员对此讳莫如深，若被追问，会先确认调查者是否在钟响后会留下。"
+    },
+    {
+      "id": "wb_night_librarian",
+      "keywords": [
+        "夜班馆员",
+        "馆员",
+        "阴影",
+        "书车",
+        "滚轮"
+      ],
+      "text": "夜班馆员在旧城图书馆已待了七年，独自负责闭馆后的巡架与归书。三年前，一名图书管理员在馆内失踪，当晚正是他值班；此后他开始在钟响前推着书车逐层巡架，滚轮声会在某个固定位置停住——地下书库入口前。他说话简短，回避“那晚”的一切，但对守时的调查者仍会留一条暗示。"
+    },
+    {
+      "id": "wb_basement",
+      "keywords": [
+        "地下书库",
+        "书库",
+        "地下",
+        "铁梯",
+        "栈道"
+      ],
+      "text": "地下书库不对外开放，入口在期刊区尽头的一扇铁门后，门锁锈蚀但从内侧上闩。书库内是双层铁栈道和密排书架，空气里有纸霉、旧胶和铁锈混合的气味。三起失踪者的借阅号都对应这一层的藏书；书架深处有几处被反复翻动的空位，像有人按顺序取走同一批书。"
+    },
+    {
+      "id": "wb_missing_pattern",
+      "keywords": [
+        "失踪",
+        "失踪者",
+        "连续数夜",
+        "没走出大门"
+      ],
+      "text": "连续三夜的失踪者都持有当晚的借阅记录，且都在闭馆钟前后最后一次出现在期刊区一带。他们的共同点是曾借阅同一批旧城地方志与馆史档案，并且都在登记册的撕页上留有姓名。失踪并非随机：有人按借阅记录筛选对象，再在钟响前把人引向地下书库。"
+    },
+    {
+      "id": "wb_old_case",
+      "keywords": [
+        "旧案",
+        "三年前",
+        "错误判断",
+        "掩盖"
+      ],
+      "text": "三年前馆内曾发生过一起未结的旧案：一名图书管理员在闭馆后失踪，当时的调查草率地将其定为擅自离岗。那本借阅登记册记录了当晚实际出入的人，却在归档前被撕去半页。如今仍有人为掩盖那次的错误判断，持续让知情者“消失”，并借失踪制造假象。"
+    },
+    {
+      "id": "wb_clock_after",
+      "keywords": [
+        "钟声之后",
+        "之后",
+        "会变成什么",
+        "变换",
+        "锁定"
+      ],
+      "text": "钟响之后，图书馆不会消失，而是“合上”：走廊灯光逐段熄灭，书架归位，被翻动的书回到原处，所有未离馆者的痕迹被慢慢抹平。留下的人会发现自己反复回到同一排书架前，而登记册上多出一行墨迹未干的姓名。只有在钟响前离馆或找到出口的人，才能把真相带出去。"
+    }
+  ],
+  "world_events": [
+    {
+      "id": "we_1",
+      "at_min": 10,
+      "text": "天色进一步暗下去，悬疑的迹象变得更明显。"
+    },
+    {
+      "id": "we_2",
+      "at_min": 20,
+      "text": "你听见远处传来与悬疑有关的动静，时间不多了。"
+    },
+    {
+      "id": "we_3",
+      "at_min": 25,
+      "text": "悬疑的源头开始收拢，局势即将失控。"
+    }
+  ],
+  "npc_events": [
+    {
+      "id": "informant_ally_help",
+      "npc_id": "informant",
+      "min_trust": 3,
+      "at_world_minutes": 15,
+      "text": "知情者在拐角等你，塞给你一张写着地址的纸条。",
+      "flags": [
+        "informant_helped"
+      ],
+      "grant_item": {
+        "item_type": "session_item",
+        "target_container": "personal",
+        "name": "地址纸条",
+        "description": "知情者塞给你的纸条，上面写着一个地址。",
+        "uses": 1
+      },
+      "reveal_zones": [
+        "start"
+      ]
+    }
+  ],
+  "san_triggers": [
+    {
+      "id": "san_kn_01",
+      "node_id": "kn_01",
+      "beat": 2,
+      "trigger": "在「引子：悬疑」直面悬疑留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn_02a",
+      "node_id": "kn_02a",
+      "beat": 2,
+      "trigger": "在「追查线：调查」直面悬疑留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn_02b",
+      "node_id": "kn_02b",
+      "beat": 2,
+      "trigger": "在「人物线：知情者」直面悬疑留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    },
+    {
+      "id": "san_kn_03",
+      "node_id": "kn_03",
+      "beat": 2,
+      "trigger": "在「终局：悬疑的抉择」直面悬疑留下的异常痕迹",
+      "check_kind": "sanity",
+      "success_loss": 0,
+      "failure_loss": 1
+    }
+  ],
+  "npc_trust_policy": {
+    "decay_after_world_minutes": 20,
+    "decay_amount": 1,
+    "repair_trust": 2,
+    "decay_text": "「{npc}」对你的态度比之前冷淡了一些。",
+    "betrayal": {
+      "on_abandon_hook": true,
+      "on_critical_failure": true,
+      "on_trust_zero": true
+    },
+    "social_modifiers": {
+      "high_trust_at": 3,
+      "bonus_dice": 1,
+      "low_trust_at": 0,
+      "penalty_dice": 1
+    },
+    "behaviors": [
+      {
+        "id": "ally",
+        "min_trust": 3,
+        "text": "「{npc}」开始主动替你留意四周。",
+        "flags": [
+          "npc_ally"
+        ]
+      },
+      {
+        "id": "cold",
+        "max_trust": 0,
+        "text": "「{npc}」不再主动和你说话。",
+        "flags": [
+          "npc_hostile"
+        ]
+      }
+    ],
+    "repair_actions": {
+      "apologize": {
+        "trust_delta": 1,
+        "requires_betrayed": true
+      },
+      "compensate": {
+        "trust_delta": 2,
+        "requires_betrayed": true,
+        "consume_item": true
+      },
+      "favor": {
+        "trust_delta": 1
+      }
+    }
+  },
+  "style_guide": {
+    "tone": "黑暗、克制、低语式的悬疑。避免血腥与猎奇，恐惧来自不确定、时间压力与熟悉空间的错位。",
+    "narration": "以第二人称描写调查者所见，句子偏短，动作与感官优先于解释。每段只给一个可行动的细节，保留空白让玩家发问。",
+    "sensory": "多用纸霉、旧胶、铁锈、钟声的余震、书车滚轮的骤停、阅览灯的温度与阴影的长度来营造压迫感。",
+    "npc_voice": "夜班馆员说话简短、回避性强，用条件句（“钟响之前……”“你最好……”）代替直接警告；不明说真相，只给时间与地点的暗示。",
+    "clue_presentation": "线索以物证和记录为主：撕页的毛边、墨迹的干湿、借阅号的先后、书车滚轮停下的位置。证词之间要有可对照的矛盾，不直接给出结论。",
+    "content_rating": "青少年向：可以有失踪、旧案与心理压迫，避免细致描写暴力与自伤。",
+    "dice_and_checks": "检定结果用现场后果表现，而不是数值说明：失败意味着时间被消耗、声音被听见或门被关上。",
+    "do_not": "不要出现超自然解说员式独白；不要让NPC一次交代全部真相；不要在钟响前直接揭示地下书库的最终答案。"
+  },
+  "pacing": {
+    "target_min": 30,
+    "hard_max_min": 45,
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 7,
+        "goal": "建立倒计时与异常：撕页、书车声骤停、夜班馆员的警告。",
+        "beats": [
+          "发现登记册缺页并确认墨迹未干",
+          "听到书车滚轮在一处停住",
+          "与夜班馆员初次对话，得到第一条时间或地点暗示",
+          "选择先查期刊区、登记册还是追向地下书库入口"
+        ]
+      },
+      {
+        "id": "act2",
+        "budget_min": 15,
+        "goal": "线索搜集与证词比对：把三名失踪者的借阅记录、钟前后的行踪与旧案对照。",
+        "beats": [
+          "比对借阅号与地下书库藏书",
+          "夜班馆员的证词出现可对照的矛盾",
+          "发现有人在按记录筛选对象",
+          "钟声临近，通往书库的门或登记册遭到处置",
+          "在第九分钟前后安排一次代价：时间耗去或信任下降"
+        ]
+      },
+      {
+        "id": "act3",
+        "budget_min": 7,
+        "goal": "现场推理与抉择：在钟响前确认失踪者去向，决定带走真相或留下人。",
+        "beats": [
+          "进入地下书库或找到替代出口",
+          "面对三年前旧案的掩盖者或证据",
+          "钟声敲响，选择离开、留下或公开登记册",
+          "结算：谁被带出馆外，登记册上留下谁的姓名"
+        ]
+      }
+    ],
+    "tension_curve": "开场低语式压迫，第二幕中段因证词矛盾与门被处置而升高，钟响前后达到峰值，结尾留下未消的余味。",
+    "clock_pressure": "每逢整五分钟的推进，插入一句环境的轻微变化：灯闪一下、滚轮再响、钟摆的余震；不打断玩家行动，只提高代价。",
+    "clue_density": "每三到四分钟给出一个可核验的线索；同一线索至少在两个场景出现不同侧面，避免玩家一次拿全。",
+    "failure_handling": "检定失败不终止调查，转为消耗时间、惊动他人或失去一条证词；所有失败都应让倒计时更近。",
+    "scene_transition": "转场用声音与光线的变化完成：灯灭一段、书车声远去或靠近、钟摆的余震；不用旁白总结上一段。"
+  },
+  "npcs": [
+    {
+      "id": "night_librarian",
+      "name": "沈伯年",
+      "role": "夜班馆员，七年负责闭馆后的巡架与归书",
+      "avatar": "/static/images/avatar-night-librarian.svg",
+      "goal": "在闭馆钟响之前确保不该留下的人离开、该留下的人留下；同时确认眼前的调查者是否属于“会留下”的那一类，再决定给他多少暗示。",
+      "attitude": "克制、疏离、带一点试探性的善意。对守时、说话直接的人会松口；对追问“那晚”的人立刻闭嘴，只重复时间与地点。",
+      "knowledge": [
+        "闭馆钟共十二下，钟响后所有对外的门锁会自动落下，钥匙孔里渗出极淡的霉味。",
+        "借阅登记册每夜最后一页在钟响前被撕去一半，剩下的半边写着当夜未离馆者的姓名与借阅号。",
+        "书车滚轮在地下书库入口前停住，是因为他每晚都要在那里确认铁门是否从内侧上闩。",
+        "三名失踪者的借阅号都对应地下书库同一层的旧城地方志与馆史档案，且都是按借阅记录的先后被挑中的。",
+        "期刊区尽头那扇锈蚀铁门，钟响后会从内侧自己闩上。"
+      ],
+      "secret": "三年前那名图书管理员失踪的那晚，正是他值班；他曾在铁梯口看见有人把馆员引下书库，却选择回到阅览台继续巡架。撕页是他自己动的手，为的是让那半页记录不再被归档——他以为那是在保护某个人。",
+      "reply": "他推着书车走过半排书架才开口，视线落在登记册上：“钟响之前，别去地下书库。你要查，就查借阅号——按先后查，别按日期。”被问起三年前，他沉默几秒，只说：“那晚我值班。别的，等钟响之后再说。”",
+      "relations": [
+        {
+          "target": "informant",
+          "type": "旧同事",
+          "detail": "知道她也在替三年前的事遮掩，两人彼此试探，从不在馆内交谈。"
+        },
+        {
+          "target": "concealer",
+          "type": "被胁迫的从属者",
+          "detail": "对方掌握他当年“失职”的证据，他因此为其维持撕页的惯例。"
+        },
+        {
+          "target": "missing_reader",
+          "type": "未能拦住的人",
+          "detail": "当晚他曾三次暗示对方离馆，对方没有听懂。"
+        }
+      ]
+    },
+    {
+      "id": "informant",
+      "name": "周砚青",
+      "role": "退休编目员，在老城区开一间旧书摊；了解「失踪的图书管理员」事件内情的人",
+      "avatar": "/static/images/avatar-informant.svg",
+      "goal": "摸清调查者到底站在哪一边，再用半真半假的信息换取自己的安全；她最怕的是登记册被完整读出来。",
+      "attitude": "警惕、谨慎，语速慢，习惯先反问再回答；对礼貌且守时的人愿意多说一句真话，对咄咄逼人的人只给错误方向。",
+      "knowledge": [
+        "最近三起失踪者都在钟响前后最后一次出现在期刊区一带，且都借阅过同一批馆史档案。",
+        "登记册的撕页不是随机的：被撕掉的那半边，正是当晚真正出入过地下书库的名单。",
+        "三年前旧案的结论被草率定为“擅自离岗”，归档前那半页就被人撕了。",
+        "有人按借阅记录筛选对象，再在钟响前把人引向地下书库；这人不是夜班馆员。",
+        "她认识夜班馆员，知道一些与“有人为掩盖旧案中的错误判断而继续制造失踪”有关的隐情。"
+      ],
+      "secret": "她早年亲手替人销毁过半页登记册，手里还留着那半页的拓抄件；她一直没交出来，是因为上面有她自己的名字。",
+      "reply": "她压低声音，用笔尖敲了敲摊上的旧书脊：“别急着下结论。「失踪的图书管理员」的事，要先从旧城图书馆留下的具体痕迹查起。借阅号、撕页的毛边、书车停在哪——这些不会说谎。我说的话，你最好对照着看。”",
+      "relations": [
+        {
+          "target": "night_librarian",
+          "type": "旧同事 / 互相牵制",
+          "detail": "她知道自己替他背了一半责任，也知道他每晚在铁门前的停顿意味着什么。"
+        },
+        {
+          "target": "concealer",
+          "type": "畏惧与交易",
+          "detail": "她被迫为对方提供“哪些人值得被盯上”的信息，换取书摊保留。"
+        },
+        {
+          "target": "missing_reader",
+          "type": "愧疚对象",
+          "detail": "那晚她曾在馆外见过这名读者走进大门，却没有出声叫住他。"
+        }
+      ]
+    },
+    {
+      "id": "concealer",
+      "name": "裴明铎",
+      "role": "馆务副馆长，负责档案归档与夜间闭馆流程；三年前旧案的实际掩盖者",
+      "avatar": "/static/images/avatar-concealer.svg",
+      "goal": "在钟响前把撕页补齐、把调查者拖到钟响之后，让这一夜照旧“合上”；若办不到，就让他成为登记册上的下一行。",
+      "attitude": "温和、条理清楚、从不直接威胁；用“流程”“规定”“你太累了”取代警告，越靠近钟响越显得殷勤。",
+      "knowledge": [
+        "三年前那晚，失踪的图书管理员不是擅自离岗，而是被一份伪造的借阅记录引下书库。",
+        "地下书库里有几处空位，是同一批书被人按顺序取走留下的；这些空位对应近来的失踪者。",
+        "钟响之后，所有未离馆者的痕迹会被慢慢抹平，登记册上会多出一行墨迹未干的姓名。",
+        "替代出口在期刊区尽头的铁门后，但只有从内侧上闩的那扇门才能通向馆外。"
+      ],
+      "secret": "当年他说服过馆员，让对方相信地下书库有人在等他；他靠持续制造新的失踪，把那次草率判断的错处伪装成“仍然未结的现案”。他并不知道书库深处如今究竟变成了什么。",
+      "reply": "他把登记册合上一半，掌心压住撕页的毛边：“规矩是流程，不是秘密。钟响之前，你什么都不必写；钟响之后，馆里自然会替你写完。”他笑了一下，“你要是真担心那些读者，就陪他们把这一夜走完。”",
+      "relations": [
+        {
+          "target": "night_librarian",
+          "type": "胁迫关系",
+          "detail": "用对方三年前的沉默要挟他继续撕页，从不承认这是要挟。"
+        },
+        {
+          "target": "informant",
+          "type": "交易对象",
+          "detail": "需要她的旧案记忆，又忌惮她手里那半页拓抄件。"
+        },
+        {
+          "target": "missing_reader",
+          "type": "诱引者",
+          "detail": "正是他用一份伪造的借阅记录把年轻人引向地下书库。"
+        }
+      ]
+    },
+    {
+      "id": "missing_reader",
+      "name": "何书言",
+      "role": "当晚没有走出大门的读者，藏身于期刊区与地下书库之间的夹排书架后",
+      "avatar": "/static/images/avatar-missing-reader.svg",
+      "goal": "在钟响前找到一条能出去的路；他其实并不想被人救，而是想确认那份借阅记录是谁替他开的。",
+      "attitude": "惊惧、警觉、说话前先看走廊尽头；对温和、不催问的人愿意交出他手里的东西，对试图强行带走他的人会躲进灯光照不到的地方。",
+      "knowledge": [
+        "他的借阅号被人替他补在登记册上，签名不是他的笔迹。",
+        "有人用一张便条告诉他在钟响前到地下书库入口“有人等他”。",
+        "他下过铁梯，看见几排书架上被人按顺序抽走的空位；再往深处走时听见书车滚轮停在自己头顶。"
+      ],
+      "secret": "他不是偶然进来的读者：三个月前他就在馆史档案里认出了一个亲戚的名字，是为了查那名字才把自己的借阅号留在了登记册上。",
+      "reply": "他背贴着书架，把那张便条递过来一半就不肯再松手：“钟响之前……我本来只想查一行字。你别问我叫什么，登记册上那个不是我写的。”",
+      "relations": [
+        {
+          "target": "concealer",
+          "type": "被诱引者",
+          "detail": "他记得那声音是礼貌的、像在念规定的，可没敢抬头。"
+        },
+        {
+          "target": "night_librarian",
+          "type": "误解对象",
+          "detail": "他认定滚轮的骤停是警告，却不知道那晚对方曾反复赶人。"
+        },
+        {
+          "target": "informant",
+          "type": "未曾对话的线索提供者",
+          "detail": "摊上的旧书脊上留着她写的一行批注，正是他查馆史档案的起点。"
+        }
+      ]
+    }
+  ],
+  "character_requirements": {
+    "minimums": {
+      "str": 10,
+      "dex": 8,
+      "int": 10,
+      "con": 8,
+      "cha": 8
+    },
+    "recommended": {
+      "str": 12,
+      "dex": 8,
+      "int": 12,
+      "con": 8,
+      "cha": 8
+    },
+    "party": [
+      {
+        "attribute": "int",
+        "min": 12,
+        "at_least": 1
+      },
+      {
+        "attribute": "str",
+        "min": 12,
+        "at_least": 1
+      }
+    ],
+    "notes": "所有人 INT ≥ 10、STR ≥ 10；队伍中至少 1 人 INT ≥ 12、1 人 STR ≥ 12。建议至少一人具备查阅档案/登记册的记录能力，一人能在钟响前强行拉开从内侧上闩的铁门。"
+  },
+  "case_facts": {
+    "id": "case_generated",
+    "subject": "三年前失踪的图书管理员与近三夜未离馆读者",
+    "place": "旧城图书馆期刊区—地下书库",
+    "item": "借阅登记册（最后一页被撕去一半）",
+    "time_anchor": "闭馆钟响前二十分钟（21:40—22:00）及三年前同一夜",
+    "motive": "裴明铎为掩盖三年前草率定性“擅自离岗”的错处，持续制造新的失踪",
+    "cause": "裴明铎按借阅记录筛选借过馆史档案的人，用伪造记录与便条把人引向地下书库；沈伯年被迫撕页维持惯例",
+    "element": "悬疑",
+    "mechanic": "调查",
+    "causal_chain": [
+      {
+        "id": "fact_kn_01",
+        "node_id": "kn_01",
+        "who": "沈伯年、何书言",
+        "when": "21:40前后",
+        "where": "借阅台与期刊区",
+        "what": "登记册最新页被撕去一半，墨迹未干；何书言未离馆，书车滚轮在地下书库入口前骤停",
+        "why": "沈伯年按惯例撕页并确认铁门是否上闩；裴明铎已把何书言引到期刊区",
+        "evidence": "撕页毛边、未干墨迹、滚轮骤停位置"
+      },
+      {
+        "id": "fact_kn_02a",
+        "node_id": "kn_02a",
+        "who": "裴明铎、近三夜失踪者",
+        "when": "连续三夜21:50—22:05",
+        "where": "期刊区与地下书库入口",
+        "what": "三名失踪者借阅号都对应地下书库同一层旧城地方志与馆史档案，且按借阅先后被挑中",
+        "why": "裴明铎需要新的失踪来维持“现案未结”的假象",
+        "evidence": "借阅号顺序、书库空位、登记册剩余半页姓名"
+      },
+      {
+        "id": "fact_kn_02b",
+        "node_id": "kn_02b",
+        "who": "周砚青、沈伯年",
+        "when": "三年前与近日",
+        "where": "旧书摊与图书馆",
+        "what": "周砚青承认撕页是沈伯年所为但非主使；三年前旧案结论被草率定为擅自离岗",
+        "why": "周砚青为自保只给半真信息，沈伯年因被要挟而沉默",
+        "evidence": "半页拓抄件、旧同事证词、铁门内侧上闩痕迹"
+      },
+      {
+        "id": "fact_kn_03",
+        "node_id": "kn_03",
+        "who": "裴明铎、何书言、沈伯年",
+        "when": "22:00钟响前",
+        "where": "地下书库铁门与期刊区侧门",
+        "what": "裴明铎用伪造借阅记录与便条诱何书言下书库；沈伯年曾在铁梯口看见却退回阅览台；唯一出口是期刊区尽头从内侧上闩的铁门",
+        "why": "裴明铎要在钟响后让未离馆者痕迹被抹平，登记册多出下一行",
+        "evidence": "伪造签名便条、被反复描改的日期、侧门内侧闩"
+      }
+    ]
+  },
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "引子：闭馆钟前的半页登记册",
+      "scene_id": "start",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            },
+            {
+              "skill": "psychology",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "21:40，借阅台登记册最新页被撕去一半且墨迹未干；沈伯年在阴影里说“钟响之前，你最好别去地下书库”；书车滚轮在地下书库入口前骤停；何书言今晚未离馆。"
+      ],
+      "links": [
+        {
+          "to": "kn_02a",
+          "kind": "clue",
+          "bridge": "借阅号与滚轮停住的位置把你推向地下书库入口",
+          "condition": "kn_01_resolved",
+          "keywords": [
+            "调查",
+            "下册",
+            "书库",
+            "借阅号",
+            "查看",
+            "搜索"
+          ],
+          "fallback": true
+        },
+        {
+          "to": "kn_02b",
+          "kind": "clue",
+          "bridge": "登记册的撕页惯例需要找知情者问清",
+          "condition": "kn_01_resolved",
+          "keywords": [
+            "问",
+            "打听",
+            "交谈",
+            "周砚青",
+            "知情",
+            "人物"
+          ],
+          "fallback": true
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "saw_register"
+        ],
+        "critical_success": [
+          "saw_register",
+          "heard_rolling"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -1
+      },
+      "key_items": [
+        {
+          "name": "撕页登记册",
+          "description": "最新页被撕去一半，毛边新，墨迹未干；剩余半页有一行未写完的借阅号。",
+          "clue_id": "clue_01"
+        }
+      ],
+      "session_items": [],
+      "beats_required": 2,
+      "pressure": "normal",
+      "guidance": {
+        "story": "先确认登记册撕页的干湿与毛边，再听书车滚轮停在哪里。 必须兑现的事实：21:40，借阅台登记册最新页被撕去一半且墨迹未干；沈伯年在阴影里说“钟响之前，你最好别去地下书库”；书车滚轮在地下书库入口前骤停；何书言今晚未离馆。",
+        "standard": "沈伯年只给时间与地点暗示，不一次交代真相。",
+        "hardcore": "失败会耗去钟响前的时间。"
+      },
+      "scene_card": {
+        "narrative_direction": "灯只亮最后一盏，登记册摊开，滚轮声在走廊深处骤停。",
+        "scene_setting": "start",
+        "key_points": [
+          "撕页毛边",
+          "未干墨迹",
+          "书车骤停",
+          "沈伯年的警告"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "normal",
+          "beats_required": 2
+        }
+      }
+    },
+    {
+      "id": "kn_02a",
+      "title": "追查线：借阅号与地下书库空位",
+      "scene_id": "clue",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "athletics",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "三名失踪者的借阅号按先后对应地下书库同一层旧城地方志与馆史档案；书架上有被按顺序抽走的空位；期刊区尽头铁门锈蚀，钟响后会从内侧自己闩上。"
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "空位顺序与铁门内侧闩把线索收拢到终局",
+          "condition": "kn_02a_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "found_shelf_gap"
+        ],
+        "critical_success": [
+          "found_shelf_gap",
+          "knows_order"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -1
+      },
+      "key_items": [
+        {
+          "name": "借阅号顺序单",
+          "description": "抄下三名失踪者借阅号与书库空位的对应顺序。",
+          "clue_id": "clue_02a"
+        }
+      ],
+      "session_items": [],
+      "beats_required": 3,
+      "pressure": "high",
+      "guidance": {
+        "story": "核对借阅号与空位的先后，不要按日期查。 必须兑现的事实：三名失踪者的借阅号按先后对应地下书库同一层旧城地方志与馆史档案；书架上有被按顺序抽走的空位；期刊区尽头铁门锈蚀，钟响后会从内侧自己闩上。",
+        "standard": "空位不是随机翻动，是同一批书被依次取走。",
+        "hardcore": "铁门可能在你查看时从内侧落闩。"
+      },
+      "scene_card": {
+        "narrative_direction": "地下书库铁栈道气味混着纸霉与铁锈，空位像被按顺序挖走。",
+        "scene_setting": "clue",
+        "key_points": [
+          "借阅号顺序",
+          "书库空位",
+          "铁门内侧闩"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "high",
+          "beats_required": 3
+        }
+      }
+    },
+    {
+      "id": "kn_02b",
+      "title": "人物线：周砚青的半页拓抄件",
+      "scene_id": "social",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "psychology",
+              "gte": 50
+            },
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "周砚青承认登记册撕页是沈伯年动的手，但主使另有其人；她手里有半页拓抄件，上面有她自己的名字；三年前旧案被草率定为擅自离岗；裴明铎不是夜班馆员却在按借阅记录筛选对象。"
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "拓抄件与主使的名字把人物线并回终局",
+          "condition": "kn_02b_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "route_ally"
+        ],
+        "critical_success": [
+          "route_ally",
+          "trusted_ally"
+        ],
+        "failure": [
+          "route_ally_cost"
+        ],
+        "critical_failure": [
+          "route_ally_cost"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -1
+      },
+      "key_items": [
+        {
+          "name": "半页拓抄件",
+          "description": "从旧登记册拓下的半页，能辨出三名失踪者与三年前馆员的借阅号，角落有周砚青的旧签名。",
+          "clue_id": "clue_02b"
+        }
+      ],
+      "session_items": [],
+      "beats_required": 3,
+      "pressure": "high",
+      "guidance": {
+        "story": "先让她确认你守时，再问半页去了哪里。 必须兑现的事实：周砚青承认登记册撕页是沈伯年动的手，但主使另有其人；她手里有半页拓抄件，上面有她自己的名字；三年前旧案被草率定为擅自离岗；裴明铎不是夜班馆员却在按借阅记录筛选对象。",
+        "standard": "她先反问再回答，只给可对照的细节。",
+        "hardcore": "咄咄逼人只会得到错误方向。"
+      },
+      "scene_card": {
+        "narrative_direction": "旧书摊的灯很低，她用笔尖敲书脊，先问你站在哪一边。",
+        "scene_setting": "social",
+        "key_points": [
+          "半页拓抄件",
+          "周砚青的旧签名",
+          "主使不是沈伯年"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "high",
+          "beats_required": 3
+        }
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "终局：钟响前的铁门",
+      "scene_id": "final",
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "investigation",
+              "gte": 50
+            },
+            {
+              "skill": "athletics",
+              "gte": 50
+            },
+            {
+              "skill": "psychology",
+              "gte": 50
+            },
+            {
+              "skill": "listen",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "required_facts": [
+        "裴明铎用伪造借阅记录与便条把何书言引向地下书库；沈伯年承认三年前在铁梯口看见却退回阅览台；期刊区尽头铁门是唯一侧门，必须从内侧拉开；钟响后未离馆者痕迹被抹平，登记册会多出一行墨迹未干的姓名。"
+      ],
+      "links": [],
+      "flags_by_outcome": {
+        "success": [
+          "final_choice_ready"
+        ],
+        "critical_success": [
+          "final_choice_ready",
+          "has_register"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -2
+      },
+      "key_items": [],
+      "session_items": [],
+      "beats_required": 3,
+      "pressure": "high",
+      "guidance": {
+        "story": "在钟响前决定带谁、带什么从哪扇门出去。 必须兑现的事实：裴明铎用伪造借阅记录与便条把何书言引向地下书库；沈伯年承认三年前在铁梯口看见却退回阅览台；期刊区尽头铁门是唯一侧门，必须从内侧拉开；钟响后未离馆者痕迹被抹平，登记册会多出一行墨迹未干的姓名。",
+        "standard": "裴明铎越殷勤，越是在拖时间。",
+        "hardcore": "钟响后所有对外门锁落下，侧门从内侧闩死。"
+      },
+      "scene_card": {
+        "narrative_direction": "铁门内侧的闩落下一半，钟摆余震从地板传上来。",
+        "scene_setting": "final",
+        "key_points": [
+          "伪造便条",
+          "三年前铁梯口",
+          "侧门内侧闩",
+          "钟响后的合上"
+        ],
+        "tone": "黑暗",
+        "character_state_keyframe": {
+          "pressure": "high",
+          "beats_required": 3
+        }
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "借阅台摊开的登记册最新页被撕去一半，毛边还新，墨迹未干；剩下的半页上有一行没写完的借阅号，末尾停在你今晚见过的读者何书言的编号前一位。",
+      "critical_detail": "撕页发生在钟响前二十分钟内；沈伯年承认是他撕的，但只说“按惯例”；剩余半页的借阅号与三名失踪者的借阅记录连着。",
+      "node_id": "kn_01",
+      "tier": "core",
+      "source_group": "physical",
+      "conclusion_ids": [
+        "concl_generated_source"
+      ]
+    },
+    {
+      "id": "clue_02a",
+      "text": "地下书库同一层旧城地方志与馆史档案的书架上，有三处被反复抽走的空位；空位前的借阅号顺序与登记册剩余半页的姓名顺序一致，最近一处还留着新压痕。",
+      "critical_detail": "三名失踪者不是随机被选：借阅号按先后排成一条筛选线，书库空位对应他们借过的同一批档案。",
+      "node_id": "kn_02a",
+      "tier": "core",
+      "source_group": "observation",
+      "conclusion_ids": [
+        "concl_generated_source"
+      ]
+    },
+    {
+      "id": "clue_02b",
+      "text": "周砚青从旧书摊账本里抽出一张半页拓抄件，纸背有她自己的旧签名；拓件上三名失踪者的借阅号旁边，多出三年前那名图书管理员的编号，归档日期被人反复描改。",
+      "critical_detail": "周砚青承认撕页是沈伯年动的手，但主使不是他；她因拓件上有自己的名字而一直不敢交出。",
+      "node_id": "kn_02b",
+      "tier": "core",
+      "source_group": "document",
+      "conclusion_ids": [
+        "concl_generated_source"
+      ]
+    },
+    {
+      "id": "clue_03",
+      "text": "何书言交出一张便条：字迹礼貌、像在念规定，约他在钟响前到地下书库入口“有人等他”；便条上的借阅记录是伪造的，签名不是他的笔迹。沈伯年也承认三年前在铁梯口看见过有人被引下书库，却退回阅览台继续巡架。",
+      "critical_detail": "伪造借阅记录与便条指向裴明铎；唯一侧门在期刊区尽头铁门后，必须从内侧拉开；钟响后未离馆者痕迹会被抹平。",
+      "node_id": "kn_03",
+      "tier": "core",
+      "source_group": "testimony",
+      "conclusion_ids": [
+        "concl_generated_source"
+      ]
+    }
+  ],
+  "conclusions": [
+    {
+      "id": "concl_generated_source",
+      "text": "你确认：近三夜失踪者都因借阅过同一批旧城地方志与馆史档案，被裴明铎按借阅记录筛选，再用伪造记录与便条引向地下书库；三年前那名图书管理员也是被同一手法引走，旧案被草率定为擅自离岗；沈伯年被迫撕页并保持沉默，周砚青手里有半页拓抄件。",
+      "core": true,
+      "min_evidence": 2,
+      "independent_groups": 2,
+      "evidence_pool": [
+        "clue_01",
+        "clue_02a",
+        "clue_02b",
+        "clue_03"
+      ],
+      "unlocks": {
+        "flags": [
+          "knows_generated_source",
+          "knows_concealer"
+        ]
+      },
+      "hint": "还缺一条能独立印证“按借阅记录筛选对象”的现场证据。"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_true",
+      "title": "在钟响前把登记册带出去",
+      "choice": "take_register",
+      "choice_label": "带出登记册与拓抄件，公开三年前旧案",
+      "choice_narrative": "你抢在钟响前把撕页登记册和半页拓抄件带出馆外，让旧案与今夜的失踪一起见光。",
+      "condition": "clues>=3",
+      "keywords": [
+        "真相",
+        "登记册",
+        "公开",
+        "揭发",
+        "带出",
+        "旧案"
+      ],
+      "summary": "你带出了能指认裴明铎的记录，旧案不再被“合上”。",
+      "epilogue": "钟声在身后敲完十二下；第二天，旧城图书馆的门锁第一次没有渗出霉味。"
+    },
+    {
+      "id": "ending_bond",
+      "title": "先带何书言离开地下书库",
+      "choice": "rescue_he",
+      "choice_label": "先救何书言，再从期刊区侧门离馆",
+      "choice_narrative": "你不再追裴明铎，先把何书言从夹排书架后拉出来，从内侧拉开铁门离开。",
+      "condition": "flag:hook_person_endangered",
+      "keywords": [
+        "救",
+        "何书言",
+        "带他",
+        "先救",
+        "侧门",
+        "带离"
+      ],
+      "summary": "何书言活着走出了图书馆，但登记册还留在借阅台上。",
+      "epilogue": "他在馆外回头看了一眼，说登记册上那个名字不是他写的；你们都知道还有半页没找回来。"
+    },
+    {
+      "id": "ending_ally",
+      "title": "与周砚青并肩补齐半页",
+      "choice": "ally_zhou",
+      "choice_label": "信任周砚青，用拓抄件补全登记册",
+      "choice_narrative": "你把拓抄件交回周砚青手里，两人在钟响前把撕去的半页对回原处。",
+      "condition": "flag:route_ally",
+      "keywords": [
+        "周砚青",
+        "拓抄件",
+        "一起",
+        "并肩",
+        "补全"
+      ],
+      "summary": "你与周砚青一起补全了登记册，也一起背下了她当年的名字。",
+      "epilogue": "拓抄件上的旧签名没有消失；她说这一次至少不是她一个人看见。"
+    },
+    {
+      "id": "ending_escape",
+      "title": "在钟响前独自离馆",
+      "choice": "leave",
+      "choice_label": "不再深入，趁钟响前离开旧城图书馆",
+      "choice_narrative": "你合上登记册，在第十一下钟声前走出正门，把走廊深处的滚轮声留在身后。",
+      "condition": null,
+      "keywords": [
+        "离开",
+        "逃",
+        "撤退",
+        "退出",
+        "放弃"
+      ],
+      "summary": "你活着离开了，但今夜未离馆的人被留在了钟声里。",
+      "epilogue": "后来你路过旧城图书馆，看见借阅台还摊着一本登记册，最新一页又缺了一半。"
+    },
+    {
+      "id": "ending_cost",
+      "title": "把铁门从内侧闩上",
+      "choice": "hold",
+      "choice_label": "按现有线索稳住局面，等天亮再说",
+      "choice_narrative": "你没有追到书库深处，只把期刊区铁门从内侧闩好，挡住钟响后的那阵“合上”。",
+      "condition": null,
+      "default": true,
+      "keywords": [
+        "稳住",
+        "按兵不动",
+        "等天亮",
+        "暂时"
+      ],
+      "summary": "局面暂时被挡住，但裴明铎还在馆里，登记册也还缺半页。",
+      "epilogue": "天亮时铁门还在，门后的滚轮声却像在等下一次闭馆。"
+    },
+    {
+      "id": "ending_doom",
+      "title": "钟声之后，门从内侧合上",
+      "condition": "outcome:critical_failure",
+      "summary": "你没能赶在钟响前离开，图书馆把这一夜连同你的痕迹一起合上了。",
+      "epilogue": "第二天登记册上多了一行墨迹未干的姓名，没有人记得它是什么时候写上去的。"
+    },
+    {
+      "id": "ending_failure",
+      "title": "半页记录留在馆里",
+      "condition": "outcome:failure",
+      "guaranteed": true,
+      "summary": "你没能查清全部真相，半页记录仍留在馆里，代价留了下来。",
+      "epilogue": "你带着未完成的线索离开；下一次闭馆钟响前，书车滚轮还会在同一处停住。"
+    }
+  ],
+  "hook_events": [
+    {
+      "id": "hook_generated_person",
+      "node_id": "kn_01",
+      "node_ids": [
+        "kn_01"
+      ],
+      "field": "important_person",
+      "text": "借阅台半页登记册的毛边旁，你看见与「{value}」有关的借阅号；对方今晚也进了馆。",
+      "flags": [
+        "hook_person_endangered"
+      ],
+      "san_loss": "1",
+      "npc_id": "informant",
+      "npc_trust_delta": 1,
+      "trust_text": [
+        {
+          "min_trust": 2,
+          "text": "周砚青看见你盯着那行借阅号，沉默一会儿，主动说出与「{value}」有关的一个名字。"
+        }
+      ],
+      "followup": {
+        "after_world_minutes": 3,
+        "text": "你听见「{value}」的声音从期刊区尽头传来；回头时，只有书车滚轮停住的位置。",
+        "san_loss": "1d2",
+        "flags": [
+          "hook_person_in_danger"
+        ]
+      }
+    },
+    {
+      "id": "hook_generated_item",
+      "node_id": "kn_01",
+      "node_ids": [
+        "kn_01"
+      ],
+      "field": "precious_item",
+      "text": "你发现「{value}」被动过，登记册封底的旧书标被揭起一角，留下一个不该出现的缺口。",
+      "flags": [
+        "hook_item_at_risk"
+      ]
+    },
+    {
+      "id": "hook_generated_place",
+      "node_id": "kn_03",
+      "node_ids": [
+        "kn_03"
+      ],
+      "field": "meaningful_place",
+      "text": "终局所在的「{value}」与地下书库入口重合：铁门内侧的闩已经落下一半。",
+      "flags": [
+        "hook_place_claimed"
+      ]
+    }
+  ],
+  "narrative_signals": {
+    "schema_version": "narrative_signals.v1",
+    "story_arc": {
+      "id": "rising",
+      "label": "逐步升级",
+      "description": "从半页登记册的异常开始，沿借阅号与证词逐层收紧，在钟响前的高潮处收束；玩家可用查档、问人或直接下书库改变节奏。"
+    },
+    "turning_points": [
+      {
+        "id": "hook",
+        "label": "入场钩子",
+        "role": "hook",
+        "position": 0.15
+      },
+      {
+        "id": "midpoint",
+        "label": "中点反转",
+        "role": "reversal",
+        "position": 0.5
+      },
+      {
+        "id": "climax",
+        "label": "钟响前的铁门抉择",
+        "role": "climax",
+        "position": 0.85
+      }
+    ],
+    "conflict": {
+      "goal": "在闭馆钟响前查明近三夜失踪者去向，并确认三年前旧案与裴明铎的掩盖关系",
+      "opposition": "裴明铎及被迫维持撕页惯例的沈伯年",
+      "stakes": "何书言与尚未离馆者的安全、登记册能否被带出馆外",
+      "complication": "每次查证都会消耗钟响前的时间；证词互相矛盾，铁门可能被从内侧闩上",
+      "resolution_options": [
+        "带出登记册与拓抄件公开旧案",
+        "先救何书言再从侧门离馆",
+        "与周砚青合作补全半页",
+        "钟响前独自离开"
+      ]
+    },
+    "plot_functions": [],
+    "target_duration_min": 30
+  },
+  "mock_script": {
+    "stages": [
+      {
+        "id": "start",
+        "when": {
+          "mode": "start"
+        },
+        "narration": "玩家的冒险设想：旧城图书馆夜里连续有人失踪，调查者要在闭馆钟响前查明真相。在此前提下，一场悬疑风格的故事：线索、秘密与反转。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「夜班馆员」的过去有关。 角色剧情钩子：重要之人：失踪的图书管理员；意义深长之地：旧城图书馆；珍贵之物：借阅登记册 你站在故事的入口，周围的一切都在暗示这里发生过什么。你下一步做什么？"
+      },
+      {
+        "id": "kn_01",
+        "when": {
+          "current_node_id": "kn_01"
+        },
+        "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "investigation",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "clue"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_01",
+              "outcome": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "id": "kn_02a",
+        "when": {
+          "current_node_id": "kn_02a"
+        },
+        "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "athletics",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "clue"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_02a",
+              "outcome": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "id": "kn_02b",
+        "when": {
+          "current_node_id": "kn_02b"
+        },
+        "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "psychology",
+              "dc": 50
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "social"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_02b",
+              "outcome": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "id": "kn_03",
+        "when": {
+          "current_node_id": "kn_03"
+        },
+        "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+        "narration_by_state": {
+          "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+          "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+          "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+          "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+        },
+        "tool_calls": [
+          {
+            "tool": "check_skill",
+            "args": {
+              "skill": "occult",
+              "dc": 40
+            }
+          },
+          {
+            "tool": "move_token",
+            "args": {
+              "token_id": "player",
+              "to": "final"
+            }
+          },
+          {
+            "tool": "resolve_node",
+            "args": {
+              "node_id": "kn_03",
+              "outcome": "pending"
+            }
+          }
+        ]
+      }
+    ],
+    "fallback": "悬疑的线索还在暗处。你可以继续调查，或向知情者提问。"
+  },
+  "blueprint": {
+    "schema_version": "story_blueprint.v1",
+    "blueprint_version": 1,
+    "id": "bp:generated_20261217",
+    "title": "关于线索的无声记录",
+    "source": "generated",
+    "status": "approved",
+    "stage_order": [
+      "theme",
+      "world",
+      "characters",
+      "outline",
+      "scene_cards",
+      "prose"
+    ],
+    "stages": {
+      "theme": {
+        "stage": "theme",
+        "id": "generated_20261217:theme",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [],
+        "content": {
+          "schema_version": "1.0",
+          "id": "generated_20261217",
+          "title": "闭馆钟响之前",
+          "premise": "旧城图书馆连续数夜有人失踪，所有线索都指向闭馆后仍未离馆的人。调查者必须在闭馆钟响前查明真相：失踪者去了哪里，夜班馆员为何对借阅登记册讳莫如深，以及钟声之后图书馆究竟会变成什么。核心玩法围绕线索搜集、证词比对与现场推理展开，故事与角色「夜班馆员」的过去紧密相关——失踪的图书管理员、旧城图书馆与那本借阅登记册，都是揭开真相的关键。",
+          "opening": "夜里九点四十分，旧城图书馆只剩最后一盏阅览灯还亮着。闭馆钟将在二十分钟后敲响，而今晚又有一名读者没有走出大门。你在借阅台前发现一本摊开的登记册，最新一页被人撕去一半，墨迹未干。走廊深处传来书车滚轮的声音，随后戛然而止。夜班馆员站在阴影里，低声说：“钟响之前，你最好别去地下书库。”你下一步做什么？",
+          "genre": "悬疑",
+          "tone": "黑暗",
+          "content_rating": "teen",
+          "difficulty": "standard",
+          "ruleset": {
+            "id": "custom_d100",
+            "version": "2.0",
+            "character_schema_version": "2.0"
+          },
+          "duration": {
+            "target_min": 30,
+            "hard_max_min": 45,
+            "acts": [
+              {
+                "id": "act1",
+                "budget_min": 7
+              },
+              {
+                "id": "act2",
+                "budget_min": 15
+              },
+              {
+                "id": "act3",
+                "budget_min": 7
+              }
+            ]
+          },
+          "players": {
+            "min": 1,
+            "recommended": 2,
+            "max": 4
+          },
+          "tags": [
+            "mystery",
+            "investigation",
+            "dark"
+          ],
+          "tag_labels": [
+            "悬疑",
+            "调查",
+            "黑暗"
+          ]
+        },
+        "content_hash": "5c06cea9f736dcc2"
+      },
+      "world": {
+        "stage": "world",
+        "id": "generated_20261217:world",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme"
+        ],
+        "content": {
+          "scene": {
+            "id": "generated_20261217",
+            "name": "悬疑的故事",
+            "map_mode": "zone",
+            "zones": [
+              {
+                "id": "start",
+                "name": "入口",
+                "kind": "town",
+                "visible": true,
+                "detail": "悬疑故事的入口，线索从这里开始。"
+              },
+              {
+                "id": "clue",
+                "name": "现场",
+                "kind": "event",
+                "visible": false,
+                "detail": "与悬疑或调查有关的地点。"
+              },
+              {
+                "id": "social",
+                "name": "知情者所在",
+                "kind": "event",
+                "visible": false,
+                "detail": "与悬疑或调查有关的地点。"
+              },
+              {
+                "id": "final",
+                "name": "终局",
+                "kind": "event",
+                "visible": false,
+                "detail": "与悬疑或调查有关的地点。"
+              }
+            ],
+            "tokens": [
+              {
+                "id": "player",
+                "name": "你",
+                "position": "start",
+                "visible": true
+              }
+            ]
+          },
+          "worldbook": [
+            {
+              "id": "wb_clock_curfew",
+              "keywords": [
+                "闭馆钟",
+                "钟声",
+                "闭馆",
+                "九点四十",
+                "倒计时"
+              ],
+              "text": "旧城图书馆的闭馆钟在夜里十点整敲响，共十二下，声音闷而长，像从地下传上来的。钟响之后，馆内所有对外的门锁会自动落下，钥匙孔里会渗出极淡的霉味。老馆员们私下说，钟声不是催人离开，而是“把该留下的人留下来”。调查者若在钟响时仍在地下书库或走廊深处，将无法从正门离开，只能另寻出口。"
+            },
+            {
+              "id": "wb_register_book",
+              "keywords": [
+                "借阅登记册",
+                "登记册",
+                "借阅记录",
+                "撕去的一半",
+                "墨迹"
+              ],
+              "text": "借阅登记册按夜班时段分册，每册封底都贴着一张泛黄的旧书标。自三年前起，登记册的最后一页会在闭馆钟前被撕去一半，剩下的半边写着当夜未离馆者的姓名与借阅号，却从未有人来补全。夜班馆员对此讳莫如深，若被追问，会先确认调查者是否在钟响后会留下。"
+            },
+            {
+              "id": "wb_night_librarian",
+              "keywords": [
+                "夜班馆员",
+                "馆员",
+                "阴影",
+                "书车",
+                "滚轮"
+              ],
+              "text": "夜班馆员在旧城图书馆已待了七年，独自负责闭馆后的巡架与归书。三年前，一名图书管理员在馆内失踪，当晚正是他值班；此后他开始在钟响前推着书车逐层巡架，滚轮声会在某个固定位置停住——地下书库入口前。他说话简短，回避“那晚”的一切，但对守时的调查者仍会留一条暗示。"
+            },
+            {
+              "id": "wb_basement",
+              "keywords": [
+                "地下书库",
+                "书库",
+                "地下",
+                "铁梯",
+                "栈道"
+              ],
+              "text": "地下书库不对外开放，入口在期刊区尽头的一扇铁门后，门锁锈蚀但从内侧上闩。书库内是双层铁栈道和密排书架，空气里有纸霉、旧胶和铁锈混合的气味。三起失踪者的借阅号都对应这一层的藏书；书架深处有几处被反复翻动的空位，像有人按顺序取走同一批书。"
+            },
+            {
+              "id": "wb_missing_pattern",
+              "keywords": [
+                "失踪",
+                "失踪者",
+                "连续数夜",
+                "没走出大门"
+              ],
+              "text": "连续三夜的失踪者都持有当晚的借阅记录，且都在闭馆钟前后最后一次出现在期刊区一带。他们的共同点是曾借阅同一批旧城地方志与馆史档案，并且都在登记册的撕页上留有姓名。失踪并非随机：有人按借阅记录筛选对象，再在钟响前把人引向地下书库。"
+            },
+            {
+              "id": "wb_old_case",
+              "keywords": [
+                "旧案",
+                "三年前",
+                "错误判断",
+                "掩盖"
+              ],
+              "text": "三年前馆内曾发生过一起未结的旧案：一名图书管理员在闭馆后失踪，当时的调查草率地将其定为擅自离岗。那本借阅登记册记录了当晚实际出入的人，却在归档前被撕去半页。如今仍有人为掩盖那次的错误判断，持续让知情者“消失”，并借失踪制造假象。"
+            },
+            {
+              "id": "wb_clock_after",
+              "keywords": [
+                "钟声之后",
+                "之后",
+                "会变成什么",
+                "变换",
+                "锁定"
+              ],
+              "text": "钟响之后，图书馆不会消失，而是“合上”：走廊灯光逐段熄灭，书架归位，被翻动的书回到原处，所有未离馆者的痕迹被慢慢抹平。留下的人会发现自己反复回到同一排书架前，而登记册上多出一行墨迹未干的姓名。只有在钟响前离馆或找到出口的人，才能把真相带出去。"
+            }
+          ],
+          "world_events": [
+            {
+              "id": "we_1",
+              "at_min": 10,
+              "text": "天色进一步暗下去，悬疑的迹象变得更明显。"
+            },
+            {
+              "id": "we_2",
+              "at_min": 20,
+              "text": "你听见远处传来与悬疑有关的动静，时间不多了。"
+            },
+            {
+              "id": "we_3",
+              "at_min": 25,
+              "text": "悬疑的源头开始收拢，局势即将失控。"
+            }
+          ],
+          "npc_events": [
+            {
+              "id": "informant_ally_help",
+              "npc_id": "informant",
+              "min_trust": 3,
+              "at_world_minutes": 15,
+              "text": "知情者在拐角等你，塞给你一张写着地址的纸条。",
+              "flags": [
+                "informant_helped"
+              ],
+              "grant_item": {
+                "item_type": "session_item",
+                "target_container": "personal",
+                "name": "地址纸条",
+                "description": "知情者塞给你的纸条，上面写着一个地址。",
+                "uses": 1
+              },
+              "reveal_zones": [
+                "start"
+              ]
+            }
+          ],
+          "san_triggers": [
+            {
+              "id": "san_kn_01",
+              "node_id": "kn_01",
+              "beat": 2,
+              "trigger": "在「引子：悬疑」直面悬疑留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            },
+            {
+              "id": "san_kn_02a",
+              "node_id": "kn_02a",
+              "beat": 2,
+              "trigger": "在「追查线：调查」直面悬疑留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            },
+            {
+              "id": "san_kn_02b",
+              "node_id": "kn_02b",
+              "beat": 2,
+              "trigger": "在「人物线：知情者」直面悬疑留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            },
+            {
+              "id": "san_kn_03",
+              "node_id": "kn_03",
+              "beat": 2,
+              "trigger": "在「终局：悬疑的抉择」直面悬疑留下的异常痕迹",
+              "check_kind": "sanity",
+              "success_loss": 0,
+              "failure_loss": 1
+            }
+          ],
+          "npc_trust_policy": {
+            "decay_after_world_minutes": 20,
+            "decay_amount": 1,
+            "repair_trust": 2,
+            "decay_text": "「{npc}」对你的态度比之前冷淡了一些。",
+            "betrayal": {
+              "on_abandon_hook": true,
+              "on_critical_failure": true,
+              "on_trust_zero": true
+            },
+            "social_modifiers": {
+              "high_trust_at": 3,
+              "bonus_dice": 1,
+              "low_trust_at": 0,
+              "penalty_dice": 1
+            },
+            "behaviors": [
+              {
+                "id": "ally",
+                "min_trust": 3,
+                "text": "「{npc}」开始主动替你留意四周。",
+                "flags": [
+                  "npc_ally"
+                ]
+              },
+              {
+                "id": "cold",
+                "max_trust": 0,
+                "text": "「{npc}」不再主动和你说话。",
+                "flags": [
+                  "npc_hostile"
+                ]
+              }
+            ],
+            "repair_actions": {
+              "apologize": {
+                "trust_delta": 1,
+                "requires_betrayed": true
+              },
+              "compensate": {
+                "trust_delta": 2,
+                "requires_betrayed": true,
+                "consume_item": true
+              },
+              "favor": {
+                "trust_delta": 1
+              }
+            }
+          },
+          "style_guide": {
+            "tone": "黑暗、克制、低语式的悬疑。避免血腥与猎奇，恐惧来自不确定、时间压力与熟悉空间的错位。",
+            "narration": "以第二人称描写调查者所见，句子偏短，动作与感官优先于解释。每段只给一个可行动的细节，保留空白让玩家发问。",
+            "sensory": "多用纸霉、旧胶、铁锈、钟声的余震、书车滚轮的骤停、阅览灯的温度与阴影的长度来营造压迫感。",
+            "npc_voice": "夜班馆员说话简短、回避性强，用条件句（“钟响之前……”“你最好……”）代替直接警告；不明说真相，只给时间与地点的暗示。",
+            "clue_presentation": "线索以物证和记录为主：撕页的毛边、墨迹的干湿、借阅号的先后、书车滚轮停下的位置。证词之间要有可对照的矛盾，不直接给出结论。",
+            "content_rating": "青少年向：可以有失踪、旧案与心理压迫，避免细致描写暴力与自伤。",
+            "dice_and_checks": "检定结果用现场后果表现，而不是数值说明：失败意味着时间被消耗、声音被听见或门被关上。",
+            "do_not": "不要出现超自然解说员式独白；不要让NPC一次交代全部真相；不要在钟响前直接揭示地下书库的最终答案。"
+          },
+          "pacing": {
+            "target_min": 30,
+            "hard_max_min": 45,
+            "acts": [
+              {
+                "id": "act1",
+                "budget_min": 7,
+                "goal": "建立倒计时与异常：撕页、书车声骤停、夜班馆员的警告。",
+                "beats": [
+                  "发现登记册缺页并确认墨迹未干",
+                  "听到书车滚轮在一处停住",
+                  "与夜班馆员初次对话，得到第一条时间或地点暗示",
+                  "选择先查期刊区、登记册还是追向地下书库入口"
+                ]
+              },
+              {
+                "id": "act2",
+                "budget_min": 15,
+                "goal": "线索搜集与证词比对：把三名失踪者的借阅记录、钟前后的行踪与旧案对照。",
+                "beats": [
+                  "比对借阅号与地下书库藏书",
+                  "夜班馆员的证词出现可对照的矛盾",
+                  "发现有人在按记录筛选对象",
+                  "钟声临近，通往书库的门或登记册遭到处置",
+                  "在第九分钟前后安排一次代价：时间耗去或信任下降"
+                ]
+              },
+              {
+                "id": "act3",
+                "budget_min": 7,
+                "goal": "现场推理与抉择：在钟响前确认失踪者去向，决定带走真相或留下人。",
+                "beats": [
+                  "进入地下书库或找到替代出口",
+                  "面对三年前旧案的掩盖者或证据",
+                  "钟声敲响，选择离开、留下或公开登记册",
+                  "结算：谁被带出馆外，登记册上留下谁的姓名"
+                ]
+              }
+            ],
+            "tension_curve": "开场低语式压迫，第二幕中段因证词矛盾与门被处置而升高，钟响前后达到峰值，结尾留下未消的余味。",
+            "clock_pressure": "每逢整五分钟的推进，插入一句环境的轻微变化：灯闪一下、滚轮再响、钟摆的余震；不打断玩家行动，只提高代价。",
+            "clue_density": "每三到四分钟给出一个可核验的线索；同一线索至少在两个场景出现不同侧面，避免玩家一次拿全。",
+            "failure_handling": "检定失败不终止调查，转为消耗时间、惊动他人或失去一条证词；所有失败都应让倒计时更近。",
+            "scene_transition": "转场用声音与光线的变化完成：灯灭一段、书车声远去或靠近、钟摆的余震；不用旁白总结上一段。"
+          }
+        },
+        "content_hash": "0aab06a9c0021893"
+      },
+      "characters": {
+        "stage": "characters",
+        "id": "generated_20261217:characters",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world"
+        ],
+        "content": {
+          "npcs": [
+            {
+              "id": "night_librarian",
+              "name": "沈伯年",
+              "role": "夜班馆员，七年负责闭馆后的巡架与归书",
+              "avatar": "/static/images/avatar-night-librarian.svg",
+              "goal": "在闭馆钟响之前确保不该留下的人离开、该留下的人留下；同时确认眼前的调查者是否属于“会留下”的那一类，再决定给他多少暗示。",
+              "attitude": "克制、疏离、带一点试探性的善意。对守时、说话直接的人会松口；对追问“那晚”的人立刻闭嘴，只重复时间与地点。",
+              "knowledge": [
+                "闭馆钟共十二下，钟响后所有对外的门锁会自动落下，钥匙孔里渗出极淡的霉味。",
+                "借阅登记册每夜最后一页在钟响前被撕去一半，剩下的半边写着当夜未离馆者的姓名与借阅号。",
+                "书车滚轮在地下书库入口前停住，是因为他每晚都要在那里确认铁门是否从内侧上闩。",
+                "三名失踪者的借阅号都对应地下书库同一层的旧城地方志与馆史档案，且都是按借阅记录的先后被挑中的。",
+                "期刊区尽头那扇锈蚀铁门，钟响后会从内侧自己闩上。"
+              ],
+              "secret": "三年前那名图书管理员失踪的那晚，正是他值班；他曾在铁梯口看见有人把馆员引下书库，却选择回到阅览台继续巡架。撕页是他自己动的手，为的是让那半页记录不再被归档——他以为那是在保护某个人。",
+              "reply": "他推着书车走过半排书架才开口，视线落在登记册上：“钟响之前，别去地下书库。你要查，就查借阅号——按先后查，别按日期。”被问起三年前，他沉默几秒，只说：“那晚我值班。别的，等钟响之后再说。”",
+              "relations": [
+                {
+                  "target": "informant",
+                  "type": "旧同事",
+                  "detail": "知道她也在替三年前的事遮掩，两人彼此试探，从不在馆内交谈。"
+                },
+                {
+                  "target": "concealer",
+                  "type": "被胁迫的从属者",
+                  "detail": "对方掌握他当年“失职”的证据，他因此为其维持撕页的惯例。"
+                },
+                {
+                  "target": "missing_reader",
+                  "type": "未能拦住的人",
+                  "detail": "当晚他曾三次暗示对方离馆，对方没有听懂。"
+                }
+              ]
+            },
+            {
+              "id": "informant",
+              "name": "周砚青",
+              "role": "退休编目员，在老城区开一间旧书摊；了解「失踪的图书管理员」事件内情的人",
+              "avatar": "/static/images/avatar-informant.svg",
+              "goal": "摸清调查者到底站在哪一边，再用半真半假的信息换取自己的安全；她最怕的是登记册被完整读出来。",
+              "attitude": "警惕、谨慎，语速慢，习惯先反问再回答；对礼貌且守时的人愿意多说一句真话，对咄咄逼人的人只给错误方向。",
+              "knowledge": [
+                "最近三起失踪者都在钟响前后最后一次出现在期刊区一带，且都借阅过同一批馆史档案。",
+                "登记册的撕页不是随机的：被撕掉的那半边，正是当晚真正出入过地下书库的名单。",
+                "三年前旧案的结论被草率定为“擅自离岗”，归档前那半页就被人撕了。",
+                "有人按借阅记录筛选对象，再在钟响前把人引向地下书库；这人不是夜班馆员。",
+                "她认识夜班馆员，知道一些与“有人为掩盖旧案中的错误判断而继续制造失踪”有关的隐情。"
+              ],
+              "secret": "她早年亲手替人销毁过半页登记册，手里还留着那半页的拓抄件；她一直没交出来，是因为上面有她自己的名字。",
+              "reply": "她压低声音，用笔尖敲了敲摊上的旧书脊：“别急着下结论。「失踪的图书管理员」的事，要先从旧城图书馆留下的具体痕迹查起。借阅号、撕页的毛边、书车停在哪——这些不会说谎。我说的话，你最好对照着看。”",
+              "relations": [
+                {
+                  "target": "night_librarian",
+                  "type": "旧同事 / 互相牵制",
+                  "detail": "她知道自己替他背了一半责任，也知道他每晚在铁门前的停顿意味着什么。"
+                },
+                {
+                  "target": "concealer",
+                  "type": "畏惧与交易",
+                  "detail": "她被迫为对方提供“哪些人值得被盯上”的信息，换取书摊保留。"
+                },
+                {
+                  "target": "missing_reader",
+                  "type": "愧疚对象",
+                  "detail": "那晚她曾在馆外见过这名读者走进大门，却没有出声叫住他。"
+                }
+              ]
+            },
+            {
+              "id": "concealer",
+              "name": "裴明铎",
+              "role": "馆务副馆长，负责档案归档与夜间闭馆流程；三年前旧案的实际掩盖者",
+              "avatar": "/static/images/avatar-concealer.svg",
+              "goal": "在钟响前把撕页补齐、把调查者拖到钟响之后，让这一夜照旧“合上”；若办不到，就让他成为登记册上的下一行。",
+              "attitude": "温和、条理清楚、从不直接威胁；用“流程”“规定”“你太累了”取代警告，越靠近钟响越显得殷勤。",
+              "knowledge": [
+                "三年前那晚，失踪的图书管理员不是擅自离岗，而是被一份伪造的借阅记录引下书库。",
+                "地下书库里有几处空位，是同一批书被人按顺序取走留下的；这些空位对应近来的失踪者。",
+                "钟响之后，所有未离馆者的痕迹会被慢慢抹平，登记册上会多出一行墨迹未干的姓名。",
+                "替代出口在期刊区尽头的铁门后，但只有从内侧上闩的那扇门才能通向馆外。"
+              ],
+              "secret": "当年他说服过馆员，让对方相信地下书库有人在等他；他靠持续制造新的失踪，把那次草率判断的错处伪装成“仍然未结的现案”。他并不知道书库深处如今究竟变成了什么。",
+              "reply": "他把登记册合上一半，掌心压住撕页的毛边：“规矩是流程，不是秘密。钟响之前，你什么都不必写；钟响之后，馆里自然会替你写完。”他笑了一下，“你要是真担心那些读者，就陪他们把这一夜走完。”",
+              "relations": [
+                {
+                  "target": "night_librarian",
+                  "type": "胁迫关系",
+                  "detail": "用对方三年前的沉默要挟他继续撕页，从不承认这是要挟。"
+                },
+                {
+                  "target": "informant",
+                  "type": "交易对象",
+                  "detail": "需要她的旧案记忆，又忌惮她手里那半页拓抄件。"
+                },
+                {
+                  "target": "missing_reader",
+                  "type": "诱引者",
+                  "detail": "正是他用一份伪造的借阅记录把年轻人引向地下书库。"
+                }
+              ]
+            },
+            {
+              "id": "missing_reader",
+              "name": "何书言",
+              "role": "当晚没有走出大门的读者，藏身于期刊区与地下书库之间的夹排书架后",
+              "avatar": "/static/images/avatar-missing-reader.svg",
+              "goal": "在钟响前找到一条能出去的路；他其实并不想被人救，而是想确认那份借阅记录是谁替他开的。",
+              "attitude": "惊惧、警觉、说话前先看走廊尽头；对温和、不催问的人愿意交出他手里的东西，对试图强行带走他的人会躲进灯光照不到的地方。",
+              "knowledge": [
+                "他的借阅号被人替他补在登记册上，签名不是他的笔迹。",
+                "有人用一张便条告诉他在钟响前到地下书库入口“有人等他”。",
+                "他下过铁梯，看见几排书架上被人按顺序抽走的空位；再往深处走时听见书车滚轮停在自己头顶。"
+              ],
+              "secret": "他不是偶然进来的读者：三个月前他就在馆史档案里认出了一个亲戚的名字，是为了查那名字才把自己的借阅号留在了登记册上。",
+              "reply": "他背贴着书架，把那张便条递过来一半就不肯再松手：“钟响之前……我本来只想查一行字。你别问我叫什么，登记册上那个不是我写的。”",
+              "relations": [
+                {
+                  "target": "concealer",
+                  "type": "被诱引者",
+                  "detail": "他记得那声音是礼貌的、像在念规定的，可没敢抬头。"
+                },
+                {
+                  "target": "night_librarian",
+                  "type": "误解对象",
+                  "detail": "他认定滚轮的骤停是警告，却不知道那晚对方曾反复赶人。"
+                },
+                {
+                  "target": "informant",
+                  "type": "未曾对话的线索提供者",
+                  "detail": "摊上的旧书脊上留着她写的一行批注，正是他查馆史档案的起点。"
+                }
+              ]
+            }
+          ],
+          "character_requirements": {
+            "minimums": {
+              "str": 10,
+              "dex": 8,
+              "int": 10,
+              "con": 8,
+              "cha": 8
+            },
+            "recommended": {
+              "str": 12,
+              "dex": 8,
+              "int": 12,
+              "con": 8,
+              "cha": 8
+            },
+            "party": [
+              {
+                "attribute": "int",
+                "min": 12,
+                "at_least": 1
+              },
+              {
+                "attribute": "str",
+                "min": 12,
+                "at_least": 1
+              }
+            ],
+            "notes": "所有人 INT ≥ 10、STR ≥ 10；队伍中至少 1 人 INT ≥ 12、1 人 STR ≥ 12。建议至少一人具备查阅档案/登记册的记录能力，一人能在钟响前强行拉开从内侧上闩的铁门。"
+          }
+        },
+        "content_hash": "d6bd44ca948f3b46"
+      },
+      "outline": {
+        "stage": "outline",
+        "id": "generated_20261217:outline",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters"
+        ],
+        "content": {
+          "case_facts": {
+            "id": "case_generated",
+            "subject": "三年前失踪的图书管理员与近三夜未离馆读者",
+            "place": "旧城图书馆期刊区—地下书库",
+            "item": "借阅登记册（最后一页被撕去一半）",
+            "time_anchor": "闭馆钟响前二十分钟（21:40—22:00）及三年前同一夜",
+            "motive": "裴明铎为掩盖三年前草率定性“擅自离岗”的错处，持续制造新的失踪",
+            "cause": "裴明铎按借阅记录筛选借过馆史档案的人，用伪造记录与便条把人引向地下书库；沈伯年被迫撕页维持惯例",
+            "element": "悬疑",
+            "mechanic": "调查",
+            "causal_chain": [
+              {
+                "id": "fact_kn_01",
+                "node_id": "kn_01",
+                "who": "沈伯年、何书言",
+                "when": "21:40前后",
+                "where": "借阅台与期刊区",
+                "what": "登记册最新页被撕去一半，墨迹未干；何书言未离馆，书车滚轮在地下书库入口前骤停",
+                "why": "沈伯年按惯例撕页并确认铁门是否上闩；裴明铎已把何书言引到期刊区",
+                "evidence": "撕页毛边、未干墨迹、滚轮骤停位置"
+              },
+              {
+                "id": "fact_kn_02a",
+                "node_id": "kn_02a",
+                "who": "裴明铎、近三夜失踪者",
+                "when": "连续三夜21:50—22:05",
+                "where": "期刊区与地下书库入口",
+                "what": "三名失踪者借阅号都对应地下书库同一层旧城地方志与馆史档案，且按借阅先后被挑中",
+                "why": "裴明铎需要新的失踪来维持“现案未结”的假象",
+                "evidence": "借阅号顺序、书库空位、登记册剩余半页姓名"
+              },
+              {
+                "id": "fact_kn_02b",
+                "node_id": "kn_02b",
+                "who": "周砚青、沈伯年",
+                "when": "三年前与近日",
+                "where": "旧书摊与图书馆",
+                "what": "周砚青承认撕页是沈伯年所为但非主使；三年前旧案结论被草率定为擅自离岗",
+                "why": "周砚青为自保只给半真信息，沈伯年因被要挟而沉默",
+                "evidence": "半页拓抄件、旧同事证词、铁门内侧上闩痕迹"
+              },
+              {
+                "id": "fact_kn_03",
+                "node_id": "kn_03",
+                "who": "裴明铎、何书言、沈伯年",
+                "when": "22:00钟响前",
+                "where": "地下书库铁门与期刊区侧门",
+                "what": "裴明铎用伪造借阅记录与便条诱何书言下书库；沈伯年曾在铁梯口看见却退回阅览台；唯一出口是期刊区尽头从内侧上闩的铁门",
+                "why": "裴明铎要在钟响后让未离馆者痕迹被抹平，登记册多出下一行",
+                "evidence": "伪造签名便条、被反复描改的日期、侧门内侧闩"
+              }
+            ]
+          },
+          "key_nodes": [
+            {
+              "id": "kn_01",
+              "title": "引子：闭馆钟前的半页登记册",
+              "scene_id": "start",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "psychology",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "21:40，借阅台登记册最新页被撕去一半且墨迹未干；沈伯年在阴影里说“钟响之前，你最好别去地下书库”；书车滚轮在地下书库入口前骤停；何书言今晚未离馆。"
+              ],
+              "links": [
+                {
+                  "to": "kn_02a",
+                  "kind": "clue",
+                  "bridge": "借阅号与滚轮停住的位置把你推向地下书库入口",
+                  "condition": "kn_01_resolved",
+                  "keywords": [
+                    "调查",
+                    "下册",
+                    "书库",
+                    "借阅号",
+                    "查看",
+                    "搜索"
+                  ],
+                  "fallback": true
+                },
+                {
+                  "to": "kn_02b",
+                  "kind": "clue",
+                  "bridge": "登记册的撕页惯例需要找知情者问清",
+                  "condition": "kn_01_resolved",
+                  "keywords": [
+                    "问",
+                    "打听",
+                    "交谈",
+                    "周砚青",
+                    "知情",
+                    "人物"
+                  ],
+                  "fallback": true
+                }
+              ],
+              "flags_by_outcome": {
+                "success": [
+                  "saw_register"
+                ],
+                "critical_success": [
+                  "saw_register",
+                  "heard_rolling"
+                ]
+              },
+              "failure_effects": {
+                "sanity": -1
+              },
+              "key_items": [
+                {
+                  "name": "撕页登记册",
+                  "description": "最新页被撕去一半，毛边新，墨迹未干；剩余半页有一行未写完的借阅号。",
+                  "clue_id": "clue_01"
+                }
+              ],
+              "session_items": [],
+              "beats_required": 2,
+              "pressure": "normal",
+              "guidance": {
+                "story": "先确认登记册撕页的干湿与毛边，再听书车滚轮停在哪里。 必须兑现的事实：21:40，借阅台登记册最新页被撕去一半且墨迹未干；沈伯年在阴影里说“钟响之前，你最好别去地下书库”；书车滚轮在地下书库入口前骤停；何书言今晚未离馆。",
+                "standard": "沈伯年只给时间与地点暗示，不一次交代真相。",
+                "hardcore": "失败会耗去钟响前的时间。"
+              },
+              "scene_card": {
+                "narrative_direction": "灯只亮最后一盏，登记册摊开，滚轮声在走廊深处骤停。",
+                "scene_setting": "start",
+                "key_points": [
+                  "撕页毛边",
+                  "未干墨迹",
+                  "书车骤停",
+                  "沈伯年的警告"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "normal",
+                  "beats_required": 2
+                }
+              }
+            },
+            {
+              "id": "kn_02a",
+              "title": "追查线：借阅号与地下书库空位",
+              "scene_id": "clue",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "athletics",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "三名失踪者的借阅号按先后对应地下书库同一层旧城地方志与馆史档案；书架上有被按顺序抽走的空位；期刊区尽头铁门锈蚀，钟响后会从内侧自己闩上。"
+              ],
+              "links": [
+                {
+                  "to": "kn_03",
+                  "kind": "clue",
+                  "bridge": "空位顺序与铁门内侧闩把线索收拢到终局",
+                  "condition": "kn_02a_resolved"
+                }
+              ],
+              "flags_by_outcome": {
+                "success": [
+                  "found_shelf_gap"
+                ],
+                "critical_success": [
+                  "found_shelf_gap",
+                  "knows_order"
+                ]
+              },
+              "failure_effects": {
+                "sanity": -1
+              },
+              "key_items": [
+                {
+                  "name": "借阅号顺序单",
+                  "description": "抄下三名失踪者借阅号与书库空位的对应顺序。",
+                  "clue_id": "clue_02a"
+                }
+              ],
+              "session_items": [],
+              "beats_required": 3,
+              "pressure": "high",
+              "guidance": {
+                "story": "核对借阅号与空位的先后，不要按日期查。 必须兑现的事实：三名失踪者的借阅号按先后对应地下书库同一层旧城地方志与馆史档案；书架上有被按顺序抽走的空位；期刊区尽头铁门锈蚀，钟响后会从内侧自己闩上。",
+                "standard": "空位不是随机翻动，是同一批书被依次取走。",
+                "hardcore": "铁门可能在你查看时从内侧落闩。"
+              },
+              "scene_card": {
+                "narrative_direction": "地下书库铁栈道气味混着纸霉与铁锈，空位像被按顺序挖走。",
+                "scene_setting": "clue",
+                "key_points": [
+                  "借阅号顺序",
+                  "书库空位",
+                  "铁门内侧闩"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            },
+            {
+              "id": "kn_02b",
+              "title": "人物线：周砚青的半页拓抄件",
+              "scene_id": "social",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "psychology",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "周砚青承认登记册撕页是沈伯年动的手，但主使另有其人；她手里有半页拓抄件，上面有她自己的名字；三年前旧案被草率定为擅自离岗；裴明铎不是夜班馆员却在按借阅记录筛选对象。"
+              ],
+              "links": [
+                {
+                  "to": "kn_03",
+                  "kind": "clue",
+                  "bridge": "拓抄件与主使的名字把人物线并回终局",
+                  "condition": "kn_02b_resolved"
+                }
+              ],
+              "flags_by_outcome": {
+                "success": [
+                  "route_ally"
+                ],
+                "critical_success": [
+                  "route_ally",
+                  "trusted_ally"
+                ],
+                "failure": [
+                  "route_ally_cost"
+                ],
+                "critical_failure": [
+                  "route_ally_cost"
+                ]
+              },
+              "failure_effects": {
+                "sanity": -1
+              },
+              "key_items": [
+                {
+                  "name": "半页拓抄件",
+                  "description": "从旧登记册拓下的半页，能辨出三名失踪者与三年前馆员的借阅号，角落有周砚青的旧签名。",
+                  "clue_id": "clue_02b"
+                }
+              ],
+              "session_items": [],
+              "beats_required": 3,
+              "pressure": "high",
+              "guidance": {
+                "story": "先让她确认你守时，再问半页去了哪里。 必须兑现的事实：周砚青承认登记册撕页是沈伯年动的手，但主使另有其人；她手里有半页拓抄件，上面有她自己的名字；三年前旧案被草率定为擅自离岗；裴明铎不是夜班馆员却在按借阅记录筛选对象。",
+                "standard": "她先反问再回答，只给可对照的细节。",
+                "hardcore": "咄咄逼人只会得到错误方向。"
+              },
+              "scene_card": {
+                "narrative_direction": "旧书摊的灯很低，她用笔尖敲书脊，先问你站在哪一边。",
+                "scene_setting": "social",
+                "key_points": [
+                  "半页拓抄件",
+                  "周砚青的旧签名",
+                  "主使不是沈伯年"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            },
+            {
+              "id": "kn_03",
+              "title": "终局：钟响前的铁门",
+              "scene_id": "final",
+              "recommended_capabilities": [
+                {
+                  "any_of": [
+                    {
+                      "skill": "investigation",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "athletics",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "psychology",
+                      "gte": 50
+                    },
+                    {
+                      "skill": "listen",
+                      "gte": 50
+                    }
+                  ]
+                }
+              ],
+              "required_facts": [
+                "裴明铎用伪造借阅记录与便条把何书言引向地下书库；沈伯年承认三年前在铁梯口看见却退回阅览台；期刊区尽头铁门是唯一侧门，必须从内侧拉开；钟响后未离馆者痕迹被抹平，登记册会多出一行墨迹未干的姓名。"
+              ],
+              "links": [],
+              "flags_by_outcome": {
+                "success": [
+                  "final_choice_ready"
+                ],
+                "critical_success": [
+                  "final_choice_ready",
+                  "has_register"
+                ]
+              },
+              "failure_effects": {
+                "sanity": -2
+              },
+              "key_items": [],
+              "session_items": [],
+              "beats_required": 3,
+              "pressure": "high",
+              "guidance": {
+                "story": "在钟响前决定带谁、带什么从哪扇门出去。 必须兑现的事实：裴明铎用伪造借阅记录与便条把何书言引向地下书库；沈伯年承认三年前在铁梯口看见却退回阅览台；期刊区尽头铁门是唯一侧门，必须从内侧拉开；钟响后未离馆者痕迹被抹平，登记册会多出一行墨迹未干的姓名。",
+                "standard": "裴明铎越殷勤，越是在拖时间。",
+                "hardcore": "钟响后所有对外门锁落下，侧门从内侧闩死。"
+              },
+              "scene_card": {
+                "narrative_direction": "铁门内侧的闩落下一半，钟摆余震从地板传上来。",
+                "scene_setting": "final",
+                "key_points": [
+                  "伪造便条",
+                  "三年前铁梯口",
+                  "侧门内侧闩",
+                  "钟响后的合上"
+                ],
+                "tone": "黑暗",
+                "character_state_keyframe": {
+                  "pressure": "high",
+                  "beats_required": 3
+                }
+              }
+            }
+          ],
+          "clues": [
+            {
+              "id": "clue_01",
+              "text": "借阅台摊开的登记册最新页被撕去一半，毛边还新，墨迹未干；剩下的半页上有一行没写完的借阅号，末尾停在你今晚见过的读者何书言的编号前一位。",
+              "critical_detail": "撕页发生在钟响前二十分钟内；沈伯年承认是他撕的，但只说“按惯例”；剩余半页的借阅号与三名失踪者的借阅记录连着。",
+              "node_id": "kn_01",
+              "tier": "core",
+              "source_group": "physical",
+              "conclusion_ids": [
+                "concl_generated_source"
+              ]
+            },
+            {
+              "id": "clue_02a",
+              "text": "地下书库同一层旧城地方志与馆史档案的书架上，有三处被反复抽走的空位；空位前的借阅号顺序与登记册剩余半页的姓名顺序一致，最近一处还留着新压痕。",
+              "critical_detail": "三名失踪者不是随机被选：借阅号按先后排成一条筛选线，书库空位对应他们借过的同一批档案。",
+              "node_id": "kn_02a",
+              "tier": "core",
+              "source_group": "observation",
+              "conclusion_ids": [
+                "concl_generated_source"
+              ]
+            },
+            {
+              "id": "clue_02b",
+              "text": "周砚青从旧书摊账本里抽出一张半页拓抄件，纸背有她自己的旧签名；拓件上三名失踪者的借阅号旁边，多出三年前那名图书管理员的编号，归档日期被人反复描改。",
+              "critical_detail": "周砚青承认撕页是沈伯年动的手，但主使不是他；她因拓件上有自己的名字而一直不敢交出。",
+              "node_id": "kn_02b",
+              "tier": "core",
+              "source_group": "document",
+              "conclusion_ids": [
+                "concl_generated_source"
+              ]
+            },
+            {
+              "id": "clue_03",
+              "text": "何书言交出一张便条：字迹礼貌、像在念规定，约他在钟响前到地下书库入口“有人等他”；便条上的借阅记录是伪造的，签名不是他的笔迹。沈伯年也承认三年前在铁梯口看见过有人被引下书库，却退回阅览台继续巡架。",
+              "critical_detail": "伪造借阅记录与便条指向裴明铎；唯一侧门在期刊区尽头铁门后，必须从内侧拉开；钟响后未离馆者痕迹会被抹平。",
+              "node_id": "kn_03",
+              "tier": "core",
+              "source_group": "testimony",
+              "conclusion_ids": [
+                "concl_generated_source"
+              ]
+            }
+          ],
+          "conclusions": [
+            {
+              "id": "concl_generated_source",
+              "text": "你确认：近三夜失踪者都因借阅过同一批旧城地方志与馆史档案，被裴明铎按借阅记录筛选，再用伪造记录与便条引向地下书库；三年前那名图书管理员也是被同一手法引走，旧案被草率定为擅自离岗；沈伯年被迫撕页并保持沉默，周砚青手里有半页拓抄件。",
+              "core": true,
+              "min_evidence": 2,
+              "independent_groups": 2,
+              "evidence_pool": [
+                "clue_01",
+                "clue_02a",
+                "clue_02b",
+                "clue_03"
+              ],
+              "unlocks": {
+                "flags": [
+                  "knows_generated_source",
+                  "knows_concealer"
+                ]
+              },
+              "hint": "还缺一条能独立印证“按借阅记录筛选对象”的现场证据。"
+            }
+          ],
+          "endings": [
+            {
+              "id": "ending_true",
+              "title": "在钟响前把登记册带出去",
+              "choice": "take_register",
+              "choice_label": "带出登记册与拓抄件，公开三年前旧案",
+              "choice_narrative": "你抢在钟响前把撕页登记册和半页拓抄件带出馆外，让旧案与今夜的失踪一起见光。",
+              "condition": "clues>=3",
+              "keywords": [
+                "真相",
+                "登记册",
+                "公开",
+                "揭发",
+                "带出",
+                "旧案"
+              ],
+              "summary": "你带出了能指认裴明铎的记录，旧案不再被“合上”。",
+              "epilogue": "钟声在身后敲完十二下；第二天，旧城图书馆的门锁第一次没有渗出霉味。"
+            },
+            {
+              "id": "ending_bond",
+              "title": "先带何书言离开地下书库",
+              "choice": "rescue_he",
+              "choice_label": "先救何书言，再从期刊区侧门离馆",
+              "choice_narrative": "你不再追裴明铎，先把何书言从夹排书架后拉出来，从内侧拉开铁门离开。",
+              "condition": "flag:hook_person_endangered",
+              "keywords": [
+                "救",
+                "何书言",
+                "带他",
+                "先救",
+                "侧门",
+                "带离"
+              ],
+              "summary": "何书言活着走出了图书馆，但登记册还留在借阅台上。",
+              "epilogue": "他在馆外回头看了一眼，说登记册上那个名字不是他写的；你们都知道还有半页没找回来。"
+            },
+            {
+              "id": "ending_ally",
+              "title": "与周砚青并肩补齐半页",
+              "choice": "ally_zhou",
+              "choice_label": "信任周砚青，用拓抄件补全登记册",
+              "choice_narrative": "你把拓抄件交回周砚青手里，两人在钟响前把撕去的半页对回原处。",
+              "condition": "flag:route_ally",
+              "keywords": [
+                "周砚青",
+                "拓抄件",
+                "一起",
+                "并肩",
+                "补全"
+              ],
+              "summary": "你与周砚青一起补全了登记册，也一起背下了她当年的名字。",
+              "epilogue": "拓抄件上的旧签名没有消失；她说这一次至少不是她一个人看见。"
+            },
+            {
+              "id": "ending_escape",
+              "title": "在钟响前独自离馆",
+              "choice": "leave",
+              "choice_label": "不再深入，趁钟响前离开旧城图书馆",
+              "choice_narrative": "你合上登记册，在第十一下钟声前走出正门，把走廊深处的滚轮声留在身后。",
+              "condition": null,
+              "keywords": [
+                "离开",
+                "逃",
+                "撤退",
+                "退出",
+                "放弃"
+              ],
+              "summary": "你活着离开了，但今夜未离馆的人被留在了钟声里。",
+              "epilogue": "后来你路过旧城图书馆，看见借阅台还摊着一本登记册，最新一页又缺了一半。"
+            },
+            {
+              "id": "ending_cost",
+              "title": "把铁门从内侧闩上",
+              "choice": "hold",
+              "choice_label": "按现有线索稳住局面，等天亮再说",
+              "choice_narrative": "你没有追到书库深处，只把期刊区铁门从内侧闩好，挡住钟响后的那阵“合上”。",
+              "condition": null,
+              "default": true,
+              "keywords": [
+                "稳住",
+                "按兵不动",
+                "等天亮",
+                "暂时"
+              ],
+              "summary": "局面暂时被挡住，但裴明铎还在馆里，登记册也还缺半页。",
+              "epilogue": "天亮时铁门还在，门后的滚轮声却像在等下一次闭馆。"
+            },
+            {
+              "id": "ending_doom",
+              "title": "钟声之后，门从内侧合上",
+              "condition": "outcome:critical_failure",
+              "summary": "你没能赶在钟响前离开，图书馆把这一夜连同你的痕迹一起合上了。",
+              "epilogue": "第二天登记册上多了一行墨迹未干的姓名，没有人记得它是什么时候写上去的。"
+            },
+            {
+              "id": "ending_failure",
+              "title": "半页记录留在馆里",
+              "condition": "outcome:failure",
+              "guaranteed": true,
+              "summary": "你没能查清全部真相，半页记录仍留在馆里，代价留了下来。",
+              "epilogue": "你带着未完成的线索离开；下一次闭馆钟响前，书车滚轮还会在同一处停住。"
+            }
+          ],
+          "hook_events": [
+            {
+              "id": "hook_generated_person",
+              "node_id": "kn_01",
+              "node_ids": [
+                "kn_01"
+              ],
+              "field": "important_person",
+              "text": "借阅台半页登记册的毛边旁，你看见与「{value}」有关的借阅号；对方今晚也进了馆。",
+              "flags": [
+                "hook_person_endangered"
+              ],
+              "san_loss": "1",
+              "npc_id": "informant",
+              "npc_trust_delta": 1,
+              "trust_text": [
+                {
+                  "min_trust": 2,
+                  "text": "周砚青看见你盯着那行借阅号，沉默一会儿，主动说出与「{value}」有关的一个名字。"
+                }
+              ],
+              "followup": {
+                "after_world_minutes": 3,
+                "text": "你听见「{value}」的声音从期刊区尽头传来；回头时，只有书车滚轮停住的位置。",
+                "san_loss": "1d2",
+                "flags": [
+                  "hook_person_in_danger"
+                ]
+              }
+            },
+            {
+              "id": "hook_generated_item",
+              "node_id": "kn_01",
+              "node_ids": [
+                "kn_01"
+              ],
+              "field": "precious_item",
+              "text": "你发现「{value}」被动过，登记册封底的旧书标被揭起一角，留下一个不该出现的缺口。",
+              "flags": [
+                "hook_item_at_risk"
+              ]
+            },
+            {
+              "id": "hook_generated_place",
+              "node_id": "kn_03",
+              "node_ids": [
+                "kn_03"
+              ],
+              "field": "meaningful_place",
+              "text": "终局所在的「{value}」与地下书库入口重合：铁门内侧的闩已经落下一半。",
+              "flags": [
+                "hook_place_claimed"
+              ]
+            }
+          ],
+          "narrative_signals": {
+            "schema_version": "narrative_signals.v1",
+            "story_arc": {
+              "id": "rising",
+              "label": "逐步升级",
+              "description": "从半页登记册的异常开始，沿借阅号与证词逐层收紧，在钟响前的高潮处收束；玩家可用查档、问人或直接下书库改变节奏。"
+            },
+            "turning_points": [
+              {
+                "id": "hook",
+                "label": "入场钩子",
+                "role": "hook",
+                "position": 0.15
+              },
+              {
+                "id": "midpoint",
+                "label": "中点反转",
+                "role": "reversal",
+                "position": 0.5
+              },
+              {
+                "id": "climax",
+                "label": "钟响前的铁门抉择",
+                "role": "climax",
+                "position": 0.85
+              }
+            ],
+            "conflict": {
+              "goal": "在闭馆钟响前查明近三夜失踪者去向，并确认三年前旧案与裴明铎的掩盖关系",
+              "opposition": "裴明铎及被迫维持撕页惯例的沈伯年",
+              "stakes": "何书言与尚未离馆者的安全、登记册能否被带出馆外",
+              "complication": "每次查证都会消耗钟响前的时间；证词互相矛盾，铁门可能被从内侧闩上",
+              "resolution_options": [
+                "带出登记册与拓抄件公开旧案",
+                "先救何书言再从侧门离馆",
+                "与周砚青合作补全半页",
+                "钟响前独自离开"
+              ]
+            },
+            "plot_functions": [],
+            "target_duration_min": 30
+          }
+        },
+        "content_hash": "358815ec56ba1876"
+      },
+      "scene_cards": {
+        "stage": "scene_cards",
+        "id": "generated_20261217:scene_cards",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline"
+        ],
+        "content": {
+          "cards": [
+            {
+              "node_id": "kn_01",
+              "title": "引子：闭馆钟前的半页登记册",
+              "scene_id": "start",
+              "goal": "确认登记册最新页被撕去一半、墨迹未干，听清书车滚轮停在何处，并从沈伯年口中取得第一条时间或地点暗示。",
+              "conflict": "沈伯年以“钟响之前”为条件回避真相，只给暗示；倒计时与滚轮骤停让调查者必须在追向走廊与细看登记册之间取舍。",
+              "key_facts": [
+                "21:40，借阅台登记册最新页被撕去一半，毛边新、墨迹未干。",
+                "剩余半页有一行未写完的借阅号，末尾停在何书言编号前一位。",
+                "书车滚轮在地下书库入口前骤停。",
+                "沈伯年低声警告“钟响之前，你最好别去地下书库”，并说撕页是“按惯例”。",
+                "何书言今晚未离馆。"
+              ],
+              "key_frames": [
+                "最后一盏阅览灯下，登记册摊开，撕页毛边对着灯。",
+                "走廊深处滚轮声骤停，阴影里的沈伯年只肯给条件和时间。",
+                "调查者在期刊区、登记册与地下书库入口之间作第一次路线选择。"
+              ],
+              "checks": [
+                "调查/聆听/心理 任一 ≥50 可读出撕页干湿、滚轮停点或沈伯年的回避点"
+              ],
+              "failure_effects": "消耗钟响前时间；仪态相关检定失败承受 1 点理智损失。",
+              "pressure": "normal",
+              "beats_required": 2,
+              "bridge_hint": "以借阅号与滚轮停点引向 kn_02a；以撕页惯例引向 kn_02b。"
+            },
+            {
+              "node_id": "kn_02a",
+              "title": "追查线：借阅号与地下书库空位",
+              "scene_id": "clue",
+              "goal": "核对三名失踪者的借阅号顺序与地下书库同一层旧城地方志、馆史档案的空位，确认筛选规律并查明铁门状态。",
+              "conflict": "空位按顺序被抽走而非随机翻动；铁门可能在调查者查看时从内侧落闩，时间被消耗。",
+              "key_facts": [
+                "三名失踪者借阅号按先后对应地下书库同一层旧城地方志与馆史档案。",
+                "书架深处有三处被反复抽走的空位，最近一处留新压痕。",
+                "空位顺序与登记册剩余半页姓名顺序一致。",
+                "期刊区尽头铁门锈蚀，钟响后会从内侧自己闩上。",
+                "不要在登记册上按日期查——要查借阅号。"
+              ],
+              "key_frames": [
+                "书库铁栈道气味混着纸霉与铁锈，空位像被按顺序挖走。",
+                "调查者抄下借阅号与空位的对应顺序。",
+                "铁门内侧闩在手指触到时落下一半。"
+              ],
+              "checks": [
+                "调查/运动/聆听 任一 ≥50 可完成比对、强行探门或听出铁门即将落闩"
+              ],
+              "failure_effects": "铁门落闩风险上升，时间耗去；失败承受 1 点理智损失。",
+              "pressure": "high",
+              "beats_required": 3,
+              "bridge_hint": "空位顺序与铁门内侧闩把线索收拢到 kn_03。"
+            },
+            {
+              "node_id": "kn_02b",
+              "title": "人物线：周砚青的半页拓抄件",
+              "scene_id": "social",
+              "goal": "让周砚青确认撕页是沈伯年所为而非主使，并交出带她旧签名的半页拓抄件；辨明裴明铎以借阅记录筛选对象。",
+              "conflict": "周砚青为自保只给半真信息，先反问再回答；每句真话以安全与守时换取，咄咄逼人只会得到错误方向。",
+              "key_facts": [
+                "撕页是沈伯年动的手，但主使另有其人。",
+                "拓抄件上三名失踪者借阅号旁有三年前馆员编号，归档日期被反复描改。",
+                "三年前旧案结论被草率定为“擅自离岗”。",
+                "周砚青因拓件上有自己的旧签名而不敢交出。",
+                "裴明铎不是夜班馆员却在按借阅记录筛选对象。"
+              ],
+              "key_frames": [
+                "旧书摊灯很低，她用笔尖敲书脊，先问你站在哪一边。",
+                "账本里抽出半页拓抄件，纸背是她自己的旧签名。",
+                "她说出“主使不是沈伯年”，却不肯把名字说完。"
+              ],
+              "checks": [
+                "心理/调查/聆听 任一 ≥50 可换得拓抄件或关键半句"
+              ],
+              "failure_effects": "路线标记被消耗或信任下降；失败承受 1 点理智损失。",
+              "pressure": "high",
+              "beats_required": 3,
+              "bridge_hint": "拓抄件与主使线索把人物线并回 kn_03。"
+            },
+            {
+              "node_id": "kn_03",
+              "title": "终局：钟响前的铁门",
+              "scene_id": "final",
+              "goal": "钟响前确认何书言被伪造记录与便条引向地下书库，取得沈伯年对三年前铁梯口失职的承认，并决定带谁、带什么、从哪扇门离开。",
+              "conflict": "裴明铎以礼貌与“流程”拖时间，越修规程越逼近钟响；唯一侧门须从内侧拉开，钟响后所有对外门锁落下、痕迹被抹平。",
+              "key_facts": [
+                "裴明铎用伪造借阅记录与便条把何书言引向地下书库，签名不是何书言笔迹。",
+                "沈伯年承认三年前在铁梯口看见有人被引下书库，却退回阅览台继续巡架。",
+                "唯一侧门在期刊区尽头铁门后，必须从内侧拉开。",
+                "钟响共十二下，未离馆者痕迹被抹平，登记册多一行墨迹未干的姓名。",
+                "裴明铎不知道书库深处如今究竟变成了什么。"
+              ],
+              "key_frames": [
+                "何书言背贴书架，只把便条递过来一半。",
+                "铁门内侧的闩落下一半，钟摆余震从地板传上来，沈伯年的承认在此落定。",
+                "钟响前最后一刻，调查者选择侧门、登记册或留下的人。"
+              ],
+              "checks": [
+                "调查/运动/心理/聆听 任一 ≥50 可核对便条、拉门、逼问或辨明裴明铎的拖时"
+              ],
+              "failure_effects": "钟响后门锁落下、侧门从内侧闩死；失败承受 2 点理智损失。",
+              "pressure": "high",
+              "beats_required": 3,
+              "bridge_hint": "结算带出登记册、救出何书言、与周砚青补页或独自离馆。"
+            }
+          ]
+        },
+        "content_hash": "cff36ffb1df99656"
+      },
+      "prose": {
+        "stage": "prose",
+        "id": "generated_20261217:prose",
+        "schema_version": "story_blueprint.v1",
+        "status": "approved",
+        "source": "generated",
+        "version": 1,
+        "parent_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline",
+          "scene_cards"
+        ],
+        "content": {
+          "format": "short_form_run",
+          "drafts": []
+        },
+        "content_hash": "11d7d8e5bfd90224"
+      }
+    },
+    "extra_fields": {
+      "mock_script": {
+        "stages": [
+          {
+            "id": "start",
+            "when": {
+              "mode": "start"
+            },
+            "narration": "玩家的冒险设想：旧城图书馆夜里连续有人失踪，调查者要在闭馆钟响前查明真相。在此前提下，一场悬疑风格的故事：线索、秘密与反转。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。 本局故事与角色「夜班馆员」的过去有关。 角色剧情钩子：重要之人：失踪的图书管理员；意义深长之地：旧城图书馆；珍贵之物：借阅登记册 你站在故事的入口，周围的一切都在暗示这里发生过什么。你下一步做什么？"
+          },
+          {
+            "id": "kn_01",
+            "when": {
+              "current_node_id": "kn_01"
+            },
+            "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "investigation",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "clue"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_01",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          },
+          {
+            "id": "kn_02a",
+            "when": {
+              "current_node_id": "kn_02a"
+            },
+            "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "athletics",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "clue"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_02a",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          },
+          {
+            "id": "kn_02b",
+            "when": {
+              "current_node_id": "kn_02b"
+            },
+            "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "psychology",
+                  "dc": 50
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "social"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_02b",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          },
+          {
+            "id": "kn_03",
+            "when": {
+              "current_node_id": "kn_03"
+            },
+            "narration": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+            "narration_by_state": {
+              "success": "你沿着调查的线索推进，悬疑的轮廓更清楚了。",
+              "critical_success": "你不仅解开了眼前的调查问题，还发现了悬疑更深的秘密。",
+              "failure": "你没能立刻解决眼前的调查问题，但黑暗的氛围推着你继续。",
+              "critical_failure": "你的尝试引来了悬疑的反噬，黑暗的压力骤然加重。"
+            },
+            "tool_calls": [
+              {
+                "tool": "check_skill",
+                "args": {
+                  "skill": "occult",
+                  "dc": 40
+                }
+              },
+              {
+                "tool": "move_token",
+                "args": {
+                  "token_id": "player",
+                  "to": "final"
+                }
+              },
+              {
+                "tool": "resolve_node",
+                "args": {
+                  "node_id": "kn_03",
+                  "outcome": "pending"
+                }
+              }
+            ]
+          }
+        ],
+        "fallback": "悬疑的线索还在暗处。你可以继续调查，或向知情者提问。"
+      }
+    },
+    "source_run_sheet_hash": "639167abc35ac7b3",
+    "pipeline_trace": [
+      {
+        "stage": "theme",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [],
+        "input_hash": "44136fa355b3678a",
+        "output_hash": "5c06cea9f736dcc2",
+        "elapsed_ms": 4325.3,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "world",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme"
+        ],
+        "input_hash": "160014266e026e43",
+        "output_hash": "0aab06a9c0021893",
+        "elapsed_ms": 19666.5,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "characters",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world"
+        ],
+        "input_hash": "e5e9649ecd8f2c71",
+        "output_hash": "d6bd44ca948f3b46",
+        "elapsed_ms": 24267.2,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "outline",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters"
+        ],
+        "input_hash": "3335a69217fe6bf6",
+        "output_hash": "358815ec56ba1876",
+        "elapsed_ms": 64339.9,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "scene_cards",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline"
+        ],
+        "input_hash": "5c7cd2034eb7c4c1",
+        "output_hash": "cff36ffb1df99656",
+        "elapsed_ms": 11658.4,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      },
+      {
+        "stage": "prose",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline",
+          "scene_cards"
+        ],
+        "input_hash": "1a8aabffc094c243",
+        "output_hash": "11d7d8e5bfd90224",
+        "elapsed_ms": 0.3,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash"
+      }
+    ],
+    "blueprint_hash": "d42ecaf4048d4b8e"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "schema_version": "story_gates.v1",
+  "kind": "aggregate",
+  "status": "fail",
+  "failed_gates": [
+    "blueprint.blueprint_valid"
+  ],
+  "reports": [
+    {
+      "schema_version": "story_gates.v1",
+      "kind": "blueprint",
+      "status": "fail",
+      "gates": {
+        "blueprint_valid": {
+          "ok": false,
+          "error_codes": [
+            "blueprint.no_endings"
+          ]
+        },
+        "blueprint_stages_approved": {
+          "ok": true,
+          "statuses": {
+            "theme": "approved",
+            "world": "approved",
+            "characters": "approved",
+            "outline": "approved",
+            "scene_cards": "approved",
+            "prose": "approved"
+          },
+          "unapproved_stages": []
+        },
+        "blueprint_no_stale_stages": {
+          "ok": true,
+          "stale_stages": []
+        },
+        "blueprint_projection_in_sync": {
+          "ok": true,
+          "drift": []
+        }
+      },
+      "failed_gates": [
+        "blueprint_valid"
+      ],
+      "issues": [
+        {
+          "code": "blueprint.no_endings",
+          "severity": "error",
+          "detail": "outline 缺少 endings",
+          "evidence": {}
+        }
+      ],
+      "blueprint_version": 2,
+      "blueprint_status": "approved",
+      "blueprint_hash": "676d9984a9460de6"
+    },
+    {
+      "schema_version": "story_gates.v1",
+      "kind": "snapshots",
+      "status": "pass",
+      "gates": {
+        "narration_not_blocked": {
+          "ok": true,
+          "turn_ids": []
+        },
+        "keyframe_hard_constraints": {
+          "ok": true,
+          "issues": []
+        },
+        "ledger_hard_constraints": {
+          "ok": true,
+          "issues": []
+        }
+      },
+      "failed_gates": [],
+      "snapshot_count": 2
+    }
+  ]
+}

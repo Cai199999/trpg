@@ -122,6 +122,19 @@ def _ai_messages_per_narrative(events: list[dict[str, Any]]) -> list[int]:
     return counts
 
 
+def action_budget_for_minutes(target_min: Any) -> int:
+    """按时长目标给出行动数质量提示阈值：30 分钟短局、45 分钟中局、60 分钟长局。"""
+    try:
+        minutes = int(target_min or 30)
+    except (TypeError, ValueError):
+        minutes = 30
+    if minutes <= 30:
+        return 15
+    if minutes <= 45:
+        return 35
+    return 50
+
+
 def build_golden(room: Any, events: list[dict[str, Any]], run_sheet: dict) -> dict:
     counts = Counter(str(event.get("type") or "") for event in events)
     turns = _turns(events)
@@ -154,9 +167,15 @@ def build_golden(room: Any, events: list[dict[str, Any]], run_sheet: dict) -> di
     resolved = {str(item) for item in (state.get("resolved_nodes") or [])}
     unresolved = [node_id for node_id in node_ids if node_id not in resolved]
     actions = len(turns)
+    target_min = getattr(room, "time_target_min", None)
+    if target_min is None:
+        target_min = (run_sheet.get("duration") or {}).get("target_min")
+    action_budget = action_budget_for_minutes(target_min)
     quality_flags: list[str] = []
-    if actions > 15:
-        quality_flags.append(f"行动数偏多：{actions} 次")
+    if actions > action_budget:
+        quality_flags.append(
+            f"行动数偏多：{actions} 次（目标 {target_min or 30} 分钟，上限 {action_budget}）"
+        )
     if unresolved and len(unresolved) < len(node_ids):
         quality_flags.append(f"存在未解决节点：{', '.join(unresolved)}")
     if checks_per_turn and max(checks_per_turn) > 1:
@@ -257,6 +276,7 @@ def main() -> int:
             "status": room.status,
             "started_at": room.started_at,
             "ended_at": room.ended_at,
+            "time_target_min": room.time_target_min,
             "state_json": dict(room.state_json or {}),
         }
     events = service.get_events(args.room_id)

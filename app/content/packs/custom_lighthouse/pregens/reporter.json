@@ -7,14 +7,26 @@
     "max_hp": 12,
     "sanity": 55,
     "max_sanity": 55,
-    "attributes": { "str": 12, "dex": 12, "int": 13, "con": 11, "cha": 12 },
+    "attributes": {
+      "str": 12,
+      "dex": 12,
+      "int": 13,
+      "con": 11,
+      "cha": 12
+    },
     "skills": {
       "athletics": 95,
       "investigation": 95,
       "occult": 95,
       "listen": 50
     },
-    "inventory": ["笔记本", "手电"],
-    "story": "你是一名地方记者，为了追查守塔人失踪案来到岛上。"
+    "inventory": [
+      "笔记本",
+      "手电"
+    ],
+    "story": "你是一名地方记者，为了追查守塔人失踪案来到岛上。",
+    "important_person": "失踪的守塔人",
+    "meaningful_place": "海边的旧灯塔",
+    "precious_item": "采访笔记本"
   }
 }

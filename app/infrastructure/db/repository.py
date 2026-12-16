@@ -1035,6 +1035,8 @@ class GameRepository:
                     )
                 )
             elif event.type == "hint.offered":
+                # 玩家消息只保留给玩家看的提示文本；reason/strategy 等
+                # 调试字段保留在事件流与快照中，不进入玩家消息视图。
                 messages.append(
                     MessageView(
                         id=event.id,
@@ -1044,7 +1046,7 @@ class GameRepository:
                         created_at=(
                             event.created_at.isoformat() if event.created_at else ""
                         ),
-                        payload=payload,
+                        payload={"text": payload.get("text", "")},
                     )
                 )
             else:

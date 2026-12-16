@@ -22,6 +22,7 @@
 
 from __future__ import annotations
 
+import copy
 import re
 from typing import Any
 
@@ -204,16 +205,26 @@ def select_next_link(
     outcome: str,
     action: str,
 ) -> dict[str, Any] | None:
-    """从当前节点的 links 里选出最具体的一条；没有则返回 None（终局）。"""
-    scored: list[tuple[int, int, dict[str, Any]]] = []
+    """从当前节点的 links 里选出最具体的一条；没有则返回 None（终局）。
+
+    ``fallback: true`` 的链接在关键词未命中时仍可作为默认回退边，
+    但优先级低于任何关键词命中的链接；这样无需为回退目标重复生成同一条边。
+    """
+    matched: list[tuple[int, int, dict[str, Any]]] = []
+    fallbacks: list[tuple[int, int, dict[str, Any]]] = []
     for index, link in enumerate(node.get("links") or []):
         if not link.get("to"):
             continue
-        if not link_eligible(link, state, outcome, action):
+        if not condition_matches(link.get("condition"), state, outcome):
+            continue
+        if _excluded(link.get("exclude_keywords"), action):
             continue
         score = 0
-        if link.get("keywords"):
+        keyword_hit = _keywords_match(link.get("keywords"), action)
+        if keyword_hit and link.get("keywords"):
             score += 6
+        elif not keyword_hit and not link.get("fallback"):
+            continue
         if link.get("exclude_keywords"):
             score += 2
         if link.get("condition") is not None:
@@ -223,7 +234,12 @@ def select_next_link(
             score += 3
         if condition.startswith("flag:"):
             score += 2
-        scored.append((score, -index, link))
+        entry = (score, -index, link)
+        if keyword_hit or not link.get("keywords"):
+            matched.append(entry)
+        else:
+            fallbacks.append(entry)
+    scored = matched or fallbacks
     if not scored:
         return None
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
@@ -509,3 +525,390 @@ def record_resolution(
         flags.update(str(flag) for flag in by_outcome.get(bucket) or [])
     state["flags"] = sorted(flags)
     return state
+
+
+def _outline_known_flags(outline: dict[str, Any], *, available_tools: set[str] | None = None) -> set[str]:
+    flags: set[str] = set()
+    for conclusion in outline.get("conclusions") or []:
+        if isinstance(conclusion, dict):
+            flags.update(
+                str(item)
+                for item in (conclusion.get("unlocks") or {}).get("flags") or []
+                if str(item)
+            )
+    for node in outline.get("key_nodes") or []:
+        if not isinstance(node, dict):
+            continue
+        for values in (node.get("flags_by_outcome") or {}).values():
+            for item in values or []:
+                if str(item):
+                    flags.add(str(item))
+    for event in outline.get("hook_events") or []:
+        if not isinstance(event, dict):
+            continue
+        flags.update(str(item) for item in event.get("flags") or [] if str(item))
+        followup = event.get("followup")
+        if isinstance(followup, dict):
+            flags.update(
+                str(item)
+                for item in followup.get("flags") or []
+                if str(item)
+            )
+        if available_tools is None or "hook_action" in available_tools:
+            field = str(event.get("field") or "")
+            if field:
+                flags.add(f"hook_rescued:{field}")
+                flags.add(f"hook_abandoned:{field}")
+    policy = outline.get("npc_trust_policy")
+    if isinstance(policy, dict):
+        for behavior in policy.get("behaviors") or []:
+            if not isinstance(behavior, dict):
+                continue
+            for item in behavior.get("flags") or []:
+                if str(item):
+                    flags.add(str(item))
+    return flags
+
+
+def _condition_leaf_valid(
+    leaf: str,
+    *,
+    known_flags: set[str],
+    clue_ids: set[str],
+    conclusion_ids: set[str],
+    node_ids: set[str],
+    npc_ids: set[str],
+    available_tools: set[str] | None,
+) -> bool:
+    text = str(leaf or "").strip()
+    if not text:
+        return True
+    if text.startswith("flag:"):
+        flag = text.split(":", 1)[1]
+        if flag in known_flags:
+            return True
+        if flag.startswith("npc_") and ":" in flag:
+            base, npc_id = flag.split(":", 1)
+            return base in known_flags and npc_id in npc_ids
+        return False
+    if text.startswith("clue:"):
+        return text.split(":", 1)[1] in clue_ids
+    if text.startswith("conclusion:"):
+        return text.split(":", 1)[1] in conclusion_ids
+    if text.startswith("node:"):
+        parts = text.split(":")
+        return len(parts) >= 2 and parts[1] in node_ids
+    if text.startswith("trust:"):
+        match = re.fullmatch(
+            r"trust:([^<>=!\s]+)\s*(>=|<=|==|>|<|=)?\s*(-?\d+)?",
+            text,
+        )
+        return bool(match and match.group(1) in npc_ids)
+    if text.startswith("outcome:"):
+        return text.split(":", 1)[1] in {"success", "failure", "auto", "critical_success", "critical_failure"}
+    if re.fullmatch(r"clues\s*>=\s*\d+", text):
+        return True
+    if text.endswith("_resolved") or text.endswith("_failed"):
+        return text.rsplit("_", 1)[0] in node_ids
+    # 其他未知条件无法在运行时匹配，视为不可达分支。
+    return False
+
+
+def _prune_condition(
+    condition: Any,
+    check_leaf: Any,
+) -> Any:
+    if condition is None or condition == "":
+        return None
+    if isinstance(condition, (list, tuple)):
+        items = [_prune_condition(item, check_leaf) for item in condition]
+        items = [item for item in items if item not in (None, "")]
+        if not items:
+            return None
+        return items[0] if len(items) == 1 else items
+    if isinstance(condition, dict):
+        if "all" in condition:
+            items = []
+            for item in condition.get("all") or []:
+                pruned = _prune_condition(item, check_leaf)
+                if pruned not in (None, ""):
+                    items.append(pruned)
+            if not items:
+                return None
+            return {"all": items} if len(items) > 1 else items[0]
+        if "any" in condition:
+            items = []
+            for item in condition.get("any") or []:
+                pruned = _prune_condition(item, check_leaf)
+                if pruned not in (None, ""):
+                    items.append(pruned)
+            if not items:
+                return None
+            return {"any": items} if len(items) > 1 else items[0]
+        if "not" in condition:
+            pruned = _prune_condition(condition.get("not"), check_leaf)
+            if pruned in (None, ""):
+                return None
+            return {"not": pruned}
+        return None
+    if isinstance(condition, str):
+        return condition if check_leaf(condition) else None
+    return None
+
+
+def normalize_ending_conditions(
+    outline: dict[str, Any],
+    *,
+    available_tools: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """清理生成大纲中运行时不可满足的结局条件，并保证至少一条显式路线可选。
+
+    分阶段 LLM 可能写出没有解锁来源的 flag 条件（如 flag:leave_library），
+    或假设规则集提供不存在的工具；这里只按 run_sheet 中真实存在的结论/节点/
+    钩子/信任/NPC/线索引用做确定性条件裁剪，不改变可满足条件的原意。
+    """
+    endings = [
+        copy.deepcopy(item)
+        for item in (outline.get("endings") or [])
+        if isinstance(item, dict)
+    ]
+    known_flags = _outline_known_flags(outline, available_tools=available_tools)
+    clue_ids = {
+        str(item.get("id"))
+        for item in outline.get("clues") or []
+        if isinstance(item, dict) and item.get("id")
+    }
+    conclusion_ids = {
+        str(item.get("id"))
+        for item in outline.get("conclusions") or []
+        if isinstance(item, dict) and item.get("id")
+    }
+    node_ids = {
+        str(item.get("id"))
+        for item in outline.get("key_nodes") or []
+        if isinstance(item, dict) and item.get("id")
+    }
+    npc_ids = {
+        str(item.get("id"))
+        for item in outline.get("npcs") or []
+        if isinstance(item, dict) and item.get("id")
+    }
+
+    def check_leaf(leaf: str) -> bool:
+        return _condition_leaf_valid(
+            leaf,
+            known_flags=known_flags,
+            clue_ids=clue_ids,
+            conclusion_ids=conclusion_ids,
+            node_ids=node_ids,
+            npc_ids=npc_ids,
+            available_tools=available_tools,
+        )
+
+    for ending in endings:
+        if "condition" in ending:
+            ending["condition"] = _prune_condition(ending.get("condition"), check_leaf)
+
+    choice_endings = [
+        item for item in endings if str(item.get("choice") or "").strip()
+    ]
+    if choice_endings and not any(
+        item.get("condition") in (None, "") for item in choice_endings
+    ):
+        # 保证至少有一条无条件显式路线，避免 UI 只有锁定按钮导致终局无法收束。
+        target = next(
+            (item for item in choice_endings if item.get("default")),
+            next(
+                (
+                    item
+                    for item in choice_endings
+                    if _keywords_match(item.get("keywords"), "离开")
+                ),
+                choice_endings[-1],
+            ),
+        )
+        target["condition"] = None
+    return endings
+
+
+def normalize_generated_links(outline: dict[str, Any]) -> list[dict[str, Any]]:
+    """为生成大纲补默认回退边。
+
+    分阶段 LLM 可能给唯一出边也写关键词，玩家合理调查却未命中关键词时
+    `select_next_link` 会返回 None，导致在仍有后续节点时提前落入 guaranteed
+    失败结局。这里给每组还没有回退边的节点标记第一条 link 为 fallback。
+    """
+    nodes = [
+        copy.deepcopy(item)
+        for item in (outline.get("key_nodes") or [])
+        if isinstance(item, dict)
+    ]
+    for node in nodes:
+        # 模型生成的 required_facts 也同步进 guidance，让上下文可见的事实证据
+        # 与必需事实一致（否则 context required_fact_recall 会低报）。
+        facts = [
+            str(item).strip()
+            for item in (node.get("required_facts") or [])
+            if str(item).strip()
+        ]
+        if facts:
+            guidance = (
+                dict(node.get("guidance"))
+                if isinstance(node.get("guidance"), dict)
+                else {}
+            )
+            existing = " ".join(str(value) for value in guidance.values())
+            missing = [fact for fact in facts if fact not in existing]
+            if missing:
+                story = str(guidance.get("story") or "").strip()
+                suffix = "必须兑现的事实：" + "；".join(missing)
+                guidance["story"] = f"{story} {suffix}".strip() if story else suffix
+            node["guidance"] = guidance
+        links = [
+            copy.deepcopy(link)
+            for link in (node.get("links") or [])
+            if isinstance(link, dict)
+        ]
+        if not links:
+            node["links"] = []
+            continue
+        if any(link.get("fallback") for link in links):
+            node["links"] = links
+            continue
+        if any(
+            not link.get("keywords") and not link.get("exclude_keywords")
+            for link in links
+        ):
+            node["links"] = links
+            continue
+        links[0]["fallback"] = True
+        node["links"] = links
+    return nodes
+
+
+def _normalize_generated_clues(outline: dict[str, Any]) -> list[dict[str, Any]]:
+    """补齐生成线索的来源说明与泄密关键词，保证运行时防护可用。
+
+    LLM 可能漏写 source_note/reveal_terms；这里只补这两项弱字段，
+    不凭空添加 source_npc/requires_item（否则可能制造无法满足的来源门槛）。
+    """
+    facts = outline.get("case_facts") if isinstance(outline.get("case_facts"), dict) else {}
+    anchors = [
+        str(facts.get(key) or "").strip()
+        for key in ("subject", "place", "item", "motive", "cause")
+    ]
+    anchors = [item for item in anchors if item]
+    source_notes = {
+        "physical": "来自现场遗留的实物与痕迹，需要检查现场后取得。",
+        "observation": "来自调查者对现场细节的观察，需要成功完成调查检定。",
+        "document": "来自现场可翻阅的纸页与记录，需要查找对应文件后取得。",
+        "testimony": "来自知情人或证人的证词，需要先与对方成功交涉。",
+    }
+    clues: list[dict[str, Any]] = []
+    for raw in outline.get("clues") or []:
+        if not isinstance(raw, dict):
+            continue
+        clue = copy.deepcopy(raw)
+        group = str(clue.get("source_group") or "observation")
+        if not str(clue.get("source_note") or "").strip():
+            clue["source_note"] = source_notes.get(group, source_notes["observation"])
+        terms = [
+            str(item).strip()
+            for item in (clue.get("reveal_terms") or [])
+            if str(item).strip()
+        ]
+        if not terms:
+            clue_text = str(clue.get("text") or "") + str(
+                clue.get("critical_detail") or ""
+            )
+            terms = [item for item in anchors if item in clue_text][:3]
+            if len(terms) < 2:
+                terms = anchors[:2] or [str(clue.get("id") or "线索")]
+        clue["reveal_terms"] = list(dict.fromkeys(terms))
+        if not str(clue.get("truth_status") or "").strip():
+            clue["truth_status"] = "true"
+        if not str(clue.get("clue_role") or "").strip():
+            clue["clue_role"] = (
+                "red_herring"
+                if str(clue.get("truth_status")) in {"misleading", "forged"}
+                else "direct"
+            )
+        clues.append(clue)
+    return clues
+
+
+def _normalize_generated_conclusions(
+    outline: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """给结论补独立证据组：按 source_group 从 evidence_pool 推导。"""
+    clues = [
+        item for item in (outline.get("clues") or []) if isinstance(item, dict)
+    ]
+    by_id = {str(item.get("id") or ""): item for item in clues if item.get("id")}
+    labels = {
+        "physical": "现场实物",
+        "observation": "现场观察",
+        "document": "书面记录",
+        "testimony": "人物证词",
+    }
+    conclusions: list[dict[str, Any]] = []
+    for raw in outline.get("conclusions") or []:
+        if not isinstance(raw, dict):
+            continue
+        conclusion = copy.deepcopy(raw)
+        if not isinstance(conclusion.get("evidence_groups"), list) or not conclusion.get("evidence_groups"):
+            pool = [
+                str(item)
+                for item in (
+                    conclusion.get("evidence_pool")
+                    or conclusion.get("clue_ids")
+                    or []
+                )
+                if str(item) in by_id
+            ]
+            grouped: dict[str, list[str]] = {}
+            for clue_id in pool:
+                group = str(by_id[clue_id].get("source_group") or "unknown")
+                grouped.setdefault(group, []).append(clue_id)
+            conclusion["evidence_groups"] = [
+                {
+                    "id": f"gp_{group}",
+                    "label": labels.get(group, group),
+                    "source_groups": [group],
+                    "clue_ids": ids,
+                }
+                for group, ids in grouped.items()
+            ]
+        conclusions.append(conclusion)
+    return conclusions
+
+
+def normalize_generated_outline(
+    outline: dict[str, Any],
+    *,
+    available_tools: set[str] | None = None,
+) -> dict[str, Any]:
+    """生成大纲进入蓝图前的确定性归一：gm_truth + 链接回退边 + 结局条件。"""
+    from app.domain.story_truth import build_gm_truth
+
+    result = copy.deepcopy(outline or {})
+    if not str(result.get("gm_truth") or "").strip():
+        result["gm_truth"] = build_gm_truth(
+            result.get("case_facts") if isinstance(result.get("case_facts"), dict) else None
+        )
+    if "key_nodes" in result:
+        result["key_nodes"] = normalize_generated_links(result)
+    if "clues" in result:
+        result["clues"] = _normalize_generated_clues(result)
+    if "conclusions" in result:
+        result["conclusions"] = _normalize_generated_conclusions(result)
+    if "endings" in result:
+        result["endings"] = normalize_ending_conditions(
+            result, available_tools=available_tools
+        )
+    from app.domain.story_depth import ensure_story_depth
+    from app.domain.story_planning import ensure_story_planning
+
+    result = ensure_story_depth(result)
+    result = ensure_story_planning(result)
+    return result

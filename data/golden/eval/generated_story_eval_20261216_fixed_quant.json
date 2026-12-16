@@ -1,0 +1,589 @@
+{
+  "schema_version": "story_quant.v1",
+  "module": {
+    "path": "data/golden/eval/generated_story_eval_20261216_fixed_run_sheet.json",
+    "id": "generated_418495",
+    "title": "雾中灯塔",
+    "corpus_meta": {
+      "entry_count": 74,
+      "unique_entry_count": 67,
+      "duplicate_entry_count": 7,
+      "kinds": {
+        "title": 1,
+        "premise": 1,
+        "opening": 1,
+        "worldbook": 5,
+        "node_title": 3,
+        "node_fact": 3,
+        "node_bridge": 2,
+        "node_guidance": 2,
+        "clue": 3,
+        "clue_critical_detail": 3,
+        "ending_title": 7,
+        "ending_summary": 7,
+        "ending_epilogue": 7,
+        "ending_choice_label": 5,
+        "ending_choice_narrative": 5,
+        "npc_reply": 1,
+        "npc_knowledge": 3,
+        "world_event": 3,
+        "hook": 3,
+        "hook_followup": 1,
+        "npc_event": 1
+      },
+      "excluded_private_fields": [
+        "gm_truth",
+        "npcs[].secret",
+        "pregens[].secret_line",
+        "conclusions(内部映射)",
+        "key_nodes[].flags_by_outcome(内部状态)"
+      ]
+    },
+    "text": {
+      "chars_total": 2005,
+      "cjk_chars": 1645,
+      "sentence_count": 91,
+      "paragraph_count": 67,
+      "avg_sentence_chars": 19.73,
+      "sentence_stdev": 11.09,
+      "long_sentence_ratio_gt40": 0.033,
+      "max_sentence_chars": 66,
+      "mattr_char_w100": 0.701,
+      "mtld_char": 102.19,
+      "hapax_char_ratio": 0.305,
+      "hapax_bigram_ratio": 0.647,
+      "char_entropy_bits": 7.711,
+      "repetition_5gram": {
+        "n": 5,
+        "total": 1641,
+        "unique": 1358,
+        "repeated_occurrence_rate_5gram": 0.322,
+        "repeated_unique_rate_5gram": 0.18,
+        "top_repeated": [
+          {
+            "gram": "都市怪谈的",
+            "count": 15
+          },
+          {
+            "gram": "留下的痕迹",
+            "count": 4
+          },
+          {
+            "gram": "失踪的守塔",
+            "count": 3
+          },
+          {
+            "gram": "踪的守塔人",
+            "count": 3
+          },
+          {
+            "gram": "海边的旧灯",
+            "count": 3
+          },
+          {
+            "gram": "边的旧灯塔",
+            "count": 3
+          },
+          {
+            "gram": "采访笔记本",
+            "count": 3
+          },
+          {
+            "gram": "都指向同一",
+            "count": 3
+          }
+        ]
+      },
+      "sentence_start_repeated_rate": 0.473,
+      "dialogue_ratio": 0.039,
+      "dialogue_spans": 13,
+      "mix_profile": {
+        "sentence_count": 91,
+        "proportions": {
+          "dialogue": 0.057,
+          "psychological": 0.03,
+          "action": 0.511,
+          "description": 0.402
+        },
+        "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+      },
+      "common_chars": {
+        "common_char_count": 1645,
+        "gb2312_level1_coverage": 1.0,
+        "gb2312_level2_rate": 0.0,
+        "outside_gb2312_rate": 0.0,
+        "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+      },
+      "entity_density": {
+        "entity_mentions": 2,
+        "unique_entities": 1,
+        "entity_mentions_per_1000_cjk": 1.22,
+        "top_entities": [
+          [
+            "纸页",
+            2
+          ]
+        ]
+      }
+    },
+    "structure": {
+      "graph_status": "pass",
+      "node_count": 3,
+      "link_count": 2,
+      "reachable_nodes": 3,
+      "cycles": 0,
+      "unknown_links": 0,
+      "terminal_nodes": [
+        "kn_03"
+      ],
+      "required_facts": 3,
+      "clue_count": 3,
+      "clue_tiers": {
+        "core": 3
+      },
+      "clue_source_groups": {
+        "physical": 1,
+        "observation": 1,
+        "document": 1
+      },
+      "clue_to_conclusion_recovery": {
+        "referenced_clues": 3,
+        "total_clues": 3,
+        "rate": 1.0,
+        "unreferenced": []
+      },
+      "conclusions": [
+        {
+          "id": "concl_generated_source",
+          "evidence_pool": 3,
+          "independent_source_groups": 3,
+          "min_evidence": 2,
+          "independent_groups_required": 2
+        }
+      ],
+      "ending_count": 7,
+      "ending_choice_count": 5,
+      "ending_guaranteed": [
+        "ending_failure"
+      ],
+      "ending_default": [
+        "ending_cost"
+      ],
+      "hook_event_count": 3,
+      "world_event_count": 3,
+      "worldbook_entry_count": 5,
+      "san_trigger_count": 3,
+      "npc_count": 1,
+      "npc_knowledge_count": 3,
+      "npc_knowledge_tier_count": 0,
+      "total_beats_required": 8,
+      "average_beats_per_node": 2.67,
+      "target_duration_min": 30,
+      "hard_max_min": 45,
+      "preset_tier": null
+    },
+    "vad_profile": {
+      "available": true,
+      "lexicon_size": 226,
+      "sentence_count": 91,
+      "covered_sentence_rate": 0.659,
+      "mean_valence": -0.07,
+      "mean_arousal": 0.361,
+      "arousal_std": 0.109,
+      "note": "只覆盖词典命中的句子；词典覆盖低时仅作诊断。"
+    }
+  },
+  "golden_runs": {
+    "generated_story_eval_20261216_fixed_golden": {
+      "source": {
+        "room_id": 1,
+        "code": "B0QCQX",
+        "title": "雾中灯塔",
+        "module_id": "generated_418495",
+        "content_pack_id": "custom_lighthouse",
+        "ruleset_id": "custom_d100",
+        "status": "ended",
+        "started_at": "2026-12-16 03:26:00.525488",
+        "ended_at": "2026-12-16 03:27:35.005261"
+      },
+      "observed": {
+        "actions": 11,
+        "public_checks": 9,
+        "hidden_checks": 0,
+        "checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 0,
+        "ai_messages": 0,
+        "ai_proposals": 0,
+        "event_counts": {
+          "a2a.requested": 1,
+          "a2a.responded": 1,
+          "action.declared": 11,
+          "adventure.rollback_triggered": 1,
+          "agent.tool_call": 16,
+          "character.hook": 3,
+          "check.resolved": 9,
+          "clue.discovered": 3,
+          "ending.reached": 1,
+          "hint.offered": 1,
+          "item.created": 2,
+          "item.expired": 2,
+          "memory.highlight": 3,
+          "memory.summary": 1,
+          "narrative.completed": 12,
+          "node.beat": 3,
+          "node.choice_required": 4,
+          "node.resolved": 3,
+          "room.created": 1,
+          "session.started": 1,
+          "state.changed": 12,
+          "story.finalized": 1,
+          "world.change": 11
+        },
+        "clues_discovered": 3,
+        "resolved_nodes": 3,
+        "unresolved_nodes": [],
+        "ending": {
+          "ending_id": "ending_escape",
+          "title": "离开，把事件留在身后",
+          "kind": "preset",
+          "summary": "你选择离开，把这起事件留在身后。",
+          "epilogue": "你活了下来，但有些夜晚仍会听见它的声音。",
+          "outcome": "auto",
+          "check_result": "auto",
+          "ending_outcome": "success",
+          "choice": "leave",
+          "choice_label": "离开这里，把这件事留在身后",
+          "choice_narrative": "你决定不再深入，带着已有的见闻离开都市怪谈的现场。"
+        },
+        "status": "pass",
+        "failed_gates": [],
+        "quality_flags": []
+      },
+      "text": {
+        "chars_total": 1429,
+        "cjk_chars": 1214,
+        "sentence_count": 57,
+        "paragraph_count": 24,
+        "avg_sentence_chars": 23.39,
+        "sentence_stdev": 14.87,
+        "long_sentence_ratio_gt40": 0.193,
+        "max_sentence_chars": 58,
+        "mattr_char_w100": 0.765,
+        "mtld_char": 136.31,
+        "hapax_char_ratio": 0.457,
+        "hapax_bigram_ratio": 0.846,
+        "char_entropy_bits": 7.779,
+        "repetition_5gram": {
+          "n": 5,
+          "total": 1210,
+          "unique": 1175,
+          "repeated_occurrence_rate_5gram": 0.041,
+          "repeated_unique_rate_5gram": 0.013,
+          "top_repeated": [
+            {
+              "gram": "接下来你们",
+              "count": 5
+            },
+            {
+              "gram": "下来你们准",
+              "count": 5
+            },
+            {
+              "gram": "来你们准备",
+              "count": 5
+            },
+            {
+              "gram": "你们准备怎",
+              "count": 5
+            },
+            {
+              "gram": "们准备怎么",
+              "count": 5
+            },
+            {
+              "gram": "准备怎么做",
+              "count": 5
+            },
+            {
+              "gram": "采访笔记本",
+              "count": 3
+            },
+            {
+              "gram": "知情者站在",
+              "count": 3
+            }
+          ]
+        },
+        "sentence_start_repeated_rate": 0.439,
+        "dialogue_ratio": 0.127,
+        "dialogue_spans": 12,
+        "mix_profile": {
+          "sentence_count": 57,
+          "proportions": {
+            "dialogue": 0.0,
+            "psychological": 0.0,
+            "action": 0.844,
+            "description": 0.156
+          },
+          "note": "启发式句级分类；只观察配比，不做质量高下判断。"
+        },
+        "common_chars": {
+          "common_char_count": 1214,
+          "gb2312_level1_coverage": 0.997,
+          "gb2312_level2_rate": 0.003,
+          "outside_gb2312_rate": 0.0,
+          "note": "仓库不含常用 1500/2500/3500 频率表；以 GB2312 一级字库(3755字)覆盖率与二级/字库外字符占比作为可读性代理。"
+        },
+        "entity_density": {
+          "entity_mentions": 3,
+          "unique_entities": 2,
+          "entity_mentions_per_1000_cjk": 2.47,
+          "top_entities": [
+            [
+              "名字",
+              2
+            ],
+            [
+              "纸页",
+              1
+            ]
+          ]
+        }
+      },
+      "structure": {
+        "event_count": 103,
+        "events_per_1000_cjk": 84.84,
+        "turn_narration_chars": [
+          183,
+          146,
+          87,
+          93,
+          96,
+          101,
+          104,
+          86,
+          76,
+          74,
+          195
+        ],
+        "turn_narration_mean": 112.8,
+        "turn_narration_stdev": 40.4,
+        "turn_narration_cv": 0.358,
+        "open_question_turn_rate": 0.818,
+        "check_state_distribution": {
+          "success": 7,
+          "failure": 2
+        },
+        "node_outcome_distribution": {
+          "success": 2,
+          "auto": 1
+        },
+        "failure_and_hook_cost_events": 1,
+        "foreshadowing": {
+          "hooks_triggered": 3,
+          "hooks_followed_up": 0,
+          "hooks_resolved": 0,
+          "foreshadowing_payoff_rate": 0.0,
+          "premature_payoff_count": 0,
+          "overdue_open_count": null,
+          "note": "来自事件流；overdue_open_count 需要运行时状态，黄金集静态事件不推断。"
+        },
+        "clue_discovery_rate": 1.0,
+        "node_resolution_rate": 1.0,
+        "world_response": {
+          "turns": 11,
+          "responded": 11,
+          "meaningful": 11,
+          "npc": 0,
+          "environment": 8,
+          "time": 11,
+          "response_rate": 1.0,
+          "meaningful_rate": 1.0
+        },
+        "style": {
+          "narrations": 12,
+          "actions": 11,
+          "narration_chars_avg": 117.2,
+          "narration_chars_p95": 183,
+          "narration_chars_max": 195,
+          "action_chars_avg": 26.5,
+          "dialogue_char_rate": 0.129,
+          "npc_mentions": {},
+          "checks_per_action": 0.82,
+          "scene_transitions": 0,
+          "ending_chars": 16
+        },
+        "vad": {
+          "available": true,
+          "scenes": [
+            {
+              "valence": -0.017,
+              "arousal": 0.25,
+              "sentences": 5
+            },
+            {
+              "valence": -0.083,
+              "arousal": 0.296,
+              "sentences": 3
+            },
+            {
+              "valence": -0.013,
+              "arousal": 0.24,
+              "sentences": 3
+            },
+            {
+              "valence": 0.017,
+              "arousal": 0.25,
+              "sentences": 3
+            },
+            {
+              "valence": -0.3,
+              "arousal": 0.3,
+              "sentences": 2
+            },
+            {
+              "valence": -0.104,
+              "arousal": 0.267,
+              "sentences": 4
+            },
+            {
+              "valence": -0.117,
+              "arousal": 0.258,
+              "sentences": 2
+            },
+            {
+              "valence": -0.033,
+              "arousal": 0.225,
+              "sentences": 3
+            },
+            {
+              "valence": -0.159,
+              "arousal": 0.317,
+              "sentences": 2
+            },
+            {
+              "valence": -0.2,
+              "arousal": 0.25,
+              "sentences": 1
+            },
+            {
+              "valence": -0.1,
+              "arousal": 0.325,
+              "sentences": 2
+            },
+            {
+              "valence": -0.006,
+              "arousal": 0.294,
+              "sentences": 4
+            }
+          ],
+          "sentence_count": 34,
+          "coverage": 0.596,
+          "mean_valence": -0.071,
+          "mean_arousal": 0.27,
+          "arousal_std": 0.084,
+          "flat": false,
+          "high_valence_low_arousal_rate": 0.0
+        },
+        "vad_extra": {
+          "lexicon_size": 226,
+          "sentence_coverage": 0.596,
+          "turn_valence": [
+            -0.017,
+            -0.083,
+            -0.013,
+            0.017,
+            -0.3,
+            -0.104,
+            -0.117,
+            -0.033,
+            -0.159,
+            -0.2,
+            -0.1,
+            -0.006
+          ],
+          "turn_arousal": [
+            0.25,
+            0.296,
+            0.24,
+            0.25,
+            0.3,
+            0.267,
+            0.258,
+            0.225,
+            0.317,
+            0.25,
+            0.325,
+            0.294
+          ],
+          "valid_turn_count": 12,
+          "peak_turn_index": 10,
+          "first_third_arousal": 0.259,
+          "last_third_arousal": 0.296,
+          "curve_label_heuristic": "flat",
+          "note": "起步 VAD 词典覆盖有限，只做诊断，不下强质量结论。"
+        },
+        "character": {
+          "narration_mentions": {
+            "威廉·哈珀": 0,
+            "艾达·莫罗": 0,
+            "卢卡斯·费恩": 0,
+            "玛拉·沃斯": 0,
+            "维尔太太": 0
+          },
+          "narration_mention_shares": {
+            "威廉·哈珀": 0.0,
+            "艾达·莫罗": 0.0,
+            "卢卡斯·费恩": 0.0,
+            "玛拉·沃斯": 0.0,
+            "维尔太太": 0.0
+          },
+          "narration_mention_gini": 0.0,
+          "ai_dialogue_chars": {},
+          "ai_dialogue_shares": {}
+        },
+        "transcript_public_actions_chars": 26.5
+      },
+      "review": {},
+      "expectations": {
+        "completed": true,
+        "ending_id": "ending_escape",
+        "public_checks_per_turn_max": 1,
+        "ai_messages_per_narrative_max": 1,
+        "visible_tool_errors": 0,
+        "unresolved_core_nodes": []
+      }
+    }
+  },
+  "quality_layer": {
+    "human_pairwise": {
+      "available": true,
+      "recorded": [
+        {
+          "pair": "room3 vs room104",
+          "preference": "room3",
+          "source": "docs/memory/2026-12-10_room3_preferred_baseline.md"
+        },
+        {
+          "pair": "room3 vs room5",
+          "preference": "room3（候选未明显优于基线，不替代）",
+          "source": "docs/memory/2026-12-10_room3_preferred_baseline.md"
+        }
+      ],
+      "numeric_dimension_ratings": "未采集（ratings.csv 为空）",
+      "inter_rater_reliability": "不可计算（仅 1 位评审/无分项评分）",
+      "note": "只有相对偏好，没有 1-5/1-10 维度分与 Elo 聚合。"
+    },
+    "llm_judge": {
+      "available": false,
+      "note": "已有配对裁判与盲评工具，但本仓库未保存可核对的 LLM Judge 结果。"
+    }
+  },
+  "reader_behavior_layer": {
+    "available": false,
+    "note": "未公开发表，无完读率/留存/阅读时长/互动数据；仅可用历史跑团完成情况作为内部代理。",
+    "internal_proxies": {
+      "historical_runs_completed": "1/1（generated_story_eval_20261216_fixed_golden 到达结局）"
+    }
+  }
+}

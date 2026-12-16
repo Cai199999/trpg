@@ -3,6 +3,7 @@ from app.application.game_service import GameService
 from app.application.keeper_policy import (
     KEEPER_CONTRACT_ID,
     apply_failure_forward,
+    failure_forward_clock_minutes,
     keeper_contract,
 )
 from app.application.profile_service import ProfileService
@@ -14,7 +15,11 @@ from app.infrastructure.llm.openai_compat import build_system_prompt
 class KeeperFailureLLM:
     """固定用失败结算 kn_01，用于验证 CoC 失败前进。"""
 
+    def __init__(self) -> None:
+        self.contexts: list[dict] = []
+
     def respond(self, context: dict) -> LLMResult:
+        self.contexts.append(context)
         if context.get("phase") == "start":
             return LLMResult(narration="钟楼的门虚掩着，雨停了。")
         if context.get("phase") == "plan":
@@ -59,6 +64,58 @@ def test_keeper_contract_only_for_coc() -> None:
     assert any("物品与数值以实时状态为准" in item for item in contract["principles"])
     assert keeper_contract("dnd5e_srd") is None
     assert keeper_contract("custom_d100") is None
+
+
+def test_failure_forward_clock_minutes_grade_by_outcome_pressure_and_node() -> None:
+    common = {
+        "base_clock_min": 3,
+        "low_clock_min": 2,
+        "high_clock_min": 5,
+        "critical_multiplier": 2,
+    }
+    assert (
+        failure_forward_clock_minutes(
+            {}, outcome="failure", pressure="low", **common
+        )
+        == 2
+    )
+    assert (
+        failure_forward_clock_minutes(
+            {}, outcome="failure", pressure="normal", **common
+        )
+        == 3
+    )
+    assert (
+        failure_forward_clock_minutes(
+            {}, outcome="failure", pressure="high", **common
+        )
+        == 5
+    )
+    assert (
+        failure_forward_clock_minutes(
+            {}, outcome="critical_failure", pressure="normal", **common
+        )
+        == 6
+    )
+    assert (
+        failure_forward_clock_minutes(
+            {}, outcome="critical_failure", pressure="high", **common
+        )
+        == 10
+    )
+    node = {"failure_clock_min": 4, "critical_failure_clock_min": 7}
+    assert (
+        failure_forward_clock_minutes(
+            node, outcome="failure", pressure="high", **common
+        )
+        == 4
+    )
+    assert (
+        failure_forward_clock_minutes(
+            node, outcome="critical_failure", pressure="low", **common
+        )
+        == 7
+    )
 
 
 def test_failure_forward_is_coc_only_and_tracks_time_pressure() -> None:
@@ -106,7 +163,8 @@ def test_keeper_contract_and_consequence_are_rendered_into_prompt() -> None:
 
 def test_coc_failure_forward_reaches_state_snapshot_and_events() -> None:
     room_id, profile = _coc_room()
-    service = GameService(llm=KeeperFailureLLM())
+    llm = KeeperFailureLLM()
+    service = GameService(llm=llm)
     service.start(room_id)
 
     # 行动原文明确提到节点标题，允许在没有检定结果时按失败结算。
@@ -115,10 +173,16 @@ def test_coc_failure_forward_reaches_state_snapshot_and_events() -> None:
     view = service.get_session(room_id, profile["id"])
     assert view.state["current_node_id"] == "kn_02"
     assert view.state["failure_pressure"] == 1
-    assert view.state["clock_min"] >= 10
+    # 普通失败按常规压力 +3 分钟；另有本回合 turn_tick。
+    assert view.state["clock_min"] >= 3
 
     events = service.get_events(room_id)
-    assert any(event["type"] == "keeper.failure_forward" for event in events)
+    forward = next(
+        event for event in events if event["type"] == "keeper.failure_forward"
+    )
+    assert forward["payload"]["failure_level"] == "failure"
+    assert forward["payload"]["pressure_level"] == "normal"
+    assert forward["payload"]["clock_min"] == 3
     changed = [
         event
         for event in events
@@ -126,7 +190,10 @@ def test_coc_failure_forward_reaches_state_snapshot_and_events() -> None:
         and event["payload"].get("reason") == "keeper_failure_forward"
     ]
     assert changed
-    assert changed[-1]["payload"]["after"] >= 10
+    assert (
+        changed[-1]["payload"]["after"]
+        == changed[-1]["payload"]["before"] + 3
+    )
 
     snapshots = service.list_turn_snapshots(room_id, profile["id"])
     action = next(
@@ -137,8 +204,15 @@ def test_coc_failure_forward_reaches_state_snapshot_and_events() -> None:
     assert action["keeper"]["contract"] == KEEPER_CONTRACT_ID
     consequence = action["keeper"]["failure_consequence"]
     assert consequence["kind"] == "time"
-    assert consequence["clock_min"] == 10
+    assert consequence["clock_min"] == 3
     assert consequence["pressure"] == 1
+    assert "多花了 3 分钟" in consequence["narrative_hint"]
+    # 叙事阶段必须拿到失败代价提示，避免只落状态不落故事。
+    narrate_contexts = [
+        context for context in llm.contexts if context.get("phase") == "narrate"
+    ]
+    assert narrate_contexts
+    assert narrate_contexts[-1]["keeper_consequence"]["clock_min"] == 3
 
 
 def test_diagnosis_flags_coc_failure_without_cost() -> None:

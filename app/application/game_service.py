@@ -47,6 +47,9 @@ from app.application.narration_guard import NarrationGuard
 from app.application.narration_validator import NarrationValidator
 from app.application.semantic_review_service import SemanticReviewService
 from app.domain.narration_pacing import cap_narration, cap_text
+from app.domain.narrative_keyframe import evaluate_keyframe
+from app.domain.story_ledgers import audit_story_ledgers
+from app.domain.story_blueprint import create_story_blueprint
 from app.application.keeper_policy import (
     all_behavior_flag_names,
     behavior_flag_names,
@@ -57,6 +60,7 @@ from app.application.prompt_metrics import context_sections
 from app.application.replan_service import (
     apply_recovery_cost,
     choose_recovery_link,
+    is_dynamic_node,
     is_recovery_node,
     materialize_recovery_node,
 )
@@ -64,6 +68,10 @@ from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_prep_service import StoryPrepService
+from app.application.story_blueprint_service import StoryBlueprintService
+from app.application.story_longform_service import StoryLongformService
+from app.application.story_gate_service import aggregate_gates
+from app.application.story_pipeline_service import StoryPipelineService
 from app.application.story_service import StoryService
 from app.application.world_change_audit import WorldChangeAuditService
 from app.application.action_option_agent import ActionOptionAgent
@@ -81,10 +89,12 @@ from app.domain.immersion_guard import (
 )
 from app.domain.room_state import assert_transition
 from app.domain.story_graph import (
+    available_ending_choices,
     condition_matches,
     ending_choice_options,
     ending_kind,
     ending_title,
+    infer_ending_choice,
     select_ending,
 )
 from app.domain.rulesets.base import RuleSet
@@ -257,6 +267,24 @@ def _serialized_room_action(func):
     return wrapper
 
 
+def _ledger_summary(ledgers: dict[str, Any]) -> dict[str, Any]:
+    """快照用台账摘要：只存计数与关键 ID，不重复整本账。"""
+    facts = ledgers.get("facts") or {}
+    characters = ledgers.get("characters") or {}
+    world = ledgers.get("world") or {}
+    foreshadowing = ledgers.get("foreshadowing") or {}
+    return {
+        "facts_confirmed": len(facts.get("confirmed") or []),
+        "facts_planned": len(facts.get("planned") or []),
+        "characters": len(characters.get("members") or []),
+        "npcs": len(characters.get("npcs") or []),
+        "world_locations": len(world.get("locations") or []),
+        "world_events": len(world.get("world_events") or []),
+        "world_changes": len(world.get("world_changes") or []),
+        "foreshadowing": foreshadowing.get("summary") or {},
+    }
+
+
 class GameService:
     """用例层：编排房间、Agent、工具和事件；不写 SQL。"""
 
@@ -291,6 +319,8 @@ class GameService:
         )
         self.memory_service = memory_service or MemoryService(self.repo)
         self.story_prep = StoryPrepService(self.repo)
+        self.story_blueprint = StoryBlueprintService(self.repo)
+        self.story_longform = StoryLongformService(self.repo)
         self.story_generator = StoryGeneratorService()
         self.story_service = StoryService()
         self.narration_guard = NarrationGuard()
@@ -449,6 +479,7 @@ class GameService:
                 phase="start",
                 actor_character=actor_character,
                 viewer_profile_id=actor.profile_id,
+                visibility="table",
             )
             if room.dm_mode:
                 story_brief = (room.state_json or {}).get("story_brief") or {}
@@ -547,6 +578,30 @@ class GameService:
                 turn_id=start_turn,
             )
             current_node = str((room.state_json or {}).get("current_node_id") or "")
+            start_keyframe = (
+                start_context.get("scene_keyframe")
+                if isinstance(start_context.get("scene_keyframe"), dict)
+                else {}
+            )
+            start_keyframe_violations = evaluate_keyframe(
+                start_keyframe,
+                opening_text or fallback,
+                ending=False,
+            )
+            start_ledgers = {
+                "characters": start_context.get("character_ledger") or {},
+                "facts": start_context.get("fact_ledger") or {},
+                "world": start_context.get("world_ledger") or {},
+                "foreshadowing": start_context.get("foreshadowing_ledger") or {},
+            }
+            start_ledger_audit = audit_story_ledgers(
+                start_ledgers,
+                run_sheet=room.run_sheet_json or {},
+                state=dict(room.state_json or {}),
+                narrative=opening_text or fallback,
+                viewer_profile_id=actor.profile_id,
+                ending=False,
+            )
             self.debug_snapshots.record(
                 session,
                 room,
@@ -559,6 +614,10 @@ class GameService:
                 rag_retrieval=start_context.get("retrieval"),
                 raw_llm_output={"start": result.narration},
                 final_narrative=guard.text.strip() or fallback,
+                narrative_keyframe=start_keyframe,
+                keyframe_violations=start_keyframe_violations,
+                ledger_audit=start_ledger_audit,
+                ledger_summary=_ledger_summary(start_ledgers),
                 ending_reachability=graph_snapshot(
                     room.run_sheet_json, current_node, room.state_json
                 ),
@@ -640,6 +699,7 @@ class GameService:
 
         # 1) 短事务：写行动事件并组装规划上下文。
         turn_snapshot: dict[str, Any] | None = None
+        hook_followups: list[dict[str, Any]] = []
         with db_session() as session:
             room = self._require_room(session, session_id)
             if room.status != "playing":
@@ -790,7 +850,7 @@ class GameService:
                 self._save_scope_state(session, room, scene_id, room_state)
             # 延迟钩子后果：在玩家下一次行动前结算到期项，即使玩家没有
             # 推进关键节点，世界也不会停下来等他们。
-            self._process_hook_followups(
+            hook_followups = self._process_hook_followups(
                 session,
                 room,
                 member,
@@ -997,6 +1057,7 @@ class GameService:
                 actor_character=actor_character,
                 viewer_profile_id=member.profile_id,
                 state_override=room_state,
+                visibility=action_visibility,
             )
             # 规划前先按玩家原文做一次确定性意图判断，仅用于裁剪工具描述；
             # 回合结束后仍会用实际工具结果重算一次，写入快照供诊断。
@@ -1150,11 +1211,50 @@ class GameService:
                 actor_character=actor_character,
                 viewer_profile_id=member.profile_id,
                 state_override=room_state,
+                visibility=action_visibility,
             )
             narrate_context["tool_results"] = tool_results
             narrate_context["check_state"] = check_state
             narrate_context["check_detail"] = check_detail
             narrate_context["planned_stage_id"] = plan.meta.get("stage_id")
+            new_items: list[dict[str, Any]] = []
+            if turn_id:
+                item_events = session.scalars(
+                    select(Event)
+                    .where(
+                        Event.room_id == room.id,
+                        Event.type == "item.created",
+                    )
+                    .order_by(Event.seq)
+                ).all()
+                for item_event in item_events:
+                    payload = item_event.payload_json or {}
+                    if str(payload.get("turn_id") or "") != turn_id:
+                        continue
+                    item_data = payload.get("item")
+                    if not isinstance(item_data, dict):
+                        continue
+                    new_items.append(
+                        {
+                            "id": item_data.get("id"),
+                            "name": str(item_data.get("name") or ""),
+                            "description": str(item_data.get("description") or "")[:160],
+                            "container": str(item_data.get("container") or ""),
+                            "uses_remaining": item_data.get("uses_remaining"),
+                            "effects": list(item_data.get("effects") or []),
+                        }
+                    )
+            narrate_context["new_items"] = new_items
+            if hook_followups:
+                narrate_context["hook_followups"] = [
+                    {
+                        "event_id": item.get("event_id"),
+                        "field": item.get("field"),
+                        "value": item.get("value"),
+                        "text": item.get("text"),
+                    }
+                    for item in hook_followups
+                ]
             # 本轮 resolve_node 可能已经把房间推进到结局：让叙事阶段知道
             # 这是收束而不是普通回合，避免只弹红框提示而没有结局叙事。
             ending_state = dict(room.state_json or {})
@@ -1165,11 +1265,17 @@ class GameService:
                     "id": ending_id,
                     "title": ending_state.get("ending_title", ""),
                     "kind": ending_state.get("ending_kind", ""),
+                    "source": ending_state.get("ending_source", ""),
                     "summary": ending_state.get("ending", ""),
                     "epilogue": ending_state.get("ending_epilogue", ""),
                     "outcome": ending_state.get("ending_outcome", ""),
+                    "outcome_source": ending_state.get(
+                        "ending_outcome_source", ""
+                    ),
                     "check_result": ending_state.get("ending_check_result", ""),
                     "choice": ending_state.get("ending_choice", ""),
+                    "choice_id": ending_state.get("ending_choice_id"),
+                    "choice_source": ending_state.get("ending_choice_source", ""),
                     "choice_label": ending_state.get("ending_choice_label", ""),
                     "choice_narrative": ending_state.get(
                         "ending_choice_narrative", ""
@@ -1211,12 +1317,14 @@ class GameService:
             if isinstance(resolve_payload, dict) and resolve_payload.get(
                 "needs_choice"
             ):
-                narrate_context["ending_choice_required"] = (
-                    resolve_payload.get("ending_choices")
-                    or ending_choice_options(
-                        room.run_sheet_json or {}, dict(room.state_json or {})
-                    )
+                narrate_context["ending_choice_required"] = True
+                narrate_context["terminal_wait"] = dict(
+                    resolve_payload.get("terminal_wait") or {}
                 )
+                if resolve_payload.get("ending_choices"):
+                    narrate_context["ending_choices_update"] = list(
+                        resolve_payload.get("ending_choices") or []
+                    )
 
         # 5) LLM 叙事，不占数据库事务；可选流式回调。
         narrate_started = time.perf_counter()
@@ -1424,18 +1532,34 @@ class GameService:
                         blocked_terms=blocked_terms,
                     )
                 )
+                known_narrative_text = "\n".join(
+                    str(item.get("text") or "")
+                    for item in (narrate_context.get("messages") or [])
+                    if isinstance(item, dict)
+                )
                 validation = self.narration_validator.inspect(
                     narration_text,
                     sheet=active_sheet(actor_character),
                     state=state,
                     run_sheet=room.run_sheet_json,
                     clock_min=int(state.get("clock_min", 0)),
+                    ending=bool(ending_meta),
+                    known_text=known_narrative_text,
                 )
                 known_clue_issue = self._known_clue_denial_issue(
                     narration_text, room.run_sheet_json, state
                 )
                 if known_clue_issue is not None:
                     validation.issues.append(known_clue_issue)
+                leak_terms, leaked_clue_ids = (
+                    self._undiscovered_clue_leak_terms(
+                        narration_text, room.run_sheet_json, state
+                    )
+                )
+                if leaked_clue_ids and not ending_meta:
+                    validation.issues.append(
+                        self._clue_leak_issue(leaked_clue_ids)
+                    )
                 facts = [
                     str(item.get("text") or "")
                     for item in (narrate_context.get("required_facts") or [])
@@ -1497,12 +1621,23 @@ class GameService:
                             state=state,
                             run_sheet=room.run_sheet_json,
                             clock_min=int(state.get("clock_min", 0)),
+                            ending=bool(ending_meta),
+                            known_text=known_narrative_text,
                         )
                         revised_known_issue = self._known_clue_denial_issue(
                             revised_text, room.run_sheet_json, state
                         )
                         if revised_known_issue is not None:
                             revised_validation.issues.append(revised_known_issue)
+                        revised_leak_terms, revised_leak_ids = (
+                            self._undiscovered_clue_leak_terms(
+                                revised_text, room.run_sheet_json, state
+                            )
+                        )
+                        if revised_leak_ids and not ending_meta:
+                            revised_validation.issues.append(
+                                self._clue_leak_issue(revised_leak_ids)
+                            )
                         revised_semantic = self.semantic_reviewer.review(
                             revised_text, facts=facts, state=state
                         )
@@ -1551,6 +1686,28 @@ class GameService:
                         issue.get("code", "semantic.contradiction")
                         for issue in semantic_issues
                     )
+                if not ending_meta:
+                    final_leak_terms, final_leak_ids = (
+                        self._undiscovered_clue_leak_terms(
+                            narration_text, room.run_sheet_json, state
+                        )
+                    )
+                    if final_leak_ids:
+                        narration_text = self._redact_undiscovered_clue_terms(
+                            narration_text,
+                            final_leak_terms,
+                            room.run_sheet_json,
+                            active_sheet(actor_character),
+                        )
+                        if "state.undiscovered_clue_leak" not in guard_issues:
+                            guard_issues.append("state.undiscovered_clue_leak")
+                        if not any(
+                            item.get("code") == "state.undiscovered_clue_leak"
+                            for item in validation.issues
+                        ):
+                            validation.issues.append(
+                                self._clue_leak_issue(final_leak_ids)
+                            )
                 validation_payload = {
                     **validation.to_payload(),
                     "semantic": semantic,
@@ -1787,6 +1944,36 @@ class GameService:
                 if isinstance(resolved_payload, dict)
                 else None
             )
+            narrate_keyframe = (
+                narrate_context.get("scene_keyframe")
+                if isinstance(narrate_context.get("scene_keyframe"), dict)
+                else {}
+            )
+            keyframe_violations = evaluate_keyframe(
+                narrate_keyframe,
+                narration_text,
+                missing_required_facts=list(
+                    (narrate_context.get("context_meta") or {}).get(
+                        "required_facts_missing", []
+                    )
+                    or []
+                ),
+                ending=bool(ending_meta),
+            )
+            narrate_ledgers = {
+                "characters": narrate_context.get("character_ledger") or {},
+                "facts": narrate_context.get("fact_ledger") or {},
+                "world": narrate_context.get("world_ledger") or {},
+                "foreshadowing": narrate_context.get("foreshadowing_ledger") or {},
+            }
+            ledger_audit = audit_story_ledgers(
+                narrate_ledgers,
+                run_sheet=room.run_sheet_json or {},
+                state=state,
+                narrative=narration_text,
+                viewer_profile_id=member.profile_id,
+                ending=bool(ending_meta),
+            )
             self.debug_snapshots.record(
                 session,
                 room,
@@ -1824,6 +2011,10 @@ class GameService:
                 recovery_node_id=recovery_node_id,
                 recovery_cost=recovery_cost,
                 keeper_consequence=keeper_consequence,
+                narrative_keyframe=narrate_keyframe,
+                keyframe_violations=keyframe_violations,
+                ledger_audit=ledger_audit,
+                ledger_summary=_ledger_summary(narrate_ledgers),
                 rag_retrieval=plan_context.get("retrieval"),
                 raw_llm_output={
                     "plan_narration": plan.narration,
@@ -1849,6 +2040,12 @@ class GameService:
                 required_fact_sources=dict(
                     (narrate_context.get("context_meta") or {}).get(
                         "required_fact_sources"
+                    )
+                    or {}
+                ),
+                clue_source_visibility=dict(
+                    (narrate_context.get("context_meta") or {}).get(
+                        "clue_source_visibility"
                     )
                     or {}
                 ),
@@ -2167,6 +2364,53 @@ class GameService:
                 "recorded": True,
             }
 
+    def submit_agent_message_feedback(
+        self,
+        *,
+        profile_id: int,
+        room_id: int | None = None,
+        agent_type: str = "kp_agent",
+        message_id: str = "",
+        rating: str = "up",
+        comment: str = "",
+    ) -> dict:
+        """记录单条 Agent 输出反馈；不写入游戏事件流。"""
+        with db_session() as session:
+            profile = self.repo.get_profile(session, int(profile_id))
+            if profile is None:
+                raise GameError("PROFILE_NOT_FOUND", "档案不存在", 404)
+            room_ref_id = 0
+            if room_id is not None:
+                room = self._require_room(session, int(room_id))
+                if room.status == "cancelled":
+                    raise GameError(
+                        "FEEDBACK_UNAVAILABLE", "房间已取消，不能反馈", 409
+                    )
+                self._select_member(session, room, int(profile_id))
+                room_ref_id = room.id
+            row = self.analytics.submit_agent_feedback(
+                session,
+                profile_id=int(profile_id),
+                room_id=room_ref_id,
+                agent_type=agent_type,
+                message_id=message_id,
+                rating=rating,
+                comment=comment,
+            )
+            session.flush()
+            return {
+                "id": row.id,
+                "room_id": row.room_id,
+                "target_type": row.target_type,
+                "target_id": row.target_id,
+                "dimension": row.dimension,
+                "score": row.score,
+                "agent_type": agent_type,
+                "message_id": message_id,
+                "rating": rating,
+                "recorded": True,
+            }
+
     def analytics_summary(self, session_id: int, profile_id: int | None) -> dict:
         """房主视角的量化概览；不含任何玩家原文或暗线内容。"""
         with db_session() as session:
@@ -2212,7 +2456,7 @@ class GameService:
                 session, room.id, limit=max(1, min(limit, 500))
             )
             config = agent_config_for_room(room)
-            return diagnose_snapshots(
+            report = diagnose_snapshots(
                 snapshots,
                 room_id=room.id,
                 ruleset_mode=config.mode,
@@ -2220,6 +2464,13 @@ class GameService:
                 events=self.repo.list_events(session, room.id),
                 room_state=dict(room.state_json or {}),
             )
+            run_sheet = dict(room.run_sheet_json or {})
+            report["hard_gates"] = aggregate_gates(
+                blueprint=run_sheet.get("blueprint"),
+                run_sheet=run_sheet,
+                snapshots=snapshots,
+            )
+            return report
 
     def agent_config(self, session_id: int, profile_id: int | None) -> dict:
         """当前房间的显式 Agent 配置：prompt、规则、内容包与工具目录。"""
@@ -2297,6 +2548,103 @@ class GameService:
             room = self._require_room(session, session_id)
             result = self.story_prep.chat(room, profile_id, messages)
             return result
+
+    def blueprint_view(self, session_id: int, profile_id: int) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_blueprint.view(room, profile_id)
+
+    def update_blueprint_stage(
+        self,
+        session_id: int,
+        profile_id: int,
+        stage: str,
+        content: dict,
+        *,
+        note: str = "",
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_blueprint.update_stage(
+                session, room, profile_id, stage, content, note=note
+            )
+
+    def approve_blueprint_stage(
+        self, session_id: int, profile_id: int, stage: str, *, note: str = ""
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_blueprint.approve_stage(
+                session, room, profile_id, stage, note=note
+            )
+
+    def reject_blueprint_stage(
+        self, session_id: int, profile_id: int, stage: str, *, note: str = ""
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_blueprint.reject_stage(
+                session, room, profile_id, stage, note=note
+            )
+
+    def approve_blueprint(
+        self, session_id: int, profile_id: int, *, lock: bool = False
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_blueprint.approve(
+                session, room, profile_id, lock=lock
+            )
+
+    def lock_blueprint(self, session_id: int, profile_id: int) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_blueprint.lock(session, room, profile_id)
+
+    def longform_view(self, session_id: int, profile_id: int) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_longform.view(room, profile_id)
+
+    def start_longform(
+        self, session_id: int, profile_id: int, *, title: str = ""
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_longform.start(
+                session, room, profile_id, title=title
+            )
+
+    def record_longform_stage(
+        self,
+        session_id: int,
+        profile_id: int,
+        stage: str,
+        content: dict,
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_longform.record_stage(
+                session, room, profile_id, stage, content
+            )
+
+    def approve_longform_stage(
+        self, session_id: int, profile_id: int, stage: str, *, note: str = ""
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_longform.approve_stage(
+                session, room, profile_id, stage, note=note
+            )
+
+    def reject_longform_stage(
+        self, session_id: int, profile_id: int, stage: str, *, note: str = ""
+    ) -> dict:
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            return self.story_longform.reject_stage(
+                session, room, profile_id, stage, note=note
+            )
 
     def publish_gm_room(
         self, session_id: int, profile_id: int, brief: dict | None = None
@@ -2543,7 +2891,8 @@ class GameService:
                 None,
                 {
                     "text": f"✅ 房主采纳了 {proposal.get('member_name')} 的提议。",
-                    "ai": True,
+                    "ai": False,
+                    "system": True,
                 },
             )
         view = self.act(
@@ -2584,7 +2933,8 @@ class GameService:
                 None,
                 {
                     "text": f"⏭ 房主跳过了 {proposal.get('member_name')} 的提议。",
-                    "ai": True,
+                    "ai": False,
+                    "system": True,
                 },
             )
             return self._build_view(session, room, profile_id=profile_id)
@@ -2823,12 +3173,19 @@ class GameService:
             ending_meta={"summary": ""} if is_ending else None,
             scene_pressure=swipe_context.get("scene_pressure"),
         )
+        known_swipe_text = "\n".join(
+            str(item.get("text") or "")
+            for item in (swipe_context.get("messages") or [])
+            if isinstance(item, dict)
+        )
         validation = self.narration_validator.inspect(
             text,
             sheet=active_sheet(room_character) if room_character else {},
             state=state,
             run_sheet=run_sheet,
             clock_min=int(state.get("clock_min", 0)),
+            ending=bool(is_ending),
+            known_text=known_swipe_text,
         )
         if validation.hard:
             raise GameError(
@@ -4506,25 +4863,58 @@ class GameService:
             except (TypeError, ValueError):
                 return 50
 
+        def score_custom(args: dict[str, Any], sheet: dict[str, Any]) -> int:
+            skill = str(args.get("skill") or args.get("target_key") or "").strip()
+            values = sheet.get("skills") or {}
+            if skill in values:
+                try:
+                    return int(values[skill])
+                except (TypeError, ValueError):
+                    return 30
+            attrs = (
+                sheet.get("characteristics")
+                or sheet.get("attributes")
+                or sheet.get("abilities")
+                or {}
+            )
+            if skill in attrs:
+                try:
+                    return int(attrs[skill])
+                except (TypeError, ValueError):
+                    return 10
+            return 30
+
+        check_tools = {
+            "coc_check",
+            "coc_hidden_check",
+            "check_skill",
+            "dnd_check",
+        }
         best: dict[str, tuple[int, int, dict[str, Any]]] = {}
         for index, call in enumerate(calls):
             tool = str(call.get("tool") or "")
-            if tool not in {"coc_check", "coc_hidden_check"}:
+            if tool not in check_tools:
                 continue
             args = dict(call.get("args") or {})
             sheet = self._check_sheet_for_actor(ctx, args.get("actor"))
-            resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
-            candidate = (score(args, sheet), -index, resolved)
-            current = best.get(tool)
+            if tool in {"coc_check", "coc_hidden_check"}:
+                resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
+                candidate = (score(args, sheet), -index, resolved)
+            else:
+                resolved = args
+                candidate = (score_custom(args, sheet), -index, resolved)
+            bucket = "hidden" if tool == "coc_hidden_check" else "public"
+            current = best.get(bucket)
             if current is None or candidate[:2] > current[:2]:
-                best[tool] = candidate
+                best[bucket] = candidate
         if not best:
             return calls
         kept: list[dict[str, Any]] = []
         for index, call in enumerate(calls):
             tool = str(call.get("tool") or "")
-            if tool in best:
-                _, neg_index, resolved = best[tool]
+            bucket = "hidden" if tool == "coc_hidden_check" else "public"
+            if tool in check_tools and bucket in best:
+                _, neg_index, resolved = best[bucket]
                 if neg_index != -index:
                     continue
                 kept.append({**call, "args": resolved})
@@ -4570,7 +4960,34 @@ class GameService:
             ctx.choice = str(choice or "")
             deferred_resolves: list[dict] = []
             deferred_clues: list[tuple[str, dict]] = []
+            allowed_tools = {
+                spec.name for spec in ruleset.tool_specs(pack=pack)
+            }
             tool_calls = self._dedupe_check_calls(plan.tool_calls, ctx)
+            filtered_calls: list[dict[str, Any]] = []
+            for call in tool_calls:
+                tool_name = str(call.get("tool", ""))
+                if tool_name in allowed_tools:
+                    filtered_calls.append(call)
+                    continue
+                # 规划器仍可能受上下文惯性调用当前规则未开放的工具；
+                # 执行前裁剪并留下诊断事件，避免每轮重复产生失败工具错误。
+                self.repo.append_event(
+                    session,
+                    room,
+                    "plan.unsupported_tool",
+                    "dm",
+                    "dm",
+                    "system",
+                    None,
+                    {
+                        "tool": tool_name,
+                        "ruleset_id": ruleset.descriptor.id,
+                        "turn_id": turn_id,
+                    },
+                    canon=False,
+                )
+            tool_calls = filtered_calls
             for call in tool_calls:
                 tool = str(call.get("tool", ""))
                 args = call.get("args", {}) or {}
@@ -4809,6 +5226,98 @@ class GameService:
                 "不得否定已经发现的线索或写成看不出/听不清已知内容"
             ),
         }
+
+    @staticmethod
+    def _bigram_set(text: str) -> set[str]:
+        chars = [ch for ch in str(text or "") if ch.isalnum()]
+        return {
+            "".join(chars[index : index + 2])
+            for index in range(max(0, len(chars) - 1))
+        }
+
+    @classmethod
+    def _undiscovered_clue_leak_terms(
+        cls, text: str, run_sheet: dict, state: dict
+    ) -> tuple[list[str], list[str]]:
+        """检测叙事是否提前写出尚未发放线索的正文或全部关键引语。"""
+        content = str(text or "")
+        if not content:
+            return [], []
+        known = set((state or {}).get("clues") or [])
+        content_grams = cls._bigram_set(content)
+        terms: list[str] = []
+        clue_ids: list[str] = []
+        for clue in (run_sheet or {}).get("clues") or []:
+            if not isinstance(clue, dict):
+                continue
+            clue_id = str(clue.get("id") or "")
+            if not clue_id or clue_id in known:
+                continue
+            clue_text = str(clue.get("text") or "").strip()
+            if len(clue_text) < 8:
+                continue
+            clue_grams = cls._bigram_set(clue_text)
+            recall = (
+                len(clue_grams & content_grams) / len(clue_grams)
+                if clue_grams
+                else 0.0
+            )
+            reveal_terms = [
+                str(item).strip()
+                for item in (clue.get("reveal_terms") or [])
+                if str(item).strip()
+            ]
+            present = [item for item in reveal_terms if item in content]
+            all_terms = len(reveal_terms) >= 2 and len(present) == len(reveal_terms)
+            if recall >= 0.4 or all_terms:
+                clue_ids.append(clue_id)
+                terms.extend(item for item in present if len(item) >= 2)
+        return sorted(set(terms), key=len, reverse=True), clue_ids
+
+    @staticmethod
+    def _clue_leak_issue(clue_ids: list[str]) -> dict[str, Any]:
+        return {
+            "code": "state.undiscovered_clue_leak",
+            "severity": "warning",
+            "detail": (
+                "叙事出现尚未发放线索的内容（"
+                + "、".join(clue_ids[:4])
+                + "）；应先通过检定/来源校验发放线索，叙事不得提前兑现"
+            ),
+        }
+
+    @staticmethod
+    def _redact_undiscovered_clue_terms(
+        text: str,
+        terms: list[str],
+        run_sheet: dict,
+        actor_sheet: dict | None = None,
+    ) -> str:
+        if not terms:
+            return text
+        name_terms: set[str] = set()
+        for npc in (run_sheet or {}).get("npcs") or []:
+            if not isinstance(npc, dict):
+                continue
+            name = str(npc.get("name") or "").strip()
+            if name:
+                name_terms.add(name)
+                if "·" in name:
+                    name_terms.add(name.split("·", 1)[0].strip())
+        sheet = actor_sheet or {}
+        for key in ("name", "important_person", "precious_item", "meaningful_place"):
+            value = str(sheet.get(key) or "").strip()
+            if value:
+                name_terms.add(value)
+                if "·" in value:
+                    name_terms.add(value.split("·", 1)[0].strip())
+        result = str(text or "")
+        for term in sorted(set(terms), key=len, reverse=True):
+            is_name = term in name_terms or any(
+                name and (term == name or term in name) for name in name_terms
+            )
+            result = result.replace(term, "某人" if is_name else "某个细节")
+        return result
 
     @staticmethod
     def _normalize_known_phrases(text: str, run_sheet: dict) -> str:
@@ -5612,7 +6121,10 @@ class GameService:
                 state["ending_kind"] = ending_kind(ending)
                 state["ending_epilogue"] = ending.get("epilogue", "")
                 state["ending_outcome"] = "refused"
+                state["ending_outcome_source"] = "refusal"
                 state["ending_check_result"] = None
+                state["ending_choice_id"] = None
+                state["ending_choice_source"] = "none"
                 epilogue = str(state.get("ending_epilogue") or "").strip()
                 text_out = f"你决定在这里停下。{state['ending']}".strip()
                 if epilogue:
@@ -6156,8 +6668,16 @@ class GameService:
         )
         if node is None:
             return None
-        # 玩家显式选择终局路线（API/按钮）时，不要求本轮另有检定工具才结算。
-        if not str(choice or "").strip() and not self._node_check_relevant(
+        # 玩家显式选择终局路线（API/按钮或自由文本命中终局选择）时，
+        # 不要求本轮另有检定工具才结算；避免规划器漏调 resolve_node 卡在终局。
+        resolved_choice = str(choice or "").strip()
+        if not resolved_choice and not node.get("links"):
+            terminal_choices = available_ending_choices(run_sheet, state)
+            if terminal_choices:
+                inferred_choice = infer_ending_choice(run_sheet, state, action)
+                if inferred_choice:
+                    resolved_choice = inferred_choice
+        if not resolved_choice and not self._node_check_relevant(
             node, tool_results
         ):
             return None
@@ -6186,15 +6706,15 @@ class GameService:
             "outcome": check_state or "auto",
             "auto": True,
         }
-        if choice:
-            args["choice"] = str(choice)
+        if resolved_choice:
+            args["choice"] = resolved_choice
         return self.tools.execute(ctx, "resolve_node", args)
 
     def _node_check_relevant(self, node: dict, tool_results: list[dict]) -> bool:
         """判断本轮检定是否在正面处理当前关键节点。"""
         # recovery 是系统插入的过渡节拍：任意行动都应继续到原目的地，
         # 否则玩家会在“绕行”节点上二次卡关。
-        if is_recovery_node(node):
+        if is_recovery_node(node) or is_dynamic_node(node):
             return True
         skills: set[str] = set()
         for capability in node.get("recommended_capabilities", []) or []:
@@ -7031,10 +7551,15 @@ class GameService:
         if not pending:
             return []
         current_turn = int(state.get("turn_count", 0) or 0)
-        world_clock = int(
+        raw_world = (
             state.get("world_clock_min")
             if state.get("world_clock_min") is not None
-            else (room.state_json or {}).get("world_clock_min", 0) or 0
+            else (room.state_json or {}).get("world_clock_min", 0)
+        )
+        # 部分规则/房间（如自定义 d100）只推进 clock_min 或未启用后台
+        # 世界时钟；延迟钩子以两者中较新的时间作为有效时钟，避免永不到期。
+        world_clock = max(
+            int(raw_world or 0), int(state.get("clock_min", 0) or 0)
         )
         due: list[dict[str, Any]] = []
         keep: list[dict[str, Any]] = []
@@ -7236,26 +7761,65 @@ class GameService:
             or room.character_schema_version
             or "1.0"
         )
-        primary_character = None
+        # 多人房间 party 注入策略：收集所有玩家的当前角色卡，第一玩家完整卡
+        # 作为主角色锚点，其余玩家以摘要与钩子一起进入生成（premise、案件事实、
+        # 世界书、party_members）；不能只取第一玩家而忽略其他人。
+        party_sheets: list[dict[str, Any]] = []
         for member in players:
             room_character = self._member_character(session, room, member)
-            primary_character = active_sheet(room_character)
-            break
-        generated = self.story_generator.generate(
-            ruleset_id=ruleset_id,
-            ruleset_version=ruleset_version,
-            character_schema_version=schema_version,
-            tags=list(state.get("tags") or run_sheet.get("tags") or []),
-            difficulty=room.difficulty,
-            duration_min=int(room.time_target_min or 30),
-            title=run_sheet.get("title"),
+            sheet = active_sheet(room_character)
+            if not isinstance(sheet, dict) or not sheet:
+                continue
+            member_sheet = dict(sheet)
+            member_sheet["_profile_id"] = member.profile_id
+            member_sheet["_member_id"] = member.id
+            party_sheets.append(member_sheet)
+        primary_character = party_sheets[0] if party_sheets else None
+        previous_blueprint = (
+            run_sheet.get("blueprint")
+            if isinstance(run_sheet.get("blueprint"), dict)
+            else {}
+        )
+        blueprint_version = (
+            int(previous_blueprint.get("blueprint_version") or 1) + 1
+            if previous_blueprint
+            else 1
+        )
+        use_layered_llm = bool(
+            settings.story_pipeline_llm_enabled
+            and settings.llm_provider != "mock"
+            and settings.deepseek_api_key
+        )
+        generate_kwargs = {
+            "ruleset_id": ruleset_id,
+            "ruleset_version": ruleset_version,
+            "character_schema_version": schema_version,
+            "tags": list(state.get("tags") or run_sheet.get("tags") or []),
+            "difficulty": room.difficulty,
+            "duration_min": int(room.time_target_min or 30),
+            "title": run_sheet.get("title"),
             # 开始游戏会重生成正式故事；必须再次带上玩家冒险设想，
             # 否则 draft 阶段的文字会在 final 阶段丢失。
-            adventure=str(state.get("adventure_prompt") or ""),
-            character=primary_character,
-            story_brief=state.get("story_brief") or {},
-        )
-        story_data = self.story_service.instantiate(generated)
+            "adventure": str(state.get("adventure_prompt") or ""),
+            "character": primary_character,
+            "party": party_sheets,
+            "story_brief": state.get("story_brief") or {},
+        }
+        if use_layered_llm:
+            story_data = self.story_generator.generate_layered_story(
+                instantiate=True,
+                blueprint_version=blueprint_version,
+                **generate_kwargs,
+            )
+        else:
+            generated = self.story_generator.generate(**generate_kwargs)
+            story_data = self.story_service.instantiate(generated)
+            story_data["blueprint"] = StoryPipelineService().run(
+                run_sheet=story_data,
+                source="generated",
+                status="approved",
+                version=blueprint_version,
+            )
         ruleset, _pack = self._resolve_room_ruleset(session, room)
         new_state = ruleset.initial_state(story_data)
         for key in (
@@ -7271,6 +7835,12 @@ class GameService:
                 new_state[key] = state[key]
         new_state["story_stage"] = "final"
         new_state["story_instance_id"] = story_data["instance"]["id"]
+        # 保留房间已初始化/后台已推进的世界时钟，避免 finalize 把时钟重置为 0。
+        new_state["world_clock_min"] = int(state.get("world_clock_min", 0) or 0)
+        if state.get("world_clock_last_tick_at") is not None:
+            new_state["world_clock_last_tick_at"] = state.get(
+                "world_clock_last_tick_at"
+            )
         room.run_sheet_json = story_data
         room.module_id = story_data.get("id") or room.module_id
         room.title = story_data.get("title") or room.title
@@ -7446,6 +8016,7 @@ class GameService:
         state.pop("guide_attempts", None)
         state.pop("guide_last", None)
         state.pop("guide_alerted", None)
+        state.pop("terminal_wait_state", None)
         state.pop("replan_log", None)
         state.pop("replan_count", None)
         run_sheet = room.run_sheet_json or {}

@@ -1,0 +1,226 @@
+{
+  "schema_version": "story_eval.v1",
+  "kind": "room",
+  "room": {
+    "id": 2,
+    "code": "I3GPNV",
+    "title": "最后一封档案",
+    "module_id": "generated_216884",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 07:25:08.701052",
+    "ended_at": "2026-12-16 07:25:18.170051"
+  },
+  "observed": {
+    "actions": 1,
+    "public_checks": 1,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "visible_tool_errors": 0,
+    "items_created": 0,
+    "items_used": 0,
+    "clues": [],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "unresolved_nodes": [],
+    "node_path": [
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "success",
+        "ending_id": "ending_generated"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_generated",
+      "title": "未预设的收束",
+      "kind": "generated",
+      "summary": "故事在「终局：海洋的抉择」处没有落入既有结局，选择在此收束。",
+      "epilogue": "",
+      "outcome": "success",
+      "check_result": "success",
+      "ending_outcome": "success",
+      "ending_outcome_source": "check_result",
+      "choice": "",
+      "choice_id": null,
+      "choice_source": "none",
+      "choice_label": "未预设的收束",
+      "choice_narrative": ""
+    },
+    "terminal_wait": {
+      "events": 0,
+      "measured_events": 0,
+      "with_info_or_cost": 0,
+      "info_or_cost_rate": null,
+      "empty_wait_events": 0,
+      "repeated_full_option_events": 0,
+      "max_wait_index": 0
+    },
+    "hook_lifecycle": {
+      "hooks_triggered": 1,
+      "hooks_followed_up": 0,
+      "hooks_resolved": 0,
+      "followup_rate": 0.0,
+      "resolution_rate": 0.0
+    },
+    "case_fact_specificity": {
+      "available": true,
+      "causal_chain_length": 3,
+      "complete_fact_count": 3,
+      "complete_fact_rate": 1.0,
+      "clue_specificity_rate": 1.0,
+      "npc_knowledge_specificity_rate": 1.0,
+      "worldbook_specificity_rate": 1.0,
+      "conclusion_specificity_rate": 1.0,
+      "method": "exact fact term or character-bigram overlap >= 0.15 with case_facts; diagnostic only"
+    },
+    "item_usage_rate": null,
+    "snapshot_count": 2,
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 2,
+    "clue_source_visibility_avg": 1.0,
+    "clue_source_visibility_samples": 1,
+    "missing_required_facts": 0,
+    "validation_issues": 0,
+    "validation_blocked_turns": 0,
+    "intents": {
+      "investigate": 1,
+      "session_start": 1
+    },
+    "rag_hits": 1,
+    "rag_used": 0,
+    "rag_used_rate": 0.0
+  },
+  "element_integration": null,
+  "world_response": {
+    "turns": [
+      {
+        "index": 0,
+        "action": "我检查终局现场留下的所有痕迹，并做出最后决定",
+        "response_events": [
+          {
+            "seq": 11,
+            "type": "memory.highlight"
+          },
+          {
+            "seq": 13,
+            "type": "state.changed"
+          }
+        ],
+        "npc_responded": false,
+        "environment_changed": false,
+        "time_advanced": true,
+        "responded": true,
+        "meaningful": true
+      }
+    ],
+    "summary": {
+      "turns": 1,
+      "responded": 1,
+      "meaningful": 1,
+      "npc": 0,
+      "environment": 0,
+      "time": 1,
+      "response_rate": 1.0,
+      "meaningful_rate": 1.0
+    }
+  },
+  "style": {
+    "narrations": 2,
+    "actions": 1,
+    "narration_chars_avg": 226.5,
+    "narration_chars_p95": 307,
+    "narration_chars_max": 307,
+    "action_chars_avg": 22.0,
+    "dialogue_char_rate": 0.0,
+    "npc_mentions": {
+      "知情者": 1
+    },
+    "checks_per_action": 1.0,
+    "scene_transitions": 0,
+    "ending_chars": 30
+  },
+  "vad": {
+    "available": true,
+    "scenes": [
+      {
+        "valence": -0.117,
+        "arousal": 0.333,
+        "sentences": 3
+      },
+      {
+        "valence": 0.04,
+        "arousal": 0.279,
+        "sentences": 7
+      }
+    ],
+    "sentence_count": 10,
+    "coverage": 0.769,
+    "mean_valence": -0.007,
+    "mean_arousal": 0.295,
+    "arousal_std": 0.071,
+    "flat": true,
+    "high_valence_low_arousal_rate": 0.0
+  },
+  "graph": {
+    "status": "fail",
+    "fail_reasons": [
+      "缺少 guaranteed 结局"
+    ],
+    "warn_reasons": [],
+    "node_count": 3,
+    "link_count": 2,
+    "roots": [
+      "kn_01"
+    ],
+    "reachable_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "unreachable_nodes": [],
+    "terminal_nodes": [
+      "kn_03"
+    ],
+    "cycles": [],
+    "unknown_links": [],
+    "ending_count": 0,
+    "ending_ids": [],
+    "guaranteed_endings": [],
+    "default_endings": [],
+    "required_fact_count": 3,
+    "missing_clue_refs": []
+  },
+  "gates": {
+    "graph": {
+      "ok": false,
+      "status": "fail"
+    },
+    "single_public_check_per_turn": {
+      "ok": true,
+      "max": 1
+    },
+    "single_ai_message_per_narrative": {
+      "ok": true,
+      "max": 0
+    },
+    "no_visible_tool_errors": {
+      "ok": true,
+      "count": 0
+    },
+    "required_fact_recall": {
+      "ok": true,
+      "value": 1.0
+    }
+  },
+  "failed_gates": [
+    "graph"
+  ],
+  "status": "fail"
+}

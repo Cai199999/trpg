@@ -1,0 +1,483 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 2,
+    "code": "I3GPNV",
+    "title": "最后一封档案",
+    "module_id": "generated_216884",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 07:25:08.701052",
+    "ended_at": "2026-12-16 07:25:18.170051"
+  },
+  "observed": {
+    "actions": 1,
+    "event_counts": {
+      "action.declared": 1,
+      "agent.tool_call": 2,
+      "character.hook": 1,
+      "check.resolved": 1,
+      "ending.reached": 1,
+      "memory.highlight": 1,
+      "narrative.completed": 2,
+      "node.resolved": 1,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 1,
+      "story.finalized": 1
+    },
+    "public_checks": 1,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 0,
+    "items_used": 0,
+    "items_expired": 0,
+    "clues": [],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "unresolved_nodes": [],
+    "node_path": [
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "success",
+        "ending_id": "ending_generated"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_generated",
+      "title": "未预设的收束",
+      "kind": "generated",
+      "summary": "故事在「终局：海洋的抉择」处没有落入既有结局，选择在此收束。",
+      "epilogue": "",
+      "outcome": "success",
+      "check_result": "success",
+      "ending_outcome": "success",
+      "ending_outcome_source": "check_result",
+      "choice": "",
+      "choice_id": null,
+      "choice_source": "none",
+      "choice_label": "未预设的收束",
+      "choice_narrative": ""
+    },
+    "quality_flags": []
+  },
+  "expectations": {
+    "completed": true,
+    "ending_id": "ending_generated",
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "e8513bc1a7a3",
+      "action": "我检查终局现场留下的所有痕迹，并做出最后决定",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把散落的痕迹一件件摆开：泥污的衣物碎片、撕去一角的纸页，还有那把不该出现在这里的旧钥匙。它们互相对上了——灯室口的盐渍、暗道门轴上新鲜的机油，都在告诉你们同一个答案：守塔人那晚不是自己走出灯塔的，潮水把进出暗道的人抬走，也抹平了脚印。知情者盯着那把钥匙，终于不再绕话，只低声让出一个位置。\n\n潮水爬上了最后一级台阶。你们把钥匙插进灯室地面的旧锁，石门朝海的方向退开，冷得像深井的气流扑上脸。记者把采访笔记本按在胸口，那里面的名字一个都没少；你们在闸门彻底被淹之前，把本子塞进防水袋，连同那张撕角的纸，一起放回能被后来的人摸到的地方——有人把它们藏起来，也有人替它们记下来。\n\n退潮时，旧灯塔的灯亮了一下又熄灭。"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 7,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 7 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "success",
+          "auto": false,
+          "link_kind": null,
+          "ending_id": "ending_generated",
+          "expired_traits": [],
+          "turn_id": "e8513bc1a7a3"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        5,
+        14
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:08.667265",
+      "payload": {
+        "title": "最后一封档案",
+        "code": "I3GPNV",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_186666"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:08.699662",
+      "payload": {
+        "title": "最后一封档案",
+        "nodes": 3
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:08.702145",
+      "payload": {
+        "title": "最后一封档案"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:12.938973",
+      "payload": {
+        "text": "潮水正在上涨。你们站在旧码头尽头，脚下的木板被海水浸得发黑，远处旧灯塔的轮廓一半陷在雾里。浪声里夹着一串听不真切、像低语似的杂音，很快被潮水吞没。\n\n一个披旧雨衣的人靠着系缆桩，隔着几步打量你们，手里攥着一团沾了泥污的布片，像是在等谁先开口。潮水离满潮只剩不到半小时，你们打算怎么接近这个人？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:13.031140",
+      "payload": {
+        "text": "我检查终局现场留下的所有痕迹，并做出最后决定",
+        "member_id": 2,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "e8513bc1a7a3",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:18.169141",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 7,
+        "target": 95,
+        "dc": 50,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 7 ≤ 95（DC 50），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:18.169144",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 50,
+          "target_key": "kn_03"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 7,
+          "target": 95,
+          "dc": 50,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 7 ≤ 95（DC 50），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "e8513bc1a7a3"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:18.169144",
+      "payload": {
+        "event_id": "hook_generated_place",
+        "node_id": "kn_03",
+        "field": "meaningful_place",
+        "value": "海边的旧灯塔",
+        "text": "终局所在的「海边的旧灯塔」与海洋的源头重合了。",
+        "flags": [
+          "hook_place_claimed"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 9,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:18.174865",
+      "payload": {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "success",
+        "auto": false,
+        "link_kind": null,
+        "ending_id": "ending_generated",
+        "expired_traits": [],
+        "turn_id": "e8513bc1a7a3"
+      }
+    },
+    {
+      "seq": 10,
+      "type": "ending.reached",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:18.174869",
+      "payload": {
+        "ending_id": "ending_generated",
+        "title": "未预设的收束",
+        "kind": "generated",
+        "summary": "故事在「终局：海洋的抉择」处没有落入既有结局，选择在此收束。",
+        "epilogue": "",
+        "outcome": "success",
+        "check_result": "success",
+        "ending_outcome": "success",
+        "ending_outcome_source": "check_result",
+        "choice": "",
+        "choice_id": null,
+        "choice_source": "none",
+        "choice_label": "未预设的收束",
+        "choice_narrative": ""
+      }
+    },
+    {
+      "seq": 11,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:18.174869",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_03",
+        "title": "终局：海洋的抉择",
+        "clue_ids": [
+          "clue_03"
+        ],
+        "text": "关键节点解决：终局：海洋的抉择"
+      }
+    },
+    {
+      "seq": 12,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:18.174870",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [
+            {
+              "id": "hook_generated_place",
+              "field": "meaningful_place",
+              "value": "海边的旧灯塔",
+              "text": "终局所在的「海边的旧灯塔」与海洋的源头重合了。",
+              "consequences": {}
+            }
+          ],
+          "ending": "故事在「终局：海洋的抉择」处没有落入既有结局，选择在此收束。",
+          "ending_id": "ending_generated",
+          "ending_title": "未预设的收束",
+          "ending_kind": "generated",
+          "ending_outcome": "success",
+          "ending_outcome_source": "check_result",
+          "ending_check_result": "success",
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01",
+            "kn_02",
+            "kn_03"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "e8513bc1a7a3"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:27.894432",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "e8513bc1a7a3"
+      }
+    },
+    {
+      "seq": 14,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T07:25:27.898770",
+      "payload": {
+        "text": "你们把散落的痕迹一件件摆开：泥污的衣物碎片、撕去一角的纸页，还有那把不该出现在这里的旧钥匙。它们互相对上了——灯室口的盐渍、暗道门轴上新鲜的机油，都在告诉你们同一个答案：守塔人那晚不是自己走出灯塔的，潮水把进出暗道的人抬走，也抹平了脚印。知情者盯着那把钥匙，终于不再绕话，只低声让出一个位置。\n\n潮水爬上了最后一级台阶。你们把钥匙插进灯室地面的旧锁，石门朝海的方向退开，冷得像深井的气流扑上脸。记者把采访笔记本按在胸口，那里面的名字一个都没少；你们在闸门彻底被淹之前，把本子塞进防水袋，连同那张撕角的纸，一起放回能被后来的人摸到的地方——有人把它们藏起来，也有人替它们记下来。\n\n退潮时，旧灯塔的灯亮了一下又熄灭。",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 7 ≤ 95（DC 50），成功",
+        "flagged": [],
+        "turn_id": "e8513bc1a7a3",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "ending",
+          "label": "抵达结局"
+        },
+        "proposed": true,
+        "ending": true,
+        "ending_id": "ending_generated",
+        "ending_title": "未预设的收束",
+        "ending_kind": "generated",
+        "ending_choice": ""
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_p0_revision5.db",
+  "note": "P0真实模型验收-ending_generated兜底（全新房间/夹具清空预设结局并同步蓝图哈希）"
+}

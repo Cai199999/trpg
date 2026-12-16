@@ -1,0 +1,207 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/gen_eval_20261216_v4_layered2.db",
+  "room_id": 1,
+  "title": "潮线以下",
+  "story_pipeline_llm_enabled": true,
+  "start_elapsed_seconds": 166.65,
+  "pipeline_trace": [
+    {
+      "stage": "theme",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 3154.7,
+      "model": "deepseek-flash",
+      "output_hash": "e6ac4379daf5a0a1"
+    },
+    {
+      "stage": "world",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 30066.5,
+      "model": "deepseek-flash",
+      "output_hash": "c37d9ed553c5ff2f"
+    },
+    {
+      "stage": "characters",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 53311.1,
+      "model": "deepseek-flash",
+      "output_hash": "670f18be78ffbdbe"
+    },
+    {
+      "stage": "outline",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 43590.6,
+      "model": "deepseek-flash",
+      "output_hash": "1e49e8332824c908"
+    },
+    {
+      "stage": "scene_cards",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 32168.3,
+      "model": "deepseek-flash",
+      "output_hash": "55c8d8791ef0591c"
+    },
+    {
+      "stage": "prose",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 0.7,
+      "model": "deepseek-flash",
+      "output_hash": "11d7d8e5bfd90224"
+    }
+  ],
+  "blueprint_status": "approved",
+  "blueprint_version": 2,
+  "story_depth": {
+    "controlling_idea_present": true,
+    "dramatic_question_present": true,
+    "world_facts_count": 8,
+    "information_boundaries_count": 3,
+    "character_profile_count": 3,
+    "character_profile_complete_count": 3,
+    "character_profile_complete_rate": 1.0,
+    "character_arc_count": 3,
+    "acts_count": 3,
+    "sequences_count": 3,
+    "event_graph_count": 3,
+    "event_graph_node_coverage": 1.0,
+    "event_graph_orphans": 0,
+    "desire_conflict_event_count": 3,
+    "desire_conflict_coverage": 1.0,
+    "desire_conflict_complete_rate": 1.0,
+    "scene_plan_count": 3,
+    "scene_plan_coverage": 1.0,
+    "foreshadowing_record_count": 4,
+    "foreshadowing_planned_count": 4,
+    "foreshadowing_paid_count": 0,
+    "foreshadowing_unresolved_rate": 1.0,
+    "foreshadowing_plan_node_count": 3
+  },
+  "story_planning": {
+    "compass_present": true,
+    "rolling_plan_waves": 2,
+    "rolling_plan_sequences_per_wave": 2,
+    "rolling_plan_complete": true,
+    "fabula_event_count": 3,
+    "fabula_actor_view_count": 9,
+    "syuzhet_entry_count": 3,
+    "consistency_ok": true,
+    "consistency_error_count": 0,
+    "consistency_warning_count": 0
+  },
+  "story_review": {
+    "ok": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "revision_count": 0,
+    "llm_review_used": false,
+    "rubric": {
+      "theme": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "characters": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "plot": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "pacing": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "style": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "foreshadowing": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "knowledge": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "consistency": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "llm": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      }
+    },
+    "segmented_quality": {
+      "segments": [
+        {
+          "segment": "front",
+          "node_count": 1,
+          "node_ids": [
+            "kn_01"
+          ],
+          "clue_count": 1,
+          "event_count": 1,
+          "scene_plan_complete_rate": 1.0,
+          "character_brief_count": 2,
+          "foreshadow_op_count": 3
+        },
+        {
+          "segment": "middle",
+          "node_count": 1,
+          "node_ids": [
+            "kn_02"
+          ],
+          "clue_count": 4,
+          "event_count": 1,
+          "scene_plan_complete_rate": 1.0,
+          "character_brief_count": 2,
+          "foreshadow_op_count": 4
+        },
+        {
+          "segment": "back",
+          "node_count": 1,
+          "node_ids": [
+            "kn_03"
+          ],
+          "clue_count": 0,
+          "event_count": 1,
+          "scene_plan_complete_rate": 1.0,
+          "character_brief_count": 2,
+          "foreshadow_op_count": 4
+        }
+      ],
+      "degradation_flagged": false
+    },
+    "core_snapshot_protected": true
+  },
+  "context_depth": {
+    "controlling_idea": "在失踪者被带入潮线以下的暗道、潮水掩盖了进出痕迹的阴影下，面对有人利用潮汐和孤岛地形隐藏见不得光的交易，调查者必须在真相与安全之间作出选择。",
+    "dramatic_question": "调查者能否在潮水涨满前确认守塔人失踪的真相，并承担揭开它所需的代价？",
+    "current_scene_goal": "先让调查者在旧码头确认缆绳水痕、脚印与衣物碎片；老周只肯说潮位，林嫂只说雾大。 必须兑现的事实：涨潮前半小时，旧码头木桩缆绳有新水痕，显示无灯船曾靠泊。；礁石脚印通向旧灯塔，中途被涨水抹去；现场有半截泥水衣物碎片。；守塔人沈桅失踪，灯塔日志被传缺页；老周与林嫂都回避暗道话题。",
+    "character_brief_count": 2
+  },
+  "action_error": "",
+  "action_events_added": 11,
+  "narrative_tail": "你们蹲下摸了摸第三根木桩的缆绳——磨痕是新的，水痕却停在退潮后一小时的位置，像是在说有人趁着水位拽过它。礁石缝里卡着半截沾泥的深蓝工装布，边缘被潮水往回扯得起了毛。\n\n翻开采访笔记本，夹着的潮汐表被泡得发皱，页边多出一行不是你们写的批注：「17:35 盲区」。老周盯着那行字，喉咙动了一下，没接话；林嫂只顾把塑料布压得更紧。这行字是谁写下的，你们打算怎么问？",
+  "eval_status": "pass",
+  "failed_gates": [],
+  "required_fact_recall_avg": 1.0,
+  "clue_source_visibility_avg": 1.0
+}

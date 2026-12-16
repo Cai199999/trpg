@@ -133,8 +133,8 @@ def render_guidance_action(
         return f"这条路走不通：{text}" if text else ""
     if not text:
         return ""
-    suffix = "" if already_asks else " 你们准备先确认这一点吗？"
-    return f"你注意到：{text}{suffix}"
+    # 提示文案直接使用具体的场景/剧情线索，不叠加“系统引导/需要能力”类模板句。
+    return text
 
 
 def hint_text_for(
@@ -146,9 +146,10 @@ def hint_text_for(
     """取当前策略下可用的提示正文；全部为空时返回空串（不强行编造）。"""
     guidance = _guidance(node)
     if strategy == "nudge":
-        return pending_text.strip() or _first_text(guidance, ("standard", "story"))
+        return pending_text.strip() or _first_text(guidance, ("story", "standard"))
     if strategy == "standard":
-        return _first_text(guidance, ("standard", "story", "hardcore"))
+        # 优先具体剧情引导（内容包提供的场景线索），避免把机制说明直接当提示读出。
+        return _first_text(guidance, ("story", "standard", "hardcore"))
     if strategy == "story":
         return _first_text(guidance, ("story", "standard", "hardcore"))
     if strategy == "spotlight":

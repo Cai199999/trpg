@@ -14,6 +14,18 @@ from collections import Counter
 from typing import Any
 
 from app.application.intent_classifier import normalize_intent_label
+from app.domain.story_depth import story_depth_report
+from app.domain.story_flywheel import (
+    failure_attribution,
+    get_tier_config,
+    promotion_decision,
+    summarize_agent_feedback,
+    summarize_agent_flywheels,
+    summarize_collaboration,
+    tier_for_duration,
+)
+from app.domain.story_foreshadow import foreshadow_state_report
+from app.domain.story_planning import story_planning_report
 
 # 参与回放签名的状态字段；排除待回答问题、提示等易变字段。
 _REPLAY_STATE_KEYS = (
@@ -142,6 +154,8 @@ def summarize_room(
     events: list[dict[str, Any]],
     state: dict[str, Any],
     run_sheet: dict[str, Any],
+    feedback_rows: list[dict[str, Any]] | None = None,
+    duration_min: int | None = None,
 ) -> dict[str, Any]:
     """把一局评测压成飞轮指标；缺失快照时字段为空但不报错。"""
     recalls = [
@@ -281,8 +295,79 @@ def summarize_room(
         1 for event in events if event.get("type") == "conclusion.rejected"
     )
     reasoning_attempts = formed_events + rejected_events
+    # v4 故事深度/规划/审查/伏笔与协同指标（旧数据缺省字段时保持向后兼容）。
+    depth = story_depth_report(run_sheet)
+    planning = story_planning_report(run_sheet)
+    foreshadow = foreshadow_state_report(run_sheet, state, events)
+    review = (
+        run_sheet.get("story_review")
+        if isinstance(run_sheet.get("story_review"), dict)
+        else {}
+    )
+    clue_visibility_rates: list[float] = []
+    for snapshot in snapshots:
+        payload = (
+            snapshot.get("payload")
+            if isinstance(snapshot.get("payload"), dict)
+            else snapshot
+        )
+        visibility = (
+            payload.get("clue_source_visibility")
+            if isinstance(payload, dict)
+            else None
+        )
+        if isinstance(visibility, dict) and isinstance(
+            visibility.get("source_visible_rate"), (int, float)
+        ):
+            clue_visibility_rates.append(float(visibility["source_visible_rate"]))
+    collaboration = summarize_collaboration(events, state, feedback_rows)
+    try:
+        narrative_depth = __import__(
+            "app.application.story_eval_service", fromlist=["narrative_depth_report"]
+        ).narrative_depth_report(run_sheet)
+    except Exception:
+        narrative_depth = {}
+    resolved_duration = (
+        int(duration_min)
+        if duration_min is not None
+        else int((run_sheet.get("duration") or {}).get("target_min") or 30)
+    )
+    recall_avg = round(sum(recalls) / len(recalls), 3) if recalls else 1.0
+    leaks_total = sum(
+        len(room_report.get(key) or [])
+        for key in (
+            "secret_leaks",
+            "secret_line_leaks",
+            "node_leaks",
+            "ending_leaks",
+            "dm_leaks",
+        )
+    )
+    agent_flywheels = summarize_agent_flywheels(
+        collaboration,
+        {
+            "required_fact_recall_avg": recall_avg,
+            "clue_source_visibility_avg": (
+                round(sum(clue_visibility_rates) / len(clue_visibility_rates), 3)
+                if clue_visibility_rates
+                else None
+            ),
+            "story_review_ok": bool(review.get("ok", True)),
+            "story_review_warning_count": int(review.get("warning_count", 0) or 0),
+            "story_depth_profile_complete_rate": depth.get(
+                "character_profile_complete_rate"
+            ),
+            "secret_leaks": len(room_report.get("secret_leaks") or []),
+            "secret_line_leaks": len(room_report.get("secret_line_leaks") or []),
+            "node_leaks": len(room_report.get("node_leaks") or []),
+            "ending_leaks": len(room_report.get("ending_leaks") or []),
+            "dm_leaks": len(room_report.get("dm_leaks") or []),
+        },
+    )
     return {
         "room_id": room_report.get("room_id"),
+        "duration_min": resolved_duration,
+        "story_tier": tier_for_duration(resolved_duration),
         "completed": bool(room_report.get("completed")),
         "ending_reached": bool(state.get("ending_id")),
         "turns": int(room_report.get("turns") or 0),
@@ -372,6 +457,41 @@ def summarize_room(
         "node_leaks": len(room_report.get("node_leaks") or []),
         "ending_leaks": len(room_report.get("ending_leaks") or []),
         "dm_leaks": len(room_report.get("dm_leaks") or []),
+        "clue_source_visibility_avg": (
+            round(sum(clue_visibility_rates) / len(clue_visibility_rates), 3)
+            if clue_visibility_rates
+            else None
+        ),
+        "story_depth_profile_complete_rate": depth.get("character_profile_complete_rate"),
+        "story_event_graph_orphans": int(depth.get("event_graph_orphans", 0) or 0),
+        "story_desire_conflict_coverage": depth.get("desire_conflict_coverage"),
+        "story_scene_plan_coverage": depth.get("scene_plan_coverage"),
+        "story_planning_consistency_ok": bool(planning.get("consistency_ok", True)),
+        "story_planning_rolling_waves": int(planning.get("rolling_plan_waves", 0) or 0),
+        "story_planning_consistency_errors": int(
+            planning.get("consistency_error_count", 0) or 0
+        ),
+        "story_review_ok": bool(review.get("ok", True)),
+        "story_review_error_count": int(review.get("error_count", 0) or 0),
+        "story_review_warning_count": int(review.get("warning_count", 0) or 0),
+        "story_review_revision_count": int(review.get("revision_count", 0) or 0),
+        "story_review_llm_used": bool(review.get("llm_review_used", False)),
+        "foreshadowing_total": int(foreshadow.get("total_records", 0) or 0),
+        "foreshadowing_paid": int(foreshadow.get("paid_count", 0) or 0),
+        "foreshadowing_overdue": int(foreshadow.get("overdue_count", 0) or 0),
+        "foreshadowing_unresolved_rate": foreshadow.get("unresolved_rate"),
+        "narrative_misleading_clues": int(
+            narrative_depth.get("misleading_clue_count", 0) or 0
+        ),
+        "narrative_npc_relation_edges": int(
+            narrative_depth.get("npc_relation_edges", 0) or 0
+        ),
+        "narrative_ending_theme_axis_count": int(
+            narrative_depth.get("ending_theme_axis_count", 0) or 0
+        ),
+        "collaboration": collaboration,
+        "agent_flywheels": agent_flywheels,
+        "helpful_rate": (collaboration.get("feedback") or {}).get("helpful_rate"),
         "signature": replay_signature(state, events),
     }
 
@@ -394,6 +514,85 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
     def avg_rate(key: str) -> float:
         values = [float(room.get(key) or 0) for room in rooms]
         return round(sum(values) / len(values), 3) if values else 0.0
+
+    def avg_numeric(key: str) -> float | None:
+        values = [
+            float(room.get(key))
+            for room in rooms
+            if isinstance(room.get(key), (int, float))
+        ]
+        return round(sum(values) / len(values), 3) if values else None
+
+    def sum_numeric(key: str) -> int:
+        return sum(int(room.get(key) or 0) for room in rooms)
+
+    collaboration_rows = [
+        room.get("collaboration")
+        for room in rooms
+        if isinstance(room.get("collaboration"), dict)
+    ]
+    feedback_rows_flat: list[dict[str, Any]] = []
+    for collab in collaboration_rows:
+        feedback = collab.get("feedback") if isinstance(collab.get("feedback"), dict) else {}
+        # 聚合时只保留计数，具体明细由 summarize_agent_feedback 从原始 rows 计算。
+        for agent_type, bucket in (feedback.get("by_agent") or {}).items():
+            if not isinstance(bucket, dict):
+                continue
+            for _ in range(int(bucket.get("up", 0) or 0)):
+                feedback_rows_flat.append(
+                    {"target_type": "message", "dimension": "helpful", "target_id": f"agent:{agent_type}:agg", "score": 5}
+                )
+            for _ in range(int(bucket.get("down", 0) or 0)):
+                feedback_rows_flat.append(
+                    {"target_type": "message", "dimension": "helpful", "target_id": f"agent:{agent_type}:agg", "score": 1}
+                )
+
+    def avg_numeric_from(rows: list[dict[str, Any]], key: str) -> float | None:
+        values = [
+            float(row.get(key))
+            for row in rows
+            if isinstance(row.get(key), (int, float))
+        ]
+        return round(sum(values) / len(values), 3) if values else None
+
+    agent_feedback_agg = summarize_agent_feedback(feedback_rows_flat)
+    collaboration_summary = {
+        "rooms": len(collaboration_rows),
+        "questions_asked": sum(int(item.get("questions_asked", 0) or 0) for item in collaboration_rows),
+        "questions_answered": sum(int(item.get("questions_answered", 0) or 0) for item in collaboration_rows),
+        "terminal_wait_turns": sum(int(item.get("terminal_wait_turns", 0) or 0) for item in collaboration_rows),
+        "ai_proposal_accepted": sum(
+            int((item.get("ai_proposals") or {}).get("accepted", 0) or 0)
+            for item in collaboration_rows
+        ),
+        "ai_proposal_rejected": sum(
+            int((item.get("ai_proposals") or {}).get("rejected", 0) or 0)
+            for item in collaboration_rows
+        ),
+        "ai_proposal_pending": sum(
+            int((item.get("ai_proposals") or {}).get("pending", 0) or 0)
+            for item in collaboration_rows
+        ),
+        "gm_assist_queries": sum(int(item.get("gm_assist_queries", 0) or 0) for item in collaboration_rows),
+        "gm_assist_adopted": sum(int(item.get("gm_assist_adopted", 0) or 0) for item in collaboration_rows),
+        "agent_feedback": agent_feedback_agg,
+        "collaboration_score_avg": avg_numeric_from(collaboration_rows, "collaboration_score"),
+    }
+    agent_flywheels_summary: dict[str, Any] = {}
+    for agent_type in ("kp_agent", "ai_player_agent", "character_agent"):
+        scores = [
+            float((room.get("agent_flywheels") or {}).get(agent_type, {}).get("score"))
+            for room in rooms
+            if isinstance(room.get("agent_flywheels"), dict)
+            and isinstance(
+                ((room.get("agent_flywheels") or {}).get(agent_type) or {}).get("score"),
+                (int, float),
+            )
+        ]
+        agent_flywheels_summary[agent_type] = {
+            "score_avg": round(sum(scores) / len(scores), 3) if scores else None,
+            "feedback": agent_feedback_agg.get("by_agent", {}).get(agent_type, {}),
+        }
 
     return {
         "rooms": len(rooms),
@@ -526,6 +725,36 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "guide_attempts": _merge_counters(room["guide_attempts"] for room in rooms),
         "routing_sources": _merge_counters(room["routing_sources"] for room in rooms),
         "intents": _merge_counters(room["intents"] for room in rooms),
+        "clue_source_visibility_avg": avg_numeric("clue_source_visibility_avg"),
+        "story_depth_profile_complete_rate": avg_numeric(
+            "story_depth_profile_complete_rate"
+        ),
+        "story_event_graph_orphans": sum_numeric("story_event_graph_orphans"),
+        "story_desire_conflict_coverage": avg_numeric("story_desire_conflict_coverage"),
+        "story_scene_plan_coverage": avg_numeric("story_scene_plan_coverage"),
+        "story_planning_consistency_ok": all(
+            bool(room.get("story_planning_consistency_ok", True)) for room in rooms
+        ),
+        "story_planning_rolling_waves": sum_numeric("story_planning_rolling_waves"),
+        "story_planning_consistency_errors": sum_numeric(
+            "story_planning_consistency_errors"
+        ),
+        "story_review_ok": all(bool(room.get("story_review_ok", True)) for room in rooms),
+        "story_review_error_count": sum_numeric("story_review_error_count"),
+        "story_review_warning_count": sum_numeric("story_review_warning_count"),
+        "story_review_revision_count": sum_numeric("story_review_revision_count"),
+        "foreshadowing_total": sum_numeric("foreshadowing_total"),
+        "foreshadowing_paid": sum_numeric("foreshadowing_paid"),
+        "foreshadowing_overdue": sum_numeric("foreshadowing_overdue"),
+        "foreshadowing_unresolved_rate": avg_numeric("foreshadowing_unresolved_rate"),
+        "narrative_misleading_clues": sum_numeric("narrative_misleading_clues"),
+        "narrative_npc_relation_edges": sum_numeric("narrative_npc_relation_edges"),
+        "narrative_ending_theme_axis_count": avg_numeric(
+            "narrative_ending_theme_axis_count"
+        ),
+        "collaboration": collaboration_summary,
+        "agent_flywheels": agent_flywheels_summary,
+        "helpful_rate": agent_feedback_agg.get("helpful_rate"),
         "replay_consistent": len(signatures) <= 1,
         "replay_samples": len(rooms),
     }
@@ -548,9 +777,34 @@ def compare_to_baseline(
     max_anchor_drop: float = 0.05,
     max_contradiction_increase: int = 1,
     max_tool_failure_increase: int = 0,
+    max_clue_visibility_drop: float = 0.05,
+    max_story_depth_drop: float = 0.05,
+    max_foreshadowing_overdue_increase: int = 1,
+    tier: str | None = None,
     require_replay: bool = True,
 ) -> dict[str, Any]:
     reasons: list[str] = []
+    if tier:
+        cfg = get_tier_config(tier)
+        th = cfg.get("thresholds") or {}
+        max_completion_drop = float(th.get("max_completion_drop", max_completion_drop))
+        max_recall_drop = float(th.get("max_recall_drop", max_recall_drop))
+        max_anchor_drop = float(th.get("max_anchor_drop", max_anchor_drop))
+        max_contradiction_increase = int(
+            th.get("max_contradiction_increase", max_contradiction_increase)
+        )
+        max_tool_failure_increase = int(
+            th.get("max_tool_failure_increase", max_tool_failure_increase)
+        )
+        max_clue_visibility_drop = float(
+            th.get("max_clue_visibility_drop", max_clue_visibility_drop)
+        )
+        max_story_depth_drop = float(
+            th.get("max_story_depth_drop", max_story_depth_drop)
+        )
+        max_foreshadowing_overdue_increase = int(
+            th.get("max_foreshadowing_overdue_increase", max_foreshadowing_overdue_increase)
+        )
     for key in (
         "secret_leaks",
         "secret_line_leaks",
@@ -594,6 +848,41 @@ def compare_to_baseline(
         > int(baseline.get("tool_failures") or 0) + max_tool_failure_increase
     ):
         reasons.append("工具失败数增加超过阈值")
+    # v4 故事深度/规划/审查/伏笔与协同回归规则（字段不存在时不误报）。
+    if current.get("story_planning_consistency_ok") is False:
+        reasons.append("故事规划一致性检查未通过")
+    if int(current.get("story_event_graph_orphans") or 0) > 0:
+        reasons.append("事件图存在 orphan")
+    if int(current.get("story_review_error_count") or 0) > 0:
+        reasons.append("生成后审查存在 error")
+    if current.get("story_review_ok") is False:
+        reasons.append("story_review ok=false")
+    if "story_review_warning_count" in current and "story_review_warning_count" in baseline:
+        if int(current.get("story_review_warning_count") or 0) > int(
+            baseline.get("story_review_warning_count") or 0
+        ) + 2:
+            reasons.append("故事审查 warning 增加超过阈值")
+    if "clue_source_visibility_avg" in current and "clue_source_visibility_avg" in baseline:
+        if isinstance(current.get("clue_source_visibility_avg"), (int, float)) and isinstance(
+            baseline.get("clue_source_visibility_avg"), (int, float)
+        ):
+            if float(current["clue_source_visibility_avg"]) < float(
+                baseline["clue_source_visibility_avg"]
+            ) - max_clue_visibility_drop:
+                reasons.append("线索来源可见性下降超过阈值")
+    if "story_depth_profile_complete_rate" in current and "story_depth_profile_complete_rate" in baseline:
+        if isinstance(current.get("story_depth_profile_complete_rate"), (int, float)) and isinstance(
+            baseline.get("story_depth_profile_complete_rate"), (int, float)
+        ):
+            if float(current["story_depth_profile_complete_rate"]) < float(
+                baseline["story_depth_profile_complete_rate"]
+            ) - max_story_depth_drop:
+                reasons.append("角色档案深度完整率下降超过阈值")
+    if "foreshadowing_overdue" in current and "foreshadowing_overdue" in baseline:
+        if int(current.get("foreshadowing_overdue") or 0) > int(
+            baseline.get("foreshadowing_overdue") or 0
+        ) + max_foreshadowing_overdue_increase:
+            reasons.append("伏笔超期数增加超过阈值")
     return {
         "regression": bool(reasons),
         "reasons": reasons,
@@ -606,6 +895,10 @@ def compare_to_baseline(
                 "contradictions",
                 "tool_failures",
                 "guide_stuck_turns",
+                "clue_source_visibility_avg",
+                "story_depth_profile_complete_rate",
+                "foreshadowing_overdue",
+                "story_review_warning_count",
             )
         },
     }
@@ -667,6 +960,15 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"（{float(summary.get('rag_used_rate') or 0):.0%}） |",
         f"| RAG 来源 | {summary.get('rag_sources') or {}} |",
         f"| 事实来源 | {summary.get('required_fact_sources') or {}} |",
+        f"| 故事档位 | {summary.get('story_tier') or '—'} |",
+        f"| 角色档案完整率 | {float(summary.get('story_depth_profile_complete_rate') or 0):.0%} |",
+        f"| 事件图 orphan | {summary.get('story_event_graph_orphans', 0)} |",
+        f"| 规划一致性 | {summary.get('story_planning_consistency_ok', True)} |",
+        f"| 生成审查 error / warning | {summary.get('story_review_error_count', 0)} / {summary.get('story_review_warning_count', 0)} |",
+        f"| 线索来源可见性 | {float(summary.get('clue_source_visibility_avg') or 0):.0%} |",
+        f"| 伏笔 已回收 / 超期 / 未回收率 | {summary.get('foreshadowing_paid', 0)} / {summary.get('foreshadowing_overdue', 0)} / {summary.get('foreshadowing_unresolved_rate')} |",
+        f"| 协同分 | {summary.get('collaboration', {}).get('collaboration_score_avg') if isinstance(summary.get('collaboration'), dict) else None} |",
+        f"| 有帮助反馈率 | {summary.get('helpful_rate')} |",
     ]
     character = report.get("character_agent")
     if character:

@@ -196,3 +196,52 @@ def test_semantic_review_defaults_to_disabled() -> None:
     result = SemanticReviewService().review("你的 HP 变成 99。", facts=[], state={})
     assert result["status"] == "disabled"
     assert result["issues"] == []
+
+
+def test_ending_epilogue_allows_time_passage() -> None:
+    result = NarrationValidator().inspect(
+        "天亮了，海雾散开，你们终于离开灯塔。",
+        sheet=_sheet(),
+        state={"clock_min": 10},
+        run_sheet={"scene": {"zones": [{"name": "灯塔"}]}},
+        clock_min=10,
+        ending=True,
+    )
+    assert result.issues == []
+    assert result.hard is False
+
+
+def test_ending_scene_location_drift_is_soft_warning() -> None:
+    run_sheet = {"scene": {"zones": [{"name": "旧灯塔"}]}}
+    result = NarrationValidator().inspect(
+        "你们爬出井口，终于离开了这里。",
+        sheet=_sheet(),
+        state={"clock_min": 10},
+        run_sheet=run_sheet,
+        clock_min=10,
+        ending=True,
+        known_text="",
+    )
+    assert result.hard is False
+    assert any(issue["code"] == "scene.location_drift" for issue in result.issues)
+
+    known = NarrationValidator().inspect(
+        "你们回到旧灯塔，海雾散开。",
+        sheet=_sheet(),
+        state={"clock_min": 10},
+        run_sheet=run_sheet,
+        clock_min=10,
+        ending=True,
+    )
+    assert not any(issue["code"] == "scene.location_drift" for issue in known.issues)
+
+    contextual = NarrationValidator().inspect(
+        "你们爬出井口，终于离开了这里。",
+        sheet=_sheet(),
+        state={"clock_min": 10},
+        run_sheet=run_sheet,
+        clock_min=10,
+        ending=True,
+        known_text="前文已经描述过那口井口。",
+    )
+    assert not any(issue["code"] == "scene.location_drift" for issue in contextual.issues)

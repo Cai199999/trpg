@@ -1,0 +1,502 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 1,
+    "code": "A72KL5",
+    "title": "潮线以下",
+    "module_id": "generated_199916",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "playing",
+    "started_at": "2026-12-16 08:31:25.042925",
+    "ended_at": ""
+  },
+  "observed": {
+    "actions": 1,
+    "event_counts": {
+      "action.declared": 1,
+      "agent.tool_call": 2,
+      "character.hook": 2,
+      "check.resolved": 1,
+      "clue.discovered": 1,
+      "narrative.completed": 2,
+      "node.beat": 1,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 2,
+      "story.finalized": 1
+    },
+    "public_checks": 1,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 0,
+    "items_used": 0,
+    "items_expired": 0,
+    "clues": [
+      "clue_01"
+    ],
+    "resolved_nodes": [],
+    "unresolved_nodes": [
+      "kn_01",
+      "kn_02",
+      "kn_03"
+    ],
+    "node_path": [],
+    "ending": {},
+    "quality_flags": []
+  },
+  "expectations": {
+    "completed": false,
+    "ending_id": null,
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "2f8c389c5620",
+      "action": "我检查「引子：潮线以下」现场留下的痕迹，并询问知情者",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们蹲下摸了摸第三根木桩的缆绳——磨痕是新的，水痕却停在退潮后一小时的位置，像是在说有人趁着水位拽过它。礁石缝里卡着半截沾泥的深蓝工装布，边缘被潮水往回扯得起了毛。\n\n翻开采访笔记本，夹着的潮汐表被泡得发皱，页边多出一行不是你们写的批注：「17:35 盲区」。老周盯着那行字，喉咙动了一下，没接话；林嫂只顾把塑料布压得更紧。这行字是谁写下的，你们打算怎么问？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 20,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 20 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "success",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "turn_id": "2f8c389c5620"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        5,
+        15
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:28:42.666112",
+      "payload": {
+        "title": "写给档案的无声信",
+        "code": "A72KL5",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_154450"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:25.040552",
+      "payload": {
+        "title": "潮线以下",
+        "nodes": 3
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:25.044435",
+      "payload": {
+        "title": "潮线以下"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:29.249628",
+      "payload": {
+        "text": "渡船靠在旧码头，海雾贴着木桩往上爬。缆绳在风里拍打桩身，靠近水面的那一截湿得发亮，磨痕的方向像是刚被人拽过。老周蹲在栈桥头，头也不抬：「潮位的事，说不准。」\n\n小卖部门口，林嫂正把塑料布往货架上收，见你们上来只低声说：「雾大，看不太清。」她往灯塔方向瞥了一眼，又很快收回。礁石那边露出一串脚印，通向灯塔，半路被涨水切断了。你们先从哪一处看起？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:30.028109",
+      "payload": {
+        "text": "我检查「引子：潮线以下」现场留下的痕迹，并询问知情者",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "2f8c389c5620",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.654739",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 20,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 20 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "记者"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.654744",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60,
+          "target_key": "kn_01"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 20,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 20 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "记者"
+          }
+        },
+        "turn_id": "2f8c389c5620"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.654744",
+      "payload": {
+        "clue": {
+          "id": "clue_01",
+          "text": "旧码头第三根木桩的缆绳有新磨痕，水痕停在退潮后一小时的位置；礁石缝里卡着半截沾泥的深蓝工装布，与守塔人日志封面颜色一致。",
+          "critical_detail": "无灯船在退潮窗口靠泊过旧码头；衣物碎片与灯塔日志封面同色，说明沈桅最后行踪经过码头。",
+          "tier": "core",
+          "source_group": "physical",
+          "truth_status": "true",
+          "clue_role": "direct",
+          "reveal_terms": [
+            "缆绳磨痕",
+            "水痕",
+            "深蓝工装布",
+            "沈桅"
+          ]
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.654745",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 54,
+        "reason": "hook_cost",
+        "hook_event_id": "hook_generated_person"
+      }
+    },
+    {
+      "seq": 10,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.659315",
+      "payload": {
+        "event_id": "hook_generated_person",
+        "node_id": "kn_01",
+        "field": "important_person",
+        "value": "失踪的守塔人",
+        "text": "礁石脚印尽头有守塔人沈桅的工装布条，像是被潮水往回拽过。",
+        "flags": [
+          "hook_person_endangered"
+        ],
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "before": 55,
+            "after": 54
+          },
+          "npc_trust": {
+            "npc_id": "informant",
+            "before": 0,
+            "after": 1,
+            "delta": 1
+          }
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.659318",
+      "payload": {
+        "event_id": "hook_generated_item",
+        "node_id": "kn_01",
+        "field": "precious_item",
+        "value": "采访笔记本",
+        "text": "采访笔记本夹着的潮汐表被水泡皱，页边多出一行不是你的批注：“17:35 盲区”。",
+        "flags": [
+          "hook_item_at_risk"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 12,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.665066",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "success",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [
+          "clue_01"
+        ],
+        "turn_id": "2f8c389c5620"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:31.665069",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [
+            {
+              "id": "hook_generated_person",
+              "field": "important_person",
+              "value": "失踪的守塔人",
+              "text": "礁石脚印尽头有守塔人沈桅的工装布条，像是被潮水往回拽过。",
+              "consequences": {
+                "san": {
+                  "expr": "1",
+                  "loss": 1,
+                  "before": 55,
+                  "after": 54
+                },
+                "npc_trust": {
+                  "npc_id": "informant",
+                  "before": 0,
+                  "after": 1,
+                  "delta": 1
+                }
+              }
+            },
+            {
+              "id": "hook_generated_item",
+              "field": "precious_item",
+              "value": "采访笔记本",
+              "text": "采访笔记本夹着的潮汐表被水泡皱，页边多出一行不是你的批注：“17:35 盲区”。",
+              "consequences": {}
+            }
+          ],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_01"
+          ]
+        },
+        "turn_id": "2f8c389c5620"
+      }
+    },
+    {
+      "seq": 14,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:35.691765",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "2f8c389c5620"
+      }
+    },
+    {
+      "seq": 15,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T08:31:35.700235",
+      "payload": {
+        "text": "你们蹲下摸了摸第三根木桩的缆绳——磨痕是新的，水痕却停在退潮后一小时的位置，像是在说有人趁着水位拽过它。礁石缝里卡着半截沾泥的深蓝工装布，边缘被潮水往回扯得起了毛。\n\n翻开采访笔记本，夹着的潮汐表被泡得发皱，页边多出一行不是你们写的批注：「17:35 盲区」。老周盯着那行字，喉咙动了一下，没接话；林嫂只顾把塑料布压得更紧。这行字是谁写下的，你们打算怎么问？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 20 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "2f8c389c5620",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_01"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2 · 线索+1"
+        },
+        "proposed": true
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_v4_layered2.db",
+  "note": "v4 分层LLM六阶段+深度结构真实模型验收（新房间2，修复投影同步）"
+}

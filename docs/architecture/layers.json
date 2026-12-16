@@ -208,7 +208,20 @@
       "module_patterns": [
         "app/application/story_generator_service.py",
         "app/application/story_prep_service.py",
+        "app/application/story_blueprint_service.py",
+        "app/application/story_pipeline_service.py",
+        "app/application/story_stage_llm_service.py",
+        "app/application/story_longform_service.py",
+        "app/application/story_review_service.py",
         "app/application/story_service.py",
+        "app/domain/story_blueprint.py",
+        "app/domain/story_longform.py",
+        "app/domain/story_inputs.py",
+        "app/domain/story_truth.py",
+        "app/domain/story_depth.py",
+        "app/domain/story_planning.py",
+        "app/domain/story_foreshadow.py",
+        "app/domain/prompt_layers.py",
         "app/application/catalog_service.py",
         "app/domain/content.py",
         "app/domain/tags.py",
@@ -253,7 +266,17 @@
       "tests": [
         "tests/test_content_packs.py",
         "tests/test_tag_generation.py",
-        "tests/test_story_instance.py"
+        "tests/test_story_instance.py",
+        "tests/test_story_blueprint.py",
+        "tests/test_story_pipeline.py",
+        "tests/test_story_stage_llm.py",
+        "tests/test_story_longform.py",
+        "tests/test_p0_revision_batch.py",
+        "tests/test_p2_content_depth.py",
+        "tests/test_story_depth_architecture.py",
+        "tests/test_story_planning_architecture.py",
+        "tests/test_story_foreshadowing_lifecycle.py",
+        "tests/test_story_review_architecture.py"
       ]
     },
     {
@@ -270,6 +293,9 @@
         "app/application/effect_service.py",
         "app/domain/effects.py",
         "app/domain/item_visibility.py",
+        "app/domain/narrative_keyframe.py",
+        "app/domain/story_ledgers.py",
+        "app/domain/story_blueprint.py",
         "app/application/context_service.py",
         "app/application/keeper_policy.py",
         "app/application/memory_service.py",
@@ -379,7 +405,9 @@
         "tests/test_action_lock.py",
         "tests/test_world_change.py",
         "tests/test_world_change_audit.py",
-        "tests/test_action_options.py"
+        "tests/test_action_options.py",
+        "tests/test_narrative_keyframe.py",
+        "tests/test_story_ledgers.py"
       ],
       "gaps": [
         "GameService 仍同时承担编排、引导触发、结算与快照写入，后续可按 L5/L6/L7 边界继续拆分。",
@@ -456,6 +484,7 @@
         "app/application/guide_policy.py",
         "app/application/replan_service.py",
         "app/domain/narration_pacing.py",
+        "app/domain/narrative_signals.py",
         "app/domain/choice_options.py",
         "app/domain/immersion_guard.py"
       ],
@@ -523,7 +552,9 @@
       "tests": [
         "tests/test_intent_and_guide.py",
         "tests/test_repeat_and_hints.py",
-        "tests/test_replan_and_reachability.py"
+        "tests/test_replan_and_reachability.py",
+        "tests/test_narrative_signals.py",
+        "tests/test_runtime_dynamic_story.py"
       ],
       "gaps": [
         "意图仍是规则分类，复合行动只取最显著一类；重规划只在提示耗尽后触发。",
@@ -543,8 +574,10 @@
         "app/application/eval_service.py",
         "app/application/flywheel_service.py",
         "app/application/character_agent_eval.py",
+        "app/domain/story_flywheel.py",
         "app/application/style_metrics.py",
         "app/application/story_eval_service.py",
+        "app/application/story_gate_service.py",
         "app/application/story_judge_service.py"
       ],
       "resources": [],
@@ -624,7 +657,8 @@
         "tests/test_world_response_probe.py",
         "tests/test_story_judge.py",
         "tests/test_judge_calibration.py",
-        "tests/test_judge_review_page.py"
+        "tests/test_judge_review_page.py",
+        "tests/test_story_gates.py"
       ],
       "gaps": [
         "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。"

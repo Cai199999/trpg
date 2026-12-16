@@ -1,0 +1,3020 @@
+{
+  "schema_version": "story_golden.v1",
+  "source": {
+    "room_id": 1,
+    "code": "7P1Y68",
+    "title": "闭馆钟下的借阅登记",
+    "module_id": "generated_242512",
+    "content_pack_id": "custom_lighthouse",
+    "ruleset_id": "custom_d100",
+    "status": "ended",
+    "started_at": "2026-12-16 06:43:28.696488",
+    "ended_at": "2026-12-16 06:44:49.493293"
+  },
+  "observed": {
+    "actions": 8,
+    "event_counts": {
+      "a2a.requested": 3,
+      "a2a.responded": 3,
+      "action.declared": 8,
+      "adventure.rollback_triggered": 1,
+      "agent.tool_call": 10,
+      "character.hook": 3,
+      "character.hook.followup": 1,
+      "check.resolved": 7,
+      "clue.discovered": 3,
+      "ending.reached": 1,
+      "hint.offered": 1,
+      "item.created": 4,
+      "item.expired": 4,
+      "memory.highlight": 3,
+      "memory.summary": 1,
+      "narrative.completed": 9,
+      "node.beat": 3,
+      "node.choice_required": 2,
+      "node.resolved": 3,
+      "room.created": 1,
+      "session.started": 1,
+      "state.changed": 12,
+      "story.finalized": 1,
+      "system.message": 1,
+      "world.change": 1
+    },
+    "public_checks": 7,
+    "hidden_checks": 0,
+    "checks_per_turn": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0
+    ],
+    "ai_messages_per_narrative": [],
+    "ai_messages": 0,
+    "ai_proposals": 0,
+    "visible_tool_errors": 0,
+    "items_created": 4,
+    "items_used": 0,
+    "items_expired": 4,
+    "clues": [
+      "clue_annual",
+      "clue_b7",
+      "clue_ledger"
+    ],
+    "resolved_nodes": [
+      "kn_01",
+      "kn_02a",
+      "kn_03"
+    ],
+    "unresolved_nodes": [
+      "kn_02b"
+    ],
+    "node_path": [
+      {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "success",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "failure",
+        "ending_id": null
+      },
+      {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "auto",
+        "ending_id": "ending_escape"
+      }
+    ],
+    "ending": {
+      "ending_id": "ending_escape",
+      "title": "离开，把雨声留在身后",
+      "kind": "preset",
+      "summary": "你选择离开，这一夜的静留给了别人。",
+      "epilogue": "你活了下来。后来你听说闭馆钟又响过两遍，册子上多了一行你不认识的名字。",
+      "outcome": "auto",
+      "check_result": "auto",
+      "ending_outcome": "success",
+      "ending_outcome_source": "explicit_choice",
+      "choice": "leave",
+      "choice_id": "leave",
+      "choice_source": "explicit",
+      "choice_label": "离开图书馆，把这件事留在身后",
+      "choice_narrative": "你合上登记册，退到门外，让雨把门厅的灯压得更暗一些。钟在背后响，你没有回头去数那是第几遍。"
+    },
+    "quality_flags": [
+      "存在未解决节点：kn_02b"
+    ]
+  },
+  "expectations": {
+    "completed": true,
+    "ending_id": "ending_escape",
+    "public_checks_per_turn_max": 1,
+    "ai_messages_per_narrative_max": 1,
+    "visible_tool_errors": 0,
+    "unresolved_core_nodes": []
+  },
+  "turns": [
+    {
+      "index": 0,
+      "turn_id": "e01f615edc87",
+      "action": "我检查借阅台登记册上的红笔圈注，核对最后几行记录。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把册页压平细看：最新一行旁的红圈下，右栏那一格找不到落笔处，纸面却被同一笔划描过无数遍，覆上薄纸能拓出几层年份不同的墨色。那一行旁多出的批注是“别让钟响第二遍”，起笔的手势和册里任何一栏都不同。\n\n册子边角还留着一个不该出现的缺口，像是被人挪动过又重新压平。走廊尽头的书页仍在逆向翻动，台后阴影里的那个人没有动，只是等着你们抬头。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 35,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 35 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "outcome": "success",
+          "beats_done": 1,
+          "beats_required": 2,
+          "clues_gained": [
+            "clue_ledger"
+          ],
+          "turn_id": "e01f615edc87"
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        5,
+        15
+      ]
+    },
+    {
+      "index": 1,
+      "turn_id": "284309f12e31",
+      "action": "我查看阅览区地面和书架之间有没有被挪动过的痕迹。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们蹲下身，沿着书架与阅览区之间的地缝细看——灰层被推开一道窄痕，从借阅台一路拖向走廊深处，尽头停在一个被反复踩踏的浅窝上。几枚鞋印明暗不一，像是有人在这里站过很久才走。你们把薄纸从册上揭下，得到一张右栏重描的拓痕副本；拓痕的边缘带洇，正可与年报的旧笔迹比对。走廊尽头书页又自己翻了一页，方向仍与风相反；借阅台后的那道阴影没动，只是等着你们抬头。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 25,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 25 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "success",
+          "auto": false,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": "284309f12e31"
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 1,
+            "room_id": 1,
+            "owner_profile_id": null,
+            "owner_member_id": null,
+            "container": "public",
+            "item_type": "key_item",
+            "name": "册页拓痕（右栏重描的副本）",
+            "description": "一张压印出的重描墨迹副本，右栏的笔画被重新勾勒过。边缘略有洇痕，可以拿去和年报的笔迹比对。",
+            "uses_remaining": null,
+            "effects": [],
+            "visibility": "table",
+            "status": "active",
+            "created_at": "2026-12-16T06:43:48.471179+00:00"
+          },
+          "turn_id": "284309f12e31"
+        }
+      ],
+      "event_seq_range": [
+        16,
+        26
+      ]
+    },
+    {
+      "index": 2,
+      "turn_id": "1f5f62f0bec0",
+      "action": "我向夜班馆员询问最后一位失踪读者离开的时间和方向。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们问起陆见川离开的时辰与去向。老馆员把抹布叠了三折，只答：\"我记钟，不记人。\"他往走廊深处偏了偏头，喉头动了一下，却把话咽了回去。那把铁栅的凉意似乎也跟着他的沉默漫过来。你们打算怎么逼他开口？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 65,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 65 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "outcome": "failure",
+          "beats_done": 1,
+          "beats_required": 3,
+          "clues_gained": [],
+          "turn_id": ""
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        27,
+        36
+      ]
+    },
+    {
+      "index": 3,
+      "turn_id": "c8f5461f27bb",
+      "action": "我翻看闭馆巡查记录和签阅簿，核对签名与行号。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们翻签阅簿：签名都对得上，行号却跳过了B7那几行，纸缝里夹着新磨下的铁屑。下一排书架忽然传来陆见川的声音，回头时过道里只有你们自己的脚印。\n\n签阅簿的边角洇湿了一片，像有人反复翻到同一页。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 53,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 53 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "outcome": "success",
+          "beats_done": 2,
+          "beats_required": 3,
+          "clues_gained": [
+            "clue_b7"
+          ],
+          "turn_id": ""
+        }
+      ],
+      "items": [],
+      "event_seq_range": [
+        37,
+        43
+      ]
+    },
+    {
+      "index": 4,
+      "turn_id": "2cb24a5e2639",
+      "action": "我检查消防梯中段的铁门和锁牌编号，确认是否有人动过。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把消防梯中段的铁门照了一遍，锁牌上的锈迹糊成一片，编号只剩下几笔残痕，看不出被人动过的痕迹。门缝里却有一股凉风往外渗。楼下老馆员喊了一声：\"别碰那扇门。\"\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 95,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 95 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_02a",
+          "next": "kn_03",
+          "outcome": "failure",
+          "auto": true,
+          "link_kind": "clue",
+          "ending_id": null,
+          "expired_traits": [],
+          "turn_id": ""
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 2,
+            "room_id": 1,
+            "owner_profile_id": null,
+            "owner_member_id": null,
+            "container": "public",
+            "item_type": "key_item",
+            "name": "手抄本",
+            "description": "一册无书名的抄件，纸页脆黄，逐条记录历年失踪者的借阅册次；字迹前后不同，末几行被反复描过。",
+            "uses_remaining": null,
+            "effects": [],
+            "visibility": "table",
+            "status": "active",
+            "created_at": "2026-12-16T06:44:20.773143+00:00"
+          },
+          "turn_id": ""
+        },
+        {
+          "item": {
+            "id": 3,
+            "room_id": 1,
+            "owner_profile_id": 3,
+            "owner_member_id": null,
+            "container": "personal",
+            "item_type": "session_item",
+            "name": "镇静剂",
+            "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+            "uses_remaining": 1,
+            "effects": [
+              {
+                "path": "derived.san",
+                "op": "add",
+                "value_expr": "1d3"
+              }
+            ],
+            "visibility": "player:3",
+            "status": "active",
+            "created_at": "2026-12-16T06:44:20.776873+00:00"
+          },
+          "source": "grant",
+          "turn_id": ""
+        }
+      ],
+      "event_seq_range": [
+        44,
+        55
+      ]
+    },
+    {
+      "index": 5,
+      "turn_id": "5cd6c70ab72e",
+      "action": "我再次检查现场，确认是否还有遗漏的证据。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们把馆务年报摊在灯下，同一年份，两套笔迹，一套清瘦，一套描重过。旧抽屉的铁栅钥匙就压在纸角。钟绳忽然自己摆了一下。这一次，由谁接手？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 14,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 14 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        56,
+        64
+      ]
+    },
+    {
+      "index": 6,
+      "turn_id": "96ec086ef0dd",
+      "action": "我问夜班馆员钟声之后还会发生什么。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "老馆员把目光落在钟绳上，只答了一句：“钟不挑人，它挑数。”话未落地，绳梢自己荡了一下，门厅的绿灯暗了一格。他退开半步，手摸向值班台却没再开口。\n\n接下来，你们准备怎么做？"
+      ],
+      "checks": [
+        {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 9,
+          "target": 50,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 9 ≤ 50（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        }
+      ],
+      "ai_chat": [],
+      "node_events": [],
+      "items": [],
+      "event_seq_range": [
+        65,
+        71
+      ]
+    },
+    {
+      "index": 7,
+      "turn_id": "467b2a4243fe",
+      "action": "我选择离开这里，把事件留在身后。",
+      "author_name": "测试玩家·自定义",
+      "narration": [
+        "你们合上登记册，纸边被潮气粘了一下，合得不够严。钥匙仍在年报压着的灯下，老馆员没有抬头，只在你们经过值班台时，把台灯往自己那边拨了半寸。门厅的绿灯暗了一格。雨从台阶上漫下来，打在门槛上，把门内的脚步声收进了水里。\n\n门在身后合拢。钟在你们背后响起来，你们没有回头去数那是第几遍。\n\n后来，你们听说闭馆钟又响过两遍。册子上，多了一行你们不认识的名字。"
+      ],
+      "checks": [],
+      "ai_chat": [],
+      "node_events": [
+        {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "auto",
+          "auto": true,
+          "link_kind": null,
+          "ending_id": "ending_escape",
+          "expired_traits": [],
+          "turn_id": ""
+        }
+      ],
+      "items": [
+        {
+          "item": {
+            "id": 4,
+            "room_id": 1,
+            "owner_profile_id": null,
+            "owner_member_id": null,
+            "container": "public",
+            "item_type": "key_item",
+            "name": "改写过的年报",
+            "description": "与铁栅钥匙放在一处的年报，某一年的笔迹明显补过。纸页边缘有反复翻动的折痕，某一栏的数字与前后年份对不上。",
+            "uses_remaining": null,
+            "effects": [],
+            "visibility": "table",
+            "status": "active",
+            "created_at": "2026-12-16T06:44:49.491058+00:00"
+          },
+          "turn_id": ""
+        },
+        {
+          "item_id": 1,
+          "item_name": "册页拓痕（右栏重描的副本）",
+          "container": "public",
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        },
+        {
+          "item_id": 2,
+          "item_name": "手抄本",
+          "container": "public",
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        },
+        {
+          "item_id": 3,
+          "item_name": "镇静剂",
+          "container": "personal",
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        },
+        {
+          "item_id": 4,
+          "item_name": "改写过的年报",
+          "container": "public",
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "reason": "room_ended"
+        }
+      ],
+      "event_seq_range": [
+        72,
+        87
+      ]
+    }
+  ],
+  "events": [
+    {
+      "seq": 1,
+      "type": "room.created",
+      "channel": "system",
+      "visibility": "system",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:41:34.137747",
+      "payload": {
+        "title": "闭馆钟",
+        "code": "7P1Y68",
+        "ruleset_id": "custom_d100",
+        "ruleset_version": "2.0",
+        "content_pack_id": "custom_lighthouse",
+        "module_id": "generated_992613"
+      }
+    },
+    {
+      "seq": 2,
+      "type": "story.finalized",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:28.694522",
+      "payload": {
+        "title": "闭馆钟下的借阅登记",
+        "nodes": 4
+      }
+    },
+    {
+      "seq": 3,
+      "type": "session.started",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:28.699119",
+      "payload": {
+        "title": "闭馆钟下的借阅登记"
+      }
+    },
+    {
+      "seq": 4,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:32.963214",
+      "payload": {
+        "text": "雨比往常更密，远处滚过不合季节的雷。离闭馆钟响还差一个钟头，阅览室只剩几盏摇晃的绿灯。你们在值夜台翻开登记册：左栏是最近三名读者的名字，最新一笔写着陆见川；右栏空着，却被反复描过，纸都起了毛。那一行旁边多出一行陌生的笔迹：别让钟响第二遍。\n\n走廊尽头有书页自行翻动，翻的方向与穿堂风相反。借阅台后的阴影里，还站着一个人，正等着你们抬头。你们先做哪一件事？",
+        "flagged": [],
+        "proposed": true
+      }
+    },
+    {
+      "seq": 5,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:33.058227",
+      "payload": {
+        "text": "我检查借阅台登记册上的红笔圈注，核对最后几行记录。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "e01f615edc87",
+        "ai": false
+      }
+    },
+    {
+      "seq": 6,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.338851",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 35,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 35 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "夜班馆员"
+        }
+      }
+    },
+    {
+      "seq": 7,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.338855",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60,
+          "target_key": "登记册圈注与末几行记录"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 35,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 35 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        },
+        "turn_id": "e01f615edc87"
+      }
+    },
+    {
+      "seq": 8,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.338856",
+      "payload": {
+        "clue": {
+          "id": "clue_ledger",
+          "text": "登记册左栏三个名字排列整齐，最新一块空出的右栏里却找不到落笔处，纸面被同一笔划反复描了不知多少遍；用薄纸压上去，能拓出几层不同年份的墨色。最新一行旁的陌生批注写着“别让钟响第二遍”，起笔的手势和册中任何一栏都不同。",
+          "critical_detail": "右栏空着却被反复重描，墨层跨越不同年份；批注笔迹不属于任何一栏的填写者。",
+          "tier": "core",
+          "source_group": "physical"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 9,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.338856",
+      "payload": {
+        "field": "sanity",
+        "before": 55,
+        "after": 54,
+        "reason": "hook_cost",
+        "hook_event_id": "hook_person_endangered"
+      }
+    },
+    {
+      "seq": 10,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.343311",
+      "payload": {
+        "event_id": "hook_person_endangered",
+        "node_id": "kn_01",
+        "field": "important_person",
+        "value": "失踪的读者",
+        "text": "你在登记册最新一行旁辨认出与「失踪的读者」有关的痕迹；台后阴影里的人似乎也正看着那一行。",
+        "flags": [
+          "hook_person_endangered"
+        ],
+        "consequences": {
+          "san": {
+            "expr": "1",
+            "loss": 1,
+            "before": 55,
+            "after": 54
+          },
+          "npc_trust": {
+            "npc_id": "informant",
+            "before": 0,
+            "after": 1,
+            "delta": 1
+          }
+        }
+      }
+    },
+    {
+      "seq": 11,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.343315",
+      "payload": {
+        "event_id": "hook_item_at_risk",
+        "node_id": "kn_01",
+        "field": "precious_item",
+        "value": "借阅登记册",
+        "text": "你发现「借阅登记册」被挪动过：右栏那一格的纸面被重新压平，边角留下一个不该出现的缺口。",
+        "flags": [
+          "hook_item_at_risk"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 12,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.346054",
+      "payload": {
+        "node_id": "kn_01",
+        "outcome": "success",
+        "beats_done": 1,
+        "beats_required": 2,
+        "clues_gained": [
+          "clue_ledger"
+        ],
+        "turn_id": "e01f615edc87"
+      }
+    },
+    {
+      "seq": 13,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:35.346058",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "beats_done": 1,
+          "beats_required": 2,
+          "hook_events": [
+            {
+              "id": "hook_person_endangered",
+              "field": "important_person",
+              "value": "失踪的读者",
+              "text": "你在登记册最新一行旁辨认出与「失踪的读者」有关的痕迹；台后阴影里的人似乎也正看着那一行。",
+              "consequences": {
+                "san": {
+                  "expr": "1",
+                  "loss": 1,
+                  "before": 55,
+                  "after": 54
+                },
+                "npc_trust": {
+                  "npc_id": "informant",
+                  "before": 0,
+                  "after": 1,
+                  "delta": 1
+                }
+              }
+            },
+            {
+              "id": "hook_item_at_risk",
+              "field": "precious_item",
+              "value": "借阅登记册",
+              "text": "你发现「借阅登记册」被挪动过：右栏那一格的纸面被重新压平，边角留下一个不该出现的缺口。",
+              "consequences": {}
+            }
+          ],
+          "failure_consequence": null,
+          "clues_gained": [
+            "clue_ledger"
+          ]
+        },
+        "turn_id": "e01f615edc87"
+      }
+    },
+    {
+      "seq": 14,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:43.170369",
+      "payload": {
+        "field": "clock_min",
+        "before": 0,
+        "after": 1,
+        "reason": "turn_tick",
+        "turn_id": "e01f615edc87"
+      }
+    },
+    {
+      "seq": 15,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:43.176821",
+      "payload": {
+        "text": "你们把册页压平细看：最新一行旁的红圈下，右栏那一格找不到落笔处，纸面却被同一笔划描过无数遍，覆上薄纸能拓出几层年份不同的墨色。那一行旁多出的批注是“别让钟响第二遍”，起笔的手势和册里任何一栏都不同。\n\n册子边角还留着一个不该出现的缺口，像是被人挪动过又重新压平。走廊尽头的书页仍在逆向翻动，台后阴影里的那个人没有动，只是等着你们抬头。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 35 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "e01f615edc87",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_ledger"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/2 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 16,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:43.289568",
+      "payload": {
+        "text": "我查看阅览区地面和书架之间有没有被挪动过的痕迹。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "284309f12e31",
+        "ai": false
+      }
+    },
+    {
+      "seq": 17,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.471760",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 25,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 25 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "夜班馆员"
+        }
+      }
+    },
+    {
+      "seq": 18,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.471762",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60,
+          "target_key": "regular"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 25,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 25 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        },
+        "turn_id": "284309f12e31"
+      }
+    },
+    {
+      "seq": 19,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.471763",
+      "payload": {
+        "trace_id": "room:1:item:284309f12e31:ec3bc035",
+        "request_id": "item:284309f12e31:ec3bc035",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "input": {
+          "item_type": "key_item",
+          "scene": "悬疑的故事",
+          "name": "册页拓痕（右栏重描的副本）",
+          "description": "用纸压出的重描墨迹副本，能拿去和年报笔迹比对。",
+          "uses": null,
+          "node_id": "kn_01",
+          "clue_id": "clue_ledger"
+        }
+      }
+    },
+    {
+      "seq": 20,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.474741",
+      "payload": {
+        "item": {
+          "id": 1,
+          "room_id": 1,
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "container": "public",
+          "item_type": "key_item",
+          "name": "册页拓痕（右栏重描的副本）",
+          "description": "一张压印出的重描墨迹副本，右栏的笔画被重新勾勒过。边缘略有洇痕，可以拿去和年报的笔迹比对。",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "table",
+          "status": "active",
+          "created_at": "2026-12-16T06:43:48.471179+00:00"
+        },
+        "turn_id": "284309f12e31"
+      }
+    },
+    {
+      "seq": 21,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.474745",
+      "payload": {
+        "trace_id": "room:1:item:284309f12e31:ec3bc035",
+        "request_id": "item:284309f12e31:ec3bc035",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "status": "ok",
+        "latency_ms": 1370.76,
+        "usage": {
+          "prompt_tokens": 283,
+          "completion_tokens": 210,
+          "total_tokens": 493,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 119
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 283
+        },
+        "validator": {
+          "ok": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "seq": 22,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.483049",
+      "payload": {
+        "node_id": "kn_01",
+        "next": "kn_02a",
+        "outcome": "success",
+        "auto": false,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": "284309f12e31"
+      }
+    },
+    {
+      "seq": 23,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.483054",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_01",
+        "title": "引子：值夜台与那行陌生笔迹",
+        "clue_ids": [
+          "clue_ledger"
+        ],
+        "text": "关键节点解决：引子：值夜台与那行陌生笔迹"
+      }
+    },
+    {
+      "seq": 24,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:48.483055",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_01",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_01",
+          "next": "kn_02a",
+          "outcome": "success",
+          "auto": false,
+          "hook_events": [],
+          "ending": null,
+          "ending_id": null,
+          "ending_title": "",
+          "ending_kind": "",
+          "ending_outcome": null,
+          "ending_outcome_source": null,
+          "ending_check_result": null,
+          "choice_id": null,
+          "choice_source": "none",
+          "ending_choice": null,
+          "choice": null,
+          "clues_gained": [],
+          "resolved": [
+            "kn_01"
+          ],
+          "replan": {},
+          "failure_consequence": null,
+          "expired_traits": []
+        },
+        "turn_id": "284309f12e31"
+      }
+    },
+    {
+      "seq": 25,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:55.297458",
+      "payload": {
+        "field": "clock_min",
+        "before": 1,
+        "after": 2,
+        "reason": "turn_tick",
+        "turn_id": "284309f12e31"
+      }
+    },
+    {
+      "seq": 26,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:55.304083",
+      "payload": {
+        "text": "你们蹲下身，沿着书架与阅览区之间的地缝细看——灰层被推开一道窄痕，从借阅台一路拖向走廊深处，尽头停在一个被反复踩踏的浅窝上。几枚鞋印明暗不一，像是有人在这里站过很久才走。你们把薄纸从册上揭下，得到一张右栏重描的拓痕副本；拓痕的边缘带洇，正可与年报的旧笔迹比对。走廊尽头书页又自己翻了一页，方向仍与风相反；借阅台后的那道阴影没动，只是等着你们抬头。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 25 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "284309f12e31",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 27,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:43:55.388062",
+      "payload": {
+        "text": "我向夜班馆员询问最后一位失踪读者离开的时间和方向。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "1f5f62f0bec0",
+        "ai": false
+      }
+    },
+    {
+      "seq": 28,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:01.035035",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 65,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 65 ≤ 95（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "夜班馆员"
+        }
+      }
+    },
+    {
+      "seq": 29,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:01.035039",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 65,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 65 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        },
+        "turn_id": "1f5f62f0bec0"
+      }
+    },
+    {
+      "seq": 30,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:01.059122",
+      "payload": {
+        "node_id": "kn_02a",
+        "outcome": "failure",
+        "beats_done": 1,
+        "beats_required": 3,
+        "clues_gained": [],
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 31,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:04.978918",
+      "payload": {
+        "field": "clock_min",
+        "before": 2,
+        "after": 3,
+        "reason": "turn_tick",
+        "turn_id": "1f5f62f0bec0"
+      }
+    },
+    {
+      "seq": 32,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:04.986805",
+      "payload": {
+        "text": "你们问起陆见川离开的时辰与去向。老馆员把抹布叠了三折，只答：\"我记钟，不记人。\"他往走廊深处偏了偏头，喉头动了一下，却把话咽了回去。那把铁栅的凉意似乎也跟着他的沉默漫过来。你们打算怎么逼他开口？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 65 ≤ 95（DC 55），失败",
+        "flagged": [],
+        "turn_id": "1f5f62f0bec0",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 1/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 33,
+      "type": "hint.offered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:04.986808",
+      "payload": {
+        "text": "先给铁栅的异常（锁没锈死、栅内比别处凉），再给缺册的年份和手抄本。不要提前说明纪事规则，只让物证自己说话。 必须兑现的事实：B7铁栅的锁早该锈死却没有锈，锁颈有新鲜磨痕；栅内空气更凉，纸页翻动方向与穿堂风相反。；栅内书架少了数册地方志与馆务年报（可辨的缺册年份集中在1987年前后），另有一册未编目的手抄本，逐条抄着历年失踪者的借阅记录。",
+        "turns_since_progress": 0,
+        "idle_seconds": 0.0,
+        "reason": "deviation",
+        "guide_trigger": "deviation",
+        "guide_strategy": "standard",
+        "guide_action": "info",
+        "npc_id": "",
+        "guide_attempt": 1
+      }
+    },
+    {
+      "seq": 34,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:05.080047",
+      "payload": {
+        "field": "sanity",
+        "before": 54,
+        "after": 52,
+        "reason": "hook_cost",
+        "hook_event_id": ""
+      }
+    },
+    {
+      "seq": 35,
+      "type": "character.hook.followup",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:05.080051",
+      "payload": {
+        "id": "hook_person_endangered:followup",
+        "event_id": "hook_person_endangered",
+        "field": "important_person",
+        "value": "失踪的读者",
+        "text": "你听见「失踪的读者」的声音从下一排书架传来；回头时，过道里只有你自己的脚印。",
+        "consequences": {
+          "san": {
+            "expr": "1d2",
+            "loss": 2,
+            "before": 54,
+            "after": 52
+          }
+        },
+        "due_turn": null,
+        "due_world_clock_min": 3
+      }
+    },
+    {
+      "seq": 36,
+      "type": "system.message",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:05.080052",
+      "payload": {
+        "text": "你听见「失踪的读者」的声音从下一排书架传来；回头时，过道里只有你自己的脚印。",
+        "hook_followup": true
+      }
+    },
+    {
+      "seq": 37,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:05.085515",
+      "payload": {
+        "text": "我翻看闭馆巡查记录和签阅簿，核对签名与行号。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "c8f5461f27bb",
+        "ai": false
+      }
+    },
+    {
+      "seq": 38,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:09.382928",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 53,
+        "target": 95,
+        "dc": 60,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 53 ≤ 95（DC 60），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "夜班馆员"
+        }
+      }
+    },
+    {
+      "seq": 39,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:09.382931",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 60
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 53,
+          "target": 95,
+          "dc": 60,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 53 ≤ 95（DC 60），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        },
+        "turn_id": "c8f5461f27bb"
+      }
+    },
+    {
+      "seq": 40,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:09.404134",
+      "payload": {
+        "clue": {
+          "id": "clue_b7",
+          "text": "B7铁栅的锁早该锈死，锁颈却有一圈新鲜的磨痕；栅内比走廊凉一截，手电照上去时，最里那排的纸页朝与穿堂风相反的方向翻开。挨着数的书脊里少了数册，空缺处留着压痕，厚度与地方志、馆务年报一致。",
+          "critical_detail": "锁未锈死且有新鲜磨痕，栅内纸页反风翻动，书架缺册可辨。",
+          "tier": "core",
+          "source_group": "observation"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 41,
+      "type": "node.beat",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:09.406256",
+      "payload": {
+        "node_id": "kn_02a",
+        "outcome": "success",
+        "beats_done": 2,
+        "beats_required": 3,
+        "clues_gained": [
+          "clue_b7"
+        ],
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 42,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:14.852947",
+      "payload": {
+        "field": "clock_min",
+        "before": 3,
+        "after": 4,
+        "reason": "turn_tick",
+        "turn_id": "c8f5461f27bb"
+      }
+    },
+    {
+      "seq": 43,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:14.862172",
+      "payload": {
+        "text": "你们翻签阅簿：签名都对得上，行号却跳过了B7那几行，纸缝里夹着新磨下的铁屑。下一排书架忽然传来陆见川的声音，回头时过道里只有你们自己的脚印。\n\n签阅簿的边角洇湿了一片，像有人反复翻到同一页。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 53 ≤ 95（DC 60），成功",
+        "flagged": [],
+        "turn_id": "c8f5461f27bb",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_b7"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 2/3 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 44,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:14.977034",
+      "payload": {
+        "text": "我检查消防梯中段的铁门和锁牌编号，确认是否有人动过。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "2cb24a5e2639",
+        "ai": false
+      }
+    },
+    {
+      "seq": 45,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:19.312945",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 95,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": false,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 95 ≤ 95（DC 55），失败",
+        "ruleset_version": "2.0",
+        "degree": "failure",
+        "state": "failure",
+        "actor": {
+          "name": "夜班馆员"
+        }
+      }
+    },
+    {
+      "seq": 46,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:19.312949",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 95,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": false,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 95 ≤ 95（DC 55），失败",
+          "ruleset_version": "2.0",
+          "degree": "failure",
+          "state": "failure",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        },
+        "turn_id": "2cb24a5e2639"
+      }
+    },
+    {
+      "seq": 47,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:20.773542",
+      "payload": {
+        "trace_id": "room:1:item:na:c9f66e81",
+        "request_id": "item:na:c9f66e81",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "input": {
+          "item_type": "key_item",
+          "scene": "悬疑的故事",
+          "name": "手抄本",
+          "description": "无书名的抄件，逐条记录历年失踪者借阅册次。",
+          "uses": null,
+          "node_id": "kn_02a",
+          "clue_id": "clue_handbook"
+        }
+      }
+    },
+    {
+      "seq": 48,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:20.775003",
+      "payload": {
+        "item": {
+          "id": 2,
+          "room_id": 1,
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "container": "public",
+          "item_type": "key_item",
+          "name": "手抄本",
+          "description": "一册无书名的抄件，纸页脆黄，逐条记录历年失踪者的借阅册次；字迹前后不同，末几行被反复描过。",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "table",
+          "status": "active",
+          "created_at": "2026-12-16T06:44:20.773143+00:00"
+        },
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 49,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:20.775005",
+      "payload": {
+        "trace_id": "room:1:item:na:c9f66e81",
+        "request_id": "item:na:c9f66e81",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "status": "ok",
+        "latency_ms": 1452.0,
+        "usage": {
+          "prompt_tokens": 274,
+          "completion_tokens": 232,
+          "total_tokens": 506,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 149
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 274
+        },
+        "validator": {
+          "ok": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "seq": 50,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:20.777781",
+      "payload": {
+        "item": {
+          "id": 3,
+          "room_id": 1,
+          "owner_profile_id": 3,
+          "owner_member_id": null,
+          "container": "personal",
+          "item_type": "session_item",
+          "name": "镇静剂",
+          "description": "一支用旧的注射剂，能让发抖的手暂时停下来。",
+          "uses_remaining": 1,
+          "effects": [
+            {
+              "path": "derived.san",
+              "op": "add",
+              "value_expr": "1d3"
+            }
+          ],
+          "visibility": "player:3",
+          "status": "active",
+          "created_at": "2026-12-16T06:44:20.776873+00:00"
+        },
+        "source": "grant",
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 51,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:20.777783",
+      "payload": {
+        "field": "sanity",
+        "before": 52,
+        "after": 51,
+        "reason": "failure_cost"
+      }
+    },
+    {
+      "seq": 52,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:20.781632",
+      "payload": {
+        "node_id": "kn_02a",
+        "next": "kn_03",
+        "outcome": "failure",
+        "auto": true,
+        "link_kind": "clue",
+        "ending_id": null,
+        "expired_traits": [],
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 53,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:20.781635",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_02a",
+        "title": "追查线：B7铁栅与缺册的地方志",
+        "clue_ids": [
+          "clue_b7",
+          "clue_handbook"
+        ],
+        "text": "关键节点解决：追查线：B7铁栅与缺册的地方志"
+      }
+    },
+    {
+      "seq": 54,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:25.228178",
+      "payload": {
+        "field": "clock_min",
+        "before": 4,
+        "after": 5,
+        "reason": "turn_tick",
+        "turn_id": "2cb24a5e2639"
+      }
+    },
+    {
+      "seq": 55,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:25.236597",
+      "payload": {
+        "text": "你们把消防梯中段的铁门照了一遍，锁牌上的锈迹糊成一片，编号只剩下几笔残痕，看不出被人动过的痕迹。门缝里却有一股凉风往外渗。楼下老馆员喊了一声：\"别碰那扇门。\"\n\n接下来，你们准备怎么做？",
+        "check_state": "failure",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 95 ≤ 95（DC 55），失败",
+        "flagged": [],
+        "turn_id": "2cb24a5e2639",
+        "progress": {
+          "node_advanced": true,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "failure",
+          "fallback": false,
+          "status": "node",
+          "label": "剧情推进"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 56,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:25.346588",
+      "payload": {
+        "text": "我再次检查现场，确认是否还有遗漏的证据。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "5cd6c70ab72e",
+        "ai": false
+      }
+    },
+    {
+      "seq": 57,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:28.544490",
+      "payload": {
+        "kind": "skill",
+        "skill": "investigation",
+        "roll": 14,
+        "target": 95,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "investigation 检定（v2/regular，×1）：掷出 14 ≤ 95（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "夜班馆员"
+        }
+      }
+    },
+    {
+      "seq": 58,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:28.544495",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "investigation",
+          "dc": 55,
+          "target_key": "investigation"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "investigation",
+          "roll": 14,
+          "target": 95,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "investigation 检定（v2/regular，×1）：掷出 14 ≤ 95（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        },
+        "turn_id": "5cd6c70ab72e"
+      }
+    },
+    {
+      "seq": 59,
+      "type": "clue.discovered",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:28.544495",
+      "payload": {
+        "clue": {
+          "id": "clue_annual",
+          "text": "馆长室旧抽屉里的年报与铁栅钥匙摞在一处。翻到与登记册缺册相同的年份，同一页上有两套笔迹：一套工整得过分，另一套在“借出未还”四个字上压过两层墨，像是先写了别的话，再被人盖住。",
+          "critical_detail": "年报与铁栅钥匙同藏，缺册年份那一页存在两套笔迹，“借出未还”四字被压盖重写。",
+          "tier": "core",
+          "source_group": "document"
+        },
+        "source": "node_beat",
+        "outcome": "success",
+        "quality": "standard"
+      }
+    },
+    {
+      "seq": 60,
+      "type": "node.choice_required",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:28.547388",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "success",
+        "ending_choices": [
+          {
+            "choice": "settle",
+            "label": "在册上把右栏补成“已还”，承担被记为接手者的风险",
+            "narrative": "",
+            "ending_id": "ending_settle",
+            "title": "",
+            "available": false,
+            "reason": "尚未掌握足够的线索或条件"
+          },
+          {
+            "choice": "seal",
+            "label": "固定或切断钟绳，同时把改写的年报公开",
+            "narrative": "你先压住钟绳，再回身把那份双笔迹的年报摊在门厅灯下。铁件轻响了一声，随后是长久的安静，像有人终于合上了一本翻不完的书。",
+            "ending_id": "ending_true",
+            "title": "让钟不响第二遍",
+            "available": true,
+            "reason": ""
+          },
+          {
+            "choice": "rescue",
+            "label": "把在场者带离书架间，之后才处理留下的账",
+            "narrative": "你数了一遍在场的人，把最后一位从B7的过道里拉出来，出门时顺手让铁栅半开着。钟响了，但书架间没有人站着听。",
+            "ending_id": "ending_bond",
+            "title": "先把人带离书架之间",
+            "available": true,
+            "reason": ""
+          },
+          {
+            "choice": "ally",
+            "label": "与老沈和老馆员一起，把这一段撑过去",
+            "narrative": "",
+            "ending_id": "ending_ally",
+            "title": "",
+            "available": false,
+            "reason": "尚未掌握足够的线索或条件"
+          },
+          {
+            "choice": "hold",
+            "label": "不再深入，只把今夜的局面勉强稳住",
+            "narrative": "你没有动册子，也没有碰年报，只把灯留在门厅，守着钟绳坐到雨停。",
+            "ending_id": "ending_hold",
+            "title": "钟未响，账未清",
+            "available": true,
+            "reason": ""
+          },
+          {
+            "choice": "leave",
+            "label": "离开图书馆，把这件事留在身后",
+            "narrative": "你合上登记册，退到门外，让雨把门厅的灯压得更暗一些。钟在背后响，你没有回头去数那是第几遍。",
+            "ending_id": "ending_escape",
+            "title": "离开，把雨声留在身后",
+            "available": true,
+            "reason": ""
+          }
+        ],
+        "ending_choices_changed": true,
+        "ending_choices_summary": {
+          "available": [
+            {
+              "choice": "seal",
+              "label": "固定或切断钟绳，同时把改写的年报公开",
+              "ending_id": "ending_true"
+            },
+            {
+              "choice": "rescue",
+              "label": "把在场者带离书架间，之后才处理留下的账",
+              "ending_id": "ending_bond"
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，只把今夜的局面勉强稳住",
+              "ending_id": "ending_hold"
+            },
+            {
+              "choice": "leave",
+              "label": "离开图书馆，把这件事留在身后",
+              "ending_id": "ending_escape"
+            }
+          ],
+          "total": 6
+        },
+        "terminal_wait": {
+          "wait_index": 1,
+          "options_changed": true,
+          "new_info": [
+            {
+              "kind": "beats_completed",
+              "beats_done": 3,
+              "beats_required": 3
+            },
+            {
+              "kind": "clue",
+              "clue_ids": [
+                "clue_annual"
+              ]
+            }
+          ],
+          "consequence": null,
+          "clues_gained": [
+            "clue_annual"
+          ],
+          "beats_done": 3,
+          "beats_required": 3
+        },
+        "turn_id": "5cd6c70ab72e"
+      }
+    },
+    {
+      "seq": 61,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:28.547391",
+      "payload": {
+        "phase": "deferred",
+        "tool": "resolve_node",
+        "args": {
+          "node_id": "kn_03",
+          "outcome": "pending"
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "node_id": "kn_03",
+          "next": null,
+          "outcome": "success",
+          "partial": true,
+          "needs_choice": true,
+          "beats_done": 3,
+          "beats_required": 3,
+          "ending_choices": [
+            {
+              "choice": "settle",
+              "label": "在册上把右栏补成“已还”，承担被记为接手者的风险",
+              "narrative": "",
+              "ending_id": "ending_settle",
+              "title": "",
+              "available": false,
+              "reason": "尚未掌握足够的线索或条件"
+            },
+            {
+              "choice": "seal",
+              "label": "固定或切断钟绳，同时把改写的年报公开",
+              "narrative": "你先压住钟绳，再回身把那份双笔迹的年报摊在门厅灯下。铁件轻响了一声，随后是长久的安静，像有人终于合上了一本翻不完的书。",
+              "ending_id": "ending_true",
+              "title": "让钟不响第二遍",
+              "available": true,
+              "reason": ""
+            },
+            {
+              "choice": "rescue",
+              "label": "把在场者带离书架间，之后才处理留下的账",
+              "narrative": "你数了一遍在场的人，把最后一位从B7的过道里拉出来，出门时顺手让铁栅半开着。钟响了，但书架间没有人站着听。",
+              "ending_id": "ending_bond",
+              "title": "先把人带离书架之间",
+              "available": true,
+              "reason": ""
+            },
+            {
+              "choice": "ally",
+              "label": "与老沈和老馆员一起，把这一段撑过去",
+              "narrative": "",
+              "ending_id": "ending_ally",
+              "title": "",
+              "available": false,
+              "reason": "尚未掌握足够的线索或条件"
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，只把今夜的局面勉强稳住",
+              "narrative": "你没有动册子，也没有碰年报，只把灯留在门厅，守着钟绳坐到雨停。",
+              "ending_id": "ending_hold",
+              "title": "钟未响，账未清",
+              "available": true,
+              "reason": ""
+            },
+            {
+              "choice": "leave",
+              "label": "离开图书馆，把这件事留在身后",
+              "narrative": "你合上登记册，退到门外，让雨把门厅的灯压得更暗一些。钟在背后响，你没有回头去数那是第几遍。",
+              "ending_id": "ending_escape",
+              "title": "离开，把雨声留在身后",
+              "available": true,
+              "reason": ""
+            }
+          ],
+          "ending_choices_changed": true,
+          "ending_choices_available": [
+            "seal",
+            "rescue",
+            "hold",
+            "leave"
+          ],
+          "terminal_wait": {
+            "wait_index": 1,
+            "options_changed": true,
+            "new_info": [
+              {
+                "kind": "beats_completed",
+                "beats_done": 3,
+                "beats_required": 3
+              },
+              {
+                "kind": "clue",
+                "clue_ids": [
+                  "clue_annual"
+                ]
+              }
+            ],
+            "consequence": null,
+            "clues_gained": [
+              "clue_annual"
+            ],
+            "beats_done": 3,
+            "beats_required": 3
+          },
+          "wait_index": 1,
+          "new_info": [
+            {
+              "kind": "beats_completed",
+              "beats_done": 3,
+              "beats_required": 3
+            },
+            {
+              "kind": "clue",
+              "clue_ids": [
+                "clue_annual"
+              ]
+            }
+          ],
+          "consequence": null,
+          "clues_gained": [
+            "clue_annual"
+          ],
+          "hook_events": [],
+          "note": "终局节点需要玩家明确选择结局路线后才能收束；当前为第 1 次等待选择。"
+        },
+        "turn_id": "5cd6c70ab72e"
+      }
+    },
+    {
+      "seq": 62,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:32.407013",
+      "payload": {
+        "field": "clock_min",
+        "before": 5,
+        "after": 6,
+        "reason": "turn_tick",
+        "turn_id": "5cd6c70ab72e"
+      }
+    },
+    {
+      "seq": 63,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:32.414897",
+      "payload": {
+        "text": "你们把馆务年报摊在灯下，同一年份，两套笔迹，一套清瘦，一套描重过。旧抽屉的铁栅钥匙就压在纸角。钟绳忽然自己摆了一下。这一次，由谁接手？",
+        "check_state": "success",
+        "check_detail": "investigation 检定（v2/regular，×1）：掷出 14 ≤ 95（DC 55），成功",
+        "flagged": [],
+        "turn_id": "5cd6c70ab72e",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [
+            "clue_annual"
+          ],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 3/3 · 线索+1"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 64,
+      "type": "world.change",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:32.414900",
+      "payload": {
+        "kind": "item",
+        "description": "馆务年报被摊开在灯下，同一年份可见两套笔迹；铁栅钥匙压在纸角，仍在原处。",
+        "zone_id": "",
+        "npc_id": "",
+        "persistent": true,
+        "world_clock_min": 0,
+        "turn_id": "5cd6c70ab72e"
+      }
+    },
+    {
+      "seq": 65,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:33.592471",
+      "payload": {
+        "text": "我问夜班馆员钟声之后还会发生什么。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "96ec086ef0dd",
+        "ai": false
+      }
+    },
+    {
+      "seq": 66,
+      "type": "check.resolved",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:40.016759",
+      "payload": {
+        "kind": "skill",
+        "skill": "listen",
+        "roll": 9,
+        "target": 50,
+        "dc": 55,
+        "difficulty": "regular",
+        "tier": 1.0,
+        "success": true,
+        "detail": "listen 检定（v2/regular，×1）：掷出 9 ≤ 50（DC 55），成功",
+        "ruleset_version": "2.0",
+        "degree": "success",
+        "state": "success",
+        "actor": {
+          "name": "夜班馆员"
+        }
+      }
+    },
+    {
+      "seq": 67,
+      "type": "agent.tool_call",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:40.016762",
+      "payload": {
+        "phase": "execute",
+        "tool": "check_skill",
+        "args": {
+          "skill": "listen",
+          "dc": 55
+        },
+        "ok": true,
+        "error": null,
+        "result": {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 9,
+          "target": 50,
+          "dc": 55,
+          "difficulty": "regular",
+          "tier": 1.0,
+          "success": true,
+          "detail": "listen 检定（v2/regular，×1）：掷出 9 ≤ 50（DC 55），成功",
+          "ruleset_version": "2.0",
+          "degree": "success",
+          "state": "success",
+          "actor": {
+            "name": "夜班馆员"
+          }
+        },
+        "turn_id": "96ec086ef0dd"
+      }
+    },
+    {
+      "seq": 68,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:40.043380",
+      "payload": {
+        "field": "clock_min",
+        "before": 6,
+        "after": 7,
+        "reason": "terminal_wait_pressure",
+        "node_id": "kn_03",
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 69,
+      "type": "node.choice_required",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:40.043384",
+      "payload": {
+        "node_id": "kn_03",
+        "outcome": "success",
+        "ending_choices": [],
+        "ending_choices_changed": false,
+        "ending_choices_summary": {
+          "available": [
+            {
+              "choice": "seal",
+              "label": "固定或切断钟绳，同时把改写的年报公开",
+              "ending_id": "ending_true"
+            },
+            {
+              "choice": "rescue",
+              "label": "把在场者带离书架间，之后才处理留下的账",
+              "ending_id": "ending_bond"
+            },
+            {
+              "choice": "hold",
+              "label": "不再深入，只把今夜的局面勉强稳住",
+              "ending_id": "ending_hold"
+            },
+            {
+              "choice": "leave",
+              "label": "离开图书馆，把这件事留在身后",
+              "ending_id": "ending_escape"
+            }
+          ],
+          "total": 6
+        },
+        "terminal_wait": {
+          "wait_index": 2,
+          "options_changed": false,
+          "new_info": [
+            {
+              "kind": "time_pressure",
+              "clock_min_delta": 1,
+              "pressure": 1
+            }
+          ],
+          "consequence": {
+            "kind": "time_pressure",
+            "node_id": "kn_03",
+            "clock_before": 6,
+            "clock_after": 7,
+            "clock_min_delta": 1,
+            "pressure": 1,
+            "narrative_hint": "等待终局抉择期间局势继续收紧：本轮必须写出一个新的可见变化或代价（环境、NPC、时间或危险逼近），不要重复罗列终局选项，也不要只说“请做决定”。"
+          },
+          "clues_gained": [],
+          "beats_done": 3,
+          "beats_required": 3
+        },
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 70,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:45.974966",
+      "payload": {
+        "field": "clock_min",
+        "before": 7,
+        "after": 8,
+        "reason": "turn_tick",
+        "turn_id": "96ec086ef0dd"
+      }
+    },
+    {
+      "seq": 71,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:45.987107",
+      "payload": {
+        "text": "老馆员把目光落在钟绳上，只答了一句：“钟不挑人，它挑数。”话未落地，绳梢自己荡了一下，门厅的绿灯暗了一格。他退开半步，手摸向值班台却没再开口。\n\n接下来，你们准备怎么做？",
+        "check_state": "success",
+        "check_detail": "listen 检定（v2/regular，×1）：掷出 9 ≤ 50（DC 55），成功",
+        "flagged": [],
+        "turn_id": "96ec086ef0dd",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": "success",
+          "fallback": false,
+          "status": "node",
+          "label": "场景推进 3/3"
+        },
+        "proposed": true
+      }
+    },
+    {
+      "seq": 72,
+      "type": "action.declared",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "player",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:46.138638",
+      "payload": {
+        "text": "我选择离开这里，把事件留在身后。",
+        "member_id": 1,
+        "author_name": "测试玩家·自定义",
+        "turn_id": "467b2a4243fe",
+        "ai": false
+      }
+    },
+    {
+      "seq": 73,
+      "type": "character.hook",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.491600",
+      "payload": {
+        "event_id": "hook_place_claimed",
+        "node_id": "kn_03",
+        "field": "meaningful_place",
+        "value": "旧城图书馆",
+        "text": "门厅钟绳下的那块地面与「旧城图书馆」重合了：湿脚印、锯痕与旧账，都在同一处收拢。",
+        "flags": [
+          "hook_place_claimed"
+        ],
+        "consequences": {}
+      }
+    },
+    {
+      "seq": 74,
+      "type": "a2a.requested",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.491602",
+      "payload": {
+        "trace_id": "room:1:item:na:4bc9c511",
+        "request_id": "item:na:4bc9c511",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "input": {
+          "item_type": "key_item",
+          "scene": "悬疑的故事",
+          "name": "改写过的年报",
+          "description": "与铁栅钥匙放在一处的年报，某一年的笔迹明显补过。",
+          "uses": null,
+          "node_id": "kn_03",
+          "clue_id": "clue_annual"
+        }
+      }
+    },
+    {
+      "seq": 75,
+      "type": "item.created",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.493848",
+      "payload": {
+        "item": {
+          "id": 4,
+          "room_id": 1,
+          "owner_profile_id": null,
+          "owner_member_id": null,
+          "container": "public",
+          "item_type": "key_item",
+          "name": "改写过的年报",
+          "description": "与铁栅钥匙放在一处的年报，某一年的笔迹明显补过。纸页边缘有反复翻动的折痕，某一栏的数字与前后年份对不上。",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "table",
+          "status": "active",
+          "created_at": "2026-12-16T06:44:49.491058+00:00"
+        },
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 76,
+      "type": "a2a.responded",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.493851",
+      "payload": {
+        "trace_id": "room:1:item:na:4bc9c511",
+        "request_id": "item:na:4bc9c511",
+        "from_agent": "story",
+        "to_agent": "item",
+        "task": "story.item.create",
+        "status": "ok",
+        "latency_ms": 1252.33,
+        "usage": {
+          "prompt_tokens": 272,
+          "completion_tokens": 216,
+          "total_tokens": 488,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 133
+          },
+          "prompt_cache_hit_tokens": 0,
+          "prompt_cache_miss_tokens": 272
+        },
+        "validator": {
+          "ok": true,
+          "issues": []
+        }
+      }
+    },
+    {
+      "seq": 77,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.498420",
+      "payload": {
+        "item_id": 1,
+        "item_name": "册页拓痕（右栏重描的副本）",
+        "container": "public",
+        "owner_profile_id": null,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 78,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.498422",
+      "payload": {
+        "item_id": 2,
+        "item_name": "手抄本",
+        "container": "public",
+        "owner_profile_id": null,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 79,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "player:3",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.498422",
+      "payload": {
+        "item_id": 3,
+        "item_name": "镇静剂",
+        "container": "personal",
+        "owner_profile_id": 3,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 80,
+      "type": "item.expired",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.498423",
+      "payload": {
+        "item_id": 4,
+        "item_name": "改写过的年报",
+        "container": "public",
+        "owner_profile_id": null,
+        "owner_member_id": null,
+        "reason": "room_ended"
+      }
+    },
+    {
+      "seq": 81,
+      "type": "adventure.rollback_triggered",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.498423",
+      "payload": {
+        "reason": "room_ended",
+        "item_count": 4,
+        "rolled_back": 0,
+        "failed": 0,
+        "item_ids": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "seq": 82,
+      "type": "node.resolved",
+      "channel": "dm",
+      "visibility": "dm",
+      "author_type": "ai",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.501821",
+      "payload": {
+        "node_id": "kn_03",
+        "next": null,
+        "outcome": "auto",
+        "auto": true,
+        "link_kind": null,
+        "ending_id": "ending_escape",
+        "expired_traits": [],
+        "turn_id": ""
+      }
+    },
+    {
+      "seq": 83,
+      "type": "ending.reached",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.501823",
+      "payload": {
+        "ending_id": "ending_escape",
+        "title": "离开，把雨声留在身后",
+        "kind": "preset",
+        "summary": "你选择离开，这一夜的静留给了别人。",
+        "epilogue": "你活了下来。后来你听说闭馆钟又响过两遍，册子上多了一行你不认识的名字。",
+        "outcome": "auto",
+        "check_result": "auto",
+        "ending_outcome": "success",
+        "ending_outcome_source": "explicit_choice",
+        "choice": "leave",
+        "choice_id": "leave",
+        "choice_source": "explicit",
+        "choice_label": "离开图书馆，把这件事留在身后",
+        "choice_narrative": "你合上登记册，退到门外，让雨把门厅的灯压得更暗一些。钟在背后响，你没有回头去数那是第几遍。"
+      }
+    },
+    {
+      "seq": 84,
+      "type": "memory.highlight",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:49.501824",
+      "payload": {
+        "kind": "key_node",
+        "node_id": "kn_03",
+        "title": "终局：第二遍钟响之前",
+        "clue_ids": [
+          "clue_annual"
+        ],
+        "text": "关键节点解决：终局：第二遍钟响之前"
+      }
+    },
+    {
+      "seq": 85,
+      "type": "state.changed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "system",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:55.349076",
+      "payload": {
+        "field": "clock_min",
+        "before": 8,
+        "after": 9,
+        "reason": "turn_tick",
+        "turn_id": "467b2a4243fe"
+      }
+    },
+    {
+      "seq": 86,
+      "type": "narrative.completed",
+      "channel": "table",
+      "visibility": "table",
+      "author_type": "ai",
+      "canon": false,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:55.356456",
+      "payload": {
+        "text": "你们合上登记册，纸边被潮气粘了一下，合得不够严。钥匙仍在年报压着的灯下，老馆员没有抬头，只在你们经过值班台时，把台灯往自己那边拨了半寸。门厅的绿灯暗了一格。雨从台阶上漫下来，打在门槛上，把门内的脚步声收进了水里。\n\n门在身后合拢。钟在你们背后响起来，你们没有回头去数那是第几遍。\n\n后来，你们听说闭馆钟又响过两遍。册子上，多了一行你们不认识的名字。",
+        "check_state": null,
+        "check_detail": "",
+        "flagged": [],
+        "turn_id": "467b2a4243fe",
+        "progress": {
+          "node_advanced": false,
+          "clues_gained": [],
+          "npc_trust_delta": 0,
+          "check_state": null,
+          "fallback": false,
+          "status": "ending",
+          "label": "抵达结局"
+        },
+        "proposed": true,
+        "ending": true,
+        "ending_id": "ending_escape",
+        "ending_title": "离开，把雨声留在身后",
+        "ending_kind": "preset",
+        "ending_choice": "leave"
+      }
+    },
+    {
+      "seq": 87,
+      "type": "memory.summary",
+      "channel": "system",
+      "visibility": "dm",
+      "author_type": "system",
+      "canon": true,
+      "ruleset_id": "custom_d100",
+      "ruleset_version": "2.0",
+      "created_at": "2026-12-16T06:44:55.359701",
+      "payload": {
+        "text": "当前目标：终局：第二遍钟响之前\n已推进：引子：值夜台与那行陌生笔迹、追查线：B7铁栅与缺册的地方志、终局：第二遍钟响之前\n已发现：登记册左栏三个名字排列整齐，最新一块空出的右栏里却找不到落笔处，纸面被同一笔划反复描了不知多少遍；用薄纸压上去，能拓出几层不同年份的墨色。最新一行旁的陌生批注写着“别让钟响第二遍”，起笔的手势和册中任何一栏都不同。；B7铁栅的锁早该锈死，锁颈却有一圈新鲜的磨痕；栅内比走廊凉一截，手电照上去时，最里那排的纸页朝与穿堂风相反的方向翻开。挨着数的书脊里少了数册，空缺处留着压痕，厚度与地方志、馆务年报一致。；馆长室旧抽屉里的年报与铁栅钥匙摞在一处。翻到与登记册缺册相同的年份，同一页上有两套笔迹：一套工整得过分，另一套在“借出未还”四个字上压过两层墨，像是先写了别的话，再被人盖住。\n提示：先给铁栅的异常（锁没锈死、栅内比别处凉），再给缺册的年份和手抄本。不要提前说明纪事规则，只让物证自己说话。 必须兑现的事实：B7铁栅的锁早该锈死却没有锈，锁颈有…\n系统：你听见「失踪的读者」的声音从下一排书架传来；回头时，过道里只有你自己的脚印。\n测试玩家·自定义：我翻看闭馆巡查记录和签阅簿，核对签名与行号。\n系统：investigation 检定（v2/regular，×1）：掷出 53 ≤ 95（DC 60），成功\nGM：你们翻签阅簿：签名都对得上，行号却跳过了B7那几行，纸缝里夹着新磨下的铁屑。下一排书架忽然传来陆见川的声音，回头时过道里只有你们自己的脚印。  签阅簿的边角洇湿…\n测试玩家·自定义：我检查消防梯中段的铁门和锁牌编号，确认是否有人动过。\n系统：investigation 检定（v2/regular，×1）：掷出 95 ≤ 95（DC 55），失败\nGM：你们把消防梯中段的铁门照了一遍，锁牌上的锈迹糊成一片，编号只剩下几笔残痕，看不出被人动过的痕迹。门缝里却有一股凉风往外渗。楼下老馆员喊了一声：\"别碰那扇门。\" …\n测试玩家·自定义：我再次检查现场，确认是否还有遗漏的证据。\n系统：investigation 检定（v2/regular，×1）：掷出 14 ≤ 95（DC 55），成功\nGM：你们把馆务年报摊在灯下，同一年份，两套笔迹，一套清瘦，一套描重过。旧抽屉的铁栅钥匙就压在纸角。钟绳忽然自己摆了一下。这一次，由谁接手？\n测试玩家·自定义：我问夜班馆员钟声之后还会发生什么。\n系统：listen 检定（v2/regular，×1）：掷出 9 ≤ 50（DC 55），成功\nGM：老馆员把目光落在钟绳上，只答了一句：“钟不挑人，它挑数。”话未落地，绳梢自己荡了一下，门厅的绿灯暗了一格。他退开半步，手摸向值班台却没再开口。  接下来，你们准…\n测试玩家·自定义：我选择离开这里，把事件留在身后。\nGM：你们合上登记册，纸边被潮气粘了一下，合得不够",
+        "turn_from": 1,
+        "turn_to": 8,
+        "current_node_id": "kn_03",
+        "resolved_nodes": [
+          "kn_01",
+          "kn_02a",
+          "kn_03"
+        ],
+        "clue_ids": [
+          "clue_annual",
+          "clue_b7",
+          "clue_ledger"
+        ]
+      }
+    }
+  ],
+  "exported_from": "sqlite:///./data/gen_eval_20261216_c2_final3.db",
+  "note": "C-2 分层LLM生成故事完整新房间验收（最终）"
+}
