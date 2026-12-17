@@ -34,6 +34,24 @@
 - 全量测试 **871 passed**；
 - 分层检查 **PASS**（11 层 / 133 app 模块 / 0 未归属）。
 
+## 一·补充：既有设计与复用约束（不重复造）
+
+以下能力已经存在，后续演进只做“接入、统一、审计、扩展”，不重新设计：
+
+1. **调度 Agent 已存在**：`app/application/ai_director_agent.py` 的 `AIDirectorAgent`
+   - 已负责开机 AI 同伴自我介绍顺序、故事输出后/讨论区的发言调度；
+   - 只读取公开桌面信息与角色公开档案，不把暗线/秘密传给其他角色；
+   - 后续演进是在现有 `AIDirectorAgent` 上扩展子 Agent 编排（如 Planner/Narrator/Reviewer/NPC/上下文管理），**不是新建一个调度 Agent**，且继续保持“公开信息调度”与角色知识隔离。
+
+2. **玩家角色注入开关已存在**：`story_injection`
+   - 已有 `none / kp / story_agent` 三种模式与默认策略（retained 默认不注入；准备阶段显式选择；人类 KP 模式默认 `kp`；AI 主持模式默认 `story_agent`）；
+   - 运行期 `ContextService.character_for_story_context` 已按开关过滤背景/暗线/钩子字段；GM 辅助也已按 `kp` 模式筛选角色资料；
+   - 后续演进是**复用同一开关做全链路一致性检查/审计**：
+     - 生成 draft/finalize 阶段使用玩家角色卡时同样遵守注入模式；
+     - 新增子 Agent、上下文筛选/摘要、AI 调度、飞轮采样不得绕过开关；
+     - 增加“注入模式 → 可见字段”的审计事件与测试覆盖；
+     - 不重新造一个注入开关，也不把 `story_injection` 的用户选择覆盖成默认全量注入。
+
 ## 二、P0：补正式真实模型飞轮基线（F2 收尾）
 
 目标：当前只有单房间冒烟基线 `story_30_smoke_20261216.json`；需要正式分档与 Agent 基线。
@@ -148,3 +166,33 @@
 - 文档/验收产物整理索引（本计划、v4、四档飞轮计划、评估修订清单）；
 - 每次变更按需提交；未经用户确认不 `git push`；
 - 不在仓库外修改任何同级项目；共享资源不清理/不重启。
+
+
+## 九、P0 进展（2026-12-17）
+
+### 已完成
+
+- P0-1 四档正式基线（真实模型 `deepseek-flash`，每房间独立新库/新房间）：
+  - `data/golden/flywheel/v4_story_30.json`（3 房间）；
+  - `data/golden/flywheel/v4_story_45.json`（2 房间）；
+  - `data/golden/flywheel/v4_story_60.json`（2 房间）；
+  - `data/golden/flywheel/v4_story_long.json`（1 房间）；
+  - 四档全部 `hard_flywheel_passed=true`、`promotion=promote`、泄露 0、完成率 100%；
+  - 新增 `scripts/story_tier_baseline.py` 并支持同档比较/晋升更新。
+- P0-2 Agent 独立基线：
+  - `data/golden/flywheel/agent_kp.json`：由四档 8 个真实房间切分，`score_avg=1.0`；
+  - `data/golden/flywheel/agent_ai_player.json`：1 个含 AI 同伴提议的真实新房间，5 条提议（3 接受 / 2 跳过），`score_avg=0.825`；
+  - 新增 `scripts/agent_flywheel_baseline.py` 与 Agent 独立比较/晋升纯函数。
+- 真实房间回归中修复：
+  - AI 提议 accept/reject 状态未落库（嵌套 dict 原地修改）；
+  - `world.change.zone_id` 与公共时钟事件泄露内部节点 id；
+  - `scripts/story_flywheel.py` 单房间对比档位基线时缺少 `completion_rate` 导致误报回归。
+- 验收记录：`docs/memory/2026-12-17_story_flywheel_p0_baseline_acceptance.md`；
+- 回归：全量测试 **878 passed**，分层检查 **PASS**。
+
+### 说明/后续
+
+- 自动对局均选择可用终局路线 `ending_escape`，且未显式形成结论，`conclusion_formation_rate=0`；
+- 伏笔超期 warning 仍存在；60/长档生成审查存在 warning；
+- KP/AI 玩家反馈样本与角色一致性诊断尚未采集，基线中如实保留 `null/not_collected`；
+- 下一阶段按计划进入 P1：反馈入口增强、协同事件采样补齐、消化 8 条真实 LLM 评审问题。

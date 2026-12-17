@@ -1,0 +1,532 @@
+{
+  "generated_at": "2026-12-17T09:11:45",
+  "agent_type": "ai_player_agent",
+  "mock": false,
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "rooms_expected": 1,
+  "rooms_completed": 1,
+  "summary": {
+    "samples": 1,
+    "ai_proposals": {
+      "proposed": 5,
+      "accepted": 3,
+      "rejected": 2,
+      "pending": 0,
+      "expired": 0,
+      "total": 5,
+      "acceptance_rate": 0.6,
+      "resolution_rate": 1.0
+    },
+    "proposal_total": 5,
+    "acceptance_rate": 0.6,
+    "resolution_rate": 1.0,
+    "ai_player_messages": 6,
+    "ai_proposal_messages": 5,
+    "feedback": {
+      "total": 0,
+      "up": 0,
+      "down": 0,
+      "helpful_rate": null
+    },
+    "helpful_rate": null,
+    "role_consistency_diagnosis": {
+      "status": "not_collected",
+      "note": "自动基线未采集人工/LLM 角色一致性诊断，待人工抽检补录"
+    },
+    "leaks_total": 0,
+    "tool_failures": 1,
+    "errors": 0,
+    "story_review_error_count": 0,
+    "score_avg": 0.825
+  },
+  "details": [
+    {
+      "room_index": 0,
+      "ok": true,
+      "error": "",
+      "room": {
+        "id": 1,
+        "title": "写给档案的无声信",
+        "status": "ended",
+        "time_target_min": 30
+      },
+      "database_url": "sqlite:////home/admin1/Workspace/trpg-agent/data/eval/agent_ai_player_20261217_090951_r1.db",
+      "action_log": [
+        {
+          "turn": 1,
+          "host_action": "我检查「引子：宇宙恐怖」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "host_error": "",
+          "proposal_id": "092f3d151528",
+          "proposal_action": "我先蹲下仔细查看碎片边缘的撕裂方向，并记下它与烟囱井滴水线的相对位置，再问威廉昨晚是否记得自己到过塔楼。",
+          "proposal_decision": "accept",
+          "proposal_error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 2,
+          "host_action": "我勘查「追查线：调查」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "host_error": "",
+          "proposal_id": "7a1f0214ad06",
+          "proposal_action": "我打开随身记录本，翻到最近的睡眠观察页，核对昨晚的入睡时间与梦游记录，再把怀表缺口的形状描下来。",
+          "proposal_decision": "reject",
+          "proposal_error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 3,
+          "host_action": "我观察「追查线：调查」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "host_error": "",
+          "proposal_id": "c4752f6995c9",
+          "proposal_action": "我蹲下把那叠泛黄纸页轻轻拨开，凑近细看签名旁反复描改的痕迹与纸背压印，记下日期和笔画顺序。",
+          "proposal_decision": "accept",
+          "proposal_error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 4,
+          "host_action": "我沿着「汇合：宇宙恐怖的阴影」的线索继续追查，核对时间线与物证",
+          "choice": null,
+          "host_error": "",
+          "proposal_id": "e90ade546da0",
+          "proposal_action": "我举起提灯，朝楼板来源的方向缓缓移动，同时压低声音请威廉留意我的脚步。",
+          "proposal_decision": "reject",
+          "proposal_error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 5,
+          "host_action": "我搜查「汇合：宇宙恐怖的阴影」附近，检查门窗、地面和可用的物品",
+          "choice": null,
+          "host_error": "",
+          "proposal_id": "5f3d970eceac",
+          "proposal_action": "我蹲下把那半枚鞋印的泥灰和楼板浮尘比一比，确认走向就贴墙摸去塔楼入口，先看门缝有没有新泥。",
+          "proposal_decision": "accept",
+          "proposal_error": "",
+          "node_id": "kn_04",
+          "ending_id": null
+        },
+        {
+          "turn": 6,
+          "host_action": "我面对「终局：宇宙恐怖的抉择」做出选择：离开这里，把这件事留在身后",
+          "choice": "leave",
+          "host_error": "",
+          "proposal_id": null,
+          "proposal_action": "",
+          "proposal_decision": "",
+          "proposal_error": "",
+          "node_id": "kn_04",
+          "ending_id": "ending_escape"
+        }
+      ],
+      "metrics": {
+        "room_id": 1,
+        "duration_min": 30,
+        "story_tier": "story_30",
+        "completed": true,
+        "ending_reached": true,
+        "turns": 6,
+        "extra_turns": 0,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "llm_calls": 19,
+        "prompt_tokens": 397950,
+        "completion_tokens": 6504,
+        "total_tokens": 404454,
+        "llm_latency_ms": 63454.7,
+        "duration_ms": 113043.9,
+        "avg_action_latency_ms": 10546.2,
+        "required_fact_recall_avg": 1.0,
+        "required_fact_samples": 10,
+        "missing_required_facts": 0,
+        "required_fact_sources": {
+          "messages": 1,
+          "retrieval": 7,
+          "node": 9
+        },
+        "contradictions": 0,
+        "validation_blocked": 0,
+        "flagged_turns": 0,
+        "guide_attempts": {
+          "0": 9,
+          "1": 1
+        },
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "routing_sources": {
+          "unknown": 1,
+          "llm": 9
+        },
+        "intents": {
+          "session_start": 1,
+          "investigate": 8,
+          "unclassified": 1
+        },
+        "rag_hits": 30,
+        "rag_injected": 16,
+        "rag_deduped": 14,
+        "rag_used": 3,
+        "rag_used_rate": 0.1,
+        "rag_sources": {
+          "keyword": 28,
+          "vector": 1,
+          "recent": 1
+        },
+        "rag_used_sources": {
+          "keyword": 3
+        },
+        "plan_retries": 0,
+        "intent_pre_used": 0,
+        "intent_pre_turns": 9,
+        "intent_pre_tokens": 0,
+        "intent_pre_latency_ms_avg": 0.0,
+        "intent_cache_used": 2,
+        "intent_cache_turns": 9,
+        "intent_cache_used_rate": 0.222,
+        "tool_failures": 1,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "core_clue_acquisition_rate": 0.8,
+        "core_clues_found": 4,
+        "core_clues_total": 5,
+        "conclusion_formation_rate": 0.0,
+        "conclusions_formed": 0,
+        "conclusions_total": 2,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "ending_id": "ending_escape",
+        "key_nodes": 4,
+        "total_key_nodes": 5,
+        "resolved_nodes": 4,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_desire_conflict_coverage": 1.0,
+        "story_scene_plan_coverage": 1.0,
+        "story_planning_consistency_ok": true,
+        "story_planning_rolling_waves": 2,
+        "story_planning_consistency_errors": 0,
+        "story_review_ok": true,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 0,
+        "story_review_revision_count": 0,
+        "story_review_llm_used": false,
+        "foreshadowing_total": 4,
+        "foreshadowing_paid": 3,
+        "foreshadowing_overdue": 1,
+        "foreshadowing_unresolved_rate": 0.25,
+        "narrative_misleading_clues": 1,
+        "narrative_npc_relation_edges": 2,
+        "narrative_ending_theme_axis_count": 6,
+        "collaboration": {
+          "questions_asked": 0,
+          "questions_answered": 0,
+          "ask_answer_rate": null,
+          "terminal_wait_turns": 1,
+          "ending_choice_source": "explicit",
+          "explicit_ending": true,
+          "ai_proposals": {
+            "proposed": 0,
+            "accepted": 3,
+            "rejected": 2,
+            "pending": 0,
+            "expired": 0,
+            "total": 5,
+            "acceptance_rate": 0.6,
+            "resolution_rate": 1.0
+          },
+          "ai_player_messages": 6,
+          "ai_proposal_messages": 5,
+          "gm_assist_queries": 0,
+          "gm_assist_adopted": 0,
+          "gm_assist_adoption_rate": null,
+          "feedback": {
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null,
+            "by_agent": {
+              "kp_agent": {
+                "agent_type": "kp_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              }
+            }
+          },
+          "collaboration_score": 1.0
+        },
+        "agent_flywheels": {
+          "kp_agent": {
+            "agent_type": "kp_agent",
+            "label": "AI 辅助 KP Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "gm_assist_adoption_rate": null,
+            "story_review_ok": true,
+            "leaks_total": 0,
+            "score": 1.0
+          },
+          "ai_player_agent": {
+            "agent_type": "ai_player_agent",
+            "label": "AI 玩家 Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "proposals": {
+              "proposed": 0,
+              "accepted": 3,
+              "rejected": 2,
+              "pending": 0,
+              "expired": 0,
+              "total": 5,
+              "acceptance_rate": 0.6,
+              "resolution_rate": 1.0
+            },
+            "ai_player_messages": 6,
+            "score": 0.825
+          },
+          "character_agent": {
+            "agent_type": "character_agent",
+            "label": "角色 Agent（辅助子类）",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "score": null
+          }
+        },
+        "helpful_rate": null,
+        "signature": {
+          "state": {
+            "current_node_id": "kn_04",
+            "resolved_nodes": [
+              "kn_01",
+              "kn_02a",
+              "kn_03",
+              "kn_04"
+            ],
+            "clues": [
+              "clue_01",
+              "clue_02a",
+              "clue_03",
+              "clue_04"
+            ],
+            "flags": [
+              "hook:important_person",
+              "hook:meaningful_place",
+              "hook:precious_item",
+              "hook_item_at_risk",
+              "hook_person_endangered",
+              "hook_person_in_danger",
+              "hook_place_claimed"
+            ],
+            "ending_id": "ending_escape",
+            "clock_min": 9,
+            "lifecycle": null
+          },
+          "events": [
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_01",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_02a",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_03",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_04",
+              "outcome": "success",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "ending.reached",
+              "node_id": null,
+              "outcome": "success",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "hard_pass": {
+    "passed": true,
+    "reasons": []
+  },
+  "promotion": {
+    "decision": "promote",
+    "agent_type": "ai_player_agent",
+    "hard_pass": true,
+    "regression": false,
+    "reasons": [
+      "硬门槛通过（首次建立基线）"
+    ],
+    "score": 0.825,
+    "baseline_score": null
+  }
+}

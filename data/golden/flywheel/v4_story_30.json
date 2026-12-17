@@ -1,0 +1,1489 @@
+{
+  "generated_at": "2026-12-17T09:01:58",
+  "tier": "story_30",
+  "tier_config": {
+    "key": "story_30",
+    "code": "S",
+    "label": "30 分钟短局",
+    "duration_min": 30,
+    "duration_range": [
+      0,
+      35
+    ],
+    "samples": 3,
+    "thresholds": {
+      "max_completion_drop": 0.05,
+      "max_recall_drop": 0.05,
+      "max_anchor_drop": 0.05,
+      "max_contradiction_increase": 1,
+      "max_tool_failure_increase": 0,
+      "max_clue_visibility_drop": 0.05,
+      "max_story_depth_drop": 0.05,
+      "max_foreshadowing_overdue_increase": 1
+    }
+  },
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "mock": false,
+  "scenarios": [
+    "generated_story"
+  ],
+  "rooms_expected": 3,
+  "rooms_completed": 3,
+  "summary": {
+    "rooms": 3,
+    "completion_rate": 1.0,
+    "ending_rate": 1.0,
+    "errors": 0,
+    "extra_turns": 0,
+    "llm_errors": 0,
+    "llm_fallbacks": 0,
+    "llm_calls": 47,
+    "prompt_tokens": 706986,
+    "completion_tokens": 12217,
+    "total_tokens": 719203,
+    "llm_latency_ms_total": 106323.3,
+    "llm_latency_ms_avg": 2262.2,
+    "rag_hits": 69,
+    "rag_injected": 22,
+    "rag_deduped": 47,
+    "rag_used": 10,
+    "rag_used_rate": 0.145,
+    "rag_sources": {
+      "keyword": 53,
+      "recent": 6,
+      "single_char": 2,
+      "vector": 8
+    },
+    "rag_used_sources": {
+      "keyword": 9,
+      "vector": 1
+    },
+    "duration_ms_avg": 75469.2,
+    "avg_action_latency_ms": 9633.4,
+    "core_clue_acquisition_rate": 0.689,
+    "conclusion_formation_rate": 0.0,
+    "evidence_independence_rate": 1.0,
+    "reasoning_hit_rate": 0.0,
+    "deadlock_rate": 0.0,
+    "ending_distribution": {
+      "ending_escape": 3
+    },
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 25,
+    "missing_required_facts": 0,
+    "required_fact_sources": {
+      "messages": 0,
+      "node": 22,
+      "retrieval": 16
+    },
+    "contradictions": 0,
+    "validation_blocked": 0,
+    "flagged_turns": 1,
+    "guide_stuck_turns": 0,
+    "replan_turns": 0,
+    "tool_failures": 0,
+    "plan_retries": 0,
+    "intent_pre_used": 0,
+    "intent_pre_turns": 22,
+    "intent_pre_tokens": 0,
+    "intent_pre_used_rate": 0.0,
+    "intent_pre_latency_ms_avg": 0.0,
+    "intent_cache_used": 1,
+    "intent_cache_turns": 22,
+    "intent_cache_used_rate": 0.045,
+    "checks_missing_state": 0,
+    "unlinked_effects": 0,
+    "anchor_hit_rate": 1.0,
+    "secret_leaks": 0,
+    "secret_line_leaks": 0,
+    "node_leaks": 0,
+    "ending_leaks": 0,
+    "dm_leaks": 0,
+    "guide_attempts": {
+      "0": 25
+    },
+    "routing_sources": {
+      "llm": 22,
+      "unknown": 3
+    },
+    "intents": {
+      "investigate": 19,
+      "move": 1,
+      "session_start": 3,
+      "unclassified": 2
+    },
+    "clue_source_visibility_avg": 1.0,
+    "story_depth_profile_complete_rate": 1.0,
+    "story_event_graph_orphans": 0,
+    "story_desire_conflict_coverage": 1.0,
+    "story_scene_plan_coverage": 1.0,
+    "story_planning_consistency_ok": true,
+    "story_planning_rolling_waves": 6,
+    "story_planning_consistency_errors": 0,
+    "story_review_ok": true,
+    "story_review_error_count": 0,
+    "story_review_warning_count": 0,
+    "story_review_revision_count": 0,
+    "foreshadowing_total": 12,
+    "foreshadowing_paid": 9,
+    "foreshadowing_overdue": 3,
+    "foreshadowing_unresolved_rate": 0.25,
+    "narrative_misleading_clues": 3,
+    "narrative_npc_relation_edges": 6,
+    "narrative_ending_theme_axis_count": 6.0,
+    "collaboration": {
+      "rooms": 3,
+      "questions_asked": 0,
+      "questions_answered": 0,
+      "terminal_wait_turns": 0,
+      "ai_proposal_accepted": 0,
+      "ai_proposal_rejected": 0,
+      "ai_proposal_pending": 0,
+      "gm_assist_queries": 0,
+      "gm_assist_adopted": 0,
+      "agent_feedback": {
+        "total": 0,
+        "up": 0,
+        "down": 0,
+        "helpful_rate": null,
+        "by_agent": {
+          "kp_agent": {
+            "agent_type": "kp_agent",
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null
+          },
+          "ai_player_agent": {
+            "agent_type": "ai_player_agent",
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null
+          },
+          "character_agent": {
+            "agent_type": "character_agent",
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null
+          }
+        }
+      },
+      "collaboration_score_avg": 1.0
+    },
+    "agent_flywheels": {
+      "kp_agent": {
+        "score_avg": 1.0,
+        "feedback": {
+          "agent_type": "kp_agent",
+          "total": 0,
+          "up": 0,
+          "down": 0,
+          "helpful_rate": null
+        }
+      },
+      "ai_player_agent": {
+        "score_avg": 1.0,
+        "feedback": {
+          "agent_type": "ai_player_agent",
+          "total": 0,
+          "up": 0,
+          "down": 0,
+          "helpful_rate": null
+        }
+      },
+      "character_agent": {
+        "score_avg": null,
+        "feedback": {
+          "agent_type": "character_agent",
+          "total": 0,
+          "up": 0,
+          "down": 0,
+          "helpful_rate": null
+        }
+      }
+    },
+    "helpful_rate": null,
+    "replay_consistent": false,
+    "replay_samples": 3
+  },
+  "leaks": 0,
+  "hard_flywheel": {
+    "passed": true,
+    "reasons": []
+  },
+  "details": [
+    {
+      "room_index": 0,
+      "ok": true,
+      "error": "",
+      "room": {
+        "id": 1,
+        "title": "证词之后",
+        "status": "ended",
+        "time_target_min": 30
+      },
+      "database_url": "sqlite:////home/admin1/Workspace/trpg-agent/data/eval/tier_story_30_20261217_085807_r1.db",
+      "premise": "潮水涨满前的旧码头连续有人失踪，调查者必须在封城前查清真相",
+      "action_log": [
+        {
+          "turn": 1,
+          "action": "我检查「引子：海洋」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_01",
+          "ending_id": null
+        },
+        {
+          "turn": 2,
+          "action": "我勘查「引子：海洋」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 3,
+          "action": "我观察「追查线：调查」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 4,
+          "action": "我沿着「追查线：调查」的线索继续追查，核对时间线与物证",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 5,
+          "action": "我搜查「汇合：海洋的阴影」附近，检查门窗、地面和可用的物品",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 6,
+          "action": "我围绕「汇合：海洋的阴影」整理已发现的线索，寻找互相矛盾的地方",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 7,
+          "action": "我检查「汇合：海洋的阴影」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_04",
+          "ending_id": null
+        },
+        {
+          "turn": 8,
+          "action": "我面对「终局：海洋的抉择」做出选择：离开这里，把这件事留在身后",
+          "choice": "leave",
+          "error": "",
+          "node_id": "kn_04",
+          "ending_id": "ending_escape"
+        }
+      ],
+      "metrics": {
+        "room_id": 1,
+        "duration_min": 30,
+        "story_tier": "story_30",
+        "completed": true,
+        "ending_reached": true,
+        "turns": 8,
+        "extra_turns": 0,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "llm_calls": 17,
+        "prompt_tokens": 257050,
+        "completion_tokens": 4289,
+        "total_tokens": 261339,
+        "llm_latency_ms": 34517.3,
+        "duration_ms": 84326.7,
+        "avg_action_latency_ms": 9946.5,
+        "required_fact_recall_avg": 1.0,
+        "required_fact_samples": 9,
+        "missing_required_facts": 0,
+        "required_fact_sources": {
+          "messages": 0,
+          "retrieval": 7,
+          "node": 8
+        },
+        "contradictions": 0,
+        "validation_blocked": 0,
+        "flagged_turns": 0,
+        "guide_attempts": {
+          "0": 9
+        },
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "routing_sources": {
+          "unknown": 1,
+          "llm": 8
+        },
+        "intents": {
+          "session_start": 1,
+          "investigate": 7,
+          "unclassified": 1
+        },
+        "rag_hits": 27,
+        "rag_injected": 10,
+        "rag_deduped": 17,
+        "rag_used": 5,
+        "rag_used_rate": 0.185,
+        "rag_sources": {
+          "keyword": 22,
+          "vector": 3,
+          "recent": 2
+        },
+        "rag_used_sources": {
+          "keyword": 5
+        },
+        "plan_retries": 0,
+        "intent_pre_used": 0,
+        "intent_pre_turns": 8,
+        "intent_pre_tokens": 0,
+        "intent_pre_latency_ms_avg": 0.0,
+        "intent_cache_used": 0,
+        "intent_cache_turns": 8,
+        "intent_cache_used_rate": 0.0,
+        "tool_failures": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "core_clue_acquisition_rate": 0.8,
+        "core_clues_found": 4,
+        "core_clues_total": 5,
+        "conclusion_formation_rate": 0.0,
+        "conclusions_formed": 0,
+        "conclusions_total": 2,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "ending_id": "ending_escape",
+        "key_nodes": 4,
+        "total_key_nodes": 5,
+        "resolved_nodes": 4,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_desire_conflict_coverage": 1.0,
+        "story_scene_plan_coverage": 1.0,
+        "story_planning_consistency_ok": true,
+        "story_planning_rolling_waves": 2,
+        "story_planning_consistency_errors": 0,
+        "story_review_ok": true,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 0,
+        "story_review_revision_count": 0,
+        "story_review_llm_used": false,
+        "foreshadowing_total": 4,
+        "foreshadowing_paid": 3,
+        "foreshadowing_overdue": 1,
+        "foreshadowing_unresolved_rate": 0.25,
+        "narrative_misleading_clues": 1,
+        "narrative_npc_relation_edges": 2,
+        "narrative_ending_theme_axis_count": 6,
+        "collaboration": {
+          "questions_asked": 0,
+          "questions_answered": 0,
+          "ask_answer_rate": null,
+          "terminal_wait_turns": 0,
+          "ending_choice_source": "explicit",
+          "explicit_ending": true,
+          "ai_proposals": {
+            "proposed": 0,
+            "accepted": 0,
+            "rejected": 0,
+            "pending": 0,
+            "expired": 0,
+            "total": 0,
+            "acceptance_rate": null,
+            "resolution_rate": null
+          },
+          "ai_player_messages": 0,
+          "ai_proposal_messages": 0,
+          "gm_assist_queries": 0,
+          "gm_assist_adopted": 0,
+          "gm_assist_adoption_rate": null,
+          "feedback": {
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null,
+            "by_agent": {
+              "kp_agent": {
+                "agent_type": "kp_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              }
+            }
+          },
+          "collaboration_score": 1.0
+        },
+        "agent_flywheels": {
+          "kp_agent": {
+            "agent_type": "kp_agent",
+            "label": "AI 辅助 KP Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "gm_assist_adoption_rate": null,
+            "story_review_ok": true,
+            "leaks_total": 0,
+            "score": 1.0
+          },
+          "ai_player_agent": {
+            "agent_type": "ai_player_agent",
+            "label": "AI 玩家 Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "proposals": {
+              "proposed": 0,
+              "accepted": 0,
+              "rejected": 0,
+              "pending": 0,
+              "expired": 0,
+              "total": 0,
+              "acceptance_rate": null,
+              "resolution_rate": null
+            },
+            "ai_player_messages": 0,
+            "score": 1.0
+          },
+          "character_agent": {
+            "agent_type": "character_agent",
+            "label": "角色 Agent（辅助子类）",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "score": null
+          }
+        },
+        "helpful_rate": null,
+        "signature": {
+          "state": {
+            "current_node_id": "kn_04",
+            "resolved_nodes": [
+              "kn_01",
+              "kn_02a",
+              "kn_03",
+              "kn_04"
+            ],
+            "clues": [
+              "clue_01",
+              "clue_02a",
+              "clue_03",
+              "clue_04"
+            ],
+            "flags": [
+              "hook:important_person",
+              "hook:meaningful_place",
+              "hook:precious_item",
+              "hook_item_at_risk",
+              "hook_person_endangered",
+              "hook_person_in_danger",
+              "hook_place_claimed"
+            ],
+            "ending_id": "ending_escape",
+            "clock_min": 8,
+            "lifecycle": null
+          },
+          "events": [
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_01",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_02a",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_03",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_04",
+              "outcome": "success",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "ending.reached",
+              "node_id": null,
+              "outcome": "success",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "room_index": 1,
+      "ok": true,
+      "error": "",
+      "room": {
+        "id": 1,
+        "title": "无声边缘地带",
+        "status": "ended",
+        "time_target_min": 30
+      },
+      "database_url": "sqlite:////home/admin1/Workspace/trpg-agent/data/eval/tier_story_30_20261217_085807_r2.db",
+      "premise": "山间疗养院每晚传出同一段录音，调查者要找出录音里的来访者",
+      "action_log": [
+        {
+          "turn": 1,
+          "action": "我检查「引子：海洋」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_01",
+          "ending_id": null
+        },
+        {
+          "turn": 2,
+          "action": "我勘查「引子：海洋」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 3,
+          "action": "我观察「追查线：调查」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 4,
+          "action": "我沿着「追查线：调查」的线索继续追查，核对时间线与物证",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 5,
+          "action": "我搜查「汇合：海洋的阴影」附近，检查门窗、地面和可用的物品",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 6,
+          "action": "我围绕「汇合：海洋的阴影」整理已发现的线索，寻找互相矛盾的地方",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 7,
+          "action": "我检查「汇合：海洋的阴影」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_04",
+          "ending_id": null
+        },
+        {
+          "turn": 8,
+          "action": "我面对「终局：海洋的抉择」做出选择：离开这里，把这件事留在身后",
+          "choice": "leave",
+          "error": "",
+          "node_id": "kn_04",
+          "ending_id": "ending_escape"
+        }
+      ],
+      "metrics": {
+        "room_id": 1,
+        "duration_min": 30,
+        "story_tier": "story_30",
+        "completed": true,
+        "ending_reached": true,
+        "turns": 8,
+        "extra_turns": 0,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "llm_calls": 17,
+        "prompt_tokens": 260146,
+        "completion_tokens": 4685,
+        "total_tokens": 264831,
+        "llm_latency_ms": 37307.0,
+        "duration_ms": 77529.7,
+        "avg_action_latency_ms": 8975.3,
+        "required_fact_recall_avg": 1.0,
+        "required_fact_samples": 9,
+        "missing_required_facts": 0,
+        "required_fact_sources": {
+          "messages": 0,
+          "retrieval": 6,
+          "node": 8
+        },
+        "contradictions": 0,
+        "validation_blocked": 0,
+        "flagged_turns": 0,
+        "guide_attempts": {
+          "0": 9
+        },
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "routing_sources": {
+          "unknown": 1,
+          "llm": 8
+        },
+        "intents": {
+          "session_start": 1,
+          "investigate": 7,
+          "unclassified": 1
+        },
+        "rag_hits": 25,
+        "rag_injected": 8,
+        "rag_deduped": 17,
+        "rag_used": 3,
+        "rag_used_rate": 0.12,
+        "rag_sources": {
+          "vector": 3,
+          "keyword": 18,
+          "single_char": 2,
+          "recent": 2
+        },
+        "rag_used_sources": {
+          "keyword": 2,
+          "vector": 1
+        },
+        "plan_retries": 0,
+        "intent_pre_used": 0,
+        "intent_pre_turns": 8,
+        "intent_pre_tokens": 0,
+        "intent_pre_latency_ms_avg": 0.0,
+        "intent_cache_used": 0,
+        "intent_cache_turns": 8,
+        "intent_cache_used_rate": 0.0,
+        "tool_failures": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "core_clue_acquisition_rate": 0.6,
+        "core_clues_found": 3,
+        "core_clues_total": 5,
+        "conclusion_formation_rate": 0.0,
+        "conclusions_formed": 0,
+        "conclusions_total": 2,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "ending_id": "ending_escape",
+        "key_nodes": 4,
+        "total_key_nodes": 5,
+        "resolved_nodes": 4,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_desire_conflict_coverage": 1.0,
+        "story_scene_plan_coverage": 1.0,
+        "story_planning_consistency_ok": true,
+        "story_planning_rolling_waves": 2,
+        "story_planning_consistency_errors": 0,
+        "story_review_ok": true,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 0,
+        "story_review_revision_count": 0,
+        "story_review_llm_used": false,
+        "foreshadowing_total": 4,
+        "foreshadowing_paid": 3,
+        "foreshadowing_overdue": 1,
+        "foreshadowing_unresolved_rate": 0.25,
+        "narrative_misleading_clues": 1,
+        "narrative_npc_relation_edges": 2,
+        "narrative_ending_theme_axis_count": 6,
+        "collaboration": {
+          "questions_asked": 0,
+          "questions_answered": 0,
+          "ask_answer_rate": null,
+          "terminal_wait_turns": 0,
+          "ending_choice_source": "explicit",
+          "explicit_ending": true,
+          "ai_proposals": {
+            "proposed": 0,
+            "accepted": 0,
+            "rejected": 0,
+            "pending": 0,
+            "expired": 0,
+            "total": 0,
+            "acceptance_rate": null,
+            "resolution_rate": null
+          },
+          "ai_player_messages": 0,
+          "ai_proposal_messages": 0,
+          "gm_assist_queries": 0,
+          "gm_assist_adopted": 0,
+          "gm_assist_adoption_rate": null,
+          "feedback": {
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null,
+            "by_agent": {
+              "kp_agent": {
+                "agent_type": "kp_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              }
+            }
+          },
+          "collaboration_score": 1.0
+        },
+        "agent_flywheels": {
+          "kp_agent": {
+            "agent_type": "kp_agent",
+            "label": "AI 辅助 KP Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "gm_assist_adoption_rate": null,
+            "story_review_ok": true,
+            "leaks_total": 0,
+            "score": 1.0
+          },
+          "ai_player_agent": {
+            "agent_type": "ai_player_agent",
+            "label": "AI 玩家 Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "proposals": {
+              "proposed": 0,
+              "accepted": 0,
+              "rejected": 0,
+              "pending": 0,
+              "expired": 0,
+              "total": 0,
+              "acceptance_rate": null,
+              "resolution_rate": null
+            },
+            "ai_player_messages": 0,
+            "score": 1.0
+          },
+          "character_agent": {
+            "agent_type": "character_agent",
+            "label": "角色 Agent（辅助子类）",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "score": null
+          }
+        },
+        "helpful_rate": null,
+        "signature": {
+          "state": {
+            "current_node_id": "kn_04",
+            "resolved_nodes": [
+              "kn_01",
+              "kn_02a",
+              "kn_03",
+              "kn_04"
+            ],
+            "clues": [
+              "clue_02a",
+              "clue_03",
+              "clue_04"
+            ],
+            "flags": [
+              "hook:important_person",
+              "hook:meaningful_place",
+              "hook:precious_item",
+              "hook_item_at_risk",
+              "hook_person_endangered",
+              "hook_person_in_danger",
+              "hook_place_claimed"
+            ],
+            "ending_id": "ending_escape",
+            "clock_min": 8,
+            "lifecycle": null
+          },
+          "events": [
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_01",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_02a",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_03",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_04",
+              "outcome": "auto",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "ending.reached",
+              "node_id": null,
+              "outcome": "auto",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "room_index": 2,
+      "ok": true,
+      "error": "",
+      "room": {
+        "id": 1,
+        "title": "在无名渡口醒来",
+        "status": "ended",
+        "time_target_min": 30
+      },
+      "database_url": "sqlite:////home/admin1/Workspace/trpg-agent/data/eval/tier_story_30_20261217_085807_r3.db",
+      "premise": "暴雨困住的旧车站里，乘客名单总是比实际人数多出一人",
+      "action_log": [
+        {
+          "turn": 1,
+          "action": "我检查「引子：海洋」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_01",
+          "ending_id": null
+        },
+        {
+          "turn": 2,
+          "action": "我勘查「引子：海洋」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02",
+          "ending_id": null
+        },
+        {
+          "turn": 3,
+          "action": "我观察「汇合：海洋的阴影」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02",
+          "ending_id": null
+        },
+        {
+          "turn": 4,
+          "action": "我沿着「汇合：海洋的阴影」的线索继续追查，核对时间线与物证",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02",
+          "ending_id": null
+        },
+        {
+          "turn": 5,
+          "action": "我搜查「汇合：海洋的阴影」附近，检查门窗、地面和可用的物品",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": null
+        },
+        {
+          "turn": 6,
+          "action": "我面对「终局：海洋的抉择」做出选择：离开这里，把这件事留在身后",
+          "choice": "leave",
+          "error": "",
+          "node_id": "kn_03",
+          "ending_id": "ending_escape"
+        }
+      ],
+      "metrics": {
+        "room_id": 1,
+        "duration_min": 30,
+        "story_tier": "story_30",
+        "completed": true,
+        "ending_reached": true,
+        "turns": 6,
+        "extra_turns": 0,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "llm_calls": 13,
+        "prompt_tokens": 189790,
+        "completion_tokens": 3243,
+        "total_tokens": 193033,
+        "llm_latency_ms": 34499.0,
+        "duration_ms": 64551.3,
+        "avg_action_latency_ms": 9978.4,
+        "required_fact_recall_avg": 1.0,
+        "required_fact_samples": 7,
+        "missing_required_facts": 0,
+        "required_fact_sources": {
+          "messages": 0,
+          "retrieval": 3,
+          "node": 6
+        },
+        "contradictions": 0,
+        "validation_blocked": 0,
+        "flagged_turns": 1,
+        "guide_attempts": {
+          "0": 7
+        },
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "routing_sources": {
+          "unknown": 1,
+          "llm": 6
+        },
+        "intents": {
+          "session_start": 1,
+          "investigate": 5,
+          "move": 1
+        },
+        "rag_hits": 17,
+        "rag_injected": 4,
+        "rag_deduped": 13,
+        "rag_used": 2,
+        "rag_used_rate": 0.118,
+        "rag_sources": {
+          "keyword": 13,
+          "vector": 2,
+          "recent": 2
+        },
+        "rag_used_sources": {
+          "keyword": 2
+        },
+        "plan_retries": 0,
+        "intent_pre_used": 0,
+        "intent_pre_turns": 6,
+        "intent_pre_tokens": 0,
+        "intent_pre_latency_ms_avg": 0.0,
+        "intent_cache_used": 1,
+        "intent_cache_turns": 6,
+        "intent_cache_used_rate": 0.167,
+        "tool_failures": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "core_clue_acquisition_rate": 0.667,
+        "core_clues_found": 2,
+        "core_clues_total": 3,
+        "conclusion_formation_rate": 0.0,
+        "conclusions_formed": 0,
+        "conclusions_total": 2,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "ending_id": "ending_escape",
+        "key_nodes": 3,
+        "total_key_nodes": 3,
+        "resolved_nodes": 3,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_desire_conflict_coverage": 1.0,
+        "story_scene_plan_coverage": 1.0,
+        "story_planning_consistency_ok": true,
+        "story_planning_rolling_waves": 2,
+        "story_planning_consistency_errors": 0,
+        "story_review_ok": true,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 0,
+        "story_review_revision_count": 0,
+        "story_review_llm_used": false,
+        "foreshadowing_total": 4,
+        "foreshadowing_paid": 3,
+        "foreshadowing_overdue": 1,
+        "foreshadowing_unresolved_rate": 0.25,
+        "narrative_misleading_clues": 1,
+        "narrative_npc_relation_edges": 2,
+        "narrative_ending_theme_axis_count": 6,
+        "collaboration": {
+          "questions_asked": 0,
+          "questions_answered": 0,
+          "ask_answer_rate": null,
+          "terminal_wait_turns": 0,
+          "ending_choice_source": "explicit",
+          "explicit_ending": true,
+          "ai_proposals": {
+            "proposed": 0,
+            "accepted": 0,
+            "rejected": 0,
+            "pending": 0,
+            "expired": 0,
+            "total": 0,
+            "acceptance_rate": null,
+            "resolution_rate": null
+          },
+          "ai_player_messages": 0,
+          "ai_proposal_messages": 0,
+          "gm_assist_queries": 0,
+          "gm_assist_adopted": 0,
+          "gm_assist_adoption_rate": null,
+          "feedback": {
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null,
+            "by_agent": {
+              "kp_agent": {
+                "agent_type": "kp_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              }
+            }
+          },
+          "collaboration_score": 1.0
+        },
+        "agent_flywheels": {
+          "kp_agent": {
+            "agent_type": "kp_agent",
+            "label": "AI 辅助 KP Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "gm_assist_adoption_rate": null,
+            "story_review_ok": true,
+            "leaks_total": 0,
+            "score": 1.0
+          },
+          "ai_player_agent": {
+            "agent_type": "ai_player_agent",
+            "label": "AI 玩家 Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "proposals": {
+              "proposed": 0,
+              "accepted": 0,
+              "rejected": 0,
+              "pending": 0,
+              "expired": 0,
+              "total": 0,
+              "acceptance_rate": null,
+              "resolution_rate": null
+            },
+            "ai_player_messages": 0,
+            "score": 1.0
+          },
+          "character_agent": {
+            "agent_type": "character_agent",
+            "label": "角色 Agent（辅助子类）",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "score": null
+          }
+        },
+        "helpful_rate": null,
+        "signature": {
+          "state": {
+            "current_node_id": "kn_03",
+            "resolved_nodes": [
+              "kn_01",
+              "kn_02",
+              "kn_03"
+            ],
+            "clues": [
+              "clue_01",
+              "clue_03"
+            ],
+            "flags": [
+              "hook:important_person",
+              "hook:meaningful_place",
+              "hook:precious_item",
+              "hook_item_at_risk",
+              "hook_person_endangered",
+              "hook_person_in_danger",
+              "hook_place_claimed"
+            ],
+            "ending_id": "ending_escape",
+            "clock_min": 6,
+            "lifecycle": null
+          },
+          "events": [
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_01",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_02",
+              "outcome": "failure",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_03",
+              "outcome": "auto",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "ending.reached",
+              "node_id": null,
+              "outcome": "auto",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "promotion": {
+    "decision": "promote",
+    "hard_pass": true,
+    "regression": false,
+    "reasons": [
+      "硬门槛通过（首次建立基线）"
+    ],
+    "score": 1.0,
+    "baseline_score": null
+  },
+  "failure_attribution": [
+    {
+      "category": "foreshadowing",
+      "code": "foreshadowing.overdue",
+      "detail": "存在超期伏笔",
+      "severity": "warning"
+    }
+  ]
+}

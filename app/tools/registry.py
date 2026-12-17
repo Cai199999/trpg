@@ -24,6 +24,7 @@ from app.application.item_agent_service import ItemAgentService
 from app.application.item_settlement_service import ItemSettlementService
 from app.application.secret_thread_service import SecretThreadService
 from app.application.trait_service import TraitRejected, TraitService
+from app.domain.story_ledgers import normalize_world_change_zone
 from app.config import settings
 from app.domain.coc_intents import prepare_check_args, resolve_coc_check
 from app.domain.coc_skills import (
@@ -2909,7 +2910,9 @@ class ToolRegistry:
         if len(description) > 300:
             raise ValueError("description 过长（最多 300 字）")
         kind = str(args.get("kind") or "environment").strip()[:32]
-        zone_id = str(args.get("zone_id") or "").strip()[:64]
+        zone_id = normalize_world_change_zone(
+            ctx.run_sheet, str(args.get("zone_id") or "").strip()
+        )[:64]
         npc_id = str(args.get("npc_id") or "").strip()[:64]
         persistent = args.get("persistent")
         if persistent is None:
@@ -3329,7 +3332,7 @@ class ToolRegistry:
                 "before": before,
                 "after": after,
                 "reason": "pacing_beat",
-                "node_id": node_id,
+                # 玩家可见事件不暴露内部关键节点 id。
                 "turn_id": ctx.turn_id,
             },
             canon=True,
@@ -3370,7 +3373,7 @@ class ToolRegistry:
                     "before": before,
                     "after": after,
                     "reason": "critical_failure_cost",
-                    "node_id": node_id,
+                    # 玩家可见事件不暴露内部关键节点 id。
                     "turn_id": ctx.turn_id,
                 },
                 canon=True,

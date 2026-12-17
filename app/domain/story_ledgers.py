@@ -30,6 +30,26 @@ def _known_by_from_participants(
     return known_by or all_names
 
 
+
+def normalize_world_change_zone(
+    run_sheet: dict[str, Any] | None, zone_id: str | None
+) -> str:
+    """把模型误填的关键节点 id 归一化为节点所在场景区 id。
+
+    节点 id 属于内部结构标识，不应进入玩家可见事件 payload；
+    若 zone_id 不在 key_nodes 中则原样保留。
+    """
+    value = str(zone_id or "").strip()
+    if not value or not isinstance(run_sheet, dict):
+        return value
+    for node in run_sheet.get("key_nodes") or []:
+        if not isinstance(node, dict):
+            continue
+        if str(node.get("id") or "") == value:
+            scene_id = str(node.get("scene_id") or "").strip()
+            return scene_id or value
+    return value
+
 def build_story_ledgers(
     *,
     run_sheet: dict[str, Any],

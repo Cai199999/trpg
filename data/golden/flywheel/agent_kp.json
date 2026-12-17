@@ -1,0 +1,100 @@
+{
+  "generated_at": "2026-12-17T09:32:45",
+  "agent_type": "kp_agent",
+  "mock": false,
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "samples": 8,
+  "sources": [
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_30.json",
+      "tier": "story_30",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "room_ids": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_45.json",
+      "tier": "story_45",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "room_ids": [
+        1,
+        1
+      ]
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_60.json",
+      "tier": "story_60",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "room_ids": [
+        1,
+        1
+      ]
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_long.json",
+      "tier": "story_long",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "room_ids": [
+        1
+      ]
+    }
+  ],
+  "summary": {
+    "samples": 8,
+    "story_review_ok_rate": 1.0,
+    "story_review_error_count": 0,
+    "story_review_warning_count": 3,
+    "required_fact_recall_avg": 1.0,
+    "clue_source_visibility_avg": 1.0,
+    "gm_assist_adoption_rate": null,
+    "gm_assist_queries": 0,
+    "gm_assist_adopted": 0,
+    "feedback": {
+      "total": 0,
+      "up": 0,
+      "down": 0,
+      "helpful_rate": null
+    },
+    "helpful_rate": null,
+    "leaks_total": 0,
+    "tool_failures": 0,
+    "errors": 0,
+    "score_avg": 1.0
+  },
+  "hard_pass": {
+    "passed": true,
+    "reasons": []
+  },
+  "comparison": {
+    "agent_type": "kp_agent",
+    "hard_pass": true,
+    "regression": false,
+    "reasons": [],
+    "deltas": {
+      "required_fact_recall_avg": 0.0,
+      "clue_source_visibility_avg": 0.0,
+      "score_avg": 0.0
+    }
+  },
+  "baseline": "data/golden/flywheel/agent_kp.json",
+  "promotion": {
+    "decision": "promote",
+    "agent_type": "kp_agent",
+    "hard_pass": true,
+    "regression": false,
+    "reasons": [
+      "硬门槛通过且未回归"
+    ],
+    "score": 1.0,
+    "baseline_score": 1.0
+  }
+}

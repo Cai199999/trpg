@@ -414,3 +414,44 @@ def test_ai_proposal_can_be_accepted_without_turn_deadlock() -> None:
         event["type"] == "action.declared"
         for event in events
     )
+
+
+def test_accept_and_reject_proposal_status_persist() -> None:
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="coc7e",
+            content_pack_id="core_coc7e",
+            module_id="the_sleepless_castle",
+            character={"source": "pregen", "id": "william_harper"},
+        )
+    )
+    RoomService().add_ai_member(
+        room_id, profile["id"], character={"source": "pregen", "id": "ada_morrow"}
+    )
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+    with db_session() as session:
+        member = next(
+            item for item in service.repo.list_members(session, room_id) if item.is_ai
+        )
+        member_id = member.id
+    service.act(room_id, "我检查门厅的湿脚印", profile_id=profile["id"])
+    first = service.ai_player_action(room_id, profile["id"], member_id=member_id)
+    assert first["proposal_id"]
+    service.accept_ai_proposal(room_id, profile["id"], first["proposal_id"])
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        state = dict(room.state_json or {})
+        assert state["ai_proposals"][first["proposal_id"]]["status"] == "accepted"
+    service.act(room_id, "我继续查看门厅", profile_id=profile["id"])
+    second = service.ai_player_action(room_id, profile["id"], member_id=member_id)
+    assert second["proposal_id"]
+    service.reject_ai_proposal(room_id, profile["id"], second["proposal_id"])
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        state = dict(room.state_json or {})
+        assert state["ai_proposals"][second["proposal_id"]]["status"] == "rejected"

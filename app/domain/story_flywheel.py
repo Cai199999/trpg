@@ -504,6 +504,153 @@ def promotion_decision(
     }
 
 
+def _agent_summary(data: dict[str, Any] | None) -> dict[str, Any]:
+    raw = data if isinstance(data, dict) else {}
+    nested = raw.get("summary")
+    return nested if isinstance(nested, dict) else raw
+
+
+def agent_hard_passed(
+    metrics: dict[str, Any] | None, agent_type: str
+) -> tuple[bool, list[str]]:
+    """Agent 子飞轮硬门槛：泄露/错误/review error 与类型专属约束。"""
+    data = _agent_summary(metrics)
+    reasons: list[str] = []
+    if int(data.get("leaks_total") or 0) > 0:
+        reasons.append("leaks_total 必须为 0")
+    if int(data.get("errors") or 0) > 0:
+        reasons.append("errors 必须为 0")
+    if int(data.get("story_review_error_count") or 0) > 0:
+        reasons.append("story_review_error_count 必须为 0")
+    if agent_type == "kp_agent":
+        if data.get("story_review_ok_rate") is not None and float(
+            data.get("story_review_ok_rate") or 0
+        ) < 1.0:
+            reasons.append("KP 故事审查未全部通过")
+    elif agent_type == "ai_player_agent":
+        if int(data.get("samples") or 0) <= 0:
+            reasons.append("AI 玩家样本为空")
+        if data.get("ai_player_messages") is not None and int(
+            data.get("ai_player_messages") or 0
+        ) <= 0:
+            reasons.append("AI 玩家没有发言/提议样本")
+    return not reasons, reasons
+
+
+def compare_agent_to_baseline(
+    current: dict[str, Any],
+    baseline: dict[str, Any],
+    agent_type: str,
+) -> dict[str, Any]:
+    """Agent 子飞轮独立回归比较（与故事档位总分互不合并）。"""
+    cur = _agent_summary(current)
+    base = _agent_summary(baseline)
+    reasons: list[str] = []
+    hard_pass, hard_reasons = agent_hard_passed(cur, agent_type)
+    reasons.extend(hard_reasons)
+    if agent_type == "kp_agent":
+        pairs = (
+            ("required_fact_recall_avg", 0.05, "事实召回率下降超过阈值"),
+            ("clue_source_visibility_avg", 0.05, "线索可见性下降超过阈值"),
+            ("gm_assist_adoption_rate", 0.10, "GM 辅助采纳率下降超过阈值"),
+            ("helpful_rate", 0.10, "KP 有帮助反馈率下降超过阈值"),
+        )
+    else:
+        pairs = (
+            ("acceptance_rate", 0.10, "AI 提议接受率下降超过阈值"),
+            ("resolution_rate", 0.10, "AI 提议处理率下降超过阈值"),
+            ("helpful_rate", 0.10, "AI 玩家有帮助反馈率下降超过阈值"),
+        )
+    deltas: dict[str, float] = {}
+    for key, threshold, reason in pairs:
+        cur_value = cur.get(key)
+        base_value = base.get(key)
+        if isinstance(cur_value, (int, float)) and isinstance(base_value, (int, float)):
+            delta = round(float(cur_value) - float(base_value), 3)
+            deltas[key] = delta
+            if float(cur_value) < float(base_value) - threshold:
+                reasons.append(reason)
+    cur_score = cur.get("score_avg")
+    base_score = base.get("score_avg")
+    if isinstance(cur_score, (int, float)) and isinstance(base_score, (int, float)):
+        deltas["score_avg"] = round(float(cur_score) - float(base_score), 3)
+    return {
+        "agent_type": agent_type,
+        "hard_pass": hard_pass,
+        "regression": bool(reasons),
+        "reasons": reasons,
+        "deltas": deltas,
+    }
+
+
+def agent_promotion_decision(
+    current: dict[str, Any],
+    baseline: dict[str, Any] | None,
+    agent_type: str,
+    comparison: dict[str, Any] | None = None,
+    *,
+    epsilon: float = 0.01,
+) -> dict[str, Any]:
+    """Agent 子飞轮独立晋升：硬门槛 → 回归比较 → 子分数不下降。"""
+    cur = _agent_summary(current)
+    base = _agent_summary(baseline)
+    hard_pass, hard_reasons = agent_hard_passed(cur, agent_type)
+    cmp = (
+        comparison
+        if isinstance(comparison, dict)
+        else (compare_agent_to_baseline(cur, base, agent_type) if baseline else {})
+    )
+    cur_score = cur.get("score_avg")
+    base_score = base.get("score_avg")
+    if not hard_pass:
+        return {
+            "decision": "reject",
+            "agent_type": agent_type,
+            "hard_pass": False,
+            "regression": bool(cmp.get("regression")),
+            "reasons": hard_reasons,
+            "score": cur_score,
+            "baseline_score": base_score,
+        }
+    if cmp.get("regression"):
+        return {
+            "decision": "reject",
+            "agent_type": agent_type,
+            "hard_pass": True,
+            "regression": True,
+            "reasons": list(cmp.get("reasons") or ["Agent 基线回归"]),
+            "score": cur_score,
+            "baseline_score": base_score,
+        }
+    if (
+        isinstance(cur_score, (int, float))
+        and isinstance(base_score, (int, float))
+        and float(cur_score) < float(base_score) - epsilon
+    ):
+        return {
+            "decision": "reject",
+            "agent_type": agent_type,
+            "hard_pass": True,
+            "regression": False,
+            "reasons": [
+                f"{agent_type} 子分数低于基线（{cur_score} < {base_score} - {epsilon}）"
+            ],
+            "score": cur_score,
+            "baseline_score": base_score,
+        }
+    return {
+        "decision": "promote",
+        "agent_type": agent_type,
+        "hard_pass": True,
+        "regression": False,
+        "reasons": (
+            ["硬门槛通过且未回归"] if baseline else ["硬门槛通过（首次建立基线）"]
+        ),
+        "score": cur_score,
+        "baseline_score": base_score,
+    }
+
+
 def failure_attribution(
     metrics: dict[str, Any] | None,
     baseline: dict[str, Any] | None = None,

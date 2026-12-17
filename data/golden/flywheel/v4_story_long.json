@@ -1,0 +1,968 @@
+{
+  "generated_at": "2026-12-17T09:32:39",
+  "tier": "story_long",
+  "tier_config": {
+    "key": "story_long",
+    "code": "XL",
+    "label": "未来更长单局",
+    "duration_min": 90,
+    "duration_range": [
+      81,
+      1000000000
+    ],
+    "samples": 1,
+    "thresholds": {
+      "max_completion_drop": 0.05,
+      "max_recall_drop": 0.05,
+      "max_anchor_drop": 0.05,
+      "max_contradiction_increase": 2,
+      "max_tool_failure_increase": 0,
+      "max_clue_visibility_drop": 0.05,
+      "max_story_depth_drop": 0.05,
+      "max_foreshadowing_overdue_increase": 2
+    }
+  },
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "mock": false,
+  "scenarios": [
+    "generated_story"
+  ],
+  "rooms_expected": 1,
+  "rooms_completed": 1,
+  "summary": {
+    "rooms": 1,
+    "completion_rate": 1.0,
+    "ending_rate": 1.0,
+    "errors": 0,
+    "extra_turns": 0,
+    "llm_errors": 0,
+    "llm_fallbacks": 0,
+    "llm_calls": 46,
+    "prompt_tokens": 992346,
+    "completion_tokens": 11825,
+    "total_tokens": 1004171,
+    "llm_latency_ms_total": 128503.7,
+    "llm_latency_ms_avg": 2793.6,
+    "rag_hits": 94,
+    "rag_injected": 37,
+    "rag_deduped": 57,
+    "rag_used": 6,
+    "rag_used_rate": 0.064,
+    "rag_sources": {
+      "keyword": 89,
+      "single_char": 4,
+      "vector": 1
+    },
+    "rag_used_sources": {
+      "keyword": 6
+    },
+    "duration_ms_avg": 239526.6,
+    "avg_action_latency_ms": 10659.6,
+    "core_clue_acquisition_rate": 0.846,
+    "conclusion_formation_rate": 0.0,
+    "evidence_independence_rate": 1.0,
+    "reasoning_hit_rate": 0.0,
+    "deadlock_rate": 0.0,
+    "ending_distribution": {
+      "ending_escape": 1
+    },
+    "required_fact_recall_avg": 1.0,
+    "required_fact_samples": 23,
+    "missing_required_facts": 0,
+    "required_fact_sources": {
+      "messages": 0,
+      "node": 22,
+      "retrieval": 7
+    },
+    "contradictions": 0,
+    "validation_blocked": 0,
+    "flagged_turns": 0,
+    "guide_stuck_turns": 0,
+    "replan_turns": 0,
+    "tool_failures": 0,
+    "plan_retries": 0,
+    "intent_pre_used": 0,
+    "intent_pre_turns": 22,
+    "intent_pre_tokens": 0,
+    "intent_pre_used_rate": 0.0,
+    "intent_pre_latency_ms_avg": 0.0,
+    "intent_cache_used": 2,
+    "intent_cache_turns": 22,
+    "intent_cache_used_rate": 0.091,
+    "checks_missing_state": 0,
+    "unlinked_effects": 0,
+    "anchor_hit_rate": 1.0,
+    "secret_leaks": 0,
+    "secret_line_leaks": 0,
+    "node_leaks": 0,
+    "ending_leaks": 0,
+    "dm_leaks": 0,
+    "guide_attempts": {
+      "0": 23
+    },
+    "routing_sources": {
+      "auto": 1,
+      "llm": 21,
+      "unknown": 1
+    },
+    "intents": {
+      "investigate": 21,
+      "session_start": 1,
+      "unclassified": 1
+    },
+    "clue_source_visibility_avg": 1.0,
+    "story_depth_profile_complete_rate": 1.0,
+    "story_event_graph_orphans": 0,
+    "story_desire_conflict_coverage": 1.0,
+    "story_scene_plan_coverage": 1.0,
+    "story_planning_consistency_ok": true,
+    "story_planning_rolling_waves": 6,
+    "story_planning_consistency_errors": 0,
+    "story_review_ok": true,
+    "story_review_error_count": 0,
+    "story_review_warning_count": 1,
+    "story_review_revision_count": 0,
+    "foreshadowing_total": 4,
+    "foreshadowing_paid": 3,
+    "foreshadowing_overdue": 1,
+    "foreshadowing_unresolved_rate": 0.25,
+    "narrative_misleading_clues": 1,
+    "narrative_npc_relation_edges": 2,
+    "narrative_ending_theme_axis_count": 6.0,
+    "collaboration": {
+      "rooms": 1,
+      "questions_asked": 0,
+      "questions_answered": 0,
+      "terminal_wait_turns": 0,
+      "ai_proposal_accepted": 0,
+      "ai_proposal_rejected": 0,
+      "ai_proposal_pending": 0,
+      "gm_assist_queries": 0,
+      "gm_assist_adopted": 0,
+      "agent_feedback": {
+        "total": 0,
+        "up": 0,
+        "down": 0,
+        "helpful_rate": null,
+        "by_agent": {
+          "kp_agent": {
+            "agent_type": "kp_agent",
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null
+          },
+          "ai_player_agent": {
+            "agent_type": "ai_player_agent",
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null
+          },
+          "character_agent": {
+            "agent_type": "character_agent",
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null
+          }
+        }
+      },
+      "collaboration_score_avg": 1.0
+    },
+    "agent_flywheels": {
+      "kp_agent": {
+        "score_avg": 1.0,
+        "feedback": {
+          "agent_type": "kp_agent",
+          "total": 0,
+          "up": 0,
+          "down": 0,
+          "helpful_rate": null
+        }
+      },
+      "ai_player_agent": {
+        "score_avg": 1.0,
+        "feedback": {
+          "agent_type": "ai_player_agent",
+          "total": 0,
+          "up": 0,
+          "down": 0,
+          "helpful_rate": null
+        }
+      },
+      "character_agent": {
+        "score_avg": null,
+        "feedback": {
+          "agent_type": "character_agent",
+          "total": 0,
+          "up": 0,
+          "down": 0,
+          "helpful_rate": null
+        }
+      }
+    },
+    "helpful_rate": null,
+    "replay_consistent": true,
+    "replay_samples": 1
+  },
+  "leaks": 0,
+  "hard_flywheel": {
+    "passed": true,
+    "reasons": []
+  },
+  "details": [
+    {
+      "room_index": 0,
+      "ok": true,
+      "error": "",
+      "room": {
+        "id": 1,
+        "title": "在边缘地带醒来",
+        "status": "ended",
+        "time_target_min": 90
+      },
+      "database_url": "sqlite:////home/admin1/Workspace/trpg-agent/data/eval/tier_story_long_20261217_092838_r1.db",
+      "premise": "潮水涨满前的旧码头连续有人失踪，调查者要在两夜之内查清真相",
+      "action_log": [
+        {
+          "turn": 1,
+          "action": "我检查「引子：海洋」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_01",
+          "ending_id": null
+        },
+        {
+          "turn": 2,
+          "action": "我勘查「引子：海洋」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 3,
+          "action": "我观察「追查线：调查」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_02a",
+          "ending_id": null
+        },
+        {
+          "turn": 4,
+          "action": "我沿着「追查线：调查」的线索继续追查，核对时间线与物证",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03a",
+          "ending_id": null
+        },
+        {
+          "turn": 5,
+          "action": "我搜查「追查线：调查」附近，检查门窗、地面和可用的物品",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_03a",
+          "ending_id": null
+        },
+        {
+          "turn": 6,
+          "action": "我围绕「追查线：调查」整理已发现的线索，寻找互相矛盾的地方",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_04",
+          "ending_id": null
+        },
+        {
+          "turn": 7,
+          "action": "我检查「汇合：海洋的阴影」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_04",
+          "ending_id": null
+        },
+        {
+          "turn": 8,
+          "action": "我勘查「汇合：海洋的阴影」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_05",
+          "ending_id": null
+        },
+        {
+          "turn": 9,
+          "action": "我观察「汇合：海洋的阴影」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_05",
+          "ending_id": null
+        },
+        {
+          "turn": 10,
+          "action": "我沿着「汇合：海洋的阴影」的线索继续追查，核对时间线与物证",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_06",
+          "ending_id": null
+        },
+        {
+          "turn": 11,
+          "action": "我搜查「汇合：海洋的阴影」附近，检查门窗、地面和可用的物品",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_06",
+          "ending_id": null
+        },
+        {
+          "turn": 12,
+          "action": "我围绕「汇合：海洋的阴影」整理已发现的线索，寻找互相矛盾的地方",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_07",
+          "ending_id": null
+        },
+        {
+          "turn": 13,
+          "action": "我检查「汇合：海洋的阴影」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_07",
+          "ending_id": null
+        },
+        {
+          "turn": 14,
+          "action": "我勘查「汇合：海洋的阴影」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_08",
+          "ending_id": null
+        },
+        {
+          "turn": 15,
+          "action": "我观察「汇合：海洋的阴影」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_08",
+          "ending_id": null
+        },
+        {
+          "turn": 16,
+          "action": "我沿着「汇合：海洋的阴影」的线索继续追查，核对时间线与物证",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_09",
+          "ending_id": null
+        },
+        {
+          "turn": 17,
+          "action": "我搜查「汇合：海洋的阴影」附近，检查门窗、地面和可用的物品",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_09",
+          "ending_id": null
+        },
+        {
+          "turn": 18,
+          "action": "我围绕「汇合：海洋的阴影」整理已发现的线索，寻找互相矛盾的地方",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_10",
+          "ending_id": null
+        },
+        {
+          "turn": 19,
+          "action": "我检查「汇合：海洋的阴影」现场留下的痕迹，仔细搜索可能被遗漏的线索",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_10",
+          "ending_id": null
+        },
+        {
+          "turn": 20,
+          "action": "我勘查「汇合：海洋的阴影」周围，翻找纸页、物件和异常痕迹",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_10",
+          "ending_id": null
+        },
+        {
+          "turn": 21,
+          "action": "我观察「汇合：海洋的阴影」的环境细节，并向在场的人询问刚才发生的事",
+          "choice": null,
+          "error": "",
+          "node_id": "kn_11",
+          "ending_id": null
+        },
+        {
+          "turn": 22,
+          "action": "我面对「终局：海洋的抉择」做出选择：离开这里，把这件事留在身后",
+          "choice": "leave",
+          "error": "",
+          "node_id": "kn_11",
+          "ending_id": "ending_escape"
+        }
+      ],
+      "metrics": {
+        "room_id": 1,
+        "duration_min": 90,
+        "story_tier": "story_long",
+        "completed": true,
+        "ending_reached": true,
+        "turns": 22,
+        "extra_turns": 0,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "llm_calls": 46,
+        "prompt_tokens": 992346,
+        "completion_tokens": 11825,
+        "total_tokens": 1004171,
+        "llm_latency_ms": 128503.7,
+        "duration_ms": 239526.6,
+        "avg_action_latency_ms": 10659.6,
+        "required_fact_recall_avg": 1.0,
+        "required_fact_samples": 23,
+        "missing_required_facts": 0,
+        "required_fact_sources": {
+          "messages": 0,
+          "retrieval": 7,
+          "node": 22
+        },
+        "contradictions": 0,
+        "validation_blocked": 0,
+        "flagged_turns": 0,
+        "guide_attempts": {
+          "0": 23
+        },
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "routing_sources": {
+          "unknown": 1,
+          "llm": 21,
+          "auto": 1
+        },
+        "intents": {
+          "session_start": 1,
+          "investigate": 21,
+          "unclassified": 1
+        },
+        "rag_hits": 94,
+        "rag_injected": 37,
+        "rag_deduped": 57,
+        "rag_used": 6,
+        "rag_used_rate": 0.064,
+        "rag_sources": {
+          "vector": 1,
+          "keyword": 89,
+          "single_char": 4
+        },
+        "rag_used_sources": {
+          "keyword": 6
+        },
+        "plan_retries": 0,
+        "intent_pre_used": 0,
+        "intent_pre_turns": 22,
+        "intent_pre_tokens": 0,
+        "intent_pre_latency_ms_avg": 0.0,
+        "intent_cache_used": 2,
+        "intent_cache_turns": 22,
+        "intent_cache_used_rate": 0.091,
+        "tool_failures": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "anchor_hit_rate": 1.0,
+        "core_clue_acquisition_rate": 0.846,
+        "core_clues_found": 11,
+        "core_clues_total": 13,
+        "conclusion_formation_rate": 0.0,
+        "conclusions_formed": 0,
+        "conclusions_total": 3,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "ending_id": "ending_escape",
+        "key_nodes": 11,
+        "total_key_nodes": 13,
+        "resolved_nodes": 11,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_desire_conflict_coverage": 1.0,
+        "story_scene_plan_coverage": 1.0,
+        "story_planning_consistency_ok": true,
+        "story_planning_rolling_waves": 6,
+        "story_planning_consistency_errors": 0,
+        "story_review_ok": true,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 1,
+        "story_review_revision_count": 0,
+        "story_review_llm_used": false,
+        "foreshadowing_total": 4,
+        "foreshadowing_paid": 3,
+        "foreshadowing_overdue": 1,
+        "foreshadowing_unresolved_rate": 0.25,
+        "narrative_misleading_clues": 1,
+        "narrative_npc_relation_edges": 2,
+        "narrative_ending_theme_axis_count": 6,
+        "collaboration": {
+          "questions_asked": 0,
+          "questions_answered": 0,
+          "ask_answer_rate": null,
+          "terminal_wait_turns": 0,
+          "ending_choice_source": "explicit",
+          "explicit_ending": true,
+          "ai_proposals": {
+            "proposed": 0,
+            "accepted": 0,
+            "rejected": 0,
+            "pending": 0,
+            "expired": 0,
+            "total": 0,
+            "acceptance_rate": null,
+            "resolution_rate": null
+          },
+          "ai_player_messages": 0,
+          "ai_proposal_messages": 0,
+          "gm_assist_queries": 0,
+          "gm_assist_adopted": 0,
+          "gm_assist_adoption_rate": null,
+          "feedback": {
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null,
+            "by_agent": {
+              "kp_agent": {
+                "agent_type": "kp_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null
+              }
+            }
+          },
+          "collaboration_score": 1.0
+        },
+        "agent_flywheels": {
+          "kp_agent": {
+            "agent_type": "kp_agent",
+            "label": "AI 辅助 KP Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "gm_assist_adoption_rate": null,
+            "story_review_ok": true,
+            "leaks_total": 0,
+            "score": 1.0
+          },
+          "ai_player_agent": {
+            "agent_type": "ai_player_agent",
+            "label": "AI 玩家 Agent",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "proposals": {
+              "proposed": 0,
+              "accepted": 0,
+              "rejected": 0,
+              "pending": 0,
+              "expired": 0,
+              "total": 0,
+              "acceptance_rate": null,
+              "resolution_rate": null
+            },
+            "ai_player_messages": 0,
+            "score": 1.0
+          },
+          "character_agent": {
+            "agent_type": "character_agent",
+            "label": "角色 Agent（辅助子类）",
+            "feedback": {
+              "total": 0,
+              "up": 0,
+              "down": 0,
+              "helpful_rate": null
+            },
+            "score": null
+          }
+        },
+        "helpful_rate": null,
+        "signature": {
+          "state": {
+            "current_node_id": "kn_11",
+            "resolved_nodes": [
+              "kn_01",
+              "kn_02a",
+              "kn_03a",
+              "kn_04",
+              "kn_05",
+              "kn_06",
+              "kn_07",
+              "kn_08",
+              "kn_09",
+              "kn_10",
+              "kn_11"
+            ],
+            "clues": [
+              "clue_01",
+              "clue_02a",
+              "clue_03a",
+              "clue_04",
+              "clue_05",
+              "clue_06",
+              "clue_07",
+              "clue_08",
+              "clue_09",
+              "clue_10",
+              "clue_11"
+            ],
+            "flags": [
+              "hook:important_person",
+              "hook:meaningful_place",
+              "hook:precious_item",
+              "hook_item_at_risk",
+              "hook_person_endangered",
+              "hook_person_in_danger",
+              "hook_place_claimed"
+            ],
+            "ending_id": "ending_escape",
+            "clock_min": 22,
+            "lifecycle": null
+          },
+          "events": [
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_01",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_02a",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_03a",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_04",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_05",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_06",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_07",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_08",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_09",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "check.resolved",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "item.created",
+              "node_id": null,
+              "outcome": null,
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_10",
+              "outcome": "success",
+              "ending_id": null,
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "node.resolved",
+              "node_id": "kn_11",
+              "outcome": "auto",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            },
+            {
+              "type": "ending.reached",
+              "node_id": null,
+              "outcome": "auto",
+              "ending_id": "ending_escape",
+              "item_id": null,
+              "trait_id": null
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "promotion": {
+    "decision": "promote",
+    "hard_pass": true,
+    "regression": false,
+    "reasons": [
+      "硬门槛通过（首次建立基线）"
+    ],
+    "score": 1.0,
+    "baseline_score": null
+  },
+  "failure_attribution": [
+    {
+      "category": "structure",
+      "code": "review.warnings",
+      "detail": "生成后审查存在 warning",
+      "severity": "warning"
+    },
+    {
+      "category": "foreshadowing",
+      "code": "foreshadowing.overdue",
+      "detail": "存在超期伏笔",
+      "severity": "warning"
+    }
+  ]
+}

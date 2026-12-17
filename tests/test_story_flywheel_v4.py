@@ -430,3 +430,71 @@ def test_story_flywheel_report_includes_agent_flywheels() -> None:
     assert "agent_flywheels" in room
     assert room["agent_flywheels"]["kp_agent"]["feedback"]["helpful_rate"] == 1.0
     assert room["agent_flywheels"]["ai_player_agent"]["feedback"]["total"] == 0
+
+
+def test_agent_baseline_compare_and_promotion_are_independent() -> None:
+    from app.domain.story_flywheel import (
+        agent_promotion_decision,
+        compare_agent_to_baseline,
+    )
+
+    kp_base = {
+        "samples": 3,
+        "story_review_ok_rate": 1.0,
+        "story_review_error_count": 0,
+        "required_fact_recall_avg": 1.0,
+        "clue_source_visibility_avg": 1.0,
+        "gm_assist_adoption_rate": 0.8,
+        "helpful_rate": 0.85,
+        "leaks_total": 0,
+        "tool_failures": 0,
+        "errors": 0,
+        "score_avg": 0.95,
+    }
+    kp_cur = dict(kp_base)
+    cmp_kp = compare_agent_to_baseline(kp_cur, kp_base, "kp_agent")
+    assert cmp_kp["regression"] is False
+    assert cmp_kp["hard_pass"] is True
+    promote_kp = agent_promotion_decision(kp_cur, kp_base, "kp_agent", cmp_kp)
+    assert promote_kp["decision"] == "promote"
+
+    kp_bad = dict(
+        kp_cur,
+        required_fact_recall_avg=0.8,
+        leaks_total=1,
+    )
+    reject_kp = agent_promotion_decision(kp_bad, kp_base, "kp_agent")
+    assert reject_kp["decision"] == "reject"
+    assert reject_kp["hard_pass"] is False
+    assert any("leaks_total" in reason for reason in reject_kp["reasons"])
+
+    ai_base = {
+        "samples": 2,
+        "proposal_total": 4,
+        "acceptance_rate": 0.75,
+        "resolution_rate": 1.0,
+        "ai_player_messages": 6,
+        "helpful_rate": 0.8,
+        "leaks_total": 0,
+        "tool_failures": 0,
+        "errors": 0,
+        "story_review_error_count": 0,
+        "score_avg": 0.9,
+    }
+    ai_cur = dict(ai_base)
+    cmp_ai = compare_agent_to_baseline(ai_cur, ai_base, "ai_player_agent")
+    assert cmp_ai["regression"] is False
+    assert agent_promotion_decision(ai_cur, ai_base, "ai_player_agent", cmp_ai)[
+        "decision"
+    ] == "promote"
+    ai_bad = dict(ai_cur, acceptance_rate=0.5)
+    assert compare_agent_to_baseline(ai_bad, ai_base, "ai_player_agent")[
+        "regression"
+    ] is True
+    assert agent_promotion_decision(ai_bad, ai_base, "ai_player_agent")[
+        "decision"
+    ] == "reject"
+    # KP 与 AI 玩家的判定互不合并：AI 子飞轮回归不影响 KP 子飞轮结果。
+    assert agent_promotion_decision(kp_cur, kp_base, "kp_agent", cmp_kp)[
+        "decision"
+    ] == "promote"

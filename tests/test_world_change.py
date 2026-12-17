@@ -73,3 +73,34 @@ def test_record_world_change_rejects_empty_description() -> None:
     service = GameService()
     result = _run_tool(service, room_id, "record_world_change", {"description": ""})
     assert result["ok"] is False
+
+
+def test_record_world_change_normalizes_internal_node_id_to_scene_zone() -> None:
+    room_id, _ = _room()
+    service = GameService()
+    with db_session() as db:
+        from app.infrastructure.db.models import Room
+
+        room = db.get(Room, room_id)
+        assert room is not None
+        node = ((room.run_sheet_json or {}).get("key_nodes") or [])[0]
+    node_id = str(node["id"])
+    scene_id = str(node["scene_id"])
+    result = _run_tool(
+        service,
+        room_id,
+        "record_world_change",
+        {
+            "kind": "environment",
+            "description": "现场留下被雨泡过的痕迹。",
+            "zone_id": node_id,
+        },
+    )
+    assert result["ok"] is True, result
+    assert result["result"]["change"]["zone_id"] == scene_id
+    events = service.get_events(room_id)
+    change_event = next(
+        event for event in events if event["type"] == "world.change"
+    )
+    assert change_event["payload"]["zone_id"] == scene_id
+    assert node_id not in str(change_event["payload"])

@@ -153,6 +153,12 @@ def main() -> int:
         duration_min=duration_min,
     )
     tier = args.tier or tier_for_duration(duration_min)
+    # 单房间指标补齐与档位汇总同口径的完成率/结局率，供同档基线比较使用。
+    evaluation_metrics = {
+        **metrics,
+        "completion_rate": 1.0 if metrics.get("completed") else 0.0,
+        "ending_rate": 1.0 if metrics.get("ending_reached") else 0.0,
+    }
     report: dict[str, Any] = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "tier": tier,
@@ -165,18 +171,18 @@ def main() -> int:
         baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
         baseline_summary = baseline.get("summary") or baseline
         report["comparison"] = compare_to_baseline(
-            metrics,
+            evaluation_metrics,
             baseline_summary,
             tier=tier,
             require_replay=False,
         )
         report["baseline"] = args.baseline
     report["promotion"] = promotion_decision(
-        metrics,
+        evaluation_metrics,
         baseline_summary,
         report.get("comparison"),
     )
-    report["failure_attribution"] = failure_attribution(metrics, baseline_summary)
+    report["failure_attribution"] = failure_attribution(evaluation_metrics, baseline_summary)
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
         path = Path(args.out)

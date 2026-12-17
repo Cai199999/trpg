@@ -48,7 +48,10 @@ from app.application.narration_validator import NarrationValidator
 from app.application.semantic_review_service import SemanticReviewService
 from app.domain.narration_pacing import cap_narration, cap_text
 from app.domain.narrative_keyframe import evaluate_keyframe
-from app.domain.story_ledgers import audit_story_ledgers
+from app.domain.story_ledgers import (
+    audit_story_ledgers,
+    normalize_world_change_zone,
+)
 from app.domain.story_blueprint import create_story_blueprint
 from app.application.keeper_policy import (
     all_behavior_flag_names,
@@ -1404,6 +1407,17 @@ class GameService:
             action_options = self.action_option_agent.generate(
                 narration=narration.narration
             )
+        if world_changes:
+            world_changes = [
+                {
+                    **change,
+                    "zone_id": normalize_world_change_zone(
+                        room.run_sheet_json or {}, change.get("zone_id")
+                    ),
+                }
+                for change in world_changes
+                if isinstance(change, dict)
+            ]
         resolve_result = next(
             (
                 item
@@ -2870,12 +2884,15 @@ class GameService:
                 raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
             state = dict(room.state_json or {})
             proposals = dict(state.get("ai_proposals") or {})
-            proposal = proposals.get(proposal_id)
+            raw_proposal = proposals.get(proposal_id)
             if (
-                not isinstance(proposal, dict)
-                or proposal.get("status") not in {"pending", "proposed"}
+                not isinstance(raw_proposal, dict)
+                or raw_proposal.get("status") not in {"pending", "proposed"}
             ):
                 raise GameError("PROPOSAL_NOT_FOUND", "提议不存在或已处理", 404)
+            # 必须复制后再改状态，避免原地修改 JSON 列里的嵌套 dict
+            # 导致 SQLAlchemy 检测不到变化而无法落库。
+            proposal = copy.deepcopy(raw_proposal)
             member_id = int(proposal.get("member_id") or 0)
             proposal["status"] = "accepted"
             proposals[proposal_id] = proposal
@@ -2913,12 +2930,13 @@ class GameService:
             self._require_host(room, profile_id)
             state = dict(room.state_json or {})
             proposals = dict(state.get("ai_proposals") or {})
-            proposal = proposals.get(proposal_id)
+            raw_proposal = proposals.get(proposal_id)
             if (
-                not isinstance(proposal, dict)
-                or proposal.get("status") not in {"pending", "proposed"}
+                not isinstance(raw_proposal, dict)
+                or raw_proposal.get("status") not in {"pending", "proposed"}
             ):
                 raise GameError("PROPOSAL_NOT_FOUND", "提议不存在或已处理", 404)
+            proposal = copy.deepcopy(raw_proposal)
             proposal["status"] = "rejected"
             proposals[proposal_id] = proposal
             state["ai_proposals"] = proposals
