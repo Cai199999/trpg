@@ -81,6 +81,7 @@ from app.application.action_option_agent import ActionOptionAgent
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.coc_intents import INTENTS
 from app.domain.content import ContentPack
+from app.domain.agent_feedback import decode_agent_feedback_comment
 from app.domain.errors import GameError
 from app.domain.item_visibility import public_item_visible
 from app.domain.immersion_guard import (
@@ -786,6 +787,15 @@ class GameService:
                     and int(member.id) != current_turn
                 ):
                     name = str(shared_state.get("turn_member_name") or "同伴")
+                    self._record_turn_violation(
+                        session_id,
+                        kind="out_of_turn",
+                        profile_id=profile_id,
+                        member_id=member.id,
+                        expected_member_id=current_turn,
+                        turn_id=turn_id,
+                        visibility=visibility,
+                    )
                     raise GameError(
                         "NOT_YOUR_TURN",
                         f"现在轮到「{name}」行动；你可以先在讨论区商量",
@@ -889,6 +899,9 @@ class GameService:
                     ),
                     "turn_id": turn_id,
                     "ai": bool(member.is_ai),
+                    "input_type": normalized_input,
+                    "edit_count": int(edit_count or 0),
+                    "client_elapsed_ms": client_elapsed_ms,
                 },
             )
             if is_prompt_injection(text):
@@ -2272,6 +2285,9 @@ class GameService:
                     "answer": answer,
                     "member_id": member.id,
                     "turn_id": pending.get("turn_id", ""),
+                    "input_type": resolved_input,
+                    "edit_count": int(edit_count or 0),
+                    "client_elapsed_ms": client_elapsed_ms,
                 },
                 canon=True,
             )
@@ -2387,6 +2403,7 @@ class GameService:
         message_id: str = "",
         rating: str = "up",
         comment: str = "",
+        reason_tags: list[str] | None = None,
     ) -> dict:
         """记录单条 Agent 输出反馈；不写入游戏事件流。"""
         with db_session() as session:
@@ -2410,8 +2427,10 @@ class GameService:
                 message_id=message_id,
                 rating=rating,
                 comment=comment,
+                reason_tags=reason_tags,
             )
             session.flush()
+            decoded = decode_agent_feedback_comment(row.comment)
             return {
                 "id": row.id,
                 "room_id": row.room_id,
@@ -2422,6 +2441,9 @@ class GameService:
                 "agent_type": agent_type,
                 "message_id": message_id,
                 "rating": rating,
+                "comment": row.comment,
+                "note": decoded["note"],
+                "reason_tags": decoded["reason_tags"],
                 "recorded": True,
             }
 
@@ -2561,6 +2583,31 @@ class GameService:
         with db_session() as session:
             room = self._require_room(session, session_id)
             result = self.story_prep.chat(room, profile_id, messages)
+            user_messages = [
+                str(message.get("content") or "").strip()
+                for message in messages
+                if message.get("role") == "user"
+                and str(message.get("content") or "").strip()
+            ]
+            if user_messages:
+                # 采样真人 GM 对故事筹备稿的修改次数；只记计数不复制原文到账本。
+                self.repo.append_event(
+                    session,
+                    room,
+                    "story.prep.updated",
+                    "dm",
+                    "dm",
+                    "system",
+                    profile_id,
+                    {
+                        "message_count": len(user_messages),
+                        "note_length": len(user_messages[-1]),
+                        "brief_notes_count": len(
+                            ((result.get("brief") or {}).get("notes") or [])
+                        ),
+                    },
+                    canon=False,
+                )
             return result
 
     def blueprint_view(self, session_id: int, profile_id: int) -> dict:
@@ -2671,7 +2718,21 @@ class GameService:
             if room.status != "lobby":
                 raise GameError("ROOM_STATE_INVALID", "房间已经发布", 409)
             state = dict(room.state_json or {})
-            state["story_brief"] = brief or state.get("story_brief") or {}
+            provided_brief = brief if isinstance(brief, dict) else {}
+            baseline_brief = self.story_prep.brief(room)
+            brief_edited = bool(provided_brief) and (
+                str(provided_brief.get("synopsis") or "")
+                != str(baseline_brief.get("synopsis") or "")
+                or str(provided_brief.get("title") or "")
+                != str(baseline_brief.get("title") or "")
+                or list(provided_brief.get("notes") or [])
+                != list(baseline_brief.get("notes") or [])
+                or bool(provided_brief.get("notes"))
+            )
+            state["story_brief"] = provided_brief or state.get("story_brief") or {}
+            state["story_brief_edited"] = bool(
+                state.get("story_brief_edited") or brief_edited
+            )
             state["published"] = True
             room.visibility = str(
                 state.get("target_visibility") or room.visibility or "public"
@@ -2685,7 +2746,12 @@ class GameService:
                 "table",
                 "system",
                 None,
-                {"title": room.title, "visibility": room.visibility},
+                {
+                    "title": room.title,
+                    "visibility": room.visibility,
+                    "story_brief_edited": brief_edited,
+                    "story_brief_note_count": len(provided_brief.get("notes") or []),
+                },
             )
             return self._build_view(session, room, profile_id=profile_id)
 
@@ -2862,6 +2928,7 @@ class GameService:
                     "proposal_action": action,
                     "proposal_status": "proposed",
                     "proposal_member_id": member.id,
+                    "narrative_seq": narrative_seq,
                 },
             )
         return {
@@ -2910,6 +2977,9 @@ class GameService:
                     "text": f"✅ 房主采纳了 {proposal.get('member_name')} 的提议。",
                     "ai": False,
                     "system": True,
+                    "proposal_id": proposal_id,
+                    "proposal_status": "accepted",
+                    "proposal_member_id": member_id,
                 },
             )
         view = self.act(
@@ -2953,6 +3023,9 @@ class GameService:
                     "text": f"⏭ 房主跳过了 {proposal.get('member_name')} 的提议。",
                     "ai": False,
                     "system": True,
+                    "proposal_id": proposal_id,
+                    "proposal_status": "rejected",
+                    "proposal_member_id": int(proposal.get("member_id") or 0),
                 },
             )
             return self._build_view(session, room, profile_id=profile_id)
@@ -7744,6 +7817,41 @@ class GameService:
             return member
         return self._select_member(session, room, profile_id)
 
+    def _record_turn_violation(
+        self,
+        session_id: int,
+        *,
+        kind: str,
+        profile_id: int | None,
+        member_id: int | None,
+        expected_member_id: int | None,
+        turn_id: str,
+        visibility: str = "table",
+    ) -> None:
+        """记录轮转违规采样事件；审计失败不改变原来的拒绝错误。"""
+        try:
+            with db_session() as session:
+                room = self._require_room(session, int(session_id))
+                self.repo.append_event(
+                    session,
+                    room,
+                    "turn.violation",
+                    "dm",
+                    "dm",
+                    "system",
+                    profile_id,
+                    {
+                        "kind": kind,
+                        "member_id": member_id,
+                        "expected_member_id": expected_member_id,
+                        "turn_id": turn_id,
+                        "visibility": visibility,
+                    },
+                    canon=False,
+                )
+        except Exception:
+            return
+
     def _select_member(
         self, session: Session, room: Room, profile_id: int | None
     ) -> Any:
@@ -7873,6 +7981,13 @@ class GameService:
             scene.external_id = scene_json.get("id", scene.external_id)
             scene.scene_json = scene_json
             scene.version = int(scene.version or 1) + 1
+        story_brief_state = (
+            state.get("story_brief") if isinstance(state.get("story_brief"), dict) else {}
+        )
+        story_brief_applied = bool(
+            str(story_brief_state.get("synopsis") or "").strip()
+            or story_brief_state.get("notes")
+        )
         self.repo.append_event(
             session,
             room,
@@ -7881,7 +7996,12 @@ class GameService:
             "table",
             "system",
             None,
-            {"title": room.title, "nodes": len(story_data.get("key_nodes", []))},
+            {
+                "title": room.title,
+                "nodes": len(story_data.get("key_nodes", [])),
+                "story_brief_applied": story_brief_applied,
+                "story_brief_edited": bool(state.get("story_brief_edited")),
+            },
         )
 
     def _party_warnings(

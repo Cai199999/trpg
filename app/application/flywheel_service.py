@@ -532,6 +532,7 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         if isinstance(room.get("collaboration"), dict)
     ]
     feedback_rows_flat: list[dict[str, Any]] = []
+    reason_counts_by_agent: dict[str, dict[str, int]] = {}
     for collab in collaboration_rows:
         feedback = collab.get("feedback") if isinstance(collab.get("feedback"), dict) else {}
         # 聚合时只保留计数，具体明细由 summarize_agent_feedback 从原始 rows 计算。
@@ -546,6 +547,11 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
                 feedback_rows_flat.append(
                     {"target_type": "message", "dimension": "helpful", "target_id": f"agent:{agent_type}:agg", "score": 1}
                 )
+            # 原因标签在单房间层已按 code 汇总，跨房间直接传加计数，
+            # 不重复计入 total/up/down。
+            for code, count in (bucket.get("by_reason") or {}).items():
+                bucket_counts = reason_counts_by_agent.setdefault(agent_type, {})
+                bucket_counts[code] = bucket_counts.get(code, 0) + int(count or 0)
 
     def avg_numeric_from(rows: list[dict[str, Any]], key: str) -> float | None:
         values = [
@@ -556,11 +562,194 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         return round(sum(values) / len(values), 3) if values else None
 
     agent_feedback_agg = summarize_agent_feedback(feedback_rows_flat)
+    for agent_type, counts in reason_counts_by_agent.items():
+        bucket = agent_feedback_agg.setdefault("by_agent", {}).setdefault(
+            agent_type,
+            {
+                "agent_type": agent_type,
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": None,
+                "by_reason": {},
+            },
+        )
+        bucket["by_reason"] = dict(counts)
+        overall = agent_feedback_agg.setdefault("by_reason", {})
+        for code, count in counts.items():
+            overall[code] = overall.get(code, 0) + int(count)
+    def _collab_sum(field: str, *keys: str) -> int:
+        total_value = 0
+        for item in collaboration_rows:
+            node: Any = item.get(field)
+            for key in keys:
+                node = node.get(key) if isinstance(node, dict) else None
+            try:
+                total_value += int(node or 0)
+            except (TypeError, ValueError):
+                continue
+        return total_value
+
+    questions_asked_total = sum(
+        int(item.get("questions_asked", 0) or 0) for item in collaboration_rows
+    )
+    questions_answered_total = sum(
+        int(item.get("questions_answered", 0) or 0) for item in collaboration_rows
+    )
+    followup_accepted_resolved = _collab_sum(
+        "ai_proposal_followups", "accepted", "resolved"
+    )
+    followup_accepted_completed = _collab_sum(
+        "ai_proposal_followups", "accepted", "next_turn_completed"
+    )
+    followup_accepted_productive = _collab_sum(
+        "ai_proposal_followups", "accepted", "next_turn_productive"
+    )
+    followup_rejected_resolved = _collab_sum(
+        "ai_proposal_followups", "rejected", "resolved"
+    )
+    followup_rejected_completed = _collab_sum(
+        "ai_proposal_followups", "rejected", "next_turn_completed"
+    )
+    followup_rejected_productive = _collab_sum(
+        "ai_proposal_followups", "rejected", "next_turn_productive"
+    )
+    wait_events_total = _collab_sum("terminal_wait", "events")
+    wait_info_total = _collab_sum("terminal_wait", "with_info_or_cost")
+    wait_responded_total = _collab_sum("terminal_wait", "responded")
+    recovery_turns_total = _collab_sum("player_collaboration", "recovery_turns")
+    recovery_completed_total = _collab_sum(
+        "player_collaboration", "recovery_next_turn_completed"
+    )
+    brief_edits_total = _collab_sum("story_collaboration", "brief_edits")
+    draft_approvals_total = _collab_sum("story_collaboration", "draft_approvals")
+    draft_rejections_total = _collab_sum("story_collaboration", "draft_rejections")
+    draft_materialized_total = _collab_sum(
+        "story_collaboration", "draft_materialized"
+    )
+    brief_applied_total = _collab_sum("story_collaboration", "brief_applied")
     collaboration_summary = {
         "rooms": len(collaboration_rows),
-        "questions_asked": sum(int(item.get("questions_asked", 0) or 0) for item in collaboration_rows),
-        "questions_answered": sum(int(item.get("questions_answered", 0) or 0) for item in collaboration_rows),
+        "questions_asked": questions_asked_total,
+        "questions_answered": questions_answered_total,
+        "ask_answer_rate": (
+            round(questions_answered_total / questions_asked_total, 3)
+            if questions_asked_total
+            else None
+        ),
         "terminal_wait_turns": sum(int(item.get("terminal_wait_turns", 0) or 0) for item in collaboration_rows),
+        "terminal_wait": {
+            "events": wait_events_total,
+            "with_info_or_cost": wait_info_total,
+            "info_or_cost_rate": (
+                round(wait_info_total / wait_events_total, 3)
+                if wait_events_total
+                else None
+            ),
+            "responded": wait_responded_total,
+            "response_rate": (
+                round(wait_responded_total / wait_events_total, 3)
+                if wait_events_total
+                else None
+            ),
+        },
+        "story_collaboration": {
+            "brief_edits": brief_edits_total,
+            "draft_approvals": draft_approvals_total,
+            "draft_rejections": draft_rejections_total,
+            "draft_materialized": draft_materialized_total,
+            "brief_applied": brief_applied_total,
+            "brief_adoption_rate": (
+                round(brief_applied_total / brief_edits_total, 3)
+                if brief_edits_total
+                else None
+            ),
+            "draft_adoption_rate": (
+                round(draft_materialized_total / draft_approvals_total, 3)
+                if draft_approvals_total
+                else None
+            ),
+        },
+        "ai_proposal_followups": {
+            "accepted": {
+                "resolved": followup_accepted_resolved,
+                "next_turn_completed": followup_accepted_completed,
+                "next_turn_productive": followup_accepted_productive,
+            },
+            "rejected": {
+                "resolved": followup_rejected_resolved,
+                "next_turn_completed": followup_rejected_completed,
+                "next_turn_productive": followup_rejected_productive,
+            },
+            "accepted_next_turn_completion_rate": (
+                round(followup_accepted_completed / followup_accepted_resolved, 3)
+                if followup_accepted_resolved
+                else None
+            ),
+            "accepted_next_turn_productive_rate": (
+                round(followup_accepted_productive / followup_accepted_resolved, 3)
+                if followup_accepted_resolved
+                else None
+            ),
+            "rejected_next_turn_completion_rate": (
+                round(followup_rejected_completed / followup_rejected_resolved, 3)
+                if followup_rejected_resolved
+                else None
+            ),
+            "rejected_next_turn_productive_rate": (
+                round(followup_rejected_productive / followup_rejected_resolved, 3)
+                if followup_rejected_resolved
+                else None
+            ),
+        },
+        "player_collaboration": {
+            "edit_total": _collab_sum("player_collaboration", "edit_total"),
+            "edit_turns": _collab_sum("player_collaboration", "edit_turns"),
+            "narration_swipes": _collab_sum(
+                "player_collaboration", "narration_swipes"
+            ),
+            "gm_approval_approved": _collab_sum(
+                "player_collaboration", "gm_approval_approved"
+            ),
+            "gm_approval_rejected": _collab_sum(
+                "player_collaboration", "gm_approval_rejected"
+            ),
+            "player_refusals": _collab_sum("player_collaboration", "player_refusals"),
+            "corrections": _collab_sum("player_collaboration", "corrections"),
+            "failed_turns": _collab_sum("player_collaboration", "failed_turns"),
+            "fallback_turns": _collab_sum("player_collaboration", "fallback_turns"),
+            "validation_blocked_turns": _collab_sum(
+                "player_collaboration", "validation_blocked_turns"
+            ),
+            "recovery_turns": recovery_turns_total,
+            "recovery_next_turn_completed": recovery_completed_total,
+            "recovery_completion_rate": (
+                round(recovery_completed_total / recovery_turns_total, 3)
+                if recovery_turns_total
+                else None
+            ),
+        },
+        "turn_taking": {
+            "human_action_turns": _collab_sum("turn_taking", "human_action_turns"),
+            "rotations": _collab_sum("turn_taking", "rotations"),
+            "out_of_turn_violations": _collab_sum(
+                "turn_taking", "out_of_turn_violations"
+            ),
+            "ai_direct_actions": _collab_sum("turn_taking", "ai_direct_actions"),
+            "ai_authorized_actions": _collab_sum(
+                "turn_taking", "ai_authorized_actions"
+            ),
+            "ai_proxy_action_violations": _collab_sum(
+                "turn_taking", "ai_proxy_action_violations"
+            ),
+            "ai_duplicate_proposal_violations": _collab_sum(
+                "turn_taking", "ai_duplicate_proposal_violations"
+            ),
+            "ai_unsolicited_proposal_violations": _collab_sum(
+                "turn_taking", "ai_unsolicited_proposal_violations"
+            ),
+            "ai_violations_total": _collab_sum("turn_taking", "ai_violations_total"),
+        },
         "ai_proposal_accepted": sum(
             int((item.get("ai_proposals") or {}).get("accepted", 0) or 0)
             for item in collaboration_rows
@@ -970,6 +1159,74 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| 协同分 | {summary.get('collaboration', {}).get('collaboration_score_avg') if isinstance(summary.get('collaboration'), dict) else None} |",
         f"| 有帮助反馈率 | {summary.get('helpful_rate')} |",
     ]
+    collab_summary = (
+        summary.get("collaboration")
+        if isinstance(summary.get("collaboration"), dict)
+        else {}
+    )
+    story_collab = (
+        collab_summary.get("story_collaboration")
+        if isinstance(collab_summary.get("story_collaboration"), dict)
+        else {}
+    )
+    followups = (
+        collab_summary.get("ai_proposal_followups")
+        if isinstance(collab_summary.get("ai_proposal_followups"), dict)
+        else {}
+    )
+    accepted_follow = (
+        followups.get("accepted") if isinstance(followups.get("accepted"), dict) else {}
+    )
+    rejected_follow = (
+        followups.get("rejected") if isinstance(followups.get("rejected"), dict) else {}
+    )
+    player_collab = (
+        collab_summary.get("player_collaboration")
+        if isinstance(collab_summary.get("player_collaboration"), dict)
+        else {}
+    )
+    terminal_wait = (
+        collab_summary.get("terminal_wait")
+        if isinstance(collab_summary.get("terminal_wait"), dict)
+        else {}
+    )
+    turn_taking = (
+        collab_summary.get("turn_taking")
+        if isinstance(collab_summary.get("turn_taking"), dict)
+        else {}
+    )
+    agent_feedback = (
+        collab_summary.get("agent_feedback")
+        if isinstance(collab_summary.get("agent_feedback"), dict)
+        else {}
+    )
+    lines.extend(
+        [
+            f"| 协同·GM 故事改稿/草稿 | 改稿 {story_collab.get('brief_edits', 0)} / "
+            f"批准 {story_collab.get('draft_approvals', 0)} / "
+            f"驳回 {story_collab.get('draft_rejections', 0)} / "
+            f"采用 {story_collab.get('draft_materialized', 0)} + "
+            f"brief {story_collab.get('brief_applied', 0)} |",
+            f"| 协同·AI 提议下一回合 | 采纳 {accepted_follow.get('resolved', 0)} "
+            f"完成率 {followups.get('accepted_next_turn_completion_rate')} "
+            f"推进率 {followups.get('accepted_next_turn_productive_rate')} / "
+            f"拒绝 {rejected_follow.get('resolved', 0)} "
+            f"完成率 {followups.get('rejected_next_turn_completion_rate')} "
+            f"推进率 {followups.get('rejected_next_turn_productive_rate')} |",
+            f"| 协同·玩家编辑/纠偏/恢复 | 编辑 {player_collab.get('edit_total', 0)} 次 / "
+            f"纠偏 {player_collab.get('corrections', 0)} / "
+            f"失败回合 {player_collab.get('failed_turns', 0)} / "
+            f"恢复回合 {player_collab.get('recovery_turns', 0)}"
+            f"（完成率 {player_collab.get('recovery_completion_rate')}） |",
+            f"| 协同·提问/终局等待 | 回答率 {collab_summary.get('ask_answer_rate')} / "
+            f"等待信息代价率 {terminal_wait.get('info_or_cost_rate')} / "
+            f"等待响应率 {terminal_wait.get('response_rate')} |",
+            f"| 协同·轮转与 AI 违规 | 人类行动 {turn_taking.get('human_action_turns', 0)} / "
+            f"轮转 {turn_taking.get('rotations', 0)} / "
+            f"违规合计 {turn_taking.get('ai_violations_total', 0)} |",
+            f"| 协同·反馈原因 | {agent_feedback.get('by_reason') or {}} |",
+        ]
+    )
     character = report.get("character_agent")
     if character:
         stats = character["summary"]

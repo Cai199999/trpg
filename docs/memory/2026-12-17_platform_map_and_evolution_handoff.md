@@ -2,8 +2,8 @@
 
 > 定位：后续对话的**总入口交接文档**。先读本文件获得全局图谱与摘要；
 > 需要细节时再按文末索引按需读取对应文档。
-> 当前基线提交：`28988c4`（四档故事飞轮与 Agent 独立真实模型基线已完成）。
-> 回归状态：全量测试 **878 passed**；分层检查 **PASS**（11 层 / 133 app 模块 / 0 未归属）。
+> 当前基线：`28988c4`（P0）之后已完成 v5 P1（反馈增强、协同采样、8 条生成质量缺口）。
+> 回归状态：全量测试 **890 passed**；分层检查 **PASS**（11 层 / 134 app 模块 / 0 未归属）。
 
 ## 一、当前平台一句话摘要
 
@@ -199,7 +199,13 @@ flowchart LR
 - `scripts/layers.py check`：11 层归属与简图同步检查；
 - 验收记录：`docs/memory/2026-12-17_story_flywheel_p0_baseline_acceptance.md`。
 
-### 4. 已知缺口/基线特征
+### 4. P1 新增验收资产
+- 真实模型验收脚本：`scripts/p1_quality_acceptance.py`；
+- 验收产物：`data/golden/eval/p1_quality_acceptance_20261217.json`；
+- 验收记录：`docs/memory/2026-12-17_p1_feedback_collab_quality_acceptance.md`；
+- P1 已完成：反馈原因标签/备注、协同事件采样、8 条生成质量缺口与真实 LLM 评审复测；下一阶段为 P2。
+
+### 5. 已知缺口/基线特征
 - 自动对局均选择可用首条终局路线（本批为 `ending_escape`），未显式形成结论，
   `conclusion_formation_rate=0`；
 - 四档都有伏笔超期 warning；60/长档存在生成审查 warning；
@@ -213,7 +219,7 @@ flowchart LR
 计划主文档：`docs/memory/2026-12-16_followup_evolution_plan_v5.md`。
 P0 已完成并固化，后续按 P1 → P2 推进。
 
-### P1：反馈与协同采集深化
+### P1：反馈与协同采集深化（已完成，2026-12-17）
 1. **反馈入口增强（P1-1）**
    - 👍/👎 点击后可选原因标签：`跳戏 / 重复 / 解释腔 / 事实错误 / 节奏太快或太慢 / NPC 不一致 / AI 越权 / 有帮助`；
    - 支持一句话备注；保持气泡右下角紧凑样式，不破坏点击记笔记；
@@ -227,7 +233,7 @@ P0 已完成并固化，后续按 P1 → P2 推进。
    - 多人轮转与 AI 同伴不抢话/不代答违规计数；
    - 接入 `summarize_collaboration` / `report_markdown`，补充 KP/AI 玩家独立奖惩规则。
 
-### P1：消化真实 LLM 评审 8 条问题
+### P1：消化真实 LLM 评审 8 条问题（已完成）
 1. NPC 差异化：两张 NPC 卡欲望/恐惧/弱点/口癖/句式不同，限制同场景相同回避句式；
 2. 反派实体化：幕后人物进入 `npcs` 或明确 `antagonist`，带目标/手段/声音/压力；
 3. 主角 stakes：`protagonist_profile` 强制个人代价/恐惧/关系绑定并进入场景简报；

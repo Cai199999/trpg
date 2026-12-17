@@ -1,0 +1,372 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/p1_quality_acceptance_20261217d.db",
+  "room_id": 1,
+  "title": "潮线之下的低语",
+  "story_pipeline_llm_enabled": true,
+  "start_elapsed_seconds": 294.51,
+  "pipeline_trace": [
+    {
+      "stage": "theme",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 3725.5,
+      "model": "deepseek-flash"
+    },
+    {
+      "stage": "world",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 19983.3,
+      "model": "deepseek-flash"
+    },
+    {
+      "stage": "characters",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 32026.2,
+      "model": "deepseek-flash"
+    },
+    {
+      "stage": "outline",
+      "status": "ok",
+      "attempts": 2,
+      "elapsed_ms": 191411.0,
+      "model": "deepseek-flash"
+    },
+    {
+      "stage": "scene_cards",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 42921.7,
+      "model": "deepseek-flash"
+    },
+    {
+      "stage": "prose",
+      "status": "ok",
+      "attempts": 1,
+      "elapsed_ms": 1.8,
+      "model": "deepseek-flash"
+    }
+  ],
+  "story_depth": {
+    "controlling_idea_present": true,
+    "dramatic_question_present": true,
+    "world_facts_count": 13,
+    "information_boundaries_count": 3,
+    "character_profile_count": 3,
+    "character_profile_complete_count": 3,
+    "character_profile_complete_rate": 1.0,
+    "character_arc_count": 4,
+    "acts_count": 3,
+    "sequences_count": 4,
+    "event_graph_count": 5,
+    "event_graph_node_coverage": 1.0,
+    "event_graph_orphans": 0,
+    "desire_conflict_event_count": 5,
+    "desire_conflict_coverage": 1.0,
+    "desire_conflict_complete_rate": 1.0,
+    "scene_plan_count": 5,
+    "scene_plan_coverage": 1.0,
+    "foreshadowing_record_count": 4,
+    "foreshadowing_planned_count": 4,
+    "foreshadowing_paid_count": 0,
+    "foreshadowing_unresolved_rate": 1.0,
+    "foreshadowing_plan_node_count": 4,
+    "antagonist_present": true,
+    "npc_distinct": true,
+    "protagonist_stakes_present": true,
+    "protagonist_stakes_in_scene_briefs": true,
+    "key_item_count": 1,
+    "key_item_provenance_count": 1,
+    "timeline_anchor_count": 4,
+    "timeline_anchor_node_coverage": 1.0
+  },
+  "story_planning": {
+    "compass_present": true,
+    "rolling_plan_waves": 2,
+    "rolling_plan_sequences_per_wave": 2,
+    "rolling_plan_complete": true,
+    "fabula_event_count": 5,
+    "fabula_actor_view_count": 15,
+    "syuzhet_entry_count": 5,
+    "consistency_ok": true,
+    "consistency_error_count": 0,
+    "consistency_warning_count": 0
+  },
+  "deterministic_review": {
+    "ok": true,
+    "error_count": 0,
+    "warning_count": 0,
+    "issues": []
+  },
+  "quality_issues": [],
+  "llm_review": {
+    "used": true,
+    "status": "used",
+    "error_count": 0,
+    "warning_count": 8,
+    "issues": [
+      {
+        "code": "llm.controlling_idea_stakes_mismatch",
+        "severity": "warning",
+        "detail": "控制概念写的是“真相与自身安全”二选一，但实际 stakes 与 personal_cost 主要落在公开发声会连累林伯、周秀及孩子、并暴露主角压信三天，未建立调查者本人的人身安全压力。终局抉择因此更像道德/社会代价选择，缺少控制概念承诺的“自身安全”这一极，主题落点与冲突结构未对齐。"
+      },
+      {
+        "code": "llm.central_truth_not_paid_off",
+        "severity": "warning",
+        "detail": "fs_gm_truth 写明“暗道交易灭口”，但 case_facts 的 cause 只说到“被带入暗道、潮水掩盖痕迹”，kn_04 场景目标只要求取得鞋印/货单并决定带出什么、是否救人、是否公开，未要求揭示守塔人下落、是否死亡，以及熄灯夜谁下令、谁动手。戏剧问题“失踪的真相”在终局缺少核心兑现。"
+      },
+      {
+        "code": "llm.impossible_tidal_compression",
+        "severity": "warning",
+        "detail": "timeline_anchors 把全部节点压在满潮前30至5分钟，kn_02a 却要求“退潮时灯塔灯室可进入”，而 anchor_2 又标为满潮前20分钟；同一潮汐周期内不可能在20分钟内从退潮窗口进入满潮前20分钟。旧码头、灯塔灯室、杂货铺、货棚、暗道与储水室之间也没有移动耗时，导致调查节奏依赖不可能的时间压缩。"
+      },
+      {
+        "code": "llm.parallel_locations_same_anchor",
+        "severity": "warning",
+        "detail": "kn_02a 与 kn_02b 共用 anchor_2（满潮前20分钟），但分别发生在灯塔灯室和旧码头杂货铺，且都由同一调查者取得关键物证。若二者不是明确的可选分支，就缺少先后顺序与交通时间；若为并行线索，也应在结构上标明可跳过关系。"
+      },
+      {
+        "code": "llm.key_lock_payoff_mismatch",
+        "severity": "warning",
+        "detail": "kn_02b 交出的关键道具是挂储水室铜牌的“旧钥匙”，kn_04 却强调“储水室铁门锁新”。旧钥匙能否开门、锁是否被更换、取得钥匙在终局如何发挥作用没有交代，关键道具的兑现关系不成立。"
+      },
+      {
+        "code": "llm.contradictory_clue_intent",
+        "severity": "warning",
+        "detail": "fact_kn_01 的 why 同时写“有人想让人以为他只是失足落水”和“故意留下可被发现的物证”，而 antagonist 的 means 又强调潮水替他抹平进出痕迹。若物证是故意留下，需要明确它是误导/栽赃；否则“隐藏交易”与“留下破绽”的因果相互冲突。"
+      },
+      {
+        "code": "llm.final_reversal_item_unplanted",
+        "severity": "warning",
+        "detail": "终局反转依赖“陆敬堂手里拿着记者留在铺里的提纲”，但前置场景节点没有建立记者把哪页提纲留在铺子、何时留下、陆敬堂如何取得。该反转在终局才引入新信息，缺少前置 plant。"
+      },
+      {
+        "code": "llm.rescue_choice_unsupported",
+        "severity": "warning",
+        "detail": "kn_04 让调查者决定“是否救周秀儿子”，但事实链只有半枚鞋印能证明周秀儿子曾到过暗道或储水室，未建立他当前仍在储水室内、正受困或已处于危险中。救人抉择缺少现场依据，读者无法判断这个选择如何成立。"
+      }
+    ],
+    "rubric": {
+      "theme": {
+        "status": "warn",
+        "issue_count": 1,
+        "codes": [
+          "llm.controlling_idea_stakes_mismatch"
+        ]
+      },
+      "characters": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "plot": {
+        "status": "warn",
+        "issue_count": 5,
+        "codes": [
+          "llm.central_truth_not_paid_off",
+          "llm.contradictory_clue_intent",
+          "llm.final_reversal_item_unplanted",
+          "llm.key_lock_payoff_mismatch",
+          "llm.rescue_choice_unsupported"
+        ]
+      },
+      "pacing": {
+        "status": "warn",
+        "issue_count": 2,
+        "codes": [
+          "llm.impossible_tidal_compression",
+          "llm.parallel_locations_same_anchor"
+        ]
+      },
+      "style": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "foreshadowing": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "knowledge": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "consistency": {
+        "status": "pass",
+        "issue_count": 0,
+        "codes": []
+      },
+      "llm": {
+        "status": "warn",
+        "issue_count": 8,
+        "codes": [
+          "llm.central_truth_not_paid_off",
+          "llm.contradictory_clue_intent",
+          "llm.controlling_idea_stakes_mismatch",
+          "llm.final_reversal_item_unplanted",
+          "llm.impossible_tidal_compression",
+          "llm.key_lock_payoff_mismatch",
+          "llm.parallel_locations_same_anchor",
+          "llm.rescue_choice_unsupported"
+        ]
+      }
+    }
+  },
+  "eight_gap_hits": {
+    "deterministic": {},
+    "llm_review": {}
+  },
+  "context_depth": {
+    "protagonist_profile": {
+      "name": "记者",
+      "desire": "在满潮之前查清守塔人在灯塔与旧码头之间究竟遭遇了什么，并把这封信带回它该去的地方。",
+      "fear": "害怕自己一到岛上就发现，守塔人的失踪和你压下的那三天有关；也怕让岛上另一群人替你背下所有的沉默。",
+      "flaw": "习惯把线索攥在自己手里，宁可独自下暗道也不愿分给别人；一旦有人被牵进来，就会为保住对方而放弃追下去。",
+      "mask": "冷静、礼貌、问句一个接一个，用笔记本挡住所有情绪。",
+      "suppressed_pressure": "你反复把“我来晚了三天”这句话压回喉咙，改用核对与追问把它盖住；每当潮声里那段低语响起，你第一反应不是怕，而是去看笔记本上有没有那三天。",
+      "stakes": "若查不出真相，守塔人的信会永久沉默，你压下的那三天将变成你亲手替他封的口；若查出来，信里那些名字会换来岛上几家人的生计与安全。",
+      "personal_cost": "公开真相意味着承认自己压过信，暴露你与守塔人的私人约定，并让林伯、周秀一家和他们的孩子一起被卷进陆敬堂的账里；你带出的每一样证据都可能是从别人手里夺来的。",
+      "relationship_binding": "重要之人：失踪的守塔人（你答应过替他查一件事）；意义深长之地：海边的旧灯塔（灯灭的那夜你在岛外）；珍贵之物：采访笔记本（夹着他最后一封信和半页没写完的提纲）。"
+    },
+    "current_scene_goal": "必须兑现的事实：满潮前半小时，旧码头石阶缝里卡着沾泥衣物碎片和踩灭的烟头；碎片属于守塔人，说明他最后在此被拖向暗道。调查者可取得‘现场的物证’并持有。",
+    "protagonist_stakes_in_scene": {
+      "stakes": "若查不出「失踪的守塔人」在海边的旧灯塔的真相，调查者会失去与这段旧事相连的重要关系（与「失踪的守塔人」相关的旧日关系），并背负未能阻止隐瞒的愧疚。",
+      "personal_cost": "公开「有人利用潮汐和孤岛地形隐藏见不得光的交易」需要暴露自己的旧案牵连，并承担被幕后之人追查或关系破裂的代价。",
+      "relationship_binding": "与「失踪的守塔人」相关的旧日关系",
+      "fear": "害怕「失踪者被带入潮线以下的暗道，潮水掩盖了进出痕迹」被说破后，自己或关系绑定之人成为下一个被追查的对象。"
+    }
+  },
+  "action_error": "",
+  "collaboration": {
+    "ask_player": {
+      "asked": 0,
+      "answered": 0,
+      "unanswered": 0,
+      "answer_rate": null
+    },
+    "story_collaboration": {
+      "brief_edits": 0,
+      "draft_approvals": 0,
+      "draft_rejections": 0,
+      "draft_materialized": 0,
+      "brief_applied": 0,
+      "brief_adoption_rate": null,
+      "draft_adoption_rate": null
+    },
+    "player_collaboration": {
+      "edit_total": 0,
+      "edit_turns": 0,
+      "narration_swipes": 0,
+      "gm_approval_approved": 0,
+      "gm_approval_rejected": 0,
+      "player_refusals": 0,
+      "corrections": 0,
+      "failed_turns": 0,
+      "fallback_turns": 0,
+      "validation_blocked_turns": 0,
+      "recovery_turns": 0,
+      "recovery_next_turn_completed": 0,
+      "recovery_completion_rate": null
+    },
+    "terminal_wait": {
+      "events": 0,
+      "with_info_or_cost": 0,
+      "info_or_cost_rate": null,
+      "responded": 0,
+      "response_rate": null
+    },
+    "turn_taking": {
+      "human_action_turns": 1,
+      "rotations": 0,
+      "out_of_turn_violations": 0,
+      "ai_direct_actions": 0,
+      "ai_authorized_actions": 0,
+      "ai_proxy_action_violations": 0,
+      "ai_duplicate_proposal_violations": 0,
+      "ai_unsolicited_proposal_violations": 0,
+      "ai_violations_total": 0
+    },
+    "ai_proposal_followups": {
+      "accepted": {
+        "resolved": 0,
+        "next_turn_completed": 0,
+        "next_turn_productive": 0
+      },
+      "rejected": {
+        "resolved": 0,
+        "next_turn_completed": 0,
+        "next_turn_productive": 0
+      },
+      "accepted_next_turn_completion_rate": null,
+      "accepted_next_turn_productive_rate": null,
+      "rejected_next_turn_completion_rate": null,
+      "rejected_next_turn_productive_rate": null
+    },
+    "feedback_reasons": {
+      "factual_error": 1,
+      "npc_inconsistent": 1
+    },
+    "feedback_by_agent": {
+      "kp_agent": {
+        "agent_type": "kp_agent",
+        "total": 1,
+        "up": 0,
+        "down": 1,
+        "helpful_rate": 0.0,
+        "by_reason": {
+          "factual_error": 1,
+          "npc_inconsistent": 1
+        }
+      },
+      "ai_player_agent": {
+        "agent_type": "ai_player_agent",
+        "total": 0,
+        "up": 0,
+        "down": 0,
+        "helpful_rate": null,
+        "by_reason": {}
+      },
+      "character_agent": {
+        "agent_type": "character_agent",
+        "total": 0,
+        "up": 0,
+        "down": 0,
+        "helpful_rate": null,
+        "by_reason": {}
+      }
+    }
+  },
+  "agent_scorecards": {
+    "kp_agent": {
+      "score": 0.429,
+      "penalties": [],
+      "rewards": []
+    },
+    "ai_player_agent": {
+      "score": 1.0,
+      "penalties": [],
+      "rewards": []
+    },
+    "character_agent": {
+      "score": null,
+      "penalties": null,
+      "rewards": null
+    }
+  },
+  "feedback_roundtrip": {
+    "submitted_reason_tags": [
+      "factual_error",
+      "npc_inconsistent"
+    ],
+    "stored_note": "时间线与现场线索不一致",
+    "listed_reason_tags": [
+      "factual_error",
+      "npc_inconsistent"
+    ]
+  }
+}

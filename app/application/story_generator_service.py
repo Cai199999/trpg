@@ -192,6 +192,22 @@ _CASE_CAUSES: dict[str, str] = {
     "ancient_relic": "失踪者被遗物引到同一处密室，随后从侧门离开",
     "default": "失踪者先被引到封闭地点，随后被转移，现场痕迹被人为整理过",
 }
+_CASE_ANTAGONISTS: dict[str, str] = {
+    "urban_legend": "借传闻散布假消息的知情者",
+    "mystery": "旧案经办人中的隐瞒者",
+    "castle": "掌管旧宅钥匙的家族代理人",
+    "train": "冒用身份的包厢乘客",
+    "snow": "掌握补给仓钥匙的被困者",
+    "ocean": "熟悉潮汐暗道的联络人",
+    "cosmic_horror": "主持秘密仪式的召集人",
+    "occult": "按禁忌记载行事的守护者",
+    "asylum": "改写病历的值班医师",
+    "ancient_relic": "负责转移遗物的守物人",
+    "default": "幕后主使",
+}
+_ENTRY_KEY_ITEM_NAME = "现场的物证"
+_ENTRY_KEY_ITEM_OWNER = "调查者"
+
 _CASE_EVIDENCE_PIECES: tuple[str, ...] = (
     "沾着泥水的衣物碎片",
     "被撕去一角的纸页",
@@ -1916,7 +1932,7 @@ class StoryGeneratorService:
             ),
             "document": (
                 f"来自「{node_title}」可翻阅的纸页与记录；"
-                "需要先取得现场物证并成功完成调查检定。"
+                f"需要先取得「{key_item_name}」并成功完成调查检定。"
             ),
             "testimony": (
                 f"来自知情者对「{node_title}」的证词；"
@@ -1983,6 +1999,9 @@ class StoryGeneratorService:
             ),
             "motive": _CASE_MOTIVES.get(element_id, _CASE_MOTIVES["default"]),
             "cause": _CASE_CAUSES.get(element_id, _CASE_CAUSES["default"]),
+            "antagonist": _CASE_ANTAGONISTS.get(
+                element_id, _CASE_ANTAGONISTS["default"]
+            ),
             "element": element_label,
             "mechanic": mechanic_label,
             "causal_chain": [],
@@ -2031,10 +2050,17 @@ class StoryGeneratorService:
             detail = (
                 f"{time_anchor}，{subject}在{place}附近留下{piece}；{what}"
             )
-            statement = (
-                f"{time_anchor}，{subject}与「{spec.get('title','')}」发现的"
-                f"{piece}有关：{what}。"
-            )
+            if is_entry:
+                statement = (
+                    f"{time_anchor}，{subject}与「{spec.get('title','')}」发现的"
+                    f"{piece}有关：{what}；调查者可在此取得并持有"
+                    f"「{_ENTRY_KEY_ITEM_NAME}」。"
+                )
+            else:
+                statement = (
+                    f"{time_anchor}，{subject}与「{spec.get('title','')}」发现的"
+                    f"{piece}有关：{what}；调查者可在现场取得并核对相关痕迹。"
+                )
             fact = {
                 "id": f"fact_{spec.get('id','')}",
                 "node_id": spec.get("id"),
@@ -2060,13 +2086,30 @@ class StoryGeneratorService:
         """引子节点给一件与现场有关的公共关键道具，后续可以拿来追问。"""
         if spec["id"] != "kn_01":
             return []
+        node_title = str(spec.get("title") or "入口")
         return [
             {
-                "name": "现场的物证",
+                "name": _ENTRY_KEY_ITEM_NAME,
                 "description": (
-                    f"在「{spec['title']}」里找到的物件，也许能拿给知情者看。"
+                    f"在「{node_title}」里找到的物件，也许能拿给知情者看。"
                 ),
                 "clue_id": clue_id,
+                "owner_type": "node",
+                "owner": f"节点「{node_title}」现场",
+                "acquire_path": f"在「{node_title}」调查或检定后取得并持有",
+                "key_item_provenance": {
+                    "item_name": _ENTRY_KEY_ITEM_NAME,
+                    "setup_node": spec["id"],
+                    "source_node": spec["id"],
+                    "clue_id": clue_id,
+                    "owner_type": "node",
+                    "owner": f"节点「{node_title}」现场",
+                    "acquire_path": f"在「{node_title}」调查或检定后取得并持有",
+                    "source_note": (
+                        f"由节点「{node_title}」的现场线索或调查取得，"
+                        f"取得后由{_ENTRY_KEY_ITEM_OWNER}携带保管。"
+                    ),
+                },
             }
         ]
 

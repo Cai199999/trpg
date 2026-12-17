@@ -416,6 +416,22 @@ def test_turn_order_initialized_enforced_and_advanced() -> None:
         assert False, "should reject out-of-turn action"
     except GameError as exc:
         assert exc.code == "NOT_YOUR_TURN"
+    from app.infrastructure.db.models import Event
+
+    with db_session() as session:
+        violations = list(
+            session.scalars(
+                select(Event).where(
+                    Event.room_id == room_id,
+                    Event.type == "turn.violation",
+                )
+            ).all()
+        )
+        assert len(violations) == 1
+        assert (violations[0].payload_json or {}).get("kind") == "out_of_turn"
+        assert (violations[0].payload_json or {}).get("expected_member_id") == (
+            state["turn_member_id"]
+        )
     service.act(room_id, "我查看门厅", profile_id=host["id"])
     with db_session() as session:
         room = session.get(Room, room_id)

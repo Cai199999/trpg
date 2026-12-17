@@ -14,7 +14,11 @@ import copy
 from typing import Any, Callable
 
 from app.config import settings
-from app.domain.story_depth import ensure_story_depth, story_depth_report
+from app.domain.story_depth import (
+    ensure_story_depth,
+    story_depth_report,
+    story_quality_issues,
+)
 from app.domain.story_foreshadow import foreshadow_state_report
 from app.domain.story_planning import (
     check_story_consistency,
@@ -54,6 +58,7 @@ _DIMENSION_BY_PREFIX = {
     "scene": "pacing",
     "timeline": "plot",
     "causal": "plot",
+    "item": "knowledge",
     "knowledge_boundary": "knowledge",
     "foreshadowing": "foreshadowing",
     "style": "style",
@@ -303,6 +308,13 @@ class StoryReviewService:
                 "pacing.backsegment_degradation",
                 "后段场景计划完整率明显低于前段（疑似高开低走）",
             )
+        for item in story_quality_issues(data):
+            issues.append(
+                {
+                    **item,
+                    "dimension": _dimension_for_code(str(item.get("code") or "")),
+                }
+            )
         # 去重相同 code/detail。
         deduped: list[dict[str, Any]] = []
         seen: set[tuple[str, str]] = set()
@@ -398,6 +410,9 @@ class StoryReviewService:
                     for node in (story.get("key_nodes") or [])
                     if isinstance(node, dict)
                 ],
+                "antagonist": story.get("antagonist") or {},
+                "protagonist_profile": story.get("protagonist_profile") or {},
+                "timeline_anchors": story.get("timeline_anchors") or [],
                 "desire_conflict_events": story.get("desire_conflict_events") or [],
                 "foreshadowing_records": [
                     {

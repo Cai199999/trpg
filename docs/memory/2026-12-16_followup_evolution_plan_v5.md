@@ -196,3 +196,27 @@
 - 伏笔超期 warning 仍存在；60/长档生成审查存在 warning；
 - KP/AI 玩家反馈样本与角色一致性诊断尚未采集，基线中如实保留 `null/not_collected`；
 - 下一阶段按计划进入 P1：反馈入口增强、协同事件采样补齐、消化 8 条真实 LLM 评审问题。
+
+## 十、P1 进展（2026-12-17，已完成）
+
+### 已完成
+- P1-1 反馈入口增强：
+  - 新增 `app/domain/agent_feedback.py` 原因标签规则表与 `Feedback.comment` 结构化编解码（不改表结构）；
+  - `POST /api/v1/feedback/agent-message` 支持 `reason_tags`，新增 `GET /api/v1/feedback/agent-message/reasons`；
+  - 前端点击 👍/👎 后可选原因标签 + 一句话备注，保持气泡右下角紧凑样式；
+  - 反馈可按 Agent 与原因聚合（`summarize_agent_feedback.by_reason`、飞轮跨房间聚合）。
+- P1-2 协同事件采样补齐：
+  - 事件补齐：`story.prep.updated`、`room.published/story.finalized` 故事改稿采纳字段、AI 提议 `narrative_seq` 与采纳/跳过状态字段、`action.declared/question.answered` 编辑元数据、`turn.violation`；
+  - `summarize_collaboration` 新增 `story_collaboration / ai_proposal_followups / player_collaboration / ask_player / terminal_wait / turn_taking`；
+  - 接入 `flywheel_service` 聚合与 `report_markdown`，KP 与 AI 玩家独立 `penalties/rewards` 规则接入归因。
+- 消化真实 LLM 评审 8 条问题：
+  - NPC 差异化、反派 `antagonist` 实体化、主角 stakes 进入场景简报、关键道具 `key_item_provenance`、物品归属/获取路径、reveal 前 setup（error）、时间锚 `timeline_anchors` 与数字时间校验、单幕信息密度上限；
+  - 分层 LLM 提示与 blueprint 字段同步；`tests/test_story_quality_gaps.py` 覆盖确定性拦截/补齐。
+- 真实模型验收：
+  - `scripts/p1_quality_acceptance.py`，新库 `data/p1_quality_acceptance_20261217d.db`，`deepseek-flash`，分层六阶段全部 ok；
+  - 确定性审查 `ok=true`、error 0、warning 0，旧 8 类问题命中 0；真实 LLM 深度评审 `max_tokens=16384` 成功（8 条新软 warning，非旧 8 类）；
+  - 验收记录：`docs/memory/2026-12-17_p1_feedback_collab_quality_acceptance.md`；
+  - 全量测试 **890 passed**，分层检查 **PASS**（11 层 / 134 模块）。
+
+### 后续
+- 按计划进入 P2：LLM 深度评审可选闭环、分层生成缓存/异步/默认策略、长档与实验管理。

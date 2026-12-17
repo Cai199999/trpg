@@ -33,8 +33,10 @@ const state = {
   questionEditCount: 0,
   feedbackScores: {},
   feedbackSubmittedRoomId: null,
-  // 单条 Agent 输出反馈（赞/踩）：key = roomId:agentType:messageId -> up/down。
+  // 单条 Agent 输出反馈：key = roomId:agentType:messageId -> {rating, reason_tags, note}。
   agentMessageFeedback: {},
+  // 原因标签由后端接口下发，避免前端另写一份规则数据。
+  agentFeedbackReasons: null,
   retainedRoomIds: new Set(),
   characterData: null,
   characterSheet: null,
@@ -1721,7 +1723,34 @@ function feedbackIconSvg(kind) {
   return wrap;
 }
 
-async function submitAgentMessageFeedback(agentType, messageId, rating) {
+async function loadAgentFeedbackReasons() {
+  if (Array.isArray(state.agentFeedbackReasons)) return state.agentFeedbackReasons;
+  try {
+    const data = await request("/api/v1/feedback/agent-message/reasons");
+    state.agentFeedbackReasons = Array.isArray(data?.items) ? data.items : [];
+  } catch (error) {
+    state.agentFeedbackReasons = [];
+  }
+  return state.agentFeedbackReasons;
+}
+
+function agentFeedbackEntry(key) {
+  const raw = state.agentMessageFeedback[key];
+  if (!raw) return { rating: "", reason_tags: [], note: "" };
+  if (typeof raw === "string") return { rating: raw, reason_tags: [], note: "" };
+  return {
+    rating: raw.rating || "",
+    reason_tags: Array.isArray(raw.reason_tags) ? [...raw.reason_tags] : [],
+    note: raw.note || "",
+  };
+}
+
+async function submitAgentMessageFeedback(
+  agentType,
+  messageId,
+  rating,
+  options = {}
+) {
   if (!state.activeProfile) {
     showToast("请先登录并选择档案");
     return false;
@@ -1731,7 +1760,8 @@ async function submitAgentMessageFeedback(agentType, messageId, rating) {
     agent_type: agentType,
     message_id: String(messageId),
     rating,
-    comment: "",
+    comment: String(options.note || ""),
+    reason_tags: Array.isArray(options.reasonTags) ? options.reasonTags : [],
   };
   const trySend = async (roomId) =>
     request("/api/v1/feedback/agent-message", {
@@ -1750,10 +1780,16 @@ async function submitAgentMessageFeedback(agentType, messageId, rating) {
         throw error;
       }
     }
+    const hasDetail =
+      basePayload.reason_tags.length > 0 || basePayload.comment.trim();
     showToast(
       rating === "up"
-        ? "感谢反馈：这条回复有帮助"
-        : "感谢反馈：已记录需要改进"
+        ? hasDetail
+          ? "感谢反馈：已记录有帮助的原因"
+          : "感谢反馈：这条回复有帮助"
+        : hasDetail
+          ? "感谢反馈：已记录需要改进的原因"
+          : "感谢反馈：已记录需要改进"
     );
     return true;
   } catch (error) {
@@ -1762,16 +1798,118 @@ async function submitAgentMessageFeedback(agentType, messageId, rating) {
   }
 }
 
+function closeAgentFeedbackPanel(bubble) {
+  if (!bubble) return;
+  bubble.querySelectorAll(".agent-feedback-panel").forEach((node) => node.remove());
+}
+
+async function openAgentFeedbackPanel(bubble, { agentType, messageId, rating, key }) {
+  closeAgentFeedbackPanel(bubble);
+  const entry = agentFeedbackEntry(key);
+  const panel = document.createElement("div");
+  panel.className = "agent-feedback-panel";
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", "补充反馈原因");
+  panel.addEventListener("click", (event) => event.stopPropagation());
+
+  const head = document.createElement("div");
+  head.className = "agent-feedback-panel-head";
+  const title = document.createElement("span");
+  title.textContent = rating === "up" ? "为什么有帮助？" : "哪里需要改进？";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "agent-feedback-panel-close";
+  close.setAttribute("aria-label", "关闭反馈面板");
+  close.textContent = "×";
+  close.addEventListener("click", (event) => {
+    event.stopPropagation();
+    closeAgentFeedbackPanel(bubble);
+  });
+  head.append(title, close);
+
+  const tagsWrap = document.createElement("div");
+  tagsWrap.className = "agent-feedback-tags";
+  const selected = new Set(entry.reason_tags || []);
+  const note = document.createElement("input");
+  note.type = "text";
+  note.className = "agent-feedback-note";
+  note.maxLength = 200;
+  note.placeholder = "一句话备注（可选）";
+  note.value = entry.note || "";
+  note.addEventListener("click", (event) => event.stopPropagation());
+
+  const actions = document.createElement("div");
+  actions.className = "agent-feedback-panel-actions";
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "agent-feedback-save";
+  save.textContent = "保存原因";
+  save.addEventListener("click", async (event) => {
+    event.stopPropagation();
+    save.disabled = true;
+    const ok = await submitAgentMessageFeedback(agentType, messageId, rating, {
+      reasonTags: [...selected],
+      note: note.value.trim(),
+    });
+    save.disabled = false;
+    if (!ok) return;
+    state.agentMessageFeedback[key] = {
+      rating,
+      reason_tags: [...selected],
+      note: note.value.trim(),
+    };
+    closeAgentFeedbackPanel(bubble);
+  });
+  actions.appendChild(save);
+
+  panel.append(head, tagsWrap, note, actions);
+
+  // 先挂载再异步取标签，避免加载期间遮住气泡点击。
+  bubble.appendChild(panel);
+  const reasons = await loadAgentFeedbackReasons();
+  if (!panel.isConnected) return;
+  const applicable = reasons.filter(
+    (item) => Array.isArray(item.ratings) && item.ratings.includes(rating)
+  );
+  for (const reason of applicable) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "agent-feedback-tag";
+    chip.dataset.reason = reason.code;
+    chip.textContent = reason.label;
+    chip.setAttribute("aria-pressed", selected.has(reason.code) ? "true" : "false");
+    chip.classList.toggle("active", selected.has(reason.code));
+    chip.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (selected.has(reason.code)) selected.delete(reason.code);
+      else selected.add(reason.code);
+      const active = selected.has(reason.code);
+      chip.classList.toggle("active", active);
+      chip.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    tagsWrap.appendChild(chip);
+  }
+}
+
 function appendAgentFeedbackControl(bubble, { agentType, messageId }) {
   if (!bubble || !agentType) return;
   const key = agentFeedbackKey(agentType, messageId);
-  const current = state.agentMessageFeedback[key] || "";
+  const current = agentFeedbackEntry(key).rating;
   bubble.classList.add("has-agent-feedback");
   const toolbar = document.createElement("div");
   toolbar.className = "agent-feedback";
   if (current) toolbar.classList.add("has-active");
   toolbar.setAttribute("role", "group");
   toolbar.setAttribute("aria-label", "这条回复有帮助吗？");
+  toolbar.addEventListener("click", (event) => event.stopPropagation());
+  const syncButtons = (rating) => {
+    toolbar.classList.toggle("has-active", Boolean(rating));
+    toolbar.querySelectorAll(".agent-feedback-btn").forEach((item) => {
+      const active = item.classList.contains(rating);
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  };
   const makeButton = (rating, label) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -1783,27 +1921,26 @@ function appendAgentFeedbackControl(bubble, { agentType, messageId }) {
     button.appendChild(feedbackIconSvg(rating));
     button.addEventListener("click", async (event) => {
       event.stopPropagation();
-      const prev = state.agentMessageFeedback[key] || "";
-      state.agentMessageFeedback[key] = rating;
-      toolbar.classList.add("has-active");
-      toolbar.querySelectorAll(".agent-feedback-btn").forEach((item) => {
-        const active = item.classList.contains(rating);
-        item.classList.toggle("active", active);
-        item.setAttribute("aria-pressed", active ? "true" : "false");
+      const prev = agentFeedbackEntry(key);
+      const same = prev.rating === rating;
+      const next = {
+        rating,
+        reason_tags: same ? prev.reason_tags : [],
+        note: same ? prev.note : "",
+      };
+      state.agentMessageFeedback[key] = next;
+      syncButtons(rating);
+      const ok = await submitAgentMessageFeedback(agentType, messageId, rating, {
+        reasonTags: next.reason_tags,
+        note: next.note,
       });
-      const ok = await submitAgentMessageFeedback(
-        agentType,
-        messageId,
-        rating
-      );
       if (!ok) {
         state.agentMessageFeedback[key] = prev;
-        toolbar.querySelectorAll(".agent-feedback-btn").forEach((item) => {
-          const active = prev && item.classList.contains(prev);
-          item.classList.toggle("active", Boolean(active));
-          item.setAttribute("aria-pressed", active ? "true" : "false");
-        });
+        syncButtons(prev.rating);
+        closeAgentFeedbackPanel(bubble);
+        return;
       }
+      await openAgentFeedbackPanel(bubble, { agentType, messageId, rating, key });
     });
     return button;
   };

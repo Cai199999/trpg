@@ -256,6 +256,9 @@ class ContextService:
                     "flaw",
                     "mask",
                     "suppressed_pressure",
+                    "stakes",
+                    "personal_cost",
+                    "relationship_binding",
                 )
                 if protagonist.get(key) not in (None, "", [], {})
             }

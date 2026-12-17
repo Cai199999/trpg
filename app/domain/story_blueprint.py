@@ -67,6 +67,7 @@ CHARACTER_KEYS = (
     "character_requirements",
     "protagonist_profile",
     "character_arcs",
+    "antagonist",
 )
 OUTLINE_KEYS = (
     "case_facts",
@@ -83,6 +84,7 @@ OUTLINE_KEYS = (
     "sequences",
     "foreshadowing_records",
     "foreshadowing_plan",
+    "timeline_anchors",
     "compass",
     "rolling_plan",
     "fabula",

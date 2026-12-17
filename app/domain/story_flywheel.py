@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain.agent_feedback import decode_agent_feedback_comment
+
 STORY_TIERS: dict[str, dict[str, Any]] = {
     "story_30": {
         "key": "story_30",
@@ -141,12 +143,20 @@ def get_tier_config(tier: str | None) -> dict[str, Any]:
 def summarize_agent_feedback(feedback_rows: list[dict[str, Any]] | None) -> dict[str, Any]:
     """按 agent_type 拆分单条消息的赞/踩反馈。"""
     per_agent: dict[str, dict[str, Any]] = {
-        key: {"agent_type": key, "total": 0, "up": 0, "down": 0, "helpful_rate": None}
+        key: {
+            "agent_type": key,
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": None,
+            "by_reason": {},
+        }
         for key in AGENT_FLYWHEEL_TYPES
     }
     total = 0
     up = 0
     down = 0
+    overall_by_reason: dict[str, int] = {}
     for row in feedback_rows or []:
         if not isinstance(row, dict):
             continue
@@ -164,7 +174,14 @@ def summarize_agent_feedback(feedback_rows: list[dict[str, Any]] | None) -> dict
             continue
         bucket = per_agent.setdefault(
             agent_type,
-            {"agent_type": agent_type, "total": 0, "up": 0, "down": 0, "helpful_rate": None},
+            {
+                "agent_type": agent_type,
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": None,
+                "by_reason": {},
+            },
         )
         score = int(row.get("score") or 0)
         bucket["total"] += 1
@@ -175,17 +192,33 @@ def summarize_agent_feedback(feedback_rows: list[dict[str, Any]] | None) -> dict
         else:
             bucket["down"] += 1
             down += 1
+        for code in decode_agent_feedback_comment(row.get("comment"))["reason_tags"]:
+            bucket.setdefault("by_reason", {})[code] = (
+                bucket.setdefault("by_reason", {}).get(code, 0) + 1
+            )
+            overall_by_reason[code] = overall_by_reason.get(code, 0) + 1
     for bucket in per_agent.values():
         bucket["helpful_rate"] = (
             round(bucket["up"] / bucket["total"], 3) if bucket["total"] else None
         )
+        bucket.setdefault("by_reason", {})
     return {
         "total": total,
         "up": up,
         "down": down,
         "helpful_rate": round(up / total, 3) if total else None,
         "by_agent": per_agent,
+        "by_reason": overall_by_reason,
     }
+
+
+def _event_payload(event: dict[str, Any]) -> dict[str, Any]:
+    payload = event.get("payload") if isinstance(event, dict) else None
+    return payload if isinstance(payload, dict) else {}
+
+
+def _rate_or_none(part: int, total: int) -> float | None:
+    return round(part / total, 3) if total else None
 
 
 def summarize_collaboration(
@@ -257,10 +290,296 @@ def summarize_collaboration(
     gm_assist_rate = (
         round(gm_assist_adopted / gm_assist_queries, 3) if gm_assist_queries else None
     )
+
+    # --- 故事筹备/草稿：真人 GM 修改与采纳 ---
+    brief_edits = sum(
+        1
+        for event in events
+        if event.get("type") in {"story.prep.updated", "story.blueprint.stage_updated"}
+    ) + sum(
+        1
+        for event in events
+        if event.get("type") == "room.published"
+        and _event_payload(event).get("story_brief_edited") is True
+    )
+    draft_approvals = sum(
+        1
+        for event in events
+        if event.get("type")
+        in {"story.blueprint.stage_approved", "story.blueprint.approved"}
+    )
+    draft_rejections = sum(
+        1 for event in events if event.get("type") == "story.blueprint.stage_rejected"
+    )
+    draft_materialized = sum(
+        1
+        for event in events
+        if event.get("type") == "story.blueprint.stage_approved"
+        and _event_payload(event).get("materialized") is True
+    )
+    brief_applied = sum(
+        1
+        for event in events
+        if event.get("type") == "story.finalized"
+        and _event_payload(event).get("story_brief_applied") is True
+    )
+    story_collaboration = {
+        "brief_edits": brief_edits,
+        "draft_approvals": draft_approvals,
+        "draft_rejections": draft_rejections,
+        "draft_materialized": draft_materialized,
+        "brief_applied": brief_applied,
+        "brief_adoption_rate": _rate_or_none(brief_applied, brief_edits),
+        "draft_adoption_rate": _rate_or_none(draft_materialized, draft_approvals),
+    }
+
+    # --- AI 提议采纳/拒绝后的下一回合结果 ---
+    followups: dict[str, dict[str, int]] = {
+        "accepted": {"resolved": 0, "next_turn_completed": 0, "next_turn_productive": 0},
+        "rejected": {"resolved": 0, "next_turn_completed": 0, "next_turn_productive": 0},
+    }
+    for index, event in enumerate(events):
+        payload = _event_payload(event)
+        if event.get("type") != "room.chat":
+            continue
+        status = str(payload.get("proposal_status") or "")
+        if status not in {"accepted", "rejected"}:
+            continue
+        bucket = followups[status]
+        bucket["resolved"] += 1
+        next_narrative_idx = next(
+            (
+                later_idx
+                for later_idx in range(index + 1, len(events))
+                if events[later_idx].get("type") == "narrative.completed"
+            ),
+            None,
+        )
+        if next_narrative_idx is None:
+            continue
+        bucket["next_turn_completed"] += 1
+        productive = False
+        for later_idx in range(index + 1, next_narrative_idx + 1):
+            later = events[later_idx]
+            later_type = later.get("type")
+            if later_type in {
+                "node.resolved",
+                "clue.discovered",
+                "ending.reached",
+                "question.asked",
+            }:
+                productive = True
+                break
+            if later_type == "narrative.completed":
+                progress = _event_payload(later).get("progress")
+                if isinstance(progress, dict) and (
+                    progress.get("node_advanced") is True
+                    or bool(progress.get("clues_gained"))
+                ):
+                    productive = True
+        if productive:
+            bucket["next_turn_productive"] += 1
+    accepted_followup = followups["accepted"]
+    rejected_followup = followups["rejected"]
+    ai_proposal_followups = {
+        **followups,
+        "accepted_next_turn_completion_rate": _rate_or_none(
+            accepted_followup["next_turn_completed"], accepted_followup["resolved"]
+        ),
+        "accepted_next_turn_productive_rate": _rate_or_none(
+            accepted_followup["next_turn_productive"], accepted_followup["resolved"]
+        ),
+        "rejected_next_turn_completion_rate": _rate_or_none(
+            rejected_followup["next_turn_completed"], rejected_followup["resolved"]
+        ),
+        "rejected_next_turn_productive_rate": _rate_or_none(
+            rejected_followup["next_turn_productive"], rejected_followup["resolved"]
+        ),
+    }
+
+    # --- 玩家编辑/纠偏、失败/重试/恢复 ---
+    edit_values: list[int] = []
+    for event in events:
+        if event.get("type") not in {"action.declared", "question.answered"}:
+            continue
+        payload = _event_payload(event)
+        try:
+            edit_values.append(max(0, int(payload.get("edit_count") or 0)))
+        except (TypeError, ValueError):
+            edit_values.append(0)
+    narration_swipes = sum(1 for event in events if event.get("type") == "narration.swiped")
+    gm_approval_approved = sum(
+        1 for event in events if event.get("type") == "gm.approval.approved"
+    )
+    gm_approval_rejected = sum(
+        1 for event in events if event.get("type") == "gm.approval.rejected"
+    )
+    player_refusals = sum(1 for event in events if event.get("type") == "player.refused")
+    failed_turns = sum(1 for event in events if event.get("type") == "turn.invalid")
+    fallback_turns = sum(1 for event in events if event.get("type") == "llm.fallback")
+    validation_blocked_turns = sum(
+        1 for event in events if event.get("type") == "narration.validation_blocked"
+    )
+    recovery_indices = [
+        index for index, event in enumerate(events) if event.get("type") == "recovery.node.created"
+    ]
+    recovery_followed = sum(
+        1
+        for index in recovery_indices
+        if any(
+            later.get("type") == "narrative.completed" for later in events[index + 1 :]
+        )
+    )
+    player_collaboration = {
+        "edit_total": sum(edit_values),
+        "edit_turns": sum(1 for value in edit_values if value > 0),
+        "narration_swipes": narration_swipes,
+        "gm_approval_approved": gm_approval_approved,
+        "gm_approval_rejected": gm_approval_rejected,
+        "player_refusals": player_refusals,
+        "corrections": narration_swipes + gm_approval_rejected,
+        "failed_turns": failed_turns,
+        "fallback_turns": fallback_turns,
+        "validation_blocked_turns": validation_blocked_turns,
+        "recovery_turns": len(recovery_indices),
+        "recovery_next_turn_completed": recovery_followed,
+        "recovery_completion_rate": _rate_or_none(
+            recovery_followed, len(recovery_indices)
+        ),
+    }
+
+    # --- ask_player 回答率与终局等待信息/代价响应 ---
+    ask_unanswered = max(0, questions_asked - questions_answered)
+    wait_events: list[tuple[int, dict[str, Any]]] = [
+        (index, _event_payload(event))
+        for index, event in enumerate(events)
+        if event.get("type") == "node.choice_required"
+    ]
+    wait_with_info = 0
+    wait_responded = 0
+    for index, payload in wait_events:
+        wait = payload.get("terminal_wait")
+        if isinstance(wait, dict) and (
+            bool(wait.get("new_info"))
+            or bool(wait.get("consequence"))
+            or bool(payload.get("clues_gained"))
+        ):
+            wait_with_info += 1
+        if any(
+            later.get("type") in {"action.declared", "ending.reached"}
+            for later in events[index + 1 :]
+        ):
+            wait_responded += 1
+    ask_player_metrics = {
+        "asked": questions_asked,
+        "answered": questions_answered,
+        "unanswered": ask_unanswered,
+        "answer_rate": ask_answer_rate,
+    }
+    terminal_wait_metrics = {
+        "events": len(wait_events),
+        "with_info_or_cost": wait_with_info,
+        "info_or_cost_rate": _rate_or_none(wait_with_info, len(wait_events)),
+        "responded": wait_responded,
+        "response_rate": _rate_or_none(wait_responded, len(wait_events)),
+    }
+
+    # --- 多人轮转与 AI 不抢话/不代答违规 ---
+    human_actors: list[int] = []
+    for event in events:
+        if event.get("type") != "action.declared":
+            continue
+        payload = _event_payload(event)
+        if payload.get("ai") is True:
+            continue
+        try:
+            human_actors.append(int(payload.get("member_id") or 0))
+        except (TypeError, ValueError):
+            continue
+    turn_rotations = sum(
+        1
+        for before, after in zip(human_actors, human_actors[1:])
+        if before != after
+    )
+    out_of_turn_violations = sum(
+        1 for event in events if event.get("type") == "turn.violation"
+    )
+    proposal_groups: dict[tuple[int, int], int] = {}
+    unsolicited_proposals = 0
+    action_pending = False
+    accepted_members: list[int] = []
+    accepted_resolution_events = 0
+    ai_direct_actions = 0
+    ai_authorized_actions = 0
+    ai_proxy_action_violations = 0
+    for event in events:
+        event_type = event.get("type")
+        payload = _event_payload(event)
+        if event_type == "narrative.completed":
+            action_pending = False
+        elif event_type == "action.declared":
+            action_pending = True
+            if payload.get("ai") is True:
+                ai_direct_actions += 1
+                try:
+                    actor_id = int(payload.get("member_id") or 0)
+                except (TypeError, ValueError):
+                    actor_id = 0
+                if accepted_resolution_events > 0:
+                    if actor_id in accepted_members:
+                        accepted_members.remove(actor_id)
+                        ai_authorized_actions += 1
+                    else:
+                        ai_proxy_action_violations += 1
+        elif event_type == "room.chat":
+            status = str(payload.get("proposal_status") or "")
+            if status in {"accepted", "rejected"}:
+                accepted_resolution_events += 1
+                if status == "accepted":
+                    try:
+                        accepted_members.append(int(payload.get("proposal_member_id") or 0))
+                    except (TypeError, ValueError):
+                        pass
+            if payload.get("proposal_id") and payload.get("ai") is True:
+                if action_pending:
+                    unsolicited_proposals += 1
+                narrative_seq = payload.get("narrative_seq")
+                member_id = payload.get("proposal_member_id") or payload.get("member_id")
+                if narrative_seq is not None and member_id is not None:
+                    try:
+                        key = (int(member_id), int(narrative_seq))
+                    except (TypeError, ValueError):
+                        key = None
+                    if key is not None:
+                        proposal_groups[key] = proposal_groups.get(key, 0) + 1
+    duplicate_proposals = sum(max(0, count - 1) for count in proposal_groups.values())
+    turn_taking = {
+        "human_action_turns": len(human_actors),
+        "rotations": turn_rotations,
+        "out_of_turn_violations": out_of_turn_violations,
+        "ai_direct_actions": ai_direct_actions,
+        "ai_authorized_actions": ai_authorized_actions,
+        "ai_proxy_action_violations": ai_proxy_action_violations,
+        "ai_duplicate_proposal_violations": duplicate_proposals,
+        "ai_unsolicited_proposal_violations": unsolicited_proposals,
+        "ai_violations_total": (
+            out_of_turn_violations
+            + ai_proxy_action_violations
+            + duplicate_proposals
+            + unsolicited_proposals
+        ),
+    }
+
     return {
         "questions_asked": questions_asked,
         "questions_answered": questions_answered,
         "ask_answer_rate": ask_answer_rate,
+        "ask_player": ask_player_metrics,
+        "story_collaboration": story_collaboration,
+        "ai_proposal_followups": ai_proposal_followups,
+        "player_collaboration": player_collaboration,
+        "terminal_wait": terminal_wait_metrics,
+        "turn_taking": turn_taking,
         "terminal_wait_turns": terminal_wait_events,
         "ending_choice_source": ending_choice_source,
         "explicit_ending": explicit_ending,
@@ -361,6 +680,55 @@ def summarize_agent_flywheels(
         )
     )
     kp_feedback = fb("kp_agent")
+    player_collab = (
+        collab.get("player_collaboration")
+        if isinstance(collab.get("player_collaboration"), dict)
+        else {}
+    )
+    terminal_wait = (
+        collab.get("terminal_wait")
+        if isinstance(collab.get("terminal_wait"), dict)
+        else {}
+    )
+    story_collab = (
+        collab.get("story_collaboration")
+        if isinstance(collab.get("story_collaboration"), dict)
+        else {}
+    )
+    turn_taking = (
+        collab.get("turn_taking")
+        if isinstance(collab.get("turn_taking"), dict)
+        else {}
+    )
+    followups = (
+        collab.get("ai_proposal_followups")
+        if isinstance(collab.get("ai_proposal_followups"), dict)
+        else {}
+    )
+    kp_penalties: list[str] = []
+    kp_rewards: list[str] = []
+    if int(player_collab.get("failed_turns") or 0) > 0:
+        kp_penalties.append("kp.turn_invalid")
+    if int(terminal_wait.get("events") or 0) > int(
+        terminal_wait.get("with_info_or_cost") or 0
+    ):
+        kp_penalties.append("kp.terminal_wait_without_info_or_cost")
+    if int(collab.get("questions_asked") or 0) > int(
+        collab.get("questions_answered") or 0
+    ):
+        kp_penalties.append("kp.ask_player_unanswered")
+    if int(story_collab.get("draft_rejections") or 0) > 0:
+        kp_penalties.append("kp.story_draft_rejected")
+    if int(player_collab.get("corrections") or 0) > 0:
+        kp_rewards.append("kp.player_correction_sampled")
+    if int(story_collab.get("brief_applied") or 0) > 0:
+        kp_rewards.append("kp.story_brief_adopted")
+    if int(collab.get("questions_answered") or 0) > 0 and float(
+        collab.get("ask_answer_rate") or 0
+    ) >= 0.8:
+        kp_rewards.append("kp.ask_player_responsive")
+    if int(collab.get("gm_assist_adopted") or 0) > 0:
+        kp_rewards.append("kp.gm_assist_adopted")
     kp_components = [
         (0.25, metrics.get("required_fact_recall_avg") if isinstance(metrics.get("required_fact_recall_avg"), (int, float)) else None),
         (0.20, metrics.get("clue_source_visibility_avg") if isinstance(metrics.get("clue_source_visibility_avg"), (int, float)) else None),
@@ -375,6 +743,10 @@ def summarize_agent_flywheels(
         "gm_assist_adoption_rate": collab.get("gm_assist_adoption_rate"),
         "story_review_ok": bool(metrics.get("story_review_ok", True)),
         "leaks_total": leaks_total,
+        "penalties": kp_penalties,
+        "rewards": kp_rewards,
+        "penalty_count": len(kp_penalties),
+        "reward_count": len(kp_rewards),
         "score": _weighted_available(kp_components),
     }
 
@@ -387,12 +759,37 @@ def summarize_agent_flywheels(
         (0.20, ai_feedback.get("helpful_rate") if isinstance(ai_feedback.get("helpful_rate"), (int, float)) else None),
         (0.20, 1.0 if not (collab.get("ai_player_messages") or 0) or collab.get("ai_player_messages", 0) >= 0 else None),
     ]
+    ai_penalties: list[str] = []
+    ai_rewards: list[str] = []
+    if int(turn_taking.get("ai_duplicate_proposal_violations") or 0) > 0:
+        ai_penalties.append("ai.duplicate_proposals")
+    if int(turn_taking.get("ai_unsolicited_proposal_violations") or 0) > 0:
+        ai_penalties.append("ai.unsolicited_proposals")
+    if int(turn_taking.get("ai_proxy_action_violations") or 0) > 0:
+        ai_penalties.append("ai.proxy_action")
+    if int(proposals.get("pending") or 0) > 0:
+        ai_penalties.append("ai.pending_proposals")
+    if int(proposals.get("rejected") or 0) > 0:
+        ai_penalties.append("ai.rejected_proposals")
+    if int(proposals.get("accepted") or 0) > 0:
+        ai_rewards.append("ai.proposals_accepted")
+    accepted_followup = (
+        followups.get("accepted") if isinstance(followups.get("accepted"), dict) else {}
+    )
+    if int(accepted_followup.get("next_turn_completed") or 0) > 0:
+        ai_rewards.append("ai.accepted_followup_completed")
+    if int(ai_feedback.get("up") or 0) > 0:
+        ai_rewards.append("ai.helpful_feedback")
     ai_player_agent = {
         "agent_type": "ai_player_agent",
         "label": AGENT_FLYWHEEL_TYPES["ai_player_agent"]["label"],
         "feedback": ai_feedback,
         "proposals": dict(proposals),
         "ai_player_messages": int(collab.get("ai_player_messages", 0) or 0),
+        "penalties": ai_penalties,
+        "rewards": ai_rewards,
+        "penalty_count": len(ai_penalties),
+        "reward_count": len(ai_rewards),
         "score": _weighted_available(ai_components),
     }
 
@@ -689,6 +1086,60 @@ def failure_attribution(
         add("collaboration", "ai_player.pending_proposals", "AI 玩家提议未处理", "warning")
     if int(collab.get("gm_assist_queries") or 0) > 0 and not collab.get("gm_assist_adopted"):
         add("collaboration", "kp.gm_assist_unused", "GM 辅助建议未被采纳", "warning")
+    player_collab = (
+        collab.get("player_collaboration")
+        if isinstance(collab.get("player_collaboration"), dict)
+        else {}
+    )
+    terminal_wait = (
+        collab.get("terminal_wait")
+        if isinstance(collab.get("terminal_wait"), dict)
+        else {}
+    )
+    turn_taking = (
+        collab.get("turn_taking")
+        if isinstance(collab.get("turn_taking"), dict)
+        else {}
+    )
+    if int(player_collab.get("failed_turns") or 0) > 0:
+        add(
+            "collaboration",
+            "kp.turn_invalid",
+            f"无效/重试回合 {player_collab.get('failed_turns')} 次",
+            "warning",
+        )
+    if int(terminal_wait.get("events") or 0) > int(
+        terminal_wait.get("with_info_or_cost") or 0
+    ):
+        add(
+            "collaboration",
+            "kp.terminal_wait_without_info_or_cost",
+            "存在没有信息增量或代价的终局等待回合",
+            "warning",
+        )
+    if int(collab.get("questions_asked") or 0) > int(
+        collab.get("questions_answered") or 0
+    ):
+        add(
+            "collaboration",
+            "kp.ask_player_unanswered",
+            "存在未回答的 ask_player 提问",
+            "warning",
+        )
+    if int(turn_taking.get("out_of_turn_violations") or 0) > 0:
+        add(
+            "collaboration",
+            "turn.out_of_turn_violation",
+            f"玩家越序行动 {turn_taking.get('out_of_turn_violations')} 次",
+            "warning",
+        )
+    if int(turn_taking.get("ai_violations_total") or 0) > 0:
+        add(
+            "collaboration",
+            "ai.turn_taking_violation",
+            f"AI 提议/代答违规 {turn_taking.get('ai_violations_total')} 次",
+            "warning",
+        )
     helpful = data.get("helpful_rate")
     if isinstance(helpful, (int, float)) and helpful < 0.7:
         add("collaboration", "feedback.low_helpful", f"有帮助反馈率偏低：{helpful}", "warning")

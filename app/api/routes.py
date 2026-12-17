@@ -1189,6 +1189,14 @@ def submit_feedback(room_id: int, payload: FeedbackRequest) -> dict:
     )
 
 
+@router.get("/feedback/agent-message/reasons")
+def agent_message_feedback_reasons(rating: str | None = Query(default=None)) -> dict:
+    """返回单条 Agent 反馈可选的原因标签，供前端动态渲染。"""
+    from app.domain.agent_feedback import list_agent_feedback_reasons
+
+    return {"items": list_agent_feedback_reasons(rating)}
+
+
 @router.post("/feedback/agent-message")
 def submit_agent_message_feedback(payload: AgentMessageFeedbackRequest) -> dict:
     """单条 Agent 输出反馈（赞/踩）；可按 kp_agent / ai_player_agent 等归因。"""
@@ -1199,6 +1207,7 @@ def submit_agent_message_feedback(payload: AgentMessageFeedbackRequest) -> dict:
         message_id=payload.message_id,
         rating=payload.rating,
         comment=payload.comment,
+        reason_tags=payload.reason_tags,
     )
 
 

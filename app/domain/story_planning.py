@@ -5,7 +5,11 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from app.domain.story_depth import ensure_story_depth, story_depth_report
+from app.domain.story_depth import (
+    ensure_story_depth,
+    story_depth_report,
+    timeline_validation_issues,
+)
 
 
 def _txt(value: Any, default: str = "") -> str:
@@ -432,16 +436,21 @@ def check_story_consistency(story: dict[str, Any]) -> dict[str, Any]:
             add("knowledge_boundary.gate_missing", f"节点 {node_id} 知识闸门未禁止 gm_truth", node_id=node_id)
     # 伏笔：plant 必须在 reveal 之前，且 setup/payoff 节点存在。
     plan_ops: dict[str, list[tuple[str, str]]] = {}
+    plan_positions: dict[str, list[tuple[int, int, str, str]]] = {}
     for item in data.get("foreshadowing_plan") or []:
         if not isinstance(item, dict):
             continue
         node_id = _txt(item.get("node_id"))
         if node_id and node_id not in node_index:
             add("foreshadowing.unknown_node", f"伏笔计划指向不存在节点 {node_id}", node_id=node_id)
-        for op in item.get("ops") or []:
+        for op_index, op in enumerate(item.get("ops") or []):
             if isinstance(op, dict):
+                op_name = _txt(op.get("op"))
                 plan_ops.setdefault(_txt(op.get("foreshadow_id")), []).append(
-                    (node_id, _txt(op.get("op")))
+                    (node_id, op_name)
+                )
+                plan_positions.setdefault(_txt(op.get("foreshadow_id")), []).append(
+                    (node_index.get(node_id, -1), op_index, node_id, op_name)
                 )
     for record in data.get("foreshadowing_records") or []:
         if not isinstance(record, dict):
@@ -456,13 +465,37 @@ def check_story_consistency(story: dict[str, Any]) -> dict[str, Any]:
             add("foreshadowing.setup_after_payoff", f"伏笔 {fid} 埋设晚于回收", foreshadow_id=fid)
         ops = plan_ops.get(fid, [])
         plant_idx = [node_index.get(nid, -1) for nid, op in ops if op == "plant"]
-        reveal_idx = [node_index.get(nid, -1) for nid, op in ops if op == "reveal"]
+        reveal_idx = [node_index.get(nid, 0) for nid, op in ops if op == "reveal"]
         if reveal_idx and (not plant_idx or min(plant_idx) > min(reveal_idx)):
             add(
                 "foreshadowing.reveal_before_plant",
                 f"伏笔 {fid} 在埋设前被揭开或缺少埋设操作",
                 foreshadow_id=fid,
             )
+        positions = plan_positions.get(fid, [])
+        reveal_positions = [
+            (idx, op_idx)
+            for idx, op_idx, _nid, op in positions
+            if op == "reveal" and idx >= 0
+        ]
+        for reveal_index, reveal_op_index in reveal_positions:
+            prior_setup = [
+                (idx, op_idx)
+                for idx, op_idx, _nid, op in positions
+                if op in {"plant", "advance"}
+                and idx >= 0
+                and (
+                    idx < reveal_index
+                    or (idx == reveal_index and op_idx < reveal_op_index)
+                )
+            ]
+            if not prior_setup:
+                add(
+                    "foreshadowing.payoff_without_setup",
+                    f"伏笔 {fid} 的 reveal 之前缺少同 id 的 plant/advance",
+                    foreshadow_id=fid,
+                    reveal_index=reveal_index,
+                )
         if not ops:
             add(
                 "foreshadowing.missing_ops",
@@ -486,6 +519,8 @@ def check_story_consistency(story: dict[str, Any]) -> dict[str, Any]:
                         node_id=node_id,
                         npc_id=brief_id,
                     )
+    for item in timeline_validation_issues(data):
+        issues.append(item)
     depth = story_depth_report(data)
     if depth.get("event_graph_orphans"):
         add(

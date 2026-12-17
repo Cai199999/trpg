@@ -46,6 +46,7 @@ STAGE_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
         "character_requirements",
         "protagonist_profile",
         "character_arcs",
+        "antagonist",
     ),
     "outline": (
         "case_facts",
@@ -62,6 +63,7 @@ STAGE_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
         "sequences",
         "foreshadowing_records",
         "foreshadowing_plan",
+        "timeline_anchors",
         "compass",
         "rolling_plan",
         "fabula",
@@ -84,14 +86,22 @@ STAGE_INSTRUCTIONS: dict[str, str] = {
     "characters": (
         "生成人物/角色：NPC 目标、态度、知识、knowledge_tiers、秘密、口吻、隐瞒点与 relations 关系边"
         "（至少两名有关联的 NPC）；每个主要角色补齐 public/hidden identity、traits、desire、fear、flaw、"
-        "belief、mask、voice、分幕 arc 与 suppressed_pressure 压抑情绪；另给 protagonist_profile 与 character_arcs。"
+        "belief、mask、voice、分幕 arc 与 suppressed_pressure 压抑情绪；"
+        "两名 NPC 的欲望/恐惧/弱点/口癖/句式必须不同，同一场景不得都只用同一回避句式；"
+        "主角 protagonist_profile 必须包含 fear、stakes、personal_cost、relationship_binding；"
+        "幕后人物必须实体化为 antagonist（带 goal、means、voice、pressure）；"
+        "另给 character_arcs。"
     ),
     "outline": (
         "生成全书大纲：关键节点、线索、结论、结局、钩子与叙事信号；"
         "补充 event_graph（时间/地点/参与者/因果边/knowledge_effect/foreshadow_refs 的事件图）、"
         "desire_conflict_events（每条事件的欲望→冲突→事件）、acts/sequences（含 entering_value/leaving_value）、"
         "foreshadowing_records（显式生命周期与 expected_payoff）与 foreshadowing_plan（每节点 plant/advance/reveal）；"
-        "每个节点必须写 required_facts（当前场景必须成立的事实），"
+        "每个节点必须写 required_facts（当前场景必须成立的事实），并明确关键道具/线索的持有者与获得路径；"
+        "节点 key_items 必须带 key_item_provenance（setup_node、owner_type、owner、acquire_path）；"
+        "多夜/多时段故事必须生成 timeline_anchors 区分，数字时间与日期不能互相矛盾；"
+        "foreshadowing_plan 中 reveal 前必须有同 id 的 plant/advance；"
+        "单节点 required_facts + foreshadow_ops 总量遵守档位上限（30 分钟档约 5–6 项）；"
         "case_facts 使用结构化字段记录 who/when/where/what/why/evidence 与因果链，"
         "并生成 gm_truth（只给 GM 的内部完整真相，必须与 case_facts、线索、"
         "NPC 秘密和结局一致，不得在公开叙事中直接点破）；"

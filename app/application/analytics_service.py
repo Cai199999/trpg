@@ -19,6 +19,12 @@ from sqlalchemy.orm import Session
 
 from app.application.mode_config import MODE_BY_RULESET
 from app.config import settings
+from app.domain.agent_feedback import (
+    decode_agent_feedback_comment,
+    encode_agent_feedback_comment,
+    normalize_reason_tags,
+    summarize_reason_tags,
+)
 from app.domain.errors import GameError
 from app.infrastructure.db.models import Feedback, InteractionEvent, Room
 
@@ -290,13 +296,15 @@ class AnalyticsService:
         message_id: str,
         rating: str,
         comment: str = "",
+        reason_tags: list[str] | None = None,
     ) -> Feedback:
         """记录单条 Agent 输出反馈（赞/踩），供 Agent 飞轮分别归因。
 
         - target_type=message，dimension=helpful；
         - score: 5=up, 1=down；
         - target_id 编码 agent_type 与消息 id，便于后续拆出
-          kp_agent / ai_player_agent / character_agent 独立飞轮。
+          kp_agent / ai_player_agent / character_agent 独立飞轮；
+        - 原因标签与备注编码后写入 comment，不改表结构。
         """
         if not self.enabled:
             raise GameError("ANALYTICS_DISABLED", "分析埋点已关闭，暂不能提交反馈", 409)
@@ -311,6 +319,18 @@ class AnalyticsService:
             raise GameError("FEEDBACK_MESSAGE_REQUIRED", "缺少反馈消息 id", 422)
         comment = (comment or "").strip()
         if len(comment) > 2000:
+            raise GameError("FEEDBACK_COMMENT_TOO_LONG", "反馈最多 2000 字", 422)
+        tags, reason_error = normalize_reason_tags(reason_tags, rating)
+        if reason_error == "FEEDBACK_REASON_INVALID":
+            raise GameError("FEEDBACK_REASON_INVALID", "反馈原因标签不合法", 422)
+        if reason_error == "FEEDBACK_REASON_RATING_MISMATCH":
+            raise GameError(
+                "FEEDBACK_REASON_RATING_MISMATCH", "反馈原因与赞/踩不匹配", 422
+            )
+        if reason_error == "FEEDBACK_REASON_TOO_MANY":
+            raise GameError("FEEDBACK_REASON_TOO_MANY", "反馈原因标签过多", 422)
+        encoded_comment = encode_agent_feedback_comment(tags, comment)
+        if len(encoded_comment) > 2000:
             raise GameError("FEEDBACK_COMMENT_TOO_LONG", "反馈最多 2000 字", 422)
         score = 5 if rating == "up" else 1
         profile_hash = self.profile_hash(profile_id)
@@ -332,12 +352,12 @@ class AnalyticsService:
                 target_id=target_id,
                 dimension="helpful",
                 score=score,
-                comment=comment,
+                comment=encoded_comment,
             )
             session.add(row)
         else:
             row.score = score
-            row.comment = comment
+            row.comment = encoded_comment
         session.flush()
         return row
 
@@ -345,18 +365,23 @@ class AnalyticsService:
         rows = session.scalars(
             select(Feedback).where(Feedback.room_id == room.id).order_by(Feedback.id)
         ).all()
-        return [
-            {
-                "id": row.id,
-                "target_type": row.target_type,
-                "target_id": row.target_id,
-                "dimension": row.dimension,
-                "score": row.score,
-                "comment": row.comment,
-                "created_at": row.created_at.isoformat() if row.created_at else "",
-            }
-            for row in rows
-        ]
+        items = []
+        for row in rows:
+            decoded = decode_agent_feedback_comment(row.comment)
+            items.append(
+                {
+                    "id": row.id,
+                    "target_type": row.target_type,
+                    "target_id": row.target_id,
+                    "dimension": row.dimension,
+                    "score": row.score,
+                    "comment": row.comment,
+                    "note": decoded["note"],
+                    "reason_tags": decoded["reason_tags"],
+                    "created_at": row.created_at.isoformat() if row.created_at else "",
+                }
+            )
+        return items
 
     def summarize(self, session: Session, room: Room) -> dict[str, Any]:
         """聚合一局的交互与反馈，供 E2E 报告和房主查看。"""
@@ -502,5 +527,8 @@ class AnalyticsService:
                     for dimension, scores in sorted(feedback_by_dimension.items())
                 },
                 "comment_count": sum(1 for row in feedback_rows if row.comment.strip()),
+                "reason_tags": summarize_reason_tags(
+                    row.comment for row in feedback_rows
+                ),
             },
         }
