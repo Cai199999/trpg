@@ -306,3 +306,60 @@
 - P3-4 已新增只读数据导出服务与脚本（反馈 + 房间摘要 + 事件计数 + 协同指标，支持 `--all-rooms`），真实库导出 `data/golden/dataset/p3_feedback_20261217/`；
 - 验收记录：`docs/memory/2026-12-17_p3_engineering_acceptance.md`；
 - 回归：全量测试 **910 passed**，分层检查 **PASS**（11 层 / 137 模块）。
+
+## 十四、P4 / CoC 打磨与多人 / AI KP 验收计划（2026-12-17 启动）
+
+> 目标：后续主线聚焦 CoC，把“可玩”打磨到“多人与 AI 辅助 KP 可稳定验收”的产品完成度；DnD/custom 暂不扩功能，只保留平台共用能力。
+> 纪律不变：真实 `deepseek-flash` 验收、mock 仅测试链路、不静默回退、只读写当前项目、共享资源只连接不清理、未经确认不 push。
+
+### P4-1 AI 辅助 KP 升级（优先）
+- 现状：`gm_assist` 仅确定性拼接当前节点/后续节点/线索/暗线/角色资料，无真实模型顾问能力。
+- 目标：
+  - 增加真实 LLM KP 顾问路径（可配置开关与模型/token 预算），提供 2–4 条可执行建议（NPC 扮演、线索引导、节奏、风险/后果、备选分支）；
+  - 严格知识边界：只读 KP 可看的节点/线索/NPC 动机/暗线线程/`story_injection=kp` 角色资料；narrator 知道的内容不自动等于玩家可见；
+  - LLM 失败/空返回时显式标注规则摘要降级并记录错误，不伪装成模型建议；
+  - 事件 `gm.assist` 记录 `from=llm_kp_assist|story_assist|story_assist_fallback`、usage 与错误，继续沿用 `assist_seq` 采纳率与 KP 反馈。
+- 验收：单测覆盖确定性/真实路径/失败降级/知识边界；真实模型人类 KP 房间至少 1 次真实辅助调用并检查建议质量与采纳链路。
+
+### P4-2 CoC 多人 + AI 辅助 KP 真实模型验收
+- 场景：
+  1. 人类 KP + AI 辅助 + 2 名真人玩家（CoC 预设/生成模组）；
+  2. AI 主持 + 2 名真人玩家 + 可选 AI 同伴（轮转、不抢话、不代答）；
+  3. 分头场景/私密线索/暗线隔离回归。
+- 指标：完成率、泄露 0、轮转违规、AI 同伴越权、`gm_assist` 采纳率、KP 反馈原因、RAG/语义使用、延迟与 token。
+- 验收：真实模型新房间结果 + 逐回合检查 GM/KP 建议与玩家可见内容。
+
+### P4-3 CoC 规则缺口清点与补齐
+- 对照 CoC 7e 常用规则核对：技能/对抗、战斗（格斗/射击/闪避/伤害/重伤）、理智与疯狂（已部分有）、幸运/消耗、成长与检定加值、推骰/孤注一掷（按产品取舍）；
+- 产出缺口清单与优先级，不一次性重写规则层。
+
+### P4-4 CoC 模组库与内容深度
+- 目标每档（30/45/60）3–5 个可用于真实房间的 CoC 模组；
+- 重点补：线索具体性、NPC 差异化、反派实体化、时间锚、单幕密度、伏笔 setup/payoff。
+
+### P4-5 共享 Redis 实连与预生成持久化
+- 需先确认 `RESOURCES.md` 中 `trpg-agent:` 前缀/DB 登记与授权，再验证 `RedisStageCache` 真连；
+- 预生成任务状态持久化（Redis/数据库任务表）与多实例互斥。
+
+### 工程收尾
+- 保持 `pytest` 全量 + `layers.py check`；验收记录/交接文档同步；未经确认不 push。
+
+## 十五、P4-1 进展（2026-12-17，已完成首版）
+
+- AI 辅助 KP 升级为真实模型顾问：
+  - 新增配置 `GM_ASSIST_LLM_ENABLED / GM_ASSIST_MODEL / GM_ASSIST_MAX_TOKENS / GM_ASSIST_HISTORY_LIMIT`；
+  - `phase=gm_assist` 提示词输出 2–4 条可执行建议，限制不替玩家决定、不公开 KP 机密、不复述内部 ID；
+  - `gm_assist` 事务外调用 LLM，组装当前节点/线索/NPC/暗线/kp 资料/最近叙事/会话历史上下文；
+  - 失败/空返回显式标记 `story_assist_fallback` + `llm_error`，mock 测试保留规则摘要；
+  - 事件记录 `from/usage`，采纳率与 KP 反馈链路保持兼容；前端标签“KP 助手”。
+- 真实模型验收（`scripts/coc_kp_assist_acceptance.py`，新库 `data/coc_kp_assist_acceptance_20261217.db`，CoC7e 黑鸦堡，人类 KP + 1 玩家）：
+  - `source=llm_kp_assist`，耗时 3.42s，tokens 4051，事件 dm/dm；
+  - 采纳率 1/1=1.0，KP 反馈 `agent:kp_agent:gm-assist-18` score 5 + `helpful`；
+  - 产物：`data/golden/eval/coc_kp_assist_acceptance_20261217.json`；
+  - 验收记录：`docs/memory/2026-12-17_p4_coc_polish_acceptance.md`；
+- 回归：全量测试 **913 passed**，分层检查 **PASS**（11 层 / 137 模块）。
+
+### 下一步
+- P4-2：CoC 多人 + AI 辅助 KP 真实模型验收（2–4 人，分头/暗线/轮转）；
+- P4-3/P4-4：CoC 规则缺口清点与模组库扩充；
+- P4-5：Redis 前缀登记确认后实连与预生成持久化。

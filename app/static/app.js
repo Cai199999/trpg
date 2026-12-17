@@ -2047,7 +2047,7 @@ function renderGmAssist() {
     bubble.className = `agent-msg ${message.role}`;
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = message.role === "user" ? masterLabel : "故事 Agent";
+    who.textContent = message.role === "user" ? masterLabel : "KP 助手";
     bubble.append(who, document.createTextNode(message.content));
     if (message.role === "assistant") {
       const send = document.createElement("button");

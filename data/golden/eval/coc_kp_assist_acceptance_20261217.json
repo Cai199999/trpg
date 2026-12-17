@@ -1,0 +1,50 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/coc_kp_assist_acceptance_20261217.db",
+  "room_id": 1,
+  "ruleset_id": "coc7e",
+  "module_id": "the_sleepless_castle",
+  "dm_mode": true,
+  "start_elapsed_seconds": 4.37,
+  "action_elapsed_seconds": 9.01,
+  "action_error": "",
+  "current_node": "kn_01",
+  "gm_assist": {
+    "elapsed_seconds": 3.42,
+    "source": "llm_kp_assist",
+    "reply": "建议把“雨还在下”当计时器：脚印边缘的水光正在变淡，再停留几轮就会失去新鲜度。可让维尔太太在你们盯着挂钉时插一句“画钉是上周才换过的”。她不否认，只解释自己雇了人挂好画，却回避是谁吩咐人挪动画像；只要提到“旧主人”，她的回应就会变成添灯油、看茶炉之类的沉默。\n\n若玩家想追脚印上楼，用那声闷响引出第二段行动；若他们盯住旧钟不放，可让钟面被擦过的那一圈显出手指的水渍，暗示有人常动它。别急着说出结果，只给“有人在这宅子里反复做同一件事”的感觉。楼下该由谁先接话、谁该先开口，你们想让谁去试探维尔太太？",
+    "event_seq": 18,
+    "event_payload_source": "llm_kp_assist",
+    "event_usage": {
+      "prompt_tokens": 3827,
+      "completion_tokens": 224,
+      "total_tokens": 4051,
+      "prompt_tokens_details": {
+        "cached_tokens": 1408
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 38
+      },
+      "prompt_cache_hit_tokens": 1408,
+      "prompt_cache_miss_tokens": 2419
+    },
+    "event_llm_error": "",
+    "event_channel": "dm",
+    "event_visibility": "dm"
+  },
+  "adoption": {
+    "gm_assist_queries": 1,
+    "gm_narrations": 1,
+    "assist_adoption_rate": 1.0
+  },
+  "kp_feedback": {
+    "target_id": "agent:kp_agent:gm-assist-18",
+    "score": 5,
+    "reason_tags": [
+      "helpful"
+    ],
+    "note": "KP 辅助建议可执行"
+  },
+  "room_status": "playing"
+}

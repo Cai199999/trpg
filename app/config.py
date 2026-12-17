@@ -125,6 +125,11 @@ class Settings(BaseSettings):
     ai_player_max_tokens: int = 1200
     ai_player_action_max_tokens: int = 600
     ai_player_vote_max_tokens: int = 400
+    # AI 辅助 KP（人类 KP 的顾问面板）：默认启用真实模型；mock 环境走规则摘要。
+    gm_assist_llm_enabled: bool = True
+    gm_assist_model: str = ""
+    gm_assist_max_tokens: int = 2048
+    gm_assist_history_limit: int = 12
     # AI 玩家自主轮转：服务端后台按间隔让 AI 座位依次行动。
     ai_autoplay_enabled: bool = False
     ai_autoplay_interval_seconds: float = 12.0

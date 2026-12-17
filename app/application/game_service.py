@@ -4144,6 +4144,12 @@ class GameService:
             }
 
     def gm_assist(self, session_id: int, profile_id: int, messages: list[dict]) -> dict:
+        """真人 KP 的 AI 辅助：真实模型顾问 + 确定性规则摘要兜底。
+
+        - 真实模型可用时为 KP 生成可执行建议；mock 测试环境保留确定性摘要；
+        - LLM 失败/空返回时显式标注规则摘要降级并记录错误，不伪装成模型建议；
+        - 事件落 dm 频道，只给 KP 看，沿用 assist_seq 采纳率与 KP 反馈归因。
+        """
         started_perf = time.perf_counter()
         with db_session() as session:
             room = self._require_room(session, session_id)
@@ -4152,6 +4158,7 @@ class GameService:
                 raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
             state = dict(room.state_json or {})
             run_sheet = room.run_sheet_json or {}
+            ruleset, _pack = self._resolve_room_ruleset(session, room)
             current_id = state.get("current_node_id")
             node = next(
                 (
@@ -4167,7 +4174,29 @@ class GameService:
                 if item.get("id") not in set(state.get("resolved_nodes") or [])
                 and not is_recovery_node(item)
             ]
-            lines = [
+            remaining_nodes = [
+                {
+                    "title": str(item.get("title") or item.get("id") or ""),
+                    "guidance": str(
+                        ((item.get("guidance") or {}).get("story")
+                         if isinstance(item.get("guidance"), dict)
+                         else "")
+                        or ""
+                    )[:200],
+                }
+                for item in run_sheet.get("key_nodes", [])
+                if item.get("id") not in set(state.get("resolved_nodes") or [])
+                and not is_recovery_node(item)
+            ][:8]
+            discovered_clues = [
+                {
+                    "text": str(clue.get("text") or "")[:300],
+                    "source_note": str(clue.get("source_note") or "")[:200],
+                }
+                for clue in run_sheet.get("clues", [])
+                if clue.get("id") in set(state.get("clues") or [])
+            ]
+            basis_lines = [
                 f"当前节点：{(node or {}).get('title', '未知')}",
                 "后续可能节点：" + " → ".join(str(item) for item in remaining),
                 "已发现线索："
@@ -4181,17 +4210,38 @@ class GameService:
                 str(message.get("content") or "").strip()
                 for message in messages
                 if message.get("role") == "user"
+                and str(message.get("content") or "").strip()
+            ]
+            history_limit = max(1, int(settings.gm_assist_history_limit or 12))
+            history = [
+                {
+                    "role": "assistant"
+                    if str(message.get("role") or "") == "assistant"
+                    else "user",
+                    "content": str(message.get("content") or "").strip()[:1200],
+                }
+                for message in messages[-history_limit:]
+                if str(message.get("content") or "").strip()
             ]
             secret_threads = session.scalars(
                 select(SecretThread).where(SecretThread.room_id == room.id)
             ).all()
-            if secret_threads:
-                lines.append(
+            secret_thread_rows = [
+                {
+                    "reason": str(thread.reason or ""),
+                    "status": str(thread.status or ""),
+                    "default_choice": str(thread.default_choice or ""),
+                    "secret_line": str(thread.secret_line or "")[:400],
+                }
+                for thread in secret_threads
+            ]
+            if secret_thread_rows:
+                basis_lines.append(
                     "暗线线程："
                     + "；".join(
-                        f"{thread.reason}（{thread.status}，默认 {thread.default_choice}）"
-                        f"｜暗线：{thread.secret_line}"
-                        for thread in secret_threads
+                        f"{item['reason']}（{item['status']}，默认 {item['default_choice']}）"
+                        f"｜暗线：{item['secret_line']}"
+                        for item in secret_thread_rows
                     )
                 )
             # 仅提交给人类 KP 的角色，其背景与暗线在本面板显示。
@@ -4224,11 +4274,123 @@ class GameService:
                         f"暗线={secret_line[:200] or '无'}"
                     )
             if kp_notes:
-                lines.append("已提交给 KP 的角色资料：" + "；".join(kp_notes))
+                basis_lines.append("已提交给 KP 的角色资料：" + "；".join(kp_notes))
             if user_messages:
-                lines.append(f"你问：{user_messages[-1]}")
-            lines.append("我可以继续帮你梳理节点、NPC 动机和暗线。")
-            reply = "\n".join(line for line in lines if line.strip())
+                basis_lines.append(f"你问：{user_messages[-1]}")
+            basis_lines.append("我可以继续帮你梳理节点、NPC 动机和暗线。")
+            basis = "\n".join(line for line in basis_lines if line.strip())
+            recent_messages = self.repo.list_messages(
+                session, room.id, include_chat=False
+            )[-6:]
+            recent_narrative = [
+                str(message.text or "")[:400]
+                for message in recent_messages
+                if str(message.kind or "") == "narration"
+            ][-2:]
+            npc_rows = [
+                {
+                    "name": str(npc.get("name") or ""),
+                    "role": str(npc.get("role") or ""),
+                    "goal": str(npc.get("goal") or "")[:200],
+                    "attitude": str(npc.get("attitude") or "")[:160],
+                    "secret": str(npc.get("secret") or "")[:240],
+                }
+                for npc in run_sheet.get("npcs", [])
+                if isinstance(npc, dict)
+            ][:6]
+            current_guidance = (
+                node.get("guidance") if node and isinstance(node.get("guidance"), dict) else {}
+            )
+            current_card = (
+                node.get("scene_card")
+                if node and isinstance(node.get("scene_card"), dict)
+                else {}
+            )
+            assist_context = {
+                "phase": "gm_assist",
+                "mode": "gm_assist",
+                "ruleset": {
+                    "id": ruleset.descriptor.id,
+                    "system_prompt": ruleset.prompt_fragment(
+                        module=None, scene=run_sheet.get("scene"), state=state
+                    ),
+                },
+                "room": {
+                    "title": room.title,
+                    "dm_mode": bool(room.dm_mode),
+                    "ruleset_id": room.ruleset_id,
+                },
+                "world": {
+                    "premise": str(run_sheet.get("premise") or ""),
+                    "current_node": {
+                        "title": str((node or {}).get("title") or ""),
+                        "guidance": {
+                            key: str(value or "")[:400]
+                            for key, value in current_guidance.items()
+                        },
+                        "scene_goal": str(current_card.get("scene_goal") or "")[:300],
+                        "conflict": str(current_card.get("conflict") or "")[:300],
+                        "beats_done": int(
+                            (state.get("node_beats") or {}).get(str(current_id), 0) or 0
+                        ),
+                        "beats_required": int((node or {}).get("beats_required") or 1),
+                    },
+                    "remaining_nodes": remaining_nodes,
+                    "discovered_clues": discovered_clues,
+                    "npcs": npc_rows,
+                    "recent_narrative": recent_narrative,
+                    "case_facts": run_sheet.get("case_facts") or {},
+                    "gm_truth": str(run_sheet.get("gm_truth") or "")[:2000],
+                },
+                "state": {
+                    "clock_min": int(state.get("clock_min", 0) or 0),
+                    "flags": list(state.get("flags") or [])[:30],
+                    "ending_id": state.get("ending_id"),
+                },
+                "gm_assist": {
+                    "basis": basis,
+                    "question": user_messages[-1] if user_messages else "",
+                    "history": history,
+                    "secret_threads": secret_thread_rows,
+                    "kp_notes": kp_notes,
+                },
+            }
+        use_llm = bool(settings.gm_assist_llm_enabled) and (
+            settings.llm_provider != "mock"
+        )
+        reply = ""
+        source = "story_assist"
+        llm_error = ""
+        llm_usage: dict[str, Any] = {}
+        if use_llm:
+            result, error = self._safe_respond(assist_context, "")
+            advice = str(result.narration or "").strip()
+            meta = result.meta if isinstance(result.meta, dict) else {}
+            if (
+                not error
+                and advice
+                and not meta.get("fallback")
+                and advice not in {"……", "…"}
+            ):
+                reply = advice
+                source = "llm_kp_assist"
+                llm_usage = dict(result.usage or {})
+            else:
+                llm_error = str(error or "empty_response")[:200]
+        if not reply:
+            reply = basis
+            if use_llm:
+                reply = "（AI 辅助模型暂不可用，以下为规则摘要）\n" + basis
+                source = "story_assist_fallback"
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if not room.dm_mode:
+                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+            payload: dict[str, Any] = {"reply": reply, "from": source}
+            if llm_error:
+                payload["llm_error"] = llm_error
+            if llm_usage:
+                payload["usage"] = llm_usage
             assist_event = self.repo.append_event(
                 session,
                 room,
@@ -4237,7 +4399,7 @@ class GameService:
                 "dm",
                 "ai",
                 None,
-                {"reply": reply, "from": "story_assist"},
+                payload,
             )
             # GM 提问内容不落埋点，只记录“用了几次辅助”。
             self.analytics.record_interaction(
@@ -4245,12 +4407,16 @@ class GameService:
                 room,
                 profile_id=profile_id,
                 input_type="gm_assist",
-                node_id=str(state.get("current_node_id") or ""),
+                node_id=str((room.state_json or {}).get("current_node_id") or ""),
                 response_ms=(time.perf_counter() - started_perf) * 1000,
                 narration_seq=assist_event.seq,
             )
             # 前端把 event_seq 与这条建议绑定，发送到桌上时回传，用于统计采纳率。
-            return {"reply": reply, "event_seq": assist_event.seq}
+            return {
+                "reply": reply,
+                "event_seq": assist_event.seq,
+                "source": source,
+            }
 
     def gm_assist_send(
         self,

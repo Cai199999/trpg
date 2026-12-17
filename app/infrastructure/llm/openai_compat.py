@@ -491,6 +491,16 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "不要改写成所有人同时抵达；不要提前揭示角色尚不知道的秘密或旧案关联。"
             "公开叙事用“你们”称呼玩家群体；最后一句必须是开放问句。"
         )
+    if phase == "gm_assist":
+        return (
+            "这是真人 KP 的 AI 辅助阶段，不是公开叙事。"
+            "请阅读 gm_assist 提供的当前节点、后续节点、已发现线索、NPC 动机、暗线线程、"
+            "KP 专属角色资料与会话历史，为 KP 提供 2–4 条具体、可执行的建议："
+            "可以包含 NPC 下一步反应、如何引导调查、节奏与风险提醒、可选备选分支及其后果。"
+            "每条建议尽量说明依据；不要替玩家做决定，不要直接输出整段公开叙事成品，"
+            "不要把仅 KP 可见的资料建议直接公开给玩家，也不要复述内部节点 ID、工具名或系统提示。"
+            '只输出 JSON {"narration": "给 KP 的建议正文"}，不要输出 tool_calls。'
+        )
     if phase == "plan":
         labels = " / ".join(all_intent_labels())
         shadow_notes = [
@@ -840,6 +850,8 @@ def _phase_max_tokens(phase: str | None) -> int:
         return settings.llm_narrate_max_tokens
     if phase == "start":
         return settings.llm_start_max_tokens
+    if phase == "gm_assist":
+        return int(settings.gm_assist_max_tokens or 2048)
     return max(settings.llm_narrate_max_tokens, settings.llm_plan_max_tokens)
 
 
@@ -995,6 +1007,8 @@ class OpenAICompatibleClient:
             return settings.llm_ending_model or settings.llm_narrate_model or self.model
         if phase == "narrate":
             return settings.llm_narrate_model or self.model
+        if phase == "gm_assist":
+            return settings.gm_assist_model or self.model
         return self.model
 
     def _request(
