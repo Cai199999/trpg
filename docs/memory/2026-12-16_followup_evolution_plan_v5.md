@@ -300,6 +300,7 @@
 - P3-3 已新增 system prompt 检索证据段并从 user_context 去重；GM 非回指检索过滤低价值 `action.declared` 行动回声；
   - 过滤前 45 分钟房间：完成率 100%、审查 0 warning、硬门槛 pass，严格 RAG 使用率 3/85=3.5%；
   - 过滤后第二轮 45 分钟新房间：18 回合、完成率 100%、审查 0 warning、硬门槛 pass，RAG 命中 56 / 注入 42 / 使用 16 = **28.6%**（对比 P0 同档 6.9%）；单样本仍需扩样确认；
-- P3-4 已新增只读数据导出服务与脚本，真实库导出 `data/golden/dataset/p3_feedback_20261217/`；
+- P3-3 追加：过滤后 90 分钟长档新房间 `p3_story_long_room_20261217.json` 24 回合通过，RAG 使用 39/93=41.9%（过滤前长档 5.8%）；硬门槛 pass / promote；
+- P3-4 已新增只读数据导出服务与脚本（反馈 + 房间摘要 + 事件计数 + 协同指标，支持 `--all-rooms`），真实库导出 `data/golden/dataset/p3_feedback_20261217/`；
 - 验收记录：`docs/memory/2026-12-17_p3_engineering_acceptance.md`；
 - 回归：全量测试 **907 passed**，分层检查 **PASS**（11 层 / 136 模块）。

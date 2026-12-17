@@ -20,6 +20,11 @@ def main() -> int:
         help="输出目录（默认写入 data/golden/dataset/）",
     )
     parser.add_argument("--room-id", type=int, default=None, help="只导出指定房间")
+    parser.add_argument(
+        "--all-rooms",
+        action="store_true",
+        help="导出全部房间摘要（默认仅导出有反馈的房间）",
+    )
     args = parser.parse_args()
 
     from app.application.dataset_export_service import DatasetExportService
@@ -28,7 +33,10 @@ def main() -> int:
     init_db()
     with db_session() as session:
         summary = DatasetExportService().export(
-            session, out_dir=args.out_dir, room_id=args.room_id
+            session,
+            out_dir=args.out_dir,
+            room_id=args.room_id,
+            all_rooms=bool(args.all_rooms),
         )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0

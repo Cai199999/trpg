@@ -205,7 +205,7 @@ flowchart LR
 - 验收记录：`docs/memory/2026-12-17_p1_feedback_collab_quality_acceptance.md`；
 - P1 已完成：反馈原因标签/备注、协同事件采样、8 条生成质量缺口与真实 LLM 评审复测。
 - P2 已完成：LLM 评审闭环、阶段缓存、异步预生成、默认策略、实验管理与 outline 模型输出强化；长档 90 分钟新房间已补跑观察；验收记录 `docs/memory/2026-12-17_p2_evolution_acceptance.md`。
-- P3 首轮已完成：CI 定时飞轮入口、Redis 缓存后端抽象、RAG 提示段 + 行动回声过滤（真实 45 分钟房间使用率提升到 28.6%）、只读数据资产导出；验收记录 `docs/memory/2026-12-17_p3_engineering_acceptance.md`。
+- P3 首轮已完成：CI 定时飞轮入口、Redis 缓存后端抽象、RAG 提示段 + 行动回声过滤（真实 45 分钟 28.6%、90 分钟 41.9%）、只读数据资产导出（含事件/协同摘要）；验收记录 `docs/memory/2026-12-17_p3_engineering_acceptance.md`。
 
 ### 5. 已知缺口/基线特征
 - 自动对局均选择可用首条终局路线（本批为 `ending_escape`），未显式形成结论，

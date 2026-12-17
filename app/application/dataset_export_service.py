@@ -12,12 +12,15 @@ import json
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.domain.agent_feedback import decode_agent_feedback_comment
-from app.domain.story_flywheel import summarize_agent_feedback
-from app.infrastructure.db.models import Feedback, Room
+from app.domain.story_flywheel import (
+    summarize_agent_feedback,
+    summarize_collaboration,
+)
+from app.infrastructure.db.models import Event, Feedback, Room
 
 DATASET_SCHEMA_VERSION = "feedback_dataset.v1"
 
@@ -38,6 +41,7 @@ class DatasetExportService:
         *,
         out_dir: str | Path,
         room_id: int | None = None,
+        all_rooms: bool = False,
     ) -> dict[str, Any]:
         target_dir = Path(out_dir)
         target_dir.mkdir(parents=True, exist_ok=True)
@@ -94,11 +98,26 @@ class DatasetExportService:
                     "comment": row.comment,
                 }
             )
-        room_ids_to_export = sorted(rooms) if room_id is None else [
-            int(room_id)
-        ]
+        if all_rooms:
+            room_ids_to_export = sorted(
+                int(item) for item in session.scalars(select(Room.id)).all()
+            )
+            missing_rooms = [
+                rid for rid in room_ids_to_export if rid not in rooms
+            ]
+            if missing_rooms:
+                for room in session.scalars(
+                    select(Room).where(Room.id.in_(missing_rooms))
+                ).all():
+                    rooms[room.id] = room
+        else:
+            room_ids_to_export = sorted(rooms) if room_id is None else [
+                int(room_id)
+            ]
         if room_id is not None and room_id not in rooms:
-            room_ids_to_export = [int(room_id)]
+            room = session.get(Room, int(room_id))
+            if room is not None:
+                rooms[room.id] = room
         room_records: list[dict[str, Any]] = []
         for rid in room_ids_to_export:
             room = rooms.get(rid)
@@ -107,6 +126,33 @@ class DatasetExportService:
             state = room.state_json if isinstance(room.state_json, dict) else {}
             feedback_summary = summarize_agent_feedback(
                 summary_by_room.get(rid, [])
+            )
+            event_rows = list(
+                session.scalars(
+                    select(Event)
+                    .where(Event.room_id == rid)
+                    .order_by(Event.seq)
+                ).all()
+            )
+            event_counts: dict[str, int] = {}
+            for event in event_rows:
+                event_counts[event.type] = event_counts.get(event.type, 0) + 1
+            events = [
+                {"type": event.type, "payload": dict(event.payload_json or {})}
+                for event in event_rows
+            ]
+            raw_feedback_rows = [
+                {
+                    "target_type": item["target_type"],
+                    "dimension": item["dimension"],
+                    "target_id": item["target_id"],
+                    "score": item["score"],
+                    "comment": item["comment"],
+                }
+                for item in summary_by_room.get(rid, [])
+            ]
+            collaboration = summarize_collaboration(
+                events, state, raw_feedback_rows
             )
             room_records.append(
                 {
@@ -119,7 +165,29 @@ class DatasetExportService:
                     "dm_mode": bool(room.dm_mode),
                     "duration_min": int(room.time_target_min or 0),
                     "ending_id": state.get("ending_id"),
+                    "ending_title": state.get("ending_title"),
                     "story_review_ok": (state.get("story_review") or {}).get("ok"),
+                    "state_summary": {
+                        "clues_count": len(state.get("clues") or []),
+                        "resolved_nodes_count": len(
+                            state.get("resolved_nodes") or []
+                        ),
+                        "ending_id": state.get("ending_id"),
+                        "turn_count": int(event_counts.get("action.declared", 0)),
+                    },
+                    "event_counts": dict(sorted(event_counts.items())),
+                    "collaboration": {
+                        "ask_player": collaboration.get("ask_player"),
+                        "terminal_wait": collaboration.get("terminal_wait"),
+                        "turn_taking": collaboration.get("turn_taking"),
+                        "player_collaboration": collaboration.get(
+                            "player_collaboration"
+                        ),
+                        "ai_proposals": collaboration.get("ai_proposals"),
+                        "collaboration_score": collaboration.get(
+                            "collaboration_score"
+                        ),
+                    },
                     "feedback_count": len(summary_by_room.get(rid, [])),
                     "feedback_by_agent": feedback_summary.get("by_agent") or {},
                     "feedback_by_reason": feedback_summary.get("by_reason") or {},

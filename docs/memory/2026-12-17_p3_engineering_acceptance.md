@@ -36,14 +36,21 @@
   - **RAG：命中 56 / 注入 42 / 使用 16（28.6%）**，来源 keyword 49 / recent 2 / single_char 4 / vector 1；
   - 对比：P0 `story_45` 基线 6.9%、过滤前 3.5%（3/85），去噪后同档单房间显著提升。
 - 说明：两轮 45 分钟房间均为单样本，方差存在；当前结论是“过滤低价值行动回声 + 明确检索提示”有效，后续继续扩大样本并用语义级使用判定交叉验证。
-- 长档样本：已有 P0 `story_long` 1 房间 + P2/P3 期间 90 分钟新房间 1 个（`p2_story_long_room_20261217.json`），共 2 个 90 分钟真实房间观察。
+- 长档样本（过滤后新增 90 分钟房间 `p3_story_long_room_20261217.json`）：
+  - 24 回合完成率 100%，`ending_escape`，errors/llm_errors/llm_fallbacks/tool_failures/泄露均为 0；
+  - 确定性审查 `ok=true / warning=1`，必需事实召回 1.0，线索可见性 1.0；
+  - 伏笔 4 条回收 3 / 超期 1，结论形成率 0（自动行动特征）；
+  - **RAG：命中 93 / 注入 78 / 使用 39（41.9%）**（对比过滤前 90 分钟房间 5.8%）；
+  - 总 token 1,258,194，LLM 调用 49 次，平均行动延迟 8.53s；
+  - 硬门槛通过，`promotion=promote / score=1.0`。
+  - 至此 90 分钟真实长档累计 3 个样本（P0 基线 1、过滤前 1、过滤后 1），过滤后两个样本 RAG 使用率 28.6% / 41.9%。
 
 ## 四、P3-4 数据资产导出
 - 新增 `app/application/dataset_export_service.py`（L8）与 `scripts/export_feedback_dataset.py`：
-  - 只读数据库导出 `feedback.jsonl`（含 agent_type/rating/reason_tags/note）与 `rooms.jsonl`（房间元数据、评审状态、反馈按 Agent/原因聚合）；
-  - 不修改房间、事件或反馈表；不额外采集秘密原文；
+  - 只读数据库导出 `feedback.jsonl`（含 agent_type/rating/reason_tags/note）与 `rooms.jsonl`（房间元数据、评审状态、反馈按 Agent/原因聚合、事件类型计数、状态摘要与协同采样指标）；
+  - 支持 `--room-id` 与 `--all-rooms`；不修改房间、事件或反馈表；不额外采集秘密原文；
   - 未开始奖励排序器/模型微调，仅建立数据资产入口。
-- 真实验收库执行：`DATABASE_URL=sqlite:///./data/p1_quality_acceptance_20261217d.db` 导出到 `data/golden/dataset/p3_feedback_20261217/`，成功导出 1 条带原因标签的反馈与 1 个房间摘要。
+- 真实验收库执行：`DATABASE_URL=sqlite:///./data/p1_quality_acceptance_20261217d.db` 导出到 `data/golden/dataset/p3_feedback_20261217/`，成功导出 1 条带原因标签的反馈与带事件计数/协同指标的 1 个房间摘要。
 
 ## 五、后续
 - 观察 Redis 后端在多实例/共享 Redis 的实际部署（当前仅单测注入验证）；

@@ -177,6 +177,11 @@ def test_dataset_export_is_read_only_and_contains_reason_tags() -> None:
         for line in (out_dir / "rooms.jsonl").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    room_record = next(item for item in room_lines if item["room_id"] == room_id)
+    assert "event_counts" in room_record
+    assert room_record["event_counts"].get("room.created", 0) >= 1
+    assert "collaboration" in room_record
+    assert "turn_taking" in room_record["collaboration"]
     assert any(item["room_id"] == room_id for item in room_lines)
     with db_session() as session:
         room_after = session.get(Room, room_id)
