@@ -301,7 +301,8 @@
   - 过滤前 45 分钟房间：完成率 100%、审查 0 warning、硬门槛 pass，严格 RAG 使用率 3/85=3.5%；
   - 过滤后第二轮 45 分钟新房间：18 回合、完成率 100%、审查 0 warning、硬门槛 pass，RAG 命中 56 / 注入 42 / 使用 16 = **28.6%**（对比 P0 同档 6.9%）；单样本仍需扩样确认；
 - P3-3 追加：过滤后 90 分钟长档新房间 `p3_story_long_room_20261217.json` 24 回合通过，RAG 使用 39/93=41.9%（过滤前长档 5.8%）；硬门槛 pass / promote；
-- RAG 使用判定升级为“确定性关键词/短语 + embedding 语义判定”混合：新增 `rag_usage_service.py`、快照/飞轮/评测分项指标；真实 45 分钟新房间 `p3_rag_hybrid_room_20261217.json` RAG 使用 42/70=60.0%（词面 20 + 语义 22），审查 0 warning、promote；语义调用使平均行动延迟约 +2s；
+- RAG 使用判定升级为“确定性关键词/短语 + embedding 语义判定”混合：新增 `rag_usage_service.py`、快照/飞轮/评测分项指标；真实 45 分钟新房间 `p3_rag_hybrid_room_20261217.json` RAG 使用 42/70=60.0%（词面 20 + 语义 22），审查 0 warning、promote；
+- 语义判定延迟优化：默认 `RAG_USAGE_SEMANTIC_DEFERRED=true`，行动当轮只做词面判定，快照/报告读取时通过 `backfill_pending_rag_semantics` 批量补齐并回写；`p3_rag_deferred_room_20261217.json` 16 回合通过，RAG 28/47=59.6%（词面 14 + 语义 14），行动路径零 embedding 调用；
 - P3-4 已新增只读数据导出服务与脚本（反馈 + 房间摘要 + 事件计数 + 协同指标，支持 `--all-rooms`），真实库导出 `data/golden/dataset/p3_feedback_20261217/`；
 - 验收记录：`docs/memory/2026-12-17_p3_engineering_acceptance.md`；
-- 回归：全量测试 **909 passed**，分层检查 **PASS**（11 层 / 137 模块）。
+- 回归：全量测试 **910 passed**，分层检查 **PASS**（11 层 / 137 模块）。

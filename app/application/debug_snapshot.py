@@ -7,9 +7,10 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from collections import Counter
-from typing import Any
+from typing import Any, Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.application.keeper_policy import KEEPER_CONTRACT_ID
 from app.application.mode_agent import agent_config_for_room
 from app.application.rag_usage_service import evaluate_rag_usage
+from app.config import settings
 from app.domain.narrative_signals import evaluate_narrative_signals
 from app.domain.story_blueprint import blueprint_summary, check_projection_drift
 from app.application.reachability_service import ending_reachability
@@ -139,6 +141,111 @@ def graph_snapshot(
     }
 
 
+SemanticEvaluator = Callable[..., dict[str, Any]]
+
+
+def backfill_pending_rag_semantics(
+    session: Session,
+    room_id: int | None = None,
+    *,
+    limit: int = 200,
+    evaluator: SemanticEvaluator | None = None,
+) -> dict[str, int]:
+    """补齐延迟语义判定：只处理 rag_semantic_status=pending 的快照并回写 payload。"""
+    statement = select(TurnSnapshot).order_by(TurnSnapshot.id)
+    if room_id is not None:
+        statement = statement.where(TurnSnapshot.room_id == int(room_id))
+    rows = list(session.scalars(statement).all())
+    pending_before = 0
+    updated = 0
+    failed = 0
+    status_counts: Counter[str] = Counter()
+    evaluate = evaluator or evaluate_rag_usage
+    for row in rows:
+        payload = row.payload_json if isinstance(row.payload_json, dict) else {}
+        if str(payload.get("rag_semantic_status") or "") != "pending":
+            continue
+        pending_before += 1
+        if pending_before > max(1, int(limit)):
+            break
+        items = [
+            item
+            for item in (payload.get("rag_recalled_items") or [])
+            if isinstance(item, dict)
+        ]
+        narrative = str(payload.get("final_narrative") or "")
+        action = str(payload.get("player_input") or "")
+        try:
+            usage = evaluate(items, narrative, action)
+        except Exception as exc:  # noqa: BLE001 - 衍生统计失败不阻断读取
+            usage = {
+                "used": [],
+                "lexical_count": int(
+                    payload.get("rag_lexical_used_count") or 0
+                ),
+                "semantic_count": 0,
+                "used_count": 0,
+                "match_types": [],
+                "semantic_status": "failed",
+                "semantic_error": str(exc)[:200],
+                "semantic_pending": False,
+            }
+        new_payload = copy.deepcopy(payload)
+        used = usage.get("used") or []
+        new_payload["rag_used_count"] = int(
+            usage.get("used_count", len(used)) or 0
+        )
+        new_payload["rag_used_seqs"] = [
+            item.get("seq") for item in used if isinstance(item, dict)
+        ]
+        new_payload["rag_used_sources"] = dict(
+            Counter(
+                item.get("source") or "unknown"
+                for item in used
+                if isinstance(item, dict)
+            )
+        )
+        new_payload["rag_lexical_used_count"] = int(
+            usage.get("lexical_count") or 0
+        )
+        new_payload["rag_semantic_used_count"] = int(
+            usage.get("semantic_count") or 0
+        )
+        new_payload["rag_used_match_types"] = list(
+            usage.get("match_types") or []
+        )
+        new_payload["rag_semantic_status"] = str(
+            usage.get("semantic_status") or ""
+        )
+        new_payload["rag_semantic_pending"] = bool(
+            usage.get("semantic_pending")
+        )
+        new_payload["rag_semantic_pending_count"] = int(
+            usage.get("semantic_pending_count") or 0
+        )
+        new_payload["rag_semantic_threshold"] = usage.get(
+            "semantic_threshold", payload.get("rag_semantic_threshold")
+        )
+        new_payload["rag_semantic_error"] = str(
+            usage.get("semantic_error") or ""
+        )
+        row.payload_json = new_payload
+        session.add(row)
+        updated += 1
+        status = str(usage.get("semantic_status") or "")
+        status_counts[status] += 1
+        if status == "failed":
+            failed += 1
+    if updated:
+        session.flush()
+    return {
+        "pending_scanned": pending_before,
+        "updated": updated,
+        "failed": failed,
+        "statuses": dict(status_counts),
+    }
+
+
 class DebugSnapshotService:
     def record(
         self,
@@ -208,7 +315,12 @@ class DebugSnapshotService:
             run_sheet,
             dict(room.state_json or {}),
         )
-        rag_usage = evaluate_rag_usage(rag_items, final_narrative, player_input)
+        rag_usage = evaluate_rag_usage(
+            rag_items,
+            final_narrative,
+            player_input,
+            defer_semantic=bool(settings.rag_usage_semantic_deferred),
+        )
         rag_used = rag_usage["used"]
         payload = {
             "schema_version": 4,
@@ -255,6 +367,10 @@ class DebugSnapshotService:
             "rag_semantic_used_count": int(rag_usage.get("semantic_count") or 0),
             "rag_used_match_types": list(rag_usage.get("match_types") or []),
             "rag_semantic_status": str(rag_usage.get("semantic_status") or ""),
+            "rag_semantic_pending": bool(rag_usage.get("semantic_pending")),
+            "rag_semantic_pending_count": int(
+                rag_usage.get("semantic_pending_count") or 0
+            ),
             "rag_semantic_threshold": rag_usage.get("semantic_threshold"),
             "rag_semantic_error": str(rag_usage.get("semantic_error") or ""),
             "raw_llm_output": {
@@ -332,6 +448,7 @@ class DebugSnapshotService:
         turn_id: str | None = None,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
+        backfill_pending_rag_semantics(session, room_id)
         statement = select(TurnSnapshot).where(TurnSnapshot.room_id == room_id)
         if turn_id:
             statement = statement.where(TurnSnapshot.turn_id == turn_id)

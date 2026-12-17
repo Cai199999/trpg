@@ -1,7 +1,7 @@
 # 2026-12-17 P3 首轮验收：CI 飞轮入口、Redis 缓存后端、RAG 提示与数据资产导出
 
 > 计划来源：`docs/memory/2026-12-16_followup_evolution_plan_v5.md` 第十二节（P3）。  
-> 回归：全量测试 **909 passed**；分层检查 **PASS**（11 层 / 137 app 模块 / 0 未归属）。
+> 回归：全量测试 **910 passed**；分层检查 **PASS**（11 层 / 137 app 模块 / 0 未归属）。
 
 ## 一、P3-1 飞轮 CI / 定时入口
 - 更新 `.github/workflows/ci.yml`：
@@ -55,7 +55,15 @@
 - 真实模型 45 分钟新房间验证（`p3_rag_hybrid_room_20261217.json`）：
   - 20 回合完成率 100%，errors/fallbacks/tool_failures/泄露 0，审查 0 warning，硬门槛 pass / promote；
   - RAG：命中 70 / 注入 53 / 使用 42 = **60.0%**，其中词面 20 + 语义 22，`semantic_status={'ok': 21}`；
-  - 平均行动延迟 10.87s（语义 embedding 调用使单回合平均增加约 2s；后续可考虑异步/延迟判定优化）。
+  - 平均行动延迟 10.87s（当时语义 embedding 同步调用，增加约 2s）。
+- 延迟优化（延迟判定）：
+  - 新增 `RAG_USAGE_SEMANTIC_DEFERRED=true`（默认）：行动当轮只做确定性词面判定并标记 `rag_semantic_status=pending`，不调用 embedding；
+  - 快照读取/评测/报告/脚本通过 `backfill_pending_rag_semantics` 批量补齐语义判定并回写快照；失败只记 failed，不阻断；
+  - 单元测试断言 `DebugSnapshotService.record` 在延迟模式下不调用 embedder 且幂等补齐。
+- 延迟判定真实模型 45 分钟新房间验证（`p3_rag_deferred_room_20261217.json`）：
+  - 16 回合完成率 100%，errors/fallbacks/tool_failures/泄露 0，审查 0 warning，硬门槛 pass / promote；
+  - RAG：命中 47 / 注入 31 / 使用 28 = **59.6%**（词面 14 + 语义 14，`semantic_status={'ok': 17}`）；
+  - 平均行动延迟 10.22s（同步样本 10.87s，真实 LLM 延迟存在波动；代码层面行动路径已不再触发 embedding，语义补齐发生在读取/报告阶段）。
 
 ## 四、P3-4 数据资产导出
 - 新增 `app/application/dataset_export_service.py`（L8）与 `scripts/export_feedback_dataset.py`：

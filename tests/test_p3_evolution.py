@@ -310,3 +310,101 @@ def test_rag_usage_semantic_disabled_and_mock_provider(monkeypatch) -> None:
     disabled = evaluate_rag_usage(items, "钟楼门上的抓痕清晰可见", "我看看")
     assert disabled["semantic_status"] == "disabled"
     assert disabled["lexical_count"] == 1
+
+
+def test_deferred_semantic_rag_usage_does_not_block_record_and_backfills(
+    monkeypatch,
+) -> None:
+    from sqlalchemy import select
+
+    import app.application.rag_usage_service as rag_usage_module
+    from app.application.debug_snapshot import (
+        DebugSnapshotService,
+        backfill_pending_rag_semantics,
+    )
+    from app.application.profile_service import ProfileService
+    from app.application.room_service import RoomCreateSpec, RoomService
+    from app.config import settings
+    from app.infrastructure.db.models import Room, TurnSnapshot
+    from app.infrastructure.db.session import db_session
+
+    monkeypatch.setattr(settings, "llm_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "rag_usage_semantic_enabled", True)
+    monkeypatch.setattr(settings, "rag_usage_semantic_deferred", True)
+    monkeypatch.setattr(settings, "rag_usage_semantic_threshold", 0.6)
+    monkeypatch.setattr(settings, "embedding_api_url", "http://unused")
+    monkeypatch.setattr(settings, "embedding_model", "fake-embed")
+    calls: list[list[str]] = []
+
+    def fake_embedder(texts: list[str]) -> list[list[float]]:
+        calls.append(list(texts))
+        return [
+            [1.0, 0.0] if ("暗门" in text or "缺角" in text) else [0.0, 1.0]
+            for text in texts
+        ]
+
+    monkeypatch.setattr(rag_usage_module, "default_embedder", fake_embedder)
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "custom"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        row = DebugSnapshotService().record(
+            session,
+            room,
+            turn_id="deferred-turn",
+            player_input="我查看灯塔",
+            entry_kind="action",
+            rag_retrieval={
+                "items": [
+                    {
+                        "seq": 1,
+                        "type": "narrative.completed",
+                        "role": "GM",
+                        "source": "keyword",
+                        "text": "旧灯塔地下暗门的缺角与笔记对应",
+                    }
+                ]
+            },
+            final_narrative="记者翻看采访本，发现缺角正对那扇暗门。",
+        )
+        payload = dict(row.payload_json or {})
+    # 记录当轮不调用 embedding，只标记 pending。
+    assert calls == []
+    assert payload["rag_semantic_status"] == "pending"
+    assert payload["rag_semantic_pending"] is True
+    assert payload["rag_used_count"] == 0
+
+    with db_session() as session:
+        result = backfill_pending_rag_semantics(session, room_id)
+    assert result["updated"] == 1
+    assert result["failed"] == 0
+    assert len(calls) == 1
+    with db_session() as session:
+        saved = session.scalar(
+            select(TurnSnapshot).where(
+                TurnSnapshot.room_id == room_id,
+                TurnSnapshot.turn_id == "deferred-turn",
+            )
+        )
+        filled = dict(saved.payload_json or {})
+    assert filled["rag_semantic_status"] == "ok"
+    assert filled["rag_semantic_pending"] is False
+    assert filled["rag_semantic_used_count"] == 1
+    assert filled["rag_used_count"] == 1
+    assert filled["rag_used_match_types"][0]["match_type"] == "semantic"
+
+    # 幂等：第二次不再重复扫描/调用。
+    with db_session() as session:
+        again = backfill_pending_rag_semantics(session, room_id)
+    assert again["pending_scanned"] == 0
+    assert len(calls) == 1

@@ -163,35 +163,43 @@ class RagUsageService:
         items: list[dict[str, Any]],
         narrative: str,
         action: str,
+        *,
+        defer_semantic: bool = False,
     ) -> dict[str, Any]:
         items = [item for item in (items or []) if isinstance(item, dict)]
         lexical = lexical_used_indices(items, narrative, action)
         semantic_indices: dict[int, float] = {}
         embedder, semantic_status = self._resolve_embedder()
         semantic_error = ""
-        if embedder is not None and narrative.strip():
-            pending = [
-                index
-                for index, item in enumerate(items)
-                if index not in lexical
-                and len(str(item.get("text") or "").strip()) >= 4
+        pending = [
+            index
+            for index, item in enumerate(items)
+            if index not in lexical
+            and len(str(item.get("text") or "").strip()) >= 4
+        ]
+        semantic_pending = False
+        semantic_pending_count = 0
+        if defer_semantic:
+            if embedder is not None and pending and narrative.strip():
+                semantic_pending = True
+                semantic_pending_count = len(pending)
+                semantic_status = "pending"
+        elif embedder is not None and narrative.strip() and pending:
+            texts = [narrative.strip()] + [
+                str(items[index].get("text") or "").strip() for index in pending
             ]
-            if pending:
-                texts = [narrative.strip()] + [
-                    str(items[index].get("text") or "").strip() for index in pending
-                ]
-                try:
-                    vectors = embedder(texts)
-                    if not isinstance(vectors, list) or len(vectors) != len(texts):
-                        raise ValueError("embedding 返回数量与输入不一致")
-                    narrative_vector = vectors[0]
-                    for index, vector in zip(pending, vectors[1:]):
-                        score = _cosine(narrative_vector, vector)
-                        if score >= self.threshold:
-                            semantic_indices[index] = round(score, 3)
-                except Exception as exc:  # noqa: BLE001 - 语义判定失败不阻断主流程
-                    semantic_status = "failed"
-                    semantic_error = str(exc)[:200]
+            try:
+                vectors = embedder(texts)
+                if not isinstance(vectors, list) or len(vectors) != len(texts):
+                    raise ValueError("embedding 返回数量与输入不一致")
+                narrative_vector = vectors[0]
+                for index, vector in zip(pending, vectors[1:]):
+                    score = _cosine(narrative_vector, vector)
+                    if score >= self.threshold:
+                        semantic_indices[index] = round(score, 3)
+            except Exception as exc:  # noqa: BLE001 - 语义判定失败不阻断主流程
+                semantic_status = "failed"
+                semantic_error = str(exc)[:200]
         used_items: list[dict[str, Any]] = []
         methods: list[dict[str, Any]] = []
         for index, item in enumerate(items):
@@ -220,6 +228,8 @@ class RagUsageService:
             "used_count": len(used_items),
             "match_types": methods,
             "semantic_status": semantic_status,
+            "semantic_pending": semantic_pending,
+            "semantic_pending_count": semantic_pending_count,
             "semantic_threshold": self.threshold,
             "semantic_error": semantic_error,
         }
@@ -232,7 +242,8 @@ def evaluate_rag_usage(
     *,
     embedder: Embedder | None = None,
     threshold: float | None = None,
+    defer_semantic: bool = False,
 ) -> dict[str, Any]:
     return RagUsageService(embedder=embedder, threshold=threshold).evaluate(
-        items, narrative, action
+        items, narrative, action, defer_semantic=defer_semantic
     )

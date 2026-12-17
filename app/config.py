@@ -250,6 +250,9 @@ class Settings(BaseSettings):
     retrieval_vector_quota: int = 2
     # RAG 使用判定：确定性关键词/短语匹配 + 可选 embedding 语义判定。
     rag_usage_semantic_enabled: bool = True
+    # 默认延迟判定：行动当轮只做确定性词面判定，快照/报告读取时再补齐语义判定，
+    # 避免 embedding 网络调用拖慢玩家行动延迟；需要同步判定时可设为 false。
+    rag_usage_semantic_deferred: bool = True
     rag_usage_semantic_threshold: float = 0.6
     rag_usage_semantic_model: str = ""
     rag_usage_semantic_timeout_seconds: float = 8.0

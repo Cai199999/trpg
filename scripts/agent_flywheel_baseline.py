@@ -418,6 +418,9 @@ def run_ai_worker(config_path: str) -> int:
             run_sheet = dict(room.run_sheet_json or {})
             duration_min = int(room.time_target_min or 45)
             events = GameRepository().list_events(session, room_id)
+            from app.application.debug_snapshot import backfill_pending_rag_semantics
+
+            backfill_pending_rag_semantics(session, room_id)
             snapshots = [
                 dict(row.payload_json or {})
                 for row in session.scalars(

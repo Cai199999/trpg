@@ -148,6 +148,11 @@ def main() -> int:
                 room = session.get(Room, room_id)
                 if room is None:
                     continue
+                from app.application.debug_snapshot import (
+                    backfill_pending_rag_semantics,
+                )
+
+                backfill_pending_rag_semantics(session, room_id)
                 snapshots = [
                     dict(row.payload_json or {})
                     for row in session.scalars(
