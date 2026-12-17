@@ -59,6 +59,16 @@ class Settings(BaseSettings):
     action_option_cache_max_entries: int = 32
     # 故事 draft 使用便宜模型；正式开局仍用主模型/规则生成。
     story_draft_model: str = "deepseek-chat"
+    # Stage 2 拆分配置：故事生成 Agent（L4）与对局主持 Agent（L5）独立配置。
+    # 模型为空时分别回退 story_pipeline_model/story_draft_model 与 deepseek_model。
+    story_generation_model: str = ""
+    story_generation_prompt_version: str = "story_generation.v1"
+    host_agent_model: str = ""
+    host_agent_prompt_version: str = "host_agent.v1"
+    # 故事筹备助手（生成侧）：真实模型启用；mock 测试与失败时显式回退确定性摘要。
+    story_prep_llm_enabled: bool = True
+    story_prep_model: str = ""
+    story_prep_max_tokens: int = 1024
     # Phase C-2：分层故事生成流水线逐阶段 LLM 生成（默认关闭；关闭时走确定性投影）。
     story_pipeline_llm_enabled: bool = False
     story_pipeline_model: str = ""

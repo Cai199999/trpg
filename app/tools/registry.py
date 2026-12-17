@@ -25,6 +25,10 @@ from app.application.item_settlement_service import ItemSettlementService
 from app.application.secret_thread_service import SecretThreadService
 from app.application.trait_service import TraitRejected, TraitService
 from app.domain.story_ledgers import normalize_world_change_zone
+from app.domain.session_overlay import (
+    record_generated_ending,
+    record_runtime_node,
+)
 from app.config import settings
 from app.domain.coc_intents import prepare_check_args, resolve_coc_check
 from app.domain.coc_skills import (
@@ -5472,8 +5476,23 @@ class ToolRegistry:
             )
             if materialized is not None:
                 ctx.run_sheet = dynamic_sheet
-                self.repo.update_run_sheet(ctx.session, ctx.room, dynamic_sheet)
                 dynamic_node = materialized["node"]
+                added_link = next(
+                    (
+                        item
+                        for item in (source_node.get("links") or [])
+                        if isinstance(item, dict)
+                        and item.get("to") == dynamic_node.get("id")
+                    ),
+                    {"to": dynamic_node.get("id"), "kind": "dynamic"},
+                )
+                record_runtime_node(
+                    state,
+                    kind="dynamic",
+                    node=dynamic_node,
+                    source_id=str(node_id),
+                    link=added_link,
+                )
                 link = {"to": dynamic_node["id"], "kind": "dynamic"}
                 created = list(state.get("dynamic_nodes_created") or [])
                 created.append(dynamic_node["id"])
@@ -5540,8 +5559,35 @@ class ToolRegistry:
                         )
                     if recovery_node is not None and recovery_sheet is not None:
                         ctx.run_sheet = recovery_sheet
-                        self.repo.update_run_sheet(
-                            ctx.session, ctx.room, recovery_sheet
+                        source_recovery_node = next(
+                            (
+                                item
+                                for item in recovery_sheet.get("key_nodes", [])
+                                if isinstance(item, dict)
+                                and item.get("id") == node_id
+                            ),
+                            {},
+                        )
+                        added_recovery_link = next(
+                            (
+                                item
+                                for item in (
+                                    source_recovery_node.get("links") or []
+                                )
+                                if isinstance(item, dict)
+                                and item.get("to") == recovery_node.get("id")
+                            ),
+                            {
+                                "to": recovery_node.get("id"),
+                                "kind": "recovery",
+                            },
+                        )
+                        record_runtime_node(
+                            state,
+                            kind="recovery",
+                            node=recovery_node,
+                            source_id=str(node_id),
+                            link=added_recovery_link,
                         )
                         cost_result = apply_recovery_cost(state, recovery_node)
                         link = {
@@ -5680,6 +5726,8 @@ class ToolRegistry:
                         proposal.get("value_tradeoff")
                     )[:200]
             if ending:
+                if str(ending.get("kind") or "") == "generated":
+                    record_generated_ending(state, ending)
                 state["ending"] = ending.get("summary", "")
                 state["ending_id"] = ending.get("id")
                 state["ending_title"] = ending_title(ending)

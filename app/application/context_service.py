@@ -26,7 +26,9 @@ from app.domain.narrative_signals import evaluate_narrative_signals
 from app.domain.story_foreshadow import foreshadow_context_summary
 from app.domain.story_ledgers import build_story_ledgers
 from app.domain.rulesets.base import RuleSet
+from app.domain.session_overlay import effective_run_sheet, overlay_counts
 from app.domain.story_graph import available_ending_choices
+from app.domain.story_package import build_story_package, host_story_package_view
 from app.domain.tags import tag_labels
 from app.domain.views import MessageView
 from app.infrastructure.db.models import Room, RoomCharacter
@@ -174,6 +176,7 @@ class ContextService:
         )
         # NPC 信任在下面会被从 LLM 可见 state 中移除，但生成 NPC 视图仍需要它。
         npc_trust = state.get("npc_trust") or {}
+        overlay_state = dict(state)
         # 内部计时/去重数据不进入 LLM 上下文。
         for internal_key in (
             "pending_hint",
@@ -189,13 +192,39 @@ class ContextService:
             "action_options",
             "replan_log",
             "pending_dynamic_node",
+            "session_overlay",
             "npc_trust",
         ):
             state.pop(internal_key, None)
         secret_context = self.repo.list_resolved_secret_threads(
             session, room.id, viewer_profile_id
         )
-        run_sheet = room.run_sheet_json or {}
+        base_run_sheet = room.run_sheet_json or {}
+        # 生成期 run_sheet 保持只读；运行期 dynamic/recovery/兜底结局从 session overlay 合并。
+        run_sheet = effective_run_sheet(base_run_sheet, overlay_state)
+        story_package = build_story_package(
+            base_run_sheet,
+            story_brief=(
+                state.get("story_brief")
+                if isinstance(state.get("story_brief"), dict)
+                else {}
+            ),
+            source=str(
+                state.get("story_source")
+                or base_run_sheet.get("source")
+                or "preset"
+            ),
+            generation_meta={
+                "prompt_version": settings.story_generation_prompt_version,
+                "model": (
+                    settings.story_generation_model
+                    or settings.story_pipeline_model
+                    or settings.story_draft_model
+                    or settings.deepseek_model
+                ),
+            },
+        )
+        story_package_context = host_story_package_view(story_package)
         current_node = self._current_node(run_sheet, state)
         resolved = list(state.get("resolved_nodes", []))
         # recovery 是系统过渡节点，不进入“剩余剧情节拍”，避免模型把它当主线目标。
@@ -539,6 +568,8 @@ class ContextService:
             "action": action,
             "recent_check": recent_check,
             "combat": combat_context,
+            "story_package": story_package_context,
+            "session_overlay": overlay_counts(overlay_state),
             "title": room.title,
             "difficulty": room.difficulty,
             # 只保留 Mock/适配器所需字段，避免把完整 run_sheet 注入每次调用。
@@ -1315,6 +1346,7 @@ class ContextService:
         ).all()
         terms: list[str] = []
         truth = str((room.run_sheet_json or {}).get("gm_truth") or "").strip()
+        # gm_truth 属于生成包内容；运行期只读引用，不被 overlay 改写。
         if len(truth) >= 4:
             terms.append(truth)
         for row in rows:

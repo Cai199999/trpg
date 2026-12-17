@@ -1,13 +1,15 @@
-"""GM 建房前的故事筹备 Agent（P0 确定性版）。
+"""故事生成侧的筹备助手（支持真实 LLM；mock/失败时显式回退确定性摘要）。
 
-输出故事梗概、细节、可能节点，并接收 GM 的修改意见；
-确认后由 GM 发布房间。
+输出故事梗概、细节、可能节点，并接收主持人的修改意见；
+属于故事生成 Agent 侧能力，不参与开局后的对局主持。
+确认后由主持人发布房间。
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from app.config import settings
 from app.domain.errors import GameError
 from app.domain.mode_labels import master_label_for_ruleset
 from app.infrastructure.db.models import Room
@@ -15,8 +17,9 @@ from app.infrastructure.db.repository import GameRepository
 
 
 class StoryPrepService:
-    def __init__(self, repo: GameRepository | None = None) -> None:
+    def __init__(self, repo: GameRepository | None = None, llm: Any = None) -> None:
         self.repo = repo or GameRepository()
+        self.llm = llm
 
     def brief(self, room: Room) -> dict[str, Any]:
         run_sheet = room.run_sheet_json or {}
@@ -49,11 +52,35 @@ class StoryPrepService:
             "notes": [],
         }
 
+    def _deterministic_reply(
+        self, brief: dict[str, Any], user_messages: list[str]
+    ) -> str:
+        if user_messages:
+            return (
+                f"已记录你的修改：{user_messages[-1]}\n"
+                f"当前方向仍是：{brief['synopsis']}\n"
+                "你可以继续补充细节，确认无误后点击“确定并发布房间”。"
+            )
+        lines = [
+            f"《{brief['title']}》",
+            f"梗概：{brief['synopsis']}",
+            f"开场：{brief['opening']}",
+            "可能节点：" + " → ".join(node["title"] for node in brief["nodes"]),
+            "NPC："
+            + "、".join(
+                f"{npc['name']}（{npc['role']}）" for npc in brief["details"]["npcs"]
+            ),
+            "你可以修改梗概、增删节点或调整 NPC；确认后点击发布。",
+        ]
+        return "\n".join(lines)
+
     def chat(
         self,
         room: Room,
         profile_id: int,
         messages: list[dict[str, Any]],
+        *,
+        llm: Any = None,
     ) -> dict[str, Any]:
         if room.host_profile_id != profile_id:
             raise GameError(
@@ -72,25 +99,44 @@ class StoryPrepService:
         ]
         if user_messages:
             brief["notes"] = list(brief.get("notes") or []) + [user_messages[-1]]
-        if user_messages:
-            # 后续轮次只回应本次修改，不重复整份初始梗概。
-            return {
-                "reply": (
-                    f"已记录你的修改：{user_messages[-1]}\n"
-                    f"当前方向仍是：{brief['synopsis']}\n"
-                    "你可以继续补充细节，确认无误后点击“确定并发布房间”。"
-                ),
-                "brief": brief,
+        client = llm or self.llm
+        use_llm = bool(
+            client is not None
+            and settings.story_prep_llm_enabled
+            and settings.llm_provider != "mock"
+        )
+        if use_llm:
+            context = {
+                "phase": "story_prep",
+                "mode": "story_prep",
+                "title": brief.get("title", ""),
+                "story_prep": {
+                    "brief": brief,
+                    "history": list(messages[-12:]),
+                    "latest_user_message": user_messages[-1] if user_messages else "",
+                },
             }
-        lines = [
-            f"《{brief['title']}》",
-            f"梗概：{brief['synopsis']}",
-            f"开场：{brief['opening']}",
-            "可能节点：" + " → ".join(node["title"] for node in brief["nodes"]),
-            "NPC："
-            + "、".join(
-                f"{npc['name']}（{npc['role']}）" for npc in brief["details"]["npcs"]
-            ),
-            "你可以修改梗概、增删节点或调整 NPC；确认后点击发布。",
-        ]
-        return {"reply": "\n".join(lines), "brief": brief}
+            try:
+                result = client.respond(context)
+                reply = str(getattr(result, "narration", "") or "").strip()
+                if reply:
+                    return {
+                        "reply": reply,
+                        "brief": brief,
+                        "source": "llm_story_prep",
+                        "usage": getattr(result, "usage", None),
+                    }
+                error = "LLM 返回空内容"
+            except Exception as exc:  # noqa: BLE001 - 筹备失败显式降级
+                error = str(exc)[:300]
+            return {
+                "reply": self._deterministic_reply(brief, user_messages),
+                "brief": brief,
+                "source": "story_prep_fallback",
+                "llm_error": error,
+            }
+        return {
+            "reply": self._deterministic_reply(brief, user_messages),
+            "brief": brief,
+            "source": "deterministic",
+        }

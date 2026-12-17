@@ -76,6 +76,15 @@ def experiment_metadata(
         "dirty": revision["dirty"],
         "provider": settings.llm_provider,
         "model": settings.deepseek_model,
+        "story_generation_model": (
+            settings.story_generation_model
+            or settings.story_pipeline_model
+            or settings.story_draft_model
+            or settings.deepseek_model
+        ),
+        "story_generation_prompt_version": settings.story_generation_prompt_version,
+        "host_agent_model": settings.host_agent_model or settings.deepseek_model,
+        "host_agent_prompt_version": settings.host_agent_prompt_version,
         "tier": tier or "",
         "samples": samples,
         "baseline_path": baseline_path,

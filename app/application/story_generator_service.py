@@ -26,6 +26,7 @@ from app.domain.story_blueprint import (
     project_blueprint_to_run_sheet,
 )
 from app.domain.story_inputs import (
+    ADVENTURE_LLM_PROMPT_MAX_CHARS,
     ADVENTURE_PREMISE_MAX_CHARS,
     clip_adventure,
 )
@@ -763,6 +764,7 @@ class StoryGeneratorService:
             stage_llm = StoryStageLLM(
                 call_llm=llm_call,
                 model=model
+                or settings.story_generation_model
                 or settings.story_pipeline_model
                 or settings.story_draft_model
                 or settings.deepseek_model,
@@ -826,6 +828,7 @@ class StoryGeneratorService:
                 ),
                 "duration_min": generate_kwargs.get("duration_min"),
                 "model": model
+                or settings.story_generation_model
                 or settings.story_pipeline_model
                 or settings.story_draft_model
                 or settings.deepseek_model,
@@ -894,7 +897,7 @@ class StoryGeneratorService:
             "不要输出完整规则节点、骰子或结局。"
         )
         payload = {
-            "model": settings.story_draft_model,
+            "model": settings.story_generation_model or settings.story_draft_model,
             "temperature": 0.8,
             "max_tokens": settings.llm_story_draft_max_tokens,
             "messages": [

@@ -3,7 +3,7 @@
 > 定位：后续对话的**总入口交接文档**。先读本文件获得全局图谱与摘要；
 > 需要细节时再按文末索引按需读取对应文档。
 > 当前基线：已完成 P0–P3，并推进 P4（CoC 打磨主线）；P4-1 AI 辅助 KP、P4-2 多人/分头暗线隔离、P4-3 花幸运/推骰/简化回合制战斗/重伤濒死链/疯狂持续与恢复均已真实模型验收。
-> 回归状态：全量测试 **941 passed**；分层检查 **PASS**（11 层 / 141 app 模块 / 0 未归属）。
+> 回归状态：全量测试 **945 passed**；分层检查 **PASS**（11 层 / 143 app 模块 / 0 未归属）。
 > 故事 Agent 拆分首版：见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`（拆分前基线 tag `story-agent-v1-baseline`）。
 
 ## 一、当前平台一句话摘要
@@ -214,6 +214,8 @@ flowchart LR
 - P2 已完成：LLM 评审闭环、阶段缓存、异步预生成、默认策略、实验管理与 outline 模型输出强化；长档 90 分钟新房间已补跑观察；验收记录 `docs/memory/2026-12-17_p2_evolution_acceptance.md`。
 - P3 首轮已完成：CI 定时飞轮入口、Redis 缓存后端抽象、RAG 提示段 + 行动回声过滤 + 关键词/短语与 embedding 语义混合使用判定（默认延迟补齐，真实 45 分钟 59.6%，词面 14 + 语义 14）、只读数据资产导出（含事件/协同摘要）；验收记录 `docs/memory/2026-12-17_p3_engineering_acceptance.md`。
 - P4 已启动：P4-1 AI 辅助 KP 已真实模型化；P4-2 CoC 多人（人类 KP+2玩家+AI 辅助 / AI 主持+2玩家+AI 同伴 / 分头场景与暗线隔离）真实验收通过；CoC 全面统一 KP 称呼；验收记录 `docs/memory/2026-12-17_p4_coc_polish_acceptance.md`。
+- P4-3 规则补齐：花幸运、推骰、简化回合制战斗、重伤/濒死/急救链、疯狂世界时钟到期与精神分析恢复均已实现并真实验收通过。
+- Stage 2 故事 Agent 拆分：StoryPackage v1 只读契约、session overlay、生成/主持配置隔离、故事筹备 LLM 助手已完成并通过真实模型验收；验收产物 `data/golden/eval/story_agent_stage2_acceptance_20261217.json`。
 
 ### 5. 已知缺口/基线特征
 - 自动对局均选择可用首条终局路线（本批为 `ending_escape`），未显式形成结论，
@@ -222,7 +224,7 @@ flowchart LR
 - KP 的 GM 辅助与真人反馈样本尚未采集（基线如实为 `null`）；
 - AI 玩家角色一致性人工/LLM 诊断尚未采集；
 - 前端缺自动化 UI 回归；本地默认 SQLite 单写者，多人真实模型长跑前需切 MySQL 或限制单房间；
-- 已完成故事 Agent 拆分首版（职责/命名/飞轮/基线拆分，见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`）；`GameService` 仍承担较多主持编排/引导/结算职责，后续按阶段 3 继续拆出 `TurnOrchestrator` / `HostPlanService` / `NarrationService` 等。
+- 已完成故事 Agent 拆分首版（职责/命名/飞轮/基线拆分，见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`）；Stage 2 已完成 StoryPackage v1 只读契约、session overlay（dynamic/recovery/兜底结局不回写生成包）、生成/主持配置隔离与故事筹备 LLM 助手；`GameService` 仍承担较多主持编排/引导/结算职责，后续按阶段 3 继续拆出 `TurnOrchestrator` / `HostPlanService` / `NarrationService` 等。
 
 ## 七、后续演进计划
 

@@ -101,6 +101,7 @@ from app.domain.immersion_guard import (
     soft_refusal_text,
 )
 from app.domain.room_state import assert_transition
+from app.domain.session_overlay import effective_run_sheet, record_runtime_node
 from app.domain.story_graph import (
     available_ending_choices,
     condition_matches,
@@ -332,7 +333,7 @@ class GameService:
         )
         self.memory_service = memory_service or MemoryService(self.repo)
         self.madness = MadnessService(self.repo)
-        self.story_prep = StoryPrepService(self.repo)
+        self.story_prep = StoryPrepService(self.repo, llm=self.llm)
         self.story_blueprint = StoryBlueprintService(self.repo)
         self.story_longform = StoryLongformService(self.repo)
         self.story_generator = StoryGeneratorService()
@@ -6247,7 +6248,7 @@ class GameService:
         """把明确拒绝转成局部替代路线：物化 recovery 节点，保留原目标。"""
         if not settings.recovery_enabled:
             return None
-        run_sheet = room.run_sheet_json or {}
+        run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
         node_id = state.get("current_node_id")
         node = next(
             (
@@ -6274,7 +6275,29 @@ class GameService:
         )
         if recovery_node is None:
             return None
-        self.repo.update_run_sheet(session, room, sheet)
+        source_node = next(
+            (
+                item
+                for item in sheet.get("key_nodes", [])
+                if isinstance(item, dict) and item.get("id") == node_id
+            ),
+            {},
+        )
+        added_link = next(
+            (
+                link
+                for link in (source_node.get("links") or [])
+                if isinstance(link, dict) and link.get("to") == recovery_node.get("id")
+            ),
+            {"to": recovery_node.get("id"), "kind": "recovery"},
+        )
+        record_runtime_node(
+            state,
+            kind="recovery",
+            node=recovery_node,
+            source_id=str(node_id),
+            link=added_link,
+        )
         cost = apply_recovery_cost(state, recovery_node)
         state["current_node_id"] = recovery_node["id"]
         state["replan_count"] = int(state.get("replan_count", 0) or 0) + 1
@@ -6927,7 +6950,7 @@ class GameService:
         node_id = state.get("current_node_id")
         if not node_id or node_id in state.get("resolved_nodes", []):
             return None
-        run_sheet = room.run_sheet_json or {}
+        run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
         node = next(
             (
                 item
@@ -7106,13 +7129,19 @@ class GameService:
         scene = self.repo.get_scene(session, room.id)
         if room_character is None or scene is None:
             raise GameError("ROOM_STATE_INVALID", "房间状态不完整", 409)
+        overlay_state = (
+            state_override if state_override is not None else (room.state_json or {})
+        )
+        runtime_run_sheet = effective_run_sheet(
+            room.run_sheet_json or {}, overlay_state
+        )
         return GameContext(
             session=session,
             room=room,
             member=member,
             room_character=room_character,
             scene=scene,
-            run_sheet=room.run_sheet_json,
+            run_sheet=runtime_run_sheet,
             ruleset=ruleset,
             pack=pack,
             action=action,
@@ -8453,7 +8482,7 @@ class GameService:
         state.pop("terminal_wait_state", None)
         state.pop("replan_log", None)
         state.pop("replan_count", None)
-        run_sheet = room.run_sheet_json or {}
+        run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
         ending_choices: list[dict[str, Any]] = []
         if room.status == "playing":
             current_node_id = str(state.get("current_node_id") or "")

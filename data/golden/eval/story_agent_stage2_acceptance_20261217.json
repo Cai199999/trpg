@@ -1,0 +1,62 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "",
+  "story_generation_model": "deepseek-flash",
+  "story_generation_prompt_version": "story_generation.v1",
+  "host_agent_model": "deepseek-flash",
+  "host_agent_prompt_version": "host_agent.v1",
+  "story_prep": {
+    "room_id": 96,
+    "elapsed_seconds": 9.56,
+    "source": "llm_story_prep",
+    "reply": "方向保持不变即可。海蚀洞节点已在节点表中，当前要补的是开场里的退潮时间锚，以及让海蚀洞真正可被玩家发现。建议改三处：\n\n1. 开场埋时间锚。把开场第二句后补成：『你们刚踏进一层，灯就灭了。控制台旁的铜壳潮汐钟停在十一点四十分，旁边压着一张被海水泡皱的潮汐表：距退潮还有三十九分钟。远处传来一声闷响，像有什么东西在地下室里敲。守塔人不在。』三十九分钟正好是三次十三分钟的熄灯周期，玩家在第三次灯灭时能自然意识到潮水退了。\n\n2. 海蚀洞节点 guidance 改为：『入口在灯塔北侧礁石下，只有退潮后才会露出窄缝。洞内水声会盖住敲击声，石壁上留有与铁门内侧相同的抓痕，抓痕旁还有被海水反复冲刷的刻痕计数。需要神秘学或调查，最好两人同行；单人进入时，回声会让其走散。』再附退潮窗口：退潮后约两个十三分钟周期内可进出，之后潮水回涨、洞口收窄。\n\n3. 线索微调：把『海蚀洞的石壁上有和铁门内侧一样的抓痕』扩展为『抓痕旁有刻痕计数，最新一道才刻上去，像是有人在数灯灭的次数』。这样海蚀洞、十三分钟周期、守塔人踪迹三条线能互相咬合，不新增节点也不改结局结构。\n\n另外建议给潮汐钟一个可侦查细节：钟面玻璃内侧有水汽，指针有被人手动拨过的划痕，暗示守塔人失踪前可能改过时间锚，但不强制解释。",
+    "usage": {
+      "prompt_tokens": 1695,
+      "completion_tokens": 1457,
+      "total_tokens": 3152,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 724
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 675
+    },
+    "llm_error": "",
+    "passed": true
+  },
+  "story_package": {
+    "room_id": 97,
+    "host_start_elapsed_seconds": 2.11,
+    "schema_version": "story_package.v1",
+    "readonly": true,
+    "has_blueprint": true,
+    "key_nodes": 6,
+    "clues": 6,
+    "npcs": 1,
+    "endings": 5,
+    "scene_cards": 6,
+    "full_package": {
+      "schema_version": "story_package.v1",
+      "package_id": "lighthouse_30",
+      "source": "preset",
+      "readonly": true,
+      "canonical_hash": "0f3973e537313edecf50329deb7d056b73b7451ff5625ba133180c006754c343",
+      "nodes": 6,
+      "clues": 6,
+      "npcs": 1,
+      "endings": 5,
+      "scene_cards": 6
+    },
+    "passed": true
+  },
+  "host_action": {
+    "elapsed_seconds": 9.05,
+    "error": "",
+    "narration_preview": "你们的手电扫过入口门锁——锁舌从内侧卡死，锁孔干干净净，没有撬痕，近来也没人从外面硬闯进来。门框下的墙皮却是湿的，一道新鲜的擦痕顺墙下行，指向楼梯拐角那扇锈蚀的铁门方向。\n\n守塔人走的时候没有锁门，像是走得很急。铁门那边又传来一声闷响，比刚才更沉，震得脚底发麻。你们打算怎么对付那扇门？",
+    "passed": true
+  },
+  "passed": true
+}

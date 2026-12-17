@@ -19,6 +19,7 @@ from app.infrastructure.db.models import Event, Room
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
+from app.domain.session_overlay import effective_run_sheet
 
 
 class ResolveLLM:
@@ -249,7 +250,20 @@ def test_resolve_node_materializes_recovery_node_and_auto_advances() -> None:
 
     with db_session() as session:
         room = session.get(Room, room_id)
-        nodes = {node["id"]: node for node in room.run_sheet_json["key_nodes"]}
+        state = room.state_json
+        state = dict(state or {})
+        overlay = state.get("session_overlay") or {}
+        assert any(
+            item.get("id") == recovery_id
+            for item in (overlay.get("recovery_nodes") or [])
+            if isinstance(item, dict)
+        )
+        assert not any(
+            node.get("kind") == "recovery"
+            for node in (room.run_sheet_json or {}).get("key_nodes") or []
+        )
+        effective = effective_run_sheet(room.run_sheet_json or {}, state)
+        nodes = {node["id"]: node for node in effective["key_nodes"]}
         assert recovery_id in nodes
         recovery = nodes[recovery_id]
         assert recovery["kind"] == "recovery"
@@ -259,7 +273,6 @@ def test_resolve_node_materializes_recovery_node_and_auto_advances() -> None:
         assert len(recovery_links) == 1
         availability = recovery["recovery"]["availability_flag"]
         assert recovery_links[0]["condition"] == f"flag:{availability}"
-        state = room.state_json
         assert state["recovery_scars"] == 1
         assert "recovery_used" in state["flags"]
         assert availability in state["flags"]
@@ -318,6 +331,8 @@ def test_replan_falls_back_to_relaxed_edge_at_node_cap(monkeypatch) -> None:
         assert not any(
             node.get("kind") == "recovery" for node in room.run_sheet_json["key_nodes"]
         )
+        overlay = (room.state_json or {}).get("session_overlay") or {}
+        assert not overlay.get("recovery_nodes")
 
 
 def test_diagnosis_reports_blocked_endings_and_replans() -> None:

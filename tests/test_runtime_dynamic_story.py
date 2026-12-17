@@ -9,6 +9,7 @@ from app.application.profile_service import ProfileService
 from app.application.replan_service import materialize_dynamic_node
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.domain.story_blueprint import check_projection_drift
+from app.domain.session_overlay import effective_run_sheet
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
@@ -94,8 +95,20 @@ def test_runtime_dynamic_node_is_generated_audited_and_returns_to_mainline() -> 
     with db_session() as session:
         saved = session.get(Room, room_id)
         sheet = dict(saved.run_sheet_json or {})
+        saved_state = dict(saved.state_json or {})
+        overlay = saved_state.get("session_overlay") or {}
+        assert not any(
+            item.get("id") == dynamic_id for item in sheet.get("key_nodes") or []
+        )
+        overlay_dynamic = [
+            item
+            for item in (overlay.get("dynamic_nodes") or [])
+            if isinstance(item, dict)
+        ]
+        assert any(item.get("id") == dynamic_id for item in overlay_dynamic)
+        effective = effective_run_sheet(sheet, saved_state)
         dynamic_node = next(
-            item for item in sheet["key_nodes"] if item["id"] == dynamic_id
+            item for item in effective["key_nodes"] if item["id"] == dynamic_id
         )
         assert dynamic_node["kind"] == "dynamic"
         assert dynamic_node["title"] == "屋顶的湿脚印"
@@ -218,6 +231,16 @@ def test_runtime_dynamic_ending_uses_llm_proposal_only_when_no_preset_ending() -
         saved = session.get(Room, room_id)
         state = dict(saved.state_json or {})
         assert saved.status == "ended"
+        overlay = state.get("session_overlay") or {}
+        assert any(
+            item.get("id") == "ending_generated"
+            for item in (overlay.get("generated_endings") or [])
+            if isinstance(item, dict)
+        )
+        assert not any(
+            item.get("id") == "ending_generated"
+            for item in (saved.run_sheet_json or {}).get("endings") or []
+        )
     assert state["ending_id"] == "ending_generated"
     assert state["ending_kind"] == "generated"
     assert state["ending_source"] == "llm_proposed"

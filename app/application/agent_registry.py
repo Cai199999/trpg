@@ -189,14 +189,17 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
     AgentSpec(
         id="story.prep",
         name="故事筹备助手（生成侧）",
-        kind="deterministic",
+        kind="hybrid",
         modes=("coc", "dnd", "custom"),
         service="app.application.story_prep_service:StoryPrepService",
         entrypoints=("POST /api/v1/rooms/{id}/story-chat",),
         debug_endpoints=("GET /api/v1/rooms/{id}/events",),
+        model_setting="story_prep_model",
+        max_tokens_settings=("story_prep_max_tokens",),
+        prompt_builder="OpenAICompatibleClient.build_system_prompt_with_sections(phase=story_prep)",
         notes=(
-            "当前为确定性 P0，不调用 LLM；后续可接入故事生成 Agent，"
-            "不承担对局主持。"
+            "故事生成侧的 LLM 筹备助手（真实模型启用；mock/失败显式回退确定性摘要）；"
+            "只做筹备回复与方向建议，不承担开局后对局主持。"
         ),
         flywheel_scope="story_agent",
     ),

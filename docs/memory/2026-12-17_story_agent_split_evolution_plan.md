@@ -82,13 +82,30 @@
 - 回归测试：拆分边界、指标隔离、基线就绪；
 - 基线与回退：git tag `story-agent-v1-baseline` 保留拆分前版本。
 
-### 阶段 2（下一阶段：输出契约与配置隔离）
-- 定义显式 `StoryPackage` 契约（Blueprint/场景卡/节点/线索/NPC/结局/伏笔作为只读输入交给主持 Agent）；
-- 对局期动态节点/动态结局写入 session overlay，避免反向改写生成包；
-- 故事生成与主持分别独立配置模型/预算/提示词版本（当前已分别使用 `story_draft_model` 与主模型/`llm_*` 预算，但需在配置层进一步显式化）；
-- `story.prep` 从确定性 P0 升级为故事生成侧的 LLM 筹备助手（或明确保留确定性）。
+### 阶段 2（已完成，2026-12-17）
+- **StoryPackage v1 只读契约（`app/domain/story_package.py`）**：
+  - 固定 `schema_version=story_package.v1`、`readonly=true`、`package_id`、`canonical_hash`；
+  - 包含 Blueprint、场景卡、正史节点、线索、NPC、结局、伏笔、世界事实、故事确认稿等；
+  - `build_story_package` 从正史 `run_sheet` 投影并自动剔除运行期 dynamic/recovery 节点与 generated 结局；
+  - `host_story_package_view` 给主持 Agent 的紧凑只读视图；`ContextService` 注入 context，`_render_story_package` 渲染为系统提示段，`_user_context` 去重；
+- **Session Overlay（`app/domain/session_overlay.py`）**：
+  - 对局期 `dynamic_nodes` / `recovery_nodes` / `links` / `generated_endings` 写入 `state["session_overlay"]`，不再 `update_run_sheet`；
+  - `effective_run_sheet(run_sheet, state)` 合并正史包与覆盖层，供主持/上下文/工具/节点结算读取；
+  - 覆盖 ToolRegistry 动态节点/恢复节点/生成结局、GameService 拒绝恢复、工具上下文、会话视图、自动节点兜底与上下文构建；生成包 `run_sheet` 保持只读且蓝图漂移检查不受影响；
+- **配置隔离**：
+  - 新增显式配置：`story_generation_model` / `story_generation_prompt_version`、`host_agent_model` / `host_agent_prompt_version`、`story_prep_llm_enabled` / `story_prep_model` / `story_prep_max_tokens`（`.env.example` 同步）；
+  - `StoryGeneratorService` 解析生成模型优先 `story_generation_model`；`OpenAICompatibleClient._model_for_phase` 主持阶段回退 `host_agent_model`，story_prep 使用 `story_prep_model`；
+  - `flywheel_service.experiment_metadata` 记录生成/主持模型与提示词版本；
+- **故事筹备助手升级**：
+  - `story.prep` 升为 `hybrid`（真实模型启用；mock/失败显式回退 `deterministic` / `story_prep_fallback`）；
+  - 独立 `story_prep` 精简系统提示与独立最大 token 预算，输出筹备回复，不改写对局/直接发布房间；
+- **验收**：
+  - `scripts/story_agent_stage2_acceptance.py` 真实 `deepseek-flash` 通过（`data/golden/eval/story_agent_stage2_acceptance_20261217.json`）：
+    - 筹备房间 96：`source=llm_story_prep`，给出海蚀洞/退潮时间锚/线索联动建议；
+    - 主持房间 97：`StoryPackage v1` 只读包（Blueprint/6 节点/6 线索/1 NPC/5 结局/6 场景卡），真实模型开局与行动叙事正常；
+  - 新增 `tests/test_story_agent_stage2.py` 覆盖契约、只读/覆盖层隔离、配置隔离、筹备 LLM 路径/降级、生成模型选择；动态节点/恢复节点测试已切换为覆盖层断言。
 
-### 阶段 3（代码职责拆分）
+### 阶段 3（下一阶段：代码职责拆分）
 - 从 `GameService.start / act` 逐步抽出：
   - `TurnOrchestrator`：行动锁、行动者选择、场景路由、上下文组装；
   - `HostPlanService`：plan 阶段与工具规划去重；
