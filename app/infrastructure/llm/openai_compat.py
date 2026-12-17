@@ -304,6 +304,29 @@ def _render_narrative_signals(context: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _render_retrieval_evidence(context: dict[str, Any]) -> str:
+    retrieval = context.get("retrieval")
+    if not isinstance(retrieval, dict):
+        return ""
+    items = [
+        item
+        for item in (retrieval.get("items") or [])
+        if isinstance(item, dict) and str(item.get("text") or "").strip()
+    ]
+    if not items:
+        return ""
+    lines = [
+        "【过去事件证据检索（参考）】",
+        "以下是与当前行动相关的过往事件/线索摘录。相关时请自然引用其中的人物、物件、地点、原话或因果细节，"
+        "帮助叙事保持前后一致；不要机械照抄整段，也不要把无关条目硬塞进当前场景；"
+        "不得据此提前揭示尚未发现的真相或秘密。",
+    ]
+    for item in items[:8]:
+        text = " ".join(str(item.get("text") or "").split())
+        lines.append(f"- {text[:400]}")
+    return "\n".join(lines)
+
+
 def _render_worldbook(context: dict[str, Any]) -> str:
     entries = context.get("worldbook")
     if not isinstance(entries, list) or not entries:
@@ -794,6 +817,7 @@ def build_system_prompt_with_sections(
                 "不要暴露节点 ID、秘密或未发现的路径：" + "；".join(texts),
             )
     add("worldbook", _render_worldbook(context))
+    add("retrieval", _render_retrieval_evidence(context))
     add("style_guide", _render_style_guide(context))
     add("scene_keyframe", _render_scene_keyframe(context))
     add("narrative_signals", _render_narrative_signals(context))
@@ -832,6 +856,7 @@ def _user_context(context: dict[str, Any]) -> dict[str, Any]:
     payload.pop("narrative_signals", None)
     payload.pop("style_guide", None)
     payload.pop("worldbook", None)
+    payload.pop("retrieval", None)
     payload.pop("narration_revision", None)
     payload.pop("perspective_keyframe", None)
     payload.pop("narration_swipe", None)

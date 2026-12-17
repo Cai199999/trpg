@@ -14,7 +14,11 @@ from typing import Any
 
 import httpx
 
-from app.application.story_pipeline_service import StageCache, StoryPipelineService
+from app.application.story_pipeline_service import (
+    StageCache,
+    StoryPipelineService,
+    build_stage_cache,
+)
 from app.application.story_stage_llm_service import StoryStageLLM
 from app.domain.narrative_signals import default_narrative_signals
 from app.domain.story_blueprint import (
@@ -773,9 +777,13 @@ class StoryGeneratorService:
             if use_stage_cache is None and llm_call is not None:
                 cache_enabled = False
             if cache_enabled:
-                active_cache = StageCache(
-                    settings.story_pipeline_cache_path,
-                    int(settings.story_pipeline_cache_max_entries or 256),
+                active_cache = build_stage_cache(
+                    backend=str(settings.story_pipeline_cache_backend or "file"),
+                    path=settings.story_pipeline_cache_path,
+                    max_entries=int(settings.story_pipeline_cache_max_entries or 256),
+                    redis_url=settings.story_pipeline_cache_redis_url,
+                    redis_prefix=settings.story_pipeline_cache_redis_prefix,
+                    ttl_seconds=int(settings.story_pipeline_cache_ttl_seconds or 86400),
                 )
         pipeline = StoryPipelineService(
             max_attempts=int(settings.story_pipeline_max_attempts or 2),

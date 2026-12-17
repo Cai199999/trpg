@@ -1,0 +1,191 @@
+"""P3 工程化：CI 飞轮入口、Redis 阶段缓存、RAG 提示与数据资产导出。"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from app.application.story_pipeline_service import (
+    RedisStageCache,
+    StageCache,
+    build_stage_cache,
+)
+
+
+def test_ci_workflow_runs_flywheel_ci_and_schedule() -> None:
+    workflow = Path(".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "scripts/flywheel_ci.py" in workflow
+    assert "schedule:" in workflow
+    assert "cron:" in workflow
+
+
+def test_redis_stage_cache_roundtrip_prefix_ttl_and_degrade() -> None:
+    class FakeRedis:
+        def __init__(self) -> None:
+            self.data: dict[str, str] = {}
+            self.ttls: dict[str, int | None] = {}
+            self.fail = False
+
+        def get(self, key: str):
+            if self.fail:
+                raise RuntimeError("redis down")
+            return self.data.get(key)
+
+        def set(self, key: str, value: str, ex: int | None = None):
+            if self.fail:
+                raise RuntimeError("redis down")
+            self.data[key] = value
+            self.ttls[key] = ex
+            return True
+
+        def delete(self, key: str):
+            if self.fail:
+                raise RuntimeError("redis down")
+            self.data.pop(key, None)
+
+    client = FakeRedis()
+    cache = RedisStageCache(
+        "redis://unused",
+        prefix="trpg-agent:test:",
+        ttl_seconds=120,
+        client=client,
+    )
+    payload = {"title": "缓存阶段", "items": [1, 2]}
+    cache.put("k1", payload)
+    assert "trpg-agent:test:k1" in client.data
+    assert client.ttls["trpg-agent:test:k1"] == 120
+    got = cache.get("k1")
+    assert got == payload
+    got["title"] = "changed"
+    assert cache.get("k1")["title"] == "缓存阶段"
+
+    client.data["trpg-agent:test:bad"] = "not-json"
+    assert cache.get("bad") is None
+    cache.delete("k1")
+    assert cache.get("k1") is None
+
+    client.fail = True
+    assert cache.get("k1") is None
+    cache.put("k2", {"a": 1})  # 不抛错
+    assert cache.last_error
+    client.fail = False
+    assert cache.get("k2") is None
+
+    assert isinstance(
+        build_stage_cache(backend="redis", redis_client=client),
+        RedisStageCache,
+    )
+    assert isinstance(build_stage_cache(backend="memory"), StageCache)
+    assert isinstance(build_stage_cache(backend="file", path=""), StageCache)
+    assert isinstance(
+        build_stage_cache(backend="unknown", path=""), StageCache
+    )
+
+
+def test_retrieval_prompt_section_and_user_context_dedup() -> None:
+    from app.infrastructure.llm.openai_compat import (
+        _render_retrieval_evidence,
+        _user_context,
+        build_system_prompt,
+    )
+
+    context = {
+        "phase": "narrate",
+        "retrieval": {
+            "items": [
+                {
+                    "seq": 3,
+                    "text": "守塔人的笔记本缺角与旧灯塔地下室铁门对应。",
+                    "source": "keyword",
+                },
+                {"seq": 4, "text": "阿澜曾在退潮时看见货船进入礁道。", "source": "keyword"},
+            ]
+        },
+    }
+    section = _render_retrieval_evidence(context)
+    assert "过去事件证据检索" in section
+    assert "守塔人的笔记本缺角" in section
+    assert "阿澜曾在退潮时" in section
+    prompt = build_system_prompt(context)
+    assert "过去事件证据检索" in prompt
+    user_context = _user_context(context)
+    assert "retrieval" not in user_context
+    assert _render_retrieval_evidence({"retrieval": {"items": []}}) == ""
+    assert _render_retrieval_evidence({}) == ""
+
+
+def test_dataset_export_is_read_only_and_contains_reason_tags() -> None:
+    from app.application.dataset_export_service import DatasetExportService
+    from app.application.game_service import GameService
+    from app.application.profile_service import ProfileService
+    from app.application.room_service import RoomCreateSpec, RoomService
+    from app.infrastructure.db.models import Feedback, Room
+    from app.infrastructure.db.session import db_session
+    from sqlalchemy import select
+
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "custom"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    service = GameService()
+    service.submit_agent_message_feedback(
+        profile_id=profile["id"],
+        room_id=room_id,
+        agent_type="kp_agent",
+        message_id="dataset-msg",
+        rating="down",
+        comment="时间线冲突",
+        reason_tags=["factual_error", "npc_inconsistent"],
+    )
+    with db_session() as session:
+        room_before = session.get(Room, room_id)
+        state_before = json.dumps(room_before.state_json or {}, ensure_ascii=False, sort_keys=True)
+        feedback_before = len(
+            session.scalars(select(Feedback).where(Feedback.room_id == room_id)).all()
+        )
+    out_dir = Path("data/test_dataset_export_p3")
+    for path in out_dir.glob("*"):
+        path.unlink()
+    with db_session() as session:
+        summary = DatasetExportService().export(
+            session, out_dir=out_dir, room_id=room_id
+        )
+    assert summary["read_only"] is True
+    assert summary["feedback_count"] >= 1
+    feedback_lines = [
+        json.loads(line)
+        for line in (out_dir / "feedback.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    record = next(
+        item for item in feedback_lines if item["target_id"].endswith("dataset-msg")
+    )
+    assert record["agent_type"] == "kp_agent"
+    assert record["rating"] == "down"
+    assert record["reason_tags"] == ["factual_error", "npc_inconsistent"]
+    assert record["note"] == "时间线冲突"
+    room_lines = [
+        json.loads(line)
+        for line in (out_dir / "rooms.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert any(item["room_id"] == room_id for item in room_lines)
+    with db_session() as session:
+        room_after = session.get(Room, room_id)
+        state_after = json.dumps(room_after.state_json or {}, ensure_ascii=False, sort_keys=True)
+        feedback_after = len(
+            session.scalars(select(Feedback).where(Feedback.room_id == room_id)).all()
+        )
+    assert state_after == state_before
+    assert feedback_after == feedback_before
+    for path in out_dir.glob("*"):
+        path.unlink()
+    out_dir.rmdir()

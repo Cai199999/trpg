@@ -70,8 +70,13 @@ class Settings(BaseSettings):
     story_pipeline_timeout_seconds: float = 180.0
     # P2 阶段缓存：相同上游与请求签名复用阶段产物（真实模型调用默认启用）。
     story_pipeline_cache_enabled: bool = True
+    # 缓存后端：file（本地 JSON，默认）/ redis（共享缓存，按前缀隔离）/ memory。
+    story_pipeline_cache_backend: str = "file"
     story_pipeline_cache_path: str = "data/cache/story_pipeline_stages.json"
     story_pipeline_cache_max_entries: int = 256
+    story_pipeline_cache_redis_url: str = "redis://127.0.0.1:6379/0"
+    story_pipeline_cache_redis_prefix: str = "trpg-agent:story_pipeline:"
+    story_pipeline_cache_ttl_seconds: int = 86400
     # P2 默认策略：分层 LLM 只用于长故事或用户显式选择；30 分钟短局走确定性 fallback。
     story_pipeline_llm_min_duration_min: int = 45
     # 显式让短局也走分层 LLM（验收/用户强制开启）；默认仍遵守短局 fallback。

@@ -107,6 +107,110 @@ class StageCache:
             return len(self._entries)
 
 
+class RedisStageCache:
+    """Redis 阶段缓存后端：key 带项目前缀与 TTL，异常降级为缓存未命中。
+
+    共享 Redis 只连接使用，不执行 KEYS/FLUSH 等危险命令。
+    """
+
+    def __init__(
+        self,
+        url: str = "redis://127.0.0.1:6379/0",
+        *,
+        prefix: str = "trpg-agent:story_pipeline:",
+        ttl_seconds: int = 86400,
+        client: Any = None,
+    ) -> None:
+        self.url = url
+        self.prefix = prefix or "trpg-agent:story_pipeline:"
+        self.ttl_seconds = max(0, int(ttl_seconds or 0))
+        self._client = client
+        self._lock = threading.Lock()
+        self.last_error = ""
+
+    def _get_client(self) -> Any:
+        if self._client is None:
+            try:
+                import redis  # type: ignore
+            except ImportError as exc:  # pragma: no cover - 依赖缺失路径
+                raise RuntimeError(
+                    "使用 Redis 阶段缓存需要安装 redis 依赖（pip install redis）"
+                ) from exc
+            with self._lock:
+                if self._client is None:
+                    self._client = redis.Redis.from_url(
+                        self.url, decode_responses=True
+                    )
+        return self._client
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        if not key:
+            return None
+        try:
+            raw = self._get_client().get(self.prefix + key)
+        except Exception as exc:  # noqa: BLE001 - 缓存失败不阻断生成
+            self.last_error = str(exc)[:200]
+            return None
+        if not raw:
+            return None
+        try:
+            value = json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+        return copy.deepcopy(value) if isinstance(value, dict) else None
+
+    def put(self, key: str, value: dict[str, Any]) -> None:
+        if not key or not isinstance(value, dict):
+            return
+        try:
+            encoded = json.dumps(value, ensure_ascii=False, sort_keys=True)
+            client = self._get_client()
+            if self.ttl_seconds > 0:
+                client.set(self.prefix + key, encoded, ex=self.ttl_seconds)
+            else:
+                client.set(self.prefix + key, encoded)
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = str(exc)[:200]
+            return
+
+    def delete(self, key: str) -> None:
+        if not key:
+            return
+        try:
+            self._get_client().delete(self.prefix + key)
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = str(exc)[:200]
+            return
+
+    def __len__(self) -> int:
+        # 禁止 KEYS * 扫描；长度仅用于本地文件/内存后端观测。
+        return 0
+
+
+def build_stage_cache(
+    *,
+    backend: str = "file",
+    path: str = "",
+    max_entries: int = 256,
+    redis_url: str = "redis://127.0.0.1:6379/0",
+    redis_prefix: str = "trpg-agent:story_pipeline:",
+    ttl_seconds: int = 86400,
+    redis_client: Any = None,
+) -> StageCache | RedisStageCache:
+    """按配置构建阶段缓存后端；unknown backend 回退 file。"""
+    name = str(backend or "file").strip().lower()
+    if name == "memory":
+        return StageCache(None, max_entries)
+    if name == "redis":
+        return RedisStageCache(
+            redis_url,
+            prefix=redis_prefix,
+            ttl_seconds=ttl_seconds,
+            client=redis_client,
+        )
+    return StageCache(path or None, max_entries)
+
+
 def _cache_request_signature(request: dict[str, Any]) -> dict[str, Any]:
     return {
         key: copy.deepcopy(value)

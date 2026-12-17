@@ -255,3 +255,49 @@
 - `flywheel_ci.py` 接入真实 CI/定时任务；
 - 长档继续扩大样本（1–2 房间以上）并观察 RAG 使用率/伏笔回收；
 - 生产缓存后端（Redis）与可选训练按规划继续观察。
+
+## 十二、P3 / 后续演进计划（2026-12-17 启动）
+
+> 定位：P0–P2 主线已完成，剩余项从“功能闭环”转入工程化、长档稳定性和数据资产积累。
+> 约束不变：真实模型 `deepseek-flash` 验收、mock 仅链路、不静默回退、只读写当前项目、共享 Redis/MySQL 只连接不清理、未经确认不 push。
+
+### P3-1 飞轮 CI / 定时入口接入
+- 把 `scripts/flywheel_ci.py` 接入 `.github/workflows/ci.yml`：
+  - push/PR 与每日定时（schedule）执行基线校验；
+  - 校验四档故事与 KP/AI 玩家 Agent 基线硬门槛、mock 标记、experiment 元数据漂移；
+  - 失败或建议 rollback 时 CI 非零退出。
+- 验收：workflow 配置存在、本地 `flywheel_ci.py` 返回 0 且 CI 状态为 pass。
+
+### P3-2 分层缓存 Redis 后端与预生成持久化
+- `StageCache` 支持可插拔后端：`file`（默认）/`redis`（可选），配置：
+  - `STORY_PIPELINE_CACHE_BACKEND=file|redis`
+  - `STORY_PIPELINE_CACHE_REDIS_URL`
+  - `STORY_PIPELINE_CACHE_TTL_SECONDS`
+- Redis 后端失败不阻断生成（缓存 miss 语义），但配置错误/连接失败需可观测；
+- 预生成结果与任务状态可扩展为持久化存储（本阶段先完成缓存后端抽象与 Redis 实现，进程内预生成保留为默认快速路径）。
+- 验收：Redis 后端单元测试用注入客户端验证读写/TTL/失效/异常降级；本地 file 模式回归不变。
+
+### P3-3 长档扩展与 RAG 使用率优化
+- 针对长档新房间 RAG 实际使用率偏低（5/86 = 5.8%）：
+  - 在系统提示中显式增加“过去事件证据检索（参考）”段，要求模型在相关时引用具体记忆细节并保持与当前事实一致；
+  - 调整/强化检索证据呈现（避免重复注入到 user_context 造成预算浪费）；
+  - 指标保留 `rag_hits / rag_injected / rag_used / rag_used_rate`。
+- 验收：新增 prompt 单元测试；真实模型新房间对比 RAG 使用率，长档样本继续观察（已有 P0 + P2 共 2 个 90 分钟真实房间）。
+
+### P3-4 数据资产导出与可选训练准备
+- 新增数据导出脚本（只读本地库）：导出反馈记录（含原因标签/备注）、房间核心事件摘要、协同与飞轮指标，作为后续偏好数据资产；
+- 明确不做：尚未达到样本量前不训练奖励排序器/不微调模型；
+- 验收：导出脚本只读输出 JSONL/JSON、不修改房间数据；含脱敏字段说明。
+
+### 工程收尾
+- 每次变更保持 `pytest` 全量 + `layers.py check`；
+- 验收记录与交接文档同步更新；未经用户确认不 `git push`。
+
+## 十三、P3 首轮进展（2026-12-17）
+
+- P3-1 已接入 `.github/workflows/ci.yml`：push/PR + 每日定时 + `flywheel_ci.py` 基线校验步骤；
+- P3-2 已实现 `RedisStageCache` / `build_stage_cache` 与配置（file 默认、memory/redis 可选，前缀 `trpg-agent:story_pipeline:` + TTL + 异常降级），单测用注入客户端覆盖，未连接共享 Redis；
+- P3-3 已新增 system prompt 检索证据段并从 user_context 去重；真实 45 分钟新房间验收 `p3_rag_room_20261217.json` 完成率 100%、审查 0 warning、硬门槛 pass，但严格 RAG 使用率 3/85=3.5%（单样本未高于 P0 6.9%），后续继续优化检索质量/语义判定；
+- P3-4 已新增只读数据导出服务与脚本，真实库导出 `data/golden/dataset/p3_feedback_20261217/`；
+- 验收记录：`docs/memory/2026-12-17_p3_engineering_acceptance.md`；
+- 回归：全量测试 **906 passed**，分层检查 **PASS**（11 层 / 136 模块）。

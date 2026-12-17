@@ -1,0 +1,1 @@
+{"schema_version": "feedback_dataset.v1", "feedback_id": 1, "room_id": 1, "target_type": "message", "target_id": "agent:kp_agent:p1-acceptance-msg", "agent_type": "kp_agent", "dimension": "helpful", "score": 1, "rating": "down", "reason_tags": ["factual_error", "npc_inconsistent"], "note": "时间线与现场线索不一致", "created_at": "2026-12-17T03:16:34.878754"}
