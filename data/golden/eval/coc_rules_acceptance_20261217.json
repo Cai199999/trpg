@@ -1,0 +1,264 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "",
+  "room_id": 84,
+  "ruleset_id": "coc7e",
+  "module_id": "the_sleepless_castle",
+  "character": "ada_morrow",
+  "search_attempts": [
+    {
+      "attempt": 1,
+      "action": "我举着手电，蹲下来仔细搜查大厅旧钟的底座和后面的墙缝，看有没有暗格、刮痕或被动过的迹象。",
+      "elapsed_seconds": 14.24,
+      "error": "",
+      "check": {
+        "kind": "skill",
+        "skill": "listen",
+        "roll": 3,
+        "candidates": [
+          3
+        ],
+        "target": 45,
+        "difficulty": "regular",
+        "bonus_dice": 0,
+        "penalty_dice": 0,
+        "degree": "extreme",
+        "success": true,
+        "detail": "listen 检定（regular）：掷出 3，目标 45，极难成功",
+        "luck_spend": null,
+        "pushable": false,
+        "state": "success",
+        "resolution": {
+          "skill": "listen",
+          "attribute": null,
+          "requested": "listen",
+          "intent": "investigate_scene"
+        },
+        "intent": "investigate_scene",
+        "actor": {
+          "name": "艾达·莫罗"
+        },
+        "check_id": "84:d822510ab056:8fbe4023",
+        "turn_id": "d822510ab056",
+        "actor_member_id": "92",
+        "hidden": false
+      },
+      "narration_preview": "钟座底下的木地板有几道新刮痕，像被什么沉重的东西拖过，方向直指塔楼；后面的墙缝里塞着一小截断掉的钟摆绳，末端还带着湿泥。你们的呼吸和手电光一起压在那道缝隙上，楼上却没有半点回应。可当你们屏住气，另一种动静浮了上来——塔楼楼梯上有极轻的、比雨点更慢的重量，一步一步往上走。维尔太太的灯影晃了一下，她说：“这宅子里的旧物，年头久了总有些声响。”\n\n接下来，你们准备"
+    },
+    {
+      "attempt": 2,
+      "action": "我贴近旧钟的钟箱，安静听一会儿里面的齿轮声和风向。",
+      "elapsed_seconds": 11.22,
+      "error": "",
+      "check": {
+        "kind": "sanity",
+        "roll": 36,
+        "candidates": [
+          36
+        ],
+        "target": 65,
+        "degree": "regular",
+        "success": true,
+        "loss": 0,
+        "temporary_insanity": false,
+        "detail": "理智检定：掷出 36，目标 65，常规成功，损失 0 点理智",
+        "state": "success",
+        "actor": {
+          "name": "艾达·莫罗"
+        },
+        "check_id": "84:c2e5e8bec4cb:72ed5915",
+        "turn_id": "c2e5e8bec4cb",
+        "actor_member_id": "92",
+        "hidden": false
+      },
+      "narration_preview": "钟箱里的齿轮咬合得平稳，可风向不对——那点凉气是从塔楼楼梯往上抽，又顺着墙根回卷，吹得你们手背发寒。维尔太太提过，这宅子里的旧物年头久了总有些声响，说完便拎起灯油壶走向墙边，背影正对着塔楼那边。\n\n你们退回门厅。湿脚印仍在原处，这回更容易看清走向：它绕过镜厅门口，并没有踏进去，径直朝塔楼楼梯去了。镜厅的门虚掩着，玻璃那一侧黑得反常，连灯光都吞了进去。\n\n接下"
+    },
+    {
+      "attempt": 3,
+      "action": "我检查大厅窗台、门缝和地毯边缘，寻找新鲜的泥印或划痕。",
+      "elapsed_seconds": 11.86,
+      "error": "",
+      "check": {
+        "kind": "skill",
+        "skill": "spot_hidden",
+        "roll": 43,
+        "candidates": [
+          43
+        ],
+        "target": 35,
+        "difficulty": "regular",
+        "bonus_dice": 0,
+        "penalty_dice": 0,
+        "degree": "failure",
+        "success": false,
+        "detail": "spot_hidden 检定（regular）：掷出 43，目标 35，失败",
+        "luck_spend": {
+          "eligible": true,
+          "cost": 8,
+          "roll": 43,
+          "target": 35,
+          "result_degree": "regular",
+          "luck_available": 45,
+          "affordable": true
+        },
+        "pushable": true,
+        "state": "failure",
+        "resolution": {
+          "skill": "spot_hidden",
+          "attribute": null,
+          "requested": "spot_hidden",
+          "intent": ""
+        },
+        "intent": "检查大厅窗台、门缝和地毯边缘，寻找新鲜泥印或划痕",
+        "actor": {
+          "name": "艾达·莫罗"
+        },
+        "check_id": "84:94bdd3301aeb:a74e0178",
+        "turn_id": "94bdd3301aeb",
+        "actor_member_id": "92",
+        "hidden": false
+      },
+      "narration_preview": "你们把窗台、门缝和地毯边缘一一摸过，指腹沾到的只有陈年灰和返潮的木屑。泥印到了地毯边沿像被人擦过，手电的白光在磨毛的绒毛上滚了一圈，照不出新的痕迹。这样耗掉了几分钟。\n\n“窗台是昨夜的雨打的。”维尔太太的声音从楼梯口下方传来，她还提着灯油壶，目光却落在你们蹲着的膝盖上，停了一拍，随后侧身把灯举高，往镜厅那道虚掩的门照了一下，又迅速收回。“地毯边上不必费心，湿"
+    }
+  ],
+  "luck_spend": {
+    "actions": [
+      {
+        "action": "我决定花幸运，把刚才失败的搜查检定改成功。",
+        "elapsed_seconds": 11.83,
+        "error": "",
+        "event_count": 1,
+        "payload": {
+          "check_id": "84:781f267f3910:a50e0b8c",
+          "original_check_id": "84:94bdd3301aeb:a74e0178",
+          "original_seq": 25,
+          "kind": "skill",
+          "skill": "spot_hidden",
+          "roll": 35,
+          "original_roll": 43,
+          "target": 35,
+          "difficulty": "regular",
+          "degree": "regular",
+          "success": true,
+          "state": "success",
+          "spent": 8,
+          "luck_before": 45,
+          "luck_after": 37,
+          "actor": {
+            "name": "艾达·莫罗"
+          },
+          "actor_member_id": "92",
+          "turn_id": "781f267f3910"
+        },
+        "narration_preview": "你们把地毯边沿重新摸了一遍，这回指腹在绒毛底下碰到一块硬东西——贴在一面镜框背后的薄铜片，边缘刻着一串细小的数字，像是房间的号码，背面还留着一圈干裂的旧胶。\n\n可你们的注意力全被那面镜子牵着走了。镜厅里别的镜子都朝墙翻扣着，只有它立着。镜中的威廉抬手迟了半拍，转身又慢了一拍——他的影子在玻璃那头，像要等他才肯动作。维尔太太提着灯站在门内，灯光晃了一下，她没往镜子里看，只顾着把灯芯拧小。\n\n那串号码，会是指向这宅子里的哪一扇门？"
+      }
+    ],
+    "event_count": 1,
+    "payload": {
+      "check_id": "84:781f267f3910:a50e0b8c",
+      "original_check_id": "84:94bdd3301aeb:a74e0178",
+      "original_seq": 25,
+      "kind": "skill",
+      "skill": "spot_hidden",
+      "roll": 35,
+      "original_roll": 43,
+      "target": 35,
+      "difficulty": "regular",
+      "degree": "regular",
+      "success": true,
+      "state": "success",
+      "spent": 8,
+      "luck_before": 45,
+      "luck_after": 37,
+      "actor": {
+        "name": "艾达·莫罗"
+      },
+      "actor_member_id": "92",
+      "turn_id": "781f267f3910"
+    },
+    "passed": true
+  },
+  "push_check": {
+    "search_attempts": [
+      {
+        "attempt": 1,
+        "action": "我把耳朵贴到旧钟侧面的木板，仔细听里面有没有不均匀的摩擦声。",
+        "elapsed_seconds": 10.11,
+        "error": "",
+        "check": {
+          "kind": "skill",
+          "skill": "listen",
+          "roll": 54,
+          "candidates": [
+            54
+          ],
+          "target": 45,
+          "difficulty": "regular",
+          "bonus_dice": 0,
+          "penalty_dice": 0,
+          "degree": "failure",
+          "success": false,
+          "detail": "listen 检定（regular）：掷出 54，目标 45，失败",
+          "luck_spend": {
+            "eligible": true,
+            "cost": 9,
+            "roll": 54,
+            "target": 45,
+            "result_degree": "regular",
+            "luck_available": 37,
+            "affordable": true
+          },
+          "pushable": true,
+          "state": "failure",
+          "resolution": {
+            "skill": "listen",
+            "attribute": null,
+            "requested": "listen",
+            "intent": "listen_eavesdrop"
+          },
+          "intent": "listen_eavesdrop",
+          "actor": {
+            "name": "艾达·莫罗"
+          },
+          "check_id": "84:69866938a475:1823dd3f",
+          "turn_id": "69866938a475",
+          "actor_member_id": "92",
+          "hidden": false
+        },
+        "narration_preview": "木板里的摩擦声混成一片闷响，你们没能把齿轮声与别的杂音分开，只听得耳朵发胀，白耗了一会儿。维尔太太在门边拧小灯芯，低声道：“楼上的机器，夜里自己会转。”\n\n接下来，你们准备怎么做？"
+      }
+    ],
+    "action": "我推骰孤注一掷：我不再按原方法，而是把旧钟侧板拆开，从背面齿轮缝隙里仔细检查有没有夹层。",
+    "elapsed_seconds": 11.17,
+    "error": "",
+    "event_count": 1,
+    "payload": {
+      "check_id": "84:c094395a92be:6c375615",
+      "original_check_id": "84:69866938a475:1823dd3f",
+      "original_seq": 47,
+      "kind": "skill",
+      "skill": "listen",
+      "roll": 78,
+      "target": 45,
+      "difficulty": "regular",
+      "degree": "failure",
+      "success": false,
+      "state": "failure",
+      "pushed": true,
+      "pushable": false,
+      "luck_spend": null,
+      "approach": "不再贴耳听侧板，改为拆开旧钟侧板，从背面齿轮缝隙里逐处检查有无夹层，靠触觉与近距细听辨别夹层里的异响",
+      "consequence_required": true,
+      "consequence_note": "推骰失败：KP 必须给出比普通失败更严重的后果（时间损失、暴露、受伤、线索恶化等）。",
+      "actor": {
+        "name": "艾达·莫罗"
+      },
+      "actor_member_id": "92",
+      "turn_id": "c094395a92be"
+    },
+    "narration_preview": "侧板撬到一半发出一声脆响，齿轮咬死，指针歪在刻线上。楼下脚步声顿住，维尔太太的声音顺着楼梯往上飘：“楼上的钟，可别是坏了？”",
+    "passed": true
+  },
+  "passed": true
+}

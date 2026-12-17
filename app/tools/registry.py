@@ -44,6 +44,7 @@ from app.domain.item_visibility import (
 from app.domain.rulesets.base import RuleSet
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import Effect
+from app.domain.rulesets.states import state_from_result
 from app.domain.story_graph import (
     available_ending_choices,
     condition_matches,
@@ -365,6 +366,18 @@ class ToolRegistry:
         # 检定自带的效果（如理智损失）在这里落地，并统一写 effect.applied + state.changed。
         if actor_name:
             payload["actor"] = {"name": actor_name}
+        payload["check_id"] = (
+            f"{ctx.room.id}:{ctx.turn_id or 'na'}:{secrets.token_hex(4)}"
+        )
+        payload["turn_id"] = ctx.turn_id
+        payload["actor_member_id"] = str(
+            getattr(room_character, "member_id", "") or ""
+        )
+        payload["hidden"] = bool(hidden)
+        if hidden:
+            # 暗骰结果玩家不可见，也不允许事后用公开工具花幸运/推骰。
+            payload["luck_spend"] = None
+            payload["pushable"] = False
         if outcome.effect_result and outcome.effect_result.applied:
             self.repo.update_character(
                 ctx.session, room_character, outcome.effect_result.actor
@@ -397,6 +410,246 @@ class ToolRegistry:
             payload,
         )
         return payload
+
+    def _latest_actor_check(
+        self, ctx: GameContext, actor_character: Any, actor_name: str
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """找当前角色最近一次检定事件；用于事后花幸运/推骰。"""
+        ctx.session.flush()
+        member_id = str(getattr(actor_character, "member_id", "") or "")
+        for event in reversed(self.repo.list_events(ctx.session, ctx.room.id)):
+            if str(event.get("type") or "") not in {
+                "check.resolved",
+                "check.hidden",
+                "check.pushed",
+            }:
+                continue
+            payload = dict(event.get("payload") or {})
+            payload_member = str(payload.get("actor_member_id") or "")
+            if payload_member:
+                if member_id and payload_member != member_id:
+                    continue
+            else:
+                payload_name = str((payload.get("actor") or {}).get("name") or "")
+                if actor_name and payload_name and payload_name != actor_name:
+                    continue
+            return event, payload
+        raise ValueError("没有找到可补救的检定记录")
+
+    def _check_already_resolved(self, ctx: GameContext, check_id: str) -> bool:
+        """同一原始检定是否已经花过幸运或推过骰。"""
+        if not check_id:
+            return False
+        ctx.session.flush()
+        for event in self.repo.list_events(ctx.session, ctx.room.id):
+            if str(event.get("type") or "") not in {
+                "check.luck_spent",
+                "check.pushed",
+            }:
+                continue
+            payload = dict(event.get("payload") or {})
+            if str(payload.get("original_check_id") or "") == check_id:
+                return True
+        return False
+
+    @staticmethod
+    def _replace_check_state(
+        ctx: GameContext, original_payload: dict[str, Any], new_state: str
+    ) -> None:
+        """同回合补救成功/失败时同步本回合四态，供节点结算使用。"""
+        if not ctx.check_states:
+            return
+        if str(original_payload.get("turn_id") or "") != str(ctx.turn_id or ""):
+            return
+        old_state = str(original_payload.get("state") or "")
+        if old_state not in ctx.check_states:
+            return
+        for index in range(len(ctx.check_states) - 1, -1, -1):
+            if ctx.check_states[index] == old_state:
+                ctx.check_states[index] = new_state
+                break
+
+    def _handle_coc_spend_luck(self, ctx: GameContext, args: dict) -> dict:
+        """花幸运：把最近一次失败的技能/属性检定改为常规成功。"""
+        if ctx.ruleset.descriptor.id != "coc7e":
+            raise ValueError("只有 CoC 规则支持花幸运")
+        actor_character, sheet, actor_name = self._resolve_check_actor(
+            ctx, args.get("actor")
+        )
+        event, payload = self._latest_actor_check(
+            ctx, actor_character, actor_name
+        )
+        skill_filter = str(args.get("skill") or "").strip()
+        if skill_filter and str(payload.get("skill") or "") != skill_filter:
+            raise ValueError("最近一次检定不是该技能，不能花幸运补救")
+        quote = payload.get("luck_spend")
+        if not isinstance(quote, dict) or not quote.get("eligible"):
+            raise ValueError(
+                "最近一次检定不能花幸运：仅普通失败的技能/属性检定可补救，"
+                "大失败、已成功或特殊检定不可"
+            )
+        check_id = str(payload.get("check_id") or f"seq:{event.get('seq')}")
+        if self._check_already_resolved(ctx, check_id):
+            raise ValueError("这次检定已经花过幸运或推过骰，不能重复补救")
+        cost = int(quote.get("cost") or 0)
+        luck_before = int(sheet.get("luck", 0) or 0)
+        if cost <= 0 or luck_before < cost:
+            raise ValueError(f"幸运不足：需要 {cost} 点，当前 {luck_before} 点")
+
+        proposal = EffectProposal(
+            proposal_id=new_proposal_id(),
+            changes=(
+                EffectChange(
+                    path="luck",
+                    op="add",
+                    value=-cost,
+                    reason="spend_luck",
+                ),
+            ),
+            source_type="coc_spend_luck",
+            source_id=check_id,
+            turn_id=ctx.turn_id,
+        )
+        effect_result = self.effects.propose_and_apply(
+            ctx.session, ctx.room, actor_character, proposal, ctx.ruleset
+        )
+        if effect_result.get("rejected"):
+            first = effect_result["rejected"][0]
+            raise ValueError(first.get("reason", "花幸运被拒绝"))
+        applied = effect_result.get("applied") or []
+        luck_after = (
+            int(applied[0].get("after", luck_before - cost))
+            if applied
+            else luck_before - cost
+        )
+        new_roll = int(quote.get("roll") or 0) - cost
+        new_degree = str(quote.get("result_degree") or "regular")
+        new_state = state_from_result(new_degree, True)
+        result_payload = {
+            "check_id": (
+                f"{ctx.room.id}:{ctx.turn_id or 'na'}:{secrets.token_hex(4)}"
+            ),
+            "original_check_id": check_id,
+            "original_seq": event.get("seq"),
+            "kind": payload.get("kind"),
+            "skill": payload.get("skill"),
+            "roll": new_roll,
+            "original_roll": int(quote.get("roll") or 0),
+            "target": int(quote.get("target") or 0),
+            "difficulty": payload.get("difficulty") or "regular",
+            "degree": new_degree,
+            "success": True,
+            "state": new_state,
+            "spent": cost,
+            "luck_before": luck_before,
+            "luck_after": luck_after,
+            "actor": {"name": actor_name},
+            "actor_member_id": str(
+                getattr(actor_character, "member_id", "") or ""
+            ),
+            "turn_id": ctx.turn_id,
+        }
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "check.luck_spent",
+            "table",
+            ctx.visibility or "table",
+            "system",
+            None,
+            result_payload,
+        )
+        self._replace_check_state(ctx, payload, new_state)
+        return result_payload
+
+    def _handle_coc_push_check(self, ctx: GameContext, args: dict) -> dict:
+        """推骰：用新方法重掷最近一次失败的技能检定，仅限一次。"""
+        if ctx.ruleset.descriptor.id != "coc7e":
+            raise ValueError("只有 CoC 规则支持推骰")
+        approach = str(args.get("approach") or "").strip()
+        if not approach:
+            raise ValueError("推骰需要先说明新的调查方法（approach）")
+        actor_character, sheet, actor_name = self._resolve_check_actor(
+            ctx, args.get("actor")
+        )
+        event, payload = self._latest_actor_check(
+            ctx, actor_character, actor_name
+        )
+        skill_filter = str(args.get("skill") or "").strip()
+        if skill_filter and str(payload.get("skill") or "") != skill_filter:
+            raise ValueError("最近一次检定不是该技能，不能推骰")
+        if (
+            payload.get("hidden")
+            or payload.get("pushed")
+            or payload.get("kind") != "skill"
+            or not payload.get("pushable")
+        ):
+            raise ValueError(
+                "最近一次检定不能推骰：仅普通失败的公开技能检定可推，"
+                "大失败、已成功或特殊检定不可"
+            )
+        check_id = str(payload.get("check_id") or f"seq:{event.get('seq')}")
+        if self._check_already_resolved(ctx, check_id):
+            raise ValueError("这次检定已经花过幸运或推过骰，不能重复补救")
+
+        check_args = {
+            "kind": "skill",
+            "skill": str(payload.get("skill") or ""),
+            "difficulty": str(payload.get("difficulty") or "regular"),
+            "bonus_dice": int(payload.get("bonus_dice") or 0),
+            "penalty_dice": int(payload.get("penalty_dice") or 0),
+        }
+        outcome = CheckService(
+            ctx.ruleset, ctx.pack, settings.dice_seed
+        ).resolve(sheet, check_args)
+        reroll = outcome.to_payload()
+        success = bool(reroll.get("success"))
+        new_state = str(
+            reroll.get("state") or ("success" if success else "failure")
+        )
+        result_payload = {
+            "check_id": (
+                f"{ctx.room.id}:{ctx.turn_id or 'na'}:{secrets.token_hex(4)}"
+            ),
+            "original_check_id": check_id,
+            "original_seq": event.get("seq"),
+            "kind": "skill",
+            "skill": reroll.get("skill") or payload.get("skill"),
+            "roll": reroll.get("roll"),
+            "target": reroll.get("target"),
+            "difficulty": check_args["difficulty"],
+            "degree": reroll.get("degree"),
+            "success": success,
+            "state": new_state,
+            "pushed": True,
+            "pushable": False,
+            "luck_spend": None,
+            "approach": approach,
+            "consequence_required": not success,
+            "consequence_note": (
+                "推骰失败：KP 必须给出比普通失败更严重的后果"
+                "（时间损失、暴露、受伤、线索恶化等）。"
+                if not success
+                else ""
+            ),
+            "actor": {"name": actor_name},
+            "actor_member_id": str(
+                getattr(actor_character, "member_id", "") or ""
+            ),
+            "turn_id": ctx.turn_id,
+        }
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "check.pushed",
+            "table",
+            ctx.visibility or "table",
+            "system",
+            None,
+            result_payload,
+        )
+        self._replace_check_state(ctx, payload, new_state)
+        return result_payload
 
     def _apply_sanity_consequences(
         self,

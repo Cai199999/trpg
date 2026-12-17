@@ -526,10 +526,12 @@ class ContextService:
             )
             or {},
         )
+        recent_check = self._recent_check(session, room, room_character)
         return {
             "mode": mode,
             "phase": phase,
             "action": action,
+            "recent_check": recent_check,
             "title": room.title,
             "difficulty": room.difficulty,
             # 只保留 Mock/适配器所需字段，避免把完整 run_sheet 注入每次调用。
@@ -1248,6 +1250,55 @@ class ContextService:
         result["count"] = len(kept)
         result["deduped"] = removed
         return result
+
+    def _recent_check(
+        self,
+        session: Session,
+        room: Room,
+        room_character: Any,
+    ) -> dict[str, Any]:
+        """最近一次仍可补救的失败检定，供规划阶段判断花幸运/推骰。"""
+        if room_character is None:
+            return {}
+        member_id = str(getattr(room_character, "member_id", "") or "")
+        if not member_id:
+            return {}
+        for event in reversed(self.repo.list_events(session, room.id)):
+            if str(event.get("type") or "") not in {
+                "check.resolved",
+                "check.hidden",
+                "check.pushed",
+                "check.luck_spent",
+            }:
+                continue
+            payload = dict(event.get("payload") or {})
+            if str(payload.get("actor_member_id") or "") != member_id:
+                continue
+            if str(event.get("type") or "") == "check.luck_spent":
+                # 已经花幸运补救成功，不再提示旧失败。
+                return {}
+            # 最近一次检定必须先可补救；已经被后来检定覆盖时不再提示旧结果。
+            if payload.get("hidden") or payload.get("kind") not in {
+                "skill",
+                "characteristic",
+            }:
+                return {}
+            quote = payload.get("luck_spend")
+            luck_spend = dict(quote) if isinstance(quote, dict) else None
+            pushable = bool(payload.get("pushable"))
+            if not pushable and not (luck_spend and luck_spend.get("eligible")):
+                return {}
+            return {
+                "skill": str(payload.get("skill") or ""),
+                "kind": str(payload.get("kind") or ""),
+                "roll": payload.get("roll"),
+                "target": payload.get("target"),
+                "degree": payload.get("degree"),
+                "luck_spend": luck_spend,
+                "pushable": pushable,
+                "turn_id": str(payload.get("turn_id") or ""),
+            }
+        return {}
 
     @staticmethod
     def _private_terms(session: Session, room: Room) -> list[str]:

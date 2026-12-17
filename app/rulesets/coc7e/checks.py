@@ -84,3 +84,42 @@ def opposed_result(
     if actor_roll != opponent_roll:
         return "actor" if actor_roll > opponent_roll else "opponent"
     return "tie"
+
+
+def luck_spend_quote(
+    *,
+    kind: str,
+    roll: int,
+    target: int,
+    degree: str,
+    luck_available: int,
+) -> dict | None:
+    """花幸运报价：只允许把普通失败改为常规成功。
+
+    不适用于大失败、理智/对抗/攻击检定；点数不接负值。
+    按掷出值与目标值的差值计算，目标值必须大于 0。
+    """
+    if kind not in {"skill", "characteristic"}:
+        return None
+    if degree != "failure":
+        return None
+    roll = int(roll)
+    target = int(target)
+    if target <= 0 or roll <= target:
+        return None
+    cost = roll - target
+    available = int(luck_available or 0)
+    return {
+        "eligible": True,
+        "cost": cost,
+        "roll": roll,
+        "target": target,
+        "result_degree": "regular",
+        "luck_available": available,
+        "affordable": available >= cost,
+    }
+
+
+def pushable_check(*, kind: str, degree: str) -> bool:
+    """推骰资格：仅失败的技能检定（大失败不可推），每次检定只推一次。"""
+    return kind == "skill" and degree == "failure"

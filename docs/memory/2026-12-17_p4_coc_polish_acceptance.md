@@ -86,3 +86,42 @@
 - P4-3：CoC 7e 规则缺口清点（战斗/法术/幸运/成长/推骰等）；
 - P4-4：CoC 模组库扩充到每档 3–5 个；
 - P4-5：共享 Redis 前缀登记/授权确认后实连与预生成持久化。
+
+## 六、P4-3 缺口清点修正与花幸运/推骰实现（2026-12-17）
+
+### 口径修正（按用户确认）
+- **疯狂持续与恢复**：核对 `app/domain/coc_madness.py`、`app/tools/registry.py`、`app/application/adventure_settlement_service.py`、`docs/spec/49_san_mythos_lifecycle.md` 与 12-09 发布记录：
+  - 已有：bout 表的 `duration_min` 数据、短暂/长期/永久疯狂触发、conditions/flags/事件、永久疯狂冒险结束结算固化；
+  - 未见：代码中没有按世界时钟/回合自动到期、精神分析治疗、SAN 恢复或长期疯狂恢复流程；`docs/spec/49` 与旧发布记录均把“自动倒计时/恢复”列为仍待补；
+  - 清点文档已改为“已有表数据与触发，运行时结算待确认口径”，不再写成完全未做；若用户指其他实现位置，再按其核对。
+- **职业与建卡**：职业在当前设计里是代号/倾向标签，不是职业等级或强制职业树；建卡属性优先。角色 Agent 已有按职业/背景关键词分配属性倾向（`character_agent_service._apply_attribute_plan`，主属性 45%/次属性 25%）、点数预算约束 `_fit_room_points` 与技能预算建议 `_suggest_skills`。清点文档已移除“职业只有 10 个”的 P0 缺口，只保留年龄/信用/资产/高端伤害加值等可选小项。
+
+### 已实现：花幸运与推骰（P0-1/P0-2）
+- 规则层 `app/rulesets/coc7e/checks.py`：
+  - `luck_spend_quote`：仅普通失败的技能/属性检定，按 `roll - target` 计算费用并返回 `affordable`；大失败/特殊检定不开放；
+  - `pushable_check`：仅普通失败的公开技能检定可推，大失败不可推。
+- 检定工具 `coc_check` / `coc_hidden_check`：
+  - 结果 payload 增加 `check_id / turn_id / actor_member_id / hidden / luck_spend / pushable`（暗骰不开放补救）；
+  - 保留奖励/惩罚骰与难度参数供推骰重掷。
+- 新工具：
+  - `coc_spend_luck`：按报价经效果账本扣幸运并记 `check.luck_spent`，把结果改为常规成功；一次检定仅可补救一次；幸运不足拒绝；
+  - `coc_push_check`：必须提供 `approach` 新方法，重掷同技能同难度并记 `check.pushed`；同一次检定仅一次；失败事件标记 `consequence_required` 与更严重后果提示；与花幸运互斥。
+- 规划上下文与提示：
+  - `ContextService` 增加 `recent_check`（最近一次仍可补救的失败检定与费用/是否付得起/可推骰；花幸运或推骰后清空）；
+  - 规划阶段明确提示可补救条件，要求模型按玩家明确请求调用对应工具，不直接旁白改判；
+  - 新工具加入通用工具说明，任何意图下保留描述。
+- 测试：新增 `tests/test_coc_luck_push.py`（7 用例：规则报价/payload、花幸运成功与重复拦截、大失败/幸运不足拒绝、推骰失败/成功/参数缺失、`recent_check` 上下文与清空）。
+
+### 真实模型验收（`scripts/coc_rules_acceptance.py`）
+- 模型：`deepseek-flash`（非 mock）；场景：CoC7e 黑鸦堡的雨夜，新房间 `room_id=84`，角色艾达·莫罗；
+- 花幸运：真实行动 `spot_hidden` 失败（掷出 43 / 目标 35）后，模型调用 `coc_spend_luck`，扣 8 点幸运（45→37），结果改为常规成功（`check.luck_spent`，`success=true`）；
+- 推骰：真实行动 `listen` 失败（掷出 78 / 目标 45）后，模型调用 `coc_push_check`，提供新方法并重掷，仍失败（`degree=failure`），事件返回 `consequence_required=true` 与更严重后果提示；KP 叙事给出钟壳齿轮卡死、被 NPC 听到声响的严重代价；
+- 产物：`data/golden/eval/coc_rules_acceptance_20261217.json`（`passed=true`）。
+
+### 回归
+- 全量测试：**921 passed**；分层检查：**PASS**（11 层 / 138 app 模块 / 0 未归属）。
+
+### P4-3 下一步
+- 继续补 P0-3/4：战斗闪避/反击对抗、护甲参与伤害、贯穿/大成功效果、重伤 CON 保持意识、濒死恶化、急救次数与限制、医学/手术区分；
+- P0-5 疯狂运行时持续/恢复需先确认用户记忆中的实现位置；未确认前不重做已有表数据与触发；
+- P4-4 模组扩充、P4-5 共享 Redis 前缀授权后实连。

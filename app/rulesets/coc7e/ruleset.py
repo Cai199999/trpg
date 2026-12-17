@@ -27,7 +27,9 @@ from app.domain.traits import scope_label
 from app.rulesets.coc7e.checks import (
     degree_label,
     is_success,
+    luck_spend_quote,
     opposed_result,
+    pushable_check,
     roll_d100,
     success_level,
 )
@@ -407,6 +409,13 @@ class CoC7eRuleSet:
             f"{label} 检定（{request.difficulty}）：掷出 {roll}，目标 {target}，"
             f"{degree_label(degree)}"
         )
+        luck_spend = luck_spend_quote(
+            kind=request.kind,
+            roll=roll,
+            target=target,
+            degree=degree,
+            luck_available=int(character.get("luck") or 0),
+        )
         return CheckResult(
             success=success,
             degree=degree,
@@ -421,9 +430,16 @@ class CoC7eRuleSet:
                 "candidates": list(candidates),
                 "target": target,
                 "difficulty": request.difficulty,
+                "bonus_dice": request.bonus_dice,
+                "penalty_dice": request.penalty_dice,
                 "degree": degree,
                 "success": success,
                 "detail": detail,
+                "luck_spend": luck_spend,
+                "pushable": pushable_check(
+                    kind=request.kind,
+                    degree=degree,
+                ),
             },
         )
 
@@ -900,6 +916,48 @@ class CoC7eRuleSet:
                 },
                 handler_key="coc_hidden_check",
                 brief="暗骰检定；结果仅 GM 可见。",
+            ),
+            ToolSpec(
+                name="coc_spend_luck",
+                description=(
+                    "花幸运：玩家明确要求把刚才失败的技能/属性检定改成功时调用。"
+                    "按掷出值与目标值差值扣幸运；大失败、理智/对抗/攻击检定不可用，"
+                    "每次检定只能使用一次。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "actor": {"type": "string"},
+                        "skill": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="coc_spend_luck",
+                brief="花幸运把失败检定改为常规成功并扣幸运。",
+            ),
+            ToolSpec(
+                name="coc_push_check",
+                description=(
+                    "推骰/孤注一掷：玩家明确要求用新方法重试刚才失败的技能检定时调用。"
+                    "必须提供与上次不同的新方法 approach；重掷同一技能与难度。"
+                    "失败时 KP 必须给出更严重的后果，每次检定只能推一次。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "actor": {"type": "string"},
+                        "skill": {"type": "string"},
+                        "approach": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "玩家采用的新调查方法或行动方式。",
+                        },
+                    },
+                    "required": ["approach"],
+                    "additionalProperties": True,
+                },
+                handler_key="coc_push_check",
+                brief="推骰重掷失败技能；失败需更重后果，仅一次。",
             ),
             ToolSpec(
                 name="coc_sanity_check",

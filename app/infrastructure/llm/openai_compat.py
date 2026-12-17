@@ -122,6 +122,9 @@ _UNIVERSAL_TOOLS = frozenset(
         "hook_action",
         "npc_repair",
         "coc_mythos_gain",
+        # 失败检定后的玩家补救手段必须在任何意图下保留说明。
+        "coc_spend_luck",
+        "coc_push_check",
     }
 )
 
@@ -467,6 +470,16 @@ def _render_tool_guidance(context: dict[str, Any]) -> str:
             "需要玩家不该看到掷骰的被动察觉、隐藏对抗、NPC 暗中行动或随机事件时，"
             "调用 coc_hidden_check 暗骰；结果只用于叙事后果，不得说出掷出值、目标或“我掷了暗骰”。"
         )
+    if _tool_available(context, "coc_spend_luck"):
+        lines.append(
+            "玩家明确要求花幸运补救刚才失败的检定且条件允许时，调用 coc_spend_luck；"
+            "不要替玩家擅自消耗幸运。"
+        )
+    if _tool_available(context, "coc_push_check"):
+        lines.append(
+            "玩家明确要求推骰/孤注一掷并给出新方法时调用 coc_push_check，"
+            "approach 必须写清新方法；推骰失败必须描述更严重的后果，不得重复推同一次检定。"
+        )
     if _tool_available(context, "coc_death_save"):
         lines.append("角色进入濒死时调用 coc_death_save 做 CON 豁免，不要自行宣告死亡或稳定。")
     if _tool_available(context, "coc_mythos_gain"):
@@ -526,6 +539,24 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "intent_hint 只用于统计与提示，不限制可用工具。",
             "只可规划当前工具目录列出的工具；目录未列出的工具不得调用。",
         ]
+        recent_check = context.get("recent_check")
+        if isinstance(recent_check, dict) and recent_check.get("skill"):
+            luck_quote = recent_check.get("luck_spend")
+            if isinstance(luck_quote, dict) and luck_quote.get("eligible") and luck_quote.get("affordable"):
+                parts.append(
+                    f"最近一次失败检定是 {recent_check.get('skill')}"
+                    f"（掷出 {recent_check.get('roll')}，目标 "
+                    f"{recent_check.get('target')}，可花 "
+                    f"{luck_quote.get('cost')} 点幸运补救）。"
+                    "如果玩家明确要求花幸运，必须规划 coc_spend_luck，"
+                    "不要直接旁白改判成功。"
+                )
+            if recent_check.get("pushable"):
+                parts.append(
+                    f"最近一次失败检定是 {recent_check.get('skill')}，可以推骰一次。"
+                    "如果玩家明确要求推骰/孤注一掷并给出新方法，必须规划 "
+                    "coc_push_check 并在 approach 写明新方法，不要直接旁白判定成功。"
+                )
         if _tool_available(context, "resolve_node"):
             parts.extend(
                 [
