@@ -731,7 +731,111 @@ def normalize_ending_conditions(
     return endings
 
 
-def normalize_generated_links(outline: dict[str, Any]) -> list[dict[str, Any]]:
+_CAPABILITY_SKILL_ALIASES: dict[str, str] = {
+    "调查": "investigation",
+    "侦查": "investigation",
+    "搜查": "investigation",
+    "搜索": "investigation",
+    "查证": "investigation",
+    "观察": "spot_hidden",
+    "察觉": "spot_hidden",
+    "发现": "spot_hidden",
+    "审视": "spot_hidden",
+    "聆听": "listen",
+    "倾听": "listen",
+    "心理": "psychology",
+    "心理学": "psychology",
+    "察言观色": "psychology",
+    "说服": "persuasion",
+    "交涉": "persuasion",
+    "游说": "persuasion",
+    "谈判": "persuasion",
+    "洞察": "insight",
+    "图书馆": "library_use",
+    "查阅": "library_use",
+    "文献": "library_use",
+    "档案": "library_use",
+    "运动": "athletics",
+    "体力": "athletics",
+    "攀爬": "athletics",
+    "神秘学": "occult",
+    "神秘": "occult",
+    "潜行": "stealth",
+    "隐匿": "stealth",
+    "感知": "perception",
+}
+_PRESSURE_HIGH_HINTS = ("高", "倒计时", "满潮", "危险", "围堵", "封港", "终局", "灌水", "逼近")
+_PRESSURE_LOW_HINTS = ("低", "平缓", "安全", "轻松")
+
+
+def _normalize_beats_required(value: Any) -> int:
+    if isinstance(value, (list, tuple, dict)):
+        return max(1, len(value))
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return max(1, int(value))
+    if isinstance(value, str) and value.strip().isdigit():
+        return max(1, int(value.strip()))
+    return 1
+
+
+def _normalize_pressure(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    if text in {"high", "normal", "low"}:
+        return text
+    if any(hint in text for hint in _PRESSURE_HIGH_HINTS):
+        return "high"
+    if any(hint in text for hint in _PRESSURE_LOW_HINTS):
+        return "low"
+    return "normal"
+
+
+def _normalize_capabilities(raw: Any, ruleset_id: str = "") -> list[dict[str, Any]]:
+    items = raw if isinstance(raw, (list, tuple)) else ([raw] if raw else [])
+    result: list[dict[str, Any]] = []
+    seen_skills: set[str] = set()
+    for item in items:
+        if isinstance(item, dict):
+            any_of = item.get("any_of")
+            if isinstance(any_of, list) and any(
+                isinstance(entry, dict) and entry.get("skill") for entry in any_of
+            ):
+                result.append(copy.deepcopy(item))
+                continue
+            skill = str(item.get("skill") or "").strip()
+            if skill:
+                if skill not in seen_skills:
+                    seen_skills.add(skill)
+                    result.append(
+                        {
+                            "any_of": [
+                                {"skill": skill, "gte": int(item.get("gte") or 50)}
+                            ]
+                        }
+                    )
+                continue
+            label = str(item.get("label") or item.get("name") or "").strip()
+        elif isinstance(item, str):
+            label = item.strip()
+        else:
+            continue
+        mapped = _CAPABILITY_SKILL_ALIASES.get(label)
+        if not mapped:
+            continue
+        if ruleset_id == "coc7e" and mapped == "investigation":
+            mapped = "spot_hidden"
+        if mapped in seen_skills:
+            continue
+        seen_skills.add(mapped)
+        result.append({"any_of": [{"skill": mapped, "gte": 50}]})
+    if not result:
+        default_skill = "spot_hidden" if ruleset_id == "coc7e" else "investigation"
+        result.append({"any_of": [{"skill": default_skill, "gte": 50}]})
+    return result
+
+
+def normalize_generated_links(
+    outline: dict[str, Any], ruleset_id: str = ""
+) -> list[dict[str, Any]]:
     """为生成大纲补默认回退边。
 
     分阶段 LLM 可能给唯一出边也写关键词，玩家合理调查却未命中关键词时
@@ -746,17 +850,25 @@ def normalize_generated_links(outline: dict[str, Any]) -> list[dict[str, Any]]:
     for node in nodes:
         # 模型生成的 required_facts 也同步进 guidance，让上下文可见的事实证据
         # 与必需事实一致（否则 context required_fact_recall 会低报）。
+        raw_facts = node.get("required_facts")
+        if isinstance(raw_facts, str):
+            raw_facts = [raw_facts]
         facts = [
             str(item).strip()
-            for item in (node.get("required_facts") or [])
+            for item in (raw_facts or [])
             if str(item).strip()
         ]
         if facts:
-            guidance = (
-                dict(node.get("guidance"))
-                if isinstance(node.get("guidance"), dict)
-                else {}
-            )
+            raw_guidance = node.get("guidance")
+            if isinstance(raw_guidance, dict):
+                guidance = dict(raw_guidance)
+            elif isinstance(raw_guidance, str) and raw_guidance.strip():
+                guidance = {
+                    "story": raw_guidance.strip(),
+                    "standard": raw_guidance.strip(),
+                }
+            else:
+                guidance = {}
             existing = " ".join(str(value) for value in guidance.values())
             missing = [fact for fact in facts if fact not in existing]
             if missing:
@@ -764,25 +876,46 @@ def normalize_generated_links(outline: dict[str, Any]) -> list[dict[str, Any]]:
                 suffix = "必须兑现的事实：" + "；".join(missing)
                 guidance["story"] = f"{story} {suffix}".strip() if story else suffix
             node["guidance"] = guidance
+        raw_links = node.get("links")
+        if isinstance(raw_links, dict):
+            raw_links = [raw_links]
         links = [
             copy.deepcopy(link)
-            for link in (node.get("links") or [])
+            for link in (raw_links or [])
             if isinstance(link, dict)
         ]
         if not links:
             node["links"] = []
-            continue
-        if any(link.get("fallback") for link in links):
+        elif any(link.get("fallback") for link in links):
             node["links"] = links
-            continue
-        if any(
+        elif any(
             not link.get("keywords") and not link.get("exclude_keywords")
             for link in links
         ):
             node["links"] = links
-            continue
-        links[0]["fallback"] = True
-        node["links"] = links
+        else:
+            links[0]["fallback"] = True
+            node["links"] = links
+        node["beats_required"] = _normalize_beats_required(
+            node.get("beats_required")
+        )
+        node["pressure"] = _normalize_pressure(node.get("pressure"))
+        node["recommended_capabilities"] = _normalize_capabilities(
+            node.get("recommended_capabilities"), ruleset_id
+        )
+        if not str(node.get("scene_id") or "").strip():
+            position = nodes.index(node)
+            node["scene_id"] = (
+                "start"
+                if position == 0
+                else ("final" if position == len(nodes) - 1 else "clue")
+            )
+    if len(nodes) > 1 and not any(node.get("links") for node in nodes):
+        # 紧凑模型输出漏写 links 时退化为线性推进，避免所有节点被当成终局。
+        for current, following in zip(nodes, nodes[1:]):
+            target = str(following.get("id") or "").strip()
+            if target:
+                current["links"] = [{"to": target, "kind": "clue", "fallback": True}]
     return nodes
 
 
@@ -883,10 +1016,132 @@ def _normalize_generated_conclusions(
     return conclusions
 
 
+def _normalize_generated_foreshadowing(outline: dict[str, Any]) -> None:
+    """兼容紧凑模型输出的伏笔字段（plant_node/payoff_node/advance_nodes）。"""
+    nodes = [
+        node for node in (outline.get("key_nodes") or []) if isinstance(node, dict)
+    ]
+    node_ids = [str(node.get("id") or "") for node in nodes if node.get("id")]
+    if not node_ids:
+        return
+    node_id_set = set(node_ids)
+    default_setup = node_ids[0]
+    default_payoff = node_ids[-1]
+    records = [
+        item
+        for item in (outline.get("foreshadowing_records") or [])
+        if isinstance(item, dict)
+    ]
+    if not records:
+        return
+    normalized: list[dict[str, Any]] = []
+    for index, raw in enumerate(records):
+        record = copy.deepcopy(raw)
+        fid = str(record.get("id") or f"fs_{index + 1}").strip()
+        setup = str(
+            record.get("setup_node")
+            or record.get("plant_node")
+            or default_setup
+        ).strip()
+        payoff = str(
+            record.get("expected_payoff_node")
+            or record.get("payoff_node")
+            or default_payoff
+        ).strip()
+        if setup not in node_id_set:
+            setup = default_setup
+        if payoff not in node_id_set:
+            payoff = default_payoff
+        advance_raw = record.get("advance_nodes") or record.get("advance_node") or []
+        if isinstance(advance_raw, str):
+            advance_raw = [advance_raw]
+        advance_nodes = [
+            str(item).strip() for item in advance_raw if str(item).strip() in node_id_set
+        ]
+        content = (
+            record.get("content")
+            or record.get("signal")
+            or record.get("expected_payoff")
+            or record.get("description")
+            or fid
+        )
+        tier = str(record.get("tier") or "").strip()
+        status = str(record.get("status") or "").strip()
+        operations = record.get("operations") if isinstance(record.get("operations"), list) else []
+        if not operations:
+            ops: list[dict[str, str]] = [{"node_id": setup, "op": "plant"}]
+            for advance in advance_nodes:
+                if advance not in {setup, payoff}:
+                    ops.append({"node_id": advance, "op": "advance"})
+            if payoff != setup:
+                ops.append({"node_id": payoff, "op": "reveal"})
+            else:
+                ops.append({"node_id": payoff, "op": "reveal"})
+            operations = ops
+        record.update(
+            {
+                "id": fid,
+                "content": str(content),
+                "hint_level": str(record.get("hint_level") or "线索"),
+                "tier": tier if tier in {"strategic", "tactical"} else "tactical",
+                "setup_node": setup,
+                "expected_payoff_node": payoff,
+                "expected_payoff_act": str(record.get("expected_payoff_act") or "final"),
+                "status": status if status in {"planned", "planted", "paid"} else "planned",
+                "linked_characters": list(record.get("linked_characters") or []),
+                "linked_clues": list(record.get("linked_clues") or []),
+                "linked_conclusions": list(record.get("linked_conclusions") or []),
+                "weight": str(
+                    record.get("weight")
+                    or ("heavy" if index == 0 else "light")
+                ),
+                "plant_count": int(record.get("plant_count") or 0),
+                "advance_count": int(record.get("advance_count") or 0),
+                "payoff_count": int(record.get("payoff_count") or 0),
+                "operations": operations,
+            }
+        )
+        normalized.append(record)
+    outline["foreshadowing_records"] = normalized
+    record_ids = {str(item.get("id") or "") for item in normalized}
+    raw_plan = outline.get("foreshadowing_plan")
+    plan = [
+        item
+        for item in (raw_plan if isinstance(raw_plan, list) else [])
+        if isinstance(item, dict)
+        and str(item.get("node_id") or "") in node_id_set
+        and isinstance(item.get("ops"), list)
+    ]
+    has_record_ops = any(
+        isinstance(op, dict) and str(op.get("foreshadow_id") or "") in record_ids
+        for item in plan
+        for op in item.get("ops") or []
+    )
+    if not has_record_ops:
+        plan_by_node: dict[str, list[dict[str, str]]] = {}
+        for record in normalized:
+            for op in record.get("operations") or []:
+                if not isinstance(op, dict):
+                    continue
+                node_id = str(op.get("node_id") or "")
+                op_name = str(op.get("op") or "")
+                if node_id in node_id_set and op_name:
+                    plan_by_node.setdefault(node_id, []).append(
+                        {"foreshadow_id": str(record.get("id") or ""), "op": op_name}
+                    )
+        plan = [
+            {"node_id": node_id, "ops": ops}
+            for node_id, ops in plan_by_node.items()
+            if ops
+        ]
+    outline["foreshadowing_plan"] = plan
+
+
 def normalize_generated_outline(
     outline: dict[str, Any],
     *,
     available_tools: set[str] | None = None,
+    ruleset_id: str = "",
 ) -> dict[str, Any]:
     """生成大纲进入蓝图前的确定性归一：gm_truth + 链接回退边 + 结局条件。"""
     from app.domain.story_truth import build_gm_truth
@@ -897,7 +1152,7 @@ def normalize_generated_outline(
             result.get("case_facts") if isinstance(result.get("case_facts"), dict) else None
         )
     if "key_nodes" in result:
-        result["key_nodes"] = normalize_generated_links(result)
+        result["key_nodes"] = normalize_generated_links(result, ruleset_id=ruleset_id)
     if "clues" in result:
         result["clues"] = _normalize_generated_clues(result)
     if "conclusions" in result:
@@ -906,6 +1161,7 @@ def normalize_generated_outline(
         result["endings"] = normalize_ending_conditions(
             result, available_tools=available_tools
         )
+    _normalize_generated_foreshadowing(result)
     from app.domain.story_depth import ensure_story_depth
     from app.domain.story_planning import ensure_story_planning
 

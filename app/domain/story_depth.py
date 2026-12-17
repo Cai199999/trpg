@@ -1501,12 +1501,21 @@ def compile_scene_character_briefs(
 
 def _scene_value(node: dict[str, Any], sequences: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
     node_id = _text(node.get("id"))
+
+    def _value_dict(value: Any) -> dict[str, Any]:
+        return dict(value) if isinstance(value, dict) else {}
+
     for seq in sequences:
+        if not isinstance(seq, dict):
+            continue
         if node_id in (seq.get("node_ids") or []):
-            return (
-                dict(seq.get("entering_value") or {}),
-                dict(seq.get("leaving_value") or {}),
-            )
+            entering = _value_dict(seq.get("entering_value"))
+            leaving = _value_dict(seq.get("leaving_value"))
+            if not entering:
+                entering = {"truth_known": 0.0, "danger": 1}
+            if not leaving:
+                leaving = {"truth_known": 0.2, "danger": 2}
+            return entering, leaving
     return {"truth_known": 0.0, "danger": 1}, {"truth_known": 0.2, "danger": 2}
 
 

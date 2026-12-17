@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     story_pipeline_model: str = ""
     story_pipeline_max_attempts: int = 2
     story_pipeline_max_tokens: int = 16384
+    # outline 阶段需要由模型完整产出 v4 核心字段（节点/线索/结局/事件图/伏笔/时间锚），
+    # deepseek-flash 的 reasoning + 长 JSON 需要更高输出预算，避免 finish_reason=length。
+    story_pipeline_outline_max_tokens: int = 32768
     story_pipeline_timeout_seconds: float = 180.0
     # P2 阶段缓存：相同上游与请求签名复用阶段产物（真实模型调用默认启用）。
     story_pipeline_cache_enabled: bool = True

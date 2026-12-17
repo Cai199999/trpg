@@ -2,7 +2,7 @@
 
 > 计划来源：`docs/memory/2026-12-16_followup_evolution_plan_v5.md`（P2 / P2·F3）。  
 > 验收模型：真实 `deepseek-flash`（`LLM_PROVIDER=openai_compatible`，非 mock，无静默回退）。  
-> 回归：全量测试 **898 passed**；分层检查 **PASS**（11 层 / 135 app 模块 / 0 未归属）。
+> 回归：全量测试 **902 passed**；分层检查 **PASS**（11 层 / 135 app 模块 / 0 未归属）。
 
 ## 一、P2-1 LLM 深度评审可选闭环
 
@@ -41,8 +41,11 @@
 - 开局 `_finalize_generated_story` 按同一签名等待/复用预生成结果，事件 `story.finalized` 记录 `prefetch_hit / prefetch_status`；
 - 预生成失败不伪造结果，开局会同步重试并如实报错。
 
-### 4. 模型产物字段观测
-- `StoryStageLLM.stage_stats` 记录每阶段模型 `returned_fields / fallback_fields / merged_fields`，写入 blueprint `pipeline_trace[].llm_fields`。
+### 4. 模型产物字段观测与 outline 强化
+- `StoryStageLLM.stage_stats` 记录每阶段模型 `returned_fields / fallback_fields / merged_fields / required_returned / required_returned_rate`，写入 blueprint `pipeline_trace[].llm_fields`；
+- outline 阶段增加紧凑完整输出要求（必须返回 case_facts/gm_truth/key_nodes/clues/conclusions/endings/event_graph/foreshadowing_records/plan/timeline_anchors 等核心字段，并给出精简 schema 与节点数范围）；
+- 新增 `STORY_PIPELINE_OUTLINE_MAX_TOKENS=32768`（仅 outline 阶段，避免 reasoning + 长 JSON 触发 `finish_reason=length`）；
+- `normalize_generated_outline` 增强紧凑模型输出兼容：`beats_required` 列表/字符串归一、自由文本 `pressure` 归一、中文能力标签映射、空 links 线性回退、`plant_node/payoff_node/advance_nodes` 伏笔字段归一、字符串 guidance/sequence values 归一。
 
 ## 三、实验管理与长档
 
@@ -58,21 +61,37 @@
 - 默认策略：
   - 30 分钟短局 `maybe_prefetch` 返回 `scheduled=false / reason=policy_deterministic`；
   - 60 分钟长局 `maybe_prefetch` 返回 `scheduled=true`。
-- 异步预生成：
-  - 预生成状态 `done`，后台耗时 **176.7s**；
-  - 开局等待/复用预生成结果：`prefetch_hit=true / prefetch_status=hit`，开局总耗时 **5.11s**。
+- 异步预生成（outline 强化后最终复测，库 `..._20261217i.db`）：
+  - 预生成状态 `done`，后台耗时 **230.14s**；
+  - 开局等待/复用预生成结果：`prefetch_hit=true / prefetch_status=hit`，开局总耗时 **2.91s**。
 - 阶段缓存（第二个同请求新房间）：
-  - 6/6 阶段 `cache_hit=true`，阶段总耗时 **0.0 ms**（首房间阶段总耗时 176520.4 ms），开局总耗时 **3.27s**；
+  - 6/6 阶段 `cache_hit=true`，阶段总耗时 **0.0 ms**（首房间阶段总耗时 230027.0 ms），开局总耗时 **3.56s**；
   - 第二房间确定性审查 `ok=true / error=0 / warning=1`，故事深度与规划一致性通过。
-- 模型字段观测：theme/world/characters/scene_cards 等阶段模型返回主要 v4 字段（完整 `llm_fields` 见验收 JSON）；outline 模型返回 `foreshadowing_records / foreshadowing_plan / timeline_anchors / consistency_check` 等 v4 字段，其他大纲字段仍由 fallback 提供，后续可继续强化 outline prompt 的输出占比。
+- 模型字段观测（强化后）：
+  - theme 5/5、world 2/2、characters 3/3、outline 11/11、scene_cards 1/1 必返字段全部由模型返回，`required_returned_rate=1.0`；
+  - outline 阶段真实模型返回 `case_facts / gm_truth / key_nodes(8) / clues(12) / conclusions / endings / event_graph / desire_conflict_events / foreshadowing_records / foreshadowing_plan / timeline_anchors`，首房间确定性审查 `ok=true / error=0 / warning=1`。
 - LLM 评审闭环（真实 `deepseek-flash`，`max_tokens=16384`）：
   - `review_and_revise_story(use_llm=True, max_revisions=1)`：`llm_review_used=true`、`llm_revision_used=true`、`revision_count=1`；
   - 初始 8 条 LLM 软 warning，修订后主题/角色文案更新并记录 12 条 before/after `revision_diff`；
   - `core_snapshot_protected=true`、确定性 `ok=true`，耗时 66.2s；修订后仍有新的 8 条 LLM 软 warning，作为下一轮提示/模板优化输入。
 - 产物：`data/golden/eval/p2_evolution_acceptance_20261217.json`。
 
-## 五、遗留与后续
+## 五、长档 90 分钟真实新房间观察（P2/F3）
 
-- outline 阶段模型输出字段占比仍需加强；长档 90–120 分钟与可选训练按计划留待后续；
+- 脚本：`scripts/story_tier_baseline.py --tier story_long --rooms 1 --out data/golden/eval/p2_story_long_room_20261217.json`；
+- 真实 `deepseek-flash`，90 分钟档，独立新库/新房间，自动完成 20 回合：
+  - 完成率 100%，结局 `ending_escape`；`errors=0 / llm_errors=0 / llm_fallbacks=0 / tool_failures=0`，泄露 0；
+  - 故事审查 `ok=true / error=0 / warning=0`，必需事实召回 1.0，线索来源可见性 1.0，规划一致性通过，事件图 orphan 0；
+  - 伏笔：4 条中已回收 3，超期 1，未回收率 0.25；
+  - 结论形成率 0（自动行动未显式提交结论，沿用基线特征）；
+  - token 消耗：总 1,061,207（prompt 1,049,726 / completion 11,481），LLM 调用 41 次，总 LLM 延迟 89.5s，平均行动延迟 8.66s；
+  - RAG：命中 86 / 注入 33 / 实际使用 5（使用率 5.8%，来源 keyword 81 / recent 1 / single_char 4）；
+  - 协同：人类行动 20，轮转违规 0，AI 违规 0，`ask_player` 0，无反馈/编辑样本；
+  - 硬门槛通过，`promotion=promote`、`score=1.0`，产物 `data/golden/eval/p2_story_long_room_20261217.json/.md`。
+
+## 六、遗留与后续
+
+- 可选训练按计划先积累真实房间与反馈数据，再评估奖励排序器/微调；
+- `scripts/flywheel_ci.py` 已就绪，尚未接入真实 CI 流水线/定时任务；
 - 阶段缓存为本地 JSON 文件，跨进程并发写仅做原子替换，生产可迁移到 Redis；
 - 预生成为进程内后台线程，服务重启后开局会同步生成。

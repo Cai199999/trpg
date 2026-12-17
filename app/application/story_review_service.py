@@ -396,7 +396,15 @@ class StoryReviewService:
         if len(nodes) >= 3 and len(pressures) < 2:
             add("pacing.pressure_flat", "所有节点压力档位相同")
         for node in nodes:
-            if int(node.get("beats_required") or 0) < 1:
+            raw_beats = node.get("beats_required")
+            if isinstance(raw_beats, (list, tuple, dict)):
+                beats_value = len(raw_beats)
+            else:
+                try:
+                    beats_value = int(raw_beats or 0)
+                except (TypeError, ValueError):
+                    beats_value = 0
+            if beats_value < 1:
                 add(
                     "pacing.beats_invalid",
                     f"节点 {node.get('id')} 的 beats_required 小于 1",

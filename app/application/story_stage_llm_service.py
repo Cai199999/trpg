@@ -74,6 +74,33 @@ STAGE_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
     "prose": ("drafts",),
 }
 
+# P2：重点阶段的模型必须产出字段（用于观测模型产物主导率，未返回仍由 fallback 补齐。
+STAGE_REQUIRED_RETURN_FIELDS: dict[str, tuple[str, ...]] = {
+    "theme": (
+        "title",
+        "premise",
+        "opening",
+        "controlling_idea",
+        "dramatic_question",
+    ),
+    "world": ("world_facts", "information_boundaries"),
+    "characters": ("npcs", "protagonist_profile", "antagonist"),
+    "outline": (
+        "case_facts",
+        "gm_truth",
+        "key_nodes",
+        "clues",
+        "conclusions",
+        "endings",
+        "event_graph",
+        "desire_conflict_events",
+        "foreshadowing_records",
+        "foreshadowing_plan",
+        "timeline_anchors",
+    ),
+    "scene_cards": ("cards",),
+}
+
 STAGE_INSTRUCTIONS: dict[str, str] = {
     "theme": (
         "生成立意：标题、梗概、开场白、题材/基调与难度；补充 controlling_idea（控制性主题思想）、"
@@ -93,7 +120,10 @@ STAGE_INSTRUCTIONS: dict[str, str] = {
         "另给 character_arcs。"
     ),
     "outline": (
-        "生成全书大纲：关键节点、线索、结论、结局、钩子与叙事信号；"
+        "生成全书大纲：必须由你完整产出 case_facts、gm_truth、key_nodes、clues、conclusions、"
+        "endings、event_graph、desire_conflict_events、foreshadowing_records、foreshadowing_plan、"
+        "timeline_anchors 等核心字段，不要只返回少量补充字段或省略 key_nodes/clues/endings；"
+        "关键节点、线索、结论、结局、钩子与叙事信号；"
         "补充 event_graph（时间/地点/参与者/因果边/knowledge_effect/foreshadow_refs 的事件图）、"
         "desire_conflict_events（每条事件的欲望→冲突→事件）、acts/sequences（含 entering_value/leaving_value）、"
         "foreshadowing_records（显式生命周期与 expected_payoff）与 foreshadowing_plan（每节点 plant/advance/reveal）；"
@@ -149,6 +179,61 @@ class StoryStageLLM:
         request: dict[str, Any],
         fallback: dict[str, Any] | None,
     ) -> dict[str, Any]:
+        required_fields = list(STAGE_REQUIRED_RETURN_FIELDS.get(stage, ()))
+        fallback_payload: dict[str, Any] = dict(fallback or {})
+        if stage == "outline":
+            source = fallback or {}
+            try:
+                duration = int(request.get("duration_min") or 30)
+            except (TypeError, ValueError):
+                duration = 30
+            node_hint = "4-5" if duration <= 45 else ("6-8" if duration <= 60 else "8-10")
+            # 只给模型大纲骨架签名作参考，避免复制完整 fallback 导致输出被截断。
+            fallback_payload = {
+                "reference_title": source.get("title", ""),
+                "reference_key_node_ids": [
+                    str(node.get("id") or "")
+                    for node in source.get("key_nodes") or []
+                    if isinstance(node, dict)
+                ][:12],
+                "reference_clue_ids": [
+                    str(clue.get("id") or "")
+                    for clue in source.get("clues") or []
+                    if isinstance(clue, dict)
+                ][:12],
+                "reference_ending_ids": [
+                    str(ending.get("id") or "")
+                    for ending in source.get("endings") or []
+                    if isinstance(ending, dict)
+                ][:8],
+                "reference_core": {
+                    key: source.get(key)
+                    for key in ("controlling_idea", "dramatic_question")
+                    if source.get(key)
+                },
+            }
+            rules = (
+                "只输出 JSON 对象；必须延续上游主题/世界/角色设定，不得新增与上游矛盾的事实；"
+                f"outline 必须由你完整、紧凑地产出 required_shape.required_fields 列出的核心字段，"
+                "尤其 key_nodes、clues、conclusions、endings、event_graph、foreshadowing_records、"
+                "foreshadowing_plan、timeline_anchors；不要只返回少量补充字段；"
+                f"节点数量按档位控制在 {node_hint} 个，单节点 required_facts+foreshadow_ops 控制在档位上限内；"
+                "节点只保留 id/title/scene_id/links(必须连接下一节点)/required_facts/recommended_capabilities(对象数组 any_of)/pressure(high|normal|low)/beats_required(整数)/guidance(对象)/key_items（含 key_item_provenance）；"
+                "线索只保留 id/text/node_id/tier/source_group/source_note/reveal_terms/truth_status/clue_role/conclusion_ids/source_npc/requires_item；"
+                "结局只保留 id/title/summary/epilogue/choice/choice_label/choice_narrative/theme_axis/condition/keywords；"
+                "foreshadowing_records 每项用 id/content/setup_node/expected_payoff_node/operations/status；"
+                "event_graph、desire_conflict_events、foreshadowing_records、foreshadowing_plan、timeline_anchors 与节点对齐并保持精简；"
+                "只输出 required_shape.fields 中列出的顶层字段，不要添加额外字段或解释文字；"
+                "总 JSON 尽量控制在 8000 字以内，优先保证核心字段结构完整、避免被截断。"
+            )
+        else:
+            rules = (
+                "只输出 JSON 对象；必须延续上游设定，不得新增与上游矛盾的事实；"
+                "优先返回 required_shape.required_fields 中的字段，未返回的字段沿用 fallback；"
+                "不要重复输出 fallback 中无需改动的完整长列表；"
+                "只输出 required_shape.fields 中列出的顶层字段，不要添加额外字段；"
+                "单个阶段 JSON 尽量控制在 3500 字以内，避免输出被截断。"
+            )
         return {
             "stage": stage,
             "instruction": STAGE_INSTRUCTIONS.get(stage, ""),
@@ -162,29 +247,34 @@ class StoryStageLLM:
             "duration_min": request.get("duration_min"),
             "required_shape": {
                 "fields": list(STAGE_ALLOWED_FIELDS.get(stage, ())),
+                "required_fields": required_fields,
                 "fallback_keys": sorted((fallback or {}).keys()),
             },
-            "fallback": fallback or {},
-            "rules": (
-                "只输出 JSON 对象；必须延续上游设定，不得新增与上游矛盾的事实；"
-                "你只需返回打算改写的允许字段，未返回的字段沿用 fallback；"
-                "不要重复输出 fallback 中无需改动的完整长列表；"
-                "只输出 required_shape.fields 中列出的顶层字段，不要添加额外字段；"
-                "单个阶段 JSON 尽量控制在 3500 字以内，避免输出被截断。"
-            ),
+            "fallback": fallback_payload,
+            "rules": rules,
         }
 
+    def _max_tokens_for_stage(self, stage: str) -> int:
+        if stage == "outline":
+            return int(
+                settings.story_pipeline_outline_max_tokens
+                or settings.story_pipeline_max_tokens
+                or 32768
+            )
+        return int(settings.story_pipeline_max_tokens or 16384)
+
     def _call_http(self, payload: dict[str, Any]) -> dict[str, Any]:
+        stage = str(payload.get("stage") or "")
         system = render_rtco(
             role="你是跑团故事分阶段生成器。",
-            task=STAGE_INSTRUCTIONS.get(str(payload.get("stage") or ""), ""),
+            task=STAGE_INSTRUCTIONS.get(stage, ""),
             context="",
             output="只输出一个 JSON 对象，不要 Markdown。",
         )
         body = {
             "model": self.model,
             "temperature": 0.8,
-            "max_tokens": int(settings.story_pipeline_max_tokens),
+            "max_tokens": self._max_tokens_for_stage(stage),
             "messages": [
                 {"role": "system", "content": system},
                 {
@@ -241,6 +331,9 @@ class StoryStageLLM:
                 "fallback_fields": list((fallback or {}).keys()),
                 "merged_fields": list((fallback or {}).keys()),
                 "returned_count": 0,
+                "required_fields": list(STAGE_REQUIRED_RETURN_FIELDS.get(stage, ())),
+                "required_returned": [],
+                "required_returned_rate": None,
                 "skipped": True,
             }
             return copy.deepcopy(fallback)
@@ -303,6 +396,7 @@ class StoryStageLLM:
             merged = normalize_generated_outline(
                 merged,
                 available_tools=set(tools) if isinstance(tools, (list, tuple, set)) else None,
+                ruleset_id=str(request.get("ruleset_id") or ""),
             )
             merged = ensure_story_planning(
                 {
@@ -320,6 +414,10 @@ class StoryStageLLM:
                 for key in STAGE_ALLOWED_FIELDS["outline"]
                 if key in merged
             }
+        required_fields = list(STAGE_REQUIRED_RETURN_FIELDS.get(stage, ()))
+        required_returned = [
+            key for key in required_fields if key in returned_fields
+        ]
         self.stage_stats[stage] = {
             "returned_fields": returned_fields,
             "fallback_fields": [
@@ -330,6 +428,13 @@ class StoryStageLLM:
             "merged_fields": [key for key in allowed if key in merged],
             "returned_count": len(returned_fields),
             "allowed_count": len(allowed),
+            "required_fields": required_fields,
+            "required_returned": required_returned,
+            "required_returned_rate": (
+                round(len(required_returned) / len(required_fields), 3)
+                if required_fields
+                else None
+            ),
             "skipped": False,
         }
         return merged

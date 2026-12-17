@@ -452,3 +452,194 @@ def test_layered_cache_signature_ignores_volatile_member_ids() -> None:
     assert all(item["cache_hit"] is True for item in trace)
     assert first["blueprint"]["stages"]["theme"]["content"]["title"] == "缓存分层标题"
     assert second["blueprint"]["stages"]["theme"]["content"]["title"] == "缓存分层标题"
+
+
+def test_stage_llm_tracks_required_v4_field_coverage() -> None:
+    from app.application.story_stage_llm_service import StoryStageLLM
+
+    stage_llm = StoryStageLLM()
+    payload = stage_llm._prompt_payload(
+        "outline", {}, {"duration_min": 60}, {"key_nodes": []}
+    )
+    assert "key_nodes" in payload["required_shape"]["required_fields"]
+    assert "clues" in payload["required_shape"]["required_fields"]
+    assert "完整、紧凑地产出" in payload["rules"]
+    assert stage_llm._max_tokens_for_stage("outline") >= 32768
+    assert stage_llm._max_tokens_for_stage("theme") <= stage_llm._max_tokens_for_stage(
+        "outline"
+    )
+
+    def fake_llm(stage: str, upstream: dict, request: dict) -> dict:
+        if stage == "theme":
+            return {"title": "字段观测标题"}
+        if stage == "outline":
+            return {
+                "case_facts": {"subject": "失踪者", "place": "旧灯塔"},
+                "gm_truth": "真相",
+                "key_nodes": [{"id": "n1", "title": "入口", "links": []}],
+                "clues": [],
+                "conclusions": [],
+                "endings": [],
+                "event_graph": [],
+                "desire_conflict_events": [],
+                "foreshadowing_records": [],
+                "foreshadowing_plan": [],
+                "timeline_anchors": [],
+            }
+        return {}
+
+    story = StoryGeneratorService().generate_layered_story(
+        llm_call=fake_llm,
+        model="fake-stage-model",
+        ruleset_id="custom_d100",
+        ruleset_version="1.0.0",
+        character_schema_version="1.0",
+        tags=["urban_legend", "investigation", "dark"],
+        difficulty="standard",
+        duration_min=60,
+        seed=11,
+    )
+    trace = {item["stage"]: item for item in story["blueprint"]["pipeline_trace"]}
+    outline_stats = trace["outline"]["llm_fields"]
+    assert outline_stats["required_fields"]
+    assert outline_stats["required_returned"]
+    assert outline_stats["required_returned_rate"] > 0
+    assert "key_nodes" in outline_stats["required_returned"]
+    theme_stats = trace["theme"]["llm_fields"]
+    assert "title" in theme_stats["required_returned"]
+
+
+def test_outline_normalizer_accepts_llm_compact_guidance_and_links() -> None:
+    from app.domain.story_graph import normalize_generated_outline
+
+    outline = {
+        "case_facts": {"subject": "失踪者", "place": "旧灯塔"},
+        "key_nodes": [
+            {
+                "id": "kn_01",
+                "title": "入口",
+                "links": {"to": "kn_02", "kind": "clue"},
+                "required_facts": "调查者可在入口取得现场证物。",
+                "guidance": "检查入口留下的痕迹。",
+            },
+            {
+                "id": "kn_02",
+                "title": "终局",
+                "links": [],
+                "required_facts": ["确认失踪者被转移。"],
+                "guidance": {"story": "面对真相。"},
+            },
+        ],
+        "clues": [],
+        "conclusions": [],
+        "endings": [],
+    }
+    normalized = normalize_generated_outline(outline)
+    first = normalized["key_nodes"][0]
+    assert isinstance(first["guidance"], dict)
+    assert first["guidance"]["story"]
+    assert isinstance(first["links"], list)
+    assert first["links"][0]["to"] == "kn_02"
+
+
+def test_outline_normalizer_coerces_compact_model_v4_schema() -> None:
+    from app.domain.story_graph import normalize_generated_outline
+
+    outline = {
+        "case_facts": {"subject": "失踪者", "place": "旧灯塔"},
+        "key_nodes": [
+            {
+                "id": "kn_01",
+                "title": "入口",
+                "links": [],
+                "beats_required": ["抵达", "观察", "询问"],
+                "pressure": "满潮倒计时逼近，气氛紧张",
+                "recommended_capabilities": ["调查", "聆听", "观察"],
+                "required_facts": ["调查者在入口取得现场证物。"],
+                "guidance": {"story": "检查入口。"},
+            },
+            {
+                "id": "kn_02",
+                "title": "终局",
+                "links": [],
+                "beats_required": ["对质", "选择"],
+                "pressure": "high",
+                "recommended_capabilities": ["心理"],
+                "required_facts": ["确认失踪者被转移。"],
+                "guidance": "面对真相。",
+            },
+        ],
+        "clues": [],
+        "conclusions": [],
+        "endings": [],
+        "foreshadowing_records": [
+            {
+                "id": "f_knife",
+                "signal": "缆桩刀痕",
+                "plant_node": "kn_01",
+                "advance_nodes": [],
+                "payoff_node": "kn_02",
+                "status": "active",
+            }
+        ],
+        "foreshadowing_plan": [],
+    }
+    normalized = normalize_generated_outline(outline, ruleset_id="custom_d100")
+    nodes = normalized["key_nodes"]
+    assert nodes[0]["beats_required"] == 3
+    assert nodes[0]["pressure"] == "high"
+    assert all(
+        isinstance(item, dict) and item.get("any_of")
+        for item in nodes[0]["recommended_capabilities"]
+    )
+    skills = {
+        req["skill"]
+        for item in nodes[0]["recommended_capabilities"]
+        for req in item["any_of"]
+    }
+    assert {"investigation", "listen", "spot_hidden"} <= skills
+    assert nodes[0]["links"][0]["to"] == "kn_02"
+    assert nodes[1]["links"] == []
+    record = normalized["foreshadowing_records"][0]
+    assert record["setup_node"] == "kn_01"
+    assert record["expected_payoff_node"] == "kn_02"
+    assert record["status"] == "planned"
+    plan = {item["node_id"]: item["ops"] for item in normalized["foreshadowing_plan"]}
+    assert any(op["op"] == "plant" for op in plan["kn_01"])
+    assert any(op["op"] == "reveal" for op in plan["kn_02"])
+
+
+def test_story_depth_handles_compact_string_sequence_values() -> None:
+    from app.domain.story_depth import ensure_story_depth
+
+    sheet = {
+        "case_facts": {"subject": "失踪者", "place": "旧灯塔"},
+        "key_nodes": [
+            {
+                "id": "kn_01",
+                "title": "入口",
+                "links": [{"to": "kn_02", "kind": "clue"}],
+                "required_facts": ["调查者取得现场证物。"],
+                "guidance": {"story": "检查入口。"},
+            },
+            {
+                "id": "kn_02",
+                "title": "终局",
+                "links": [],
+                "required_facts": ["确认失踪者被转移。"],
+                "guidance": {"story": "面对真相。"},
+            },
+        ],
+        "sequences": [
+            {
+                "id": "seq_1",
+                "node_ids": ["kn_01"],
+                "entering_value": "起初",
+                "leaving_value": "收紧",
+            }
+        ],
+    }
+    normalized = ensure_story_depth(sheet)
+    card = normalized["key_nodes"][0]["scene_card"]
+    assert isinstance(card["entering_value"], dict)
+    assert isinstance(card["leaving_value"], dict)

@@ -240,13 +240,18 @@
   - 晋升判断增加 `recommendation`（promote/reject/rollback）与 `rollback_recommended`；
   - 基线脚本写入 `experiment`，`report_markdown` 输出实验管理章节；
   - 新增 `scripts/flywheel_ci.py` 校验四档与 Agent 基线并输出 rollback 建议。
-- 真实模型验收（`scripts/p2_evolution_acceptance.py`）：
-  - 60 分钟长局后台预生成 176.7s，开局复用 5.11s（`prefetch_hit=true`）；
-  - 第二个同请求新房间 6/6 阶段缓存命中，阶段耗时 0.0 ms，开局 3.27s；
+- 真实模型验收（`scripts/p2_evolution_acceptance.py`，outline 强化后最终复测）：
+  - 60 分钟长局后台预生成 230.14s，开局复用 2.91s（`prefetch_hit=true`）；
+  - 第二个同请求新房间 6/6 阶段缓存命中，阶段耗时 0.0 ms，开局 3.56s；
   - 真实 LLM 评审闭环 `used=true / llm_revision_used=true / revision_count=1 / core_snapshot_protected=true`，记录 12 条 `revision_diff`；
+  - theme/world/characters/outline/scene_cards 必返字段模型返回率全部 1.0（outline 11/11）；
   - 验收记录：`docs/memory/2026-12-17_p2_evolution_acceptance.md`；
-  - 全量测试 **898 passed**，分层检查 **PASS**（11 层 / 135 模块）。
+- 长档 90 分钟真实新房间观察（`data/golden/eval/p2_story_long_room_20261217.json/.md`）：
+  - 20 回合完成率 100%，errors/leaks/tool_failures 0，review warning 0，promotion=promote；
+  - 伏笔 4 条回收 3 / 超期 1；RAG 命中 86 / 使用 5（5.8%）；总 token 1,061,207，41 次调用，平均行动延迟 8.66s；
+- 回归：全量测试 **902 passed**，分层检查 **PASS**（11 层 / 135 模块）。
 
 ### 后续
-- 可选强化 outline 阶段模型输出字段占比；
-- 长档 90–120 分钟扩展采样、生产缓存后端（Redis）与可选训练按规划继续观察。
+- `flywheel_ci.py` 接入真实 CI/定时任务；
+- 长档继续扩大样本（1–2 房间以上）并观察 RAG 使用率/伏笔回收；
+- 生产缓存后端（Redis）与可选训练按规划继续观察。
