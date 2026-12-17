@@ -99,3 +99,5 @@ class SessionView:
     started_at: str | None = None
     ended_at: str | None = None
     elapsed_sec: int = 0
+    # 当前玩家自身的生命/状态摘要（含战斗外），用于重度状态提示与快捷操作。
+    self_status: dict[str, Any] | None = None

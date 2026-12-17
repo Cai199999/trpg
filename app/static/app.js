@@ -343,6 +343,7 @@ const el = {
   feedbackSubmit: document.getElementById("feedback-submit"),
   pauseNotice: document.getElementById("pause-notice"),
   messages: document.getElementById("messages"),
+  combatHud: document.getElementById("combat-hud"),
   composer: document.getElementById("composer"),
   composerNote: document.getElementById("composer-note"),
   endingChoices: document.getElementById("ending-choices"),
@@ -2915,6 +2916,7 @@ function render() {
     MODE_META[mode]?.avatar ||
     MODE_META.custom.avatar;
   renderMessages(session.messages, session.narration_nouns);
+  renderCombatHud(session, status, isGm, isLobby);
   renderQuestion(session.question, session.secret_thread);
   renderEndingChoices(session, status, isGm, isLobby);
   renderActionSuggestions(session, status, isGm, isLobby);
@@ -3399,6 +3401,243 @@ async function retainCharacter() {
   } catch (error) {
     showError(error.message);
   }
+}
+
+function renderCombatHud(session, status, isGm, isLobby) {
+  const hud = el.combatHud;
+  if (!hud) return;
+  const combat = session?.state?.combat || {};
+  const active = Boolean(
+    combat.active &&
+      Array.isArray(combat.combatants) &&
+      combat.combatants.length
+  );
+  const viewer = combat.viewer || {};
+  const selfStatus = session?.self_status || {};
+  const viewerConditions = Array.isArray(selfStatus.conditions)
+    ? selfStatus.conditions
+    : Array.isArray(viewer.conditions)
+      ? viewer.conditions
+      : [];
+  const criticalConditions = ["死亡", "濒死", "昏迷", "重伤"];
+  const hasCritical = viewerConditions.some((item) =>
+    criticalConditions.includes(String(item))
+  );
+  if ((!active && !hasCritical) || isLobby || status !== "playing") {
+    hud.hidden = true;
+    hud.replaceChildren();
+    return;
+  }
+  hud.hidden = false;
+  hud.replaceChildren();
+  const viewerId =
+    viewer.combatant_id ||
+    (session.current_member_id ? `pc:${session.current_member_id}` : "");
+  const selfHp = Number(
+    selfStatus.hp !== undefined ? selfStatus.hp : viewer.hp || 0
+  );
+  const selfMaxHp = Number(
+    selfStatus.max_hp !== undefined ? selfStatus.max_hp : viewer.max_hp || 0
+  );
+  const selfFirstAidUsed = Boolean(
+    selfStatus.first_aid_used !== undefined
+      ? selfStatus.first_aid_used
+      : viewer.first_aid_used
+  );
+  const locked = Boolean(state.actionSending || isGm);
+
+  const head = document.createElement("div");
+  head.className = "combat-head";
+  if (active) {
+    const title = document.createElement("strong");
+    title.className = "combat-title";
+    title.textContent = `简化回合制战斗 · 第 ${Number(combat.round || 1)} 轮`;
+    const turn = document.createElement("span");
+    turn.className = "combat-turn";
+    const currentName = combat.current_name || "无";
+    if (viewer.is_current) {
+      turn.classList.add("is-current");
+      turn.textContent = `你的回合 · ${currentName}`;
+    } else if (String(combat.current_id || "").startsWith("pc:")) {
+      turn.textContent = `等待 ${currentName} 行动`;
+    } else {
+      turn.textContent = `当前行动者：${currentName}`;
+    }
+    head.append(title, turn);
+  } else {
+    const title = document.createElement("strong");
+    title.className = "combat-title";
+    title.textContent = "角色状态";
+    const turn = document.createElement("span");
+    turn.className = "combat-turn";
+    turn.textContent = `HP ${selfHp}/${selfMaxHp}`;
+    head.append(title, turn);
+  }
+  hud.appendChild(head);
+
+  if (viewerConditions.includes("死亡")) {
+    const alert = document.createElement("div");
+    alert.className = "combat-alert danger";
+    alert.textContent = "你已死亡，无法继续行动。";
+    hud.appendChild(alert);
+  } else if (viewerConditions.includes("濒死")) {
+    const alert = document.createElement("div");
+    alert.className = "combat-alert danger";
+    alert.textContent =
+      "你处于濒死状态：需要队友急救，或进行 CON 死亡豁免来稳定伤势。";
+    hud.appendChild(alert);
+  } else if (viewerConditions.includes("昏迷")) {
+    const alert = document.createElement("div");
+    alert.className = "combat-alert warn";
+    alert.textContent = "你处于昏迷状态，暂时无法行动。";
+    hud.appendChild(alert);
+  } else if (viewerConditions.includes("重伤")) {
+    const alert = document.createElement("div");
+    alert.className = "combat-alert warn";
+    alert.textContent = "你处于重伤状态，注意生命值与急救次数。";
+    hud.appendChild(alert);
+  }
+
+  const defeatedLabels = {
+    dead: "已死亡",
+    dying: "濒死",
+    unconscious: "昏迷",
+    defeated: "已倒下",
+    permanent_madness: "永久疯狂",
+  };
+  if (active) {
+  const list = document.createElement("div");
+  list.className = "combat-list";
+  for (const item of combat.combatants) {
+    if (!item || typeof item !== "object") continue;
+    const row = document.createElement("div");
+    row.className = "combatant-row";
+    if (item.id === combat.current_id) row.classList.add("is-current");
+    if (String(item.side || "") === "foe") row.classList.add("is-foe");
+    if (item.id === viewerId) row.classList.add("is-self");
+    if (item.defeated) row.classList.add("is-downed");
+
+    const top = document.createElement("div");
+    top.className = "combatant-top";
+    const name = document.createElement("span");
+    name.className = "combatant-name";
+    name.textContent = String(item.name || item.id || "未知");
+    const badges = document.createElement("span");
+    badges.className = "combatant-badges";
+    const sideBadge = document.createElement("span");
+    sideBadge.className = "combatant-tag";
+    sideBadge.textContent = item.side === "foe" ? "敌方" : "我方";
+    badges.appendChild(sideBadge);
+    if (item.id === viewerId) {
+      const selfBadge = document.createElement("span");
+      selfBadge.className = "combatant-tag self";
+      selfBadge.textContent = "你";
+      badges.appendChild(selfBadge);
+    }
+    if (item.id === combat.current_id) {
+      const turnBadge = document.createElement("span");
+      turnBadge.className = "combatant-tag current";
+      turnBadge.textContent = "当前";
+      badges.appendChild(turnBadge);
+    }
+    const hp = Number(item.hp) || 0;
+    const maxHp = Number(item.max_hp) || 0;
+    const hpText = document.createElement("span");
+    hpText.className = "combatant-hp";
+    hpText.textContent = item.defeated
+      ? `${defeatedLabels[item.defeated_reason] || "已倒下"} · HP ${hp}/${maxHp}`
+      : `HP ${hp}/${maxHp}`;
+    top.append(name, badges, hpText);
+    row.appendChild(top);
+
+    const bar = document.createElement("div");
+    bar.className = "combat-hp-bar";
+    const fill = document.createElement("div");
+    fill.className = "combat-hp-fill";
+    const pct = maxHp > 0 ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0;
+    fill.style.width = `${pct}%`;
+    if (String(item.side || "") === "foe") fill.classList.add("foe");
+    if (item.defeated || pct <= 25) fill.classList.add("low");
+    bar.appendChild(fill);
+    row.appendChild(bar);
+
+    const conditions = Array.isArray(item.conditions) ? item.conditions : [];
+    if (conditions.length) {
+      const chips = document.createElement("div");
+      chips.className = "combatant-conditions";
+      for (const condition of conditions) {
+        const chip = document.createElement("span");
+        chip.className = "combat-condition-chip";
+        if (["死亡", "濒死", "昏迷"].includes(String(condition))) {
+          chip.classList.add("danger");
+        }
+        chip.textContent = String(condition);
+        chips.appendChild(chip);
+      }
+      row.appendChild(chips);
+    }
+    list.appendChild(row);
+  }
+  hud.appendChild(list);
+  }
+
+  if (isGm) return;
+  const actions = document.createElement("div");
+  actions.className = "combat-actions";
+  const addAction = (label, text, disabled = false, title = "") => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ghost tiny combat-action-btn";
+    button.textContent = label;
+    button.disabled = locked || disabled;
+    if (title) button.title = title;
+    button.addEventListener("click", () => {
+      if (state.actionSending) return;
+      if (el.input) el.input.value = text;
+      sendAction(text);
+    });
+    actions.appendChild(button);
+  };
+  const viewerAlive = !viewerConditions.includes("死亡");
+  const viewerDying = viewerConditions.includes("濒死");
+  const viewerUnconscious = viewerConditions.includes("昏迷");
+  if (viewerDying) {
+    addAction("进行死亡豁免", "我努力保持清醒，进行 CON 死亡豁免。");
+  } else if (viewerAlive && !viewerUnconscious) {
+    if (active && viewer.is_current) {
+      addAction("防御并结束回合", "我采取防御姿态，结束本回合。");
+    }
+    const dyingAllies = active
+      ? (combat.combatants || []).filter(
+          (item) =>
+            item &&
+            item.id !== viewerId &&
+            item.side === "party" &&
+            Array.isArray(item.conditions) &&
+            item.conditions.includes("濒死") &&
+            !item.conditions.includes("死亡") &&
+            !item.conditions.includes("稳定")
+        )
+      : [];
+    for (const ally of dyingAllies) {
+      addAction(
+        `急救 ${ally.name || ally.id}`,
+        `我对${ally.name || ally.id}进行急救。`,
+        !viewer.is_current,
+        viewer.is_current ? "" : "需要轮到你的回合"
+      );
+    }
+    if (
+      !dyingAllies.length &&
+      (!active || viewer.is_current) &&
+      selfMaxHp > 0 &&
+      selfHp < selfMaxHp &&
+      !selfFirstAidUsed
+    ) {
+      addAction("给自己急救", "我给自己进行急救。");
+    }
+  }
+  if (actions.childNodes.length) hud.appendChild(actions);
 }
 
 function renderEndingChoices(session, status, isGm, isLobby) {

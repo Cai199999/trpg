@@ -324,6 +324,57 @@ def test_combat_end_tool_persists_inactive_state() -> None:
     assert persisted["outcome"] == "fled"
 
 
+def test_session_view_exposes_combat_summary_for_player() -> None:
+    room_id, profile = _coc_room()
+    service = GameService()
+    service.start(room_id, profile_id=profile["id"])
+    started = _run_tool(
+        service, room_id, "coc_combat_start", _combat_start_payload()
+    )
+    assert started["ok"] is True
+    member_id = _member_id(service, room_id)
+    view = service.get_session(room_id, profile_id=profile["id"])
+    combat = view.state.get("combat")
+    assert isinstance(combat, dict)
+    assert combat["active"] is True
+    assert combat["round"] == 1
+    assert combat["current_id"] == f"pc:{member_id}"
+    assert combat["current_name"] == "艾琳·布莱克"
+    assert {item["id"] for item in combat["combatants"]} == {
+        f"pc:{member_id}",
+        "enemy:thug",
+    }
+    assert all("data" not in item for item in combat["combatants"])
+    viewer = combat["viewer"]
+    assert viewer["combatant_id"] == f"pc:{member_id}"
+    assert viewer["is_current"] is True
+    assert viewer["hp"] == 11
+    assert viewer["max_hp"] == 11
+    assert viewer["conditions"] == []
+    assert viewer["first_aid_used"] is False
+    assert view.self_status["hp"] == 11
+    assert view.self_status["max_hp"] == 11
+    assert view.self_status["conditions"] == []
+    assert view.self_status["first_aid_used"] is False
+
+
+def test_frontend_combat_hud_assets_present() -> None:
+    from pathlib import Path
+
+    script = Path("app/static/app.js").read_text(encoding="utf-8")
+    style = Path("app/static/style.css").read_text(encoding="utf-8")
+    html = Path("app/static/index.html").read_text(encoding="utf-8")
+    assert 'id="combat-hud"' in html
+    assert "renderCombatHud" in script
+    assert "combat.viewer" in script
+    assert "session?.self_status" in script
+    assert "进行死亡豁免" in script
+    assert "防御并结束回合" in script
+    assert "给自己急救" in script
+    assert ".combat-hud" in style
+    assert ".combatant-row" in style
+
+
 def test_major_wound_con_check_and_dying_conditions(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

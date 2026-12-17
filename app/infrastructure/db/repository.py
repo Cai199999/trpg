@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
+from app.domain.combat import combat_summary
 from app.domain.auth_context import current_user_id
 from app.domain.views import (
     CharacterView,
@@ -1568,6 +1569,56 @@ class GameRepository:
         )
         state = dict(room.state_json or {})
         state["world_clock_min"] = int(state.get("world_clock_min") or 0)
+        self_status = None
+        if actor_character is not None and current_member_id is not None:
+            derived_self = sheet.get("derived") or {}
+            sheet_combat = sheet.get("combat") or {}
+            self_status = {
+                "hp": int(derived_self.get("hp", sheet.get("hp", 0)) or 0),
+                "max_hp": int(
+                    derived_self.get("max_hp", sheet.get("max_hp", 0)) or 0
+                ),
+                "conditions": list(sheet.get("conditions") or []),
+                "lifecycle_status": str(sheet.get("lifecycle_status") or ""),
+                "first_aid_used": bool(sheet_combat.get("first_aid_used")),
+            }
+        combat_state = state.get("combat")
+        if isinstance(combat_state, dict):
+            # 前端只消费脱敏摘要，不返回敌方内部 data 与完整持久化结构。
+            combat_view = combat_summary(combat_state)
+            if current_member_id is not None:
+                viewer_id = f"pc:{current_member_id}"
+                viewer_entry = next(
+                    (
+                        item
+                        for item in (combat_view.get("combatants") or [])
+                        if item.get("id") == viewer_id
+                    ),
+                    None,
+                )
+                if viewer_entry is not None:
+                    derived_sheet = sheet.get("derived") or {}
+                    viewer_combat = dict(sheet.get("combat") or {})
+                    combat_view["viewer"] = {
+                        "combatant_id": viewer_id,
+                        "is_current": str(combat_view.get("current_id") or "")
+                        == viewer_id,
+                        "hp": int(
+                            derived_sheet.get("hp", sheet.get("hp", 0)) or 0
+                        ),
+                        "max_hp": int(
+                            derived_sheet.get("max_hp", sheet.get("max_hp", 0))
+                            or 0
+                        ),
+                        "conditions": list(sheet.get("conditions") or []),
+                        "lifecycle_status": str(
+                            sheet.get("lifecycle_status") or ""
+                        ),
+                        "first_aid_used": bool(
+                            viewer_combat.get("first_aid_used")
+                        ),
+                    }
+            state["combat"] = combat_view
         # 终局抉择由应用层根据当前节点与线索实时计算，不持久化进房间状态。
         state.pop("ending_choices", None)
         if ending_choices:
@@ -1663,4 +1714,5 @@ class GameRepository:
             started_at=_iso_utc(room.started_at),
             ended_at=_iso_utc(room.ended_at),
             elapsed_sec=elapsed_sec,
+            self_status=self_status,
         )

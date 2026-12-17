@@ -185,3 +185,22 @@
 - 全量测试：**931 passed**；分层检查：**PASS**（11 层 / 140 app 模块 / 0 未归属）。
 - 明确不做：护甲减伤；贯穿/大成功额外效果；火器射程/装填/故障；近战 maneuver；多目标；医学/手术区分。
 - P4-3 下一步：P0-5 疯狂运行时持续/恢复口径确认；P4-4 模组扩充；P4-5 Redis 前缀授权后实连。
+
+## 八、战斗与重伤/濒死玩家侧 HUD（2026-12-17）
+
+- 后端会话视图：
+  - `GameRepository.build_view` 把 `state["combat"]` 替换为 `combat_summary` 脱敏摘要（轮次/当前行动者/双方 HP/状态），不向前端下发敌方内部 `data` 与完整持久化结构；
+  - 为当前玩家附加 `combat.viewer`（combatant_id、is_current、hp/max_hp、conditions、lifecycle_status、first_aid_used），仅当玩家确有参战角色时返回；
+  - `SessionView.self_status` 始终向玩家返回自身 HP/状态/急救标记（含战斗外），用于濒死/重伤提示与快捷入口；
+- 前端 `app/static/index.html` + `app/static/app.js` + `app/static/style.css`：
+  - 新增战斗 HUD（`#combat-hud`）：显示“简化回合制战斗 · 第 N 轮”、当前行动者/你的回合/等待队友；
+  - 战斗参与者列表：我方/敌方标签、当前行动者高亮、HP 条、重伤/濒死/昏迷/死亡与普通状态标签；
+  - 自身状态提示：死亡/濒死/昏迷/重伤不同提示条；战斗外出现重伤/濒死等状态时 HUD 仍会以“角色状态”形式显示提示与操作入口；
+  - 快捷操作：
+    - 濒死时显示“进行死亡豁免”，发送死亡豁免行动；
+    - 自己回合可“防御并结束回合”；
+    - 自己回合可对濒死队友“急救 [名字]”；
+    - 自己回合且未用过急救、生命值未满时可“给自己急救”；
+  - 操作按钮在选择不合法或发送中禁用；GM 只读查看战斗状态。
+- 测试：`tests/test_coc_combat.py` 新增会话战斗摘要/玩家视角测试与前端资产测试；`node --check app/static/app.js` 通过。
+- 回归：全量测试 **933 passed**；分层检查 **PASS**（11 层 / 140 app 模块 / 0 未归属）。
