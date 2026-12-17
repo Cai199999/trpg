@@ -3,7 +3,7 @@
 > 定位：后续对话的**总入口交接文档**。先读本文件获得全局图谱与摘要；
 > 需要细节时再按文末索引按需读取对应文档。
 > 当前基线：已完成 P0–P3，并推进 P4（CoC 打磨主线）；P4-1 AI 辅助 KP、P4-2 多人/分头暗线隔离、P4-3 花幸运/推骰/简化回合制战斗/重伤濒死链/疯狂持续与恢复均已真实模型验收。
-> 回归状态：全量测试 **945 passed**；分层检查 **PASS**（11 层 / 143 app 模块 / 0 未归属）。
+> 回归状态：全量测试 **948 passed**；分层检查 **PASS**（11 层 / 147 app 模块 / 0 未归属）。
 > 故事 Agent 拆分首版：见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`（拆分前基线 tag `story-agent-v1-baseline`）。
 
 ## 一、当前平台一句话摘要
@@ -224,7 +224,7 @@ flowchart LR
 - KP 的 GM 辅助与真人反馈样本尚未采集（基线如实为 `null`）；
 - AI 玩家角色一致性人工/LLM 诊断尚未采集；
 - 前端缺自动化 UI 回归；本地默认 SQLite 单写者，多人真实模型长跑前需切 MySQL 或限制单房间；
-- 已完成故事 Agent 拆分首版（职责/命名/飞轮/基线拆分，见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`）；Stage 2 已完成 StoryPackage v1 只读契约、session overlay（dynamic/recovery/兜底结局不回写生成包）、生成/主持配置隔离与故事筹备 LLM 助手；`GameService` 仍承担较多主持编排/引导/结算职责，后续按阶段 3 继续拆出 `TurnOrchestrator` / `HostPlanService` / `NarrationService` 等。
+- 已完成故事 Agent 拆分首版（职责/命名/飞轮/基线拆分）与 Stage 2（StoryPackage v1、session overlay、生成/主持配置隔离、故事筹备 LLM 助手）；Stage 3 首轮已拆出 `HostPlanService` / `TurnOrchestrator` / `NarrationService` / `NodeResolutionService` 并由 `GameService` 薄委托，详见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`；`GameService.start/act` 主循环、快照/结算协调与引导/恢复流程仍待进一步拆分。
 
 ## 七、后续演进计划
 

@@ -21,6 +21,10 @@ from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
 from app.application.debug_snapshot import DebugSnapshotService, graph_snapshot
 from app.application.diagnosis_service import diagnose_snapshots
+from app.application.host_plan_service import HostPlanService
+from app.application.narration_service import NarrationService
+from app.application.node_resolution_service import NodeResolutionService
+from app.application.turn_orchestrator import TurnOrchestrator
 from app.application.guide_policy import (
     choose_guidance_action,
     choose_guide_strategy,
@@ -333,24 +337,36 @@ class GameService:
         )
         self.memory_service = memory_service or MemoryService(self.repo)
         self.madness = MadnessService(self.repo)
+        self.host_plan = HostPlanService(self.repo)
         self.story_prep = StoryPrepService(self.repo, llm=self.llm)
         self.story_blueprint = StoryBlueprintService(self.repo)
         self.story_longform = StoryLongformService(self.repo)
         self.story_generator = StoryGeneratorService()
         self.story_service = StoryService()
         self.narration_guard = NarrationGuard()
+        self.narration_service = NarrationService(
+            narration_guard=self.narration_guard
+        )
         self.narration_validator = narration_validator or NarrationValidator()
         self.semantic_reviewer = semantic_reviewer or SemanticReviewService()
         self.world_change_audit = WorldChangeAuditService()
         self.action_option_agent = ActionOptionAgent()
-        self.intent_preclassifier = intent_preclassifier or LlmIntentClassifier()
+        self.turn_orchestrator = TurnOrchestrator(
+            self.repo, intent_preclassifier=intent_preclassifier
+        )
+        self.intent_preclassifier = self.turn_orchestrator.intent_preclassifier
         # 房间级软缓存：上一轮 LLM hint，仅用于补强提示裁剪，不落库。
-        self._intent_cache: dict[int, dict[str, Any]] = {}
+        self._intent_cache = self.turn_orchestrator.intent_cache
         self.item_settlement = ItemSettlementService(self.repo)
         self.adventure_settlement = AdventureSettlementService(self.repo)
         self.ai_players = AIPlayerService()
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
+        self.node_resolution = NodeResolutionService(
+            self.repo,
+            self.tools,
+            resolve_room_ruleset=self._resolve_room_ruleset,
+        )
 
     def create_session(self) -> SessionView:
         with db_session() as session:
@@ -4897,301 +4913,47 @@ class GameService:
             f"{reason}，本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
         )
 
-    _RETRYABLE_TOOL_ERROR_MARKERS = (
-        "工具参数非法",
-        "缺少检定技能",
-        "未知属性",
-        "未知检定意图",
-        "只能使用",
-        "未登记技能",
-        "技能已删除",
-        "当前规则不允许工具",
-    )
+    _RETRYABLE_TOOL_ERROR_MARKERS = HostPlanService.RETRYABLE_TOOL_ERROR_MARKERS
 
     @staticmethod
     def _text_similarity(left: str, right: str) -> float:
-        def grams(text: str) -> set[str]:
-            chars = [char for char in str(text or "").lower() if char.isalnum()]
-            return {
-                "".join(chars[index : index + 2]) for index in range(len(chars) - 1)
-            }
-
-        first = grams(left)
-        second = grams(right)
-        if not first or not second:
-            return 0.0
-        return len(first & second) / min(len(first), len(second))
+        return TurnOrchestrator.text_similarity(left, right)
 
     def _cached_plan_intent(
         self, room_id: int, rule_intent: IntentResult, text: str = ""
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """用上一轮 LLM hint 补强本轮规则标签，不额外调用模型。
-
-        生效条件（只影响提示裁剪，不影响工具可用性）：
-        - 缓存未过期；
-        - 规则标签与缓存一致且规则置信度不足；或
-        - 规则标签为 unclassified，但本轮行动与上一轮高度相似。
-        """
-        rule_payload = rule_intent.to_payload()
-        cached = self._intent_cache.get(room_id)
-        if not cached:
-            return rule_payload, {"used": False, "source": "empty"}
-        if time.monotonic() - float(cached.get("at") or 0.0) > float(
-            settings.intent_cache_ttl_seconds
-        ):
-            self._intent_cache.pop(room_id, None)
-            return rule_payload, {"used": False, "source": "expired"}
-        if rule_intent.confidence >= 0.5 and rule_intent.label != "unclassified":
-            return rule_payload, {"used": False, "source": "rule_confident"}
-        cached_label = str(cached.get("label") or "")
-        if cached_label != rule_intent.label:
-            if rule_intent.label != "unclassified":
-                return rule_payload, {"used": False, "source": "label_mismatch"}
-            similarity = self._text_similarity(text, str(cached.get("text") or ""))
-            if similarity < 0.3:
-                return rule_payload, {
-                    "used": False,
-                    "source": "low_similarity",
-                    "similarity": round(similarity, 2),
-                }
-        if not is_known_intent_label(cached_label):
-            return rule_payload, {"used": False, "source": "invalid_cache"}
-        confidence = max(
-            float(rule_intent.confidence),
-            float(cached.get("confidence") or 0.0),
-        )
-        return (
-            {
-                "label": cached_label,
-                "confidence": round(confidence, 2),
-                "signals": [*rule_intent.signals, "llm_cache"],
-                "alternatives": rule_intent.alternatives,
-            },
-            {
-                "used": True,
-                "source": "llm_cache",
-                "label": cached_label,
-                "confidence": round(confidence, 2),
-            },
-        )
+        return self.turn_orchestrator.cached_plan_intent(room_id, rule_intent, text)
 
     def _remember_intent(
         self, room_id: int, intent: IntentResult, source: str, text: str = ""
     ) -> None:
-        if source not in {"llm", "llm_pre"}:
-            return
-        if not is_known_intent_label(intent.label):
-            return
-        self._intent_cache[room_id] = {
-            "label": intent.label,
-            "confidence": float(intent.confidence),
-            "source": source,
-            "text": str(text or ""),
-            "at": time.monotonic(),
-        }
+        return self.turn_orchestrator.remember_intent(room_id, intent, source, text)
 
     def _preclassify_intent(
         self, text: str, rule_intent: IntentResult
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """LLM 预分类；关闭/失败/低置信度时回退规则结果。
-
-        预分类只影响规划提示中的工具描述裁剪，不限制可用工具。
-        """
-        if not settings.intent_preclassify_enabled:
-            return rule_intent.to_payload(), {"used": False, "source": "disabled"}
-        hint = self.intent_preclassifier.classify(text)
-        if not isinstance(hint, dict):
-            return rule_intent.to_payload(), {
-                "used": False,
-                "source": "unavailable",
-            }
-        label = normalize_intent_label(hint.get("label"))
-        if not is_known_intent_label(label):
-            label = "unclassified"
-        try:
-            confidence = float(hint.get("confidence") or 0.0)
-        except (TypeError, ValueError):
-            confidence = 0.0
-        confidence = max(0.0, min(1.0, confidence))
-        meta = {
-            "used": False,
-            "source": "low_confidence",
-            "label": label,
-            "confidence": round(confidence, 2),
-            "latency_ms": float(hint.get("latency_ms") or 0.0),
-            "total_tokens": int((hint.get("usage") or {}).get("total_tokens") or 0),
-        }
-        if confidence < settings.intent_preclassify_min_confidence:
-            return rule_intent.to_payload(), meta
-        meta["used"] = True
-        meta["source"] = "llm_pre"
-        return (
-            {
-                "label": label,
-                "confidence": round(confidence, 2),
-                "signals": ["llm_pre"],
-                "alternatives": [],
-            },
-            meta,
-        )
+        return self.turn_orchestrator.preclassify_intent(text, rule_intent)
 
     @staticmethod
     def _resolve_intent_hint(
         rule_intent: IntentResult, plan: LLMResult | None
     ) -> tuple[IntentResult, str]:
-        """优先使用 LLM 自报的 intent_hint；缺失时回退规则分类。
-
-        hint 只用于快照/统计与后续提示，不限制工具或路由；
-        未知标签一律归入 unclassified，避免把想象力操作强行塞进已有类别。
-        """
-        hint = (plan.meta or {}).get("intent_hint") if plan else None
-        if not isinstance(hint, dict):
-            return rule_intent, "rule"
-        label = str(hint.get("label") or "").strip()
-        if not label:
-            return rule_intent, "rule"
-        if not is_known_intent_label(label):
-            label = "unclassified"
-        try:
-            confidence = float(hint.get("confidence") or 0.0)
-        except (TypeError, ValueError):
-            confidence = 0.0
-        confidence = max(0.0, min(1.0, confidence))
-        signals = [f"llm:{label}"]
-        if hint.get("novelty"):
-            signals.append("llm:novelty")
-        return (
-            IntentResult(
-                label=label,
-                confidence=round(confidence, 2),
-                signals=signals,
-            ),
-            "llm",
-        )
+        return TurnOrchestrator.resolve_intent_hint(rule_intent, plan)
 
     def _should_retry_plan(self, tool_results: list[dict[str, Any]]) -> bool:
-        """全轮工具都失败且属于可修复的参数/规则错误时，允许重规划一次。"""
-        if not tool_results or any(result.get("ok") for result in tool_results):
-            return False
-        for result in tool_results:
-            error = str(result.get("error") or "")
-            if any(marker in error for marker in self._RETRYABLE_TOOL_ERROR_MARKERS):
-                return True
-        return False
+        return self.host_plan.should_retry_plan(tool_results)
 
     @staticmethod
     def _plan_retry_hint(tool_results: list[dict[str, Any]]) -> str:
-        lines = ["上一轮工具调用全部失败："]
-        for result in tool_results[:5]:
-            lines.append(f"- {result.get('tool')}: {result.get('error') or '未知错误'}")
-        lines.append(
-            "请重新给出本回合的工具调用；若无需工具则输出空数组。"
-            "必须遵守工具 schema：ask_player 需要 question，"
-            "coc_check 需要 skill（或唯一 intent）与合法参数。"
-        )
-        return "\n".join(lines)
+        return HostPlanService.plan_retry_hint(tool_results)
 
     def _check_sheet_for_actor(self, ctx: GameContext, actor: Any) -> dict[str, Any]:
-        """发言/检定角色可能是队伍中的任意真人或 AI；找不到时回退当前行动者。"""
-        key = str(actor or "").strip()
-        if not key:
-            return active_sheet(ctx.room_character)
-        for member in self.repo.list_members(ctx.session, ctx.room.id):
-            room_character = self.repo.get_room_character_for_member(
-                ctx.session, ctx.room.id, member.id
-            )
-            if room_character is None:
-                continue
-            sheet = active_sheet(room_character)
-            name = str(sheet.get("name") or "")
-            if key in {str(member.id), str(member.profile_id or ""), name} or (
-                key.lower() == name.lower()
-            ):
-                return sheet
-        return active_sheet(ctx.room_character)
+        return self.host_plan.check_sheet_for_actor(ctx, actor)
 
     def _dedupe_check_calls(
         self, calls: list[dict[str, Any]], ctx: GameContext
     ) -> list[dict[str, Any]]:
-        """同一回合只保留一次公开检定和一次暗骰，并选目标值最高的那个。
-
-        真实模型常在同一行动里同时调用“神秘学 + 侦查”等多个检定，
-        既会弹出两次骰子，也会把同一件事重复结算。这里在掷骰前先按
-        角色卡解析目标，保留最容易通过的公开/暗骰各一个。
-        """
-        if not isinstance(calls, list):
-            return calls
-        from app.domain.coc_intents import resolve_coc_check
-        from app.domain.coc_skills import skill_base
-
-        def score(args: dict[str, Any], sheet: dict[str, Any]) -> int:
-            resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
-            if str(resolved.get("kind") or "skill") == "skill":
-                return int(skill_base(sheet, str(resolved.get("skill") or "")))
-            values = sheet.get("characteristics") or sheet.get("attributes") or {}
-            try:
-                return int(values.get(str(resolved.get("skill") or ""), 50))
-            except (TypeError, ValueError):
-                return 50
-
-        def score_custom(args: dict[str, Any], sheet: dict[str, Any]) -> int:
-            skill = str(args.get("skill") or args.get("target_key") or "").strip()
-            values = sheet.get("skills") or {}
-            if skill in values:
-                try:
-                    return int(values[skill])
-                except (TypeError, ValueError):
-                    return 30
-            attrs = (
-                sheet.get("characteristics")
-                or sheet.get("attributes")
-                or sheet.get("abilities")
-                or {}
-            )
-            if skill in attrs:
-                try:
-                    return int(attrs[skill])
-                except (TypeError, ValueError):
-                    return 10
-            return 30
-
-        check_tools = {
-            "coc_check",
-            "coc_hidden_check",
-            "check_skill",
-            "dnd_check",
-        }
-        best: dict[str, tuple[int, int, dict[str, Any]]] = {}
-        for index, call in enumerate(calls):
-            tool = str(call.get("tool") or "")
-            if tool not in check_tools:
-                continue
-            args = dict(call.get("args") or {})
-            sheet = self._check_sheet_for_actor(ctx, args.get("actor"))
-            if tool in {"coc_check", "coc_hidden_check"}:
-                resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
-                candidate = (score(args, sheet), -index, resolved)
-            else:
-                resolved = args
-                candidate = (score_custom(args, sheet), -index, resolved)
-            bucket = "hidden" if tool == "coc_hidden_check" else "public"
-            current = best.get(bucket)
-            if current is None or candidate[:2] > current[:2]:
-                best[bucket] = candidate
-        if not best:
-            return calls
-        kept: list[dict[str, Any]] = []
-        for index, call in enumerate(calls):
-            tool = str(call.get("tool") or "")
-            bucket = "hidden" if tool == "coc_hidden_check" else "public"
-            if tool in check_tools and bucket in best:
-                _, neg_index, resolved = best[bucket]
-                if neg_index != -index:
-                    continue
-                kept.append({**call, "args": resolved})
-                continue
-            kept.append(call)
-        return kept
+        return self.host_plan.dedupe_check_calls(calls, ctx)
 
     def _execute_planned_tools(
         self,
@@ -5394,33 +5156,9 @@ class GameService:
         check_state: str | None,
         actor_sheet: dict | None = None,
     ) -> list[str]:
-        """失败/大失败时禁止叙事泄露本轮未获得线索的关键词或关键名字。"""
-        if check_state not in {"failure", "critical_failure"}:
-            return []
-        node_id = str((state or {}).get("current_node_id") or "")
-        known = set((state or {}).get("clues") or [])
-        terms: list[str] = []
-        for clue in (run_sheet or {}).get("clues") or []:
-            if not isinstance(clue, dict):
-                continue
-            if str(clue.get("id") or "") in known:
-                continue
-            if node_id and str(clue.get("node_id") or "") != node_id:
-                continue
-            for term in clue.get("reveal_terms") or []:
-                text = str(term or "").strip()
-                if text:
-                    terms.append(text)
-        if check_state == "critical_failure":
-            sheet = actor_sheet or {}
-            for key in ("important_person", "precious_item", "meaningful_place"):
-                value = str(sheet.get(key) or "").strip()
-                if not value:
-                    continue
-                terms.append(value)
-                if "·" in value:
-                    terms.append(value.split("·", 1)[0].strip())
-        return sorted({item for item in terms if item}, key=len, reverse=True)
+        return NarrationService.withheld_reveal_terms(
+            run_sheet, state, check_state, actor_sheet
+        )
 
     @classmethod
     def _blocked_term_replacements(
@@ -5430,35 +5168,9 @@ class GameService:
         check_state: str | None,
         actor_sheet: dict | None = None,
     ) -> dict[str, str]:
-        """把禁用词映射为不破坏语法的替换文本：人名用“某人”，线索内容用省略号。"""
-        terms = cls._withheld_reveal_terms(
+        return NarrationService.blocked_term_replacements(
             run_sheet, state, check_state, actor_sheet
         )
-        if not terms:
-            return {}
-        name_terms: set[str] = set()
-        for npc in (run_sheet or {}).get("npcs") or []:
-            if not isinstance(npc, dict):
-                continue
-            name = str(npc.get("name") or "").strip()
-            if name:
-                name_terms.add(name)
-                if "·" in name:
-                    name_terms.add(name.split("·", 1)[0].strip())
-        sheet = actor_sheet or {}
-        for key in ("name", "important_person", "precious_item", "meaningful_place"):
-            value = str(sheet.get(key) or "").strip()
-            if value:
-                name_terms.add(value)
-                if "·" in value:
-                    name_terms.add(value.split("·", 1)[0].strip())
-        replacements: dict[str, str] = {}
-        for term in terms:
-            is_name = term in name_terms or any(
-                term == name or term in name for name in name_terms if name
-            )
-            replacements[term] = "某人" if is_name else "一段听不清的话"
-        return replacements
 
     @staticmethod
     def _known_clue_denial_issue(
@@ -5466,96 +5178,23 @@ class GameService:
         run_sheet: dict,
         state: dict,
     ) -> dict[str, Any] | None:
-        """失败叙事不得否定本轮已经发现的线索事实。"""
-        node_id = str((state or {}).get("current_node_id") or "")
-        known = set((state or {}).get("clues") or [])
-        node_clues = [
-            clue
-            for clue in (run_sheet or {}).get("clues") or []
-            if str(clue.get("id") or "") in known
-            and (not node_id or str(clue.get("node_id") or "") == node_id)
-        ]
-        if not node_clues:
-            return None
-        denial_phrases = (
-            "辨不清",
-            "听不清",
-            "看不真切",
-            "看不清",
-            "没听清",
-            "不知道",
-            "认不清",
-        )
-        content = str(text or "")
-        if not any(phrase in content for phrase in denial_phrases):
-            return None
-        return {
-            "code": "state.known_clue_denied",
-            "severity": "warning",
-            "detail": (
-                "本轮检定失败只能表示没有获得新信息或付出代价，"
-                "不得否定已经发现的线索或写成看不出/听不清已知内容"
-            ),
-        }
+        return NarrationService.known_clue_denial_issue(text, run_sheet, state)
 
     @staticmethod
     def _bigram_set(text: str) -> set[str]:
-        chars = [ch for ch in str(text or "") if ch.isalnum()]
-        return {
-            "".join(chars[index : index + 2])
-            for index in range(max(0, len(chars) - 1))
-        }
+        return NarrationService.bigram_set(text)
 
     @classmethod
     def _undiscovered_clue_leak_terms(
         cls, text: str, run_sheet: dict, state: dict
     ) -> tuple[list[str], list[str]]:
-        """检测叙事是否提前写出尚未发放线索的正文或全部关键引语。"""
-        content = str(text or "")
-        if not content:
-            return [], []
-        known = set((state or {}).get("clues") or [])
-        content_grams = cls._bigram_set(content)
-        terms: list[str] = []
-        clue_ids: list[str] = []
-        for clue in (run_sheet or {}).get("clues") or []:
-            if not isinstance(clue, dict):
-                continue
-            clue_id = str(clue.get("id") or "")
-            if not clue_id or clue_id in known:
-                continue
-            clue_text = str(clue.get("text") or "").strip()
-            if len(clue_text) < 8:
-                continue
-            clue_grams = cls._bigram_set(clue_text)
-            recall = (
-                len(clue_grams & content_grams) / len(clue_grams)
-                if clue_grams
-                else 0.0
-            )
-            reveal_terms = [
-                str(item).strip()
-                for item in (clue.get("reveal_terms") or [])
-                if str(item).strip()
-            ]
-            present = [item for item in reveal_terms if item in content]
-            all_terms = len(reveal_terms) >= 2 and len(present) == len(reveal_terms)
-            if recall >= 0.4 or all_terms:
-                clue_ids.append(clue_id)
-                terms.extend(item for item in present if len(item) >= 2)
-        return sorted(set(terms), key=len, reverse=True), clue_ids
+        return NarrationService.undiscovered_clue_leak_terms(
+            text, run_sheet, state
+        )
 
     @staticmethod
     def _clue_leak_issue(clue_ids: list[str]) -> dict[str, Any]:
-        return {
-            "code": "state.undiscovered_clue_leak",
-            "severity": "warning",
-            "detail": (
-                "叙事出现尚未发放线索的内容（"
-                + "、".join(clue_ids[:4])
-                + "）；应先通过检定/来源校验发放线索，叙事不得提前兑现"
-            ),
-        }
+        return NarrationService.clue_leak_issue(clue_ids)
 
     @staticmethod
     def _redact_undiscovered_clue_terms(
@@ -5564,47 +5203,13 @@ class GameService:
         run_sheet: dict,
         actor_sheet: dict | None = None,
     ) -> str:
-        if not terms:
-            return text
-        name_terms: set[str] = set()
-        for npc in (run_sheet or {}).get("npcs") or []:
-            if not isinstance(npc, dict):
-                continue
-            name = str(npc.get("name") or "").strip()
-            if name:
-                name_terms.add(name)
-                if "·" in name:
-                    name_terms.add(name.split("·", 1)[0].strip())
-        sheet = actor_sheet or {}
-        for key in ("name", "important_person", "precious_item", "meaningful_place"):
-            value = str(sheet.get(key) or "").strip()
-            if value:
-                name_terms.add(value)
-                if "·" in value:
-                    name_terms.add(value.split("·", 1)[0].strip())
-        result = str(text or "")
-        for term in sorted(set(terms), key=len, reverse=True):
-            is_name = term in name_terms or any(
-                name and (term == name or term in name) for name in name_terms
-            )
-            result = result.replace(term, "某人" if is_name else "某个细节")
-        return result
+        return NarrationService.redact_undiscovered_clue_terms(
+            text, terms, run_sheet, actor_sheet
+        )
 
     @staticmethod
     def _normalize_known_phrases(text: str, run_sheet: dict) -> str:
-        """按模组 phrase_aliases 统一已知线索的关键引语，避免同义改写漂移。"""
-        result = str(text or "")
-        for rule in (run_sheet or {}).get("phrase_aliases") or []:
-            if not isinstance(rule, dict):
-                continue
-            canonical = str(rule.get("canonical") or "").strip()
-            if not canonical:
-                continue
-            for alias in rule.get("aliases") or []:
-                alias_text = str(alias or "").strip()
-                if alias_text:
-                    result = result.replace(alias_text, canonical)
-        return result
+        return NarrationService.normalize_known_phrases(text, run_sheet)
 
     def _postprocess_narration(
         self,
@@ -5616,35 +5221,14 @@ class GameService:
         scene_pressure: str | None,
         blocked_terms: list[str] | dict[str, str] | None = None,
     ) -> tuple[str, str | None, list[str]]:
-        guard = self.narration_guard.inspect(
+        return self.narration_service.postprocess_narration(
             raw_text,
-            run_sheet,
-            private_terms=[secret_line],
-            # 结局阶段完全不做失败线索脱敏，避免任何占位符破坏结局文本。
-            blocked_terms=None if ending_meta else blocked_terms,
+            run_sheet=run_sheet,
+            secret_line=secret_line,
+            ending_meta=ending_meta,
+            scene_pressure=scene_pressure,
+            blocked_terms=blocked_terms,
         )
-        guard_issues = list(guard.issues)
-        normalized_text = self._normalize_known_phrases(guard.text, run_sheet)
-        trailing_hint: str | None = None
-        if ending_meta:
-            text = normalized_text.strip() or "……"
-            if settings.narration_pressure_cap_enabled:
-                text = cap_text(text, settings.narration_ending_max_chars)
-        else:
-            text, trailing_hint = self._split_trailing_hint(
-                normalized_text.strip() or "……"
-            )
-            if settings.narration_pressure_cap_enabled:
-                text = cap_narration(
-                    text,
-                    scene_pressure,
-                    caps={
-                        "high": settings.narration_high_max_chars,
-                        "normal": settings.narration_normal_max_chars,
-                        "low": settings.narration_low_max_chars,
-                    },
-                )
-        return text, trailing_hint, guard_issues
 
     def _capture_turn_snapshot(
         self, session: Session, room: Room
@@ -6065,77 +5649,19 @@ class GameService:
 
     @staticmethod
     def _is_hint_sentence(sentence: str) -> bool:
-        text = sentence.strip()
-        if not text or len(text) > 180:
-            return False
-        if any(marker in text for marker in _HINT_SOFT_MARKERS):
-            return True
-        if not any(marker in text for marker in _HINT_OPTION_MARKERS):
-            return False
-        # 只有带选择/下一步结构的句子才算引导，避免误删普通叙述。
-        return any(
-            marker in text for marker in ("也可以", "或者", "还是", "建议", "最好")
-        )
+        return NarrationService.is_hint_sentence(sentence)
 
     @classmethod
     def _split_trailing_hint(cls, text: str) -> tuple[str, str | None]:
-        """把叙事末尾明显的下一步建议拆出来，正文不再包含它。"""
-        cleaned = (text or "").strip()
-        if not cleaned:
-            return text, None
-        paragraphs = cleaned.split("\n\n")
-        last = paragraphs[-1].strip()
-        sentences = re.findall(r"[^。！？\n]+[。！？]?", last)
-        trailing: list[str] = []
-        while sentences:
-            sentence = sentences[-1].strip()
-            if not sentence:
-                sentences.pop()
-                continue
-            if not cls._is_hint_sentence(sentence):
-                break
-            trailing.insert(0, sentences.pop())
-        if not trailing:
-            return text, None
-        hint = "".join(trailing).strip()
-        remaining = "".join(sentences).strip()
-        if remaining:
-            paragraphs[-1] = remaining
-        else:
-            paragraphs = paragraphs[:-1]
-        narration = "\n\n".join(paragraphs).strip()
-        if not narration:
-            return text, None
-        return narration, hint
+        return NarrationService.split_trailing_hint(text)
 
     @staticmethod
     def _normalize_action(text: str) -> str:
-        cleaned = re.sub(r"[^\w一-鿿]+", "", text.lower())
-        for filler in _ACTION_FILLERS:
-            cleaned = cleaned.replace(filler, "")
-        return cleaned
+        return NarrationService.normalize_action(text)
 
     @classmethod
     def _actions_similar(cls, first: str, second: str) -> bool:
-        left = cls._normalize_action(first)
-        right = cls._normalize_action(second)
-        if len(left) < 2 or len(right) < 2:
-            return False
-        if left == right:
-            return True
-        if left in right or right in left:
-            shorter = min(len(left), len(right))
-            longer = max(len(left), len(right))
-            if longer and shorter / longer >= 0.55:
-                return True
-        if SequenceMatcher(None, left, right).ratio() >= 0.72:
-            return True
-        left_grams = {left[index : index + 2] for index in range(len(left) - 1)}
-        right_grams = {right[index : index + 2] for index in range(len(right) - 1)}
-        if not left_grams or not right_grams:
-            return False
-        overlap = len(left_grams & right_grams) / len(left_grams | right_grams)
-        return overlap >= 0.66
+        return NarrationService.actions_similar(first, second)
 
     @staticmethod
     def _npc_trust_delta(tool_results: list[dict]) -> int:
@@ -6854,37 +6380,9 @@ class GameService:
         tool_results: list[dict],
         action: str,
     ) -> bool:
-        """校验 LLM 的 resolve_node 是否真的在处理当前节点。
-
-        真实 LLM 容易在“打听方向”时也顺手结算当前节点，导致跳关。
-        规则：
-        - 只能结算当前节点；
-        - 本轮有匹配当前节点的检定/战斗 → 允许；
-        - 本轮有检定但不匹配 → 拒绝（说明玩家还在处理别处）；
-        - 本轮没有检定 → 只有行动明确提到节点标题时才允许。
-        """
-        state = dict(ctx.room.state_json or {})
-        if not node_id or node_id != state.get("current_node_id"):
-            return False
-        node = next(
-            (
-                item
-                for item in (ctx.run_sheet or {}).get("key_nodes", [])
-                if item.get("id") == node_id
-            ),
-            None,
+        return self.node_resolution.can_resolve_node(
+            ctx, node_id, tool_results, action
         )
-        if node is None:
-            return False
-        if self._node_check_relevant(node, tool_results):
-            return True
-        has_check = any(
-            isinstance(item.get("result"), dict) and bool(item["result"].get("state"))
-            for item in tool_results
-        )
-        if has_check:
-            return False
-        return self._action_mentions_node(action, node)
 
     def _auto_resolve_before_narration(
         self,
@@ -6934,125 +6432,22 @@ class GameService:
         scene_id: str = "main",
         choice: str | None = None,
     ) -> dict | None:
-        """确定性节点兜底：避免真实 LLM 漏调 resolve_node 卡住剧情。
-
-        只有本轮确实执行了与当前节点匹配的检定/战斗才推进；
-        玩家还在打听、赶路或闲聊时不会误触发。
-        """
-        if any(
-            item.get("tool") == "resolve_node" and item.get("ok")
-            for item in tool_results
-        ):
-            return None
-        state = dict(
-            state_override if state_override is not None else (room.state_json or {})
-        )
-        node_id = state.get("current_node_id")
-        if not node_id or node_id in state.get("resolved_nodes", []):
-            return None
-        run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
-        node = next(
-            (
-                item
-                for item in run_sheet.get("key_nodes", [])
-                if item.get("id") == node_id
-            ),
-            None,
-        )
-        if node is None:
-            return None
-        # 玩家显式选择终局路线（API/按钮或自由文本命中终局选择）时，
-        # 不要求本轮另有检定工具才结算；避免规划器漏调 resolve_node 卡在终局。
-        resolved_choice = str(choice or "").strip()
-        if not resolved_choice and not node.get("links"):
-            terminal_choices = available_ending_choices(run_sheet, state)
-            if terminal_choices:
-                inferred_choice = infer_ending_choice(run_sheet, state, action)
-                if inferred_choice:
-                    resolved_choice = inferred_choice
-        if not resolved_choice and not self._node_check_relevant(
-            node, tool_results
-        ):
-            return None
-        scene = self.repo.get_scene(session, room.id)
-        if scene is None:
-            return None
-        ruleset, pack = self._resolve_room_ruleset(session, room)
-        ctx = GameContext(
-            session=session,
-            room=room,
-            member=member,
-            room_character=room_character,
-            scene=scene,
-            run_sheet=run_sheet,
-            ruleset=ruleset,
-            pack=pack,
+        return self.node_resolution.auto_resolve_current_node(
+            session,
+            room,
+            member,
+            room_character,
+            tool_results,
+            check_state,
             action=action,
             visibility=visibility,
-            state=state_override,
+            state_override=state_override,
             scene_id=scene_id,
-            shared_state=dict(room.state_json or {}),
-            choice=str(choice or ""),
+            choice=choice,
         )
-        args = {
-            "node_id": node_id,
-            "outcome": check_state or "auto",
-            "auto": True,
-        }
-        if resolved_choice:
-            args["choice"] = resolved_choice
-        return self.tools.execute(ctx, "resolve_node", args)
 
     def _node_check_relevant(self, node: dict, tool_results: list[dict]) -> bool:
-        """判断本轮检定是否在正面处理当前关键节点。"""
-        # recovery 是系统插入的过渡节拍：任意行动都应继续到原目的地，
-        # 否则玩家会在“绕行”节点上二次卡关。
-        if is_recovery_node(node) or is_dynamic_node(node):
-            return True
-        skills: set[str] = set()
-        for capability in node.get("recommended_capabilities", []) or []:
-            for requirement in capability.get("any_of", []) or []:
-                if requirement.get("skill"):
-                    skills.add(str(requirement["skill"]))
-        for item in tool_results:
-            if not item.get("ok"):
-                continue
-            result = item.get("result")
-            if not isinstance(result, dict) or not result.get("state"):
-                continue
-            kind = result.get("kind")
-            skill = result.get("skill")
-            if kind == "sanity":
-                return True
-            # 终局节点没有后续链接：任何检定都应推进到结局，避免卡在最后一步。
-            if not node.get("links") and kind in {
-                "skill",
-                "attack",
-                "characteristic",
-            }:
-                return True
-            # 战斗只在终局节点或显式标记 combat 的节点推进剧情；
-            # 社交/调查节点里的攻击不推进剧情。
-            if kind == "attack":
-                if node.get("combat") or not node.get("links"):
-                    return True
-                continue
-            # 战斗节点接受 STR/DEX 属性检定（割绳、攀爬、硬闯），
-            # 避免模型用“力量割绳”时因为不在技能列表里被卡住。
-            if (
-                kind == "characteristic"
-                and node.get("combat")
-                and str(skill or "") in {"str", "dex"}
-            ):
-                return True
-            # 属性检定可通过 intent 对应到推荐技能族（如 fight → fighting_brawl）。
-            intent_id = str(result.get("intent") or "")
-            intent_skills = set((INTENTS.get(intent_id) or {}).get("skills") or ())
-            if intent_skills & skills:
-                return True
-            if skill and str(skill) in skills:
-                return True
-        return False
+        return self.node_resolution.node_check_relevant(node, tool_results)
 
     def _is_deviation(
         self,
@@ -7062,54 +6457,13 @@ class GameService:
         intent_label: str,
         node_advanced: bool,
     ) -> bool:
-        """判断玩家是否明显偏离当前主线；只用于选择引导触发方式。"""
-        if node_advanced:
-            return False
-        node_id = state.get("current_node_id")
-        node = next(
-            (
-                item
-                for item in (room.run_sheet_json or {}).get("key_nodes", [])
-                if item.get("id") == node_id
-            ),
-            None,
+        return self.node_resolution.is_deviation(
+            room, state, action, intent_label, node_advanced
         )
-        if node is None:
-            return False
-        text = (action or "").strip()
-        if not text:
-            return False
-        phrases = (
-            "离开",
-            "放弃",
-            "不管",
-            "回去",
-            "撤退",
-            "逃走",
-            "睡觉",
-            "休息",
-            "绕开",
-            "无视",
-            "换条路",
-        )
-        if any(phrase in text for phrase in phrases):
-            return True
-        if intent_label in {"move", "rest"}:
-            if self._action_mentions_node(text, node):
-                return False
-            for link in node.get("links") or []:
-                if any(str(keyword) in text for keyword in link.get("keywords") or []):
-                    return False
-            return True
-        return False
 
-    def _action_mentions_node(self, action: str, node: dict) -> bool:
-        """用节点标题片段判断玩家是否明确在描述当前节点。"""
-        title = str(node.get("title") or "").strip()
-        if not title:
-            return False
-        segments = [part for part in re.split(r"[的与和·\s]+", title) if len(part) >= 2]
-        return any(segment in action for segment in (segments or [title]))
+    @staticmethod
+    def _action_mentions_node(action: str, node: dict) -> bool:
+        return NodeResolutionService.action_mentions_node(action, node)
 
     def _tool_context(
         self,
@@ -8017,13 +7371,9 @@ class GameService:
         profile_id: int | None,
         member_id: int | None = None,
     ) -> Any:
-        """AI 玩家没有 profile，按 member_id 选行动者；真人仍按 profile。"""
-        if member_id is not None:
-            member = session.get(RoomMember, int(member_id))
-            if member is None or member.room_id != room.id:
-                raise GameError("MEMBER_NOT_FOUND", "找不到行动成员", 404)
-            return member
-        return self._select_member(session, room, profile_id)
+        return self.turn_orchestrator.select_action_member(
+            session, room, profile_id, member_id
+        )
 
     def _record_turn_violation(
         self,
@@ -8063,21 +7413,10 @@ class GameService:
     def _select_member(
         self, session: Session, room: Room, profile_id: int | None
     ) -> Any:
-        if profile_id is not None:
-            member = self.repo.get_member_by_profile(session, room.id, profile_id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            return member
-        member = self.repo.get_member(session, room.id)
-        if member is None:
-            raise GameError("MEMBER_NOT_FOUND", "找不到房间成员", 404)
-        return member
+        return self.turn_orchestrator.select_member(session, room, profile_id)
 
     def _member_character(self, session: Session, room: Room, member) -> Any:
-        character = self.repo.get_room_character_for_member(session, room.id, member.id)
-        if character is None:
-            raise GameError("ROOM_STATE_INVALID", "房间角色不完整", 409)
-        return character
+        return self.turn_orchestrator.member_character(session, room, member)
 
     def _generated_story_request(
         self, session: Session, room: Room, players: list[RoomMember]

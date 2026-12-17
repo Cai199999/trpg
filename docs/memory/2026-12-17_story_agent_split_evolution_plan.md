@@ -105,13 +105,13 @@
     - 主持房间 97：`StoryPackage v1` 只读包（Blueprint/6 节点/6 线索/1 NPC/5 结局/6 场景卡），真实模型开局与行动叙事正常；
   - 新增 `tests/test_story_agent_stage2.py` 覆盖契约、只读/覆盖层隔离、配置隔离、筹备 LLM 路径/降级、生成模型选择；动态节点/恢复节点测试已切换为覆盖层断言。
 
-### 阶段 3（下一阶段：代码职责拆分）
-- 从 `GameService.start / act` 逐步抽出：
-  - `TurnOrchestrator`：行动锁、行动者选择、场景路由、上下文组装；
-  - `HostPlanService`：plan 阶段与工具规划去重；
-  - `NarrationService`：narrate、校验、修订、视角聚焦；
-  - `NodeResolutionService` / `EndingService`：节点推进与结局收束；
-  - 保留 `ToolRegistry` 作为唯一工具网关。
+### 阶段 3（进行中，2026-12-17 首轮）
+- 已拆出并接入（GameService 保留薄委托方法，事件/快照/API 行为不变）：
+  - `app/application/host_plan_service.py`：规划重试判断/提示、同回合公开与暗骰去重、跨角色检定卡查找；
+  - `app/application/turn_orchestrator.py`：意图预分类/缓存/LLM hint 合并、行动者与角色卡选择；
+  - `app/application/narration_service.py`：失败线索禁用词、已知线索保护、已知短语归一、末尾提示拆分、正文裁剪、动作相似度；
+  - `app/application/node_resolution_service.py`：本轮检定与当前节点相关性、resolve_node 合法性校验、LLM 漏调时确定性自动推进、偏离检测。
+- 仍在 `GameService` 中：`start/act` 事务与编排主循环、上下文/快照/结算协调、引导与拒绝恢复流程、结局/多人协同串联；后续继续按阶段 3 拆出更完整的 `TurnOrchestrator` / `NarrationService` 编排层。
 - 每拆一块保持事件、快照、API 与测试行为不变。
 
 ### 阶段 4（反馈与基线升级）
