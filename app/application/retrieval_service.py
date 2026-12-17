@@ -515,6 +515,13 @@ class RetrievalService:
                 allowed.append(Event.visibility == f"scene:{scene_id}")
             statement = statement.where(or_(*allowed))
         events = list(session.scalars(statement.order_by(Event.seq)).all())
+        if scope == "gm" and not is_reference:
+            # GM 上下文检索过滤掉重复的玩家行动声明：自动/模板化行动文本
+            # 常与当前行动高度相似，会挤占真正有用的叙事/线索摘录；
+            # 最近行动仍在 messages 中，明确回指过去时（is_reference）仍保留。
+            events = [
+                event for event in events if event.type != "action.declared"
+            ]
 
         bm25 = self._bm25_scores(events, terms)
         scored: list[tuple[float, Event]] = []

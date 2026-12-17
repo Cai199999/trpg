@@ -297,7 +297,9 @@
 
 - P3-1 已接入 `.github/workflows/ci.yml`：push/PR + 每日定时 + `flywheel_ci.py` 基线校验步骤；
 - P3-2 已实现 `RedisStageCache` / `build_stage_cache` 与配置（file 默认、memory/redis 可选，前缀 `trpg-agent:story_pipeline:` + TTL + 异常降级），单测用注入客户端覆盖，未连接共享 Redis；
-- P3-3 已新增 system prompt 检索证据段并从 user_context 去重；真实 45 分钟新房间验收 `p3_rag_room_20261217.json` 完成率 100%、审查 0 warning、硬门槛 pass，但严格 RAG 使用率 3/85=3.5%（单样本未高于 P0 6.9%），后续继续优化检索质量/语义判定；
+- P3-3 已新增 system prompt 检索证据段并从 user_context 去重；GM 非回指检索过滤低价值 `action.declared` 行动回声；
+  - 过滤前 45 分钟房间：完成率 100%、审查 0 warning、硬门槛 pass，严格 RAG 使用率 3/85=3.5%；
+  - 过滤后第二轮 45 分钟新房间：18 回合、完成率 100%、审查 0 warning、硬门槛 pass，RAG 命中 56 / 注入 42 / 使用 16 = **28.6%**（对比 P0 同档 6.9%）；单样本仍需扩样确认；
 - P3-4 已新增只读数据导出服务与脚本，真实库导出 `data/golden/dataset/p3_feedback_20261217/`；
 - 验收记录：`docs/memory/2026-12-17_p3_engineering_acceptance.md`；
-- 回归：全量测试 **906 passed**，分层检查 **PASS**（11 层 / 136 模块）。
+- 回归：全量测试 **907 passed**，分层检查 **PASS**（11 层 / 136 模块）。

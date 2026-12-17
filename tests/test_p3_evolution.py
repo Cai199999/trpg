@@ -189,3 +189,56 @@ def test_dataset_export_is_read_only_and_contains_reason_tags() -> None:
     for path in out_dir.glob("*"):
         path.unlink()
     out_dir.rmdir()
+
+
+def test_gm_retrieval_skips_repeated_player_action_events() -> None:
+    from app.application.retrieval_service import RetrievalService
+    from app.application.room_service import RoomCreateSpec, RoomService
+    from app.application.profile_service import ProfileService
+    from app.infrastructure.db.repository import GameRepository
+    from app.infrastructure.db.session import db_session
+
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "custom"
+    )
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            character={"source": "pregen", "id": "reporter"},
+        )
+    )
+    repo = GameRepository()
+    with db_session() as session:
+        room = repo.get_room(session, room_id)
+        repo.append_event(
+            session,
+            room,
+            "action.declared",
+            "table",
+            "table",
+            "player",
+            None,
+            {"text": "我检查灯塔的灯室和石门"},
+        )
+        repo.append_event(
+            session,
+            room,
+            "narrative.completed",
+            "table",
+            "table",
+            "ai",
+            None,
+            {"text": "灯塔灯室的石门后面藏着旧钥匙。"},
+        )
+        service = RetrievalService(repo)
+        gm = service.retrieve(session, room, "我检查灯塔的灯室", scope="gm")
+        reference = service.retrieve(
+            session, room, "我刚才检查灯塔的灯室", scope="gm"
+        )
+    assert gm["items"]
+    assert all(item.get("type") != "action.declared" for item in gm["items"])
+    assert any("旧钥匙" in str(item.get("text")) for item in gm["items"])
+    assert reference["is_reference"] is True
