@@ -68,6 +68,7 @@ class RoomCreateRequest(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=20)
     story_source: Literal["preset", "generated"] = "preset"
     time_target_min: int | None = Field(default=None, ge=10, le=180)
+    story_pipeline_llm: bool | None = None
     visibility: Literal["public", "private"] = "public"
     allow_late_join: bool = False
     allow_custom_character: bool = True

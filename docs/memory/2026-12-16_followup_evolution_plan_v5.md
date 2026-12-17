@@ -220,3 +220,33 @@
 
 ### 后续
 - 按计划进入 P2：LLM 深度评审可选闭环、分层生成缓存/异步/默认策略、长档与实验管理。
+
+
+## 十一、P2 进展（2026-12-17，已完成）
+
+### 已完成
+- LLM 深度评审可选闭环：
+  - 默认仍 `STORY_REVIEW_LLM_ENABLED=false`；启用时真实模型默认调用（`max_tokens` 默认 16384，强制 >=8192）；
+  - 空正文/解析失败/截断/HTTP 失败只记 `llm.review_failed` warning，不阻断确定性硬门槛；
+  - 记录 `llm_issues / initial_llm_issues / soft_review_hints / llm_revision_used / revision_count / revision_diff`；
+  - 修订保持核心快照保护，`story_eval_service` 同步暴露闭环字段。
+- 分层生成延迟与默认策略：
+  - `StageCache` 阶段缓存（stage + 上游哈希 + 请求签名，磁盘持久化；剔除跨房间不稳定用户 id）；
+  - 默认策略 `should_use_layered_story`：30 分钟短局确定性 fallback，≥45 分钟长故事或房间 `story_pipeline_llm=true` 用户选择走分层 LLM；
+  - `StoryPrefetchService` 异步预生成：等待阶段后台生成，开局按签名等待/复用，`story.finalized` 记录 `prefetch_hit`；
+  - `StoryStageLLM.stage_stats` 写入 `pipeline_trace[].llm_fields`，用于观测模型产物对 v4 字段的贡献。
+- 实验管理与 CI：
+  - `experiment_metadata` 记录代码版本/分支/模型/档位/样本/基线/时间；
+  - 晋升判断增加 `recommendation`（promote/reject/rollback）与 `rollback_recommended`；
+  - 基线脚本写入 `experiment`，`report_markdown` 输出实验管理章节；
+  - 新增 `scripts/flywheel_ci.py` 校验四档与 Agent 基线并输出 rollback 建议。
+- 真实模型验收（`scripts/p2_evolution_acceptance.py`）：
+  - 60 分钟长局后台预生成 176.7s，开局复用 5.11s（`prefetch_hit=true`）；
+  - 第二个同请求新房间 6/6 阶段缓存命中，阶段耗时 0.0 ms，开局 3.27s；
+  - 真实 LLM 评审闭环 `used=true / llm_revision_used=true / revision_count=1 / core_snapshot_protected=true`，记录 12 条 `revision_diff`；
+  - 验收记录：`docs/memory/2026-12-17_p2_evolution_acceptance.md`；
+  - 全量测试 **898 passed**，分层检查 **PASS**（11 层 / 135 模块）。
+
+### 后续
+- 可选强化 outline 阶段模型输出字段占比；
+- 长档 90–120 分钟扩展采样、生产缓存后端（Redis）与可选训练按规划继续观察。

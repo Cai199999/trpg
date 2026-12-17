@@ -139,6 +139,8 @@ class StoryStageLLM:
             or settings.story_draft_model
             or settings.deepseek_model
         )
+        # 记录每阶段模型实际返回/合并的字段，供验证模型产物主导 v4 字段。
+        self.stage_stats: dict[str, dict[str, Any]] = {}
 
     def _prompt_payload(
         self,
@@ -234,6 +236,13 @@ class StoryStageLLM:
             and fallback.get("format") == "short_form_run"
             and not fallback.get("drafts")
         ):
+            self.stage_stats[stage] = {
+                "returned_fields": [],
+                "fallback_fields": list((fallback or {}).keys()),
+                "merged_fields": list((fallback or {}).keys()),
+                "returned_count": 0,
+                "skipped": True,
+            }
             return copy.deepcopy(fallback)
         payload = self._prompt_payload(stage, upstream, request, fallback)
         if self.call_llm is not None:
@@ -244,6 +253,7 @@ class StoryStageLLM:
             raise ValueError(f"阶段 {stage} 模型输出不是对象")
         allowed = STAGE_ALLOWED_FIELDS.get(stage, ())
         merged = copy.deepcopy(fallback or {})
+        returned_fields: list[str] = []
         for key in allowed:
             if key not in result:
                 continue
@@ -254,6 +264,7 @@ class StoryStageLLM:
                 continue
             if isinstance(value, (list, dict)) and not value:
                 continue
+            returned_fields.append(key)
             merged[key] = copy.deepcopy(value)
         if stage == "characters":
             from app.domain.story_depth import ensure_story_depth
@@ -309,6 +320,18 @@ class StoryStageLLM:
                 for key in STAGE_ALLOWED_FIELDS["outline"]
                 if key in merged
             }
+        self.stage_stats[stage] = {
+            "returned_fields": returned_fields,
+            "fallback_fields": [
+                key
+                for key in allowed
+                if key not in returned_fields and key in (fallback or {})
+            ],
+            "merged_fields": [key for key in allowed if key in merged],
+            "returned_count": len(returned_fields),
+            "allowed_count": len(allowed),
+            "skipped": False,
+        }
         return merged
 
     def handlers(

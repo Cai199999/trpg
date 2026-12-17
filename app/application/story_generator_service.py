@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import random
 import re
@@ -13,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from app.application.story_pipeline_service import StoryPipelineService
+from app.application.story_pipeline_service import StageCache, StoryPipelineService
 from app.application.story_stage_llm_service import StoryStageLLM
 from app.domain.narrative_signals import default_narrative_signals
 from app.domain.story_blueprint import (
@@ -216,6 +217,39 @@ _CASE_EVIDENCE_PIECES: tuple[str, ...] = (
     "半枚沾灰的鞋印",
     "一枚刻着记号的小铜片",
 )
+
+
+def should_use_layered_story(
+    duration_min: int | float | None,
+    *,
+    user_choice: bool | None = None,
+    llm_call: Any = None,
+) -> bool:
+    """P2 默认策略：分层 LLM 仅用于长故事或用户显式选择。
+
+    - 默认 30 分钟短局继续确定性 fallback；
+    - 长故事（默认 >=45 分钟）在全局开关开启且真实模型可用时走分层 LLM；
+    - 房间级 `user_choice=True/False` 显式覆盖；显式 llm_call 仅供内部/测试调用。
+    """
+    if llm_call is not None:
+        return True
+    if not (
+        settings.story_pipeline_llm_enabled
+        and settings.llm_provider != "mock"
+        and settings.deepseek_api_key
+    ):
+        return False
+    if user_choice is True:
+        return True
+    if user_choice is False:
+        return False
+    if bool(settings.story_pipeline_llm_short_story_override):
+        return True
+    try:
+        minutes = int(duration_min or 30)
+    except (TypeError, ValueError):
+        minutes = 30
+    return minutes >= int(settings.story_pipeline_llm_min_duration_min or 45)
 
 
 class StoryGeneratorService:
@@ -694,9 +728,12 @@ class StoryGeneratorService:
         model: str = "",
         instantiate: bool = False,
         blueprint_version: int = 1,
+        force_layered: bool = False,
+        use_stage_cache: bool | None = None,
+        stage_cache: StageCache | None = None,
         **generate_kwargs: Any,
     ) -> dict[str, Any]:
-        """分层生成正式故事：默认确定性投影，启用配置或传入 llm_call 时逐阶段调用模型。"""
+        """分层生成正式故事：默认确定性投影，长局/显式选择时逐阶段调用模型。"""
         base = self.generate(**generate_kwargs)
         if instantiate:
             from app.application.story_service import StoryService
@@ -709,23 +746,57 @@ class StoryGeneratorService:
             stage: artifact["content"]
             for stage, artifact in (base_blueprint.get("stages") or {}).items()
         }
-        use_llm = llm_call is not None or bool(
-            settings.story_pipeline_llm_enabled
-            and settings.llm_provider != "mock"
-            and settings.deepseek_api_key
+        use_llm = (
+            llm_call is not None
+            or force_layered
+            or should_use_layered_story(generate_kwargs.get("duration_min"))
         )
+        stage_llm: StoryStageLLM | None = None
         handlers = None
         if use_llm:
-            handlers = StoryStageLLM(
+            stage_llm = StoryStageLLM(
                 call_llm=llm_call,
                 model=model
                 or settings.story_pipeline_model
                 or settings.story_draft_model
                 or settings.deepseek_model,
-            ).handlers(fallbacks)
+            )
+            handlers = stage_llm.handlers(fallbacks)
+        active_cache = stage_cache
+        if active_cache is None and use_llm:
+            cache_enabled = (
+                bool(settings.story_pipeline_cache_enabled)
+                if use_stage_cache is None
+                else bool(use_stage_cache)
+            )
+            # 注入测试 llm_call 时不默认落盘；如需验证缓存由测试显式传 stage_cache/use_stage_cache。
+            if use_stage_cache is None and llm_call is not None:
+                cache_enabled = False
+            if cache_enabled:
+                active_cache = StageCache(
+                    settings.story_pipeline_cache_path,
+                    int(settings.story_pipeline_cache_max_entries or 256),
+                )
         pipeline = StoryPipelineService(
-            max_attempts=int(settings.story_pipeline_max_attempts or 2)
+            max_attempts=int(settings.story_pipeline_max_attempts or 2),
+            cache=active_cache,
         )
+        party_summary = self._party_summary(
+            self._normalize_party(
+                generate_kwargs.get("character"),
+                generate_kwargs.get("party"),
+            )
+        )
+        # 缓存签名只保留角色公开摘要，剔除跨房间不稳定的 profile/member id。
+        party_signature = [
+            {
+                key: value
+                for key, value in item.items()
+                if key not in {"profile_id", "member_id"}
+            }
+            for item in party_summary
+            if isinstance(item, dict)
+        ]
         blueprint = pipeline.run(
             run_sheet=base,
             source="generated",
@@ -734,14 +805,11 @@ class StoryGeneratorService:
             handlers=handlers,
             request_extra={
                 "adventure": str(generate_kwargs.get("adventure") or ""),
-                "party": self._party_summary(
-                    self._normalize_party(
-                        generate_kwargs.get("character"),
-                        generate_kwargs.get("party"),
-                    )
-                ),
+                "party": party_signature,
                 "tags": list(generate_kwargs.get("tags") or []),
                 "ruleset_id": str(generate_kwargs.get("ruleset_id") or ""),
+                "difficulty": generate_kwargs.get("difficulty"),
+                "story_brief": generate_kwargs.get("story_brief") or {},
                 "available_tools": self._ruleset_tool_names(
                     str(generate_kwargs.get("ruleset_id") or ""),
                     str(generate_kwargs.get("ruleset_version") or ""),
@@ -753,6 +821,11 @@ class StoryGeneratorService:
                 or settings.deepseek_model,
             },
         )
+        if stage_llm is not None and isinstance(blueprint.get("pipeline_trace"), list):
+            for entry in blueprint["pipeline_trace"]:
+                stats = stage_llm.stage_stats.get(str(entry.get("stage") or ""))
+                if stats:
+                    entry["llm_fields"] = copy.deepcopy(stats)
         story = project_blueprint_to_run_sheet(blueprint)
         ensure_story_planning(story)
         story = review_and_revise_story(story)

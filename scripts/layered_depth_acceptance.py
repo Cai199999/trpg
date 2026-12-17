@@ -46,6 +46,8 @@ def main() -> int:
             tags=["ocean", "investigation", "dark"],
             difficulty="standard",
             time_target_min=30,
+            # 30 分钟短局默认走确定性 fallback；验收显式选择分层 LLM。
+            story_pipeline_llm=True,
             adventure="潮水涨满前的旧码头连续有人失踪，调查者必须查清真相",
             character={"source": "pregen", "id": "reporter"},
         )

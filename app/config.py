@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     story_pipeline_max_attempts: int = 2
     story_pipeline_max_tokens: int = 16384
     story_pipeline_timeout_seconds: float = 180.0
+    # P2 阶段缓存：相同上游与请求签名复用阶段产物（真实模型调用默认启用）。
+    story_pipeline_cache_enabled: bool = True
+    story_pipeline_cache_path: str = "data/cache/story_pipeline_stages.json"
+    story_pipeline_cache_max_entries: int = 256
+    # P2 默认策略：分层 LLM 只用于长故事或用户显式选择；30 分钟短局走确定性 fallback。
+    story_pipeline_llm_min_duration_min: int = 45
+    # 显式让短局也走分层 LLM（验收/用户强制开启）；默认仍遵守短局 fallback。
+    story_pipeline_llm_short_story_override: bool = False
+    # P2 异步预生成：准备阶段后台生成正式故事，开局只等未完成阶段。
+    story_prefetch_enabled: bool = True
     # 短篇实时故事不需要长文 prose 草稿阶段调用模型；保留阶段记录但
     # 直接复用确定性 fallback，节省一次 reasoning 调用（长文/草稿可显式开启）。
     story_pipeline_prose_llm_enabled: bool = False
@@ -191,6 +201,10 @@ class Settings(BaseSettings):
     story_dynamic_node_max: int = 3
     # 生成后深度评审默认只走确定性检查；开启后才调用 LLM 软评审/修订。
     story_review_llm_enabled: bool = False
+    # P2 可选 LLM 深度评审：默认关闭；开启后真实模型调用需 >=8192 tokens。
+    story_review_llm_model: str = ""
+    story_review_llm_max_tokens: int = 16384
+    story_review_llm_timeout_seconds: float = 180.0
     # CoC 失败前进：节点没有配置 failure_effects 时，用时间与压力作为代价。
     coc_failure_forward_enabled: bool = True
     # 普通失败（常规压力）的基础时间代价；低/高压力覆盖值见下。

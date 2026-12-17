@@ -622,6 +622,8 @@ def main() -> int:
                 f"[FAIL] kp_agent 真实基线至少需要 {MIN_KP_SAMPLES} 个房间，当前 {len(rooms)}"
             )
             return 1
+        from app.application.flywheel_service import experiment_metadata
+
         summary = summarize_kp_rooms(rooms)
         report: dict[str, Any] = {
             "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -633,6 +635,11 @@ def main() -> int:
             "samples": len(rooms),
             "sources": sources,
             "summary": summary,
+            "experiment": experiment_metadata(
+                tier="kp_agent",
+                samples=len(rooms),
+                baseline_path=str(out_path),
+            ),
         }
         hard_pass, hard_reasons = agent_hard_passed(summary, "kp_agent")
         report["hard_pass"] = {"passed": hard_pass, "reasons": hard_reasons}
@@ -728,6 +735,8 @@ def main() -> int:
             print("[FAIL] 没有可用房间指标，无法生成 Agent 基线")
             return 1
         summary = summarize_ai_player_rooms([row[1] for row in rooms_rows])
+        from app.application.flywheel_service import experiment_metadata
+
         report = {
             "generated_at": datetime.now().isoformat(timespec="seconds"),
             "agent_type": "ai_player_agent",
@@ -738,6 +747,11 @@ def main() -> int:
             "rooms_expected": max(1, args.rooms),
             "rooms_completed": len(rooms_rows),
             "summary": summary,
+            "experiment": experiment_metadata(
+                tier="ai_player_agent",
+                samples=len(rooms_rows),
+                baseline_path=str(out_path),
+            ),
             "details": details,
         }
         hard_pass, hard_reasons = agent_hard_passed(summary, "ai_player_agent")

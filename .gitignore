@@ -28,3 +28,6 @@ data/golden/rag/*.log
 
 # 盲评云端持久化票数
 data/golden/judge/session-*/cloud-data/
+
+# 分层生成阶段缓存（运行时产物，不提交）
+data/cache/

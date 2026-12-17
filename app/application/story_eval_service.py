@@ -1133,6 +1133,9 @@ def room_report(
                     "warning_count",
                     "revision_count",
                     "llm_review_used",
+                    "llm_review_status",
+                    "llm_issues",
+                    "revision_diff",
                     "rubric",
                     "segmented_quality",
                 )

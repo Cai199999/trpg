@@ -592,6 +592,7 @@ def main() -> int:
     from app.application.flywheel_service import (
         aggregate,
         compare_to_baseline,
+        experiment_metadata,
         report_markdown,
     )
 
@@ -621,6 +622,11 @@ def main() -> int:
         "summary": summary,
         "leaks": leaks,
         "hard_flywheel": {"passed": hard_pass, "reasons": hard_reasons},
+        "experiment": experiment_metadata(
+            tier=tier,
+            samples=rooms,
+            baseline_path=str(out_path),
+        ),
         "details": details,
     }
     baseline_summary: dict[str, Any] | None = None

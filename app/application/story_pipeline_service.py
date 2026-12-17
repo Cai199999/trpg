@@ -10,7 +10,9 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import threading
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 from app.domain.story_blueprint import (
@@ -37,6 +39,83 @@ def _short_hash(payload: Any) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
+class StageCache:
+    """分层生成阶段缓存：key 由 stage + 上游哈希 + 请求签名决定。
+
+    可持久化到 JSON 文件跨房间复用；相同上游与请求签名直接复用阶段产物。
+    """
+
+    def __init__(
+        self,
+        path: str | Path | None = None,
+        max_entries: int = 256,
+    ) -> None:
+        self.path = Path(path) if path else None
+        self.max_entries = max(1, int(max_entries or 256))
+        self._entries: dict[str, Any] = {}
+        self._lock = threading.Lock()
+        if self.path is not None and self.path.exists():
+            try:
+                loaded = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    self._entries = {
+                        str(key): value for key, value in loaded.items()
+                    }
+            except (OSError, ValueError):
+                self._entries = {}
+
+    def get(self, key: str) -> dict[str, Any] | None:
+        if not key:
+            return None
+        with self._lock:
+            value = self._entries.get(key)
+        return copy.deepcopy(value) if isinstance(value, dict) else None
+
+    def delete(self, key: str) -> None:
+        with self._lock:
+            if self._entries.pop(key, None) is not None:
+                self._save_locked()
+
+    def put(self, key: str, value: dict[str, Any]) -> None:
+        if not key or not isinstance(value, dict):
+            return
+        with self._lock:
+            self._entries.pop(key, None)
+            self._entries[key] = copy.deepcopy(value)
+            while len(self._entries) > self.max_entries:
+                oldest = next(iter(self._entries))
+                self._entries.pop(oldest, None)
+            self._save_locked()
+
+    def _save_locked(self) -> None:
+        if self.path is None:
+            return
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+            tmp.write_text(
+                json.dumps(self._entries, ensure_ascii=False, sort_keys=True),
+                encoding="utf-8",
+            )
+            tmp.replace(self.path)
+        except OSError:
+            # 缓存写失败不能阻断真实生成。
+            return
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._entries)
+
+
+def _cache_request_signature(request: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: copy.deepcopy(value)
+        for key, value in request.items()
+        if key
+        not in {"run_sheet", "source", "status", "version", "blueprint_id"}
+    }
+
+
 class StoryPipelineService:
     """按固定阶段顺序执行生成器；每个阶段只接收上游已完成的产物。"""
 
@@ -46,10 +125,14 @@ class StoryPipelineService:
         max_attempts: int = 2,
         handlers: dict[str, StageHandler] | None = None,
         clock: Callable[[], float] | None = None,
+        cache: StageCache | None = None,
+        use_cache: bool = True,
     ) -> None:
         self.max_attempts = max(1, int(max_attempts))
         self.handlers = handlers or {}
         self.clock = clock or time.perf_counter
+        self.cache = cache
+        self.use_cache = bool(use_cache)
 
     @staticmethod
     def default_handlers(run_sheet: dict[str, Any]) -> dict[str, StageHandler]:
@@ -139,6 +222,7 @@ class StoryPipelineService:
         blueprint_id: str = "",
         handlers: dict[str, StageHandler] | None = None,
         request_extra: dict[str, Any] | None = None,
+        use_cache: bool | None = None,
     ) -> dict[str, Any]:
         """执行完整阶段链并返回带 pipeline_trace 的蓝图。"""
         data = copy.deepcopy(run_sheet or {})
@@ -154,6 +238,12 @@ class StoryPipelineService:
             **self.default_handlers(data),
             **(handlers if handlers is not None else self.handlers),
         }
+        active_cache = (
+            self.cache
+            if (self.use_cache if use_cache is None else bool(use_cache))
+            else None
+        )
+        request_signature = _cache_request_signature(request)
         upstream: dict[str, Any] = {}
         trace: list[dict[str, Any]] = []
         stage_contents: dict[str, dict[str, Any]] = {}
@@ -167,11 +257,35 @@ class StoryPipelineService:
                 )
             input_snapshot = copy.deepcopy(upstream)
             input_hash = _short_hash(input_snapshot)
+            cache_key = (
+                _short_hash(
+                    {
+                        "stage": stage,
+                        "input_hash": input_hash,
+                        "request_signature": request_signature,
+                    }
+                )
+                if active_cache is not None
+                else ""
+            )
             attempts = 0
             errors: list[str] = []
             output: dict[str, Any] | None = None
+            cache_hit = False
+            cached = active_cache.get(cache_key) if active_cache is not None else None
+            if isinstance(cached, dict):
+                cached_errors = [
+                    item
+                    for item in validate_stage_content(stage, cached)
+                    if item.get("severity") == "error"
+                ]
+                if cached_errors:
+                    active_cache.delete(cache_key)
+                else:
+                    output = cached
+                    cache_hit = True
             started = self.clock()
-            while attempts < self.max_attempts:
+            while output is None and attempts < self.max_attempts:
                 attempts += 1
                 try:
                     candidate = handler(copy.deepcopy(input_snapshot), request)
@@ -193,7 +307,10 @@ class StoryPipelineService:
                     break
                 except Exception as exc:  # noqa: BLE001 - 记录后重试当前阶段
                     errors.append(str(exc)[:300])
-            elapsed_ms = round((self.clock() - started) * 1000, 1)
+            if cache_hit:
+                elapsed_ms = 0.0
+            else:
+                elapsed_ms = round((self.clock() - started) * 1000, 1)
             entry = {
                 "stage": stage,
                 "status": "ok" if output is not None else "failed",
@@ -205,6 +322,7 @@ class StoryPipelineService:
                 "error": "" if output is not None else (errors[-1] if errors else ""),
                 "retry_errors": list(errors),
                 "model": str(request.get("model") or "deterministic"),
+                "cache_hit": cache_hit,
             }
             trace.append(entry)
             if output is None:
@@ -213,6 +331,8 @@ class StoryPipelineService:
                     f"阶段 {stage} 在 {attempts} 次尝试后失败：{errors[-1] if errors else ''}",
                     stage=stage,
                 )
+            if active_cache is not None and not cache_hit:
+                active_cache.put(cache_key, output)
             # 只接受当前阶段成功产物；失败重试不会污染已完成的 upstream。
             upstream[stage] = output
             stage_contents[stage] = output

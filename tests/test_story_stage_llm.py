@@ -181,6 +181,8 @@ def test_generated_room_finalize_uses_layered_llm_when_enabled(monkeypatch) -> N
             content_pack_id="custom_lighthouse",
             character={"source": "pregen", "id": "reporter"},
             tags=["urban_legend", "investigation", "dark"],
+            # 30 分钟短局默认走确定性 fallback；本测试显式选择分层 LLM。
+            story_pipeline_llm=True,
         )
     )
     service = GameService()

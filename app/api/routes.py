@@ -475,6 +475,7 @@ def create_room(payload: RoomCreateRequest) -> dict:
             tags=payload.tags,
             story_source=payload.story_source,
             time_target_min=payload.time_target_min,
+            story_pipeline_llm=payload.story_pipeline_llm,
             visibility=payload.visibility,
             allow_late_join=payload.allow_late_join,
             allow_custom_character=payload.allow_custom_character,

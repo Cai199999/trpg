@@ -210,6 +210,7 @@
         "app/application/story_prep_service.py",
         "app/application/story_blueprint_service.py",
         "app/application/story_pipeline_service.py",
+        "app/application/story_prefetch_service.py",
         "app/application/story_stage_llm_service.py",
         "app/application/story_longform_service.py",
         "app/application/story_review_service.py",

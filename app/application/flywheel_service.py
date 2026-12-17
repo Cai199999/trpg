@@ -10,8 +10,15 @@
 from __future__ import annotations
 
 import json
+import os
+import platform
+import subprocess
 from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+
+from app.config import settings
 
 from app.application.intent_classifier import normalize_intent_label
 from app.domain.story_depth import story_depth_report
@@ -26,6 +33,58 @@ from app.domain.story_flywheel import (
 )
 from app.domain.story_foreshadow import foreshadow_state_report
 from app.domain.story_planning import story_planning_report
+
+def code_revision_info() -> dict[str, str]:
+    """记录实验时的代码版本与分支，便于 promote/reject/rollback 追溯。"""
+    root = Path(__file__).resolve().parents[2]
+    explicit = str(os.environ.get("APP_CODE_VERSION") or "").strip()
+
+    def _git(*args: str) -> str:
+        try:
+            result = subprocess.run(
+                ["git", *args],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=3,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return result.stdout.strip() if result.returncode == 0 else ""
+
+    return {
+        "code_version": explicit or _git("rev-parse", "--short", "HEAD") or "unknown",
+        "branch": explicit or _git("rev-parse", "--abbrev-ref", "HEAD") or "unknown",
+        "dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
+    }
+
+
+def experiment_metadata(
+    *,
+    tier: str | None = None,
+    samples: int | None = None,
+    baseline_path: str = "",
+    extra: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """实验管理元数据：代码版本/模型/档位/样本/基线/时间。"""
+    revision = code_revision_info()
+    data: dict[str, Any] = {
+        "code_version": revision["code_version"],
+        "branch": revision["branch"],
+        "dirty": revision["dirty"],
+        "provider": settings.llm_provider,
+        "model": settings.deepseek_model,
+        "tier": tier or "",
+        "samples": samples,
+        "baseline_path": baseline_path,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "python": platform.python_version(),
+    }
+    if extra:
+        data.update(extra)
+    return data
+
 
 # 参与回放签名的状态字段；排除待回答问题、提示等易变字段。
 _REPLAY_STATE_KEYS = (
@@ -1227,6 +1286,33 @@ def report_markdown(report: dict[str, Any]) -> str:
             f"| 协同·反馈原因 | {agent_feedback.get('by_reason') or {}} |",
         ]
     )
+    experiment = (
+        report.get("experiment") if isinstance(report.get("experiment"), dict) else {}
+    )
+    promotion = (
+        report.get("promotion") if isinstance(report.get("promotion"), dict) else {}
+    )
+    if experiment or promotion:
+        lines.extend(["", "## 实验管理与晋升建议", ""])
+        if experiment:
+            lines.append(
+                f"- 代码版本：`{experiment.get('code_version', '')}`"
+                f" / 分支：`{experiment.get('branch', '')}`"
+                f" / dirty：`{experiment.get('dirty', '')}`"
+            )
+            lines.append(
+                f"- 模型：`{experiment.get('model', '')}`"
+                f" · 档位：`{experiment.get('tier', '')}`"
+                f" · 样本：`{experiment.get('samples', '')}`"
+                f" · 基线：`{experiment.get('baseline_path', '')}`"
+                f" · 时间：`{experiment.get('generated_at', '')}`"
+            )
+        if promotion:
+            lines.append(
+                f"- 建议：`{promotion.get('recommendation', promotion.get('decision', ''))}`"
+                f"（decision=`{promotion.get('decision', '')}`，"
+                f"rollback={promotion.get('rollback_recommended', False)}）"
+            )
     character = report.get("character_agent")
     if character:
         stats = character["summary"]

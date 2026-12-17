@@ -69,7 +69,14 @@ from app.application.replan_service import (
 )
 from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
-from app.application.story_generator_service import StoryGeneratorService
+from app.application.story_generator_service import (
+    StoryGeneratorService,
+    should_use_layered_story,
+)
+from app.application.story_prefetch_service import (
+    StoryPrefetchService,
+    request_signature,
+)
 from app.application.story_prep_service import StoryPrepService
 from app.application.story_blueprint_service import StoryBlueprintService
 from app.application.story_longform_service import StoryLongformService
@@ -7871,13 +7878,11 @@ class GameService:
             raise GameError("ROOM_STATE_INVALID", "房间角色不完整", 409)
         return character
 
-    def _finalize_generated_story(
+    def _generated_story_request(
         self, session: Session, room: Room, players: list[RoomMember]
-    ) -> None:
-        """开始游戏时把 draft 注入角色与 GM 确认稿，生成并锁定正式故事。"""
+    ) -> dict[str, Any]:
+        """组装正式生成故事所需的角色/房间请求与确定性签名（供预生成复用）。"""
         state = dict(room.state_json or {})
-        if state.get("story_stage") != "draft":
-            return
         run_sheet = room.run_sheet_json or {}
         ruleset_info = run_sheet.get("ruleset") or {}
         ruleset_id = ruleset_info.get("id") or room.ruleset_id
@@ -7887,9 +7892,6 @@ class GameService:
             or room.character_schema_version
             or "1.0"
         )
-        # 多人房间 party 注入策略：收集所有玩家的当前角色卡，第一玩家完整卡
-        # 作为主角色锚点，其余玩家以摘要与钩子一起进入生成（premise、案件事实、
-        # 世界书、party_members）；不能只取第一玩家而忽略其他人。
         party_sheets: list[dict[str, Any]] = []
         for member in players:
             room_character = self._member_character(session, room, member)
@@ -7911,10 +7913,11 @@ class GameService:
             if previous_blueprint
             else 1
         )
-        use_layered_llm = bool(
-            settings.story_pipeline_llm_enabled
-            and settings.llm_provider != "mock"
-            and settings.deepseek_api_key
+        duration_min = int(room.time_target_min or 30)
+        user_choice = state.get("story_pipeline_llm")
+        user_choice = user_choice if isinstance(user_choice, bool) else None
+        use_layered_llm = should_use_layered_story(
+            duration_min, user_choice=user_choice
         )
         generate_kwargs = {
             "ruleset_id": ruleset_id,
@@ -7922,7 +7925,7 @@ class GameService:
             "character_schema_version": schema_version,
             "tags": list(state.get("tags") or run_sheet.get("tags") or []),
             "difficulty": room.difficulty,
-            "duration_min": int(room.time_target_min or 30),
+            "duration_min": duration_min,
             "title": run_sheet.get("title"),
             # 开始游戏会重生成正式故事；必须再次带上玩家冒险设想，
             # 否则 draft 阶段的文字会在 final 阶段丢失。
@@ -7931,12 +7934,120 @@ class GameService:
             "party": party_sheets,
             "story_brief": state.get("story_brief") or {},
         }
-        if use_layered_llm:
-            story_data = self.story_generator.generate_layered_story(
+        signature_payload = {
+            "ruleset_id": ruleset_id,
+            "ruleset_version": ruleset_version,
+            "schema_version": schema_version,
+            "tags": generate_kwargs["tags"],
+            "difficulty": room.difficulty,
+            "duration_min": duration_min,
+            "adventure": generate_kwargs["adventure"],
+            "story_brief": generate_kwargs["story_brief"],
+            "character": primary_character,
+            "party": party_sheets,
+            "blueprint_version": blueprint_version,
+        }
+        return {
+            "state": state,
+            "party_sheets": party_sheets,
+            "primary_character": primary_character,
+            "blueprint_version": blueprint_version,
+            "generate_kwargs": generate_kwargs,
+            "use_layered_llm": use_layered_llm,
+            "signature": request_signature(signature_payload),
+        }
+
+    def maybe_prefetch_generated_story(self, session_id: int) -> dict[str, Any]:
+        """准备阶段后台预生成正式故事；开局按签名等待或复用结果。"""
+        if not bool(settings.story_prefetch_enabled):
+            return {"scheduled": False, "reason": "disabled"}
+        with db_session() as session:
+            room = self._require_room(session, int(session_id))
+            state = dict(room.state_json or {})
+            if room.status != "lobby" or state.get("story_stage") != "draft":
+                return {"scheduled": False, "reason": "not_draft_lobby"}
+            members = self.repo.list_members(session, room.id)
+            players = (
+                [member for member in members if member.role != "gm"]
+                if room.dm_mode
+                else members
+            )
+            if len(players) < room.min_players or any(
+                not member.ready for member in players
+            ):
+                return {"scheduled": False, "reason": "not_ready"}
+            if room.dm_mode:
+                for member in players:
+                    room_character = session.scalar(
+                        select(RoomCharacter).where(
+                            RoomCharacter.room_id == room.id,
+                            RoomCharacter.member_id == member.id,
+                        )
+                    )
+                    if (
+                        room_character is None
+                        or room_character.approval_status != "approved"
+                    ):
+                        return {"scheduled": False, "reason": "approval_pending"}
+            request = self._generated_story_request(session, room, players)
+            if not request["use_layered_llm"]:
+                return {"scheduled": False, "reason": "policy_deterministic"}
+            generate_kwargs = copy.deepcopy(request["generate_kwargs"])
+            blueprint_version = int(request["blueprint_version"])
+            signature = str(request["signature"])
+            room_id = room.id
+
+        def factory() -> dict[str, Any]:
+            return StoryGeneratorService().generate_layered_story(
                 instantiate=True,
                 blueprint_version=blueprint_version,
+                force_layered=True,
                 **generate_kwargs,
             )
+
+        return StoryPrefetchService.schedule(room_id, signature, factory)
+
+    def _finalize_generated_story(
+        self, session: Session, room: Room, players: list[RoomMember]
+    ) -> None:
+        """开始游戏时把 draft 注入角色与 GM 确认稿，生成并锁定正式故事。"""
+        state = dict(room.state_json or {})
+        if state.get("story_stage") != "draft":
+            return
+        request = self._generated_story_request(session, room, players)
+        state = request["state"]
+        generate_kwargs = request["generate_kwargs"]
+        blueprint_version = int(request["blueprint_version"])
+        use_layered_llm = bool(request["use_layered_llm"])
+        prefetch_hit = False
+        prefetch_status = "disabled"
+        if use_layered_llm:
+            prefetched = None
+            if bool(settings.story_prefetch_enabled):
+                prefetched = StoryPrefetchService.wait(
+                    room.id, str(request["signature"])
+                )
+                if prefetched is not None:
+                    prefetch_hit = True
+                    prefetch_status = "hit"
+                else:
+                    current_status = StoryPrefetchService.status(room.id).get(
+                        "status"
+                    )
+                    prefetch_status = (
+                        str(current_status)
+                        if current_status in {"failed", "none"}
+                        else "miss"
+                    )
+            if prefetched is not None:
+                story_data = prefetched
+            else:
+                story_data = self.story_generator.generate_layered_story(
+                    instantiate=True,
+                    blueprint_version=blueprint_version,
+                    force_layered=True,
+                    **generate_kwargs,
+                )
         else:
             generated = self.story_generator.generate(**generate_kwargs)
             story_data = self.story_service.instantiate(generated)
@@ -8001,6 +8112,8 @@ class GameService:
                 "nodes": len(story_data.get("key_nodes", [])),
                 "story_brief_applied": story_brief_applied,
                 "story_brief_edited": bool(state.get("story_brief_edited")),
+                "prefetch_hit": prefetch_hit,
+                "prefetch_status": prefetch_status,
             },
         )
 

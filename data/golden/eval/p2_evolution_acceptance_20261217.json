@@ -1,0 +1,548 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/p2_evolution_acceptance_20261217d.db",
+  "cache_path": "data/cache/p2_acceptance_20261217.json",
+  "experiment": {
+    "code_version": "38f44fe",
+    "branch": "feat/coc-3a-item-container",
+    "dirty": true,
+    "provider": "openai_compatible",
+    "model": "deepseek-flash",
+    "tier": "story_60",
+    "samples": 2,
+    "baseline_path": "",
+    "generated_at": "2026-12-17T03:46:32+00:00",
+    "python": "3.14.4"
+  },
+  "default_policy": {
+    "short_room_duration_min": 30,
+    "short_room_prefetch": {
+      "scheduled": false,
+      "reason": "policy_deterministic"
+    },
+    "long_room_duration_min": 60,
+    "long_room_prefetch": {
+      "scheduled": true,
+      "status": "running",
+      "signature": "92c56462ff00d41036633624"
+    }
+  },
+  "prefetch": {
+    "room_id": 2,
+    "status": {
+      "status": "done",
+      "signature": "92c56462ff00d41036633624",
+      "elapsed_seconds": 176.7,
+      "error": ""
+    },
+    "finalize_payload": {
+      "prefetch_hit": true,
+      "prefetch_status": "hit"
+    },
+    "start_elapsed_seconds": 5.11
+  },
+  "first_room": {
+    "room_id": 2,
+    "title": "潮线之下",
+    "story_depth": {
+      "controlling_idea_present": true,
+      "dramatic_question_present": true,
+      "world_facts_count": 10,
+      "information_boundaries_count": 4,
+      "character_profile_count": 3,
+      "character_profile_complete_count": 3,
+      "character_profile_complete_rate": 1.0,
+      "character_arc_count": 4,
+      "acts_count": 3,
+      "sequences_count": 12,
+      "event_graph_count": 14,
+      "event_graph_node_coverage": 1.0,
+      "event_graph_orphans": 0,
+      "desire_conflict_event_count": 14,
+      "desire_conflict_coverage": 1.0,
+      "desire_conflict_complete_rate": 1.0,
+      "scene_plan_count": 14,
+      "scene_plan_coverage": 1.0,
+      "foreshadowing_record_count": 4,
+      "foreshadowing_planned_count": 4,
+      "foreshadowing_paid_count": 0,
+      "foreshadowing_unresolved_rate": 1.0,
+      "foreshadowing_plan_node_count": 6,
+      "antagonist_present": true,
+      "npc_distinct": true,
+      "protagonist_stakes_present": true,
+      "protagonist_stakes_in_scene_briefs": true,
+      "key_item_count": 1,
+      "key_item_provenance_count": 1,
+      "timeline_anchor_count": 1,
+      "timeline_anchor_node_coverage": 1.0
+    },
+    "story_planning": {
+      "compass_present": true,
+      "rolling_plan_waves": 6,
+      "rolling_plan_sequences_per_wave": 2,
+      "rolling_plan_complete": true,
+      "fabula_event_count": 14,
+      "fabula_actor_view_count": 42,
+      "syuzhet_entry_count": 14,
+      "consistency_ok": true,
+      "consistency_error_count": 0,
+      "consistency_warning_count": 0
+    },
+    "deterministic_review": {
+      "ok": true,
+      "error_count": 0,
+      "warning_count": 1
+    },
+    "pipeline": {
+      "blueprint_status": "approved",
+      "blueprint_version": 2,
+      "stage_elapsed_ms_total": 176520.4,
+      "cache_hits": 0,
+      "stage_count": 6,
+      "trace": [
+        {
+          "stage": "theme",
+          "status": "ok",
+          "attempts": 1,
+          "cache_hit": false,
+          "elapsed_ms": 5693.6,
+          "llm_fields": {
+            "returned_fields": [
+              "title",
+              "premise",
+              "opening",
+              "genre",
+              "tone",
+              "content_rating",
+              "difficulty",
+              "controlling_idea",
+              "dramatic_question",
+              "tone_constraints"
+            ],
+            "fallback_fields": [],
+            "merged_fields": [
+              "title",
+              "premise",
+              "opening",
+              "genre",
+              "tone",
+              "content_rating",
+              "difficulty",
+              "controlling_idea",
+              "dramatic_question",
+              "tone_constraints"
+            ],
+            "returned_count": 10,
+            "allowed_count": 10,
+            "skipped": false
+          }
+        },
+        {
+          "stage": "world",
+          "status": "ok",
+          "attempts": 1,
+          "cache_hit": false,
+          "elapsed_ms": 28223.8,
+          "llm_fields": {
+            "returned_fields": [
+              "worldbook",
+              "style_guide",
+              "pacing",
+              "world_facts",
+              "information_boundaries"
+            ],
+            "fallback_fields": [],
+            "merged_fields": [
+              "worldbook",
+              "style_guide",
+              "pacing",
+              "world_facts",
+              "information_boundaries"
+            ],
+            "returned_count": 5,
+            "allowed_count": 5,
+            "skipped": false
+          }
+        },
+        {
+          "stage": "characters",
+          "status": "ok",
+          "attempts": 1,
+          "cache_hit": false,
+          "elapsed_ms": 56856.7,
+          "llm_fields": {
+            "returned_fields": [
+              "npcs",
+              "character_requirements",
+              "protagonist_profile",
+              "character_arcs",
+              "antagonist"
+            ],
+            "fallback_fields": [],
+            "merged_fields": [
+              "npcs",
+              "character_requirements",
+              "protagonist_profile",
+              "character_arcs",
+              "antagonist"
+            ],
+            "returned_count": 5,
+            "allowed_count": 5,
+            "skipped": false
+          }
+        },
+        {
+          "stage": "outline",
+          "status": "ok",
+          "attempts": 1,
+          "cache_hit": false,
+          "elapsed_ms": 29304.7,
+          "llm_fields": {
+            "returned_fields": [
+              "foreshadowing_records",
+              "foreshadowing_plan",
+              "timeline_anchors",
+              "consistency_check"
+            ],
+            "fallback_fields": [
+              "case_facts",
+              "gm_truth",
+              "key_nodes",
+              "clues",
+              "conclusions",
+              "endings",
+              "hook_events",
+              "narrative_signals",
+              "event_graph",
+              "desire_conflict_events",
+              "acts",
+              "sequences",
+              "compass",
+              "rolling_plan",
+              "fabula",
+              "syuzhet"
+            ],
+            "merged_fields": [
+              "case_facts",
+              "gm_truth",
+              "key_nodes",
+              "clues",
+              "conclusions",
+              "endings",
+              "hook_events",
+              "narrative_signals",
+              "event_graph",
+              "desire_conflict_events",
+              "acts",
+              "sequences",
+              "foreshadowing_records",
+              "foreshadowing_plan",
+              "timeline_anchors",
+              "compass",
+              "rolling_plan",
+              "fabula",
+              "syuzhet",
+              "consistency_check"
+            ],
+            "returned_count": 4,
+            "allowed_count": 20,
+            "skipped": false
+          }
+        },
+        {
+          "stage": "scene_cards",
+          "status": "ok",
+          "attempts": 1,
+          "cache_hit": false,
+          "elapsed_ms": 56439.7,
+          "llm_fields": {
+            "returned_fields": [
+              "cards"
+            ],
+            "fallback_fields": [],
+            "merged_fields": [
+              "cards"
+            ],
+            "returned_count": 1,
+            "allowed_count": 1,
+            "skipped": false
+          }
+        },
+        {
+          "stage": "prose",
+          "status": "ok",
+          "attempts": 1,
+          "cache_hit": false,
+          "elapsed_ms": 1.9,
+          "llm_fields": {
+            "returned_fields": [],
+            "fallback_fields": [
+              "format",
+              "drafts"
+            ],
+            "merged_fields": [
+              "format",
+              "drafts"
+            ],
+            "returned_count": 0,
+            "skipped": true
+          }
+        }
+      ]
+    }
+  },
+  "llm_review_closure": {
+    "enabled_setting": false,
+    "use_llm_arg": true,
+    "used": true,
+    "llm_revision_used": true,
+    "status": "used",
+    "model": "deepseek-flash",
+    "max_tokens": 16384,
+    "llm_issues": [
+      {
+        "code": "llm.duplicate_fact_nodes_no_progression",
+        "severity": "warning",
+        "detail": "causal_chain 14个节点中，what/why 只有三种模板句循环（失踪于灯塔、被带入潮线以下暗道、有人看见被带到附近），evidence 只在6件物证间循环两轮：kn_02a/kn_06/kn_12 同为「被撕去一角的纸页」，kn_01/kn_05/kn_11 同为「沾着泥水的衣物碎片」，kn_04/kn_10 同为「一枚刻着记号的小铜片」。后果"
+      },
+      {
+        "code": "llm.time_anchor_conflates_disappearance_and_investigation",
+        "severity": "warning",
+        "detail": "case_facts 的 when 与 scenes 的 scene_goal 全部写成同一句「潮水涨满前的半小时内」，timeline_anchors 又只有一个 order=1、day_index=1 的锚点，等于把守塔人失踪、暗道转运、记者调查三段事件压在同一个30分钟、同一天里；而 老周 的 suppressed_pressure 写「那晚在场」「守"
+      },
+      {
+        "code": "llm.single_clock_flat_escalation",
+        "severity": "warning",
+        "detail": "clock_minutes 与 clock_text 均为空，14个节点共享同一倒计时，且 kn_04 到 kn_11 连续8个场景标题全为「汇合：海洋的阴影」。终局压力（潮水涨满）没有可量化的分阶（如退潮/回涨/漫过门槛），也没有任何节点承担“失去退路”的升级，导致倒计时只剩标语。需要把半小时切成分阶时钟并让后段节点出现明确的不可逆损失动作。"
+      },
+      {
+        "code": "llm.cost_mechanism_absent_from_events",
+        "severity": "warning",
+        "detail": "controlling_idea 的核心是“每抢下一件证据，掩护/退路/人情关系被削掉一层”，protagonist.personal_cost 也写明暴露旧约、失去唯一配合者，但 desire_conflict_events 的 stakes 12条全部是同一句「失踪的守塔人的安全或『海边的旧灯塔』背后的秘密」，没有任何节点产生掩护丧失、知情者被威胁后的撤"
+      },
+      {
+        "code": "llm.npc_pressure_has_no_node",
+        "severity": "warning",
+        "detail": "林嫂 的儿子被牵连、老周 的欠债与“那晚为什么没拦”的自我辩解，都只写在 npcs 档案里；kn_02b/kn_03b 标题为「人物线：知情者」，但 scene_goal 中没有任何 NPC 名字、对话触发条件或压力外泄点，events 里也不含他们的欲望冲突。两人的 suppressed_pressure 提到具体泄压物（船灯时间、纸页日期、撕下的衣物碎片"
+      },
+      {
+        "code": "llm.antagonist_never_present_in_scenes",
+        "severity": "warning",
+        "detail": "邝先生 的 act1–act3（引开方向、收买威胁、潮满前对峙）与 turning_point「调查者逼近船号与暗道潮时」在 scenes 中没有任何对应节点；所有场景的 conflict 都是同一句模板「调查推进与『有人利用潮汐和孤岛地形隐藏见不得光的交易』之间的对抗」，没有角色化的对手在场。同时 protagonist.arc act1–act3 的 m"
+      },
+      {
+        "code": "llm.who_preserved_the_traces_unresolved",
+        "severity": "warning",
+        "detail": "fact_kn_01 写「现场痕迹被人刻意保留」、why 为「有人想让调查者看到其中一部分线索」，但 antagonist.goal 是把调查者引向“意外落水”的结论（即误导），而 林嫂.flaw 明确「不会主动安排别人看见什么」、老周.flaw 明确「不会预先布置证物」。三处互相排斥，留下“谁保存的痕迹、保存来做什么”的空洞；且 kn_12 又断言所有痕迹"
+      },
+      {
+        "code": "llm.foreshadow_advanced_before_planted",
+        "severity": "warning",
+        "detail": "fs_hook_generated_item 在 kn_05 标记 advance，但 plant 在 kn_10；fs_hook_generated_place 在 kn_05 标记 advance，plant 与 reveal 都在 kn_12（同一节点先埋后揭）。两处状态序列倒置。另 fs_hook_generated_place 仅有的 plant "
+      }
+    ],
+    "initial_llm_issues": [
+      {
+        "code": "llm.evidence_loop_no_progression",
+        "severity": "warning",
+        "detail": "六个物证（衣物碎片、纸页、旧钥匙、日期签名、鞋印、小铜片）在 kn_01—kn_12 之间循环出现 2—3 次，且每次的 who/when/where/why 完全相同；调查链没有从“见到痕迹”推进到“排除可能—锁定船号/潮时—确认暗道入口—决定公开与否”。请为每个节点指定唯一新增信息（该节点独有的一条事实或一次排除），并删除重复取得同一物证的节点，否则玩家"
+      },
+      {
+        "code": "llm.scene_title_collision",
+        "severity": "warning",
+        "detail": "kn_04 到 kn_11 共八个节点标题全部为“汇合：海洋的阴影”，kn_02a 与 kn_03a 同题“追查线：调查”，kn_02b 与 kn_03b 同题“人物线：知情者”。标题不区分场景，会导致玩家与后续写手无法分辨节点功能，也无法判断 a/b 分支是互斥还是串联。请为每个节点给出可辨识的场景标识（地点、对手动作或信息动作），并明确 kn_02a/k"
+      },
+      {
+        "code": "llm.foreshadow_order_inverted",
+        "severity": "warning",
+        "detail": "fs_hook_generated_item 未在 kn_01—kn_04 埋设，却在 kn_05 被 advance，直到 kn_10 才 plant；fs_hook_generated_place 在 kn_05 advance，在终局 kn_12 才同时 plant 与 reveal（同一节点同一伏笔先埋后揭，等于无埋）。请把每个伏笔的首次 plant"
+      },
+      {
+        "code": "llm.clue_absent_from_case_facts",
+        "severity": "warning",
+        "detail": "反派 arc1 的 reversal 与老周的 suppressed_pressure 都依赖“油布雨衣”线索，但该线索不在 case_facts 的 causal_chain、不在任何节点的 evidence，也不在任何 foreshadow 记录中。它目前是孤立的叙事承诺，无取得路径。请把它挂到某个具体节点的证据与机制上，或在别处替换为已有的六件物证之一"
+      },
+      {
+        "code": "llm.deliberate_lure_unowned",
+        "severity": "warning",
+        "detail": "fact_kn_01 的 why 为“有人想让调查者看到其中一部分线索”，这是一次主动引诱，但角色表中无人具有这一意图：邝先生的 belief 是“潮水会替所有人把痕迹收干净”，与“刻意保留痕迹”直接冲突；林嫂、老周只是自保回避。请指定这一行为的执行者与目的（例如邝用来误导的替罪布局），并修改与它冲突的反派信念或行为描述，否则现场痕迹是“被保留”还是“被抹除"
+      },
+      {
+        "code": "llm.finale_choice_not_staged",
+        "severity": "warning",
+        "detail": "controlling_idea 与 dramatic_question 的核心是“揭开真相与保全自身安全之间的选择及其代价”，但 kn_12 的 scene_goal 仍是“可在现场取得并核对相关痕迹”，终局没有任何选择、代价或后果落点；反派的 act3 也只写到“被迫正面对峙”。请让最后节点同时给出可核实的真相确认与一个必须付出代价的处置动作（公开/隐瞒"
+      },
+      {
+        "code": "llm.single_anchor_overcompression",
+        "severity": "warning",
+        "detail": "14 个节点共用唯一时间锚“潮水涨满前的半小时内”，clock_minutes 为空，没有任何节点推进时钟；同时反派三幕包含跟踪、收买两人、清理低洼、转移货物与守塔人等多条并行动作。这些动作在结构上不可能塞进三十分钟且全程并行。请为节点分配明确的剩余时间（或引入退潮窗口/第二潮时作为第二锚点），并让倒计时在每个阶段可感知地减少。"
+      },
+      {
+        "code": "llm.prompt_instructions_in_story_text",
+        "severity": "warning",
+        "detail": "scene_goal 中“调查者可在此取得并持有「现场的物证」”“先确认「引子：海洋」里的具体痕迹”是生成指令与占位符，不是场景目标文本；「现场的物证」「追查线：调查」这类带书名号与编号的字段直接暴露了模板。请把节点目标改写成场景内可演出的目标句（谁在什么地方想要什么、被什么挡住），移除所有占位符与对自身标题的指涉。"
+      }
+    ],
+    "revision_count": 1,
+    "revision_diff": [
+      {
+        "attempt": 1,
+        "status": "revised",
+        "changed_keys": [
+          "controlling_idea",
+          "dramatic_question",
+          "npcs.informant.desire",
+          "npcs.informant.fear",
+          "npcs.informant.flaw",
+          "npcs.informant.mask",
+          "npcs.informant.suppressed_pressure",
+          "npcs.witness.desire",
+          "npcs.witness.fear",
+          "npcs.witness.flaw",
+          "npcs.witness.mask",
+          "npcs.witness.suppressed_pressure"
+        ],
+        "diff": [
+          {
+            "key": "controlling_idea",
+            "before": "在“潮水是天然的擦除器”这一阴影下，调查者面对的是“有人利用潮汐与孤岛地形藏匿见不得光的交易”这一真相；调查者必须在揭开真相与保全自身安全之间作出选择，并承受选择带来的代价。",
+            "after": "潮汐与孤岛地形天然会抹平痕迹，而有人正把这一点当作藏匿见不得光交易的工具：每一次取证都只能在潮水抹去证据前抢下来，而每抢下一件证据，调查者赖以自保的掩护、退路与人情关系就被削掉一层。因此核心不在“能不能查到”，而在“查到足以无可辩驳时，调查者是否愿意用自身安全与人际关系作抵，把真相推上桌面”，并承担这个选择造成的、无法回收的后果。"
+          },
+          {
+            "key": "dramatic_question",
+            "before": "调查者能否在潮水涨满前确认守塔人失踪的真相，并愿意承担揭开它所需的代价？",
+            "after": "调查者能否在潮水涨满、痕迹被彻底抹平之前，把守塔人失踪的真相核对到无可辩驳；并且在真相已经握在手里时，愿意付出失去掩护、退路与人情的代价，选择公开它？"
+          },
+          {
+            "key": "npcs.informant.desire",
+            "before": "保住儿子不被牵连，并让调查者尽快离开暗道这条线。",
+            "after": "保住儿子不被牵连，尽快把调查者推出暗道这条线，而不是让他继续把潮时与船灯对上。"
+          },
+          {
+            "key": "npcs.informant.fear",
+            "before": "儿子被邝的人带走，或自己传潮时的事被翻出来。",
+            "after": "儿子被邝的人带走；也怕自己传潮时的事被翻出来，所以宁可让痕迹被潮水收走。"
+          },
+          {
+            "key": "npcs.informant.flaw",
+            "before": "过度自保，习惯先反问再开口，常把关键时间说漏半拍。",
+            "after": "过度自保，习惯先反问再开口，常把关键时间说漏半拍——那是慌，不是设计；她只会少说，不会主动安排别人看见什么。"
+          },
+          {
+            "key": "npcs.informant.mask",
+            "before": "热络又绕弯的店主，用天气和潮时挡住正题。",
+            "after": "热络又绕弯的店主，用天气和潮时挡住正题，一被追问就转去说别家的事。"
+          },
+          {
+            "key": "npcs.informant.suppressed_pressure",
+            "before": "知道守塔人被带向暗道，却被“儿子会出事”压住；只能先用反问和潮水话题确认调查者是否可信。",
+            "after": "知道守塔人被带向暗道，却被“儿子会出事”压住；她从不主动摆出任何痕迹，只想拖到潮水涨满、大家装作没看见——所以只能先用反问和潮水话题试探调查者是否可信，一旦对方拿出船灯时间或纸页上的日期，她的遮掩就会自己漏出半拍。"
+          },
+          {
+            "key": "npcs.witness.desire",
+            "before": "把调查者引向“海流卷人”的结论，好让自己脱身。",
+            "after": "把调查者引向“海流卷人”的结论好让自己脱身，同时绝不多说一句会把自己摆进现场的话。"
+          },
+          {
+            "key": "npcs.witness.fear",
+            "before": "被当成同伙抓走，或被邝的人烧掉修船棚。",
+            "after": "被当成同伙抓走，或被邝的人烧掉修船棚；也怕自己那晚在场的事被认定为参与。"
+          },
+          {
+            "key": "npcs.witness.flaw",
+            "before": "明知关键却用沉默保护自己，习惯把决定推给别人。",
+            "after": "明知关键却用沉默保护自己，习惯把决定推给别人；被逼急时只会挑刺否认，不会预先布置证物。"
+          },
+          {
+            "key": "npcs.witness.mask",
+            "before": "满手木屑的修船匠，用笨拙和挑刺掩盖记忆。",
+            "after": "满手木屑的修船匠，用笨拙和挑刺掩盖记忆，动辄把问题推给“修船的，不懂灯号”。"
+          },
+          {
+            "key": "npcs.witness.suppressed_pressure",
+            "before": "亲眼见过守塔人被押向灯塔底层，却因欠债和恐惧压住；被问及时先否认再挑刺，只在信任足够时漏出油布雨衣细节。",
+            "after": "亲眼见过守塔人被押向灯塔底层，却因欠债和恐惧压住；被问及时先否认再挑刺，只在信任足够时漏出那晚被撕下的衣物碎片落在哪一段礁石、以及押人者往哪个方向走的细节——他始终只肯讲自己看见的，不肯承认自己为什么没拦。"
+          }
+        ],
+        "llm_status": "applied"
+      }
+    ],
+    "core_snapshot_protected": true,
+    "ok": true,
+    "elapsed_seconds": 66.2
+  },
+  "second_room": {
+    "room_id": 3,
+    "title": "潮线之下",
+    "start_elapsed_seconds": 3.27,
+    "deterministic_review": {
+      "ok": true,
+      "error_count": 0,
+      "warning_count": 1
+    },
+    "finalize_prefetch": {
+      "prefetch_hit": false,
+      "prefetch_status": "none"
+    },
+    "pipeline": {
+      "blueprint_status": "approved",
+      "blueprint_version": 2,
+      "stage_elapsed_ms_total": 0.0,
+      "cache_hits": 6,
+      "stage_count": 6,
+      "trace": [
+        {
+          "stage": "theme",
+          "status": "ok",
+          "attempts": 0,
+          "cache_hit": true,
+          "elapsed_ms": 0.0,
+          "llm_fields": null
+        },
+        {
+          "stage": "world",
+          "status": "ok",
+          "attempts": 0,
+          "cache_hit": true,
+          "elapsed_ms": 0.0,
+          "llm_fields": null
+        },
+        {
+          "stage": "characters",
+          "status": "ok",
+          "attempts": 0,
+          "cache_hit": true,
+          "elapsed_ms": 0.0,
+          "llm_fields": null
+        },
+        {
+          "stage": "outline",
+          "status": "ok",
+          "attempts": 0,
+          "cache_hit": true,
+          "elapsed_ms": 0.0,
+          "llm_fields": null
+        },
+        {
+          "stage": "scene_cards",
+          "status": "ok",
+          "attempts": 0,
+          "cache_hit": true,
+          "elapsed_ms": 0.0,
+          "llm_fields": null
+        },
+        {
+          "stage": "prose",
+          "status": "ok",
+          "attempts": 0,
+          "cache_hit": true,
+          "elapsed_ms": 0.0,
+          "llm_fields": null
+        }
+      ]
+    },
+    "story_depth_ok": true
+  }
+}

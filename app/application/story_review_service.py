@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any, Callable
 
 from app.config import settings
@@ -77,6 +78,105 @@ def _dimension_for_code(code: str) -> str:
     if prefix in _DIMENSION_BY_PREFIX:
         return _DIMENSION_BY_PREFIX[prefix]
     return "consistency"
+
+
+def parse_llm_review_content(content: str) -> dict[str, Any]:
+    """解析 LLM 评审正文中的 JSON 对象；空正文/非 JSON 明确抛错。"""
+    text = str(content or "").strip()
+    if not text:
+        raise ValueError("LLM 评审未返回正文（可能只产生 reasoning tokens）")
+    start = text.find("{")
+    end = text.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError(f"LLM 评审未返回 JSON：{text[:120]}")
+    try:
+        parsed = json.loads(text[start : end + 1])
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"LLM 评审 JSON 解析失败：{exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ValueError("LLM 评审输出不是 JSON 对象")
+    return parsed
+
+
+def default_llm_review_call(payload: dict[str, Any]) -> dict[str, Any]:
+    """可选 LLM 深度评审的真实模型调用（OpenAI 兼容接口，>=8192 tokens）。"""
+    import httpx
+
+    if not settings.deepseek_api_key:
+        raise RuntimeError("缺少 DEEPSEEK_API_KEY，无法调用真实 LLM 评审")
+    model = settings.story_review_llm_model or settings.deepseek_model
+    body = {
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": max(8192, int(settings.story_review_llm_max_tokens or 16384)),
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "你是跑团故事评审。只输出 JSON，不要 Markdown；"
+                    "只指出可操作的深度/一致性/风格问题，不改写事实。"
+                ),
+            },
+            {
+                "role": "user",
+                "content": json.dumps(payload, ensure_ascii=False),
+            },
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {settings.deepseek_api_key}",
+        "Content-Type": "application/json",
+    }
+    with httpx.Client(timeout=float(settings.story_review_llm_timeout_seconds or 180.0)) as client:
+        response = client.post(
+            f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
+            json=body,
+            headers=headers,
+        )
+        response.raise_for_status()
+        choice = response.json()["choices"][0]
+        content = str(choice["message"].get("content") or "")
+        finish_reason = str(choice.get("finish_reason") or "")
+    if finish_reason == "length":
+        raise ValueError("LLM 评审输出被 token 上限截断")
+    return parse_llm_review_content(content)
+
+
+def _brief_value(value: Any) -> Any:
+    if value is None or isinstance(value, (int, float, bool)):
+        return value
+    if isinstance(value, str):
+        return value[:300]
+    try:
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)[:300]
+    except Exception:
+        return str(value)[:300]
+
+
+def _path_value(obj: dict[str, Any], path: str) -> Any:
+    if path.startswith("npcs."):
+        parts = path.split(".", 2)
+        if len(parts) == 3:
+            _prefix, npc_id, field = parts
+            for npc in obj.get("npcs") or []:
+                if isinstance(npc, dict) and str(npc.get("id") or "") == npc_id:
+                    return npc.get(field)
+    return obj.get(path)
+
+
+def _revision_diff(
+    before: dict[str, Any], after: dict[str, Any], changed_keys: list[str]
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for key in list(changed_keys)[:30]:
+        rows.append(
+            {
+                "key": key,
+                "before": _brief_value(_path_value(before, key)),
+                "after": _brief_value(_path_value(after, key)),
+            }
+        )
+    return rows
 
 
 def _core_snapshot(story: dict[str, Any]) -> dict[str, Any]:
@@ -476,15 +576,48 @@ class StoryReviewService:
         issues = self.deterministic_issues(data)
         llm_used = False
         llm_status = "disabled"
-        if llm_call is not None and (
-            use_llm if use_llm is not None else bool(settings.story_review_llm_enabled)
-        ):
-            llm_issues, llm_status = self._llm_review_issues(data, llm_call)
-            issues.extend(llm_issues)
-            llm_used = llm_status == "used"
+        llm_model = ""
+        use_flag = (
+            use_llm
+            if use_llm is not None
+            else bool(settings.story_review_llm_enabled)
+        )
+        if use_flag:
+            caller = llm_call
+            if caller is None:
+                if settings.llm_provider != "mock" and settings.deepseek_api_key:
+                    caller = default_llm_review_call
+                    llm_model = (
+                        settings.story_review_llm_model or settings.deepseek_model
+                    )
+                else:
+                    llm_status = "unavailable"
+                    issues.append(
+                        {
+                            "code": "llm.review_unavailable",
+                            "dimension": "llm",
+                            "severity": "warning",
+                            "detail": "LLM 深度评审已开启但真实模型未配置，已跳过软评审",
+                            "evidence": {"source": "llm_review"},
+                        }
+                    )
+            if caller is not None:
+                llm_issues, llm_status = self._llm_review_issues(data, caller)
+                issues.extend(llm_issues)
+                llm_used = llm_status == "used"
+                if not llm_model:
+                    llm_model = (
+                        settings.story_review_llm_model or settings.deepseek_model
+                    )
         rubric = self._summarize_rubric(issues, data)
         errors = [item for item in issues if item.get("severity") == "error"]
         warnings = [item for item in issues if item.get("severity") == "warning"]
+        llm_issues_recorded = [
+            item
+            for item in issues
+            if str(item.get("code") or "").startswith("llm.")
+            or (isinstance(item.get("evidence"), dict) and item["evidence"].get("source") == "llm_review")
+        ]
         return {
             "ok": not errors,
             "issues": issues,
@@ -494,6 +627,13 @@ class StoryReviewService:
             "segmented_quality": segmented_quality_report(data),
             "llm_review_used": llm_used,
             "llm_review_status": llm_status,
+            "llm_review_model": llm_model,
+            "llm_issues": llm_issues_recorded,
+            "soft_review_hints": [
+                str(item.get("detail") or "")[:200]
+                for item in llm_issues_recorded
+                if item.get("severity") == "warning" and item.get("detail")
+            ][:8],
             "consistency": check_story_consistency(data),
         }
 
@@ -620,8 +760,19 @@ class StoryReviewService:
         use_llm: bool | None = None,
     ) -> dict[str, Any]:
         current = copy.deepcopy(story or {})
+        review_use_llm = (
+            use_llm if use_llm is not None else bool(settings.story_review_llm_enabled)
+        )
+        effective_llm_call = llm_call
+        if (
+            review_use_llm
+            and effective_llm_call is None
+            and settings.llm_provider != "mock"
+            and settings.deepseek_api_key
+        ):
+            effective_llm_call = default_llm_review_call
         initial_review = self.review_story(
-            current, llm_call=llm_call, use_llm=use_llm
+            current, llm_call=effective_llm_call, use_llm=review_use_llm
         )
         review = initial_review
         revisions: list[dict[str, Any]] = []
@@ -635,12 +786,10 @@ class StoryReviewService:
             changed = self._changed_keys(current, candidate)
             llm_status = "not_requested"
             llm_changed: list[str] = []
-            if llm_call is not None and (
-                use_llm if use_llm is not None else bool(settings.story_review_llm_enabled)
-            ):
+            if effective_llm_call is not None and review_use_llm:
                 # 仅在仍有软/硬问题时请求一次 LLM 修订。
                 llm_candidate, llm_changed, llm_status = self._apply_llm_updates(
-                    candidate, review, llm_call
+                    candidate, review, effective_llm_call
                 )
                 if llm_candidate is not None:
                     candidate = llm_candidate
@@ -655,6 +804,7 @@ class StoryReviewService:
                             item.get("code") for item in review.get("issues") or []
                         ],
                         "changed_keys": [],
+                        "diff": [],
                         "llm_status": llm_status,
                     }
                 )
@@ -668,6 +818,7 @@ class StoryReviewService:
                             item.get("code") for item in review.get("issues") or []
                         ],
                         "changed_keys": [],
+                        "diff": [],
                         "llm_status": llm_status,
                     }
                 )
@@ -676,12 +827,8 @@ class StoryReviewService:
             current = candidate
             review = self.review_story(
                 current,
-                llm_call=llm_call,
-                use_llm=(
-                    False
-                    if llm_call is None
-                    else (use_llm if use_llm is not None else bool(settings.story_review_llm_enabled))
-                ),
+                llm_call=effective_llm_call,
+                use_llm=review_use_llm,
             )
             revisions.append(
                 {
@@ -689,6 +836,7 @@ class StoryReviewService:
                     "status": "revised",
                     "issues": [item.get("code") for item in before.get("issues") or []],
                     "changed_keys": changed,
+                    "diff": _revision_diff(before, candidate, changed),
                     "llm_status": llm_status,
                     "review_after_ok": review.get("ok"),
                     "remaining_issue_codes": [
@@ -696,13 +844,30 @@ class StoryReviewService:
                     ],
                 }
             )
+        llm_issues_final = list(review.get("llm_issues") or [])
+        initial_llm_issues = list(initial_review.get("llm_issues") or [])
         summary = {
             **review,
+            "llm_issues": llm_issues_final,
+            "initial_llm_issues": initial_llm_issues,
+            "llm_revision_used": any(
+                item.get("llm_status") == "applied" for item in revisions
+            ),
             "initial_issue_count": len(initial_review.get("issues") or []),
             "initial_ok": initial_review.get("ok"),
             "revision_count": len(
                 [item for item in revisions if item.get("status") == "revised"]
             ),
+            "revision_diff": [
+                {
+                    "attempt": item.get("attempt"),
+                    "status": item.get("status"),
+                    "changed_keys": list(item.get("changed_keys") or []),
+                    "diff": list(item.get("diff") or []),
+                    "llm_status": item.get("llm_status"),
+                }
+                for item in revisions
+            ],
             "revisions": revisions,
             "core_snapshot_protected": _core_snapshot(story or {})
             == _core_snapshot(current),

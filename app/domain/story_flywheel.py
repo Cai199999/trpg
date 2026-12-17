@@ -865,6 +865,8 @@ def promotion_decision(
     if not hard_pass:
         return {
             "decision": "reject",
+            "recommendation": "reject",
+            "rollback_recommended": False,
             "hard_pass": False,
             "regression": bool(cmp.get("regression")),
             "reasons": hard_reasons,
@@ -874,6 +876,8 @@ def promotion_decision(
     if cmp.get("regression"):
         return {
             "decision": "reject",
+            "recommendation": "rollback",
+            "rollback_recommended": True,
             "hard_pass": True,
             "regression": True,
             "reasons": list(cmp.get("reasons") or ["基线回归"]),
@@ -885,6 +889,8 @@ def promotion_decision(
     if base_score is not None and score is not None and score < base_score - epsilon:
         return {
             "decision": "reject",
+            "recommendation": "reject",
+            "rollback_recommended": False,
             "hard_pass": True,
             "regression": False,
             "reasons": [f"同档综合分低于基线（{score} < {base_score} - {epsilon}）"],
@@ -893,6 +899,8 @@ def promotion_decision(
         }
     return {
         "decision": "promote",
+        "recommendation": "promote",
+        "rollback_recommended": False,
         "hard_pass": True,
         "regression": False,
         "reasons": ["硬门槛通过且未回归"] if base else ["硬门槛通过（首次建立基线）"],
@@ -1002,6 +1010,8 @@ def agent_promotion_decision(
     if not hard_pass:
         return {
             "decision": "reject",
+            "recommendation": "reject",
+            "rollback_recommended": False,
             "agent_type": agent_type,
             "hard_pass": False,
             "regression": bool(cmp.get("regression")),
@@ -1012,6 +1022,8 @@ def agent_promotion_decision(
     if cmp.get("regression"):
         return {
             "decision": "reject",
+            "recommendation": "rollback",
+            "rollback_recommended": True,
             "agent_type": agent_type,
             "hard_pass": True,
             "regression": True,
@@ -1026,6 +1038,8 @@ def agent_promotion_decision(
     ):
         return {
             "decision": "reject",
+            "recommendation": "reject",
+            "rollback_recommended": False,
             "agent_type": agent_type,
             "hard_pass": True,
             "regression": False,
@@ -1037,6 +1051,8 @@ def agent_promotion_decision(
         }
     return {
         "decision": "promote",
+        "recommendation": "promote",
+        "rollback_recommended": False,
         "agent_type": agent_type,
         "hard_pass": True,
         "regression": False,

@@ -69,6 +69,8 @@ class RoomCreateSpec:
     tags: list[str] = field(default_factory=list)
     story_source: str = "preset"
     time_target_min: int | None = None
+    # 用户显式选择是否对当前房间开启分层 LLM；None 交给默认策略（长局/短局 fallback）。
+    story_pipeline_llm: bool | None = None
     visibility: str = "public"
     allow_late_join: bool = False
     allow_custom_character: bool = True
@@ -631,7 +633,16 @@ class RoomService:
                 None,
                 {"member_id": member.id, "ready": member.ready},
             )
-            return {"member_id": member.id, "ready": member.ready}
+            result = {"member_id": member.id, "ready": member.ready}
+        if ready:
+            # 等待阶段后台预生成正式故事；触发失败不影响“已准备”本身。
+            try:
+                from app.application.game_service import GameService
+
+                GameService().maybe_prefetch_generated_story(room_id)
+            except Exception:
+                pass
+        return result
 
     def _sync_character_inventory_items(
         self,
@@ -1378,6 +1389,8 @@ class RoomService:
             spec.adventure, limit=ADVENTURE_STORAGE_MAX_CHARS
         )
         state["story_stage"] = "draft" if story_source == "generated" else "final"
+        if spec.story_pipeline_llm is not None:
+            state["story_pipeline_llm"] = bool(spec.story_pipeline_llm)
         state["gm_mode"] = bool(spec.dm_mode)
         # GM 房间先私有，完成故事确认后再按原设置发布。
         state["published"] = not spec.dm_mode
