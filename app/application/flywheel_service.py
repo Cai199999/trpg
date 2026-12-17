@@ -240,6 +240,9 @@ def summarize_room(
     rag_injected = 0
     rag_deduped = 0
     rag_used = 0
+    rag_lexical_used = 0
+    rag_semantic_used = 0
+    rag_semantic_status: Counter[str] = Counter()
     rag_sources: Counter[str] = Counter()
     rag_used_sources: Counter[str] = Counter()
     required_fact_sources: Counter[str] = Counter()
@@ -299,6 +302,11 @@ def summarize_room(
         )
         rag_deduped += int(payload.get("rag_deduped_count") or 0)
         rag_used += int(payload.get("rag_used_count") or 0)
+        rag_lexical_used += int(payload.get("rag_lexical_used_count") or 0)
+        rag_semantic_used += int(payload.get("rag_semantic_used_count") or 0)
+        semantic_status = str(payload.get("rag_semantic_status") or "")
+        if semantic_status:
+            rag_semantic_status[semantic_status] += 1
         rag_sources.update(payload.get("rag_sources") or {})
         rag_used_sources.update(payload.get("rag_used_sources") or {})
         required_fact_sources.update(payload.get("required_fact_sources") or {})
@@ -466,6 +474,9 @@ def summarize_room(
         "rag_injected": rag_injected,
         "rag_deduped": rag_deduped,
         "rag_used": rag_used,
+        "rag_lexical_used": rag_lexical_used,
+        "rag_semantic_used": rag_semantic_used,
+        "rag_semantic_status": dict(rag_semantic_status),
         "rag_used_rate": round(rag_used / rag_hits, 3) if rag_hits else 0.0,
         "rag_sources": dict(rag_sources),
         "rag_used_sources": dict(rag_used_sources),
@@ -872,6 +883,15 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "rag_injected": sum(int(room.get("rag_injected") or 0) for room in rooms),
         "rag_deduped": sum(int(room.get("rag_deduped") or 0) for room in rooms),
         "rag_used": sum(int(room.get("rag_used") or 0) for room in rooms),
+        "rag_lexical_used": sum(
+            int(room.get("rag_lexical_used") or 0) for room in rooms
+        ),
+        "rag_semantic_used": sum(
+            int(room.get("rag_semantic_used") or 0) for room in rooms
+        ),
+        "rag_semantic_status": _merge_counters(
+            room.get("rag_semantic_status") for room in rooms
+        ),
         "rag_used_rate": (
             round(
                 sum(int(room.get("rag_used") or 0) for room in rooms)
@@ -1206,6 +1226,9 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| RAG 命中 / 注入 / 使用 | {summary.get('rag_hits', 0)} / "
         f"{summary.get('rag_injected', 0)} / {summary.get('rag_used', 0)}"
         f"（{float(summary.get('rag_used_rate') or 0):.0%}） |",
+        f"| RAG 使用拆分（词面 / 语义） | {summary.get('rag_lexical_used', 0)} / "
+        f"{summary.get('rag_semantic_used', 0)}"
+        f"（语义状态：{summary.get('rag_semantic_status') or {}}） |",
         f"| RAG 来源 | {summary.get('rag_sources') or {}} |",
         f"| 事实来源 | {summary.get('required_fact_sources') or {}} |",
         f"| 故事档位 | {summary.get('story_tier') or '—'} |",

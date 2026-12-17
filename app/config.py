@@ -248,6 +248,11 @@ class Settings(BaseSettings):
     # 向量检索接口保留但默认关闭；接入后单独配额，不挤占 BM25。
     retrieval_vector_enabled: bool = False
     retrieval_vector_quota: int = 2
+    # RAG 使用判定：确定性关键词/短语匹配 + 可选 embedding 语义判定。
+    rag_usage_semantic_enabled: bool = True
+    rag_usage_semantic_threshold: float = 0.6
+    rag_usage_semantic_model: str = ""
+    rag_usage_semantic_timeout_seconds: float = 8.0
     # 可选 OpenAI 兼容 embeddings 服务；配置后启用 HTTP 向量检索，否则用本地哈希向量。
     embedding_api_url: str = ""
     embedding_api_key: str = ""

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.application.keeper_policy import KEEPER_CONTRACT_ID
 from app.application.mode_agent import agent_config_for_room
+from app.application.rag_usage_service import evaluate_rag_usage
 from app.domain.narrative_signals import evaluate_narrative_signals
 from app.domain.story_blueprint import blueprint_summary, check_projection_drift
 from app.application.reachability_service import ending_reachability
@@ -59,26 +60,8 @@ def _ngrams(text: str, size: int) -> set[str]:
 def _rag_used_items(
     items: list[dict[str, Any]], narrative: str, action: str
 ) -> list[dict[str, Any]]:
-    """粗略判断哪些检索项真正进入了叙事。
-
-    去掉行动里已有的 n-gram，避免“你/我/门”这类公共词把命中虚高；
-    需要同时满足：至少两个新 bigram + 一个共享 trigram，
-    即出现短语级复用，而不是零散常用字。
-    """
-    narrative_bi = _ngrams(narrative, 2)
-    if not narrative_bi:
-        return []
-    narrative_tri = _ngrams(narrative, 3)
-    action_bi = _ngrams(action, 2)
-    action_tri = _ngrams(action, 3)
-    used: list[dict[str, Any]] = []
-    for item in items:
-        text = item.get("text") or ""
-        bi = _ngrams(text, 2) - action_bi
-        tri = _ngrams(text, 3) - action_tri
-        if len(bi & narrative_bi) >= 2 and (tri & narrative_tri):
-            used.append(item)
-    return used
+    """判断哪些检索项进入了叙事：确定性短语 + 可选语义判定（见 rag_usage_service）。"""
+    return evaluate_rag_usage(items, narrative, action)["used"]
 
 
 def graph_snapshot(
@@ -225,7 +208,8 @@ class DebugSnapshotService:
             run_sheet,
             dict(room.state_json or {}),
         )
-        rag_used = _rag_used_items(rag_items, final_narrative, player_input)
+        rag_usage = evaluate_rag_usage(rag_items, final_narrative, player_input)
+        rag_used = rag_usage["used"]
         payload = {
             "schema_version": 4,
             "turn_id": turn_id,
@@ -267,6 +251,12 @@ class DebugSnapshotService:
             "rag_used_sources": dict(
                 Counter(item.get("source") or "unknown" for item in rag_used)
             ),
+            "rag_lexical_used_count": int(rag_usage.get("lexical_count") or 0),
+            "rag_semantic_used_count": int(rag_usage.get("semantic_count") or 0),
+            "rag_used_match_types": list(rag_usage.get("match_types") or []),
+            "rag_semantic_status": str(rag_usage.get("semantic_status") or ""),
+            "rag_semantic_threshold": rag_usage.get("semantic_threshold"),
+            "rag_semantic_error": str(rag_usage.get("semantic_error") or ""),
             "raw_llm_output": {
                 key: _clip(value, 6000) for key, value in (raw_llm_output or {}).items()
             },

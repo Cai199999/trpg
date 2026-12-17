@@ -263,6 +263,14 @@ def _snapshot_metrics(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
         int((snapshot.get("payload") or {}).get("rag_used_count") or 0)
         for snapshot in snapshots
     )
+    rag_lexical_used = sum(
+        int((snapshot.get("payload") or {}).get("rag_lexical_used_count") or 0)
+        for snapshot in snapshots
+    )
+    rag_semantic_used = sum(
+        int((snapshot.get("payload") or {}).get("rag_semantic_used_count") or 0)
+        for snapshot in snapshots
+    )
     clue_visibility_rates = [
         float(visibility["source_visible_rate"])
         for snapshot in snapshots
@@ -297,6 +305,8 @@ def _snapshot_metrics(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
         "intents": dict(sorted(intents.items())),
         "rag_hits": rag_hits,
         "rag_used": rag_used,
+        "rag_lexical_used": rag_lexical_used,
+        "rag_semantic_used": rag_semantic_used,
         "rag_used_rate": round(rag_used / rag_hits, 3) if rag_hits else None,
     }
 

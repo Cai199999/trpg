@@ -495,6 +495,7 @@ LAYERS: list[dict[str, Any]] = [
         "module_patterns": [
             "app/application/analytics_service.py",
             "app/application/dataset_export_service.py",
+            "app/application/rag_usage_service.py",
             "app/application/a2a_metrics.py",
             "app/application/a2a_eval_service.py",
             "app/application/debug_snapshot.py",

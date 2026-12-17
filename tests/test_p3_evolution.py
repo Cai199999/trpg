@@ -247,3 +247,66 @@ def test_gm_retrieval_skips_repeated_player_action_events() -> None:
     assert all(item.get("type") != "action.declared" for item in gm["items"])
     assert any("旧钥匙" in str(item.get("text")) for item in gm["items"])
     assert reference["is_reference"] is True
+
+
+def test_rag_usage_hybrid_lexical_and_semantic_with_embedder() -> None:
+    from app.application.rag_usage_service import evaluate_rag_usage
+
+    def fake_embedder(texts: list[str]) -> list[list[float]]:
+        vectors = []
+        for text in texts:
+            if "暗门" in text or "缺角" in text:
+                vectors.append([1.0, 0.0])
+            elif "钟楼" in text or "抓痕" in text:
+                vectors.append([0.0, 1.0])
+            else:
+                vectors.append([0.0, 1.0])
+        return vectors
+
+    items = [
+        {"seq": 1, "text": "钟楼门上有抓痕", "source": "keyword"},
+        {"seq": 2, "text": "旧灯塔地下室暗门的缺角与笔记对应", "source": "keyword"},
+        {"seq": 3, "text": "外面下起大雨", "source": "keyword"},
+    ]
+    narrative = "你注意到钟楼门上有抓痕。随后翻看采访本，发现缺角正好对上那扇暗门。"
+    result = evaluate_rag_usage(
+        items, narrative, "我查看钟楼", embedder=fake_embedder, threshold=0.6
+    )
+    assert [item["seq"] for item in result["used"]] == [1, 2]
+    assert result["lexical_count"] == 1
+    assert result["semantic_count"] == 1
+    types = {entry["seq"]: entry["match_type"] for entry in result["match_types"]}
+    assert types == {1: "lexical", 2: "semantic"}
+    assert result["semantic_status"] == "ok"
+
+    # 语义服务失败时保留词面命中，不抛错。
+    def broken_embedder(texts: list[str]) -> list[list[float]]:
+        raise RuntimeError("embedding unavailable")
+
+    failed = evaluate_rag_usage(
+        items, "你注意到钟楼门上有抓痕。", "我看看", embedder=broken_embedder
+    )
+    assert [item["seq"] for item in failed["used"]] == [1]
+    assert failed["semantic_status"] == "failed"
+    assert "embedding unavailable" in failed["semantic_error"]
+
+
+def test_rag_usage_semantic_disabled_and_mock_provider(monkeypatch) -> None:
+    from app.application.rag_usage_service import evaluate_rag_usage
+    from app.config import settings
+
+    items = [
+        {"seq": 1, "text": "灯塔暗门与旧钥匙对应", "source": "keyword"},
+        {"seq": 2, "text": "钟楼门上有抓痕", "source": "keyword"},
+    ]
+    monkeypatch.setattr(settings, "llm_provider", "mock")
+    skipped = evaluate_rag_usage(items, "钟楼门上的抓痕清晰可见", "我看看")
+    assert skipped["semantic_status"] == "skipped_mock"
+    assert skipped["lexical_count"] == 1
+    assert skipped["semantic_count"] == 0
+
+    monkeypatch.setattr(settings, "rag_usage_semantic_enabled", False)
+    monkeypatch.setattr(settings, "llm_provider", "openai_compatible")
+    disabled = evaluate_rag_usage(items, "钟楼门上的抓痕清晰可见", "我看看")
+    assert disabled["semantic_status"] == "disabled"
+    assert disabled["lexical_count"] == 1

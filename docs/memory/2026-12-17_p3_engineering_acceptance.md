@@ -1,7 +1,7 @@
 # 2026-12-17 P3 首轮验收：CI 飞轮入口、Redis 缓存后端、RAG 提示与数据资产导出
 
 > 计划来源：`docs/memory/2026-12-16_followup_evolution_plan_v5.md` 第十二节（P3）。  
-> 回归：全量测试 **907 passed**；分层检查 **PASS**（11 层 / 136 app 模块 / 0 未归属）。
+> 回归：全量测试 **909 passed**；分层检查 **PASS**（11 层 / 137 app 模块 / 0 未归属）。
 
 ## 一、P3-1 飞轮 CI / 定时入口
 - 更新 `.github/workflows/ci.yml`：
@@ -44,6 +44,18 @@
   - 总 token 1,258,194，LLM 调用 49 次，平均行动延迟 8.53s；
   - 硬门槛通过，`promotion=promote / score=1.0`。
   - 至此 90 分钟真实长档累计 3 个样本（P0 基线 1、过滤前 1、过滤后 1），过滤后两个样本 RAG 使用率 28.6% / 41.9%。
+
+### RAG 使用判定升级：确定性关键词/短语 + 语义判定
+- 新增 `app/application/rag_usage_service.py`：
+  - 词面级（确定性）：保持原 bigram/trigram 指标口径；
+  - 语义级：对词面未命中的检索项批量调用 OpenAI 兼容 embedding（默认阈值 0.60，带进程内 LRU 缓存），余弦相似度达到阈值记语义使用；
+  - 语义判定失败只记 `semantic_status=failed` 并保留词面命中，不阻断主流程；mock 测试自动跳过语义（注入 embedder 的单测覆盖语义逻辑）。
+- 快照新增字段：`rag_lexical_used_count / rag_semantic_used_count / rag_used_match_types / rag_semantic_status / rag_semantic_threshold`；
+- 飞轮与评测汇总新增 `rag_lexical_used / rag_semantic_used / rag_semantic_status` 并写入报告；
+- 真实模型 45 分钟新房间验证（`p3_rag_hybrid_room_20261217.json`）：
+  - 20 回合完成率 100%，errors/fallbacks/tool_failures/泄露 0，审查 0 warning，硬门槛 pass / promote；
+  - RAG：命中 70 / 注入 53 / 使用 42 = **60.0%**，其中词面 20 + 语义 22，`semantic_status={'ok': 21}`；
+  - 平均行动延迟 10.87s（语义 embedding 调用使单回合平均增加约 2s；后续可考虑异步/延迟判定优化）。
 
 ## 四、P3-4 数据资产导出
 - 新增 `app/application/dataset_export_service.py`（L8）与 `scripts/export_feedback_dataset.py`：
