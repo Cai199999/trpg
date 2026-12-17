@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.domain.errors import GameError
+from app.domain.mode_labels import master_label_for_ruleset
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
 
@@ -55,7 +56,11 @@ class StoryPrepService:
         messages: list[dict[str, Any]],
     ) -> dict[str, Any]:
         if room.host_profile_id != profile_id:
-            raise GameError("NOT_HOST", "只有房主 GM 可以筹备故事", 403)
+            raise GameError(
+                "NOT_HOST",
+                f"只有房主 {master_label_for_ruleset(room.ruleset_id)} 可以筹备故事",
+                403,
+            )
         if not room.dm_mode:
             raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
         brief = self.brief(room)

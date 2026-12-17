@@ -73,7 +73,7 @@ def test_similar_reason_does_not_roll_again() -> None:
 
     assert len(_checks(service, room_id)) == 1
     assert view.state["current_node_id"] == "kn_01"
-    assert view.messages[-1].role == "GM"
+    assert view.messages[-1].role == "KP"
     assert view.messages[-1].text.startswith("你重复了刚才的做法")
 
 

@@ -363,3 +363,18 @@
 - P4-2：CoC 多人 + AI 辅助 KP 真实模型验收（2–4 人，分头/暗线/轮转）；
 - P4-3/P4-4：CoC 规则缺口清点与模组库扩充；
 - P4-5：Redis 前缀登记确认后实连与预生成持久化。
+
+## 十六、P4-2 进展（2026-12-17，已完成首版）
+
+- CoC DM/GM 称呼统一为 KP：
+  - 新增 `app/domain/mode_labels.py`；消息角色、系统提示词、检索 role、GM 辅助/故事筹备/房间错误提示、角色卡暗线标签、Agent 登记名称、前端消息/助手标题均按模式输出 KP/DM/GM；
+  - CoC system prompt 不再包含 GM/DM 字样；前端兼容旧 `GM` / `GM 密语` 角色；
+- CoC 多人 + AI 辅助 KP 真实验收（`scripts/coc_multiplayer_acceptance.py`，新库 `data/coc_multiplayer_acceptance_20261217.db`）：
+  - 场景 A 人类 KP + 2 玩家 + AI 辅助：越序 `NOT_YOUR_TURN` + `turn.violation` 记录；两位玩家真实行动无错误；AI 辅助 `llm_kp_assist` 采纳率 1.0；玩家消息角色仅 `KP / KP 密语`；
+  - 场景 B AI 主持 + 2 玩家 + AI 同伴：两位玩家行动无错误，AI 同伴提议 1 条、房主采纳后执行，无直接越权；
+  - 产物：`data/golden/eval/coc_multiplayer_acceptance_20261217.json`；
+- 回归：全量测试 **914 passed**，分层检查 **PASS**（11 层 / 138 模块）。
+
+### 下一步
+- P4-2 补充分头场景/私密线索/暗线隔离专项真实回归；
+- P4-3 CoC 规则缺口清点、P4-4 模组扩充、P4-5 Redis 前缀授权后实连。

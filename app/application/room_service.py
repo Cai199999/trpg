@@ -26,6 +26,7 @@ from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_service import StoryService
 from app.application.story_pipeline_service import StoryPipelineService
 from app.config import settings
+from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.content import ContentPack, ModuleData
 from app.domain.errors import GameError
 from app.domain.story_inputs import (
@@ -619,7 +620,7 @@ class RoomService:
                 ):
                     raise GameError(
                         "APPROVAL_REQUIRED",
-                        "角色卡尚未被 GM 批准，不能准备",
+                        f"角色卡尚未被 {master_label_for_ruleset(room.ruleset_id)} 批准，不能准备",
                         409,
                     )
             member.ready = bool(ready)

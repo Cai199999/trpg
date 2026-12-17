@@ -165,10 +165,52 @@ def test_gm_assist_prompt_and_token_budget(monkeypatch) -> None:
         build_system_prompt,
     )
 
-    prompt = build_system_prompt({"phase": "gm_assist"})
+    prompt = build_system_prompt(
+        {"phase": "gm_assist", "ruleset": {"id": "coc7e"}}
+    )
     assert "真人 KP 的 AI 辅助阶段" in prompt
     assert "只输出 JSON" in prompt
     assert _phase_max_tokens("gm_assist") == settings.gm_assist_max_tokens
     monkeypatch.setattr(settings, "gm_assist_model", "assist-model")
     client = OpenAICompatibleClient()
     assert client._model_for_phase("gm_assist") == "assist-model"
+
+
+def test_coc_labels_use_kp_across_messages_prompts_and_forms() -> None:
+    from app.application.character_service import CharacterService
+    from app.domain.mode_labels import (
+        master_label_for_ruleset,
+        master_label_for_slot,
+    )
+    from app.infrastructure.llm.openai_compat import build_system_prompt
+
+    assert master_label_for_ruleset("coc7e") == "KP"
+    assert master_label_for_ruleset("dnd5e_srd") == "DM"
+    assert master_label_for_ruleset("custom_d100") == "GM"
+    assert master_label_for_slot("coc") == "KP"
+    coc_prompt = build_system_prompt(
+        {"phase": "narrate", "ruleset": {"id": "coc7e"}, "module": {}, "world": {}}
+    )
+    assert "KP" in coc_prompt
+    assert "GM" not in coc_prompt
+    assert "DM" not in coc_prompt
+
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "coc"
+    )
+    form = CharacterService().get_form(profile["id"])
+    secret_field = next(
+        field
+        for section in form["form"]["sections"]
+        for field in section["fields"]
+        if field["id"] == "secret_line"
+    )
+    assert "KP" in secret_field["label"]
+    assert "GM" not in secret_field["label"]
+
+    room_id, gm_id, player_id = _kp_room()
+    service = GameService()
+    view = service.get_session(room_id, profile_id=player_id)
+    roles = {message.role for message in view.messages}
+    assert "KP" in roles
+    assert "GM" not in roles

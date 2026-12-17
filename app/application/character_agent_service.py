@@ -1709,7 +1709,7 @@ class CharacterAgentService:
             "早期消息只作补充，不要沿用旧职业或旧暗线。"
             "用户没有给姓名时，直接使用常见现代外国全名，不要先问姓名；"
             "性别不确定时留空，不要追问。"
-            "secret_line（暗线）只用于你和该玩家及 GM 之间，不要公开。"
+            "secret_line（暗线）只用于你和该玩家及主持人之间，不要公开。"
             f"{self._coc_skill_prompt() if slot == 'coc' else ''}\n"
             "sheet 只返回需要修改的字段；标准技能不要整表重复输出。\n"
             f"{requirement_text}\n"

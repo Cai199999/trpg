@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.application.agent_job_service import enqueue
 from app.application.analytics_service import AnalyticsService
 from app.config import settings
+from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.errors import GameError
 from app.infrastructure.db.models import Room, RoomMember, SecretThread, utcnow
 from app.infrastructure.db.repository import GameRepository
@@ -256,7 +257,7 @@ class SecretThreadService:
 
     def _llm_open(self, thread: SecretThread) -> dict[str, Any]:
         system = (
-            "你是暗线 Agent，只与该玩家私聊，主 GM 看不到完整对话。"
+            "你是暗线 Agent，只与该玩家私聊，主持人看不到完整对话。"
             "只输出 JSON："
             '{"reply":"首条私聊","suggested":"建议选项","default_choice":"默认选项"}。'
             "建议必须来自 options；reply 不得包含暗线原文。"
@@ -358,7 +359,7 @@ class SecretThreadService:
             session,
             room,
             member.profile_id,
-            "已记录你的决定。主 GM 只会收到安全摘要，不会看到完整私聊。",
+            f"已记录你的决定。{master_label_for_ruleset(room.ruleset_id)} 只会收到安全摘要，不会看到完整私聊。",
             from_agent="secret_agent",
             thread_id=thread_id,
         )
@@ -556,7 +557,7 @@ class SecretThreadService:
         answer: str,
     ) -> dict[str, Any]:
         system = (
-            "你是暗线 Agent，只与该玩家私聊，主 GM 看不到完整对话。"
+            "你是暗线 Agent，只与该玩家私聊，主持人看不到完整对话。"
             "只输出 JSON："
             '{"reply":"给玩家的私聊","resolved":false,'
             '"choice":"","public_safe_summary":"","effects":[],"constraints":[]}。'

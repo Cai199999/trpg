@@ -2047,7 +2047,7 @@ function renderGmAssist() {
     bubble.className = `agent-msg ${message.role}`;
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = message.role === "user" ? masterLabel : "KP 助手";
+    who.textContent = message.role === "user" ? masterLabel : `${masterLabel} 助手`;
     bubble.append(who, document.createTextNode(message.content));
     if (message.role === "assistant") {
       const send = document.createElement("button");
@@ -3018,6 +3018,14 @@ function gmLabel(mode) {
   return "GM";
 }
 
+function displayMessageRole(role, masterLabel) {
+  if (role === "GM" || role === "KP" || role === "DM") return masterLabel;
+  if (role === "GM 密语" || role === "KP 密语" || role === "DM 密语") {
+    return `${masterLabel} 密语`;
+  }
+  return role;
+}
+
 function renderExtraPlayers(
   members,
   currentMemberId,
@@ -3750,12 +3758,7 @@ function renderMessages(messages, narrationNouns = []) {
     bubble.title = "点击记入笔记本";
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent =
-      message.role === "GM"
-        ? masterLabel
-        : message.role === "GM 密语"
-          ? `${masterLabel} 密语`
-          : message.role;
+    who.textContent = displayMessageRole(message.role, masterLabel);
     bubble.appendChild(who);
     if (message.kind === "narration") {
       appendNarrationContent(bubble, message.text, narrationNouns);
@@ -3829,11 +3832,7 @@ function renderMessages(messages, narrationNouns = []) {
       if (window.getSelection()?.toString()) return;
       addNotebookEntry(
         message.text,
-        message.role === "GM"
-          ? masterLabel
-          : message.role === "GM 密语"
-            ? `${masterLabel} 密语`
-            : message.role
+        displayMessageRole(message.role, masterLabel)
       );
     });
     el.messages.appendChild(bubble);

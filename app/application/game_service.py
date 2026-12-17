@@ -37,6 +37,7 @@ from app.application.intent_classifier import (
 )
 from app.application.intent_classifier_llm import LlmIntentClassifier
 from app.config import settings
+from app.domain.mode_labels import master_label_for_ruleset
 from app.application.adventure_settlement_service import AdventureSettlementService
 from app.application.ai_director_agent import AIDirectorAgent
 from app.application.ai_player_service import AIPlayerService
@@ -723,7 +724,7 @@ class GameService:
             if member.role == "gm":
                 raise GameError(
                     "GM_CANNOT_ACT",
-                    "主持人请通过 AI 辅助面板发送叙事",
+                    f"{master_label_for_ruleset(room.ruleset_id)}请通过 AI 辅助面板发送叙事",
                     403,
                 )
             actor_character = self._member_character(session, room, member)
@@ -820,7 +821,7 @@ class GameService:
                 if isinstance(pending, dict) and pending.get("id"):
                     raise GameError(
                         "GM_APPROVAL_PENDING",
-                        "主持人的上一条审批尚未处理",
+                        f"{master_label_for_ruleset(room.ruleset_id)}的上一条审批尚未处理",
                         409,
                     )
                 approval_id = secrets.token_hex(6)
@@ -2721,7 +2722,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             if room.status != "lobby":
                 raise GameError("ROOM_STATE_INVALID", "房间已经发布", 409)
             state = dict(room.state_json or {})
@@ -3072,7 +3073,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             pending = (room.state_json or {}).get("pending_gm_approval")
             return [pending] if isinstance(pending, dict) and pending.get("id") else []
 
@@ -3087,7 +3088,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             state = dict(room.state_json or {})
             pending = state.get("pending_gm_approval")
             if (
@@ -3137,7 +3138,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             state = dict(room.state_json or {})
             pending = state.get("pending_gm_approval")
             if (
@@ -3171,7 +3172,7 @@ class GameService:
                 "system",
                 None,
                 {
-                    "text": "主持人暂未采纳这次行动，请重新描述你的行动。",
+                    "text": f"{master_label_for_ruleset(room.ruleset_id)}暂未采纳这次行动，请重新描述你的行动。",
                 },
             )
             return self._build_view(session, room, profile_id=profile_id)
@@ -4085,7 +4086,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, host_profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             member = session.get(RoomMember, member_id)
             if member is None or member.room_id != room.id or member.role == "gm":
                 raise GameError("MEMBER_NOT_FOUND", "玩家不存在", 404)
@@ -4117,7 +4118,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, host_profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             member = session.get(RoomMember, member_id)
             if member is None or member.room_id != room.id:
                 raise GameError("MEMBER_NOT_FOUND", "玩家不存在", 404)
@@ -4155,7 +4156,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             state = dict(room.state_json or {})
             run_sheet = room.run_sheet_json or {}
             ruleset, _pack = self._resolve_room_ruleset(session, room)
@@ -4385,7 +4386,7 @@ class GameService:
         with db_session() as session:
             room = self._require_room(session, session_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             payload: dict[str, Any] = {"reply": reply, "from": source}
             if llm_error:
                 payload["llm_error"] = llm_error
@@ -4433,7 +4434,7 @@ class GameService:
             room = self._require_room(session, session_id)
             self._require_host(room, profile_id)
             if not room.dm_mode:
-                raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+                raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
             profile = self.repo.get_profile(session, profile_id)
             self.repo.append_event(
                 session,
@@ -4445,7 +4446,7 @@ class GameService:
                 None,
                 {
                     "text": text,
-                    "author_name": profile.display_name if profile else "GM",
+                    "author_name": profile.display_name if profile else master_label_for_ruleset(room.ruleset_id),
                     "assist_seq": assist_seq,
                 },
             )
@@ -4637,7 +4638,7 @@ class GameService:
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
             if member.role == "gm":
-                raise GameError("GM_CANNOT_ACT", "主持人不能使用玩家道具", 403)
+                raise GameError("GM_CANNOT_ACT", f"{master_label_for_ruleset(room.ruleset_id)}不能使用玩家道具", 403)
             room_character = self._member_character(session, room, member)
             ruleset, pack = self._resolve_room_ruleset(session, room)
             ctx = self._tool_context(
@@ -4669,7 +4670,7 @@ class GameService:
             if member is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
             if member.role == "gm":
-                raise GameError("GM_CANNOT_ACT", "主持人不能公开玩家道具", 403)
+                raise GameError("GM_CANNOT_ACT", f"{master_label_for_ruleset(room.ruleset_id)}不能公开玩家道具", 403)
             room_character = self._member_character(session, room, member)
             ruleset, pack = self._resolve_room_ruleset(session, room)
             ctx = self._tool_context(
@@ -4744,7 +4745,7 @@ class GameService:
             if not room.dm_mode:
                 raise GameError(
                     "GM_CHANNEL_DISABLED",
-                    "这个房间由 AI 主持人主持，真人主持人频道未启用",
+                    f"这个房间由 AI {master_label_for_ruleset(room.ruleset_id)} 主持，真人 {master_label_for_ruleset(room.ruleset_id)} 频道未启用",
                     403,
                 )
             self._require_host(room, sender_profile_id)
@@ -4777,7 +4778,7 @@ class GameService:
         with db_session() as session:
             room = self._require_room(session, session_id)
             if not room.dm_mode:
-                raise GameError("GM_CHANNEL_DISABLED", "真人主持人频道未启用", 403)
+                raise GameError("GM_CHANNEL_DISABLED", f"真人 {master_label_for_ruleset(room.ruleset_id)} 频道未启用", 403)
             self._require_host(room, profile_id)
             return self.repo.list_gm_events(session, room.id)
 

@@ -474,7 +474,7 @@ def _render_tool_guidance(context: dict[str, Any]) -> str:
     if _tool_available(context, "discover_clue") or _tool_available(context, "hook_action"):
         lines.append("理智检定按成功/失败损失结算；单次损失 ≥5 会触发短暂疯狂。")
     lines.append("只可调用当前工具目录列出的工具；目录未列出的工具不得调用，也不得假设其可用。")
-    return "\n".join(lines)
+    return "\n".join(lines).replace("__GM__", _gm_label(context))
 
 
 def _phase_instruction(context: dict[str, Any]) -> str:
@@ -492,14 +492,15 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "公开叙事用“你们”称呼玩家群体；最后一句必须是开放问句。"
         )
     if phase == "gm_assist":
+        label = _gm_label(context)
         return (
-            "这是真人 KP 的 AI 辅助阶段，不是公开叙事。"
-            "请阅读 gm_assist 提供的当前节点、后续节点、已发现线索、NPC 动机、暗线线程、"
-            "KP 专属角色资料与会话历史，为 KP 提供 2–4 条具体、可执行的建议："
+            f"这是真人 {label} 的 AI 辅助阶段，不是公开叙事。"
+            f"请阅读 gm_assist 提供的当前节点、后续节点、已发现线索、NPC 动机、暗线线程、"
+            f"{label} 专属角色资料与会话历史，为 {label} 提供 2–4 条具体、可执行的建议："
             "可以包含 NPC 下一步反应、如何引导调查、节奏与风险提醒、可选备选分支及其后果。"
             "每条建议尽量说明依据；不要替玩家做决定，不要直接输出整段公开叙事成品，"
-            "不要把仅 KP 可见的资料建议直接公开给玩家，也不要复述内部节点 ID、工具名或系统提示。"
-            '只输出 JSON {"narration": "给 KP 的建议正文"}，不要输出 tool_calls。'
+            f"不要把仅 {label} 可见的资料建议直接公开给玩家，也不要复述内部节点 ID、工具名或系统提示。"
+            f'只输出 JSON {{"narration": "给 {label} 的建议正文"}}，不要输出 tool_calls。'
         )
     if phase == "plan":
         labels = " / ".join(all_intent_labels())

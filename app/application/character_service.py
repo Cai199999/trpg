@@ -28,6 +28,7 @@ from app.domain.coc_skills import (
 )
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
+from app.domain.mode_labels import master_label_for_slot
 from app.domain.rulesets.base import RuleSet
 from app.domain.traits import get_traits
 from app.infrastructure.content.loader import ContentPackLoader
@@ -515,6 +516,7 @@ class CharacterService:
     def _room_form_sections(
         self, slot: str, scheme: dict[str, Any], minimums: dict[str, int]
     ) -> list[dict[str, Any]]:
+        master_label = master_label_for_slot(slot)
         path = scheme["path"]
         max_value = int(scheme["max"])
         labels = {
@@ -582,7 +584,7 @@ class CharacterService:
         background.append(
             _field(
                 "secret_line",
-                "暗线（选填，仅自己 / Agent / GM 可见）",
+                f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
                 "secret_line",
                 "textarea",
             )
@@ -642,7 +644,7 @@ class CharacterService:
                 "兴趣点 = INT×2。职业点用于职业技能，兴趣点可加在任意技能；"
                 "创建阶段不能提升克苏鲁神话。"
             ),
-            "credit_note": "信用评级建议范围仅供参考，GM 可按背景放宽。",
+            "credit_note": "信用评级建议范围仅供参考，KP 可按背景放宽。",
             "catalog": coc_skill_catalog_payload(),
         }
 
@@ -1295,6 +1297,7 @@ class CharacterService:
         *,
         sheet: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        master_label = master_label_for_slot(slot)
         if slot == "coc":
             return {
                 "sections": [
@@ -1355,7 +1358,7 @@ class CharacterService:
                             ),
                             _field(
                                 "secret_line",
-                                "暗线（选填，仅自己 / Agent / GM 可见）",
+                                f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
                                 "secret_line",
                                 "textarea",
                             ),
@@ -1412,7 +1415,7 @@ class CharacterService:
                             _field("background", "背景故事", "background", "textarea"),
                             _field(
                                 "secret_line",
-                                "暗线（选填，仅自己 / Agent / GM 可见）",
+                                f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
                                 "secret_line",
                                 "textarea",
                             ),
@@ -1464,7 +1467,7 @@ class CharacterService:
                         _field("story", "人物与背景", "story", "textarea"),
                         _field(
                             "secret_line",
-                            "暗线（选填，仅自己 / Agent / GM 可见）",
+                            f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
                             "secret_line",
                             "textarea",
                         ),

@@ -2,7 +2,7 @@
 
 > 计划来源：`docs/memory/2026-12-16_followup_evolution_plan_v5.md` 第十四节（P4，2026-12-17 启动）。  
 > 验收模型：真实 `deepseek-flash`（`LLM_PROVIDER=openai_compatible`，非 mock）。  
-> 回归：全量测试 **913 passed**；分层检查 **PASS**（11 层 / 137 app 模块 / 0 未归属）。
+> 回归：全量测试 **914 passed**；分层检查 **PASS**（11 层 / 138 app 模块 / 0 未归属）。
 
 ## 一、P4 计划已固化
 - 在 v5 演进文档新增第十四节：P4-1 AI 辅助 KP 升级、P4-2 CoC 多人 + AI 辅助 KP 真实模型验收、P4-3 CoC 规则缺口清点、P4-4 CoC 模组库扩充、P4-5 共享 Redis 实连与预生成持久化。
@@ -45,8 +45,33 @@
   - KP 反馈写入 `agent:kp_agent:gm-assist-18`，score 5，原因 `helpful`，备注“KP 辅助建议可执行”。
 - 产物：`data/golden/eval/coc_kp_assist_acceptance_20261217.json`。
 
-## 三、后续 P4 待办
-- P4-2：CoC 多人真实模型验收（人类 KP + AI 辅助 + 2 玩家；AI 主持 + 2 玩家 + AI 同伴；分头/暗线隔离/轮转统计）；
+## 三、CoC 称呼统一：所有 DM/GM 改为 KP
+- 新增 `app/domain/mode_labels.py`：按规则集/模式返回主持人称呼（CoC=KP、DnD=DM、自定义=GM）；
+- 覆盖 CoC 可见与提示链路：
+  - 消息视图角色：`KP` / `KP 密语`（不再返回 `GM` / `GM 密语`），前端统一 `displayMessageRole` 兼容旧数据；
+  - 系统提示词：CoC `__GM__` 全部替换为 `KP`，`tool_guidance` 残留占位符修复；GM 辅助阶段按模式使用 KP/DM/GM；三模式背景、生成故事草稿/确认方向、故事筹备、房间审批/道具/频道错误提示、角色卡暗线字段、印章/暗线私聊提示等均按模式输出 KP；
+  - 检索召回 role、AI 辅助事件 author_name、Agent 登记名称同步；GM 辅助面板标题按模式显示 `KP 助手 / DM 助手 / GM 助手`；
+  - 内部提示中与模式无关的 GM/DM 措辞统一中性化为“主持人”。
+- 新增单测覆盖：CoC system prompt 不含 GM/DM、角色形态暗线标签为 KP、房间消息角色为 KP、跨模式标签映射正确。
+
+## 四、P4-2 CoC 多人与 AI 辅助 KP 真实模型验收
+`scripts/coc_multiplayer_acceptance.py`，新库 `data/coc_multiplayer_acceptance_20261217.db`，真实 `deepseek-flash`：
+
+### 场景 A：人类 KP + AI 辅助 + 2 名真人玩家
+- CoC7e 黑鸦堡的雨夜，`dm_mode=true`，玩家二（威廉）/玩家三（艾达）；开局 5.35s；
+- 越序行动被拒绝：`NOT_YOUR_TURN`，记录 `turn.violation` 1 条；
+- 两位玩家依次真实行动（22.51s / 9.71s）均无错误，行动作者为“验收玩家二/三”，当前节点推进到 `kn_02`；
+- AI 辅助 KP：`source=llm_kp_assist`，建议具体（引导上楼、镜厅倒影节奏、暗骰观察等），采纳率 1.0；
+- KP 称呼：玩家视图消息角色为 `KP / KP 密语 / 系统 / 玩家`，`has_gm_or_dm_role=false`，`gm_secret_roles=["KP 密语"]`。
+
+### 场景 B：AI 主持 + 2 名真人玩家 + AI 同伴
+- CoC7e 黑鸦堡的雨夜，`dm_mode=false`，威廉 + 艾达 + AI 同伴卢卡斯；开局 9.64s；
+- 两位玩家真实行动（10.72s / 10.26s）无错误，当前节点推进到 `kn_03`；
+- AI 同伴提出提议 1 条（测量脚印尺码/来源），房主采纳后真实执行，产生 AI 消息 2 条、节点结算 1 次；无越权直接执行。
+- 已知：本场景出现 1 条 `narration.flagged`，后续可继续抽查。
+
+## 五、后续 P4 待办
+- P4-2 可继续补：分头场景/私密线索/暗线隔离的专门真实模型回归、AI 主持场景逐条建议审核；
 - P4-3：CoC 7e 规则缺口清点（战斗/法术/幸运/成长/推骰等）；
 - P4-4：CoC 模组库扩充到每档 3–5 个；
 - P4-5：共享 Redis 前缀登记/授权确认后实连与预生成持久化。

@@ -11,6 +11,7 @@ from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.auth_context import current_user_id
 from app.domain.views import (
     CharacterView,
@@ -938,6 +939,10 @@ class GameRepository:
                     visible.append(Event.visibility == f"scene:{scene_id}")
             statement = statement.where(Event.channel != "dm", or_(*visible))
         events = session.scalars(statement.order_by(Event.seq)).all()
+        room_row = session.get(Room, room_id)
+        master_label = master_label_for_ruleset(
+            getattr(room_row, "ruleset_id", "") if room_row else ""
+        )
         messages: list[MessageView] = []
         for event in events:
             payload = event.payload_json or {}
@@ -950,7 +955,7 @@ class GameRepository:
                 messages.append(
                     MessageView(
                         id=event.id,
-                        role="GM",
+                        role=master_label,
                         kind="narration",
                         text=payload.get("text", ""),
                         created_at=(
@@ -1025,7 +1030,7 @@ class GameRepository:
                 messages.append(
                     MessageView(
                         id=event.id,
-                        role="GM 密语",
+                        role=f"{master_label} 密语",
                         kind="gm",
                         text=payload.get("text", ""),
                         created_at=(

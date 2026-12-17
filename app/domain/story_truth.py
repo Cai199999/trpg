@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-GM_TRUTH_PREFIX = "【GM 内部真相·不得提前公开】"
+GM_TRUTH_PREFIX = "【主持人内部真相·不得提前公开】"
 
 
 def build_gm_truth(

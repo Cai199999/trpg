@@ -19,6 +19,7 @@ from typing import Any
 
 from app.application.mode_agent import MODE_AGENT_CONFIGS
 from app.config import settings
+from app.domain.mode_labels import master_label_for_slot
 
 REGISTRY_VERSION = 1
 
@@ -70,7 +71,7 @@ def _gm_agent(mode: str) -> AgentSpec:
     config = MODE_AGENT_CONFIGS[mode]
     return AgentSpec(
         id=f"gm.{mode}",
-        name=f"{config.label} 主 GM Agent",
+        name=f"{config.label} 主 {master_label_for_slot(mode)} Agent",
         kind="llm",
         modes=(mode,),
         service="app.application.game_service:GameService",
@@ -177,7 +178,7 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
     ),
     AgentSpec(
         id="story.prep",
-        name="故事筹备 GM 助手",
+        name="故事筹备助手",
         kind="deterministic",
         modes=("coc", "dnd", "custom"),
         service="app.application.story_prep_service:StoryPrepService",
@@ -187,7 +188,7 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
     ),
     AgentSpec(
         id="gm.assist",
-        name="GM 辅助 Agent",
+        name="主持人辅助 Agent",
         kind="deterministic",
         modes=("coc", "dnd", "custom"),
         service="app.application.game_service:GameService.gm_assist",

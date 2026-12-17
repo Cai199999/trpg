@@ -1,0 +1,97 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/coc_multiplayer_acceptance_20261217.db",
+  "scenario_human_kp_two_players_ai_assist": {
+    "room_id": 1,
+    "start_elapsed_seconds": 5.35,
+    "out_of_turn_error": "NOT_YOUR_TURN",
+    "turn_violation_events": 1,
+    "actions": [
+      {
+        "profile_id": 4,
+        "action": "我举着手电检查大厅里的旧钟和墙上的家族画像",
+        "error": "",
+        "elapsed_seconds": 22.51
+      },
+      {
+        "profile_id": 5,
+        "action": "我观察壁炉附近的痕迹，并询问管家今晚的访客",
+        "error": "",
+        "elapsed_seconds": 9.71
+      }
+    ],
+    "action_authors": [
+      "验收玩家二",
+      "验收玩家三"
+    ],
+    "gm_assist_source": "llm_kp_assist",
+    "gm_assist_reply_preview": "一、维尔太太不必被逼问才开口——给她一个职责动作：拎灯往楼上走，说镜厅的灯该添油了、盖布也得掀开通风。她其实是乐意有人上楼看一眼的，这个动作既顺手把两人引向镜厅，又不泄她的底。\n\n二、到了镜厅，请先让威廉自己抬一下手或转头，再等倒影慢半拍。是否察觉可交给艾达的观察，或暗骰处理；她若看见节奏不对，正好撞上她研究梦游的私心，可在密语里提示她记下一笔。\n\n三、提醒",
+    "assist_adoption": {
+      "queries": 1,
+      "narrations": 1,
+      "rate": 1.0
+    },
+    "message_roles": [
+      "KP",
+      "KP 密语",
+      "系统",
+      "验收玩家三",
+      "验收玩家二"
+    ],
+    "gm_secret_roles": [
+      "KP 密语"
+    ],
+    "has_gm_or_dm_role": false,
+    "current_node": "kn_02",
+    "room_status": "playing"
+  },
+  "scenario_ai_host_two_players_ai_companion": {
+    "room_id": 2,
+    "start_elapsed_seconds": 9.64,
+    "actions": [
+      {
+        "profile_id": 1,
+        "action": "我检查大厅旧钟与画像",
+        "error": "",
+        "elapsed_seconds": 10.72
+      },
+      {
+        "profile_id": 4,
+        "action": "我观察管家和门口留下的脚印",
+        "error": "",
+        "elapsed_seconds": 10.26
+      }
+    ],
+    "ai_member_id": 6,
+    "ai_proposal": {
+      "status": "proposed",
+      "proposal_id": "8c4673efb393",
+      "action_preview": "我先蹲下量一量另一双脚印的尺码和走向，再顺着泥水查它从哪儿进来的。"
+    },
+    "accepted": true,
+    "ai_messages": 2,
+    "event_types": {
+      "room.created": 1,
+      "member.joined": 2,
+      "member.ready": 1,
+      "session.started": 1,
+      "narrative.completed": 4,
+      "room.chat": 3,
+      "action.declared": 3,
+      "check.resolved": 4,
+      "agent.tool_call": 7,
+      "clue.discovered": 1,
+      "state.changed": 8,
+      "node.beat": 2,
+      "effect.applied": 1,
+      "node.resolved": 1,
+      "memory.highlight": 1,
+      "world.change": 2,
+      "hint.offered": 1,
+      "narration.flagged": 1
+    },
+    "current_node": "kn_03",
+    "room_status": "playing"
+  }
+}

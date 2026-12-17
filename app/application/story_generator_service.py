@@ -34,6 +34,7 @@ from app.domain.story_depth import ensure_story_depth
 from app.domain.story_planning import ensure_story_planning
 from app.domain.story_truth import build_gm_truth, validate_clues_against_gm_truth
 from app.config import settings
+from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.tags import TAG_LOOKUP, tag_labels, tags_by_category
 from app.infrastructure.llm.base import reasoning_effort_param
 
@@ -370,6 +371,7 @@ class StoryGeneratorService:
                     parts.append(hook_text[:160])
                 other_parts.append("（" + "；".join(parts) + "）")
             premise += " 同行调查者：" + "、".join(other_parts) + "。"
+        master_label = master_label_for_ruleset(ruleset_id)
         if isinstance(story_brief, dict):
             synopsis = str(story_brief.get("synopsis") or "").strip()
             notes = [
@@ -378,9 +380,9 @@ class StoryGeneratorService:
                 if str(note).strip()
             ]
             if synopsis:
-                premise += f" GM 确认方向：{synopsis[:160]}"
+                premise += f" {master_label} 确认方向：{synopsis[:160]}"
             if notes:
-                premise += f" GM 修改意见：{'；'.join(notes[-3:])[:160]}"
+                premise += f" {master_label} 修改意见：{'；'.join(notes[-3:])[:160]}"
         opening = (
             f"{premise} 你站在故事的入口，周围的一切都在暗示这里发生过什么。"
             "你下一步做什么？"
@@ -705,8 +707,8 @@ class StoryGeneratorService:
                 "recommended_capabilities": [],
                 "links": [],
                 "guidance": {
-                    "story": "故事仍在筹备中，角色与 GM 确认后生成正式节点。",
-                    "standard": "等待 GM 确认与玩家角色。",
+                    "story": f"故事仍在筹备中，角色与 {master_label_for_ruleset(ruleset_id)} 确认后生成正式节点。",
+                    "standard": f"等待 {master_label_for_ruleset(ruleset_id)} 确认与玩家角色。",
                     "hardcore": "尚未锁定。",
                 },
             }

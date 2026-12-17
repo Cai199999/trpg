@@ -16,6 +16,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.domain.mode_labels import master_label_for_ruleset
 from app.infrastructure.db.models import Event, Room, SessionArchive
 from app.infrastructure.db.repository import GameRepository
 
@@ -170,11 +171,11 @@ def _event_category(event: Event) -> str:
     return "narrative"
 
 
-def _event_role(event: Event) -> str:
+def _event_role(event: Event, master_label: str = "GM") -> str:
     if event.type == "action.declared":
         return "玩家"
     if event.type == "narrative.completed":
-        return "GM"
+        return master_label
     if event.type == "check.resolved":
         return "系统"
     if event.type == "npc.response":
@@ -626,7 +627,9 @@ class RetrievalService:
             remaining = max(0, top_k - len(balanced))
             selected = balanced + overflow[:remaining]
 
-        items = self._fit_items(selected, sources)
+        items = self._fit_items(
+            selected, sources, master_label=master_label_for_ruleset(room.ruleset_id)
+        )
         source_counts: dict[str, int] = {}
         for item in items:
             key = str(item.get("source") or "unknown")
@@ -769,7 +772,11 @@ class RetrievalService:
         ]
 
     def _fit_items(
-        self, hits: list[tuple[float, Event]], sources: dict[int, str]
+        self,
+        hits: list[tuple[float, Event]],
+        sources: dict[int, str],
+        *,
+        master_label: str = "GM",
     ) -> list[dict[str, Any]]:
         """按字符预算裁剪，再按时间顺序输出，方便模型理解先后关系。"""
         items: list[dict[str, Any]] = []
@@ -784,7 +791,7 @@ class RetrievalService:
                 {
                     "seq": event.seq,
                     "type": event.type,
-                    "role": _event_role(event),
+                    "role": _event_role(event, master_label),
                     "category": _event_category(event),
                     "text": text,
                     "score": round(score, 2),
