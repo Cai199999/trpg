@@ -292,6 +292,7 @@ P0 已完成并固化，后续按 P1 → P2 推进。
 | --- | --- |
 | 全局架构层与模块归属 | `docs/architecture/PLATFORM_LAYERS.md`、`docs/architecture/layers.json` |
 | 当前平台总图谱/交接（本文件） | `docs/memory/2026-12-17_platform_map_and_evolution_handoff.md` |
+| 2026-12-17 后续演进计划与交接文档（v6 新入口） | `docs/memory/2026-12-17_followup_evolution_plan_v6_and_handoff.md` |
 | 当前演进计划 v5（P0/P1/P2 全量） | `docs/memory/2026-12-16_followup_evolution_plan_v5.md` |
 | P0 真实基线验收细节 | `docs/memory/2026-12-17_story_flywheel_p0_baseline_acceptance.md` |
 | 故事 Agent 拆分与飞轮拆分演进计划（含 git 基线/回退） | `docs/memory/2026-12-17_story_agent_split_evolution_plan.md` |

@@ -3,6 +3,7 @@
 > 基线：拆分前版本已打 git tag `story-agent-v1-baseline`（提交 `dec8620`）。
 > 回退方式：`git checkout story-agent-v1-baseline` 或对拆分提交执行 `git revert`。
 > 目标：把“故事 Agent”明确拆成 **故事生成 Agent** 与 **对局主持 Agent**，并把原有故事飞轮拆成生成质量飞轮与交互体验飞轮；本文件为后续阶段演进的固化计划。
+> 当前阶段 3 首轮已落地；最新总交接与后续计划（v6）见 `docs/memory/2026-12-17_followup_evolution_plan_v6_and_handoff.md`。
 
 ## 一、职责边界
 
