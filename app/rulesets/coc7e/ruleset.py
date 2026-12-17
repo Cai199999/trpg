@@ -991,19 +991,113 @@ class CoC7eRuleSet:
                 brief="对抗检定；比较成功等级。",
             ),
             ToolSpec(
+                name="coc_combat_start",
+                description=(
+                    "开始简化回合制战斗：按 DEX/先攻降序排列队伍与敌人，建立轮次、"
+                    "当前行动者与敌人 HP。玩家明确开始战斗或攻击敌对目标时先调用本工具，"
+                    "再用 coc_attack 或 coc_combat_end_turn 行动；敌方回合由引擎自动结算。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "enemies": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                                "type": "object",
+                                "required": ["name"],
+                                "properties": {
+                                    "id": {"type": "string"},
+                                    "name": {"type": "string"},
+                                    "hp": {"type": "integer", "minimum": 1},
+                                    "dex": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100,
+                                    },
+                                    "attack_skill": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100,
+                                    },
+                                    "dodge": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 100,
+                                    },
+                                    "damage": {"type": "string"},
+                                    "skill": {"type": "string"},
+                                },
+                                "additionalProperties": True,
+                            },
+                        },
+                        "reason": {"type": "string"},
+                    },
+                    "required": ["enemies"],
+                    "additionalProperties": True,
+                },
+                handler_key="coc_combat_start",
+                brief="开始简化回合制战斗，按先攻排序并建立轮次。",
+            ),
+            ToolSpec(
                 name="coc_attack",
-                description="攻击检定；命中后掷伤害并加伤害加值。",
+                description=(
+                    "攻击检定；未开始战斗时做单次攻击检定。战斗进行中必须指定 target"
+                    "（敌方 id 或名称），且只能由当前行动者行动；攻击对目标闪避做对抗检定，"
+                    "命中后才造成伤害，随后推进回合并自动结算敌方回合。可用 weapon 指定"
+                    "角色卡武器，或用 skill/damage 指定技能与伤害。"
+                ),
                 parameters={
                     "type": "object",
                     "properties": {
                         "kind": {"const": "attack"},
+                        "actor": {"type": "string"},
+                        "target": {"type": "string"},
+                        "weapon": {"type": "string"},
                         "skill": {"type": "string"},
                         "damage": {"type": "string"},
                     },
                     "additionalProperties": True,
                 },
-                handler_key="check",
-                brief="攻击检定；命中后掷伤害。",
+                handler_key="coc_attack",
+                brief="攻击检定；战斗中对抗目标闪避，命中后掷伤害并推进回合。",
+            ),
+            ToolSpec(
+                name="coc_combat_end_turn",
+                description=(
+                    "结束当前玩家的战斗回合（闪避、观察、使用道具、交谈、准备撤退等"
+                    "非攻击行动）。defend=true 表示进入防御姿态，下一次被攻击时闪避"
+                    "获得 1 个奖励骰；随后自动推进到下一名角色并结算敌方回合。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "actor": {"type": "string"},
+                        "defend": {"type": "boolean"},
+                        "description": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="coc_combat_end_turn",
+                brief="结束当前战斗回合，可声明防御姿态。",
+            ),
+            ToolSpec(
+                name="coc_combat_end",
+                description=(
+                    "结束当前简化战斗（玩家逃脱、敌人投降或场景转换时使用）。"
+                    "outcome 可为 fled 或 resolved。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "actor": {"type": "string"},
+                        "outcome": {"enum": ["fled", "resolved"]},
+                        "reason": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="coc_combat_end",
+                brief="结束当前战斗（逃脱/收场）。",
             ),
             ToolSpec(
                 name="coc_damage",
@@ -1021,20 +1115,28 @@ class CoC7eRuleSet:
             ),
             ToolSpec(
                 name="coc_first_aid",
-                description="急救：恢复少量 HP。",
+                description=(
+                    "急救：每次受伤后只能尝试一次。非濒死目标回复 1 HP；"
+                    "濒死目标进行急救检定，成功则稳定并移除濒死。"
+                    "战斗进行中仅当前行动者可以对自身或队友使用。"
+                ),
                 parameters={
                     "type": "object",
-                    "properties": {"delta": {"type": "integer"}},
+                    "properties": {
+                        "actor": {"type": "string"},
+                        "target": {"type": "string"},
+                        "delta": {"type": "integer"},
+                    },
                     "additionalProperties": True,
                 },
-                handler_key="effect",
-                brief="急救恢复 HP。",
+                handler_key="coc_first_aid",
+                brief="急救回复 1 HP 或稳定濒死；每次受伤只能一次。",
             ),
             ToolSpec(
                 name="coc_death_save",
                 description=(
-                    "濒死角色的 CON 死亡豁免；成功稳定，失败死亡。"
-                    "仅在角色带有“濒死”状态时使用。"
+                    "濒死角色的 CON 死亡豁免；成功稳定（移除濒死并标记稳定），"
+                    "失败死亡。仅在角色带有“濒死”状态时使用。"
                 ),
                 parameters={
                     "type": "object",
@@ -1597,6 +1699,10 @@ class CoC7eRuleSet:
             "掷出 ≤ 目标为成功；困难取半值，极难取五分之一。\n"
             "成功等级：01 大成功，100（或目标<50 时 96-99）大失败。\n"
             "理智检定按模组给定的成功/失败损失扣除 SAN；单次损失 ≥5 触发临时疯狂。\n"
+            "战斗为简化回合制：先 coc_combat_start，再按当前行动者用 coc_attack 或 "
+            "coc_combat_end_turn；攻击对目标闪避做对抗检定，命中才扣血；不要自行判定命中、伤害或死亡。\n"
+            "单次伤害达到重伤阈值会触发重伤并做 CON 保持意识检定；HP 归零进入濒死；"
+            "濒死可用 coc_death_save 或急救稳定，每次受伤后急救只能尝试一次。\n"
             "HP/MP/SAN/幸运的变化必须通过工具执行；不要自行修改角色数值。\n"
             "叙事只使用原创内容，不引用第三方规则书原文。"
         )

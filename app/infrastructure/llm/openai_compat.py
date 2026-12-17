@@ -125,6 +125,13 @@ _UNIVERSAL_TOOLS = frozenset(
         # 失败检定后的玩家补救手段必须在任何意图下保留说明。
         "coc_spend_luck",
         "coc_push_check",
+        # 简化回合制战斗与重伤/濒死工具。
+        "coc_combat_start",
+        "coc_attack",
+        "coc_combat_end_turn",
+        "coc_combat_end",
+        "coc_first_aid",
+        "coc_death_save",
     }
 )
 
@@ -221,6 +228,40 @@ def _render_keeper_contract(keeper: dict[str, Any] | None) -> str:
     lines = [f"【{keeper.get('label') or 'CoC 守秘人契约'}】"]
     for index, principle in enumerate(keeper.get("principles") or [], 1):
         lines.append(f"{index}. {principle}")
+    return "\n".join(lines)
+
+
+def _render_combat(context: dict[str, Any]) -> str:
+    combat = context.get("combat")
+    if not isinstance(combat, dict) or not combat.get("combatants"):
+        return ""
+    if not combat.get("active"):
+        return ""
+    lines = ["【简化回合制战斗】"]
+    current_name = str(combat.get("current_name") or "")
+    current_id = str(combat.get("current_id") or "")
+    lines.append(
+        f"- 轮次 {combat.get('round')}；当前行动者：{current_name or '无'}"
+        + (f"（{current_id}）" if current_id else "")
+    )
+    for item in combat.get("combatants") or []:
+        if not isinstance(item, dict):
+            continue
+        status = (
+            "已倒下"
+            if item.get("defeated")
+            else f"HP {item.get('hp')}/{item.get('max_hp')}"
+        )
+        conditions = "、".join(str(c) for c in (item.get("conditions") or []))
+        extra = f"；状态：{conditions}" if conditions else ""
+        lines.append(
+            f"- {item.get('name')}（{item.get('id')}，{item.get('side')}）："
+            f"{status}{extra}"
+        )
+    lines.append(
+        "- 当前行动者用 coc_attack 攻击或 coc_combat_end_turn 结束回合/防御；"
+        "命中、伤害、重伤、濒死与敌方自动回合都由工具裁决，不要自行改 HP 或宣告命中/死亡。"
+    )
     return "\n".join(lines)
 
 
@@ -480,6 +521,24 @@ def _render_tool_guidance(context: dict[str, Any]) -> str:
             "玩家明确要求推骰/孤注一掷并给出新方法时调用 coc_push_check，"
             "approach 必须写清新方法；推骰失败必须描述更严重的后果，不得重复推同一次检定。"
         )
+    if _tool_available(context, "coc_combat_start"):
+        lines.append(
+            "玩家明确开始战斗或攻击敌对目标时，先调用 coc_combat_start 建立回合制战斗，"
+            "再按当前行动者调用 coc_attack 或 coc_combat_end_turn；不要不经工具直接宣告伤害或死亡。"
+        )
+    if _tool_available(context, "coc_attack"):
+        lines.append(
+            "战斗进行中只能用 coc_attack 让当前行动者攻击指定敌人，命中后由工具扣血并推进回合；"
+            "不要自行计算闪避、伤害或把敌方回合当成玩家回合。"
+        )
+    if _tool_available(context, "coc_combat_end_turn"):
+        lines.append(
+            "当前行动者不做攻击时调用 coc_combat_end_turn（可用 defend=true 防御，下一次被攻击闪避+1奖励骰）。"
+        )
+    if _tool_available(context, "coc_first_aid"):
+        lines.append(
+            "急救调用 coc_first_aid：每次受伤只能尝试一次；濒死目标急救成功可稳定，非濒死回复 1 HP。"
+        )
     if _tool_available(context, "coc_death_save"):
         lines.append("角色进入濒死时调用 coc_death_save 做 CON 豁免，不要自行宣告死亡或稳定。")
     if _tool_available(context, "coc_mythos_gain"):
@@ -539,6 +598,14 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "intent_hint 只用于统计与提示，不限制可用工具。",
             "只可规划当前工具目录列出的工具；目录未列出的工具不得调用。",
         ]
+        combat = context.get("combat")
+        if isinstance(combat, dict) and combat.get("active"):
+            parts.append(
+                f"战斗进行中：当前行动者是 {combat.get('current_name')}"
+                f"（{combat.get('current_id')}），轮次 {combat.get('round')}。"
+                "若玩家执行攻击，必须规划 coc_attack 且只让当前行动者行动；"
+                "非攻击行动规划 coc_combat_end_turn。不要直接旁白伤害或跳过回合。"
+            )
         recent_check = context.get("recent_check")
         if isinstance(recent_check, dict) and recent_check.get("skill"):
             luck_quote = recent_check.get("luck_spend")
@@ -862,6 +929,7 @@ def build_system_prompt_with_sections(
     add("retrieval", _render_retrieval_evidence(context))
     add("style_guide", _render_style_guide(context))
     add("scene_keyframe", _render_scene_keyframe(context))
+    add("combat", _render_combat(context))
     add("narrative_signals", _render_narrative_signals(context))
     add("perspective_keyframe", _render_perspective_keyframe(context))
     add("narration_swipe", _render_narration_swipe(context))
@@ -897,6 +965,7 @@ def _user_context(context: dict[str, Any]) -> dict[str, Any]:
     # 1) 诊断元数据只服务内部观测（快照/引导），模型读完也不需要。
     payload.pop("context_meta", None)
     payload.pop("scene_keyframe", None)
+    payload.pop("combat", None)
     payload.pop("narrative_signals", None)
     payload.pop("style_guide", None)
     payload.pop("worldbook", None)

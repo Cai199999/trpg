@@ -125,3 +125,63 @@
 - 继续补 P0-3/4：战斗闪避/反击对抗、护甲参与伤害、贯穿/大成功效果、重伤 CON 保持意识、濒死恶化、急救次数与限制、医学/手术区分；
 - P0-5 疯狂运行时持续/恢复需先确认用户记忆中的实现位置；未确认前不重做已有表数据与触发；
 - P4-4 模组扩充、P4-5 共享 Redis 前缀授权后实连。
+
+## 七、P4-3 战斗简化回合制与重伤/濒死链（2026-12-17）
+
+### 范围（用户确认）
+- 战斗做**简化版回合制**，保留通用经验供后续 DnD 复用；
+- **护甲不做**（现有护甲字段保留展示，不参与减伤）；
+- 重伤/濒死链做简化版。
+
+### 实现
+- 通用战斗状态机 `app/domain/combat.py`（规则无关，已登记 L3 层）：
+  - 参与者字段：id/name/side/kind/initiative/hp/max_hp/conditions/defeated/data；
+  - 先攻降序、稳定同值排序、回合推进、跳过倒下者、轮次递增、双方存活判定与结束结果；
+  - 后续 DnD 可直接复用该状态结构，只替换规则集适配（先攻/AC/攻击/豁免）。
+- CoC 适配 `app/rulesets/coc7e/combat.py`：
+  - 敌方简化默认配置 `DEFAULT_ENEMY_PROFILE`（hp/dex/attack_skill/dodge/damage/skill，可在工具有逐个覆盖）；
+  - `resolve_opposed_attack`：攻击对目标闪避做对抗检定，攻击成功且对抗获胜才命中；命中掷伤害并加近战伤害加值，火器不加伤害加值；
+  - 重伤/濒死参数 `COMBAT_RULES`：每轮濒死损失 1、急救回复 1。
+- 新工具与改造：
+  - `coc_combat_start`：创建队伍+敌人战斗记录，按 DEX 排先攻；若敌人先手自动结算敌方回合直到玩家回合；
+  - `coc_attack`：未开战保留旧单次检定；战斗中必须指定 target，只允许当前行动者行动，命中扣血并推进回合，敌方回合自动结算；
+  - `coc_combat_end_turn`：结束当前玩家回合（跨过攻击），`defend=true` 防御姿态使下一次被攻击闪避 +1 奖励骰；
+  - `coc_combat_end`：逃脱/收场结束战斗；
+  - `coc_first_aid` 独立处理器：每次受伤只能一次（新伤重置）；非濒死回复 1 HP；濒死目标由队友急救检定成功稳定；
+  - `coc_death_save`：成功移除濒死并加稳定/昏迷；失败加死亡；
+  - `_apply_combat_conditions`：重伤触发 CON 保持意识检定（失败昏迷），HP 0 进入濒死/昏迷；濒死回合累计达到最大 HP 判定死亡；
+  - `_scene_state` 改为深拷贝，修复嵌套 combat 状态原地修改后 SQLAlchemy 不落库的问题。
+- 上下文与提示：
+  - `ContextService` 增加 `combat` 摘要（轮次、当前行动者、双方 HP/状态），规划阶段明确按当前行动者用 `coc_attack` / `coc_combat_end_turn`；
+  - 系统提示渲染简化战斗规则与工具指引；新战斗工具加入通用工具说明；
+  - `coc_attack` 的 weapon 参数找不到角色卡武器时按 skill/damage 或默认徒手回退，不把“拳头”等语义描述升级为失败。
+
+### 测试
+- `tests/test_coc_combat.py` 新增 10 用例：
+  - 通用回合/先攻/轮次/结束结果；
+  - 开战与越回合拒绝；
+  - 对抗闪避命中/伤害/敌方自动回合/状态落库；
+  - 防御姿态奖励骰；
+  - 击杀最后敌人结束战斗；
+  - 显式结束战斗持久化；
+  - 重伤 CON 失败昏迷与濒死；
+  - 急救每次受伤一次/新伤重置；
+  - 队友急救稳定濒死；
+  - 对抗攻击规则辅助函数。
+
+### 真实模型验收（`scripts/coc_combat_acceptance.py`，`deepseek-flash`）
+- 新房间 `room_id=93`，CoC7e《十三声钟响》记者艾琳·布莱克；`passed=true`。
+- 回合制战斗：
+  - 第一次真实行动模型调用 `coc_attack`（拳头/格斗）未命中；暴徒自动回合未命中；
+  - 第二次真实行动模型调用 `coc_attack` 命中，伤害 10（暴徒 HP 15→5）；暴徒自动回合命中玩家，伤害 3；战斗轮次推进；
+  - 显式 `coc_combat_end(outcome=resolved)` 正常结束并持久化。
+- 重伤/急救/濒死：
+  - 轻微伤害后真实行动模型调用 `coc_first_aid` 回复 1 HP（HP 5→6）；再次要求急救时模型正确叙述无法重复，未产生第二次治疗事件，`first_aid_used=true`；
+  - 单次伤害 6 ≥ 半血阈值 5 触发 `combat.major_wound`，CON 掷出 98/55 失败 → `重伤`+`昏迷`，HP 归零进入 `濒死`，`lifecycle_status=dying`；
+  - 真实行动模型调用 `coc_death_save`，CON 成功 → 移除 `濒死`，加 `稳定`/`昏迷`，`lifecycle_status=stable`。
+- 产物：`data/golden/eval/coc_combat_acceptance_20261217.json`。
+
+### 回归与边界
+- 全量测试：**931 passed**；分层检查：**PASS**（11 层 / 140 app 模块 / 0 未归属）。
+- 明确不做：护甲减伤；贯穿/大成功额外效果；火器射程/装填/故障；近战 maneuver；多目标；医学/手术区分。
+- P4-3 下一步：P0-5 疯狂运行时持续/恢复口径确认；P4-4 模组扩充；P4-5 Redis 前缀授权后实连。

@@ -1,0 +1,365 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "",
+  "room_id": 93,
+  "ruleset_id": "coc7e",
+  "module_id": "the_thirteenth_bell",
+  "character": "reporter",
+  "combat": {
+    "started_ok": true,
+    "started": {
+      "started": true,
+      "reason": "一个持刀暴徒堵住了走廊",
+      "id": "combat:93:cbd6b6c0",
+      "active": true,
+      "round": 1,
+      "current_id": "pc:102",
+      "current_name": "艾琳·布莱克",
+      "order": [
+        "pc:102",
+        "enemy:thug"
+      ],
+      "combatants": [
+        {
+          "id": "pc:102",
+          "name": "艾琳·布莱克",
+          "side": "party",
+          "kind": "pc",
+          "hp": 11,
+          "max_hp": 11,
+          "conditions": [],
+          "defeated": false,
+          "defeated_reason": "",
+          "defending": false
+        },
+        {
+          "id": "enemy:thug",
+          "name": "持刀暴徒",
+          "side": "foe",
+          "kind": "enemy",
+          "hp": 15,
+          "max_hp": 15,
+          "conditions": [],
+          "defeated": false,
+          "defeated_reason": "",
+          "defending": false
+        }
+      ],
+      "outcome": "",
+      "ended_reason": "",
+      "combat": {
+        "id": "combat:93:cbd6b6c0",
+        "active": true,
+        "round": 1,
+        "current_id": "pc:102",
+        "current_name": "艾琳·布莱克",
+        "order": [
+          "pc:102",
+          "enemy:thug"
+        ],
+        "combatants": [
+          {
+            "id": "pc:102",
+            "name": "艾琳·布莱克",
+            "side": "party",
+            "kind": "pc",
+            "hp": 11,
+            "max_hp": 11,
+            "conditions": [],
+            "defeated": false,
+            "defeated_reason": "",
+            "defending": false
+          },
+          {
+            "id": "enemy:thug",
+            "name": "持刀暴徒",
+            "side": "foe",
+            "kind": "enemy",
+            "hp": 15,
+            "max_hp": 15,
+            "conditions": [],
+            "defeated": false,
+            "defeated_reason": "",
+            "defending": false
+          }
+        ],
+        "outcome": "",
+        "ended_reason": ""
+      },
+      "auto_actions": [],
+      "round_ticks": []
+    },
+    "narration_preview": "你们这一拳结结实实砸在暴徒肋侧，他闷哼弯下腰，刀几乎脱手，踉跄退到门边。可他喘息间回手一挥，刀锋擦过你们前臂，火辣一疼，血顺着手腕滴落。\n\n他半边身子顶着那扇虚掩的门，眼里是孤注一掷的狠劲，刀尖微微下压。你们是趁他立足未稳再压上去，还是先看清这扇门和外面的人？",
+    "attempts": [
+      {
+        "action": "我握紧拳头冲上去，狠狠挥拳攻击那个持刀暴徒，把它逼退。",
+        "elapsed_seconds": 6.08,
+        "error": "",
+        "model_error": "",
+        "narration_preview": "你们挥出的拳头只擦过湿冷的空气，重心一偏，暴徒的刀紧跟着劈来，你们下意识侧身，刀锋在石板上划出一声刺耳的摩擦。\n\n他退半步又逼回来，喘着气，眼角却越过你们，往钟楼虚掩的黑门里瞟了一眼，握刀的手明显更用力了。这扇门后面到底有什么，让他此刻比你们还紧张？",
+        "tool_calls": [
+          {
+            "tool": "coc_attack",
+            "ok": true,
+            "error": null
+          }
+        ],
+        "combat_attacks": [
+          {
+            "actor": {
+              "id": "pc:102",
+              "name": "艾琳·布莱克"
+            },
+            "target_name": "持刀暴徒",
+            "hit": false,
+            "damage": 0,
+            "auto": null,
+            "roll": 97,
+            "defense_roll": 16,
+            "target_hp_after": 15
+          },
+          {
+            "actor": {
+              "id": "enemy:thug",
+              "name": "持刀暴徒"
+            },
+            "target_name": "艾琳·布莱克",
+            "hit": false,
+            "damage": 0,
+            "auto": true,
+            "roll": 47,
+            "defense_roll": 22,
+            "target_hp_after": 11
+          }
+        ]
+      },
+      {
+        "action": "我继续追击持刀暴徒，找机会再挥拳打它。",
+        "elapsed_seconds": 10.02,
+        "error": "",
+        "model_error": "",
+        "narration_preview": "你们这一拳结结实实砸在暴徒肋侧，他闷哼弯下腰，刀几乎脱手，踉跄退到门边。可他喘息间回手一挥，刀锋擦过你们前臂，火辣一疼，血顺着手腕滴落。\n\n他半边身子顶着那扇虚掩的门，眼里是孤注一掷的狠劲，刀尖微微下压。你们是趁他立足未稳再压上去，还是先看清这扇门和外面的人？",
+        "tool_calls": [
+          {
+            "tool": "coc_attack",
+            "ok": true,
+            "error": null
+          }
+        ],
+        "combat_attacks": [
+          {
+            "actor": {
+              "id": "pc:102",
+              "name": "艾琳·布莱克"
+            },
+            "target_name": "持刀暴徒",
+            "hit": true,
+            "damage": 10,
+            "auto": null,
+            "roll": 50,
+            "defense_roll": 94,
+            "target_hp_after": 5
+          },
+          {
+            "actor": {
+              "id": "enemy:thug",
+              "name": "持刀暴徒"
+            },
+            "target_name": "艾琳·布莱克",
+            "hit": true,
+            "damage": 3,
+            "auto": true,
+            "roll": 1,
+            "defense_roll": 65,
+            "target_hp_after": 8
+          }
+        ]
+      }
+    ],
+    "hit_found": true,
+    "hit_payload": {
+      "skill": "fighting_brawl",
+      "roll": 50,
+      "target": 50,
+      "degree": "regular",
+      "success": true,
+      "state": "success",
+      "hit": true,
+      "damage": 10,
+      "target_name": "持刀暴徒",
+      "target_hp_before": 15,
+      "target_hp_after": 5,
+      "actor": {
+        "id": "pc:102",
+        "name": "艾琳·布莱克"
+      },
+      "combat_round": 2
+    },
+    "auto_enemy_turns": 2,
+    "current_combat": {
+      "weapons": [
+        {
+          "id": "revolver",
+          "name": "左轮手枪",
+          "skill": "firearms_handgun",
+          "damage": "1d10"
+        }
+      ],
+      "armor": 0,
+      "conditions": [],
+      "first_aid_used": false
+    },
+    "recent_events": [
+      "combat.started",
+      "combat.attack",
+      "combat.attack",
+      "combat.attack",
+      "combat.attack"
+    ],
+    "passed": true,
+    "ended_ok": true
+  },
+  "major_wound_first_aid": {
+    "minor_damage_ok": true,
+    "sheet_after_minor_damage": {
+      "conditions": [],
+      "lifecycle_status": "",
+      "hp": 5
+    },
+    "attempts": [
+      {
+        "action": "我撕下衣角，给自己流血的伤口做一次急救包扎。",
+        "elapsed_seconds": 7.14,
+        "error": "",
+        "model_error": "",
+        "narration_preview": "你们撕下衣角按住前臂，勒紧布条后，血慢慢止住，动作也重新稳了下来。等你们抬眼，门边那道身影已挪开半步，喘息声不再像刚才那样咄咄逼人。\n\n虚掩的木门被风顶开一条缝，月光斜斜地照上门板内侧——几道深深的抓痕从里朝外划过，木刺翻卷，像是有人被关在里面，用指甲拼命往外抠。旅店老板咳了一声，把话头岔到夜潮上。你们打算凑近看那道门缝，还是先留意门边的人？",
+        "tool_calls": [
+          {
+            "tool": "coc_first_aid",
+            "ok": true,
+            "error": null
+          }
+        ],
+        "first_aid_events": [
+          {
+            "healed": 1,
+            "dying": false,
+            "stabilized": false,
+            "hp": 6
+          }
+        ]
+      },
+      {
+        "action": "我再给自己包扎一次，看看能不能多恢复一点。",
+        "elapsed_seconds": 13.67,
+        "error": "",
+        "model_error": "",
+        "narration_preview": "你们解开布条重新缠紧，伤口早已被压住，再绕一圈只是松松垮垮地贴着皮肤——既没再渗血，也没见好转。夜里的潮气黏在布料上，这样的处置撑不了太久。\n\n旅店老板顺势说起盐沼的湿气专挑伤口钻，劝你们回旅店歇到天亮；话说到一半，钟楼上方传来一声闷响，像有人在木梯上踩了一步，他立刻闭了嘴，笑着把视线挪向别处。这声闷响，你们打算顺着它往上探，还是先留住老板把话问清？",
+        "tool_calls": [],
+        "first_aid_events": []
+      }
+    ],
+    "first_aid_event_count": 1,
+    "new_first_aid_events": 1,
+    "sheet_after_first_aid": {
+      "conditions": [],
+      "hp": 6,
+      "first_aid_used": true
+    },
+    "first_aid_passed": true,
+    "major_wound_damage_ok": true,
+    "major_wound_event": {
+      "damage": 6,
+      "threshold": 5,
+      "hp": 0,
+      "name": "艾琳·布莱克",
+      "consciousness_check": {
+        "success": false,
+        "roll": 98,
+        "target": 55,
+        "degree": "failure",
+        "state": "failure"
+      },
+      "conditions": [
+        "重伤",
+        "昏迷"
+      ]
+    },
+    "sheet_after_major_wound": {
+      "conditions": [
+        "重伤",
+        "昏迷",
+        "濒死"
+      ],
+      "lifecycle_status": "dying",
+      "hp": 0
+    },
+    "passed": true
+  },
+  "dying_death_save": {
+    "damage_ok": true,
+    "downed_event": {
+      "hp": 0,
+      "name": "艾琳·布莱克"
+    },
+    "sheet_after_down": {
+      "conditions": [
+        "重伤",
+        "昏迷",
+        "濒死"
+      ],
+      "lifecycle_status": "dying",
+      "hp": 0,
+      "dying": true
+    },
+    "attempts": [
+      {
+        "action": "我努力保持清醒，进行 CON 死亡豁免，看看能不能稳住伤势。",
+        "elapsed_seconds": 10.24,
+        "error": "",
+        "narration_preview": "你们撑着地板重新凝住神思，眼前的广场不再晃动，前臂的伤也没继续恶化——只是呼吸仍旧浅，站久了腿会发软，这样的状态经不起再折腾一趟。\n\n旅店老板见你们稳住，脸上的笑松了一分，却还朝钟楼那扇虚掩的木门瞟。门板近底部留着几道深痕，不像刀劈，也不像风吹朽木，木屑朝外翻着，像有人从门背后死命往外抓。\n\n接下来，你们准备怎么做？",
+        "tool_calls": [
+          {
+            "tool": "coc_death_save",
+            "ok": true,
+            "error": null
+          }
+        ],
+        "death_save_events": [
+          {
+            "success": true,
+            "lifecycle_status": "stable",
+            "conditions": [
+              "重伤",
+              "昏迷",
+              "稳定"
+            ]
+          }
+        ]
+      }
+    ],
+    "new_death_save_events": 1,
+    "death_save_payload": {
+      "success": true,
+      "lifecycle_status": "stable",
+      "conditions": [
+        "重伤",
+        "昏迷",
+        "稳定"
+      ],
+      "stabilized": true
+    },
+    "sheet_after_death_save": {
+      "conditions": [
+        "重伤",
+        "昏迷",
+        "稳定"
+      ],
+      "lifecycle_status": "stable"
+    },
+    "passed": true
+  },
+  "model_error": "",
+  "passed": true
+}

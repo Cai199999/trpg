@@ -17,6 +17,7 @@ from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.coc_skills import social_profile
+from app.domain.combat import combat_summary
 from app.domain.content import ContentPack
 from app.domain.item_visibility import public_item_visible
 from app.domain.narration_pacing import scene_pressure_for
@@ -527,11 +528,17 @@ class ContextService:
             or {},
         )
         recent_check = self._recent_check(session, room, room_character)
+        combat_state = state.get("combat")
+        combat_context = combat_summary(
+            combat_state if isinstance(combat_state, dict) else None
+        )
+        state.pop("combat", None)
         return {
             "mode": mode,
             "phase": phase,
             "action": action,
             "recent_check": recent_check,
+            "combat": combat_context,
             "title": room.title,
             "difficulty": room.difficulty,
             # 只保留 Mock/适配器所需字段，避免把完整 run_sheet 注入每次调用。

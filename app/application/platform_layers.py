@@ -151,6 +151,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/domain/coc_skills.py",
             "app/domain/coc_intents.py",
             "app/domain/coc_madness.py",
+            "app/domain/combat.py",
             "app/domain/mode_labels.py",
             "app/domain/character_labels.py",
             "app/domain/character_visibility.py",
