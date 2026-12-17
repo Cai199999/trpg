@@ -1165,6 +1165,24 @@ class CoC7eRuleSet:
                 brief="获得神话知识并降低 SAN 上限。",
             ),
             ToolSpec(
+                name="coc_psychoanalysis",
+                description=(
+                    "精神分析治疗：角色有长期疯狂或需要恢复 SAN 时，对自身或队友进行一次"
+                    "精神分析检定。每个世界日（1440 分钟）只能尝试一次；成功可清除长期疯狂"
+                    "并恢复少量 SAN；永久疯狂/死亡不可恢复。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "actor": {"type": "string"},
+                        "target": {"type": "string"},
+                    },
+                    "additionalProperties": True,
+                },
+                handler_key="coc_psychoanalysis",
+                brief="精神分析：每日一次，成功治疗长期疯狂并恢复 SAN。",
+            ),
+            ToolSpec(
                 name="propose_effect",
                 description=(
                     "提议修改角色资源；LLM 只提议，引擎裁决并写 effect.* 账本。"
@@ -1698,7 +1716,9 @@ class CoC7eRuleSet:
             "当前使用 CoC 7e 兼容规则（非官方）：技能/属性检定掷 1d100，"
             "掷出 ≤ 目标为成功；困难取半值，极难取五分之一。\n"
             "成功等级：01 大成功，100（或目标<50 时 96-99）大失败。\n"
-            "理智检定按模组给定的成功/失败损失扣除 SAN；单次损失 ≥5 触发临时疯狂。\n"
+            "理智检定按模组给定的成功/失败损失扣除 SAN；单次损失 ≥5 触发临时疯狂，"
+            "短暂疯狂会按世界时钟的持续时间自动结束；长期疯狂或 SAN 恢复可用精神分析治疗"
+            "（每个世界日一次，永久疯狂不可恢复）。\n"
             "战斗为简化回合制：先 coc_combat_start，再按当前行动者用 coc_attack 或 "
             "coc_combat_end_turn；攻击对目标闪避做对抗检定，命中才扣血；不要自行判定命中、伤害或死亡。\n"
             "单次伤害达到重伤阈值会触发重伤并做 CON 保持意识检定；HP 归零进入濒死；"

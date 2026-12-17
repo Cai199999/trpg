@@ -10,6 +10,32 @@ from __future__ import annotations
 import random
 from typing import Any
 
+# 简化恢复规则（原创数值，不引用官方规则书原文）。
+RECOVERY_RULES: dict[str, Any] = {
+    "therapy_interval_min": 1440,
+    "san_recovery": "1d3",
+}
+
+
+def schedule_bout(bout: dict[str, Any], world_clock_min: int) -> dict[str, Any]:
+    """给短暂疯狂补上开始与到期世界时钟，用于运行时自动恢复。"""
+    scheduled = dict(bout)
+    started = int(world_clock_min or 0)
+    duration = max(1, int(scheduled.get("duration_min") or 5))
+    scheduled["started_world_clock_min"] = started
+    scheduled["expires_world_clock_min"] = started + duration
+    return scheduled
+
+
+def bout_expired(bout: Any, world_clock_min: int) -> bool:
+    """短暂疯狂是否已到世界时钟到期时间。"""
+    if not isinstance(bout, dict):
+        return False
+    expires = bout.get("expires_world_clock_min")
+    if expires is None:
+        return False
+    return int(world_clock_min or 0) >= int(expires)
+
 BOUTS = (
     {
         "id": "amnesia",

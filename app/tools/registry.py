@@ -41,7 +41,13 @@ from app.rulesets.coc7e.combat import (
 from app.domain.content import ContentPack
 from app.domain.narration_pacing import scene_pressure_for
 from app.domain.effects import EffectChange, EffectProposal, proposal_from_payload
-from app.domain.coc_madness import pick_bout, pick_long_term
+from app.domain.coc_madness import (
+    RECOVERY_RULES,
+    pick_bout,
+    pick_long_term,
+    schedule_bout,
+)
+from app.application.madness_service import MadnessService
 from app.domain.item_visibility import (
     item_capacity,
     public_item_visible,
@@ -140,6 +146,7 @@ class ToolRegistry:
         self.secret_threads = SecretThreadService(repo, analytics=self.analytics)
         self.effects = EffectService(repo)
         self.traits = TraitService(repo)
+        self.madness = MadnessService(repo)
 
     @staticmethod
     def _scene_state(ctx: GameContext) -> dict[str, Any]:
@@ -400,6 +407,9 @@ class ToolRegistry:
                 source_id=str(payload.get("kind") or "check"),
                 reason="check_effect",
             )
+            # 检定效果已写回角色卡；疯狂判定必须基于最新的 SAN/生命值，
+            # 不能再用检定前的旧 sheet 覆盖掉刚扣除的 SAN。
+            sheet = active_sheet(room_character)
 
         # 暗骰只写 DM 频道：玩家消息流、骰子动画与公开事件都看不到。
         payload = self._apply_sanity_consequences(
@@ -693,7 +703,21 @@ class ToolRegistry:
         madness = dict(sheet.get("madness") or {})
         changed = False
         if loss >= 5 and not madness.get("temporary"):
-            bout = pick_bout(f"{ctx.room.id}:{ctx.turn_id}:{loss}")
+            clock = MadnessService.current_world_clock(
+                {
+                    **state,
+                    **{
+                        "world_clock_min": (
+                            state.get("world_clock_min")
+                            if state.get("world_clock_min") is not None
+                            else (ctx.shared_state or {}).get("world_clock_min", 0)
+                        )
+                    },
+                }
+            )
+            bout = schedule_bout(
+                pick_bout(f"{ctx.room.id}:{ctx.turn_id}:{loss}"), clock
+            )
             madness["temporary"] = bout
             label = f"临时疯狂（{bout['name']}）"
             if label not in conditions:
@@ -2671,6 +2695,159 @@ class ToolRegistry:
             "ended": True,
             "combat": combat_rules.combat_summary(combat),
         }
+
+    def _handle_coc_psychoanalysis(self, ctx: GameContext, args: dict) -> dict:
+        """精神分析治疗：每日一次，成功可恢复长期疯狂并回复少量 SAN。"""
+        if ctx.ruleset.descriptor.id != "coc7e":
+            raise ValueError("只有 CoC 规则支持精神分析")
+        actor_key = str(args.get("actor") or "").strip()
+        if actor_key.startswith("pc:"):
+            actor_key = actor_key.split(":", 1)[1]
+        actor_rc, actor_sheet, actor_name = self._resolve_check_actor(
+            ctx, actor_key
+        )
+        target_key = str(args.get("target") or "").strip()
+        if target_key.startswith("pc:"):
+            target_key = target_key.split(":", 1)[1]
+        if target_key:
+            target_rc, target_sheet, target_name = self._resolve_check_actor(
+                ctx, target_key
+            )
+        else:
+            target_rc, target_sheet, target_name = (
+                actor_rc,
+                actor_sheet,
+                actor_name,
+            )
+        conditions = list(target_sheet.get("conditions") or [])
+        madness = dict(target_sheet.get("madness") or {})
+        if (
+            madness.get("permanent")
+            or "永久疯狂" in conditions
+            or str(target_sheet.get("lifecycle_status") or "")
+            in {"dead", "permanent_madness"}
+            or "死亡" in conditions
+        ):
+            raise ValueError("永久疯狂或死亡无法通过精神分析恢复")
+        derived = target_sheet.get("derived") or {}
+        san_before = int(derived.get("san", target_sheet.get("sanity", 0)) or 0)
+        max_san = int(derived.get("max_san", san_before) or san_before)
+        long_term = (
+            madness.get("indefinite")
+            if isinstance(madness.get("indefinite"), dict)
+            else None
+        )
+        if not long_term and san_before >= max_san:
+            raise ValueError("目标没有长期疯狂或理智损失，不需要精神分析")
+
+        state = self._scene_state(ctx)
+        clock = MadnessService.current_world_clock(
+            {
+                **state,
+                "world_clock_min": (
+                    state.get("world_clock_min")
+                    if state.get("world_clock_min") is not None
+                    else (ctx.shared_state or {}).get("world_clock_min", 0)
+                ),
+            }
+        )
+        interval = int(RECOVERY_RULES.get("therapy_interval_min") or 1440)
+        last_clock = madness.get("therapy_last_world_clock_min")
+        if last_clock is not None and clock - int(last_clock) < interval:
+            raise ValueError(
+                f"精神分析需要间隔 {interval} 世界分钟"
+                f"（上次在第 {int(last_clock)} 分钟）"
+            )
+        outcome = CheckService(ctx.ruleset, ctx.pack, settings.dice_seed).resolve(
+            actor_sheet, {"kind": "skill", "skill": "psychoanalysis"}
+        )
+        check_payload = outcome.to_payload()
+        success = str(check_payload.get("state") or "") in {
+            "success",
+            "critical_success",
+        } or bool(check_payload.get("success"))
+        madness["therapy_last_world_clock_min"] = clock
+        recovered_long_term = False
+        long_term_info = dict(long_term) if long_term else {}
+        san_after = san_before
+        san_gain = 0
+        if success:
+            if long_term_info:
+                conditions = [
+                    item
+                    for item in conditions
+                    if not str(item).startswith("长期疯狂")
+                ]
+                madness.pop("indefinite", None)
+                history = list(madness.get("history") or [])
+                history.append(
+                    {
+                        "kind": "indefinite",
+                        "id": long_term_info.get("id"),
+                        "name": long_term_info.get("name"),
+                        "recovered_world_clock_min": clock,
+                    }
+                )
+                madness["history"] = history[-20:]
+                recovered_long_term = True
+            san_expr = str(RECOVERY_RULES.get("san_recovery") or "1d3")
+            recovery_roll = DiceRng(settings.dice_seed).roll(san_expr)
+            san_after = min(max_san, san_before + max(0, int(recovery_roll.total)))
+            san_gain = max(0, san_after - san_before)
+            if san_gain:
+                derived = dict(target_sheet.get("derived") or {})
+                derived["san"] = san_after
+                target_sheet["derived"] = derived
+                if "sanity" in target_sheet:
+                    target_sheet["sanity"] = san_after
+        target_sheet["madness"] = madness
+        target_sheet["conditions"] = conditions
+        if isinstance(target_sheet.get("combat"), dict):
+            target_sheet["combat"]["conditions"] = list(conditions)
+        self.repo.update_character(ctx.session, target_rc, target_sheet)
+        if self.madness.sync_state_flags(ctx.session, ctx.room, state):
+            self._save_scene_state(ctx, state)
+        payload = {
+            "actor": {"name": actor_name},
+            "target": {"name": target_name},
+            "success": success,
+            "check": check_payload,
+            "recovered_long_term": recovered_long_term,
+            "long_term": long_term_info,
+            "san_before": san_before,
+            "san_after": san_after,
+            "san_gain": san_gain,
+            "conditions": list(conditions),
+            "world_clock_min": clock,
+            "next_therapy_world_clock_min": clock + interval,
+        }
+        self.repo.append_event(
+            ctx.session,
+            ctx.room,
+            "sanity.therapy",
+            "table",
+            ctx.visibility or "table",
+            "system",
+            None,
+            payload,
+        )
+        if san_gain:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "state.changed",
+                "table",
+                ctx.visibility or "table",
+                "system",
+                None,
+                {
+                    "field": "sanity",
+                    "before": san_before,
+                    "after": san_after,
+                    "reason": "psychoanalysis",
+                },
+            )
+        return payload
 
     def _handle_coc_death_save(self, ctx: GameContext, args: dict) -> dict:
         sheet = active_sheet(ctx.room_character)
@@ -4691,6 +4868,7 @@ class ToolRegistry:
             },
             canon=True,
         )
+        self.madness.expire_for_room(ctx.session, ctx.room, state)
         return minutes
 
     def _apply_critical_failure_penalty(
@@ -4732,6 +4910,7 @@ class ToolRegistry:
                 },
                 canon=True,
             )
+            self.madness.expire_for_room(ctx.session, ctx.room, state)
         added_flags: list[str] = []
         flags = set(state.get("flags") or [])
         for flag in node.get("critical_failure_flags") or []:

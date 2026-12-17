@@ -204,3 +204,41 @@
   - 操作按钮在选择不合法或发送中禁用；GM 只读查看战斗状态。
 - 测试：`tests/test_coc_combat.py` 新增会话战斗摘要/玩家视角测试与前端资产测试；`node --check app/static/app.js` 通过。
 - 回归：全量测试 **933 passed**；分层检查 **PASS**（11 层 / 140 app 模块 / 0 未归属）。
+
+## 九、P0-5 疯狂运行时持续/恢复（2026-12-17）
+
+### 实现
+- `app/domain/coc_madness.py`：
+  - 新增 `RECOVERY_RULES`（治疗间隔 1440 世界分钟、SAN 恢复 `1d3`）；
+  - `schedule_bout` 为短暂疯狂写入 `started_world_clock_min` / `expires_world_clock_min = started + duration_min`；
+  - `bout_expired` 按世界时钟判断到期。
+- 新增 `app/application/madness_service.py`（L5）：
+  - `expire_for_room` 清理到期 `临时疯狂（…）`、`madness.temporary` 与 `temporary_insanity`/`bout:*` flags，写 `sanity.bout_ended` 与 `madness.history`；
+  - `sync_state_flags` 按角色卡实际状态修正房间 flags（避免残留）。
+- 到期结算接入：
+  - 后台 `WorldClockWorker.run_once` 世界时钟推进后；
+  - `GameService.act` 每回合开始时（在无效回合快照之前，到期恢复不会被回滚）；
+  - `GameService._build_view` / 会话读取时；
+  - 工具层节点 pacing / 大失败推进世界时钟后。
+- `coc_psychoanalysis` 新工具：
+  - 对自身/队友做 `psychoanalysis` 检定；每 1440 世界分钟一次；
+  - 成功清除 `madness.indefinite` 与 `长期疯狂（…）`、同步 flags，并按 `1d3` 恢复 SAN（不超上限）；
+  - 失败仅记录尝试与冷却；永久疯狂/死亡拒绝治疗；
+  - 事件 `sanity.therapy`，SAN 变化另记 `state.changed(field=sanity)`。
+- 顺带修复：理智检定扣 SAN 后，疯狂判定使用检定前旧 sheet 导致 SAN 损失被覆盖的问题——检定效果写回后刷新 sheet。
+
+### 测试
+- 新增 `tests/test_madness_runtime.py` 3 用例：
+  - 短暂疯狂在世界时钟到期前保留、到期后移除条件/flag/状态并写历史与事件；
+  - 精神分析成功清除长期疯狂并恢复 SAN、冷却拦截同日重复、推进 1440 分钟后可再次用于 SAN 恢复；
+  - 永久疯狂拒绝精神分析。
+
+### 真实模型验收（`scripts/coc_madness_acceptance.py`，`deepseek-flash`）
+- 新房间 `room_id=95`，CoC7e《黑鸦堡的雨夜》，艾达·莫罗（SAN 65）；`passed=true`。
+- 短暂疯狂：两次理智损失 7 触发 `临时疯狂（逃跑，5 分钟）` 与 `长期疯狂（反复噩梦）`；时钟 4 分钟时仍存在，时钟 5 分钟到期后移除临时疯狂，保留长期疯狂，产生 `sanity.bout_ended`。
+- 精神分析：真实模型行动调用 `coc_psychoanalysis` 成功，清除长期疯狂并恢复 3 点 SAN（51→54），条件清空，写入 `madness.history` 与 `sanity.therapy`。
+- 产物：`data/golden/eval/coc_madness_acceptance_20261217.json`。
+
+### 回归
+- 全量测试：**936 passed**；分层检查：**PASS**（11 层 / 141 app 模块 / 0 未归属）。
+- 仍待补：恐惧症/躁狂单独触发检定、神话典籍/怪物 SAN 损失表、长期护理/住院等更细治疗流程。

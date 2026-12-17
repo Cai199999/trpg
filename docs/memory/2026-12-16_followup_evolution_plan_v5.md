@@ -382,6 +382,6 @@
 
 ### 下一步
 - P4-3 已完成缺口清点并按用户确认修正：`docs/memory/2026-12-17_coc_rules_gap_inventory.md`；花幸运/推骰、简化回合制战斗、重伤/濒死/急救链已实现并完成真实模型验收（`data/golden/eval/coc_rules_acceptance_20261217.json`、`data/golden/eval/coc_combat_acceptance_20261217.json`）；通用战斗状态机 `app/domain/combat.py` 为后续 DnD 复用保留接口；护甲减伤按用户要求不做；职业仅为代号/属性优先，疯狂已有表数据与触发、运行时持续/恢复待确认口径；
-- 下一优先级：P0-5 疯狂运行时持续/恢复口径确认；P0-1/2/3/4 已完成；
-- P4-4 模组扩充、P4-5 Redis 前缀授权后实连；
+- P0-5 疯狂运行时持续/恢复已补齐并真实模型验收（短暂疯狂世界时钟到期 + `coc_psychoanalysis` 长期疯狂/SAN 恢复；`data/golden/eval/coc_madness_acceptance_20261217.json`）；P0-1/2/3/4 均已完成；
+- 下一优先级：P4-4 CoC 模组库扩充（30/45/60 分钟档位）与 P4-5 Redis 前缀授权后实连；
 - P4-2 可再补 AI 主持建议抽查与更多分头/暗线组合。

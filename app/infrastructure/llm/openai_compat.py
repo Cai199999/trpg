@@ -132,6 +132,7 @@ _UNIVERSAL_TOOLS = frozenset(
         "coc_combat_end",
         "coc_first_aid",
         "coc_death_save",
+        "coc_psychoanalysis",
     }
 )
 
@@ -543,6 +544,11 @@ def _render_tool_guidance(context: dict[str, Any]) -> str:
         lines.append("角色进入濒死时调用 coc_death_save 做 CON 豁免，不要自行宣告死亡或稳定。")
     if _tool_available(context, "coc_mythos_gain"):
         lines.append("阅读禁忌文本或目睹神话存在时调用 coc_mythos_gain，神话值会降低 SAN 上限。")
+    if _tool_available(context, "coc_psychoanalysis"):
+        lines.append(
+            "角色有长期疯狂或需要恢复 SAN 时，可调用 coc_psychoanalysis 进行精神分析检定；"
+            "每个世界日一次，永久疯狂不可恢复。"
+        )
     if _tool_available(context, "discover_clue") or _tool_available(context, "hook_action"):
         lines.append("理智检定按成功/失败损失结算；单次损失 ≥5 会触发短暂疯狂。")
     lines.append("只可调用当前工具目录列出的工具；目录未列出的工具不得调用，也不得假设其可用。")

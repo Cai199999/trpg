@@ -1,0 +1,132 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "",
+  "room_id": 95,
+  "ruleset_id": "coc7e",
+  "module_id": "the_sleepless_castle",
+  "character": "ada_morrow",
+  "temporary_expiry": {
+    "sanity_checks_ok": true,
+    "temporary": {
+      "id": "flight",
+      "name": "逃跑",
+      "duration_min": 5,
+      "description": "你转身就跑，直到远离那个东西才停下。",
+      "started_world_clock_min": 0,
+      "expires_world_clock_min": 5
+    },
+    "long_term": {
+      "id": "nightmares",
+      "name": "反复噩梦",
+      "description": "你每晚都回到那个地方，醒来时疲惫得像没睡过。"
+    },
+    "conditions_before": [
+      "临时疯狂（逃跑）",
+      "长期疯狂（反复噩梦）"
+    ],
+    "expires_world_clock_min": 5,
+    "expired_at_clock": 5,
+    "conditions_after": [
+      "长期疯狂（反复噩梦）"
+    ],
+    "madness_after": {
+      "indefinite": {
+        "id": "nightmares",
+        "name": "反复噩梦",
+        "description": "你每晚都回到那个地方，醒来时疲惫得像没睡过。"
+      },
+      "history": [
+        {
+          "kind": "temporary",
+          "id": "flight",
+          "name": "逃跑",
+          "recovered_world_clock_min": 5
+        }
+      ]
+    },
+    "bout_ended_event": {
+      "character_id": 94,
+      "character_name": "艾达·莫罗",
+      "bout": {
+        "id": "flight",
+        "name": "逃跑",
+        "duration_min": 5,
+        "started_world_clock_min": 0,
+        "expires_world_clock_min": 5
+      },
+      "condition": "临时疯狂（逃跑）",
+      "recovered_world_clock_min": 5
+    },
+    "passed": true,
+    "still_temporary_before_clock": true
+  },
+  "psychoanalysis": {
+    "attempts": [
+      {
+        "attempt": 1,
+        "world_clock_min": 5,
+        "action": "我请自己坐下来，尝试进行一次精神分析治疗，处理长期疯狂并恢复理智。",
+        "elapsed_seconds": 10.58,
+        "error": "",
+        "model_error": "",
+        "narration_preview": "艾达在壁炉边坐下，闭眼，把那些夜里反复出现的画面一桩一桩摊开、命名、放回原处。呼吸慢下来之后，胸口那股被压住的重量松了一线，纸页上的字也重新有了条理。\n\n壁炉的光斜过去，地毯上那串水痕还在，尖端的水光竟没有干，一直没到塔楼楼梯口；没有回程的脚印。维尔太太端着一盏新灯走过来，脚步精准地绕开每一枚印子，像早已记住了位置。「这宅子里的旧物，年头久了总有些声响。」\n\n接下来，你们准备怎么做？",
+        "tool_calls": [
+          {
+            "tool": "coc_psychoanalysis",
+            "ok": true,
+            "error": null
+          }
+        ],
+        "therapy_events": [
+          {
+            "success": true,
+            "recovered_long_term": true,
+            "san_before": 51,
+            "san_after": 54,
+            "san_gain": 3,
+            "conditions": []
+          }
+        ]
+      }
+    ],
+    "event_payload": {
+      "success": true,
+      "recovered_long_term": true,
+      "long_term": {
+        "id": "nightmares",
+        "name": "反复噩梦",
+        "description": "你每晚都回到那个地方，醒来时疲惫得像没睡过。"
+      },
+      "san_before": 51,
+      "san_after": 54,
+      "san_gain": 3,
+      "conditions": [],
+      "world_clock_min": 5
+    },
+    "sheet_after": {
+      "conditions": [],
+      "madness": {
+        "history": [
+          {
+            "kind": "temporary",
+            "id": "flight",
+            "name": "逃跑",
+            "recovered_world_clock_min": 5
+          },
+          {
+            "kind": "indefinite",
+            "id": "nightmares",
+            "name": "反复噩梦",
+            "recovered_world_clock_min": 5
+          }
+        ],
+        "therapy_last_world_clock_min": 5
+      },
+      "san": 54
+    },
+    "passed": true
+  },
+  "model_error": "",
+  "passed": true
+}

@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from app.application.madness_service import MadnessService
 from app.config import settings
 from app.infrastructure.db.models import Room, RoomActionLock, utcnow
 from app.infrastructure.db.repository import GameRepository
@@ -33,6 +34,7 @@ class WorldClockWorker:
             else minutes_per_tick
         )
         self.repo = GameRepository()
+        self.madness = MadnessService(self.repo)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -98,6 +100,8 @@ class WorldClockWorker:
                 before_clock = int(state.get("world_clock_min", 0) or 0)
                 clock = before_clock + int(self.minutes_per_tick) * steps
                 state["world_clock_min"] = clock
+                # 短暂疯狂按世界时钟到期：先结算再写事件与状态。
+                self.madness.expire_for_room(session, room, state)
                 # 后台推进也必须写入世界时钟账本，调试和概览才能解释每次变化。
                 self.repo.append_event(
                     session,

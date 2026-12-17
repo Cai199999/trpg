@@ -42,6 +42,7 @@ from app.application.adventure_settlement_service import AdventureSettlementServ
 from app.application.ai_director_agent import AIDirectorAgent
 from app.application.ai_player_service import AIPlayerService
 from app.application.item_settlement_service import ItemSettlementService
+from app.application.madness_service import MadnessService
 from app.application.memory_service import MemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
@@ -330,6 +331,7 @@ class GameService:
             self.repo, retrieval_service=self.retrieval_service
         )
         self.memory_service = memory_service or MemoryService(self.repo)
+        self.madness = MadnessService(self.repo)
         self.story_prep = StoryPrepService(self.repo)
         self.story_blueprint = StoryBlueprintService(self.repo)
         self.story_longform = StoryLongformService(self.repo)
@@ -733,6 +735,9 @@ class GameService:
                 if member.profile_id
                 else None
             )
+            # 世界时钟可能在上一回合后推进：先结算已到期的短暂疯狂，
+            # 再拍本回合快照，保证到期恢复不会被无效回合回滚掉。
+            self._expire_madness(session, room)
             # 无效回合（模型不可用/叙事失败）需要完整回滚本回合的行动、
             # 状态、角色、道具、场景与事件，不能推进时钟或剧情时间。
             turn_snapshot = self._capture_turn_snapshot(session, room)
@@ -8409,12 +8414,23 @@ class GameService:
                 pack = None
         return ruleset, pack
 
+    def _expire_madness(
+        self, session: Session, room: Room
+    ) -> list[dict[str, Any]]:
+        """按当前世界时钟结算到期短暂疯狂并持久化状态。"""
+        state = dict(room.state_json or {})
+        events = self.madness.expire_for_room(session, room, state)
+        if state != (room.state_json or {}):
+            self.repo.update_state(session, room, state)
+        return events
+
     def _build_view(
         self,
         session: Session,
         room: Room,
         profile_id: int | None = None,
     ) -> SessionView:
+        self._expire_madness(session, room)
         ruleset, pack = self._resolve_room_ruleset(session, room)
         members = self._member_views(session, room)
         member = self._select_member(session, room, profile_id) if members else None
