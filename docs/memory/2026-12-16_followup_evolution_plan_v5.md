@@ -373,8 +373,13 @@
   - 场景 A 人类 KP + 2 玩家 + AI 辅助：越序 `NOT_YOUR_TURN` + `turn.violation` 记录；两位玩家真实行动无错误；AI 辅助 `llm_kp_assist` 采纳率 1.0；玩家消息角色仅 `KP / KP 密语`；
   - 场景 B AI 主持 + 2 玩家 + AI 同伴：两位玩家行动无错误，AI 同伴提议 1 条、房主采纳后执行，无直接越权；
   - 产物：`data/golden/eval/coc_multiplayer_acceptance_20261217.json`；
+- P4-2 补充分头/私密/暗线隔离真实验收（`scripts/coc_isolation_acceptance.py`，新库 `data/coc_isolation_acceptance_20261217.db`）：
+  - solo 行动不推进共享节点，其他玩家视图/事件不可见；
+  - 暗线线程 gm.message 仅所属玩家可见，暗线原文不进入他人事件与上下文；
+  - 修复 `ContextService.build` 未传 actor 时按 viewer_profile_id 解析角色卡，避免误用他人角色卡导致 secret_line 跨玩家进入上下文；
+  - 产物：`data/golden/eval/coc_isolation_acceptance_20261217.json`；
 - 回归：全量测试 **914 passed**，分层检查 **PASS**（11 层 / 138 模块）。
 
 ### 下一步
-- P4-2 补充分头场景/私密线索/暗线隔离专项真实回归；
-- P4-3 CoC 规则缺口清点、P4-4 模组扩充、P4-5 Redis 前缀授权后实连。
+- P4-3 CoC 规则缺口清点、P4-4 模组扩充、P4-5 Redis 前缀授权后实连；
+- P4-2 可再补 AI 主持建议抽查与更多分头/暗线组合。

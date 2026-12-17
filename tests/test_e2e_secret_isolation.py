@@ -140,6 +140,9 @@ def test_secret_thread_isolated_between_players_and_contexts() -> None:
         for summary in str(host_context["secret"]).split()
     )
     assert second_context["secret"] == []
+    # 仅传 viewer_profile_id 时也应按查看者解析自己的角色卡，不串入他人暗线。
+    assert "我其实是被派来偷灯塔的" not in str(second_context)
+    assert "我认识守塔人的女儿" in str(second_context["character"])
     # 主 GM 上下文不再包含暗线私聊，只保留紧凑结果。
     assert all("暗线" not in message["text"] for message in host_context["messages"])
     assert all("暗线" not in message["text"] for message in second_context["messages"])

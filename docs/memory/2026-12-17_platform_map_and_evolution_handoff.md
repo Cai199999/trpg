@@ -206,7 +206,7 @@ flowchart LR
 - P1 已完成：反馈原因标签/备注、协同事件采样、8 条生成质量缺口与真实 LLM 评审复测。
 - P2 已完成：LLM 评审闭环、阶段缓存、异步预生成、默认策略、实验管理与 outline 模型输出强化；长档 90 分钟新房间已补跑观察；验收记录 `docs/memory/2026-12-17_p2_evolution_acceptance.md`。
 - P3 首轮已完成：CI 定时飞轮入口、Redis 缓存后端抽象、RAG 提示段 + 行动回声过滤 + 关键词/短语与 embedding 语义混合使用判定（默认延迟补齐，真实 45 分钟 59.6%，词面 14 + 语义 14）、只读数据资产导出（含事件/协同摘要）；验收记录 `docs/memory/2026-12-17_p3_engineering_acceptance.md`。
-- P4 已启动：P4-1 AI 辅助 KP 已真实模型化；P4-2 CoC 多人（人类 KP+2玩家+AI 辅助 / AI 主持+2玩家+AI 同伴）真实验收通过；CoC 全面统一 KP 称呼；验收记录 `docs/memory/2026-12-17_p4_coc_polish_acceptance.md`。
+- P4 已启动：P4-1 AI 辅助 KP 已真实模型化；P4-2 CoC 多人（人类 KP+2玩家+AI 辅助 / AI 主持+2玩家+AI 同伴 / 分头场景与暗线隔离）真实验收通过；CoC 全面统一 KP 称呼；验收记录 `docs/memory/2026-12-17_p4_coc_polish_acceptance.md`。
 
 ### 5. 已知缺口/基线特征
 - 自动对局均选择可用首条终局路线（本批为 `ending_escape`），未显式形成结论，

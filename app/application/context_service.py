@@ -137,9 +137,22 @@ class ContextService:
         recent, messages_redacted = self._redact_messages(recent, private_terms)
         messages, message_meta = self._fit_messages(recent)
 
-        room_character = actor_character or self.repo.get_room_character(
-            session, room.id
-        )
+        if actor_character is not None:
+            room_character = actor_character
+        elif viewer_profile_id is not None:
+            # 按查看者解析自己的角色卡，避免未显式传 actor 时误用房间第一张卡。
+            viewer_member = self.repo.get_member_by_profile(
+                session, room.id, viewer_profile_id
+            )
+            room_character = (
+                self.repo.get_room_character_for_member(
+                    session, room.id, viewer_member.id
+                )
+                if viewer_member is not None
+                else None
+            ) or self.repo.get_room_character(session, room.id)
+        else:
+            room_character = self.repo.get_room_character(session, room.id)
         scene = self.repo.get_scene(session, room.id)
         summaries = self.repo.list_memory_summaries(session, room.id, limit=4)
         highlights = self.repo.list_memory_highlights(

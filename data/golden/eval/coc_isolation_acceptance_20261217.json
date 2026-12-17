@@ -1,0 +1,35 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "sqlite:///./data/coc_isolation_acceptance_20261217.db",
+  "room_id": 1,
+  "ruleset_id": "coc7e",
+  "module_id": "the_sleepless_castle",
+  "solo_scene": {
+    "action": "我独自绕到塔楼后面，检查有没有人跟踪。",
+    "error": "",
+    "elapsed_seconds": 10.91,
+    "shared_node_before": "kn_01",
+    "shared_node_after": "kn_01",
+    "shared_node_unchanged": true,
+    "solo_scene_membership": "solo:1:a6c5",
+    "p2_sees_action_in_view": false,
+    "p1_sees_action_in_view": true,
+    "p1_visible_has_action": true,
+    "p2_visible_has_action": false,
+    "p2_visible_has_solo_narration": false,
+    "solo_narration_preview": "雨顺着塔楼后墙的排水口砸下来，在泥地上敲出一排浅坑。你们绕到背阴一侧回头望，门厅窗透出的光里只有自己刚踩的鞋印，没有第二串跟过来的痕迹。檐下凹进去的墙根里，雨水漫不到，泥上却印着一个更早的鞋印，鞋尖朝墙，边缘被泡得发圆，像是有人在这儿站了很久。\n\n你们蹲下去时，那截窄檐忽然滴下一串水，正落在鞋印上，把它冲淡了一角。\n\n"
+  },
+  "secret_isolation": {
+    "thread_id": "st_73725478",
+    "open_error": "",
+    "p1_visible_has_gm_private": true,
+    "p2_visible_has_gm_private": false,
+    "secret_line_in_p1_events": false,
+    "secret_line_in_p2_events": false,
+    "other_secret_in_p2_context": false,
+    "p2_context_secret_empty": true,
+    "p1_context_secret_count": 1,
+    "p2_view_secret_thread": false
+  }
+}
