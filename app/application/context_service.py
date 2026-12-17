@@ -81,7 +81,7 @@ class ContextService:
         self.digest_chars = digest_chars or settings.context_digest_chars
         self.retrieval_service = retrieval_service or RetrievalService(repo)
 
-    # 背景/暗线注入关闭或仅提交 KP 时，故事 Agent 只能看到机械/外观信息。
+    # 背景/暗线注入关闭或仅提交 KP 时，对局主持 Agent 只能看到机械/外观信息。
     STORY_PRIVATE_CHARACTER_FIELDS = (
         "background",
         "secret_line",
@@ -97,7 +97,7 @@ class ContextService:
     def character_for_story_context(
         cls, room_character: RoomCharacter | None, sheet: dict[str, Any]
     ) -> dict[str, Any]:
-        """仅当 story_injection=story_agent 时把背景/暗线交给故事 Agent。"""
+        """仅当 story_injection=story_agent（兼容旧值）时把背景/暗线交给对局主持 Agent。"""
         mode = str(
             getattr(room_character, "story_injection", "") or "story_agent"
         ).strip()
@@ -383,7 +383,7 @@ class ContextService:
                 state.get("npc_positions"),
             ),
             # 只暴露已经触发过的角色钩子，避免提前泄露未来剧情；
-            # 故事 Agent 需要 event_id 才能调用 hook_action 记录玩家选择。
+            # 对局主持 Agent 需要 event_id 才能调用 hook_action 记录玩家选择。
             "hook_events": hook_events_context,
             "discovered_clues": discovered_clues,
             "known_conclusions": [
@@ -548,7 +548,7 @@ class ContextService:
             "state": state,
             "secret": secret_context,
             "character": character_context,
-            # 规划阶段给故事 Agent 全队角色卡，允许它让任意真人/AI 角色
+            # 规划阶段给对局主持 Agent 全队角色卡，允许它让任意真人/AI 角色
             # 承担检定；叙事阶段不需要这份完整数值，避免 token 膨胀。
             "party": party_context,
             "scene": scene_json,
@@ -709,7 +709,7 @@ class ContextService:
         return visible[-limit:]
 
     def _party_for_context(self, session: Session, room: Room) -> list[dict[str, Any]]:
-        """全队角色卡摘要：让故事 Agent 知道每个真人/AI 角色的数值。
+        """全队角色卡摘要：让对局主持 Agent 知道每个真人/AI 角色的数值。
 
         完整技能表只进入规划阶段；工具执行时仍从数据库实时读取角色卡，
         因此这里列出的值只用于选择行动者与技能，不参与结算。

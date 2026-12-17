@@ -48,7 +48,7 @@ class RoomCharacterSpec(BaseModel):
     character_id: int | None = Field(default=None, gt=0)
     sheet: dict[str, Any] | None = None
     # 角色背景/暗线提交方式：default 按角色来源决定；none 不提交；
-    # story_agent 注入故事 Agent；kp 提交给人类 KP。
+    # story_agent（兼容旧值）注入对局主持 Agent；kp 提交给人类 KP。
     story_injection: Literal["default", "none", "story_agent", "kp"] | None = None
 
 

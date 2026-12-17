@@ -652,7 +652,7 @@ def set_room_character(room_id: int, payload: SetRoomCharacterRequest) -> dict:
 
 @router.put("/rooms/{room_id}/story-injection")
 def set_story_injection(room_id: int, payload: StoryInjectionRequest) -> dict:
-    """准备阶段选择自己角色的背景/暗线是否提交给故事 Agent 或人类 KP。"""
+    """准备阶段选择自己角色的背景/暗线是否提交给对局主持 Agent 或人类 KP。"""
     room_service.set_story_injection(
         room_id, payload.profile_id, payload.story_injection
     )

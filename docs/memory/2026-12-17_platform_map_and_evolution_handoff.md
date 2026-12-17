@@ -3,13 +3,14 @@
 > 定位：后续对话的**总入口交接文档**。先读本文件获得全局图谱与摘要；
 > 需要细节时再按文末索引按需读取对应文档。
 > 当前基线：已完成 P0–P3，并推进 P4（CoC 打磨主线）；P4-1 AI 辅助 KP、P4-2 多人/分头暗线隔离、P4-3 花幸运/推骰/简化回合制战斗/重伤濒死链/疯狂持续与恢复均已真实模型验收。
-> 回归状态：全量测试 **936 passed**；分层检查 **PASS**（11 层 / 141 app 模块 / 0 未归属）。
+> 回归状态：全量测试 **941 passed**；分层检查 **PASS**（11 层 / 141 app 模块 / 0 未归属）。
+> 故事 Agent 拆分首版：见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`（拆分前基线 tag `story-agent-v1-baseline`）。
 
 ## 一、当前平台一句话摘要
 
 `trpg-agent` 是一个**多人协作 TRPG 主持与故事生成平台**：支持 CoC 7e、DnD 5e 与自定义规则，
 既能跑预设模组，也能按标签/前提生成新故事；运行期由规则引擎负责确定性状态与检定，
-由故事 Agent / KP Agent / AI 同伴 / 角色 Agent 负责叙事与协同，并用事件账本、回合快照、
+由故事生成 Agent / 对局主持 Agent（KP/DM/GM）/ KP 辅助 / AI 同伴 / 角色 Agent 负责生成、主持与协同，并用事件账本、回合快照、
 反馈与飞轮基线形成“评测—归因—优化—晋升”闭环。
 
 明确边界：当前只做**单局/单房间**，**不做跨局记忆、跨会话战役、多局继承**。
@@ -77,7 +78,7 @@ flowchart LR
     C5["意图/提示/重规划/恢复节点"]
   end
   subgraph D["Agent 协同"]
-    D1["故事 Agent / KP 辅助"]
+    D1["故事生成 Agent / 对局主持 Agent / KP 辅助"]
     D2["AIDirectorAgent 调度"]
     D3["AI 玩家 Agent：只提议"]
     D4["角色 Agent / 道具 Agent / A2A"]
@@ -155,7 +156,10 @@ flowchart LR
 - 回合快照（`turn_snapshot`）记录输入、意图、工具链、叙事、账本审计等。
 
 ### 5. Agent 体系与知识边界
-- **故事 Agent / KP 辅助**：生成与主持叙事、GM 辅助建议；
+- **故事生成 Agent（`story.generator`，L4）**：只负责开局前故事生成（draft、Blueprint、场景卡、节点、线索、NPC、结局、伏笔、阶段缓存/预取）；不参与开局后主持或对局工具调用。`story.prep` 属生成侧筹备助手（当前确定性 P0）。
+- **对局主持 Agent（`gm.coc` / `gm.dnd` / `gm.custom`，L5）**：负责开局后 `start/act`、plan+narrate、上下文/记忆/RAG、工具规划与叙事、校验/修订、节点/结局收束、多人轮转与知识隔离。
+- **KP 辅助 Agent（`gm.assist`）**：真人 KP 的独立 AI 顾问（P4-1 已真实模型化，失败显式降级），不参与生成故事，也不是主持主循环。
+- **飞轮拆分**：故事生成 Agent 使用生成质量飞轮 `story_agent`（`agent_story.json`），对局主持 Agent 使用交互体验飞轮 `host_agent`（`agent_host.json`）；旧四档 `v4_story_*` 与 `kp_agent` / `ai_player_agent` / `character_agent` 保留兼容。
 - **`AIDirectorAgent`（已有，不重造）**：
   - 负责 AI 同伴开局自我介绍顺序、叙事/讨论区发言调度；
   - 只读公开桌面与角色公开档案，不传递暗线/秘密；
@@ -187,9 +191,12 @@ flowchart LR
 | `story_long` | `v4_story_long.json/.md` | 1 房间 | 100% | 0 | promote，score 1.0 |
 
 ### 2. Agent 子飞轮基线
+- `agent_story.json`：故事生成 Agent 首版飞轮基线（由四档 8 个真实房间生成侧指标派生，`score_avg=0.853`）；
+- `agent_host.json`：对局主持 Agent 首版飞轮基线（同源交互侧指标派生，`score_avg=0.965`）；
 - `agent_kp.json`：四档 8 个真实房间切分，`score_avg=1.0`，召回/可见性 1.0，泄露 0；
 - `agent_ai_player.json`：1 个含 AI 同伴的新房间，5 条提议（3 接受 / 2 跳过），
   `acceptance_rate=0.6`、`resolution_rate=1.0`、`score_avg=0.825`。
+- 拆分飞轮基线校验入口：`scripts/flywheel_ci.py`（默认包含 `agent_story.json` / `agent_host.json`）；派生脚本：`scripts/story_agent_split_baseline.py`。
 
 ### 3. 基线/验收脚本
 - `scripts/story_tier_baseline.py`：四档新库新房间真实基线、同档比较/晋升更新；
@@ -215,7 +222,7 @@ flowchart LR
 - KP 的 GM 辅助与真人反馈样本尚未采集（基线如实为 `null`）；
 - AI 玩家角色一致性人工/LLM 诊断尚未采集；
 - 前端缺自动化 UI 回归；本地默认 SQLite 单写者，多人真实模型长跑前需切 MySQL 或限制单房间；
-- GameService 仍承担较多编排/引导/结算职责，可按层边界继续拆分。
+- 已完成故事 Agent 拆分首版（职责/命名/飞轮/基线拆分，见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`）；`GameService` 仍承担较多主持编排/引导/结算职责，后续按阶段 3 继续拆出 `TurnOrchestrator` / `HostPlanService` / `NarrationService` 等。
 
 ## 七、后续演进计划
 
@@ -285,6 +292,7 @@ P0 已完成并固化，后续按 P1 → P2 推进。
 | 当前平台总图谱/交接（本文件） | `docs/memory/2026-12-17_platform_map_and_evolution_handoff.md` |
 | 当前演进计划 v5（P0/P1/P2 全量） | `docs/memory/2026-12-16_followup_evolution_plan_v5.md` |
 | P0 真实基线验收细节 | `docs/memory/2026-12-17_story_flywheel_p0_baseline_acceptance.md` |
+| 故事 Agent 拆分与飞轮拆分演进计划（含 git 基线/回退） | `docs/memory/2026-12-17_story_agent_split_evolution_plan.md` |
 | 四档飞轮原始设计 F0–F2 | `docs/memory/2026-12-16_four_tier_story_flywheel_plan.md` |
 | 故事深度结构 D0–D5 | `docs/memory/2026-12-16_story_depth_evolution_plan_v4.md` |
 | 生成式故事质量评估与 8 条问题背景 | `docs/memory/2026-12-16_generated_story_quality_assessment_and_full_text.md`、`docs/memory/2026-12-16_generative_story_agent_quality_evaluation.md` |

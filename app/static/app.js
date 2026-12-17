@@ -1699,7 +1699,7 @@ async function openStoryPrep() {
     modeFromRuleset(String(state.session?.ruleset?.id || ""))
   );
   const title = document.getElementById("story-prep-title");
-  if (title) title.textContent = `故事筹备 · ${masterLabel} 与故事 Agent`;
+  if (title) title.textContent = `故事筹备 · ${masterLabel} 与故事生成 Agent`;
   state.storyPrepMessages = [];
   state.storyPrepBrief = null;
   renderStoryPrepMessages();
@@ -1975,7 +1975,7 @@ function renderStoryPrepMessages() {
     bubble.className = `agent-msg ${message.role}`;
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = message.role === "user" ? masterLabel : "故事 Agent";
+    who.textContent = message.role === "user" ? masterLabel : "故事生成 Agent";
     bubble.append(who, document.createTextNode(message.content));
     if (message.role === "assistant") {
       appendAgentFeedbackControl(bubble, {

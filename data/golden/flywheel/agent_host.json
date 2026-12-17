@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-12-17T08:47:24+00:00",
+  "agent_type": "host_agent",
+  "scope": "host_interaction",
+  "label": "对局主持 Agent（KP/DM/GM）",
+  "mock": false,
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "samples": 8,
+  "baseline_origin": "derived_from_v4_story_tiers",
+  "sources": [
+    {
+      "path": "data/golden/flywheel/v4_story_30.json",
+      "tier": "v4_story_30"
+    },
+    {
+      "path": "data/golden/flywheel/v4_story_45.json",
+      "tier": "v4_story_45"
+    },
+    {
+      "path": "data/golden/flywheel/v4_story_60.json",
+      "tier": "v4_story_60"
+    },
+    {
+      "path": "data/golden/flywheel/v4_story_long.json",
+      "tier": "v4_story_long"
+    }
+  ],
+  "summary": {
+    "completion_rate": 1.0,
+    "ending_rate": 1.0,
+    "extra_turns": 0,
+    "llm_errors": 0,
+    "llm_fallbacks": 0,
+    "required_fact_recall_avg": 1.0,
+    "clue_source_visibility_avg": 1.0,
+    "core_clue_acquisition_rate": 0.724,
+    "conclusion_formation_rate": 0.0,
+    "evidence_independence_rate": 1.0,
+    "reasoning_hit_rate": 0.0,
+    "contradictions": 1,
+    "validation_blocked": 0,
+    "tool_failures": 0,
+    "checks_missing_state": 0,
+    "unlinked_effects": 0,
+    "guide_stuck_turns": 0,
+    "replan_turns": 0,
+    "plan_retries": 0,
+    "flagged_turns": 4,
+    "rag_used_rate": 0.094,
+    "avg_action_latency_ms": 10368.05,
+    "rag_hits": 539,
+    "rag_used": 39,
+    "leaks_total": 0,
+    "collaboration": {
+      "collaboration_score_avg": 1.0
+    },
+    "samples": 8,
+    "score": 0.965,
+    "score_avg": 0.965
+  },
+  "hard_pass": {
+    "passed": true,
+    "reasons": []
+  },
+  "promotion": {
+    "decision": "promote",
+    "recommendation": "promote",
+    "rollback_recommended": false,
+    "agent_type": "host_agent",
+    "hard_pass": true,
+    "reasons": [
+      "拆分后首版基线：派生自当前四档真实房间基线"
+    ],
+    "score": 0.965,
+    "baseline_score": null
+  },
+  "experiment": {
+    "code_version": "story-agent-v1-baseline",
+    "branch": "derived-from-v4-story-tiers",
+    "dirty": false,
+    "provider": "openai_compatible",
+    "model": "deepseek-flash",
+    "effort": "low",
+    "samples": 8,
+    "baseline_path": "",
+    "generated_at": "2026-12-17T08:47:24+00:00",
+    "sources": [
+      "data/golden/flywheel/v4_story_30.json",
+      "data/golden/flywheel/v4_story_45.json",
+      "data/golden/flywheel/v4_story_60.json",
+      "data/golden/flywheel/v4_story_long.json"
+    ]
+  }
+}

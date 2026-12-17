@@ -607,7 +607,7 @@ class AIPlayerService:
             "你只能知道自己的角色资料，不能知道其他角色的暗线或私密信息；"
             "只能使用普通玩家也能看到的公开叙事与讨论信息；"
             "不得看到主持人私密、暗骰或其他玩家私密消息；"
-            "不得向其他玩家透露自己的暗线或任务，除非故事 Agent 明确要求。"
+            "不得向其他玩家透露自己的暗线或任务，除非对局主持 Agent 明确要求。"
             "只输出回复文本，不要 JSON、引号或解释。"
         )
         user = {
@@ -751,7 +751,7 @@ class AIPlayerService:
             "你只能知道自己的角色资料，不能知道其他角色的暗线或私密信息；"
             "只能使用普通玩家也能看到的公开叙事与讨论信息；"
             "不得看到主持人私密、暗骰或其他玩家的私密消息；"
-            "不得向其他玩家透露自己的暗线或任务，除非故事 Agent 明确要求。"
+            "不得向其他玩家透露自己的暗线或任务，除非对局主持 Agent 明确要求。"
         )
         node_info = {
             "title": str((node or {}).get("title") or ""),
@@ -1115,7 +1115,7 @@ class AIPlayerWorker:
                     .limit(1)
                 )
                 if last_narrative is None:
-                    # 故事 Agent 还没有输出开场，AI 不提议。
+                    # 对局主持 Agent 还没有输出开场，AI 不提议。
                     continue
                 narrative_seq = int(last_narrative.seq)
                 last_action = session.scalar(

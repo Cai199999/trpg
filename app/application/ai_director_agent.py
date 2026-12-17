@@ -1,4 +1,4 @@
-"""AI 同伴调度 Agent：对接故事 Agent 与各角色 Agent。
+"""AI 同伴调度 Agent：对接对局主持 Agent 与各角色 Agent。
 
 职责边界：
 - 只读取公开桌面信息：公开叙事、公开讨论、玩家对全体的发言，
@@ -136,7 +136,7 @@ class AIDirectorAgent:
     ) -> dict[str, Any] | None:
         if stage == "opinion":
             task = (
-                "故事 Agent 刚输出了一段公开叙事。只选择与当前场景、线索、NPC "
+                "对局主持 Agent 刚输出了一段公开叙事。只选择与当前场景、线索、NPC "
                 "或玩家行动有明确具体关系的角色发言；不要为了轮值或公平让每个人说话。"
             )
         else:

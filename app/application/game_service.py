@@ -2862,7 +2862,7 @@ class GameService:
             f"{discussion[:120]}\n提议：{action}" if discussion else f"提议：{action}"
         )
         # 铁律：AI 只能在讨论区提出提议；不执行、不替玩家决定。
-        # 每个 AI 在每次故事 Agent 输出后最多提议一次。
+        # 每个 AI 在每次对局主持 Agent 输出后最多提议一次。
         proposal_id = secrets.token_hex(6)
         with db_session() as session:
             room = self._require_room(session, session_id)
@@ -2902,7 +2902,7 @@ class GameService:
                 }
             proposed_map = dict(state.get("ai_proposal_seq") or {})
             if int(proposed_map.get(str(member.id), -1) or -1) == narrative_seq:
-                # 本轮故事 Agent 输出后已经提议过，不重复生成。
+                # 本轮对局主持 Agent 输出后已经提议过，不重复生成。
                 return {
                     "member_id": member.id,
                     "member_name": member_name,
@@ -7914,7 +7914,7 @@ class GameService:
                 payload,
             )
             if text:
-                # 玩家可见的钩子后果；故事 Agent 会把它当作最近一条
+                # 玩家可见的钩子后果；对局主持 Agent 会把它当作最近一条
                 # 系统消息，在下一段叙事里自然承接。
                 self.repo.append_event(
                     session,

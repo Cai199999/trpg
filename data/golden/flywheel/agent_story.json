@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-12-17T08:47:24+00:00",
+  "agent_type": "story_agent",
+  "scope": "story_generation",
+  "label": "故事生成 Agent",
+  "mock": false,
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "samples": 8,
+  "baseline_origin": "derived_from_v4_story_tiers",
+  "sources": [
+    {
+      "path": "data/golden/flywheel/v4_story_30.json",
+      "tier": "v4_story_30"
+    },
+    {
+      "path": "data/golden/flywheel/v4_story_45.json",
+      "tier": "v4_story_45"
+    },
+    {
+      "path": "data/golden/flywheel/v4_story_60.json",
+      "tier": "v4_story_60"
+    },
+    {
+      "path": "data/golden/flywheel/v4_story_long.json",
+      "tier": "v4_story_long"
+    }
+  ],
+  "summary": {
+    "story_depth_profile_complete_rate": 1.0,
+    "story_event_graph_orphans": 0,
+    "story_desire_conflict_coverage": 1.0,
+    "story_scene_plan_coverage": 1.0,
+    "story_planning_consistency_ok": true,
+    "story_planning_consistency_errors": 0,
+    "story_review_ok": true,
+    "story_review_error_count": 0,
+    "story_review_warning_count": 3,
+    "story_review_revision_count": 0,
+    "foreshadowing_total": 32,
+    "foreshadowing_paid": 24,
+    "foreshadowing_overdue": 8,
+    "foreshadowing_unresolved_rate": 0.25,
+    "narrative_misleading_clues": 8,
+    "narrative_npc_relation_edges": 16,
+    "narrative_ending_theme_axis_count": 24,
+    "samples": 8,
+    "score": 0.853,
+    "score_avg": 0.853
+  },
+  "hard_pass": {
+    "passed": true,
+    "reasons": []
+  },
+  "promotion": {
+    "decision": "promote",
+    "recommendation": "promote",
+    "rollback_recommended": false,
+    "agent_type": "story_agent",
+    "hard_pass": true,
+    "reasons": [
+      "拆分后首版基线：派生自当前四档真实房间基线"
+    ],
+    "score": 0.853,
+    "baseline_score": null
+  },
+  "experiment": {
+    "code_version": "story-agent-v1-baseline",
+    "branch": "derived-from-v4-story-tiers",
+    "dirty": false,
+    "provider": "openai_compatible",
+    "model": "deepseek-flash",
+    "effort": "low",
+    "samples": 8,
+    "baseline_path": "",
+    "generated_at": "2026-12-17T08:47:24+00:00",
+    "sources": [
+      "data/golden/flywheel/v4_story_30.json",
+      "data/golden/flywheel/v4_story_45.json",
+      "data/golden/flywheel/v4_story_60.json",
+      "data/golden/flywheel/v4_story_long.json"
+    ]
+  }
+}

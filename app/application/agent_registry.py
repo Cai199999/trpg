@@ -38,6 +38,7 @@ class AgentSpec:
     prompt_builder: str | None = None
     status: str = "active"
     notes: str = ""
+    flywheel_scope: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         # 独立模型配置为空时回退主模型，调试页显示“实际会用到的模型”。
@@ -64,6 +65,7 @@ class AgentSpec:
             "prompt_builder": self.prompt_builder,
             "status": self.status,
             "notes": self.notes,
+            "flywheel_scope": self.flywheel_scope,
         }
 
 
@@ -71,7 +73,7 @@ def _gm_agent(mode: str) -> AgentSpec:
     config = MODE_AGENT_CONFIGS[mode]
     return AgentSpec(
         id=f"gm.{mode}",
-        name=f"{config.label} 主 {master_label_for_slot(mode)} Agent",
+        name=f"对局主持 Agent（{config.label} {master_label_for_slot(mode)}）",
         kind="llm",
         modes=(mode,),
         service="app.application.game_service:GameService",
@@ -93,7 +95,11 @@ def _gm_agent(mode: str) -> AgentSpec:
             "llm_start_max_tokens",
         ),
         prompt_builder="OpenAICompatibleClient.build_system_prompt_with_sections",
-        notes="规划 + 叙事两阶段；上下文压缩、检索、工具网关、守秘人契约。",
+        notes=(
+            "开局后主持对局：规划 + 叙事两阶段、上下文压缩、检索、工具网关、"
+            "守秘人契约；不负责开局前故事生成。"
+        ),
+        flywheel_scope="host_agent",
     )
 
 
@@ -156,7 +162,7 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         max_tokens_settings=("item_agent_max_tokens",),
         prompt_builder="ItemAgentService._generate_with_llm",
         notes=(
-            "把故事 Agent 的道具请求转成结构化模板；schema/注入校验，"
+            "把对局主持 Agent 的道具请求转成结构化模板；schema/注入校验，"
             "失败重试一次后回退确定性模板；A2A requested/responded/feedback 落事件。"
         ),
     ),
@@ -174,22 +180,30 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         model_setting="story_draft_model",
         max_tokens_settings=("llm_story_draft_max_tokens",),
         prompt_builder="StoryGeneratorService._draft_with_llm",
-        notes="draft 由 LLM 润色；正式剧情图（节点/线索/结局）由确定性规则生成。",
+        notes=(
+            "只负责开局前故事生成：draft/润色、Blueprint、场景卡、节点、线索与结局；"
+            "不参与开局后主持或对局工具调用。"
+        ),
+        flywheel_scope="story_agent",
     ),
     AgentSpec(
         id="story.prep",
-        name="故事筹备助手",
+        name="故事筹备助手（生成侧）",
         kind="deterministic",
         modes=("coc", "dnd", "custom"),
         service="app.application.story_prep_service:StoryPrepService",
         entrypoints=("POST /api/v1/rooms/{id}/story-chat",),
         debug_endpoints=("GET /api/v1/rooms/{id}/events",),
-        notes="当前为确定性 P0，不调用 LLM；后续可接入故事 Agent。",
+        notes=(
+            "当前为确定性 P0，不调用 LLM；后续可接入故事生成 Agent，"
+            "不承担对局主持。"
+        ),
+        flywheel_scope="story_agent",
     ),
     AgentSpec(
         id="gm.assist",
-        name="主持人辅助 Agent",
-        kind="deterministic",
+        name="主持辅助 Agent",
+        kind="llm",
         modes=("coc", "dnd", "custom"),
         service="app.application.game_service:GameService.gm_assist",
         entrypoints=(
@@ -197,7 +211,14 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
             "POST /api/v1/rooms/{id}/gm-assist/send",
         ),
         debug_endpoints=("GET /api/v1/rooms/{id}/agent-trace",),
-        notes="当前为确定性节点/NPC/暗线摘要；事件 author=story_assist。",
+        model_setting="gm_assist_model",
+        max_tokens_settings=("gm_assist_max_tokens",),
+        prompt_builder="OpenAICompatibleClient._phase_instruction(phase=gm_assist)",
+        notes=(
+            "真人主持的 AI 辅助建议（P4-1 已升级为真实 LLM，失败显式降级）；"
+            "独立于故事生成 Agent 与对局主持主循环。"
+        ),
+        flywheel_scope="kp_agent",
     ),
     AgentSpec(
         id="secret.thread",

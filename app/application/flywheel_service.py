@@ -29,6 +29,7 @@ from app.domain.story_flywheel import (
     summarize_agent_feedback,
     summarize_agent_flywheels,
     summarize_collaboration,
+    split_flywheel_metrics,
     tier_for_duration,
 )
 from app.domain.story_foreshadow import foreshadow_state_report
@@ -431,7 +432,7 @@ def summarize_room(
             "dm_leaks": len(room_report.get("dm_leaks") or []),
         },
     )
-    return {
+    room = {
         "room_id": room_report.get("room_id"),
         "duration_min": resolved_duration,
         "story_tier": tier_for_duration(resolved_duration),
@@ -564,6 +565,11 @@ def summarize_room(
         "helpful_rate": (collaboration.get("feedback") or {}).get("helpful_rate"),
         "signature": replay_signature(state, events),
     }
+    # 故事生成 Agent 与对局主持 Agent 两条飞轮：完整指标保留在 room 上，
+    # 同时提供按作用域过滤的视图，避免生成质量与交互体验混算。
+    room["flywheel_split"] = split_flywheel_metrics(room)
+    room["agent_flywheels"] = summarize_agent_flywheels(collaboration, room)
+    return room
 
 
 def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
@@ -838,7 +844,13 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "collaboration_score_avg": avg_numeric_from(collaboration_rows, "collaboration_score"),
     }
     agent_flywheels_summary: dict[str, Any] = {}
-    for agent_type in ("kp_agent", "ai_player_agent", "character_agent"):
+    for agent_type in (
+        "story_agent",
+        "host_agent",
+        "kp_agent",
+        "ai_player_agent",
+        "character_agent",
+    ):
         scores = [
             float((room.get("agent_flywheels") or {}).get(agent_type, {}).get("score"))
             for room in rooms
@@ -853,7 +865,7 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             "feedback": agent_feedback_agg.get("by_agent", {}).get(agent_type, {}),
         }
 
-    return {
+    summary = {
         "rooms": len(rooms),
         "completion_rate": round(
             sum(1 for room in rooms if room["completed"]) / total, 3
@@ -1026,6 +1038,8 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "replay_consistent": len(signatures) <= 1,
         "replay_samples": len(rooms),
     }
+    summary["flywheel_split"] = split_flywheel_metrics(summary)
+    return summary
 
 
 def _merge_counters(counters) -> dict[str, int]:
@@ -1374,6 +1388,33 @@ def report_markdown(report: dict[str, Any]) -> str:
                 "",
                 f"- regression：`{comparison['regression']}`",
                 *[f"- {reason}" for reason in comparison["reasons"]],
+            ]
+        )
+    split = (
+        summary.get("flywheel_split")
+        if isinstance(summary.get("flywheel_split"), dict)
+        else {}
+    )
+    if split:
+        story_split = split.get("story_agent") or {}
+        host_split = split.get("host_agent") or {}
+        lines.extend(
+            [
+                "",
+                "## 拆分飞轮（故事生成 Agent / 对局主持 Agent）",
+                "",
+                "| 飞轮 | 分数 | 硬门槛 | 关键指标 |",
+                "| --- | --- | --- | --- |",
+                f"| 故事生成 Agent | {story_split.get('score')} | "
+                f"{(story_split.get('hard_pass') or {}).get('passed')} | "
+                f"深度 {summary.get('story_depth_profile_complete_rate')} / "
+                f"审查 error {summary.get('story_review_error_count', 0)} / "
+                f"伏笔超期 {summary.get('foreshadowing_overdue', 0)} |",
+                f"| 对局主持 Agent | {host_split.get('score')} | "
+                f"{(host_split.get('hard_pass') or {}).get('passed')} | "
+                f"完成率 {summary.get('completion_rate')} / "
+                f"事实召回 {summary.get('required_fact_recall_avg')} / "
+                f"泄露 {summary.get('leaks') if summary.get('leaks') is not None else report.get('leaks', 0)} |",
             ]
         )
     return "\n".join(lines)

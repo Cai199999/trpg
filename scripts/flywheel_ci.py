@@ -22,6 +22,8 @@ DEFAULT_BASELINES = (
     ROOT / "data" / "golden" / "flywheel" / "v4_story_45.json",
     ROOT / "data" / "golden" / "flywheel" / "v4_story_60.json",
     ROOT / "data" / "golden" / "flywheel" / "v4_story_long.json",
+    ROOT / "data" / "golden" / "flywheel" / "agent_story.json",
+    ROOT / "data" / "golden" / "flywheel" / "agent_host.json",
     ROOT / "data" / "golden" / "flywheel" / "agent_kp.json",
     ROOT / "data" / "golden" / "flywheel" / "agent_ai_player.json",
 )

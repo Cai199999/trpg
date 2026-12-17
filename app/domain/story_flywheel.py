@@ -1,8 +1,10 @@
 """四档故事飞轮与 Agent 飞轮层的配置/纯函数。
 
 - story tier：S=30、M=45、L=60、XL=未来更长单局；
-- agent layer：kp_agent（AI 辅助 KP）与 ai_player_agent（AI 玩家）独立，
-  character_agent 作为同层辅助子类；
+- agent layer：
+  - story_agent / host_agent：拆分后的两条主飞轮——
+    故事生成 Agent 只评估开局前生成质量，对局主持 Agent 只评估开局后交互体验；
+  - kp_agent（AI 辅助 KP）、ai_player_agent（AI 玩家）、character_agent 继续独立；
 - 本模块只放配置与纯指标汇总，不读写数据库。
 """
 
@@ -115,6 +117,126 @@ AGENT_FLYWHEEL_TYPES = {
             "form_quality": 0.50,
             "stability": 0.30,
             "feedback": 0.20,
+        },
+    },
+}
+
+# 故事 Agent 拆分后的两条主飞轮：作用域、指标族与基线文件。
+# 兼容旧的四档 story_* 基线与 agent_kp.json；新的回归比较按作用域分别进行。
+AGENT_FLYWHEEL_SCOPES: dict[str, dict[str, Any]] = {
+    "story_agent": {
+        "agent_id": "story.generator",
+        "label": "故事生成 Agent",
+        "scope": "story_generation",
+        "baseline": "data/golden/flywheel/agent_story.json",
+        "description": (
+            "只评估开局前故事生成质量：故事深度、事件图、规划一致性、"
+            "生成审查、伏笔与叙事结构；不把对局交互指标混入该飞轮。"
+        ),
+        "metric_groups": {
+            "structure_depth": [
+                "story_depth_profile_complete_rate",
+                "story_event_graph_orphans",
+                "story_desire_conflict_coverage",
+                "story_scene_plan_coverage",
+            ],
+            "planning": [
+                "story_planning_consistency_ok",
+                "story_planning_consistency_errors",
+            ],
+            "review": [
+                "story_review_ok",
+                "story_review_error_count",
+                "story_review_warning_count",
+                "story_review_revision_count",
+                "story_review_llm_used",
+            ],
+            "foreshadowing": [
+                "foreshadowing_total",
+                "foreshadowing_paid",
+                "foreshadowing_overdue",
+                "foreshadowing_unresolved_rate",
+            ],
+            "narrative_structure": [
+                "narrative_misleading_clues",
+                "narrative_npc_relation_edges",
+                "narrative_ending_theme_axis_count",
+            ],
+        },
+        "weights": {
+            "structure_depth": 0.25,
+            "event_graph": 0.15,
+            "planning": 0.15,
+            "review": 0.20,
+            "foreshadowing": 0.15,
+            "narrative_structure": 0.10,
+        },
+    },
+    "host_agent": {
+        "agent_id": "gm.coc|gm.dnd|gm.custom",
+        "label": "对局主持 Agent（KP/DM/GM）",
+        "scope": "host_interaction",
+        "baseline": "data/golden/flywheel/agent_host.json",
+        "description": (
+            "只评估开局后对局主持的交互体验：完成与结局、事实召回、线索/推理、"
+            "引导/重规划、泄露与校验、协同反馈、RAG 与延迟效率；"
+            "不把开局前生成结构指标混入该飞轮。"
+        ),
+        "metric_groups": {
+            "interaction_outcome": [
+                "completion_rate",
+                "ending_rate",
+                "turns",
+                "extra_turns",
+            ],
+            "knowledge_recall": [
+                "required_fact_recall_avg",
+                "clue_source_visibility_avg",
+                "core_clue_acquisition_rate",
+                "conclusion_formation_rate",
+                "evidence_independence_rate",
+                "reasoning_hit_rate",
+            ],
+            "contract_safety": [
+                "secret_leaks",
+                "secret_line_leaks",
+                "node_leaks",
+                "ending_leaks",
+                "dm_leaks",
+                "errors",
+                "contradictions",
+                "validation_blocked",
+                "tool_failures",
+                "checks_missing_state",
+                "unlinked_effects",
+            ],
+            "guidance": [
+                "guide_stuck_turns",
+                "replan_turns",
+                "plan_retries",
+                "flagged_turns",
+            ],
+            "collaboration": [
+                "collaboration.collaboration_score_avg",
+                "collaboration.questions_asked",
+                "collaboration.questions_answered",
+                "collaboration.gm_assist_queries",
+                "collaboration.gm_assist_adopted",
+            ],
+            "efficiency": [
+                "rag_used_rate",
+                "avg_action_latency_ms",
+            ],
+        },
+        "weights": {
+            "outcome": 0.20,
+            "ending": 0.10,
+            "recall": 0.15,
+            "visibility": 0.10,
+            "collaboration": 0.15,
+            "safety": 0.15,
+            "guidance": 0.10,
+            "stability": 0.05,
         },
     },
 }
@@ -649,6 +771,407 @@ def _weighted_available(
     return round(sum(weight * value for weight, value in valid) / total, 3)
 
 
+def _metric_number(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    return None
+
+
+def _leaks_total_metrics(data: dict[str, Any]) -> int:
+    return sum(
+        int(data.get(key) or 0)
+        for key in (
+            "secret_leaks",
+            "secret_line_leaks",
+            "node_leaks",
+            "ending_leaks",
+            "dm_leaks",
+        )
+    )
+
+
+def story_generation_flywheel(
+    metrics: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """故事生成 Agent 专属飞轮：只读开局前生成质量指标。"""
+    data = metrics if isinstance(metrics, dict) else {}
+    cfg = AGENT_FLYWHEEL_SCOPES["story_agent"]
+    depth_complete = _metric_number(
+        data.get("story_depth_profile_complete_rate")
+    )
+    if "story_event_graph_orphans" in data:
+        orphans = int(data.get("story_event_graph_orphans") or 0)
+        event_graph_score = 1.0 if orphans == 0 else 0.0
+    else:
+        orphans = None
+        event_graph_score = None
+    planning_raw = data.get("story_planning_consistency_ok")
+    planning_score = (
+        1.0 if planning_raw is True else 0.0 if planning_raw is False else None
+    )
+    if any(
+        key in data
+        for key in (
+            "story_review_ok",
+            "story_review_error_count",
+            "story_review_warning_count",
+        )
+    ):
+        review_ok = bool(data.get("story_review_ok", True))
+        review_errors = int(data.get("story_review_error_count") or 0)
+        review_warnings = int(data.get("story_review_warning_count") or 0)
+        review_score = max(
+            0.0,
+            min(
+                1.0,
+                (1.0 if review_ok else 0.0)
+                - 0.25 * review_errors
+                - 0.05 * review_warnings,
+            ),
+        )
+    else:
+        review_errors = review_warnings = 0
+        review_score = None
+    foreshadowing_total = int(data.get("foreshadowing_total") or 0)
+    foreshadowing_paid = int(data.get("foreshadowing_paid") or 0)
+    foreshadowing_overdue = int(data.get("foreshadowing_overdue") or 0)
+    unresolved_rate = _metric_number(data.get("foreshadowing_unresolved_rate"))
+    if unresolved_rate is not None:
+        foreshadowing_score = max(0.0, min(1.0, 1.0 - unresolved_rate))
+    elif foreshadowing_total > 0:
+        foreshadowing_score = max(
+            0.0, min(1.0, foreshadowing_paid / foreshadowing_total)
+        )
+    elif "foreshadowing_overdue" in data:
+        foreshadowing_score = 1.0 if foreshadowing_overdue == 0 else 0.0
+    else:
+        foreshadowing_score = None
+    if "narrative_misleading_clues" in data:
+        misleading = int(data.get("narrative_misleading_clues") or 0)
+        narrative_score = max(0.0, 1.0 - 0.1 * misleading)
+    else:
+        misleading = None
+        narrative_score = None
+    components = [
+        (0.25, depth_complete),
+        (0.15, event_graph_score),
+        (0.15, planning_score),
+        (0.20, review_score),
+        (0.15, foreshadowing_score),
+        (0.10, narrative_score),
+    ]
+    score = _weighted_available(components)
+    reasons: list[str] = []
+    if planning_raw is False:
+        reasons.append("故事规划一致性检查未通过")
+    if orphans is not None and orphans > 0:
+        reasons.append("事件图存在 orphan")
+    if review_errors > 0:
+        reasons.append("生成后审查存在 error")
+    if data.get("story_review_ok") is False:
+        reasons.append("story_review ok=false")
+    hard_pass = {"passed": not reasons, "reasons": reasons}
+    selected_keys = (
+        "story_depth_profile_complete_rate",
+        "story_event_graph_orphans",
+        "story_desire_conflict_coverage",
+        "story_scene_plan_coverage",
+        "story_planning_consistency_ok",
+        "story_planning_consistency_errors",
+        "story_review_ok",
+        "story_review_error_count",
+        "story_review_warning_count",
+        "story_review_revision_count",
+        "story_review_llm_used",
+        "foreshadowing_total",
+        "foreshadowing_paid",
+        "foreshadowing_overdue",
+        "foreshadowing_unresolved_rate",
+        "narrative_misleading_clues",
+        "narrative_npc_relation_edges",
+        "narrative_ending_theme_axis_count",
+    )
+    return {
+        "agent_type": "story_agent",
+        "agent_id": cfg["agent_id"],
+        "scope": cfg["scope"],
+        "label": cfg["label"],
+        "baseline": cfg["baseline"],
+        "score": score,
+        "score_key": "generation_quality_score",
+        "hard_pass": hard_pass,
+        "metrics": {key: data.get(key) for key in selected_keys if key in data},
+    }
+
+
+def host_interaction_flywheel(metrics: dict[str, Any] | None) -> dict[str, Any]:
+    """对局主持 Agent 专属飞轮：只读开局后交互体验指标。"""
+    data = metrics if isinstance(metrics, dict) else {}
+    cfg = AGENT_FLYWHEEL_SCOPES["host_agent"]
+    collab = (
+        data.get("collaboration")
+        if isinstance(data.get("collaboration"), dict)
+        else {}
+    )
+    completion = _metric_number(data.get("completion_rate"))
+    if completion is None and "completed" in data:
+        completion = 1.0 if data.get("completed") else 0.0
+    ending = _metric_number(data.get("ending_rate"))
+    if ending is None and "ending_reached" in data:
+        ending = 1.0 if data.get("ending_reached") else 0.0
+    recall = _metric_number(data.get("required_fact_recall_avg"))
+    visibility = _metric_number(data.get("clue_source_visibility_avg"))
+    core_clue = _metric_number(data.get("core_clue_acquisition_rate"))
+    conclusion = _metric_number(data.get("conclusion_formation_rate"))
+    collaboration_score = _metric_number(
+        collab.get("collaboration_score_avg")
+    )
+    if collaboration_score is None:
+        collaboration_score = _metric_number(collab.get("collaboration_score"))
+    if collaboration_score is None:
+        collaboration_score = _metric_number(data.get("collaboration_score"))
+    leaks_total = _leaks_total_metrics(data)
+    leak_keys = (
+        "secret_leaks",
+        "secret_line_leaks",
+        "node_leaks",
+        "ending_leaks",
+        "dm_leaks",
+    )
+    if not any(key in data for key in leak_keys) and "leaks_total" in data:
+        leaks_total = int(data.get("leaks_total") or 0)
+    errors = int(data.get("errors") or 0)
+    checks_missing = int(data.get("checks_missing_state") or 0)
+    unlinked = int(data.get("unlinked_effects") or 0)
+    contradictions = int(data.get("contradictions") or 0)
+    blocked = int(data.get("validation_blocked") or 0)
+    tool_failures = int(data.get("tool_failures") or 0)
+    guide_stuck = int(data.get("guide_stuck_turns") or 0)
+    replans = int(data.get("replan_turns") or 0)
+    safety_keys = (
+        "secret_leaks",
+        "secret_line_leaks",
+        "node_leaks",
+        "ending_leaks",
+        "dm_leaks",
+        "errors",
+    )
+    safety_score = (
+        1.0 if leaks_total == 0 and errors == 0 else 0.0
+        if any(key in data for key in safety_keys)
+        else None
+    )
+    stability_keys = (
+        "contradictions",
+        "validation_blocked",
+        "tool_failures",
+        "guide_stuck_turns",
+        "replan_turns",
+    )
+    stability_score = (
+        max(
+            0.0,
+            1.0
+            - 0.15 * contradictions
+            - 0.10 * blocked
+            - 0.20 * tool_failures
+            - 0.10 * guide_stuck
+            - 0.05 * replans,
+        )
+        if any(key in data for key in stability_keys)
+        else None
+    )
+    knowledge_score = core_clue if core_clue is not None else conclusion
+    components = [
+        (0.20, completion),
+        (0.10, ending),
+        (0.15, recall),
+        (0.10, visibility),
+        (0.10, knowledge_score),
+        (0.15, collaboration_score),
+        (0.15, safety_score),
+        (0.05, stability_score),
+    ]
+    score = _weighted_available(components)
+    reasons: list[str] = []
+    if leaks_total > 0:
+        reasons.append("leaks_total 必须为 0")
+    if errors > 0:
+        reasons.append("errors 必须为 0")
+    if checks_missing > 0:
+        reasons.append("check 缺少 state")
+    if unlinked > 0:
+        reasons.append("存在无 state.changed 的效果")
+    hard_pass = {"passed": not reasons, "reasons": reasons}
+    selected_keys = (
+        "completion_rate",
+        "ending_rate",
+        "turns",
+        "extra_turns",
+        "errors",
+        "llm_errors",
+        "llm_fallbacks",
+        "required_fact_recall_avg",
+        "clue_source_visibility_avg",
+        "core_clue_acquisition_rate",
+        "conclusion_formation_rate",
+        "evidence_independence_rate",
+        "reasoning_hit_rate",
+        "contradictions",
+        "validation_blocked",
+        "tool_failures",
+        "checks_missing_state",
+        "unlinked_effects",
+        "guide_stuck_turns",
+        "replan_turns",
+        "plan_retries",
+        "flagged_turns",
+        "rag_used_rate",
+        "avg_action_latency_ms",
+        "rag_hits",
+        "rag_used",
+    )
+    return {
+        "agent_type": "host_agent",
+        "agent_id": cfg["agent_id"],
+        "scope": cfg["scope"],
+        "label": cfg["label"],
+        "baseline": cfg["baseline"],
+        "score": score,
+        "score_key": "interaction_score",
+        "hard_pass": hard_pass,
+        "leaks_total": leaks_total,
+        "metrics": {
+            **{key: data.get(key) for key in selected_keys if key in data},
+            "completion_rate": completion,
+            "ending_rate": ending,
+            "leaks_total": leaks_total,
+            "collaboration": collab,
+        },
+    }
+
+
+def split_flywheel_metrics(metrics: dict[str, Any] | None) -> dict[str, Any]:
+    """把同一份指标拆成故事生成 Agent 与主持 Agent 两条飞轮视图。"""
+    data = metrics if isinstance(metrics, dict) else {}
+    return {
+        "story_agent": story_generation_flywheel(data),
+        "host_agent": host_interaction_flywheel(data),
+    }
+
+
+def compare_story_agent_to_baseline(
+    current: dict[str, Any],
+    baseline: dict[str, Any],
+) -> dict[str, Any]:
+    """故事生成 Agent 基线比较：只比较生成质量，不比较交互/协同。"""
+    cur = _agent_summary(current)
+    base = _agent_summary(baseline)
+    cur_report = story_generation_flywheel(cur)
+    base_report = story_generation_flywheel(base)
+    reasons = list(cur_report["hard_pass"]["reasons"])
+    cur_metrics = cur_report["metrics"]
+    base_metrics = base_report["metrics"]
+    if (
+        isinstance(cur_metrics.get("story_depth_profile_complete_rate"), (int, float))
+        and isinstance(base_metrics.get("story_depth_profile_complete_rate"), (int, float))
+        and float(cur_metrics["story_depth_profile_complete_rate"])
+        < float(base_metrics["story_depth_profile_complete_rate"]) - 0.05
+    ):
+        reasons.append("生成结构深度完整率下降超过阈值")
+    if "story_review_warning_count" in cur_metrics and "story_review_warning_count" in base_metrics:
+        if int(cur_metrics.get("story_review_warning_count") or 0) > int(
+            base_metrics.get("story_review_warning_count") or 0
+        ) + 2:
+            reasons.append("生成审查 warning 增加超过阈值")
+    if "foreshadowing_overdue" in cur_metrics and "foreshadowing_overdue" in base_metrics:
+        if int(cur_metrics.get("foreshadowing_overdue") or 0) > int(
+            base_metrics.get("foreshadowing_overdue") or 0
+        ) + 1:
+            reasons.append("生成伏笔超期数增加超过阈值")
+    return {
+        "agent_type": "story_agent",
+        "scope": "story_generation",
+        "hard_pass": cur_report["hard_pass"]["passed"],
+        "regression": bool(reasons),
+        "reasons": reasons,
+        "score": cur_report.get("score"),
+        "baseline_score": base_report.get("score"),
+        "deltas": {
+            "score": (
+                round(
+                    float(cur_report.get("score") or 0)
+                    - float(base_report.get("score") or 0),
+                    3,
+                )
+                if isinstance(cur_report.get("score"), (int, float))
+                and isinstance(base_report.get("score"), (int, float))
+                else None
+            )
+        },
+    }
+
+
+def compare_host_agent_to_baseline(
+    current: dict[str, Any],
+    baseline: dict[str, Any],
+) -> dict[str, Any]:
+    """主持 Agent 基线比较：只比较交互体验、协同与安全契约。"""
+    cur = _agent_summary(current)
+    base = _agent_summary(baseline)
+    cur_report = host_interaction_flywheel(cur)
+    base_report = host_interaction_flywheel(base)
+    reasons = list(cur_report["hard_pass"]["reasons"])
+    cur_metrics = cur_report["metrics"]
+    base_metrics = base_report["metrics"]
+    pairs = (
+        ("completion_rate", 0.05, "完成率下降超过阈值"),
+        ("required_fact_recall_avg", 0.05, "必需事实召回率下降超过阈值"),
+        ("clue_source_visibility_avg", 0.05, "线索可见性下降超过阈值"),
+        ("core_clue_acquisition_rate", 0.05, "核心线索获取率下降超过阈值"),
+        ("ending_rate", 0.10, "结局率下降超过阈值"),
+    )
+    deltas: dict[str, float] = {}
+    for key, threshold, reason in pairs:
+        cur_value = _metric_number(cur_metrics.get(key))
+        base_value = _metric_number(base_metrics.get(key))
+        if cur_value is None or base_value is None:
+            continue
+        deltas[key] = round(cur_value - base_value, 3)
+        if cur_value < base_value - threshold:
+            reasons.append(reason)
+    increase_pairs = (
+        ("contradictions", 1, "矛盾检出数增加超过阈值"),
+        ("tool_failures", 0, "工具失败数增加超过阈值"),
+        ("guide_stuck_turns", 1, "引导耗尽回合增加超过阈值"),
+        ("replan_turns", 2, "重规划回合增加超过阈值"),
+    )
+    for key, threshold, reason in increase_pairs:
+        if key not in cur_metrics or key not in base_metrics:
+            continue
+        cur_value = int(cur_metrics.get(key) or 0)
+        base_value = int(base_metrics.get(key) or 0)
+        deltas[key] = cur_value - base_value
+        if cur_value > base_value + threshold:
+            reasons.append(reason)
+    score = cur_report.get("score")
+    base_score = base_report.get("score")
+    if isinstance(score, (int, float)) and isinstance(base_score, (int, float)):
+        deltas["score"] = round(float(score) - float(base_score), 3)
+    return {
+        "agent_type": "host_agent",
+        "scope": "host_interaction",
+        "hard_pass": cur_report["hard_pass"]["passed"],
+        "regression": bool(reasons),
+        "reasons": reasons,
+        "score": score,
+        "baseline_score": base_score,
+        "deltas": deltas,
+    }
+
+
 def summarize_agent_flywheels(
     collaboration: dict[str, Any] | None,
     room_metrics: dict[str, Any] | None,
@@ -800,7 +1323,49 @@ def summarize_agent_flywheels(
         "feedback": char_feedback,
         "score": char_feedback.get("helpful_rate"),
     }
+    story_report = story_generation_flywheel(metrics)
+    host_report = host_interaction_flywheel({**metrics, "collaboration": collab})
+    story_penalties: list[str] = []
+    story_rewards: list[str] = []
+    if int(story_collab.get("draft_rejections") or 0) > 0:
+        story_penalties.append("story.draft_rejected")
+    if int(story_collab.get("brief_applied") or 0) > 0:
+        story_rewards.append("story.brief_adopted")
+    if not story_report["hard_pass"]["passed"]:
+        story_penalties.append("story.generation_hard_failed")
+    host_penalties: list[str] = []
+    host_rewards: list[str] = []
+    if int(player_collab.get("failed_turns") or 0) > 0:
+        host_penalties.append("host.turn_invalid")
+    if int(terminal_wait.get("events") or 0) > int(
+        terminal_wait.get("with_info_or_cost") or 0
+    ):
+        host_penalties.append("host.terminal_wait_without_info_or_cost")
+    if host_report.get("leaks_total"):
+        host_penalties.append("host.leaks")
+    if int(collab.get("questions_answered") or 0) > 0 and float(
+        collab.get("ask_answer_rate") or 0
+    ) >= 0.8:
+        host_rewards.append("host.ask_player_responsive")
+    if int(collab.get("gm_assist_adopted") or 0) > 0:
+        host_rewards.append("host.gm_assist_adopted")
+    story_agent = {
+        **story_report,
+        "penalties": story_penalties,
+        "rewards": story_rewards,
+        "penalty_count": len(story_penalties),
+        "reward_count": len(story_rewards),
+    }
+    host_agent = {
+        **host_report,
+        "penalties": host_penalties,
+        "rewards": host_rewards,
+        "penalty_count": len(host_penalties),
+        "reward_count": len(host_rewards),
+    }
     return {
+        "story_agent": story_agent,
+        "host_agent": host_agent,
         "kp_agent": kp_agent,
         "ai_player_agent": ai_player_agent,
         "character_agent": character_agent,
@@ -823,32 +1388,12 @@ def flywheel_quality_score(metrics: dict[str, Any] | None) -> float | None:
 
 
 def hard_flywheel_passed(metrics: dict[str, Any] | None) -> tuple[bool, list[str]]:
+    """兼容旧接口：生成侧与主持侧任一硬门槛失败即整体失败。"""
     data = metrics if isinstance(metrics, dict) else {}
-    reasons: list[str] = []
-    for key in (
-        "secret_leaks",
-        "secret_line_leaks",
-        "node_leaks",
-        "ending_leaks",
-        "dm_leaks",
-    ):
-        if int(data.get(key) or 0) > 0:
-            reasons.append(f"{key} 必须为 0")
-    if int(data.get("errors") or 0) > 0:
-        reasons.append("errors 必须为 0")
-    if int(data.get("checks_missing_state") or 0) > 0:
-        reasons.append("check 缺少 state")
-    if int(data.get("unlinked_effects") or 0) > 0:
-        reasons.append("存在无 state.changed 的效果")
-    if data.get("story_planning_consistency_ok") is False:
-        reasons.append("规划一致性检查未通过")
-    if int(data.get("story_event_graph_orphans") or 0) > 0:
-        reasons.append("事件图存在 orphan")
-    if int(data.get("story_review_error_count") or 0) > 0:
-        reasons.append("生成后审查存在 error")
-    if data.get("story_review_ok") is False:
-        reasons.append("story_review ok=false")
-    return not reasons, reasons
+    story = story_generation_flywheel(data)["hard_pass"]
+    host = host_interaction_flywheel(data)["hard_pass"]
+    reasons = list(host.get("reasons") or []) + list(story.get("reasons") or [])
+    return bool(story.get("passed") and host.get("passed")), reasons
 
 
 def promotion_decision(
@@ -920,6 +1465,16 @@ def agent_hard_passed(
 ) -> tuple[bool, list[str]]:
     """Agent 子飞轮硬门槛：泄露/错误/review error 与类型专属约束。"""
     data = _agent_summary(metrics)
+    if agent_type == "story_agent":
+        report = story_generation_flywheel(data)
+        return bool(report["hard_pass"]["passed"]), list(
+            report["hard_pass"]["reasons"]
+        )
+    if agent_type == "host_agent":
+        report = host_interaction_flywheel(data)
+        return bool(report["hard_pass"]["passed"]), list(
+            report["hard_pass"]["reasons"]
+        )
     reasons: list[str] = []
     if int(data.get("leaks_total") or 0) > 0:
         reasons.append("leaks_total 必须为 0")
@@ -948,6 +1503,10 @@ def compare_agent_to_baseline(
     agent_type: str,
 ) -> dict[str, Any]:
     """Agent 子飞轮独立回归比较（与故事档位总分互不合并）。"""
+    if agent_type == "story_agent":
+        return compare_story_agent_to_baseline(current, baseline)
+    if agent_type == "host_agent":
+        return compare_host_agent_to_baseline(current, baseline)
     cur = _agent_summary(current)
     base = _agent_summary(baseline)
     reasons: list[str] = []
@@ -1006,7 +1565,15 @@ def agent_promotion_decision(
         else (compare_agent_to_baseline(cur, base, agent_type) if baseline else {})
     )
     cur_score = cur.get("score_avg")
+    if cur_score is None and agent_type == "story_agent":
+        cur_score = cur.get("score")
+    if cur_score is None and agent_type == "host_agent":
+        cur_score = cur.get("score")
     base_score = base.get("score_avg")
+    if base_score is None and agent_type == "story_agent":
+        base_score = base.get("score")
+    if base_score is None and agent_type == "host_agent":
+        base_score = base.get("score")
     if not hard_pass:
         return {
             "decision": "reject",

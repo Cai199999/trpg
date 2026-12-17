@@ -114,7 +114,7 @@ class RoomService:
         - 显式传入 none/story_agent/kp 时以玩家选择为准；
         - retained（赛后保留角色，唯一产生途径）默认不注入；
         - 角色中心创建（lobby）与准备阶段创建（room）默认注入；
-        - 默认目标：AI 主持提交给故事 Agent，人类 KP 模式提交给 KP。
+        - 默认目标：AI 主持提交给对局主持 Agent（story_agent 兼容值），人类 KP 模式提交给 KP。
         """
         requested = str(
             (character_spec or {}).get("story_injection") or ""
@@ -140,7 +140,7 @@ class RoomService:
     def set_story_injection(
         self, room_id: int, profile_id: int, story_injection: str
     ) -> None:
-        """准备阶段显式选择：是否向故事 Agent/人类 KP 提交角色背景与暗线。"""
+        """准备阶段显式选择：是否向对局主持 Agent（story_agent）/人类 KP 提交角色背景与暗线。"""
         mode = str(story_injection or "").strip().lower()
         if mode not in self.VALID_STORY_INJECTIONS:
             raise GameError(

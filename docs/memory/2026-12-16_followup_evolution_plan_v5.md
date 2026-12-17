@@ -383,5 +383,6 @@
 ### 下一步
 - P4-3 已完成缺口清点并按用户确认修正：`docs/memory/2026-12-17_coc_rules_gap_inventory.md`；花幸运/推骰、简化回合制战斗、重伤/濒死/急救链已实现并完成真实模型验收（`data/golden/eval/coc_rules_acceptance_20261217.json`、`data/golden/eval/coc_combat_acceptance_20261217.json`）；通用战斗状态机 `app/domain/combat.py` 为后续 DnD 复用保留接口；护甲减伤按用户要求不做；职业仅为代号/属性优先，疯狂已有表数据与触发、运行时持续/恢复待确认口径；
 - P0-5 疯狂运行时持续/恢复已补齐并真实模型验收（短暂疯狂世界时钟到期 + `coc_psychoanalysis` 长期疯狂/SAN 恢复；`data/golden/eval/coc_madness_acceptance_20261217.json`）；P0-1/2/3/4 均已完成；
-- 下一优先级：P4-4 CoC 模组库扩充（30/45/60 分钟档位）与 P4-5 Redis 前缀授权后实连；
+- **故事 Agent 拆分首版（2026-12-17）**：已拆为故事生成 Agent（L4，`story.generator`）与对局主持 Agent（L5，`gm.*`），飞轮拆分为生成质量 `story_agent`（`agent_story.json`）与交互体验 `host_agent`（`agent_host.json`）；详细阶段计划、基线与回退方式见 `docs/memory/2026-12-17_story_agent_split_evolution_plan.md`；
+- 下一优先级：故事 Agent 拆分阶段 2+（StoryPackage 契约、配置隔离、GameService 主持职责拆分）与 P4-4 CoC 模组库扩充（30/45/60 分钟档位）、P4-5 Redis 前缀授权后实连；
 - P4-2 可再补 AI 主持建议抽查与更多分头/暗线组合。

@@ -466,7 +466,7 @@ class RoomCharacter(Base):
     content_pack_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     snapshot_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     state_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    # 角色背景/暗线是否提交给故事 Agent 或人类 KP：none / story_agent / kp。
+    # 角色背景/暗线是否提交给对局主持 Agent（story_agent 兼容值）或人类 KP：none / story_agent / kp。
     # 保留角色默认 none；角色中心与局内创建角色默认注入。
     story_injection: Mapped[str] = mapped_column(
         String(16), default="story_agent", nullable=False
