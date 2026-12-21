@@ -29,6 +29,7 @@ from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.content import ContentPack, ModuleData
 from app.domain.errors import GameError
+from app.domain.room_state import should_skip_story_prep
 from app.domain.story_inputs import (
     ADVENTURE_STORAGE_MAX_CHARS,
     clip_adventure,
@@ -1393,10 +1394,16 @@ class RoomService:
         if spec.story_pipeline_llm is not None:
             state["story_pipeline_llm"] = bool(spec.story_pipeline_llm)
         state["gm_mode"] = bool(spec.dm_mode)
-        # GM 房间先私有，完成故事确认后再按原设置发布。
-        state["published"] = not spec.dm_mode
-        state["target_visibility"] = spec.visibility if spec.dm_mode else None
-        state["story_brief"] = ""
+        skip_story_prep = should_skip_story_prep(story_source, bool(spec.dm_mode))
+        state["story_prep_skipped"] = skip_story_prep
+        # 人类 KP 房间通常在故事确认后再按原设置发布；
+        # 预设故事 + 房主主持人没有筹备环节，直接按创建时可见性发布。
+        state["published"] = (not spec.dm_mode) or skip_story_prep
+        state["target_visibility"] = (
+            spec.visibility if spec.dm_mode and not skip_story_prep else None
+        )
+        if not skip_story_prep:
+            state["story_brief"] = ""
         # 卡关提示计时：节点推进后重置；时间与轮次同时满足才提示。
         state["last_progress_at"] = time.time()
         state["turns_since_progress"] = 0
@@ -1419,7 +1426,11 @@ class RoomService:
             recommended_players=int(players.get("recommended", 1)),
             max_players=int(players.get("max", 4)),
             time_target_min=int(spec.time_target_min or module.duration_min or 30),
-            visibility="private" if spec.dm_mode else spec.visibility,
+            visibility=(
+                "private"
+                if spec.dm_mode and not skip_story_prep
+                else spec.visibility
+            ),
             allow_late_join=spec.allow_late_join,
             allow_custom_character=spec.allow_custom_character,
             tags_json=list(spec.tags),

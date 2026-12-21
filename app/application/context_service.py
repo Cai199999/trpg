@@ -28,6 +28,7 @@ from app.domain.story_ledgers import build_story_ledgers
 from app.domain.rulesets.base import RuleSet
 from app.domain.session_overlay import effective_run_sheet, overlay_counts
 from app.domain.story_graph import available_ending_choices
+from app.domain.room_state import should_skip_story_prep
 from app.domain.story_package import build_story_package, host_story_package_view
 from app.domain.tags import tag_labels
 from app.domain.views import MessageView
@@ -202,13 +203,22 @@ class ContextService:
         base_run_sheet = room.run_sheet_json or {}
         # 生成期 run_sheet 保持只读；运行期 dynamic/recovery/兜底结局从 session overlay 合并。
         run_sheet = effective_run_sheet(base_run_sheet, overlay_state)
-        story_package = build_story_package(
-            base_run_sheet,
-            story_brief=(
+        skip_story_prep = should_skip_story_prep(
+            state.get("story_source") or getattr(room, "story_source", None),
+            bool(getattr(room, "dm_mode", False)),
+        )
+        story_brief_for_context = (
+            {}
+            if skip_story_prep
+            else (
                 state.get("story_brief")
                 if isinstance(state.get("story_brief"), dict)
                 else {}
-            ),
+            )
+        )
+        story_package = build_story_package(
+            base_run_sheet,
+            story_brief=story_brief_for_context,
             source=str(
                 state.get("story_source")
                 or base_run_sheet.get("source")
@@ -305,7 +315,7 @@ class ContextService:
                 )
                 if protagonist.get(key) not in (None, "", [], {})
             }
-        story_brief = state.get("story_brief") or {}
+        story_brief = {} if skip_story_prep else (state.get("story_brief") or {})
         if isinstance(story_brief, dict) and story_brief.get("synopsis"):
             story_bible["gm_agreed_synopsis"] = story_brief.get("synopsis", "")
             story_bible["gm_notes"] = list(story_brief.get("notes") or [])[-3:]

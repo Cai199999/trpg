@@ -40,8 +40,11 @@ def _gm_room() -> tuple[int, int, int]:
             profile_id=gm["id"],
             ruleset_id="custom_d100",
             content_pack_id="custom_lighthouse",
-            module_id="lighthouse_30",
-            character={"source": "pregen", "id": "reporter"},
+            story_source="generated",
+            tags=["ocean", "investigation", "dark"],
+            difficulty="standard",
+            time_target_min=30,
+            adventure="潮水涨满前的旧码头连续有人失踪，调查者必须查清真相",
             dm_mode=True,
             visibility="public",
         )
@@ -130,3 +133,76 @@ def test_gm_mode_room_form_ignores_story_minimums() -> None:
     assert data["requirements"]["source"] == "ai_gm"
     assert data["requirements"]["party"] == []
     assert data["requirements"]["notes"].startswith("主持人模式")
+
+
+def test_preset_host_dm_skips_story_prep_and_does_not_inject_brief() -> None:
+    from app.application.context_service import ContextService
+    from app.domain.errors import GameError
+
+    profiles = _profiles()
+    gm = profiles["custom"]
+    pr = {"id": _second_profile()}
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=gm["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            dm_mode=True,
+            visibility="public",
+        )
+    )
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        assert room.story_source == "preset"
+        state = dict(room.state_json or {})
+        assert room.visibility == "public"
+        assert state["published"] is True
+        assert state["story_prep_skipped"] is True
+        assert "story_brief" not in state
+    RoomService().join_room(
+        room_id,
+        pr["id"],
+        {"source": "pregen", "id": "reporter"},
+    )
+    service = GameService()
+    for call in (
+        lambda: service.story_chat(room_id, gm["id"], []),
+        lambda: service.publish_gm_room(room_id, gm["id"], {}),
+    ):
+        try:
+            call()
+            raised = None
+        except GameError as exc:
+            raised = exc
+        assert raised is not None
+        assert raised.code == "STORY_PREP_DISABLED"
+
+    RoomService().set_room_character(
+        room_id, pr["id"], {"source": "pregen", "id": "reporter"}
+    )
+    with db_session() as session:
+        repo = GameRepository()
+        member = repo.get_member_by_profile(session, room_id, pr["id"])
+        member_id = member.id
+    service.decide_member_character(room_id, gm["id"], member_id, approve=True)
+    RoomService().set_ready(room_id, pr["id"], True)
+    started = service.start(room_id, profile_id=gm["id"])
+    assert started.status == "playing"
+
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        ruleset, pack = service._resolve_room_ruleset(session, room)
+        context = ContextService(service.repo).build(
+            session,
+            room,
+            "action",
+            "我检查现场",
+            ruleset=ruleset,
+            pack=pack,
+            phase="plan",
+            viewer_profile_id=gm["id"],
+        )
+    assert context["story_bible"].get("gm_agreed_synopsis") in (None, "")
+    assert context["story_bible"].get("gm_notes") in (None, [])
+    assert (context.get("story_package") or {}).get("story_brief") == {}

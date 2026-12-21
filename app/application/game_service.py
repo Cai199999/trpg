@@ -94,7 +94,7 @@ from app.domain.immersion_guard import (
     refusal_text,
     soft_refusal_text,
 )
-from app.domain.room_state import assert_transition
+from app.domain.room_state import assert_transition, should_skip_story_prep
 from app.domain.session_overlay import effective_run_sheet
 from app.domain.story_graph import (
     available_ending_choices,
@@ -366,7 +366,9 @@ class GameService:
                 viewer_profile_id=actor.profile_id,
                 visibility="table",
             )
-            if room.dm_mode:
+            if room.dm_mode and not should_skip_story_prep(
+                room.story_source, bool(room.dm_mode)
+            ):
                 story_brief = (room.state_json or {}).get("story_brief") or {}
                 start_context["story_brief"] = story_brief
                 if story_brief.get("synopsis"):
@@ -2526,6 +2528,16 @@ class GameService:
             self._require_host(room, profile_id)
             if not room.dm_mode:
                 raise GameError("NOT_GM_ROOM", f"这个房间不是主 {master_label_for_ruleset(room.ruleset_id)} 模式", 409)
+            if should_skip_story_prep(
+                getattr(room, "story_source", None)
+                or ((room.state_json or {}).get("story_source") if isinstance(room.state_json, dict) else None),
+                bool(room.dm_mode),
+            ):
+                raise GameError(
+                    "STORY_PREP_DISABLED",
+                    "预设故事由房主主持时不走故事筹备阶段",
+                    409,
+                )
             if room.status != "lobby":
                 raise GameError("ROOM_STATE_INVALID", "房间已经发布", 409)
             state = dict(room.state_json or {})

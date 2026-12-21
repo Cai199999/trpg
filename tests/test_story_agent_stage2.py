@@ -183,8 +183,11 @@ def test_story_prep_llm_path_fallback_and_prompt(monkeypatch) -> None:
             profile_id=gm["id"],
             ruleset_id="custom_d100",
             content_pack_id="custom_lighthouse",
-            module_id="lighthouse_30",
-            character={"source": "pregen", "id": "reporter"},
+            story_source="generated",
+            tags=["ocean", "investigation", "dark"],
+            difficulty="standard",
+            time_target_min=30,
+            adventure="潮水涨满前的旧码头连续有人失踪，调查者必须查清真相",
             dm_mode=True,
             visibility="public",
         )

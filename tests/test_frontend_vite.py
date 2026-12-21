@@ -40,3 +40,10 @@ def test_frontend_index_prefers_built_dist_and_falls_back(tmp_path: Path) -> Non
     built = dist / "index.html"
     built.write_text("<html>built</html>", encoding="utf-8")
     assert resolve_frontend_index(static_dir) == built
+
+
+def test_frontend_skips_story_prep_for_preset_host_dm() -> None:
+    script = Path("app/static/app.js").read_text(encoding="utf-8")
+    assert "created.state?.story_prep_skipped" in script
+    assert 'config.story_source === "preset"' in script
+    assert "if (config.dm_mode && !skipStoryPrep) openStoryPrep();" in script

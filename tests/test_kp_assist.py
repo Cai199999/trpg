@@ -72,8 +72,6 @@ def _kp_room() -> tuple[int, int, int]:
         {"source": "pregen", "id": "ada_morrow"},
     )
     service = GameService()
-    brief = service.story_chat(room_id, gm["id"], [])["brief"]
-    service.publish_gm_room(room_id, gm["id"], brief)
     RoomService().set_room_character(
         room_id, pr_id, {"source": "pregen", "id": "ada_morrow"}
     )

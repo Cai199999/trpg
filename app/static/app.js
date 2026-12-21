@@ -1688,7 +1688,10 @@ async function startGame(options = null) {
     loadWaitingCharacters();
     connectWebSocket();
     startPolling();
-    if (config.dm_mode) openStoryPrep();
+    const skipStoryPrep = Boolean(
+      created.state?.story_prep_skipped || config.story_source === "preset"
+    );
+    if (config.dm_mode && !skipStoryPrep) openStoryPrep();
   } catch (error) {
     showError(error.message);
   }

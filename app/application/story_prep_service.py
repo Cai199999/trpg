@@ -11,6 +11,7 @@ from typing import Any
 
 from app.config import settings
 from app.domain.errors import GameError
+from app.domain.room_state import should_skip_story_prep, story_prep_enabled
 from app.domain.mode_labels import master_label_for_ruleset
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
@@ -90,6 +91,15 @@ class StoryPrepService:
             )
         if not room.dm_mode:
             raise GameError("NOT_GM_ROOM", "这个房间不是主持人模式", 409)
+        story_source = getattr(room, "story_source", None) or (
+            (room.state_json or {}).get("story_source") if isinstance(room.state_json, dict) else None
+        )
+        if not story_prep_enabled(story_source, bool(room.dm_mode)):
+            raise GameError(
+                "STORY_PREP_DISABLED",
+                "预设故事由房主主持时不走故事筹备阶段",
+                409,
+            )
         brief = self.brief(room)
         user_messages = [
             str(message.get("content") or "").strip()

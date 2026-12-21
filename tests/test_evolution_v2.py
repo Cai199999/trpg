@@ -663,7 +663,6 @@ def test_gm_turn_approval_queue() -> None:
     )
     RoomService().join_room(room_id, pr_id, {"source": "pregen", "id": "reporter"})
     service = GameService()
-    service.publish_gm_room(room_id, gm["id"], {})
     RoomService().set_room_character(
         room_id, pr_id, {"source": "pregen", "id": "reporter"}
     )
