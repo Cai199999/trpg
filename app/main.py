@@ -11,7 +11,7 @@ from app.application.ai_player_service import AIPlayerWorker, TurnTimeoutWorker
 from app.application.world_clock_service import WorldClockWorker
 from app.application.auth_service import verify_token
 from app.application.game_service import refresh_room_content_views
-from app.config import settings
+from app.config import resolve_frontend_index, settings
 from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
 from app.infrastructure.db.session import init_db
@@ -93,7 +93,7 @@ def create_app() -> FastAPI:
 
     @app.get("/")
     def index() -> FileResponse:
-        return FileResponse(static_dir / "index.html")
+        return FileResponse(resolve_frontend_index(static_dir))
 
     @app.exception_handler(GameError)
     def game_error_handler(_request: Request, exc: GameError) -> JSONResponse:

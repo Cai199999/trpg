@@ -5,6 +5,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def resolve_frontend_index(static_dir: Path) -> Path:
+    """优先返回 Vite 构建产物 index.html；未构建时回退源码入口。"""
+    built = Path(static_dir) / "dist" / "index.html"
+    return built if built.is_file() else Path(static_dir) / "index.html"
+
+
 class Settings(BaseSettings):
     """应用配置，全部从环境变量读取，便于后续替换数据库与模型。"""
 

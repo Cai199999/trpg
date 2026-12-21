@@ -31,3 +31,7 @@ data/golden/judge/session-*/cloud-data/
 
 # 分层生成阶段缓存（运行时产物，不提交）
 data/cache/
+
+# Vite / 前端依赖与构建产物
+node_modules/
+app/static/dist/

@@ -24,7 +24,7 @@ from sqlalchemy import select
 
 from app.api.schemas import AuthLoginRequest, AuthRegisterRequest
 from app.application.auth_service import AuthService, issue_token, verify_token
-from app.config import settings
+from app.config import resolve_frontend_index, settings
 from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
 from app.infrastructure.db.models import User, UserIdentity
@@ -520,7 +520,7 @@ def create_portal_app(
 
     @app.get("/")
     def index() -> FileResponse:
-        return FileResponse(static_dir / "index.html")
+        return FileResponse(resolve_frontend_index(static_dir))
 
     @app.exception_handler(GameError)
     def game_error_handler(_request: Request, exc: GameError) -> JSONResponse:
