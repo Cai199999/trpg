@@ -383,7 +383,9 @@ class RoomService:
                     select(RoomMember).where(RoomMember.room_id == room.id)
                 ).all()
             )
-            if len(members) >= room.max_players:
+            # 房主主持人（role=gm）是独立主持层，不占普通玩家席位。
+            player_count = sum(1 for item in members if item.role != "gm")
+            if player_count >= room.max_players:
                 raise GameError("ROOM_FULL", "房间人数已满", 409)
 
             version = room.ruleset_version or "0.1.0"
@@ -800,7 +802,9 @@ class RoomService:
                     select(RoomMember).where(RoomMember.room_id == room.id)
                 ).all()
             )
-            if len(members) >= room.max_players:
+            # 房主主持人（role=gm）是独立主持层，不占普通玩家席位。
+            player_count = sum(1 for item in members if item.role != "gm")
+            if player_count >= room.max_players:
                 raise GameError("ROOM_FULL", "房间人数已满", 409)
 
             version = room.ruleset_version or "0.1.0"

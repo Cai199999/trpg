@@ -745,8 +745,19 @@ export default function GameStage({
         />
         <section className="panel side-card">
           <h3>当前成员</h3>
-          <div className="member-list compact">
-            {(room.members || []).map((member) => (
+          <div className="member-list compact waiting-role-layers">
+            {(room.members || []).filter((member) => member.role === "gm" || member.is_gm).map((member) => (
+              <div className="member-row compact gm-host-row" key={member.member_id}>
+                <div className="avatar-dot small">
+                  {(member.display_name || masterLabel || "?").slice(0, 1)}
+                </div>
+                <div className="member-main">
+                  <strong>{member.display_name || masterLabel}</strong>
+                  <span className="muted">主持人 · {masterLabel}（独立角色）</span>
+                </div>
+              </div>
+            ))}
+            {(room.members || []).filter((member) => member.role !== "gm" && !member.is_gm).map((member) => (
               <div className="member-row compact" key={member.member_id}>
                 <div className="avatar-dot small">
                   {(member.character_name || member.display_name || "?").slice(0, 1)}
@@ -754,9 +765,7 @@ export default function GameStage({
                 <div className="member-main">
                   <strong>{member.character_name || member.display_name}</strong>
                   <span className="muted">
-                    {member.role === "gm"
-                      ? masterLabel
-                      : member.role === "host"
+                    {member.role === "host"
                       ? "房主"
                       : member.is_ai
                       ? "AI 玩家"

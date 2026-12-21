@@ -109,6 +109,17 @@ export default function RoomPage() {
         currentMember.role === "host" ||
         currentMember.is_gm)
   );
+  const isGmHost = Boolean(
+    room?.dm_mode &&
+      currentMember &&
+      (currentMember.role === "gm" || currentMember.is_gm)
+  );
+  const hostMembers = (room?.members || []).filter(
+    (member) => member.role === "gm" || member.is_gm
+  );
+  const playerMembers = (room?.members || []).filter(
+    (member) => member.role !== "gm" && !member.is_gm
+  );
   const pregens = useMemo(
     () => presets.find((item) => item.id === room?.module?.id)?.pregens || [],
     [presets, room?.module?.id]
@@ -211,12 +222,14 @@ export default function RoomPage() {
                     <div>
                       <h2>房间成员</h2>
                       <span className="muted">
-                        {(room.members || []).length}/{room.max_players || "?"} 人
+                        {isGmHost
+                          ? `主持人 1 位 · 玩家 ${playerMembers.length}/${room.max_players || "?"}`
+                          : `玩家 ${playerMembers.length}/${room.max_players || "?"}`}
                       </span>
                     </div>
                     <div className="lobby-actions">
                       {isHost &&
-                        (room.members || []).length < (room.max_players || 4) && (
+                        playerMembers.length < (room.max_players || 4) && (
                           <button
                             className="ghost-btn small"
                             type="button"
@@ -247,23 +260,47 @@ export default function RoomPage() {
                     </div>
                   </div>
 
-                  <div className="member-list">
-                    {(room.members || []).map((member) => (
-                      <MemberRow
-                        key={member.member_id}
-                        member={member}
-                        isSelf={member.member_id === room.current_member_id}
-                        isHost={isHost}
-                        roomId={numericRoomId}
-                        hostProfileId={activeProfile.id}
-                        onUpdated={setRoom}
-                        onError={setError}
-                      />
-                    ))}
+                  <div className="member-list waiting-role-layers">
+                    {hostMembers.length > 0 && (
+                      <div className="waiting-role-layer waiting-host-layer">
+                        <span className="waiting-layer-title">
+                          主持人（独立角色，不与玩家共用角色层）
+                        </span>
+                        {hostMembers.map((member) => (
+                          <MemberRow
+                            key={member.member_id}
+                            member={member}
+                            isSelf={member.member_id === room.current_member_id}
+                            isHost={isHost}
+                            roomId={numericRoomId}
+                            hostProfileId={activeProfile.id}
+                            onUpdated={setRoom}
+                            onError={setError}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <div className="waiting-role-layer waiting-player-layer">
+                      <span className="waiting-layer-title">
+                        玩家（{playerMembers.length}）
+                      </span>
+                      {playerMembers.map((member) => (
+                        <MemberRow
+                          key={member.member_id}
+                          member={member}
+                          isSelf={member.member_id === room.current_member_id}
+                          isHost={isHost}
+                          roomId={numericRoomId}
+                          hostProfileId={activeProfile.id}
+                          onUpdated={setRoom}
+                          onError={setError}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </section>
 
-                {!isHost && currentMember ? (
+                {!isGmHost && currentMember ? (
                   <section className="panel">
                     <div className="panel-head">
                       <div>

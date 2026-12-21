@@ -116,9 +116,24 @@ button.ghost { background: transparent; }
 }
 .waiting-panel h2 { margin: 0; font-size: 18px; }
 .waiting-members {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px; margin: 12px 0;
+  display: flex; flex-direction: column; gap: 10px; margin: 12px 0;
 }
+.waiting-role-layer {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+.waiting-host-layer {
+  padding-bottom: 10px; border-bottom: 1px dashed var(--line);
+}
+.waiting-layer-title {
+  grid-column: 1 / -1; font-size: 12px; color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.waiting-host-card {
+  cursor: default; border-color: rgba(245, 185, 66, 0.35);
+  background: rgba(245, 185, 66, 0.06);
+}
+.waiting-host-card .ready { color: var(--accent); font-size: 12px; }
 .waiting-member {
   display: flex; justify-content: space-between; align-items: center;
   gap: 8px; padding: 8px 10px; border-radius: 10px;
@@ -211,7 +226,7 @@ button.disabled { opacity: .35; cursor: not-allowed; }
 }
 .player { display: flex; gap: 8px; align-items: center; }
 .player[hidden],
-.waiting-character[hidden],
+.waiting-character[hidden] { display: none !important; }
 /* 额外玩家（含 AI）与真实玩家在同一行水平排列。 */
 .players-extra { display: contents; }
 .players-extra[hidden] { display: none !important; }

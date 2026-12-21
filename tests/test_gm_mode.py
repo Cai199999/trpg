@@ -206,3 +206,82 @@ def test_preset_host_dm_skips_story_prep_and_does_not_inject_brief() -> None:
     assert context["story_bible"].get("gm_agreed_synopsis") in (None, "")
     assert context["story_bible"].get("gm_notes") in (None, [])
     assert (context.get("story_package") or {}).get("story_brief") == {}
+
+
+def test_host_gm_is_separate_player_layer_for_capacity_and_lobby() -> None:
+    from app.application.lobby_service import LobbyService
+    from app.application.room_service import RoomCreateSpec, RoomService
+    from app.domain.errors import GameError
+    from app.infrastructure.db.models import Room, RoomMember
+    from app.infrastructure.db.session import db_session
+
+    profiles = _profiles()
+    gm = profiles["custom"]
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=gm["id"],
+            ruleset_id="custom_d100",
+            content_pack_id="custom_lighthouse",
+            module_id="lighthouse_30",
+            dm_mode=True,
+            visibility="public",
+        )
+    )
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        max_players = int(room.max_players)
+        members = list(
+            session.scalars(
+                select(RoomMember).where(RoomMember.room_id == room_id)
+            ).all()
+        )
+    assert max_players >= 1
+    assert [m.role for m in members] == ["gm"]
+
+    # 大厅房间人数只统计普通玩家层，不把房主主持人算进玩家席位。
+    lobby = LobbyService().get_lobby(gm["id"])
+    listed = next(item for item in lobby["lobby"]["rooms"] if item["id"] == room_id)
+    assert listed["member_count"] == 0
+
+    # 房主主持人之外的普通玩家/ AI 席位仍按 max_players 限制。
+    for index in range(max_players):
+        RoomService().add_ai_member(
+            room_id, gm["id"], name=f"AI 玩家{index + 1}"
+        )
+    with db_session() as session:
+        roles = [
+            m.role
+            for m in session.scalars(
+                select(RoomMember).where(RoomMember.room_id == room_id)
+            ).all()
+        ]
+    assert roles.count("gm") == 1
+    assert roles.count("player") == max_players
+    try:
+        RoomService().add_ai_member(room_id, gm["id"], name="超出玩家")
+        raised = None
+    except GameError as exc:
+        raised = exc
+    assert raised is not None and raised.code == "ROOM_FULL"
+    lobby_after = LobbyService().get_lobby(gm["id"])
+    listed_after = next(
+        item for item in lobby_after["lobby"]["rooms"] if item["id"] == room_id
+    )
+    assert listed_after["member_count"] == max_players
+
+
+def test_legacy_and_react_host_gm_character_selection_layers() -> None:
+    from pathlib import Path
+
+    script = Path("app/static/app.js").read_text(encoding="utf-8")
+    style = Path("app/static/style.css").read_text(encoding="utf-8")
+    assert "host_dm" in script
+    assert "hideCharacterSelect" in script
+    assert "waiting-role-layer" in script
+    assert "waiting-host-layer" in script
+    assert "不与玩家共用角色层" in script
+    assert ".waiting-host-layer" in style
+    react_room = Path("web/src/pages/RoomPage.tsx").read_text(encoding="utf-8")
+    assert "isGmHost" in react_room
+    assert "waiting-host-layer" in react_room
+    assert "!isGmHost && currentMember" in react_room

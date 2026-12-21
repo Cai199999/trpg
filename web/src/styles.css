@@ -876,3 +876,18 @@ textarea { resize: vertical; min-height: 84px; }
 .create-tag-section { margin-top: 2px; }
 .tag-catalog-react { display: grid; gap: 10px; margin-top: 6px; }
 .tag-group-react { display: grid; gap: 6px; }
+
+
+/* Host KP separate role layer */
+.waiting-role-layers { display: flex; flex-direction: column; gap: 12px; }
+.waiting-role-layer { display: grid; gap: 8px; }
+.waiting-host-layer {
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+}
+.waiting-layer-title { font-size: 12px; color: var(--muted); letter-spacing: 0.03em; }
+.gm-host-row {
+  border-color: rgba(245, 185, 66, 0.35) !important;
+  background: rgba(245, 185, 66, 0.06) !important;
+  cursor: default;
+}

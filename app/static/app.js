@@ -1029,11 +1029,17 @@ async function loadWaitingCharacters() {
   }
   const selected = selectedWaitingMember();
   const currentMember = currentWaitingMember();
+  const isGmHostView = Boolean(
+    state.session?.dm_mode &&
+      currentMember &&
+      (currentMember.role === "gm" || currentMember.is_gm)
+  );
   const isSelf = Boolean(
     selected && currentMember && selected.member_id === currentMember.member_id
   );
   const canEditAi = Boolean(selected?.is_ai && isCurrentHost());
-  const canEdit = isSelf || canEditAi;
+  // 房主主持人（GM/KP）是独立角色层：不显示/不提供任何角色选择或创建入口。
+  const canEdit = !isGmHostView && (isSelf || canEditAi);
   // 完全预设只允许本故事预设角色；半预设允许玩家自建/带入角色。
   const fullPresetRoom = isFullPresetRoom();
   const pregens = roomPregens();
@@ -1097,7 +1103,7 @@ async function loadWaitingCharacters() {
   el.roomCreateCharacter.hidden = !canEdit;
   el.waitingCharacterSelect.disabled = !canEdit;
   const isSelfHuman =
-    Boolean(isSelf && selected && !selected.is_ai) &&
+    Boolean(isSelf && selected && !selected.is_ai && !isGmHostView) &&
     state.session?.status === "lobby";
   if (el.waitingStoryInjectionWrap) {
     el.waitingStoryInjectionWrap.hidden = !isSelfHuman;
@@ -1438,8 +1444,11 @@ let createRulesLocked = false;
 
 function applyPresetTierVisibility(source, preset) {
   const fullPreset = source === "preset" && preset?.preset_tier === "full";
-  if (el.presetPregenSelect) el.presetPregenSelect.hidden = fullPreset;
-  if (el.presetPregenLabel) el.presetPregenLabel.hidden = fullPreset;
+  const dmMode = el.roomDmMode?.value === "host_dm";
+  // 房主主持人 + AI 辅助：房主是独立主持人角色，不参与任何角色选择（含预设/创建）。
+  const hideCharacterSelect = fullPreset || dmMode;
+  if (el.presetPregenSelect) el.presetPregenSelect.hidden = hideCharacterSelect;
+  if (el.presetPregenLabel) el.presetPregenLabel.hidden = hideCharacterSelect;
   if (el.roomRulesLabel) el.roomRulesLabel.hidden = fullPreset;
   if (el.roomRulesRow) el.roomRulesRow.hidden = fullPreset;
   if (fullPreset) {
@@ -2777,7 +2786,7 @@ function render() {
   el.readyBtn.textContent = currentMember?.ready ? "取消准备" : "我已准备";
   el.addAiBtn.hidden = !(isLobby && isHost);
   const roomMax = Number(session.max_players || 4);
-  const rosterCount = members.length;
+  const rosterCount = members.filter((member) => member.role !== "gm").length;
   el.addAiBtn.disabled = rosterCount >= roomMax;
   el.addAiBtn.textContent =
     rosterCount >= roomMax ? `人数已满（${roomMax}）` : "添加 AI 玩家";
@@ -2891,7 +2900,10 @@ function render() {
   );
 
   if (isLobby) {
-    el.waitingStatus.textContent = `${members.length} 人已加入`;
+    const playerCount = members.filter((member) => member.role !== "gm").length;
+    el.waitingStatus.textContent = session.dm_mode
+      ? `主持人 1 位 · 玩家 ${playerCount} 名已加入`
+      : `${members.length} 人已加入`;
     const selected = selectedWaitingMember();
     const preview =
       state.waitingPreview ||
@@ -3102,11 +3114,51 @@ function renderWaitingMembers(
   const masterLabel = gmLabel(
     modeFromRuleset(String(state.session?.ruleset?.id || ""))
   );
-  const selectedId =
-    (members.some((member) => member.member_id === state.waitingSelectedMemberId)
-      ? state.waitingSelectedMemberId
-      : currentMemberId);
-  for (const member of members) {
+  const gmMembers = members.filter(
+    (member) => member.role === "gm" || member.is_gm
+  );
+  const playerMembers = members.filter(
+    (member) => member.role !== "gm" && !member.is_gm
+  );
+  if (gmMembers.length) {
+    const hostLayer = document.createElement("div");
+    hostLayer.className = "waiting-role-layer waiting-host-layer";
+    const hostTitle = document.createElement("div");
+    hostTitle.className = "waiting-layer-title";
+    hostTitle.textContent = `主持人（${masterLabel} · 独立角色）`;
+    hostLayer.appendChild(hostTitle);
+    for (const member of gmMembers) {
+      const card = document.createElement("div");
+      card.className = "waiting-member waiting-host-card";
+      const left = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = member.display_name || masterLabel;
+      const role = document.createElement("div");
+      role.className = "muted";
+      role.textContent = `房主 · ${masterLabel}（不与玩家共用角色层）`;
+      left.append(name, role);
+      const badge = document.createElement("span");
+      badge.className = "ready";
+      badge.textContent = "主持人";
+      card.append(left, badge);
+      hostLayer.appendChild(card);
+    }
+    el.waitingMembers.appendChild(hostLayer);
+  }
+  const playerLayer = document.createElement("div");
+  playerLayer.className = "waiting-role-layer waiting-player-layer";
+  const playerTitle = document.createElement("div");
+  playerTitle.className = "waiting-layer-title";
+  playerTitle.textContent = `玩家（${playerMembers.length}）`;
+  playerLayer.appendChild(playerTitle);
+  const selectedId = playerMembers.some(
+    (member) => member.member_id === state.waitingSelectedMemberId
+  )
+    ? state.waitingSelectedMemberId
+    : playerMembers.some((member) => member.member_id === currentMemberId)
+      ? currentMemberId
+      : playerMembers[0]?.member_id || currentMemberId;
+  for (const member of playerMembers) {
     const card = document.createElement("div");
     card.className = `waiting-member${
       member.member_id === selectedId ? " selected" : ""
@@ -3203,8 +3255,9 @@ function renderWaitingMembers(
       remove.addEventListener("click", () => removeAiMember(member.member_id));
       card.appendChild(remove);
     }
-    el.waitingMembers.appendChild(card);
+    playerLayer.appendChild(card);
   }
+  el.waitingMembers.appendChild(playerLayer);
 }
 
 function renderWaitingChat(messages) {
@@ -7540,6 +7593,17 @@ el.roomStorySource.addEventListener("change", () => {
       renderPresetPregens(activePreset);
       applyPresetDuration(activePreset);
     }
+  }
+  applyPresetTierVisibility(source, activePreset);
+});
+el.roomDmMode?.addEventListener("change", () => {
+  const source = el.roomStorySource.value;
+  let activePreset = null;
+  if (source === "preset") {
+    activePreset =
+      roomPreset(state.selectedPresetId) ||
+      state.lobbyData?.lobby?.official_presets?.[0] ||
+      null;
   }
   applyPresetTierVisibility(source, activePreset);
 });

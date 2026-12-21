@@ -40,7 +40,10 @@ class LobbyRepository:
         counts = dict(
             session.execute(
                 select(RoomMember.room_id, func.count(RoomMember.id))
-                .where(RoomMember.room_id.in_(room_ids))
+                .where(
+                    RoomMember.room_id.in_(room_ids),
+                    RoomMember.role != "gm",
+                )
                 .group_by(RoomMember.room_id)
             ).all()
         )
