@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-21T02:49:22.936Z",
+  "base_url": "http://127.0.0.1:5192",
+  "browser": "/home/admin1/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+  "steps": {
+    "login": {
+      "passed": true,
+      "mode_cards": 3
+    },
+    "mode_lobby": {
+      "passed": true,
+      "url": "http://127.0.0.1:5192/lobby"
+    },
+    "waiting_room": {
+      "passed": true,
+      "url": "http://127.0.0.1:5192/rooms/7"
+    },
+    "real_action": {
+      "passed": true,
+      "action": "我检查灯塔入口的门锁和台阶上的灰尘，寻找最近有人来过的痕迹。",
+      "streaming_seen": false,
+      "opening_narration_preview": "灯灭的瞬间，一层陷进漆黑里。手电光扫过楼梯口，一扇锈死的铁门横在那儿，门缝往外渗着咸腥的湿气，门轴上的锈屑簌簌往下掉。\n\n旁边的储藏间门虚掩着，杂物堆里隐约露出长条铁器的轮廓。铁门后那声闷响又响了一次，比刚才近了些。你们打算怎样弄开这扇门？",
+      "action_narration_preview": "手电光贴着台阶往下扫：门锁完好，没有撬痕，灰尘却被踩出一条只容一人往返的窄道。脚印朝里的多、朝外的少——有人进去过，却几乎没再出来。门槛内侧粘着一小撮湿沙，泛着海水的腥气。\n\n储藏间虚掩的门被风吹得轻响，里面那截长条铁器的轮廓更清楚了。铁门后又是一声闷响，这一次贴着门板传来。你们是在储藏间翻找能用的工具，还是先绕去看看后门外的湿痕？",
+      "narration_count": 2,
+      "message_roles": [
+        "GM",
+        "玩家·自定义",
+        "系统"
+      ],
+      "websocket_count": 3
+    },
+    "preset_host_dm_skip_prep": {
+      "passed": true,
+      "story_prep_visible": false,
+      "has_cancel_button": true,
+      "url": "http://127.0.0.1:5192/rooms/8"
+    }
+  },
+  "errors": [],
+  "passed": true
+}

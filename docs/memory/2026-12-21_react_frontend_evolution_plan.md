@@ -137,5 +137,7 @@ FRONTEND_MODE=react .venv/bin/python scripts/dev_up.py
 - [x] Phase 3 第二批：2D/3D 区域与网格地图、区域详情、分头场景列表/加入/归队、角色面板、战斗/重伤 HUD 与快捷行动
 - [x] Phase 3 收尾：角色库（列表/收藏/删除/JSON 导入/角色 Agent 流式创建）、局外仓库与账号背包转移/删除/历史、房间道具存仓库、好友占位
 - [x] Phase 4 第一批：手动角色表单创建、`FRONTEND_MODE=react` 临时 Portal（8904）切换冒烟（React 根入口/`/assets`/demo 登录/portal modes 均 200）、构建缺失回退旧前端（8905）验证通过
-- [ ] Phase 4 余项：真实模型 React 新房间 UI 冒烟、Playwright/逐流程 E2E、正式切换执行
+- [x] Phase 4 真实模型 React E2E 冒烟（Playwright）：demo 登录 → 模式选择 → 大厅 → 创建预设房间 → 等待区 → 开始 → 真实 deepseek-flash 行动 → WS 事件（3 次）→ 返回大厅 → 预设+房主主持人跳过故事筹备；通过并保存产物 `data/golden/eval/react_frontend_e2e_20261221.json`
+- 注：SSE 接口经过 Portal 返回 `text/event-stream` 且前端具备流式预览与普通行动回退；本次真实模型响应未观察到 `delta` 帧（仅 `done`），非 React 链路阻塞
+- [ ] Phase 4 余项：正式执行 `FRONTEND_MODE=react` 切换与回退演练（已完成临时 Portal 8904/8905 验证）及按需补充更多 E2E 用例
 - [ ] Phase 4：E2E 与 `FRONTEND_MODE=react` 切换验收
