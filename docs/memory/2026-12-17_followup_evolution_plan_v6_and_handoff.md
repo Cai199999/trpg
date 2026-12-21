@@ -194,3 +194,12 @@ git revert <commit>
 2. 若继续架构演进，直接说：“继续阶段 3，拆 ActionTurnService / TurnSettlementService”，并先确认当前测试与分层基线。
 3. 若继续规则，先读 `docs/memory/2026-12-17_coc_rules_gap_inventory.md`，不要重做已完成的 P0-1/2/3/4/5，不要加入明确不做的护甲/高级战斗项。
 4. 若做真实模型验收，按 `docs/memory/2026-12-17_p4_coc_polish_acceptance.md` 与各验收产物记录模型、场景、关键输出；保留逐回合阅读 GM 回复再推进的纪律。
+
+## 八、2026-12-21 追加：阶段 3 第二批拆分
+
+- 新增 `TurnSettlementService`（`app/application/turn_settlement_service.py`）：回合快照/回滚、无效回合记录、LLM 错误归类、进度标签/检定四态/路径快照/重复行动记忆/卡关计时。
+- 新增 `GuidanceCoordinator`（`app/application/guidance_coordinator.py`）：提示发放与五级引导、引导字段快照、`refusal_replan` 恢复节点物化。
+- 新增 `ActionTurnService`（`app/application/action_turn_service.py`）：行动锁整体迁出（game_service 兼容重导出）、`execute_planned_tools` 工具执行编排、叙事上下文组装辅助（新道具/结局/钩子后果/节点失败代价）。
+- 回归：**951 passed**；分层 **PASS（11 层 / 150 模块）**；飞轮 CI 通过。
+- 真实验收：`deepseek-flash`，产物 `data/golden/eval/story_agent_stage3_acceptance_20261221.json`，AI 主持新房间 action（`check.resolved`/`clue.discovered`/`node.resolved` 齐全，叙事兑现检定与线索）与人类 KP+2 玩家场景（越序拦截、`llm_kp_assist`、KP 密语隔离）均 `passed=true`。
+- 细则见 `docs/memory/2026-12-21_story_agent_stage3b_acceptance.md`。

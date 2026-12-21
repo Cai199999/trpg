@@ -1,0 +1,89 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "",
+  "host_agent_model": "deepseek-flash",
+  "host_agent_prompt_version": "host_agent.v1",
+  "scenario_ai_host_action": {
+    "room_id": 98,
+    "start_elapsed_seconds": 5.67,
+    "opening_narration": "雨刚停，钟楼广场的石板还汪着水，低云压得灯光发闷。钟楼的门虚掩着，风一过就轻轻磕响一声；广场另一头，旅店老板正把淋湿的椅子往檐下拖，动作慢得像在数什么。门板上几道新鲜的木茬，裂口毛糙，方向却像是从里面扒着木板往外挠的。\n\n旅店老板半倚在门口，朝钟楼这边瞥了一眼，又低头拎起另一把椅子。\n\n接下来，你们准备怎么做？",
+    "action": "我检查钟楼入口的门锁和台阶上的灰尘，寻找最近有人来过的痕迹。",
+    "action_elapsed_seconds": 9.51,
+    "action_error": "",
+    "action_narration": "雨后石阶上的积灰被踩乱了——一片模糊的鞋印从广场边缘一路延伸到门槛，却没有一道朝外走的。门锁锈得几乎长死在木头上，锁孔没有新划痕：这扇门近来不是用钥匙开的。门板上的木茬从内侧翻卷出来，像是有人在里面扒着木板挠过。\n\n门缝内垂着一截粗铁链，链节还微微晃着；它垂下去的方向不是楼梯，而是更低处。旅店老板摞好最后一张椅子，远远望着这边，没有立刻走开。\n\n接下来，你们准备怎么做？",
+    "message_roles": [
+      "KP",
+      "测试玩家·CoC 档案",
+      "系统"
+    ],
+    "current_node": "kn_02b",
+    "room_status": "playing",
+    "event_types": {
+      "room.created": 1,
+      "session.started": 1,
+      "narrative.completed": 2,
+      "action.declared": 1,
+      "check.resolved": 1,
+      "agent.tool_call": 3,
+      "clue.discovered": 1,
+      "node.resolved": 1,
+      "memory.highlight": 1,
+      "state.changed": 1
+    },
+    "passed": true
+  },
+  "scenario_human_kp_multiplayer": {
+    "room_id": 99,
+    "start_elapsed_seconds": 5.92,
+    "opening_narration": "雨在拍门。黑鸦堡的门厅里，维尔太太正把灯芯拨低，档案员和艾达·莫罗已候在炉边，各自守着没说出口的话。门被推开，你们中最后一位——威廉·哈珀——衣角滴着水走进来，眼圈重，说进堡后反而睡得更差了。\n\n地毯上有一串湿脚印，从大门一直铺到塔楼楼梯口，却没有回程；维尔太太低声说，上一批调查者已三天没有消息。壁炉的火忽然矮下去，楼上传来一声闷响。\n\n接下来，你们准备怎么做？",
+    "out_of_turn_error": "NOT_YOUR_TURN",
+    "turn_violation_events": 1,
+    "action": "我举着手电检查大厅里的旧钟和墙上的家族画像。",
+    "action_elapsed_seconds": 11.86,
+    "action_error": "",
+    "action_narration": "手电的光从旧钟滑到墙上，钟面停着，钟摆却微微在晃；那排家族画像的玻璃上蒙着一层水汽，只有最靠塔楼的一幅边角还是干的。维尔太太添灯油的动作慢了半拍，随即背过身去拨灯芯。\n\n地毯上的水光连成一线：鞋印从大门排到塔楼楼梯口，脚尖全朝着楼上，底下却没有一行回头的印子。你们是打算先追这串没有回程的脚印，还是先听听维尔太太怎么说这些画像？",
+    "action_authors": [
+      "验收玩家二"
+    ],
+    "gm_assist_source": "llm_kp_assist",
+    "gm_assist_reply_preview": "旧钟不必给出明确答案：让钟面停在某个时刻、钟摆却仍在轻晃，或者钟壳内侧有一圈未干的水痕顺着木缝渗下来——这与地毯脚印的水光呼应，暗示有东西每晚从楼梯下来碰过它。若有人细看，可给一次钟表或侦查检定，成功只能读出“停摆不久，但被人反复拨动过”，别有结论感。\n\n与此同时，给维尔太太一个可观察的动作：她添灯油时借故把钥匙串压进围裙，或对钟的响动说“老钟慢了，不碍事”，说完立刻催你们上楼或提议喝热的。别让她",
+    "secret_error": "",
+    "p2_message_roles": [
+      "KP",
+      "KP 密语",
+      "系统",
+      "验收玩家二"
+    ],
+    "p3_message_roles": [
+      "KP",
+      "系统",
+      "验收玩家二"
+    ],
+    "p2_has_kp_secret": true,
+    "p3_has_kp_secret": false,
+    "current_node": "kn_01",
+    "room_status": "playing",
+    "event_types": {
+      "room.created": 1,
+      "member.joined": 2,
+      "room.published": 1,
+      "character.submitted": 2,
+      "character.approved": 2,
+      "member.ready": 2,
+      "session.started": 1,
+      "narrative.completed": 2,
+      "turn.violation": 1,
+      "action.declared": 1,
+      "check.resolved": 1,
+      "agent.tool_call": 2,
+      "clue.discovered": 1,
+      "state.changed": 2,
+      "node.beat": 1,
+      "gm.assist": 1,
+      "gm.message": 1
+    },
+    "passed": true
+  },
+  "passed": true
+}

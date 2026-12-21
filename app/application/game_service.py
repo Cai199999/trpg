@@ -1,44 +1,37 @@
 import copy
-import os
 import re
 import secrets
-import socket
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
-from difflib import SequenceMatcher
-from functools import wraps
 from typing import Any
 
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.application.a2a_feedback_service import A2AFeedbackService
 from app.application.a2a_metrics import A2AMetricsService
+from app.application.action_turn_service import (
+    ActionTurnService,
+    _acquire_db_action_lock,
+    _action_lock_owner,
+    _as_utc,
+    _release_db_action_lock,
+    _room_action_lock,
+    _serialized_room_action,
+)
 from app.application.analytics_service import AnalyticsService, _elapsed_ms
 from app.application.context_service import ContextService
 from app.application.debug_snapshot import DebugSnapshotService, graph_snapshot
 from app.application.diagnosis_service import diagnose_snapshots
+from app.application.guidance_coordinator import GuidanceCoordinator
 from app.application.host_plan_service import HostPlanService
+from app.application.turn_settlement_service import TurnSettlementService
 from app.application.narration_service import NarrationService
 from app.application.node_resolution_service import NodeResolutionService
 from app.application.turn_orchestrator import TurnOrchestrator
-from app.application.guide_policy import (
-    choose_guidance_action,
-    choose_guide_strategy,
-    consequence_available,
-    hint_text_for,
-    pick_guidance_npc,
-    render_guidance_action,
-)
-from app.application.intent_classifier import (
-    IntentResult,
-    classify_intent,
-    is_known_intent_label,
-    normalize_intent_label,
-)
+from app.application.guide_policy import pick_guidance_npc
+from app.application.intent_classifier import IntentResult, classify_intent
 from app.application.intent_classifier_llm import LlmIntentClassifier
 from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
@@ -66,13 +59,7 @@ from app.application.keeper_policy import (
     trust_label,
 )
 from app.application.prompt_metrics import context_sections
-from app.application.replan_service import (
-    apply_recovery_cost,
-    choose_recovery_link,
-    is_dynamic_node,
-    is_recovery_node,
-    materialize_recovery_node,
-)
+from app.application.replan_service import is_recovery_node
 from app.application.retrieval_service import RetrievalService
 from app.application.ruleset_registry import RuleSetRegistry
 from app.application.story_generator_service import (
@@ -105,7 +92,7 @@ from app.domain.immersion_guard import (
     soft_refusal_text,
 )
 from app.domain.room_state import assert_transition
-from app.domain.session_overlay import effective_run_sheet, record_runtime_node
+from app.domain.session_overlay import effective_run_sheet
 from app.domain.story_graph import (
     available_ending_choices,
     condition_matches,
@@ -116,15 +103,12 @@ from app.domain.story_graph import (
     select_ending,
 )
 from app.domain.rulesets.base import RuleSet
-from app.domain.rulesets.states import aggregate_states
-from app.domain.story_graph import link_eligible
 from app.domain.views import SessionView
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import (
     Event,
     ItemInstance,
     Room,
-    RoomActionLock,
     RoomCharacter,
     RoomMember,
     Scene,
@@ -137,153 +121,6 @@ from app.infrastructure.llm.base import LLMClient, LLMResult
 from app.rulesets.custom_d100.common import active_sheet
 from app.rulesets.factory import default_registry
 from app.tools.registry import GameContext, ToolRegistry
-
-# 相似行动判定时忽略的口语填充词；长词优先替换，避免“再次”被拆成“再”。
-# 叙事末尾的“明显引导答案”：拆出来作为待发送提示，不混进正文。
-_HINT_OPTION_MARKERS = (
-    "你可以",
-    "你还可以",
-    "你也可以",
-    "你是要",
-    "你要",
-    "你打算",
-    "你准备",
-    "你下一步",
-)
-_HINT_SOFT_MARKERS = ("建议你", "不妨", "最好先", "你可以考虑")
-
-_ACTION_FILLERS = (
-    "再一次",
-    "重新",
-    "再次",
-    "继续",
-    "尝试",
-    "试试",
-    "一下",
-    "一次",
-    "然后",
-    "接着",
-    "还是",
-    "想要",
-    "我想",
-    "我要",
-    "我",
-    "你",
-    "再",
-    "又",
-    "去",
-    "来",
-    "把",
-    "向",
-    "对",
-    "用",
-)
-
-
-_ROOM_ACTION_LOCKS: dict[int, threading.Lock] = {}
-_ROOM_ACTION_LOCKS_GUARD = threading.Lock()
-
-
-def _room_action_lock(room_id: int) -> threading.Lock:
-    """同房间行动串行化；单进程内防止双击/重复提交造成状态竞态。"""
-    with _ROOM_ACTION_LOCKS_GUARD:
-        return _ROOM_ACTION_LOCKS.setdefault(int(room_id), threading.Lock())
-
-
-def _action_lock_owner() -> str:
-    return (
-        f"{socket.gethostname()}:{os.getpid()}:"
-        f"{threading.get_ident()}:{secrets.token_hex(4)}"
-    )
-
-
-def _as_utc(value):
-    if value is not None and getattr(value, "tzinfo", None) is None:
-        from datetime import timezone
-
-        return value.replace(tzinfo=timezone.utc)
-    return value
-
-
-def _acquire_db_action_lock(room_id: int, owner: str) -> bool:
-    """数据库租约：多进程/多实例下同一房间只允许一个行动。
-
-    行锁 + 唯一主键；进程崩溃后租约到期可被抢占。
-    """
-    from datetime import timedelta
-
-    ttl = max(10, int(settings.action_lock_ttl_seconds))
-    now = utcnow()
-    with db_session() as session:
-        row = session.get(RoomActionLock, int(room_id), with_for_update=True)
-        if row is None:
-            session.add(
-                RoomActionLock(
-                    room_id=int(room_id),
-                    owner=owner,
-                    expires_at=now + timedelta(seconds=ttl),
-                    acquired_at=now,
-                )
-            )
-            try:
-                session.flush()
-            except IntegrityError:
-                session.rollback()
-                return False
-            return True
-        expires = _as_utc(row.expires_at)
-        if row.owner == owner or expires is None or expires <= now:
-            row.owner = owner
-            row.expires_at = now + timedelta(seconds=ttl)
-            row.acquired_at = now
-            return True
-        return False
-
-
-def _release_db_action_lock(room_id: int, owner: str) -> None:
-    try:
-        with db_session() as session:
-            row = session.get(RoomActionLock, int(room_id))
-            if row is not None and row.owner == owner:
-                session.delete(row)
-    except Exception:
-        # 释放失败由 TTL 兜底，不能把成功的行动变成接口错误。
-        pass
-
-
-def _serialized_room_action(func):
-    """同一房间同一时间只处理一个行动/作答。
-
-    进程内锁防同进程并发；数据库租约防多进程/多实例并发。
-    """
-
-    @wraps(func)
-    def wrapper(self, session_id: int, *args, **kwargs):
-        lock = _room_action_lock(session_id)
-        if not lock.acquire(blocking=False):
-            raise GameError(
-                "ACTION_IN_PROGRESS",
-                "上一条行动还在处理中，请稍候再试",
-                409,
-            )
-        owner = _action_lock_owner()
-        db_acquired = False
-        try:
-            if not _acquire_db_action_lock(session_id, owner):
-                raise GameError(
-                    "ACTION_IN_PROGRESS",
-                    "上一条行动还在处理中，请稍候再试",
-                    409,
-                )
-            db_acquired = True
-            return func(self, session_id, *args, **kwargs)
-        finally:
-            if db_acquired:
-                _release_db_action_lock(session_id, owner)
-            lock.release()
-
-    return wrapper
-
 
 def _ledger_summary(ledgers: dict[str, Any]) -> dict[str, Any]:
     """快照用台账摘要：只存计数与关键 ID，不重复整本账。"""
@@ -338,6 +175,8 @@ class GameService:
         self.memory_service = memory_service or MemoryService(self.repo)
         self.madness = MadnessService(self.repo)
         self.host_plan = HostPlanService(self.repo)
+        self.turn_settlement = TurnSettlementService(self.repo)
+        self.guidance = GuidanceCoordinator(self.repo)
         self.story_prep = StoryPrepService(self.repo, llm=self.llm)
         self.story_blueprint = StoryBlueprintService(self.repo)
         self.story_longform = StoryLongformService(self.repo)
@@ -366,6 +205,18 @@ class GameService:
             self.repo,
             self.tools,
             resolve_room_ruleset=self._resolve_room_ruleset,
+        )
+        self.action_turn = ActionTurnService(
+            self.repo,
+            self.tools,
+            require_room=self._require_room,
+            select_action_member=self._select_action_member,
+            member_character=self._member_character,
+            resolve_room_ruleset=self._resolve_room_ruleset,
+            tool_context=self._tool_context,
+            trace_tool_call=self._trace_tool_call,
+            dedupe_check_calls=self._dedupe_check_calls,
+            can_resolve_node=self._can_resolve_node,
         )
 
     def create_session(self) -> SessionView:
@@ -1263,70 +1114,18 @@ class GameService:
             narrate_context["check_state"] = check_state
             narrate_context["check_detail"] = check_detail
             narrate_context["planned_stage_id"] = plan.meta.get("stage_id")
-            new_items: list[dict[str, Any]] = []
-            if turn_id:
-                item_events = session.scalars(
-                    select(Event)
-                    .where(
-                        Event.room_id == room.id,
-                        Event.type == "item.created",
-                    )
-                    .order_by(Event.seq)
-                ).all()
-                for item_event in item_events:
-                    payload = item_event.payload_json or {}
-                    if str(payload.get("turn_id") or "") != turn_id:
-                        continue
-                    item_data = payload.get("item")
-                    if not isinstance(item_data, dict):
-                        continue
-                    new_items.append(
-                        {
-                            "id": item_data.get("id"),
-                            "name": str(item_data.get("name") or ""),
-                            "description": str(item_data.get("description") or "")[:160],
-                            "container": str(item_data.get("container") or ""),
-                            "uses_remaining": item_data.get("uses_remaining"),
-                            "effects": list(item_data.get("effects") or []),
-                        }
-                    )
-            narrate_context["new_items"] = new_items
-            if hook_followups:
-                narrate_context["hook_followups"] = [
-                    {
-                        "event_id": item.get("event_id"),
-                        "field": item.get("field"),
-                        "value": item.get("value"),
-                        "text": item.get("text"),
-                    }
-                    for item in hook_followups
-                ]
+            narrate_context["new_items"] = self.action_turn.collect_new_items(
+                session, room, turn_id
+            )
+            self.action_turn.apply_hook_followups(narrate_context, hook_followups)
             # 本轮 resolve_node 可能已经把房间推进到结局：让叙事阶段知道
             # 这是收束而不是普通回合，避免只弹红框提示而没有结局叙事。
-            ending_state = dict(room.state_json or {})
-            ending_id = ending_state.get("ending_id")
-            if ending_id:
+            ending_meta_from_state = self.action_turn.ending_context(
+                dict(room.state_json or {})
+            )
+            if ending_meta_from_state:
                 narrate_context["phase"] = "ending"
-                narrate_context["ending"] = {
-                    "id": ending_id,
-                    "title": ending_state.get("ending_title", ""),
-                    "kind": ending_state.get("ending_kind", ""),
-                    "source": ending_state.get("ending_source", ""),
-                    "summary": ending_state.get("ending", ""),
-                    "epilogue": ending_state.get("ending_epilogue", ""),
-                    "outcome": ending_state.get("ending_outcome", ""),
-                    "outcome_source": ending_state.get(
-                        "ending_outcome_source", ""
-                    ),
-                    "check_result": ending_state.get("ending_check_result", ""),
-                    "choice": ending_state.get("ending_choice", ""),
-                    "choice_id": ending_state.get("ending_choice_id"),
-                    "choice_source": ending_state.get("ending_choice_source", ""),
-                    "choice_label": ending_state.get("ending_choice_label", ""),
-                    "choice_narrative": ending_state.get(
-                        "ending_choice_narrative", ""
-                    ),
-                }
+                narrate_context["ending"] = ending_meta_from_state
             choice_state = dict(room.state_json or {})
             choice_node = next(
                 (
@@ -1345,32 +1144,7 @@ class GameService:
             )
             narrate_context["choice_options"] = public_options(choice_meta)
             # 失败前进的系统代价必须进入本回合叙事，不能只落状态不落故事。
-            resolve_tool = next(
-                (
-                    item
-                    for item in tool_results
-                    if item.get("tool") == "resolve_node" and item.get("ok")
-                ),
-                None,
-            )
-            resolve_payload = (resolve_tool or {}).get("result") or {}
-            if isinstance(resolve_payload, dict) and resolve_payload.get(
-                "failure_consequence"
-            ):
-                narrate_context["keeper_consequence"] = resolve_payload[
-                    "failure_consequence"
-                ]
-            if isinstance(resolve_payload, dict) and resolve_payload.get(
-                "needs_choice"
-            ):
-                narrate_context["ending_choice_required"] = True
-                narrate_context["terminal_wait"] = dict(
-                    resolve_payload.get("terminal_wait") or {}
-                )
-                if resolve_payload.get("ending_choices"):
-                    narrate_context["ending_choices_update"] = list(
-                        resolve_payload.get("ending_choices") or []
-                    )
+            self.action_turn.apply_resolve_context(narrate_context, tool_results)
 
         # 5) LLM 叙事，不占数据库事务；可选流式回调。
         narrate_started = time.perf_counter()
@@ -4876,43 +4650,10 @@ class GameService:
     @staticmethod
     def _llm_error_kind(error: str) -> str:
         """把上游错误归纳成可展示的类别，不把 API 细节直接给玩家。"""
-        text = str(error or "")
-        lowered = text.lower()
-        if (
-            "402" in text
-            or "payment required" in lowered
-            or "insufficient" in lowered
-            or "quota" in lowered
-        ):
-            return "quota"
-        if (
-            "401" in text
-            or "403" in text
-            or "unauthorized" in lowered
-            or "invalid api key" in lowered
-        ):
-            return "auth"
-        if "timeout" in lowered or "timed out" in lowered:
-            return "timeout"
-        if "429" in text or "rate limit" in lowered:
-            return "rate_limit"
-        return "unavailable"
-
+        return TurnSettlementService.llm_error_kind(error)
     @staticmethod
     def _llm_error_text(kind: str, *, used_preset: bool = False) -> str:
-        reason = {
-            "quota": "模型额度不足（402）",
-            "auth": "模型鉴权失败，请检查 API Key",
-            "timeout": "模型响应超时（已自动重试）",
-            "rate_limit": "模型请求过于频繁（429，已自动重试）",
-            "unavailable": "模型服务暂时不可用",
-        }.get(kind, "模型服务暂时不可用")
-        if used_preset:
-            return f"{reason}，已改用模组预设开场；充值后恢复 AI 叙事。"
-        return (
-            f"{reason}，本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
-        )
-
+        return TurnSettlementService.llm_error_text(kind, used_preset=used_preset)
     _RETRYABLE_TOOL_ERROR_MARKERS = HostPlanService.RETRYABLE_TOOL_ERROR_MARKERS
 
     @staticmethod
@@ -4970,184 +4711,19 @@ class GameService:
         rollback_on_all_failed: bool = False,
         choice: str | None = None,
     ) -> tuple[list[dict[str, Any]], bool]:
-        """执行一轮规划的工具；可选在全部失败时回滚，供规划重试使用。"""
-        tool_results: list[dict] = []
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            member = self._select_action_member(session, room, profile_id, member_id)
-            actor_character = self._member_character(session, room, member)
-            ruleset, pack = self._resolve_room_ruleset(session, room)
-            ctx = self._tool_context(
-                session,
-                room,
-                member,
-                ruleset,
-                pack,
-                actor_character,
-                action=text,
-                turn_id=turn_id,
-                visibility=visibility,
-                state_override=state_override,
-                scene_id=scene_id,
-            )
-            ctx.choice = str(choice or "")
-            deferred_resolves: list[dict] = []
-            deferred_clues: list[tuple[str, dict]] = []
-            allowed_tools = {
-                spec.name for spec in ruleset.tool_specs(pack=pack)
-            }
-            tool_calls = self._dedupe_check_calls(plan.tool_calls, ctx)
-            filtered_calls: list[dict[str, Any]] = []
-            for call in tool_calls:
-                tool_name = str(call.get("tool", ""))
-                if tool_name in allowed_tools:
-                    filtered_calls.append(call)
-                    continue
-                # 规划器仍可能受上下文惯性调用当前规则未开放的工具；
-                # 执行前裁剪并留下诊断事件，避免每轮重复产生失败工具错误。
-                self.repo.append_event(
-                    session,
-                    room,
-                    "plan.unsupported_tool",
-                    "dm",
-                    "dm",
-                    "system",
-                    None,
-                    {
-                        "tool": tool_name,
-                        "ruleset_id": ruleset.descriptor.id,
-                        "turn_id": turn_id,
-                    },
-                    canon=False,
-                )
-            tool_calls = filtered_calls
-            for call in tool_calls:
-                tool = str(call.get("tool", ""))
-                args = call.get("args", {}) or {}
-                if tool == "resolve_node":
-                    # 节点结算要等其他检定结果出来后再校验，避免 LLM 提前推进。
-                    deferred_resolves.append(args)
-                    continue
-                if tool == "discover_clue":
-                    # 线索发放必须在检定结果之后执行，失败回合不能先拿线索。
-                    deferred_clues.append((tool, args))
-                    continue
-                tool_result = self.tools.execute(ctx, tool, args)
-                summary = {
-                    "tool": tool,
-                    "ok": bool(tool_result.get("ok")),
-                    "result": tool_result.get("result"),
-                    "error": tool_result.get("error"),
-                }
-                tool_results.append(summary)
-                ctx.turn_tools.append(summary)
-                self._trace_tool_call(
-                    session,
-                    room,
-                    tool,
-                    args,
-                    tool_result,
-                    phase="execute",
-                    turn_id=turn_id,
-                )
-                if not tool_result.get("ok"):
-                    # 工具失败是引擎内部问题，只写 DM/诊断，不向玩家弹报错；
-                    # 叙事继续按可用结果推进，必要时由重规划兜底。
-                    self.repo.append_event(
-                        session,
-                        room,
-                        "system.message",
-                        "dm",
-                        "dm",
-                        "system",
-                        None,
-                        {
-                            "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}",
-                            "tool_error": True,
-                        },
-                    )
-            for tool, args in deferred_clues:
-                tool_result = self.tools.execute(ctx, tool, args)
-                summary = {
-                    "tool": tool,
-                    "ok": bool(tool_result.get("ok")),
-                    "result": tool_result.get("result"),
-                    "error": tool_result.get("error"),
-                }
-                tool_results.append(summary)
-                ctx.turn_tools.append(summary)
-                self._trace_tool_call(
-                    session,
-                    room,
-                    tool,
-                    args,
-                    tool_result,
-                    phase="deferred_clue",
-                    turn_id=turn_id,
-                )
-                if not tool_result.get("ok"):
-                    self.repo.append_event(
-                        session,
-                        room,
-                        "system.message",
-                        "dm",
-                        "dm",
-                        "system",
-                        None,
-                        {
-                            "text": f"工具 {tool} 失败：{tool_result.get('error', '未知错误')}",
-                            "tool_error": True,
-                        },
-                    )
-            for index, args in enumerate(deferred_resolves):
-                # 多拍场景每回合最多推进一拍：同一回合重复 resolve_node 只取第一次。
-                if index > 0:
-                    continue
-                node_id = str(args.get("node_id", ""))
-                if not self._can_resolve_node(ctx, node_id, tool_results, text):
-                    continue
-                tool_result = self.tools.execute(ctx, "resolve_node", args)
-                summary = {
-                    "tool": "resolve_node",
-                    "ok": bool(tool_result.get("ok")),
-                    "result": tool_result.get("result"),
-                    "error": tool_result.get("error"),
-                }
-                tool_results.append(summary)
-                ctx.turn_tools.append(summary)
-                self._trace_tool_call(
-                    session,
-                    room,
-                    "resolve_node",
-                    args,
-                    tool_result,
-                    phase="deferred",
-                    turn_id=turn_id,
-                )
-                if not tool_result.get("ok"):
-                    self.repo.append_event(
-                        session,
-                        room,
-                        "system.message",
-                        "dm",
-                        "dm",
-                        "system",
-                        None,
-                        {
-                            "text": "工具 resolve_node 失败："
-                            f"{tool_result.get('error', '未知错误')}",
-                            "tool_error": True,
-                        },
-                    )
-            rolled_back = False
-            if (
-                rollback_on_all_failed
-                and tool_results
-                and not any(result.get("ok") for result in tool_results)
-            ):
-                session.rollback()
-                rolled_back = True
-        return tool_results, rolled_back
+        return self.action_turn.execute_planned_tools(
+            session_id,
+            profile_id,
+            plan,
+            text,
+            turn_id,
+            visibility=visibility,
+            member_id=member_id,
+            state_override=state_override,
+            scene_id=scene_id,
+            rollback_on_all_failed=rollback_on_all_failed,
+            choice=choice,
+        )
 
     @staticmethod
     def _withheld_reveal_terms(
@@ -5233,109 +4809,11 @@ class GameService:
     def _capture_turn_snapshot(
         self, session: Session, room: Room
     ) -> dict[str, Any]:
-        characters = []
-        for row in session.scalars(
-            select(RoomCharacter).where(RoomCharacter.room_id == room.id)
-        ).all():
-            characters.append(
-                {
-                    "id": row.id,
-                    "state_json": copy.deepcopy(row.state_json),
-                    "snapshot_json": copy.deepcopy(row.snapshot_json),
-                    "story_injection": row.story_injection,
-                    "approval_status": row.approval_status,
-                }
-            )
-        items = []
-        for item in session.scalars(
-            select(ItemInstance).where(ItemInstance.room_id == room.id)
-        ).all():
-            items.append(
-                {
-                    "id": item.id,
-                    "owner_profile_id": item.owner_profile_id,
-                    "owner_member_id": getattr(item, "owner_member_id", None),
-                    "container": item.container,
-                    "item_type": item.item_type,
-                    "name": item.name,
-                    "description": item.description,
-                    "uses_remaining": item.uses_remaining,
-                    "effects_json": copy.deepcopy(item.effects_json or []),
-                    "visibility": item.visibility,
-                    "node_id": item.node_id,
-                    "clue_id": item.clue_id,
-                    "source_type": item.source_type,
-                    "source_id": item.source_id,
-                    "status": item.status,
-                    "created_at": item.created_at,
-                    "updated_at": item.updated_at,
-                }
-            )
-        scene = self.repo.get_scene(session, room.id)
-        return {
-            "event_seq": int(room.last_event_seq or 0),
-            "state_json": copy.deepcopy(room.state_json or {}),
-            "status": room.status,
-            "started_at": room.started_at,
-            "ended_at": room.ended_at,
-            "characters": characters,
-            "items": items,
-            "scene_json": copy.deepcopy(scene.scene_json) if scene else None,
-            "scene_version": scene.version if scene else None,
-        }
-
+        return self.turn_settlement.capture_snapshot(session, room)
     def _restore_turn_snapshot(
         self, session: Session, room: Room, snapshot: dict[str, Any] | None
     ) -> None:
-        if not snapshot:
-            return
-        event_seq = int(snapshot.get("event_seq") or 0)
-        session.execute(
-            delete(Event).where(
-                Event.room_id == room.id, Event.seq > event_seq
-            )
-        )
-        room.last_event_seq = event_seq
-        room.state_json = copy.deepcopy(snapshot.get("state_json") or {})
-        room.status = str(snapshot.get("status") or room.status)
-        room.started_at = snapshot.get("started_at")
-        room.ended_at = snapshot.get("ended_at")
-        for row in snapshot.get("characters") or []:
-            char = session.get(RoomCharacter, int(row["id"]))
-            if char is None:
-                continue
-            char.state_json = copy.deepcopy(row.get("state_json"))
-            char.snapshot_json = copy.deepcopy(row.get("snapshot_json"))
-            char.story_injection = str(row.get("story_injection") or "story_agent")
-            char.approval_status = str(row.get("approval_status") or "approved")
-        existing_items = {
-            item.id: item
-            for item in session.scalars(
-                select(ItemInstance).where(ItemInstance.room_id == room.id)
-            ).all()
-        }
-        snapshot_items = list(snapshot.get("items") or [])
-        keep_ids = {int(row["id"]) for row in snapshot_items}
-        for item_id, item in existing_items.items():
-            if item_id not in keep_ids:
-                session.delete(item)
-        for row in snapshot_items:
-            item_id = int(row["id"])
-            item = existing_items.get(item_id)
-            if item is None:
-                item = ItemInstance(id=item_id, room_id=room.id)
-                session.add(item)
-            for key, value in row.items():
-                if key in {"id", "room_id"}:
-                    continue
-                setattr(item, key, copy.deepcopy(value))
-        scene = self.repo.get_scene(session, room.id)
-        if scene is not None and snapshot.get("scene_json") is not None:
-            scene.scene_json = copy.deepcopy(snapshot.get("scene_json"))
-            if snapshot.get("scene_version") is not None:
-                scene.version = int(snapshot["scene_version"])
-        session.flush()
-
+        self.turn_settlement.restore_snapshot(session, room, snapshot)
     def _append_invalid_turn_records(
         self,
         session: Session,
@@ -5347,55 +4825,15 @@ class GameService:
         error_kind: str,
         visibility: str = "table",
     ) -> None:
-        self.repo.append_event(
+        self.turn_settlement.append_invalid_turn_records(
             session,
             room,
-            "system.message",
-            "system",
-            visibility,
-            "system",
-            None,
-            {
-                "text": self._llm_error_text(error_kind or "unavailable"),
-                "error_kind": error_kind,
-                "turn_id": turn_id,
-                "invalid_turn": True,
-            },
+            turn_id=turn_id,
+            phase=phase,
+            error=error,
+            error_kind=error_kind,
+            visibility=visibility,
         )
-        self.repo.append_event(
-            session,
-            room,
-            "turn.invalid",
-            "dm",
-            "dm",
-            "system",
-            None,
-            {
-                "phase": phase,
-                "error_kind": error_kind,
-                "reason": str(error or "")[:300],
-                "turn_id": turn_id,
-            },
-            canon=False,
-        )
-        self.repo.append_event(
-            session,
-            room,
-            "llm.fallback",
-            "system",
-            "dm",
-            "system",
-            None,
-            {
-                "phase": "action" if phase == "plan" else phase,
-                "plan_error": error if phase == "plan" else None,
-                "narrate_error": error if phase == "narrate" else None,
-                "error_kind": error_kind,
-                "invalid_turn": True,
-            },
-            canon=False,
-        )
-
     def _invalid_turn_response(
         self,
         session_id: int,
@@ -5447,93 +4885,21 @@ class GameService:
         outcome: str | None,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """只读快照：当前节点的候选路径与前置条件是否满足。"""
-        if not previous_node_id:
-            return [], []
-        node = next(
-            (
-                item
-                for item in run_sheet.get("key_nodes", [])
-                if item.get("id") == previous_node_id
-            ),
-            None,
+        return TurnSettlementService.routing_snapshot(
+            run_sheet, state, previous_node_id, action, outcome
         )
-        if node is None:
-            return [], []
-        candidates: list[dict[str, Any]] = []
-        preconditions: list[dict[str, Any]] = []
-        for link in node.get("links") or []:
-            to = link.get("to")
-            if not to:
-                continue
-            eligible = (
-                link_eligible(link, state, outcome or "", action)
-                if outcome is not None
-                else None
-            )
-            entry = {
-                "to": to,
-                "kind": link.get("kind"),
-                "condition": link.get("condition"),
-                "keywords": list(link.get("keywords") or []),
-                "eligible": eligible,
-            }
-            candidates.append(entry)
-            preconditions.append(
-                {
-                    "to": to,
-                    "condition": link.get("condition"),
-                    "keywords": list(link.get("keywords") or []),
-                    "exclude_keywords": list(link.get("exclude_keywords") or []),
-                    "eligible": eligible,
-                }
-            )
-        return candidates, preconditions
-
     @staticmethod
     def _effect_chain_from_tool_results(
         tool_results: list[dict[str, Any]] | None,
     ) -> list[dict[str, Any]]:
         """从工具结果里提取“提议 → 裁决”链，供调试快照归档。"""
-        chain: list[dict[str, Any]] = []
-        for call in tool_results or []:
-            if not isinstance(call, dict):
-                continue
-            result = call.get("result")
-            if not isinstance(result, dict):
-                continue
-            proposal = result.get("proposal")
-            verdict = result.get("verdict")
-            if not proposal and not verdict:
-                continue
-            chain.append(
-                {
-                    "tool": call.get("tool"),
-                    "ok": bool(call.get("ok")),
-                    "proposal": proposal if isinstance(proposal, dict) else {},
-                    "verdict": verdict if isinstance(verdict, dict) else {},
-                }
-            )
-        return chain
-
+        return TurnSettlementService.effect_chain_from_tool_results(tool_results)
     @staticmethod
     def _a2a_chain_from_tool_results(
         tool_results: list[dict[str, Any]] | None,
     ) -> list[dict[str, Any]]:
         """收集同步 A2A 调用的请求/响应/反馈；异步任务看 a2a.* 事件。"""
-        chain: list[dict[str, Any]] = []
-        for call in tool_results or []:
-            if not isinstance(call, dict):
-                continue
-            result = call.get("result")
-            if not isinstance(result, dict):
-                continue
-            a2a = result.get("a2a")
-            if isinstance(a2a, dict):
-                chain.append(a2a)
-            elif isinstance(a2a, list):
-                chain.extend(item for item in a2a if isinstance(item, dict))
-        return chain
-
+        return TurnSettlementService.a2a_chain_from_tool_results(tool_results)
     @staticmethod
     def _prompt_sections(
         result: LLMResult | None, context: dict[str, Any]
@@ -5575,48 +4941,12 @@ class GameService:
 
     def _extract_check_state(self, tool_results: list[dict]) -> tuple[str | None, str]:
         """从工具结果中提取检定四态；多检定取最坏状态作为叙事基调。"""
-        states: list[str] = []
-        details: list[str] = []
-        for item in tool_results:
-            result = item.get("result")
-            if not isinstance(result, dict):
-                continue
-            # npc_talk 把检定结果嵌在 result.check 里；其他工具直接返回 state。
-            check = result.get("check")
-            if not isinstance(check, dict):
-                check = result
-            state = check.get("state")
-            detail = check.get("detail")
-            if detail:
-                details.append(str(detail))
-            # 理智检定是伴随代价，不覆盖本轮主线检定的成败。
-            if state and str(check.get("kind") or "") != "sanity":
-                states.append(str(state))
-        return aggregate_states(states), "；".join(details)
-
+        return self.turn_settlement.extract_check_state(tool_results)
     def _previous_attempt(
         self, state: dict[str, Any], node_id: str | None, action: str
     ) -> str | None:
         """同一节点内，只要之前真的掷过骰，就拦截相似理由的重复尝试。"""
-        if not node_id:
-            return None
-        attempts = state.get("node_attempts") or {}
-        if not isinstance(attempts, dict):
-            return None
-        entries = attempts.get(node_id)
-        if isinstance(entries, dict):
-            entries = [entries]
-        if not isinstance(entries, list):
-            return None
-        for entry in reversed(entries):
-            if not isinstance(entry, dict):
-                continue
-            if not entry.get("had_check") or not entry.get("narration"):
-                continue
-            if self._actions_similar(action, str(entry.get("action", ""))):
-                return str(entry["narration"])
-        return None
-
+        return self.turn_settlement.previous_attempt(state, node_id, action)
     @staticmethod
     def _remember_attempt(
         state: dict[str, Any],
@@ -5625,28 +4955,9 @@ class GameService:
         narration: str,
         had_check: bool,
     ) -> None:
-        if not node_id or not had_check:
-            return
-        attempts = state.get("node_attempts") or {}
-        if not isinstance(attempts, dict):
-            attempts = {}
-        entries = attempts.get(node_id) or []
-        if isinstance(entries, dict):
-            entries = [entries]
-        if not isinstance(entries, list):
-            entries = []
-        entries = list(entries)
-        entries.append(
-            {
-                "action": action,
-                "narration": narration,
-                "had_check": True,
-            }
+        TurnSettlementService.remember_attempt(
+            state, node_id, action, narration, had_check
         )
-        # 只保留同一节点最近几次检定，避免状态无限增长。
-        attempts[node_id] = entries[-8:]
-        state["node_attempts"] = attempts
-
     @staticmethod
     def _is_hint_sentence(sentence: str) -> bool:
         return NarrationService.is_hint_sentence(sentence)
@@ -5666,21 +4977,7 @@ class GameService:
     @staticmethod
     def _npc_trust_delta(tool_results: list[dict]) -> int:
         """累计本回合 NPC 交涉带来的信任变化，用于区分“有收获”和空转。"""
-        delta = 0
-        for item in tool_results:
-            if item.get("tool") != "npc_talk" or not item.get("ok"):
-                continue
-            result = item.get("result")
-            if not isinstance(result, dict):
-                continue
-            try:
-                delta += int(result.get("trust_after", 0)) - int(
-                    result.get("trust_before", 0)
-                )
-            except (TypeError, ValueError):
-                continue
-        return delta
-
+        return TurnSettlementService.npc_trust_delta(tool_results)
     @staticmethod
     def _turn_progress(
         *,
@@ -5692,47 +4989,16 @@ class GameService:
         fallback: bool,
         beat_progress: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """把一回合压成玩家可读的进度标签，供消息气泡与诊断复用。
-
-        目的不是改规则，而是让“没有推进关键节点”的调查/交谈回合
-        也能被明确识别为有收获，避免玩家误以为自己卡住。
-        """
-        base = {
-            "node_advanced": node_advanced,
-            "clues_gained": list(clues_gained),
-            "npc_trust_delta": int(npc_trust_delta),
-            "check_state": check_state,
-            "fallback": bool(fallback),
-        }
-        if fallback:
-            return {**base, "status": "fallback", "label": "模型未响应"}
-        clue_suffix = f" · 线索+{len(clues_gained)}" if clues_gained else ""
-        # 结局可能挂在当前节点上而不改变 current_node，因此不能要求 node_advanced。
-        if ending_reached:
-            return {**base, "status": "ending", "label": "抵达结局" + clue_suffix}
-        if node_advanced:
-            return {**base, "status": "node", "label": "剧情推进" + clue_suffix}
-        if beat_progress:
-            return {
-                **base,
-                "status": "node",
-                "label": (
-                    f"场景推进 {beat_progress.get('beats_done')}/"
-                    f"{beat_progress.get('beats_required')}" + clue_suffix
-                ),
-            }
-        if clues_gained:
-            return {**base, "status": "clue", "label": f"获得线索 ×{len(clues_gained)}"}
-        if npc_trust_delta > 0:
-            return {**base, "status": "npc", "label": "NPC 信任提升"}
-        if check_state == "critical_success":
-            return {**base, "status": "check", "label": "大成功"}
-        if check_state == "success":
-            return {**base, "status": "check", "label": "检定成功"}
-        if check_state in {"failure", "critical_failure"}:
-            return {**base, "status": "cost", "label": "检定失败"}
-        return {**base, "status": "flavor", "label": "氛围互动"}
-
+        """把一回合压成玩家可读的进度标签，供消息气泡与诊断复用。"""
+        return TurnSettlementService.turn_progress(
+            node_advanced=node_advanced,
+            ending_reached=ending_reached,
+            clues_gained=clues_gained,
+            npc_trust_delta=npc_trust_delta,
+            check_state=check_state,
+            fallback=fallback,
+            beat_progress=beat_progress,
+        )
     def _track_progress(
         self,
         session: Session,
@@ -5742,27 +5008,9 @@ class GameService:
         productive: bool = False,
     ) -> None:
         """维护卡关计时：节点推进则归零，否则累计交互轮次。"""
-        state = dict(room.state_json or {})
-        now = time.time()
-        state.setdefault("last_progress_at", now)
-        state.setdefault("turns_since_progress", 0)
-        state.setdefault("last_hint_at", 0.0)
-        current_node_id = state.get("current_node_id")
-        if room.status == "ended" or current_node_id != previous_node_id or productive:
-            state["last_progress_at"] = now
-            state["turns_since_progress"] = 0
-            state["last_hint_at"] = 0.0
-            state.pop("pending_hint", None)
-            # 节点推进后引导尝试从零开始；旧节点的计数不再参与诊断。
-            state["guide_attempts"] = {}
-            state["guide_last"] = {}
-            state["guide_alerted"] = {}
-        else:
-            state["turns_since_progress"] = (
-                int(state.get("turns_since_progress", 0)) + 1
-            )
-        self.repo.update_state(session, room, state)
-
+        self.turn_settlement.track_progress(
+            session, room, previous_node_id, productive=productive
+        )
     def _refusal_replan(
         self,
         session: Session,
@@ -5772,119 +5020,7 @@ class GameService:
         turn_id: str,
     ) -> dict[str, Any] | None:
         """把明确拒绝转成局部替代路线：物化 recovery 节点，保留原目标。"""
-        if not settings.recovery_enabled:
-            return None
-        run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
-        node_id = state.get("current_node_id")
-        node = next(
-            (
-                item
-                for item in run_sheet.get("key_nodes", [])
-                if item.get("id") == node_id
-            ),
-            None,
-        )
-        if node is None or is_recovery_node(node):
-            return None
-        recovery = choose_recovery_link(run_sheet, node, state, "auto", text)
-        if recovery is None:
-            return None
-        sheet = copy.deepcopy(run_sheet)
-        recovery_node = materialize_recovery_node(
-            sheet,
-            node,
-            recovery,
-            reason="player_refused",
-            clock_min=settings.recovery_clock_min,
-            max_nodes=settings.recovery_max_nodes,
-            turn_id=turn_id,
-        )
-        if recovery_node is None:
-            return None
-        source_node = next(
-            (
-                item
-                for item in sheet.get("key_nodes", [])
-                if isinstance(item, dict) and item.get("id") == node_id
-            ),
-            {},
-        )
-        added_link = next(
-            (
-                link
-                for link in (source_node.get("links") or [])
-                if isinstance(link, dict) and link.get("to") == recovery_node.get("id")
-            ),
-            {"to": recovery_node.get("id"), "kind": "recovery"},
-        )
-        record_runtime_node(
-            state,
-            kind="recovery",
-            node=recovery_node,
-            source_id=str(node_id),
-            link=added_link,
-        )
-        cost = apply_recovery_cost(state, recovery_node)
-        state["current_node_id"] = recovery_node["id"]
-        state["replan_count"] = int(state.get("replan_count", 0) or 0) + 1
-        state["replan_log"] = (
-            list(state.get("replan_log") or [])
-            + [
-                {
-                    "node_id": node_id,
-                    "mode": "recovery_node",
-                    "recovery_node_id": recovery_node["id"],
-                    "target_node_id": recovery["to"],
-                    "reason": "player_refused",
-                }
-            ]
-        )[-5:]
-        self.repo.append_event(
-            session,
-            room,
-            "recovery.node.created",
-            "dm",
-            "dm",
-            "system",
-            None,
-            {
-                "node_id": recovery_node["id"],
-                "source_node_id": node_id,
-                "target_node_id": recovery["to"],
-                "reason": "player_refused",
-                "scene_id": recovery_node.get("scene_id"),
-                "cost": recovery_node["recovery"]["cost"],
-                "turn_id": turn_id,
-            },
-            canon=True,
-        )
-        if cost["clock_min_delta"]:
-            self.repo.append_event(
-                session,
-                room,
-                "state.changed",
-                "table",
-                "table",
-                "system",
-                None,
-                {
-                    "field": "clock_min",
-                    "before": cost["clock_min_before"],
-                    "after": cost["clock_min_after"],
-                    "reason": "refusal_recovery_cost",
-                },
-                canon=True,
-            )
-        return {
-            "triggered": True,
-            "mode": "recovery_node",
-            "recovery_node_id": recovery_node["id"],
-            "source_node_id": node_id,
-            "target_node_id": recovery["to"],
-            "reason": "player_refused",
-            "cost": cost,
-        }
-
+        return self.guidance.refusal_replan(session, room, state, text, turn_id)
     def _handle_explicit_refusal(
         self,
         session: Session,
@@ -6205,174 +5341,15 @@ class GameService:
         deviation: bool = False,
     ) -> dict[str, Any] | None:
         """偏离主线优先，卡关时间/轮次兜底；只发提示，不改状态机。"""
-        if room.status != "playing":
-            return None
-        state = dict(room.state_json or {})
-        now = time.time()
-        if "last_progress_at" not in state:
-            state["last_progress_at"] = now
-            state["turns_since_progress"] = 0
-            state["last_hint_at"] = 0.0
-            self.repo.update_state(session, room, state)
-            return None
-        idle_seconds = now - float(state.get("last_progress_at", now))
-        turns = int(state.get("turns_since_progress", 0))
-        last_hint_at = float(state.get("last_hint_at", 0.0) or 0.0)
-        trigger = "deviation" if deviation else "stuck"
-        # 偏离主线可以立即提示；卡关仍要求时间与轮次同时达标。
-        if not deviation and (
-            idle_seconds < settings.hint_idle_seconds or turns < settings.hint_turns
-        ):
-            return None
-        if last_hint_at and now - last_hint_at < settings.hint_idle_seconds:
-            return None
-        node_id = state.get("current_node_id")
-        node = next(
-            (
-                item
-                for item in (room.run_sheet_json or {}).get("key_nodes", [])
-                if item.get("id") == node_id
-            ),
-            None,
+        return self.guidance.maybe_offer_hint(
+            session, room, deviation=deviation
         )
-        if node is None or is_recovery_node(node):
-            # recovery 节点的下一回合会自动前进，不需要再发卡关提示。
-            return None
-
-        pending = state.get("pending_hint") or {}
-        if not isinstance(pending, dict):
-            pending = {}
-        pending_text = ""
-        if pending.get("node_id") == node_id and pending.get("text"):
-            pending_text = str(pending["text"]).strip()
-
-        attempts = state.get("guide_attempts") or {}
-        if not isinstance(attempts, dict):
-            attempts = {}
-        attempt = int(attempts.get(node_id) or 0)
-        strategy = choose_guide_strategy(attempt, has_pending_hint=bool(pending_text))
-        hint_text = hint_text_for(node, strategy, pending_text=pending_text)
-        if not hint_text:
-            return None
-        npc = pick_guidance_npc(room.run_sheet_json, state)
-        action = choose_guidance_action(
-            strategy,
-            npc_available=bool(npc),
-            consequence_available=consequence_available(node),
-        )
-        rendered = render_guidance_action(action, hint_text, node=node, npc=npc)
-        if not rendered:
-            return None
-
-        attempt_next = attempt + 1
-        exhausted = attempt_next >= settings.guide_hint_exhausted_threshold
-        attempts[node_id] = attempt_next
-        state["guide_attempts"] = attempts
-
-        guide_last = state.get("guide_last") or {}
-        if not isinstance(guide_last, dict):
-            guide_last = {}
-        guide_last[node_id] = {
-            "strategy": strategy,
-            "action": action,
-            "npc_id": str(npc.get("id") or "") if npc and action == "npc" else "",
-            "attempt": attempt_next,
-            "at": now,
-            "exhausted": exhausted,
-            "trigger": trigger,
-        }
-        state["guide_last"] = guide_last
-
-        self.repo.append_event(
-            session,
-            room,
-            "hint.offered",
-            "table",
-            "table",
-            "system",
-            None,
-            {
-                "text": rendered,
-                "turns_since_progress": turns,
-                "idle_seconds": round(idle_seconds, 1),
-                "reason": trigger,
-                "guide_trigger": trigger,
-                "guide_strategy": strategy,
-                "guide_action": action,
-                "npc_id": (str(npc.get("id") or "") if npc and action == "npc" else ""),
-                "guide_attempt": attempt_next,
-            },
-        )
-
-        # 同一节点只在第一次达到阈值时告警，避免每轮重复刷事件。
-        alerted = state.get("guide_alerted") or {}
-        if not isinstance(alerted, dict):
-            alerted = {}
-        if exhausted and node_id not in alerted:
-            alerted[node_id] = attempt_next
-            self.repo.append_event(
-                session,
-                room,
-                "guide.exhausted",
-                "table",
-                "table",
-                "system",
-                None,
-                {
-                    "node_id": node_id,
-                    "attempt": attempt_next,
-                    "strategy": strategy,
-                    "turns_since_progress": turns,
-                    "reason": "guide_attempts_exhausted",
-                },
-            )
-        state["guide_alerted"] = alerted
-
-        state["last_hint_at"] = now
-        state.pop("pending_hint", None)
-        self.repo.update_state(session, room, state)
-        return {
-            "node_id": node_id,
-            "strategy": strategy,
-            "action": action,
-            "npc_id": (str(npc.get("id") or "") if npc and action == "npc" else ""),
-            "attempt": attempt_next,
-            "exhausted": exhausted,
-            "trigger": trigger,
-            "text": rendered,
-        }
-
     @staticmethod
     def _guide_fields(
         state: dict[str, Any] | None, node_id: str | None
     ) -> dict[str, Any]:
         """把内部引导状态压成快照字段；不含提示原文。"""
-        state = state or {}
-        attempts = state.get("guide_attempts") or {}
-        if not isinstance(attempts, dict):
-            attempts = {}
-        guide_last = state.get("guide_last") or {}
-        if not isinstance(guide_last, dict):
-            guide_last = {}
-        info = guide_last.get(node_id) if node_id else {}
-        if not isinstance(info, dict):
-            info = {}
-        attempt_count = int(attempts.get(node_id) or 0) if node_id else 0
-        return {
-            "strategy": str(info.get("strategy") or ""),
-            "attempt_count": attempt_count,
-            "extra": {
-                "strategy": str(info.get("strategy") or ""),
-                "action": str(info.get("action") or ""),
-                "npc_id": str(info.get("npc_id") or ""),
-                "attempt_count": attempt_count,
-                "exhausted": bool(info.get("exhausted")),
-                "trigger": str(info.get("trigger") or ""),
-                "turns_since_progress": int(state.get("turns_since_progress", 0) or 0),
-                "last_hint_at": info.get("at"),
-            },
-        }
-
+        return GuidanceCoordinator.guide_fields(state, node_id)
     def _can_resolve_node(
         self,
         ctx: GameContext,
