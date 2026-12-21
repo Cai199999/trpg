@@ -26,6 +26,10 @@ export default function LobbyPage() {
   const [showCharacters, setShowCharacters] = useState(false);
   const [showWarehouse, setShowWarehouse] = useState(false);
   const [showFriends, setShowFriends] = useState(false);
+  const [roomTagFilter, setRoomTagFilter] = useState<Set<string>>(new Set());
+  const [roomTagExpanded, setRoomTagExpanded] = useState(false);
+  const [tagClicks, setTagClicks] = useState<Record<string, number>>({});
+  const [showMatch, setShowMatch] = useState(false);
 
   const load = useCallback(async () => {
     if (!activeProfile) return;
@@ -46,16 +50,96 @@ export default function LobbyPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!activeProfile) return;
+    try {
+      const raw = window.localStorage.getItem(
+        `trpg.tagClicks.v1.${activeProfile.id}`
+      );
+      setTagClicks(raw ? JSON.parse(raw) : {});
+    } catch {
+      setTagClicks({});
+    }
+  }, [activeProfile]);
+
+  const allTags = useMemo(() => {
+    const catalog = data?.lobby?.tag_catalog;
+    const groups = catalog?.catalog || {};
+    const flattened = Object.values(groups).flat();
+    return flattened.length
+      ? flattened
+      : [
+          ...(((data?.lobby?.tag_catalog as any)?.element as Array<{id:string;label:string}>) || []),
+          ...(((data?.lobby?.tag_catalog as any)?.style as Array<{id:string;label:string}>) || []),
+          ...(((data?.lobby?.tag_catalog as any)?.mechanic as Array<{id:string;label:string}>) || []),
+        ];
+  }, [data]);
+  const tagLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const tag of allTags) map.set(tag.id, tag.label);
+    return map;
+  }, [allTags]);
+
+  const recordTagClick = (tagId: string) => {
+    if (!activeProfile) return;
+    const next = { ...tagClicks, [tagId]: Number(tagClicks[tagId] || 0) + 1 };
+    setTagClicks(next);
+    try {
+      window.localStorage.setItem(
+        `trpg.tagClicks.v1.${activeProfile.id}`,
+        JSON.stringify(next)
+      );
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const toggleRoomTag = (tagId: string) => {
+    setRoomTagFilter((prev) => {
+      const next = new Set(prev);
+      if (next.has(tagId)) next.delete(tagId);
+      else {
+        next.add(tagId);
+        recordTagClick(tagId);
+      }
+      return next;
+    });
+  };
+
+  const orderedTags = useMemo(
+    () =>
+      [...allTags]
+        .map((tag, index) => ({ tag, index }))
+        .sort(
+          (a, b) =>
+            Number(tagClicks[b.tag.id] || 0) -
+              Number(tagClicks[a.tag.id] || 0) ||
+            a.index - b.index
+        )
+        .map((item) => item.tag),
+    [allTags, tagClicks]
+  );
+  const visibleTags = roomTagExpanded
+    ? orderedTags
+    : orderedTags.filter(
+        (tag, index) => index < 12 || roomTagFilter.has(tag.id)
+      );
+
   const rooms = useMemo(() => {
     const list = data?.lobby?.rooms || [];
     const keyword = query.trim().toLowerCase();
-    if (!keyword) return list;
-    return list.filter(
-      (room) =>
+    return list.filter((room) => {
+      const matchesKeyword =
+        !keyword ||
         room.title.toLowerCase().includes(keyword) ||
-        room.code.toLowerCase().includes(keyword)
-    );
-  }, [data, query]);
+        room.code.toLowerCase().includes(keyword);
+      const roomTags = room.tags || [];
+      const matchesTags = Array.from(roomTagFilter).every((tag) =>
+        roomTags.includes(tag)
+      );
+      return matchesKeyword && matchesTags;
+    });
+  }, [data, query, roomTagFilter]);
 
   const enterRoom = (room: RoomSummary) => navigate(`/rooms/${room.id}`);
 
@@ -146,6 +230,13 @@ export default function LobbyPage() {
             >
               创建房间
             </button>
+            <button
+              className="ghost-btn"
+              type="button"
+              onClick={() => setShowMatch(true)}
+            >
+              快速匹配
+            </button>
             <button className="ghost-btn" type="button" onClick={() => void load()}>
               刷新大厅
             </button>
@@ -167,6 +258,35 @@ export default function LobbyPage() {
               placeholder="搜索房间标题或房间号"
             />
           </div>
+
+          {allTags.length > 0 && (
+            <div className="room-tag-filter">
+              <div className="tag-row">
+                {visibleTags.map((tag) => (
+                  <button
+                    type="button"
+                    key={tag.id}
+                    className={`chip-filter ${
+                      roomTagFilter.has(tag.id) ? "selected" : ""
+                    }`}
+                    title={`已点击 ${Number(tagClicks[tag.id] || 0)} 次`}
+                    onClick={() => toggleRoomTag(tag.id)}
+                  >
+                    {tag.label}
+                  </button>
+                ))}
+              </div>
+              {orderedTags.length > 12 && (
+                <button
+                  type="button"
+                  className="ghost-btn tiny"
+                  onClick={() => setRoomTagExpanded((value) => !value)}
+                >
+                  {roomTagExpanded ? "收起标签" : "展开标签"}
+                </button>
+              )}
+            </div>
+          )}
 
           {loading ? (
             <p className="empty-hint">正在读取房间…</p>
@@ -198,7 +318,7 @@ export default function LobbyPage() {
                     <div className="tag-row compact">
                       {(room.tags || []).map((tag) => (
                         <span className="tag" key={tag}>
-                          {tag}
+                          {tagLabelMap.get(tag) || tag}
                         </span>
                       ))}
                     </div>
@@ -263,6 +383,14 @@ export default function LobbyPage() {
           onCreated={(roomId) => navigate(`/rooms/${roomId}`)}
         />
       ) : null}
+      {showMatch && data ? (
+        <QuickMatchModal
+          data={data}
+          profileId={activeProfile.id}
+          onClose={() => setShowMatch(false)}
+          onMatched={(roomId) => navigate(`/rooms/${roomId}`)}
+        />
+      ) : null}
       {showCharacters && (
         <CharacterManagerModal
           profileId={activeProfile.id}
@@ -317,8 +445,23 @@ function CreateRoomModal({
   const [difficulty, setDifficulty] = useState("standard");
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [dmMode, setDmMode] = useState<"ai" | "host_dm">("ai");
+  const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const tagCatalog = lobby.tag_catalog?.catalog || {};
+  const tagCategories = lobby.tag_catalog?.categories || [
+    { id: "element", label: "元素" },
+    { id: "style", label: "风格" },
+    { id: "mechanic", label: "机制" },
+  ];
+  const toggleTag = (tagId: string) => {
+    setSelectedTags((prev) => {
+      const next = new Set(prev);
+      if (next.has(tagId)) next.delete(tagId);
+      else next.add(tagId);
+      return next;
+    });
+  };
 
   const selectedPreset = presets.find((item) => item.id === presetId);
 
@@ -328,6 +471,11 @@ function CreateRoomModal({
     setSubmitting(true);
     setError("");
     try {
+      if (source === "generated" && selectedTags.size === 0) {
+        setError("按标签生成时，请至少选择一个故事标签");
+        setSubmitting(false);
+        return;
+      }
       const fullPreset = source === "preset" && selectedPreset?.preset_tier === "full";
       const dm = dmMode === "host_dm";
       const character =
@@ -354,7 +502,7 @@ function CreateRoomModal({
         title: title.trim() || undefined,
         adventure: adventure.trim() || undefined,
         character,
-        tags: [],
+        tags: source === "generated" ? Array.from(selectedTags) : [],
         time_target_min:
           source === "preset"
             ? Number(selectedPreset?.duration_min || duration)
@@ -386,7 +534,10 @@ function CreateRoomModal({
             type="button"
             className={source === "preset" ? "active" : ""}
             disabled={!presets.length}
-            onClick={() => setSource("preset")}
+            onClick={() => {
+              setSource("preset");
+              setSelectedTags(new Set());
+            }}
           >
             预设故事
           </button>
@@ -432,15 +583,42 @@ function CreateRoomModal({
         </label>
 
         {source === "generated" && (
-          <label className="field">
-            冒险设想
-            <textarea
-              rows={3}
-              value={adventure}
-              onChange={(event) => setAdventure(event.target.value)}
-              placeholder="例如：一场雨夜的失踪案，线索从旧码头开始…"
-            />
-          </label>
+          <>
+            <label className="field">
+              冒险设想
+              <textarea
+                rows={3}
+                value={adventure}
+                onChange={(event) => setAdventure(event.target.value)}
+                placeholder="例如：一场雨夜的失踪案，线索从旧码头开始…"
+              />
+            </label>
+            <div className="field create-tag-section">
+              故事标签（至少选择一个）
+              <div className="tag-catalog-react">
+                {tagCategories.map((category) => (
+                  <div className="tag-group-react" key={category.id}>
+                    <span className="muted">{category.label}</span>
+                    <div className="tag-row">
+                      {(tagCatalog[category.id] || []).map((tag) => (
+                        <button
+                          type="button"
+                          key={tag.id}
+                          title={tag.prompt || tag.label}
+                          className={`chip-filter ${
+                            selectedTags.has(tag.id) ? "selected" : ""
+                          }`}
+                          onClick={() => toggleTag(tag.id)}
+                        >
+                          {tag.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
         )}
 
         <div className="field-grid">
@@ -508,6 +686,104 @@ function CreateRoomModal({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+
+function QuickMatchModal({
+  data,
+  profileId,
+  onClose,
+  onMatched,
+}: {
+  data: LobbyResponse;
+  profileId: number;
+  onClose: () => void;
+  onMatched: (roomId: number) => void;
+}) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const catalog = data.lobby.tag_catalog?.catalog || {};
+  const categories = data.lobby.tag_catalog?.categories || [
+    { id: "element", label: "元素" },
+    { id: "style", label: "风格" },
+    { id: "mechanic", label: "机制" },
+  ];
+  const toggle = (tagId: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(tagId)) next.delete(tagId);
+      else next.add(tagId);
+      return next;
+    });
+  };
+  const start = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request<{ room_id: number }>("/api/v1/me/lobby/match", {
+        method: "POST",
+        body: JSON.stringify({
+          profile_id: profileId,
+          tags: Array.from(selected),
+        }),
+      });
+      onMatched(result.room_id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "匹配失败");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(event) => event.stopPropagation()}>
+        <div className="modal-head">
+          <h2>快速匹配</h2>
+          <button type="button" className="icon-close" onClick={onClose}>
+            ×
+          </button>
+        </div>
+        <p className="muted">选择偏好标签，优先匹配同标签的等待中房间。</p>
+        <div className="tag-catalog-react">
+          {categories.map((category) => (
+            <div className="tag-group-react" key={category.id}>
+              <span className="muted">{category.label}</span>
+              <div className="tag-row">
+                {(catalog[category.id] || []).map((tag) => (
+                  <button
+                    type="button"
+                    key={tag.id}
+                    title={tag.prompt || tag.label}
+                    className={`chip-filter ${
+                      selected.has(tag.id) ? "selected" : ""
+                    }`}
+                    onClick={() => toggle(tag.id)}
+                  >
+                    {tag.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-actions">
+          <button className="ghost-btn" type="button" onClick={onClose}>
+            取消
+          </button>
+          <button
+            className="primary-btn"
+            type="button"
+            disabled={busy}
+            onClick={() => void start()}
+          >
+            {busy ? "匹配中…" : "开始匹配"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

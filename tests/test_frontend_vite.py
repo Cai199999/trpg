@@ -120,6 +120,15 @@ def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
         for marker in markers:
             assert marker in text, (path, marker)
     assert "dice-overlay-react" in game_stage
+    lobby_page = Path("web/src/pages/LobbyPage.tsx").read_text(encoding="utf-8")
+    for marker in (
+        "room-tag-filter",
+        "create-tag-section",
+        "QuickMatchModal",
+        "/api/v1/me/lobby/match",
+        "请至少选择一个故事标签",
+    ):
+        assert marker in lobby_page, marker
     for path, markers in (
         ("web/src/components/MapPanel.tsx", ("fetchZoneDetail", "fetchSplitScenes", "joinSplitScene", "rejoinParty")),
         ("web/src/components/CharacterPanel.tsx", ("character_panel", "self_status")),

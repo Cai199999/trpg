@@ -846,3 +846,33 @@ textarea { resize: vertical; min-height: 84px; }
 .manual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .manual-grid .wide-field { grid-column: 1 / -1; }
 @media (max-width: 720px) { .manual-grid { grid-template-columns: 1fr; } }
+
+
+/* Tag filtering and selection */
+.chip-filter {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  transition: all 0.15s ease;
+}
+.chip-filter:hover { border-color: var(--line-strong); color: var(--text); }
+.chip-filter.selected {
+  border-color: rgba(245, 185, 66, 0.55);
+  background: rgba(245, 185, 66, 0.15);
+  color: var(--accent);
+}
+.room-tag-filter {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.create-tag-section { margin-top: 2px; }
+.tag-catalog-react { display: grid; gap: 10px; margin-top: 6px; }
+.tag-group-react { display: grid; gap: 6px; }

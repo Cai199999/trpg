@@ -84,7 +84,10 @@ export interface LobbyResponse {
     rooms?: RoomSummary[];
     ruleset?: { id?: string; name?: string; version?: string };
     content_pack?: { id?: string; version?: string };
-    tag_catalog?: Record<string, unknown>;
+    tag_catalog?: {
+      catalog?: Record<string, Array<{ id: string; label: string; prompt?: string }>>;
+      categories?: Array<{ id: string; label: string }>;
+    };
     graveyard?: unknown[];
   };
 }
