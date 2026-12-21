@@ -136,5 +136,6 @@ FRONTEND_MODE=react .venv/bin/python scripts/dev_up.py
 - [x] Phase 3 第一批：背包（使用/公开/丢弃）、GM 辅助与审批/旁白发送、消息反馈（赞踩+原因标签）、笔记本、骰子检定浮层、赛后房间评价
 - [x] Phase 3 第二批：2D/3D 区域与网格地图、区域详情、分头场景列表/加入/归队、角色面板、战斗/重伤 HUD 与快捷行动
 - [x] Phase 3 收尾：角色库（列表/收藏/删除/JSON 导入/角色 Agent 流式创建）、局外仓库与账号背包转移/删除/历史、房间道具存仓库、好友占位
-- [ ] Phase 4：手动角色表单完整编辑、地图动画细节、全流程 E2E 与 `FRONTEND_MODE=react` 切换验收
+- [x] Phase 4 第一批：手动角色表单创建、`FRONTEND_MODE=react` 临时 Portal（8904）切换冒烟（React 根入口/`/assets`/demo 登录/portal modes 均 200）、构建缺失回退旧前端（8905）验证通过
+- [ ] Phase 4 余项：真实模型 React 新房间 UI 冒烟、Playwright/逐流程 E2E、正式切换执行
 - [ ] Phase 4：E2E 与 `FRONTEND_MODE=react` 切换验收

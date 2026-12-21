@@ -26,6 +26,21 @@ export interface CharacterFormData {
   mode?: string;
   ruleset?: { name?: string; version?: string };
   requirements?: { notes?: string };
+  form?: {
+    sections?: Array<{
+      id?: string;
+      title?: string;
+      fields?: Array<{
+        id?: string;
+        label?: string;
+        path?: string;
+        kind?: string;
+        options?: Array<{ value?: string; label?: string }>;
+        min?: number;
+        max?: number;
+      }>;
+    }>;
+  };
 }
 
 export interface AccountItem {

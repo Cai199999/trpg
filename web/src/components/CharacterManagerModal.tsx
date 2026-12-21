@@ -10,6 +10,42 @@ import {
   type CharacterItem,
 } from "../api/account";
 
+type FormField = {
+  id?: string;
+  label?: string;
+  path?: string;
+  kind?: string;
+  options?: Array<{ value?: string; label?: string }>;
+  min?: number;
+  max?: number;
+};
+
+type FormSection = {
+  id?: string;
+  title?: string;
+  fields?: FormField[];
+};
+
+function getPath(obj: Record<string, any>, path: string): any {
+  return path
+    .split(".")
+    .reduce((current, key) => (current == null ? undefined : current[key]), obj);
+}
+
+function setPath(obj: Record<string, any>, path: string, value: any): Record<string, any> {
+  const next = { ...obj };
+  const parts = path.split(".");
+  let cursor: Record<string, any> = next;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    const key = parts[index];
+    cursor[key] =
+      cursor[key] && typeof cursor[key] === "object" ? { ...cursor[key] } : {};
+    cursor = cursor[key];
+  }
+  cursor[parts[parts.length - 1]] = value;
+  return next;
+}
+
 export default function CharacterManagerModal({
   profileId,
   onClose,
@@ -20,7 +56,10 @@ export default function CharacterManagerModal({
   const [items, setItems] = useState<CharacterItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"list" | "create">("list");
+  const [tab, setTab] = useState<"list" | "create" | "manual">("list");
+  const [formSections, setFormSections] = useState<FormSection[]>([]);
+  const [manualSheet, setManualSheet] = useState<Record<string, any>>({});
+  const [manualNotes, setManualNotes] = useState("");
   const [messages, setMessages] = useState<Array<{ role: string; content: string }>>([]);
   const [input, setInput] = useState("");
   const [draft, setDraft] = useState<Record<string, any> | null>(null);
@@ -91,6 +130,35 @@ export default function CharacterManagerModal({
       } catch {
         setDraft({});
       }
+    }
+  };
+
+  const startManual = async () => {
+    setTab("manual");
+    setError("");
+    try {
+      const form = await fetchCharacterForm(profileId);
+      const seed = (form.default_sheet || form.base_sheet || {}) as Record<string, any>;
+      setManualSheet(JSON.parse(JSON.stringify(seed)));
+      setFormSections((form.form?.sections || []) as FormSection[]);
+      setManualNotes(String(form.requirements?.notes || ""));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "角色表单加载失败");
+    }
+  };
+
+  const saveManual = async () => {
+    if (agentBusy) return;
+    setAgentBusy(true);
+    setError("");
+    try {
+      await createCharacter(profileId, manualSheet);
+      setTab("list");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存角色失败");
+    } finally {
+      setAgentBusy(false);
     }
   };
 
@@ -196,7 +264,14 @@ export default function CharacterManagerModal({
             className={tab === "create" ? "active" : ""}
             onClick={() => void startCreate()}
           >
-            创建角色
+            Agent 创建
+          </button>
+          <button
+            type="button"
+            className={tab === "manual" ? "active" : ""}
+            onClick={() => void startManual()}
+          >
+            手动填写
           </button>
         </div>
         {error && <p className="form-error">{error}</p>}
@@ -206,6 +281,13 @@ export default function CharacterManagerModal({
             <div className="modal-actions left">
               <button className="ghost-btn small" type="button" onClick={() => void startCreate()}>
                 用角色 Agent 创建
+              </button>
+              <button
+                className="ghost-btn small"
+                type="button"
+                onClick={() => void startManual()}
+              >
+                手动填写
               </button>
               <button
                 className="ghost-btn small"
@@ -272,6 +354,108 @@ export default function CharacterManagerModal({
                 ))}
               </div>
             )}
+          </>
+        ) : tab === "manual" ? (
+          <>
+            {manualNotes && <p className="notice">{manualNotes}</p>}
+            <div className="manual-character-form">
+              {formSections.map((section, sectionIndex) => (
+                <div className="manual-section" key={section.id || sectionIndex}>
+                  <h4>{section.title}</h4>
+                  <div className="manual-grid">
+                    {(section.fields || []).map((field) => {
+                      if (!field.path) return null;
+                      const value = getPath(manualSheet, field.path);
+                      if (field.kind === "select") {
+                        return (
+                          <label className="field" key={field.id || field.path}>
+                            {field.label || field.id}
+                            <select
+                              value={String(value ?? "")}
+                              onChange={(event) =>
+                                setManualSheet((prev) =>
+                                  setPath(prev, field.path!, event.target.value)
+                                )
+                              }
+                            >
+                              {(field.options || []).map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label ?? option.value}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        );
+                      }
+                      if (field.kind === "textarea") {
+                        return (
+                          <label className="field wide-field" key={field.id || field.path}>
+                            {field.label || field.id}
+                            <textarea
+                              rows={2}
+                              value={String(value ?? "")}
+                              onChange={(event) =>
+                                setManualSheet((prev) =>
+                                  setPath(prev, field.path!, event.target.value)
+                                )
+                              }
+                            />
+                          </label>
+                        );
+                      }
+                      if (field.kind === "number") {
+                        return (
+                          <label className="field" key={field.id || field.path}>
+                            {field.label || field.id}
+                            <input
+                              type="number"
+                              min={field.min}
+                              max={field.max}
+                              value={Number(value ?? 0)}
+                              onChange={(event) =>
+                                setManualSheet((prev) =>
+                                  setPath(prev, field.path!, Number(event.target.value))
+                                )
+                              }
+                            />
+                          </label>
+                        );
+                      }
+                      return (
+                        <label className="field" key={field.id || field.path}>
+                          {field.label || field.id}
+                          <input
+                            value={String(value ?? "")}
+                            onChange={(event) =>
+                              setManualSheet((prev) =>
+                                setPath(prev, field.path!, event.target.value)
+                              )
+                            }
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="modal-actions">
+              <button
+                className="ghost-btn"
+                type="button"
+                onClick={() => setTab("list")}
+              >
+                取消
+              </button>
+              <button
+                className="primary-btn"
+                type="button"
+                disabled={agentBusy}
+                onClick={() => void saveManual()}
+              >
+                {agentBusy ? "保存中…" : "保存角色"}
+              </button>
+            </div>
           </>
         ) : (
           <>

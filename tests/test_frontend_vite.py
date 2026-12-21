@@ -141,6 +141,8 @@ def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
         assert marker in account_api, marker
     for path, marker in (
         ("web/src/components/CharacterManagerModal.tsx", "characterAgentChat"),
+        ("web/src/components/CharacterManagerModal.tsx", "手动填写"),
+        ("web/src/components/CharacterManagerModal.tsx", "setPath"),
         ("web/src/components/WarehouseModal.tsx", "fetchWarehouse"),
         ("web/src/components/ItemsPanel.tsx", "存仓库"),
     ):

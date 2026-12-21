@@ -426,7 +426,7 @@ textarea { resize: vertical; min-height: 84px; }
   width: 32px; height: 32px; border-radius: 10px;
   border: 1px solid var(--line); background: transparent; color: var(--muted);
 }
-.source-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: rgba(255, 255, 255, 0.04); padding: 5px; border-radius: 12px; }
+.source-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; background: rgba(255, 255, 255, 0.04); padding: 5px; border-radius: 12px; }
 .source-switch button {
   border: 0; background: transparent; color: var(--muted); padding: 9px; border-radius: 9px;
 }
@@ -837,3 +837,12 @@ textarea { resize: vertical; min-height: 84px; }
 @media (max-width: 720px) {
   .warehouse-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Manual character form */
+.manual-character-form { display: grid; gap: 14px; max-height: 54vh; overflow: auto; padding-right: 4px; }
+.manual-section { display: grid; gap: 8px; }
+.manual-section h4 { margin: 0; font-size: 13px; color: var(--accent); }
+.manual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.manual-grid .wide-field { grid-column: 1 / -1; }
+@media (max-width: 720px) { .manual-grid { grid-template-columns: 1fr; } }
