@@ -1,37 +1,41 @@
 {
-  "generated_at": "2026-12-21T09:07:27",
+  "generated_at": "2026-12-21T09:15:40",
   "model": "deepseek-flash",
-  "fresh_rooms_succeeded": 6,
+  "fresh_rooms_succeeded": 8,
   "fresh_rooms_expected": 8,
+  "failed_rooms": [
+    {
+      "tier": "45",
+      "source": "data/eval/fresh_20261221/v5_story_45_rejected.json",
+      "error": "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
+    },
+    {
+      "tier": "60",
+      "source": "data/eval/fresh_20261221/v5_story_60_rejected.json",
+      "error": "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
+    }
+  ],
   "tier_completeness": {
     "30": {
       "ok": 3,
-      "expected": 3,
-      "failed_errors": []
+      "expected": 3
     },
     "45": {
-      "ok": 1,
-      "expected": 2,
-      "failed_errors": [
-        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
-      ]
+      "ok": 2,
+      "expected": 2
     },
     "60": {
-      "ok": 1,
-      "expected": 2,
-      "failed_errors": [
-        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
-      ]
+      "ok": 2,
+      "expected": 2
     },
     "long": {
       "ok": 1,
-      "expected": 1,
-      "failed_errors": []
+      "expected": 1
     }
   },
   "fresh_split": {
     "story_agent": {
-      "score": 0.892,
+      "score": 0.872,
       "hard_pass": {
         "passed": true,
         "reasons": []
@@ -47,12 +51,12 @@
         "story_review_error_count": 0,
         "story_review_warning_count": 1,
         "story_review_revision_count": 0,
-        "foreshadowing_total": 24,
-        "foreshadowing_paid": 18,
-        "foreshadowing_overdue": 6,
+        "foreshadowing_total": 32,
+        "foreshadowing_paid": 24,
+        "foreshadowing_overdue": 8,
         "foreshadowing_unresolved_rate": 0.25,
-        "narrative_misleading_clues": 6,
-        "narrative_npc_relation_edges": 12,
+        "narrative_misleading_clues": 8,
+        "narrative_npc_relation_edges": 16,
         "narrative_ending_theme_axis_count": 6.0
       },
       "summary": {
@@ -66,20 +70,20 @@
         "story_review_error_count": 0,
         "story_review_warning_count": 1,
         "story_review_revision_count": 0,
-        "foreshadowing_total": 24,
-        "foreshadowing_paid": 18,
-        "foreshadowing_overdue": 6,
+        "foreshadowing_total": 32,
+        "foreshadowing_paid": 24,
+        "foreshadowing_overdue": 8,
         "foreshadowing_unresolved_rate": 0.25,
-        "narrative_misleading_clues": 6,
-        "narrative_npc_relation_edges": 12,
+        "narrative_misleading_clues": 8,
+        "narrative_npc_relation_edges": 16,
         "narrative_ending_theme_axis_count": 6.0,
-        "samples": 6,
-        "score": 0.892,
-        "score_avg": 0.892
+        "samples": 8,
+        "score": 0.872,
+        "score_avg": 0.872
       }
     },
     "host_agent": {
-      "score": 0.948,
+      "score": 0.943,
       "hard_pass": {
         "passed": true,
         "reasons": []
@@ -93,11 +97,11 @@
         "llm_fallbacks": 0,
         "required_fact_recall_avg": 1.0,
         "clue_source_visibility_avg": 1.0,
-        "core_clue_acquisition_rate": 0.626,
+        "core_clue_acquisition_rate": 0.657,
         "conclusion_formation_rate": 0.0,
         "evidence_independence_rate": 1.0,
         "reasoning_hit_rate": 0.0,
-        "contradictions": 2,
+        "contradictions": 3,
         "validation_blocked": 0,
         "tool_failures": 0,
         "checks_missing_state": 0,
@@ -105,14 +109,14 @@
         "guide_stuck_turns": 0,
         "replan_turns": 0,
         "plan_retries": 0,
-        "flagged_turns": 7,
-        "rag_used_rate": 0.614,
-        "avg_action_latency_ms": 11321.9,
-        "rag_hits": 241,
-        "rag_used": 148,
+        "flagged_turns": 11,
+        "rag_used_rate": 0.634,
+        "avg_action_latency_ms": 10676.5,
+        "rag_hits": 374,
+        "rag_used": 237,
         "leaks_total": 0,
         "collaboration": {
-          "rooms": 6,
+          "rooms": 8,
           "questions_asked": 0,
           "questions_answered": 0,
           "ask_answer_rate": null,
@@ -165,7 +169,7 @@
             "recovery_completion_rate": null
           },
           "turn_taking": {
-            "human_action_turns": 82,
+            "human_action_turns": 122,
             "rotations": 0,
             "out_of_turn_violations": 0,
             "ai_direct_actions": 0,
@@ -276,11 +280,11 @@
         "llm_fallbacks": 0,
         "required_fact_recall_avg": 1.0,
         "clue_source_visibility_avg": 1.0,
-        "core_clue_acquisition_rate": 0.626,
+        "core_clue_acquisition_rate": 0.657,
         "conclusion_formation_rate": 0.0,
         "evidence_independence_rate": 1.0,
         "reasoning_hit_rate": 0.0,
-        "contradictions": 2,
+        "contradictions": 3,
         "validation_blocked": 0,
         "tool_failures": 0,
         "checks_missing_state": 0,
@@ -288,14 +292,14 @@
         "guide_stuck_turns": 0,
         "replan_turns": 0,
         "plan_retries": 0,
-        "flagged_turns": 7,
-        "rag_used_rate": 0.614,
-        "avg_action_latency_ms": 11321.9,
-        "rag_hits": 241,
-        "rag_used": 148,
+        "flagged_turns": 11,
+        "rag_used_rate": 0.634,
+        "avg_action_latency_ms": 10676.5,
+        "rag_hits": 374,
+        "rag_used": 237,
         "leaks_total": 0,
         "collaboration": {
-          "rooms": 6,
+          "rooms": 8,
           "questions_asked": 0,
           "questions_answered": 0,
           "ask_answer_rate": null,
@@ -348,7 +352,7 @@
             "recovery_completion_rate": null
           },
           "turn_taking": {
-            "human_action_turns": 82,
+            "human_action_turns": 122,
             "rotations": 0,
             "out_of_turn_violations": 0,
             "ai_direct_actions": 0,
@@ -449,9 +453,9 @@
           },
           "collaboration_score_avg": 1.0
         },
-        "samples": 6,
-        "score": 0.948,
-        "score_avg": 0.948
+        "samples": 8,
+        "score": 0.943,
+        "score_avg": 0.943
       }
     }
   },
@@ -519,10 +523,10 @@
       "hard_pass": true,
       "regression": false,
       "reasons": [],
-      "score": 0.892,
+      "score": 0.872,
       "baseline_score": 0.853,
       "deltas": {
-        "score": 0.039
+        "score": 0.019
       }
     },
     "host_agent": {
@@ -531,21 +535,22 @@
       "hard_pass": true,
       "regression": true,
       "reasons": [
-        "核心线索获取率下降超过阈值"
+        "核心线索获取率下降超过阈值",
+        "矛盾检出数增加超过阈值"
       ],
-      "score": 0.948,
+      "score": 0.943,
       "baseline_score": 0.965,
       "deltas": {
         "completion_rate": 0.0,
         "required_fact_recall_avg": 0.0,
         "clue_source_visibility_avg": 0.0,
-        "core_clue_acquisition_rate": -0.098,
+        "core_clue_acquisition_rate": -0.067,
         "ending_rate": 0.0,
-        "contradictions": 1,
+        "contradictions": 2,
         "tool_failures": 0,
         "guide_stuck_turns": 0,
         "replan_turns": 0,
-        "score": -0.017
+        "score": -0.022
       }
     }
   },
@@ -560,7 +565,7 @@
       "reasons": [
         "硬门槛通过且未回归"
       ],
-      "score": 0.892,
+      "score": 0.872,
       "baseline_score": 0.853
     },
     "host_agent": {
@@ -571,9 +576,10 @@
       "hard_pass": true,
       "regression": true,
       "reasons": [
-        "核心线索获取率下降超过阈值"
+        "核心线索获取率下降超过阈值",
+        "矛盾检出数增加超过阈值"
       ],
-      "score": 0.948,
+      "score": 0.943,
       "baseline_score": 0.965
     }
   },
@@ -581,7 +587,6 @@
     "30": {
       "fresh_rooms_ok": 3,
       "expected_rooms": 3,
-      "failed_errors": [],
       "old_story_score": 0.932,
       "fresh_story_score": 0.932,
       "old_host_score": 0.969,
@@ -602,75 +607,60 @@
       }
     },
     "45": {
-      "fresh_rooms_ok": 1,
+      "fresh_rooms_ok": 2,
       "expected_rooms": 2,
-      "failed_errors": [
-        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
-      ],
       "old_story_score": 0.943,
-      "fresh_story_score": 0.953,
+      "fresh_story_score": 0.943,
       "old_host_score": 0.971,
-      "fresh_host_score": 0.935,
+      "fresh_host_score": 0.94,
       "metrics_old_vs_fresh": {
         "core_clue_acquisition_rate": [
           0.784,
-          0.5
+          0.625
         ],
         "contradictions": [
           1,
-          2
-        ],
-        "foreshadowing_overdue": [
-          2,
-          1
+          3
         ],
         "rag_used_rate": [
           0.069,
-          0.618
+          0.669
         ],
         "avg_action_latency_ms": [
           11249.3,
-          10429.4
+          9466.5
         ]
       }
     },
     "60": {
-      "fresh_rooms_ok": 1,
+      "fresh_rooms_ok": 2,
       "expected_rooms": 2,
-      "failed_errors": [
-        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
-      ],
       "old_story_score": 0.922,
-      "fresh_story_score": 0.953,
+      "fresh_story_score": 0.943,
       "old_host_score": 0.966,
-      "fresh_host_score": 0.958,
+      "fresh_host_score": 0.967,
       "metrics_old_vs_fresh": {
         "core_clue_acquisition_rate": [
           0.655,
-          0.583
+          0.666
         ],
         "story_review_warning_count": [
           2,
           0
         ],
-        "foreshadowing_overdue": [
-          2,
-          1
-        ],
         "rag_used_rate": [
           0.056,
-          0.716
+          0.667
         ],
         "avg_action_latency_ms": [
           10443.0,
-          11611.0
+          10294.2
         ]
       }
     },
     "long": {
       "fresh_rooms_ok": 1,
       "expected_rooms": 1,
-      "failed_errors": [],
       "old_story_score": 0.943,
       "fresh_story_score": 0.943,
       "old_host_score": 0.985,
@@ -696,5 +686,9 @@
     "current_passed": 955,
     "layers": "PASS 11 layers / 150 modules",
     "flywheel_ci": "pass"
+  },
+  "baseline_action": {
+    "story_agent": "promoted_to_data/golden/flywheel/agent_story.json (0.853 -> 0.872)",
+    "host_agent": "rejected_rollback; kept data/golden/flywheel/agent_host.json (0.965); candidate saved as data/golden/eval/agent_host_rejected_20261221.json"
   }
 }

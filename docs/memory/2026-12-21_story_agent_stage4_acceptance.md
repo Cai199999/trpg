@@ -65,3 +65,12 @@
 
 - 在可接受的真实模型运行窗口内，用四档新房间报告运行 `story_agent_split_baseline.py` 刷新两条拆分基线（工具已支持分飞轮 promote/reject/rollback）；
 - 优先级 3：CoC 模组库扩充；优先级 4：共享 Redis 实连（需授权）。
+
+## 五、完整 8 间新真实房间复测与基线处理（2026-12-21 追加）
+
+- 首次并行四档运行 6/8 成功（45/60 各 1 间上游 402 额度不足）；额度恢复后补跑 2 间成功，完整 8 间（30×3、45×2、60×2、long×1，均为 `deepseek-flash` 真实模型）。
+- 对比旧拆分基线（详见 `docs/memory/2026-12-21_story_4_fresh_compare.md` 与 `data/golden/eval/stage4_fresh_compare_20261221.json`）：
+  - 故事生成 Agent：0.853 → **0.872**，硬门槛通过无回归 → `promote`，已刷新 `data/golden/flywheel/agent_story.json`（`baseline_origin=refreshed_from_fresh_real_rooms`）；
+  - 对局主持 Agent：0.965 → **0.943**，核心线索获取率 0.724 → 0.657（超阈值）、矛盾检出 1 → 3（超阈值）→ `reject / rollback`，未覆盖旧 `agent_host.json`，候选保存为 `data/golden/eval/agent_host_rejected_20261221.json`。
+- `story_agent_split_baseline.py` 修复相对输入路径解析并区分基线来源（派生旧四档 / 刷新新真实房间）。
+- 相关回归：29 passed；`flywheel_ci.py` 通过（两条基线均 promote）。

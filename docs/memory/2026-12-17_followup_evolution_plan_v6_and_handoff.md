@@ -211,4 +211,5 @@ git revert <commit>
 - CI 输出 `split_flywheels` 分飞轮 decision/recommendation/rollback。
 - `story_agent_split_baseline.py` 记录生成/主持模型与提示词版本，并在写入前对两类基线分别做 promote/reject/rollback 判定；全量新真实房间基线刷新待长档真实房间运行窗口执行（旧 `v4_story_*` 保留归档）。
 - 真实验收：`deepseek-flash`，产物 `data/golden/eval/story_agent_stage4_acceptance_20261221.json`（新生成故事房间 100，默认反馈落 `agent:host_agent:*`、旧别名归一、拆分飞轮报告 `passed=true`）。
+- 完整 8 间新真实房间复测（30×3、45×2、60×2、long×1）：故事生成分 0.853→0.872 `promote` 已刷新 `agent_story.json`；主持分 0.965→0.943（核心线索获取率 -0.067、矛盾 1→3 超阈值）`reject/rollback`，保留旧 `agent_host.json`，候选见 `data/golden/eval/agent_host_rejected_20261221.json`；细则见 `docs/memory/2026-12-21_story_4_fresh_compare.md`。
 - 细则见 `docs/memory/2026-12-21_story_agent_stage4_acceptance.md`。

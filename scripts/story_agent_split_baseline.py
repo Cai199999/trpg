@@ -174,9 +174,18 @@ def _experiment(
     return meta
 
 
+def _baseline_origin(inputs: tuple[Path, ...]) -> str:
+    names = [path.name for path in inputs]
+    if names and all(name.startswith("v4_story_") for name in names):
+        return "derived_from_v4_story_tiers"
+    return "refreshed_from_fresh_real_rooms"
+
+
 def build_baselines(inputs: tuple[Path, ...]) -> tuple[dict[str, Any], dict[str, Any]]:
+    inputs = tuple(Path(path).resolve() for path in inputs)
     tiers = [json.loads(path.read_text(encoding="utf-8")) for path in inputs]
     aggregate, rooms = aggregate_tier_summaries(tiers)
+    origin = _baseline_origin(inputs)
     story_report = story_generation_flywheel(aggregate)
     host_report = host_interaction_flywheel(aggregate)
     story_summary = {
@@ -203,7 +212,7 @@ def build_baselines(inputs: tuple[Path, ...]) -> tuple[dict[str, Any], dict[str,
         "model": "deepseek-flash",
         "effort": "low",
         "samples": rooms,
-        "baseline_origin": "derived_from_v4_story_tiers",
+        "baseline_origin": origin,
         "sources": [
             {"path": str(path.relative_to(ROOT)), "tier": path.stem}
             for path in inputs
@@ -232,7 +241,7 @@ def build_baselines(inputs: tuple[Path, ...]) -> tuple[dict[str, Any], dict[str,
         "model": "deepseek-flash",
         "effort": "low",
         "samples": rooms,
-        "baseline_origin": "derived_from_v4_story_tiers",
+        "baseline_origin": origin,
         "sources": [
             {"path": str(path.relative_to(ROOT)), "tier": path.stem}
             for path in inputs
@@ -271,7 +280,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--dry-run", action="store_true", help="只打印不写文件")
     args = parser.parse_args(argv)
-    inputs = tuple(Path(item) for item in args.input) if args.input else DEFAULT_INPUTS
+    inputs = (
+        tuple(Path(item).resolve() for item in args.input)
+        if args.input
+        else DEFAULT_INPUTS
+    )
     story_baseline, host_baseline = build_baselines(inputs)
     out_dir = Path(args.out_dir)
     payloads = {

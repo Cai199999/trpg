@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T08:47:24+00:00",
+  "generated_at": "2026-12-21T01:16:07+00:00",
   "agent_type": "story_agent",
   "scope": "story_generation",
   "label": "故事生成 Agent",
@@ -8,23 +8,23 @@
   "model": "deepseek-flash",
   "effort": "low",
   "samples": 8,
-  "baseline_origin": "derived_from_v4_story_tiers",
+  "baseline_origin": "refreshed_from_fresh_real_rooms",
   "sources": [
     {
-      "path": "data/golden/flywheel/v4_story_30.json",
-      "tier": "v4_story_30"
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_30.json",
+      "tier": "fresh_story_30"
     },
     {
-      "path": "data/golden/flywheel/v4_story_45.json",
-      "tier": "v4_story_45"
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_45.json",
+      "tier": "fresh_story_45"
     },
     {
-      "path": "data/golden/flywheel/v4_story_60.json",
-      "tier": "v4_story_60"
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_60.json",
+      "tier": "fresh_story_60"
     },
     {
-      "path": "data/golden/flywheel/v4_story_long.json",
-      "tier": "v4_story_long"
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_long.json",
+      "tier": "fresh_story_long"
     }
   ],
   "summary": {
@@ -36,7 +36,7 @@
     "story_planning_consistency_errors": 0,
     "story_review_ok": true,
     "story_review_error_count": 0,
-    "story_review_warning_count": 3,
+    "story_review_warning_count": 1,
     "story_review_revision_count": 0,
     "foreshadowing_total": 32,
     "foreshadowing_paid": 24,
@@ -46,8 +46,8 @@
     "narrative_npc_relation_edges": 16,
     "narrative_ending_theme_axis_count": 24,
     "samples": 8,
-    "score": 0.853,
-    "score_avg": 0.853
+    "score": 0.872,
+    "score_avg": 0.872
   },
   "hard_pass": {
     "passed": true,
@@ -59,27 +59,34 @@
     "rollback_recommended": false,
     "agent_type": "story_agent",
     "hard_pass": true,
+    "regression": false,
     "reasons": [
-      "拆分后首版基线：派生自当前四档真实房间基线"
+      "硬门槛通过且未回归"
     ],
-    "score": 0.853,
-    "baseline_score": null
+    "score": 0.872,
+    "baseline_score": 0.853
   },
   "experiment": {
-    "code_version": "story-agent-v1-baseline",
-    "branch": "derived-from-v4-story-tiers",
+    "code_version": "06fde4d",
+    "branch": "derived-from-story-tier-reports",
     "dirty": false,
     "provider": "openai_compatible",
     "model": "deepseek-flash",
-    "effort": "low",
+    "story_generation_model": "deepseek-flash",
+    "story_generation_prompt_version": "story_generation.v1",
+    "host_agent_model": "deepseek-flash",
+    "host_agent_prompt_version": "host_agent.v1",
+    "tier": "",
     "samples": 8,
     "baseline_path": "",
-    "generated_at": "2026-12-17T08:47:24+00:00",
+    "generated_at": "2026-12-21T01:16:07+00:00",
+    "python": "3.14.4",
+    "effort": "low",
     "sources": [
-      "data/golden/flywheel/v4_story_30.json",
-      "data/golden/flywheel/v4_story_45.json",
-      "data/golden/flywheel/v4_story_60.json",
-      "data/golden/flywheel/v4_story_long.json"
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_30.json",
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_45.json",
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_60.json",
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_long.json"
     ]
   }
 }

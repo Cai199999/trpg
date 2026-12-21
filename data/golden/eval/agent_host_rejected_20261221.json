@@ -1,0 +1,104 @@
+{
+  "generated_at": "2026-12-21T01:16:07+00:00",
+  "agent_type": "host_agent",
+  "scope": "host_interaction",
+  "label": "对局主持 Agent（KP/DM/GM）",
+  "mock": false,
+  "provider": "openai_compatible",
+  "model": "deepseek-flash",
+  "effort": "low",
+  "samples": 8,
+  "baseline_origin": "refreshed_from_fresh_real_rooms",
+  "sources": [
+    {
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_30.json",
+      "tier": "fresh_story_30"
+    },
+    {
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_45.json",
+      "tier": "fresh_story_45"
+    },
+    {
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_60.json",
+      "tier": "fresh_story_60"
+    },
+    {
+      "path": "data/golden/eval/fresh_story_tiers_20261221/fresh_story_long.json",
+      "tier": "fresh_story_long"
+    }
+  ],
+  "summary": {
+    "completion_rate": 1.0,
+    "ending_rate": 1.0,
+    "extra_turns": 0,
+    "llm_errors": 0,
+    "llm_fallbacks": 0,
+    "required_fact_recall_avg": 1.0,
+    "clue_source_visibility_avg": 1.0,
+    "core_clue_acquisition_rate": 0.657,
+    "conclusion_formation_rate": 0.0,
+    "evidence_independence_rate": 1.0,
+    "reasoning_hit_rate": 0.0,
+    "contradictions": 3,
+    "validation_blocked": 0,
+    "tool_failures": 0,
+    "checks_missing_state": 0,
+    "unlinked_effects": 0,
+    "guide_stuck_turns": 0,
+    "replan_turns": 0,
+    "plan_retries": 0,
+    "flagged_turns": 11,
+    "rag_used_rate": 0.545,
+    "avg_action_latency_ms": 10676.525,
+    "rag_hits": 374,
+    "rag_used": 237,
+    "leaks_total": 0,
+    "collaboration": {
+      "collaboration_score_avg": 1.0
+    },
+    "samples": 8,
+    "score": 0.943,
+    "score_avg": 0.943
+  },
+  "hard_pass": {
+    "passed": true,
+    "reasons": []
+  },
+  "promotion": {
+    "decision": "reject",
+    "recommendation": "rollback",
+    "rollback_recommended": true,
+    "agent_type": "host_agent",
+    "hard_pass": true,
+    "regression": true,
+    "reasons": [
+      "核心线索获取率下降超过阈值",
+      "矛盾检出数增加超过阈值"
+    ],
+    "score": 0.943,
+    "baseline_score": 0.965
+  },
+  "experiment": {
+    "code_version": "06fde4d",
+    "branch": "derived-from-story-tier-reports",
+    "dirty": false,
+    "provider": "openai_compatible",
+    "model": "deepseek-flash",
+    "story_generation_model": "deepseek-flash",
+    "story_generation_prompt_version": "story_generation.v1",
+    "host_agent_model": "deepseek-flash",
+    "host_agent_prompt_version": "host_agent.v1",
+    "tier": "",
+    "samples": 8,
+    "baseline_path": "",
+    "generated_at": "2026-12-21T01:16:07+00:00",
+    "python": "3.14.4",
+    "effort": "low",
+    "sources": [
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_30.json",
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_45.json",
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_60.json",
+      "data/golden/eval/fresh_story_tiers_20261221/fresh_story_long.json"
+    ]
+  }
+}
