@@ -110,6 +110,16 @@ def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
         ), marker
     assert "/actions/stream" in game_api
     assert "/ws/rooms/" in ws_hook
+    for path, markers in (
+        ("web/src/components/ItemsPanel.tsx", ("fetchBackpack", "useBackpackItem", "shareBackpackItem")),
+        ("web/src/components/GmAssistPanel.tsx", ("sendGmAssist", "sendGmNarration", "fetchGmApprovals")),
+        ("web/src/components/FeedbackControl.tsx", ("submitAgentMessageFeedback", "fetchFeedbackReasons")),
+        ("web/src/api/extras.ts", ("/items", "/gm-approvals", "/gm-assist", "/feedback/agent-message")),
+    ):
+        text = Path(path).read_text(encoding="utf-8")
+        for marker in markers:
+            assert marker in text, (path, marker)
+    assert "dice-overlay-react" in game_stage
 
 
 def test_frontend_mode_react_switch_and_fallback(tmp_path: Path) -> None:

@@ -650,3 +650,65 @@ textarea { resize: vertical; min-height: 84px; }
   .game-layout { grid-template-columns: 1fr; }
   .game-side-column { position: static; }
 }
+
+
+/* Phase 3 panels: items, GM assist, notebook, feedback, dice */
+.side-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.side-card-head h3 { margin: 0; }
+.side-status { font-size: 12px; color: var(--green); margin: 6px 0; }
+.side-status.error { color: var(--danger); }
+.item-group { margin-top: 12px; display: grid; gap: 8px; }
+.item-group h4 { margin: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.item-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: rgba(7, 11, 17, 0.48); display: grid; gap: 6px; }
+.item-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.item-desc { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.gm-panel { border-color: rgba(111, 214, 255, 0.28); }
+.gm-assist-box { max-height: 200px; margin-bottom: 10px; }
+.gm-assist-content { display: grid; gap: 6px; justify-items: start; }
+.gm-narration-box { margin-top: 10px; display: grid; gap: 8px; }
+.approval-queue { display: grid; gap: 8px; margin-bottom: 10px; }
+.approval-queue h4 { margin: 0; font-size: 12px; color: var(--accent); }
+.approval-card { border: 1px solid rgba(245, 185, 66, 0.3); border-radius: 10px; padding: 10px; background: rgba(245, 185, 66, 0.05); display: grid; gap: 8px; }
+.approval-card p { margin: 0; font-size: 13px; line-height: 1.6; }
+.feedback-control { position: relative; display: inline-flex; gap: 4px; }
+.feedback-btn { border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); border-radius: 8px; padding: 2px 6px; font-size: 12px; opacity: 0.72; }
+.feedback-btn.active { border-color: rgba(245, 185, 66, 0.5); opacity: 1; }
+.feedback-popover { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20; width: 250px; padding: 12px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--panel-solid); display: grid; gap: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+.feedback-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.feedback-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.notebook-list { display: grid; gap: 6px; margin-top: 10px; max-height: 200px; overflow: auto; }
+.note-card { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 12px; line-height: 1.55; background: rgba(7, 11, 17, 0.42); }
+.postgame-feedback { margin-top: 18px; display: grid; gap: 10px; text-align: left; }
+.postgame-feedback h3 { margin: 0; font-family: var(--serif); }
+.feedback-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 13px; }
+.feedback-scores { display: flex; gap: 4px; }
+.dice-overlay-react {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at center, rgba(4, 8, 14, 0.38), transparent 65%);
+  animation: dice-fade 2.6s ease forwards;
+}
+.dice-card {
+  min-width: 250px;
+  max-width: min(460px, 86vw);
+  padding: 22px;
+  border-radius: 22px;
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  background: radial-gradient(circle at 30% 20%, #1d2a3c, #0b111a 70%);
+  text-align: center;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+  animation: dice-pop 0.6s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.dice-card strong { display: block; font-family: var(--serif); font-size: 54px; color: var(--accent); margin: 4px 0; }
+.dice-card.success strong { color: var(--green); }
+.dice-card.failure strong, .dice-card.critical-failure strong { color: var(--danger); }
+.dice-card.critical-success strong { color: var(--cyan); }
+.dice-label { font-size: 12px; letter-spacing: 0.12em; color: var(--muted); }
+.dice-card p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+@keyframes dice-pop { from { transform: scale(0.55) rotate(-12deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes dice-fade { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }

@@ -11,6 +11,12 @@ import type { RoomMessage, RoomView } from "../api/types";
 import { useAppStore } from "../stores/appStore";
 import { useRoomSocket } from "../hooks/useRoomSocket";
 import { fetchRoom } from "../api/lobby";
+import { submitRoomFeedback } from "../api/extras";
+import ItemsPanel from "./ItemsPanel";
+import GmAssistPanel from "./GmAssistPanel";
+import NotebookPanel from "./NotebookPanel";
+import FeedbackControl from "./FeedbackControl";
+import { useNotebook } from "../hooks/useNotebook";
 
 const ROLE_LABEL: Record<string, string> = {
   coc7e: "KP",
@@ -27,15 +33,24 @@ function MessageBubble({
   canSwipe,
   onSwipe,
   swiping,
+  roomId,
+  profileId,
+  onNote,
 }: {
   message: RoomMessage;
   isLastNarration: boolean;
   canSwipe: boolean;
   onSwipe: () => void;
   swiping: boolean;
+  roomId: number;
+  profileId: number;
+  onNote: (text: string, source?: string) => void;
 }) {
   const progress = message.payload?.progress;
   const ending = message.payload?.ending;
+  const feedbackAgent = ["narration", "gm", "hint"].includes(message.kind)
+    ? "host_agent"
+    : "";
   return (
     <article className={`game-message kind-${message.kind}`}>
       <span className="game-message-role">{message.role || "系统"}</span>
@@ -64,6 +79,23 @@ function MessageBubble({
           >
             {swiping ? "重写中…" : "换一种写法"}
           </button>
+        )}
+        {message.text && (
+          <button
+            className="ghost-btn tiny"
+            type="button"
+            onClick={() => onNote(message.text, message.role || "")}
+          >
+            记入笔记
+          </button>
+        )}
+        {feedbackAgent && (
+          <FeedbackControl
+            roomId={roomId}
+            profileId={profileId}
+            agentType={feedbackAgent}
+            messageId={message.id}
+          />
         )}
       </div>
     </article>
@@ -95,7 +127,21 @@ export default function GameStage({
   const [swiping, setSwiping] = useState(false);
   const [startedAt] = useState(() => Date.now());
   const [editCount, setEditCount] = useState(0);
+  const [diceEvent, setDiceEvent] = useState<{
+    id: number;
+    value: number;
+    outcome: string;
+    outcomeLabel: string;
+    text: string;
+  } | null>(null);
+  const [feedbackScores, setFeedbackScores] = useState<Record<string, number>>({});
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [feedbackSent, setFeedbackSent] = useState(false);
   const messagesRef = useRef<HTMLDivElement | null>(null);
+  const seenDiceRef = useRef<Set<number> | null>(null);
+  const notebook = useNotebook(
+    `trpg:notebook:${mode}:${roomId}:${profileId}`
+  );
 
   const currentMember = (room.members || []).find(
     (item) => item.member_id === room.current_member_id
@@ -162,6 +208,55 @@ export default function GameStage({
     const container = messagesRef.current;
     if (container) container.scrollTop = container.scrollHeight;
   }, [visibleMessages.length, streamingText, tab]);
+
+  useEffect(() => {
+    const diceMessages = (room.messages || []).filter(
+      (message) => message.kind === "dice"
+    );
+    if (seenDiceRef.current === null) {
+      seenDiceRef.current = new Set(diceMessages.map((message) => message.id));
+      return;
+    }
+    const fresh = diceMessages.filter(
+      (message) => !seenDiceRef.current!.has(message.id)
+    );
+    if (!fresh.length) return;
+    const latest = fresh[fresh.length - 1];
+    fresh.forEach((message) => seenDiceRef.current!.add(message.id));
+    const payload = latest.payload || {};
+    const max = (room.ruleset?.id || "") === "dnd5e_srd" ? 20 : 100;
+    let value = Number(payload.roll);
+    if (!Number.isFinite(value) || value <= 0) {
+      const match = String(latest.text || "").match(/掷出\s*(\d+)/);
+      value = match ? Number(match[1]) : 1;
+    }
+    value = Math.max(1, Math.min(max, Math.floor(value)));
+    const stateKey = String(payload.state || "");
+    const labels: Record<string, string> = {
+      critical_success: "大成功",
+      success: "成功",
+      failure: "失败",
+      critical_failure: "大失败",
+    };
+    setDiceEvent({
+      id: latest.id,
+      value,
+      outcome: stateKey,
+      outcomeLabel: labels[stateKey] || "",
+      text: latest.text || "",
+    });
+  }, [room.messages, room.ruleset?.id]);
+
+  useEffect(() => {
+    if (!diceEvent) return;
+    const timer = window.setTimeout(() => setDiceEvent(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [diceEvent]);
+
+  useEffect(() => {
+    seenDiceRef.current = null;
+    setDiceEvent(null);
+  }, [roomId]);
 
   const submitAction = async (actionText: string, choice: string | null = null) => {
     const content = actionText.trim();
@@ -272,6 +367,21 @@ export default function GameStage({
   };
 
   const ended = room.status === "ended" || Boolean(room.ended);
+
+  const submitPostGameFeedback = async () => {
+    if (feedbackSent) return;
+    try {
+      await submitRoomFeedback(
+        roomId,
+        profileId,
+        feedbackScores,
+        feedbackComment.trim()
+      );
+      setFeedbackSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "反馈提交失败");
+    }
+  };
   const promptOptions = useMemo(() => {
     const values: string[] = [];
     for (const option of activePrompt?.options || []) {
@@ -347,6 +457,9 @@ export default function GameStage({
               }
               onSwipe={() => void swipe()}
               swiping={swiping}
+              roomId={roomId}
+              profileId={profileId}
+              onNote={(noteText, source) => notebook.add(noteText, source)}
             />
           ))}
           {streamingText && tab === "action" && (
@@ -489,6 +602,58 @@ export default function GameStage({
             <div className="panel ended-panel">
               <h2>本局已结束</h2>
               <p>{room.ending || "故事已经收束。"}</p>
+              {!feedbackSent ? (
+                <div className="postgame-feedback">
+                  <h3>赛后评价</h3>
+                  {(
+                    [
+                      ["overall", "整体体验"],
+                      ["coherence", "故事连贯"],
+                      ["pacing", "节奏"],
+                      ["agency", "玩家能动性"],
+                      ["fairness", "规则公平"],
+                    ] as Array<[string, string]>
+                  ).map(([dimension, label]) => (
+                    <div className="feedback-row" key={dimension}>
+                      <span>{label}</span>
+                      <div className="feedback-scores">
+                        {[1, 2, 3, 4, 5].map((score) => (
+                          <button
+                            type="button"
+                            key={score}
+                            className={`mini-pill ${
+                              feedbackScores[dimension] === score ? "ok" : ""
+                            }`}
+                            onClick={() =>
+                              setFeedbackScores((prev) => ({
+                                ...prev,
+                                [dimension]: score,
+                              }))
+                            }
+                          >
+                            {score}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <input
+                    value={feedbackComment}
+                    onChange={(event) => setFeedbackComment(event.target.value)}
+                    placeholder="一句话建议（可选）"
+                  />
+                  <button
+                    className="primary-btn small"
+                    type="button"
+                    disabled={!feedbackScores.overall}
+                    onClick={() => void submitPostGameFeedback()}
+                  >
+                    提交评价
+                  </button>
+                </div>
+              ) : (
+                <p className="muted">已记录评价，谢谢反馈。</p>
+              )}
             </div>
           ) : (
             <form className="composer-box" onSubmit={submitComposer}>
@@ -542,6 +707,26 @@ export default function GameStage({
       </div>
 
       <aside className="game-side-column">
+        {isGmHost && (
+          <GmAssistPanel
+            roomId={roomId}
+            profileId={profileId}
+            onRoomUpdate={onRoomUpdate}
+            refreshKey={room.last_seq}
+          />
+        )}
+        <ItemsPanel
+          roomId={roomId}
+          profileId={profileId}
+          canAct={!isGmHost && room.status === "playing" && !ended}
+          refreshKey={room.last_seq}
+        />
+        <NotebookPanel
+          entries={notebook.entries}
+          onAdd={notebook.add}
+          onRemove={notebook.remove}
+          onClear={notebook.clear}
+        />
         <section className="panel side-card">
           <h3>当前成员</h3>
           <div className="member-list compact">
@@ -580,6 +765,21 @@ export default function GameStage({
           </div>
         </section>
       </aside>
+      {diceEvent && (
+        <div className="dice-overlay-react" role="status">
+          <div
+            className={`dice-card ${diceEvent.outcome.replace("_", "-")}`}
+            key={diceEvent.id}
+          >
+            <span className="dice-label">
+              {room.ruleset?.id === "dnd5e_srd" ? "D20" : "D100"}
+              {diceEvent.outcomeLabel ? ` · ${diceEvent.outcomeLabel}` : ""}
+            </span>
+            <strong>{diceEvent.value}</strong>
+            <p>{diceEvent.text}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
