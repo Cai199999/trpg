@@ -16,6 +16,9 @@ import ItemsPanel from "./ItemsPanel";
 import GmAssistPanel from "./GmAssistPanel";
 import NotebookPanel from "./NotebookPanel";
 import FeedbackControl from "./FeedbackControl";
+import MapPanel from "./MapPanel";
+import CharacterPanel from "./CharacterPanel";
+import CombatHud from "./CombatHud";
 import { useNotebook } from "../hooks/useNotebook";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -431,6 +434,12 @@ export default function GameStage({
           )}
         </div>
 
+        <CombatHud
+          room={room}
+          onAction={(actionText) => void submitAction(actionText)}
+          disabled={sending || isGmHost}
+        />
+
         {error && <p className="form-error">{error}</p>}
 
         <div className="game-messages" ref={messagesRef}>
@@ -707,6 +716,13 @@ export default function GameStage({
       </div>
 
       <aside className="game-side-column">
+        <MapPanel
+          room={room}
+          roomId={roomId}
+          profileId={profileId}
+          onRoomUpdate={onRoomUpdate}
+        />
+        <CharacterPanel room={room} />
         {isGmHost && (
           <GmAssistPanel
             roomId={roomId}

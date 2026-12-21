@@ -1,5 +1,5 @@
 import { request } from "./http";
-import type { RoomView } from "./types";
+import type { RoomView, SplitSceneView } from "./types";
 
 export interface ItemEffect {
   path?: string;
@@ -205,4 +205,45 @@ export async function submitRoomFeedback(
       }),
     });
   }
+}
+
+
+export async function fetchZoneDetail(
+  roomId: number,
+  zoneId: string,
+  profileId: number
+): Promise<{ zone_id: string; name: string; kind?: string; visible?: boolean; detail: string }> {
+  return request(
+    `/api/v1/rooms/${roomId}/zones/${encodeURIComponent(zoneId)}?profile_id=${profileId}`
+  );
+}
+
+export async function fetchSplitScenes(
+  roomId: number,
+  profileId: number
+): Promise<SplitSceneView[]> {
+  return request<SplitSceneView[]>(
+    `/api/v1/rooms/${roomId}/scenes?profile_id=${profileId}`
+  );
+}
+
+export async function joinSplitScene(
+  roomId: number,
+  sceneId: string,
+  profileId: number
+): Promise<RoomView> {
+  return request<RoomView>(
+    `/api/v1/rooms/${roomId}/scenes/${encodeURIComponent(sceneId)}/join?profile_id=${profileId}`,
+    { method: "POST" }
+  );
+}
+
+export async function rejoinParty(
+  roomId: number,
+  profileId: number
+): Promise<RoomView> {
+  return request<RoomView>(
+    `/api/v1/rooms/${roomId}/rejoin?profile_id=${profileId}`,
+    { method: "POST" }
+  );
 }

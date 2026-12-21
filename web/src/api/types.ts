@@ -133,6 +133,56 @@ export interface RoomMemberView {
   story_injection?: string | null;
 }
 
+export interface MapTokenView {
+  id: string;
+  name: string;
+  position?: string;
+  visible?: boolean;
+  x?: number | null;
+  y?: number | null;
+  kind?: string;
+  avatar_url?: string | null;
+}
+
+export interface MapZoneView {
+  id: string;
+  name: string;
+  kind?: string;
+  visible?: boolean;
+  space?: { x?: number; z?: number; width?: number; depth?: number; height?: number } | null;
+}
+
+export interface MapViewData {
+  zones?: MapZoneView[];
+  tokens?: MapTokenView[];
+  mode?: string;
+  grid?: { width?: number; height?: number; cell_ft?: number } | null;
+  scene_id?: string | null;
+  scene_name?: string | null;
+  space?: Record<string, unknown> | null;
+}
+
+export interface CharacterViewData {
+  name: string;
+  hp: number;
+  max_hp: number;
+  sanity: number;
+  max_sanity: number;
+  attributes: Record<string, number>;
+  skills: Record<string, number>;
+  inventory: string[];
+  story: string;
+  avatar?: string | null;
+}
+
+export interface SplitSceneView {
+  scene_id: string;
+  scene_name?: string;
+  node_title?: string;
+  joined?: boolean;
+  participants?: Array<{ name?: string; [key: string]: unknown }>;
+}
+
 export interface RoomView {
   session_id: number;
   title: string;
@@ -174,6 +224,27 @@ export interface RoomView {
     hp?: number;
     max_hp?: number;
     conditions?: string[];
+    first_aid_used?: boolean;
+    lifecycle_status?: string;
     [key: string]: any;
   } | null;
+  character?: CharacterViewData;
+  character_panel?: {
+    title?: string;
+    sections?: Array<{
+      title?: string;
+      kind?: string;
+      rows?: Array<{ label?: string; value?: unknown; id?: string }>;
+      fields?: Array<{
+        id?: string;
+        label?: string;
+        kind?: string;
+        value?: unknown;
+        max_value?: number;
+        unit?: string;
+      }>;
+    }>;
+  } | null;
+  map?: MapViewData | null;
+  narration_nouns?: string[];
 }

@@ -120,6 +120,16 @@ def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
         for marker in markers:
             assert marker in text, (path, marker)
     assert "dice-overlay-react" in game_stage
+    for path, markers in (
+        ("web/src/components/MapPanel.tsx", ("fetchZoneDetail", "fetchSplitScenes", "joinSplitScene", "rejoinParty")),
+        ("web/src/components/CharacterPanel.tsx", ("character_panel", "self_status")),
+        ("web/src/components/CombatHud.tsx", ("死亡豁免", "防御并结束回合", "给自己急救")),
+        ("web/src/api/extras.ts", ("/zones/", "/scenes", "/rejoin")),
+    ):
+        text = Path(path).read_text(encoding="utf-8")
+        for marker in markers:
+            assert marker in text, (path, marker)
+    assert "CombatHud" in game_stage and "MapPanel" in game_stage
 
 
 def test_frontend_mode_react_switch_and_fallback(tmp_path: Path) -> None:
