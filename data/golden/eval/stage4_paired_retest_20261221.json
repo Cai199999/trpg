@@ -1,0 +1,169 @@
+{
+  "generated_at": "2026-12-21T09:36:08",
+  "method": {
+    "story_seed": "secrets.randbelow 注入固定故事种子",
+    "dice": "评测进程跨检定共享随机流 random.Random(dice_seed)，统一 dc=55",
+    "note": "生产 CheckService 每次按 DICE_SEED 重建 RNG，正数种子会让每次检定结果相同；因此配对复测使用跨检定持久随机流。"
+  },
+  "pairs": {
+    "story_45": {
+      "old_commit": "28988c4",
+      "old": {
+        "label": "old_45_stream",
+        "tier": "story_45",
+        "story_seed": 4501,
+        "dice_seed": 7,
+        "fixed_dc": 55,
+        "model": "deepseek-flash",
+        "provider": "openai_compatible",
+        "mock": false,
+        "title": "边缘地带没有档案",
+        "error": "",
+        "elapsed_seconds": 158.4,
+        "turns": 16,
+        "ending_id": "ending_escape",
+        "nodes_total": 10,
+        "core_clues_total": 10,
+        "core_clues_found": 8,
+        "core_clue_acquisition_rate": 0.8,
+        "checks_total": 15,
+        "check_success": 11,
+        "check_outcomes": {
+          "success": 11,
+          "failure": 4
+        },
+        "discover_clue_calls": 0,
+        "missing_core": [
+          {
+            "id": "clue_02b",
+            "node_id": "kn_02b"
+          },
+          {
+            "id": "clue_03b",
+            "node_id": "kn_03b"
+          }
+        ]
+      },
+      "new_commit": "74020f4+working",
+      "new": {
+        "label": "new_45_stream",
+        "tier": "story_45",
+        "story_seed": 4501,
+        "dice_seed": 7,
+        "fixed_dc": 55,
+        "model": "deepseek-flash",
+        "provider": "openai_compatible",
+        "mock": false,
+        "title": "《潮线以下的码头》",
+        "error": "",
+        "elapsed_seconds": 166.7,
+        "turns": 16,
+        "ending_id": "ending_escape",
+        "nodes_total": 10,
+        "core_clues_total": 10,
+        "core_clues_found": 8,
+        "core_clue_acquisition_rate": 0.8,
+        "checks_total": 15,
+        "check_success": 11,
+        "check_outcomes": {
+          "success": 11,
+          "failure": 4
+        },
+        "discover_clue_calls": 0,
+        "missing_core": [
+          {
+            "id": "clue_02b",
+            "node_id": "kn_02b"
+          },
+          {
+            "id": "clue_03b",
+            "node_id": "kn_03b"
+          }
+        ]
+      },
+      "same_core_clue_rate": true,
+      "same_check_outcomes": true,
+      "same_missing_core": true
+    },
+    "story_long": {
+      "old_commit": "28988c4",
+      "old": {
+        "label": "old_long_stream",
+        "tier": "story_long",
+        "story_seed": 9001,
+        "dice_seed": 7,
+        "fixed_dc": 55,
+        "model": "deepseek-flash",
+        "provider": "openai_compatible",
+        "mock": false,
+        "title": "空港旅馆的最后一封信",
+        "error": "",
+        "elapsed_seconds": 205.4,
+        "turns": 22,
+        "ending_id": "ending_escape",
+        "nodes_total": 13,
+        "core_clues_total": 13,
+        "core_clues_found": 11,
+        "core_clue_acquisition_rate": 0.846,
+        "checks_total": 21,
+        "check_success": 15,
+        "check_outcomes": {
+          "success": 15,
+          "failure": 6
+        },
+        "discover_clue_calls": 0,
+        "missing_core": [
+          {
+            "id": "clue_02b",
+            "node_id": "kn_02b"
+          },
+          {
+            "id": "clue_03b",
+            "node_id": "kn_03b"
+          }
+        ]
+      },
+      "new_commit": "74020f4+working",
+      "new": {
+        "label": "new_long_stream",
+        "tier": "story_long",
+        "story_seed": 9001,
+        "dice_seed": 7,
+        "fixed_dc": 55,
+        "model": "deepseek-flash",
+        "provider": "openai_compatible",
+        "mock": false,
+        "title": "潮满旧码头",
+        "error": "",
+        "elapsed_seconds": 221.5,
+        "turns": 22,
+        "ending_id": "ending_escape",
+        "nodes_total": 13,
+        "core_clues_total": 13,
+        "core_clues_found": 11,
+        "core_clue_acquisition_rate": 0.846,
+        "checks_total": 21,
+        "check_success": 15,
+        "check_outcomes": {
+          "success": 15,
+          "failure": 6
+        },
+        "discover_clue_calls": 0,
+        "missing_core": [
+          {
+            "id": "clue_02b",
+            "node_id": "kn_02b"
+          },
+          {
+            "id": "clue_03b",
+            "node_id": "kn_03b"
+          }
+        ]
+      },
+      "same_core_clue_rate": true,
+      "same_check_outcomes": true,
+      "same_missing_core": true
+    }
+  },
+  "all_passed": true
+}
