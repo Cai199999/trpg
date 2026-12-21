@@ -10,14 +10,16 @@ const os = require("os");
 const { chromium } = require("playwright-core");
 
 const BASE_URL = process.argv[2] || "http://127.0.0.1:5192";
-const OUT = path.join(
-  __dirname,
-  "..",
-  "data",
-  "golden",
-  "eval",
-  "react_frontend_e2e_20261221.json"
-);
+const OUT = process.env.E2E_OUT
+  ? path.resolve(process.env.E2E_OUT)
+  : path.join(
+      __dirname,
+      "..",
+      "data",
+      "golden",
+      "eval",
+      "react_frontend_e2e_20261221.json"
+    );
 const CHROME =
   process.env.CHROMIUM_PATH ||
   path.join(os.homedir(), ".cache/ms-playwright/chromium-1255/chrome-linux64/chrome");

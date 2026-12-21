@@ -139,5 +139,8 @@ FRONTEND_MODE=react .venv/bin/python scripts/dev_up.py
 - [x] Phase 4 第一批：手动角色表单创建、`FRONTEND_MODE=react` 临时 Portal（8904）切换冒烟（React 根入口/`/assets`/demo 登录/portal modes 均 200）、构建缺失回退旧前端（8905）验证通过
 - [x] Phase 4 真实模型 React E2E 冒烟（Playwright）：demo 登录 → 模式选择 → 大厅 → 创建预设房间 → 等待区 → 开始 → 真实 deepseek-flash 行动 → WS 事件（3 次）→ 返回大厅 → 预设+房主主持人跳过故事筹备；通过并保存产物 `data/golden/eval/react_frontend_e2e_20261221.json`
 - 注：SSE 接口经过 Portal 返回 `text/event-stream` 且前端具备流式预览与普通行动回退；本次真实模型响应未观察到 `delta` 帧（仅 `done`），非 React 链路阻塞
-- [ ] Phase 4 余项：正式执行 `FRONTEND_MODE=react` 切换与回退演练（已完成临时 Portal 8904/8905 验证）及按需补充更多 E2E 用例
+- [x] Phase 4 正式切换：`.env` 写入 `FRONTEND_MODE=react` 并重启 Portal/三模式服务；根路径已返回 React 构建入口（`/assets/*`），同时旧前端 `/static/index.html` 仍可访问
+- [x] 切换后 Playwright 真实模型 E2E（http://127.0.0.1:8900）通过：登录/模式/大厅/建房/等待/开始/真实行动/WS/预设+房主主持人跳过筹备，产物 `data/golden/eval/react_frontend_e2e_switched_20261221.json`
+- 回退：`.env` 改回 `FRONTEND_MODE=legacy`（或删除）并 `dev_up.py --stop && dev_up.py`；数据/账号/房间不迁移
+- 注：`tests/conftest.py` 固定测试环境 `FRONTEND_MODE=legacy`，避免本机 .env 已切 React 时旧前端契约测试误判
 - [ ] Phase 4：E2E 与 `FRONTEND_MODE=react` 切换验收

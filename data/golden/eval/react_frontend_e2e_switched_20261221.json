@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-21T02:55:27.582Z",
+  "base_url": "http://127.0.0.1:8900",
+  "browser": "/home/admin1/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+  "steps": {
+    "login": {
+      "passed": true,
+      "mode_cards": 3
+    },
+    "mode_lobby": {
+      "passed": true,
+      "url": "http://127.0.0.1:8900/lobby"
+    },
+    "waiting_room": {
+      "passed": true,
+      "url": "http://127.0.0.1:8900/rooms/9"
+    },
+    "real_action": {
+      "passed": true,
+      "action": "我检查灯塔入口的门锁和台阶上的灰尘，寻找最近有人来过的痕迹。",
+      "streaming_seen": false,
+      "opening_narration_preview": "暴风雨拍打着塔门，你们刚踏进一层，光就又一次熄了，黑暗里只剩手电晃出的圆斑。远处传来一声闷响，像有人从里面敲地下室的门。守塔人不在，值班表上他的字迹停在三天前。\n\n楼梯拐角结着潮气，一串湿脚印从后门方向拖过来，到地下室那道锈死的铁门前断了。旁边仓库的门半掩着。你们打算先看仓库，还是直接去推那扇门？",
+      "action_narration_preview": "你们把手电凑近门锁，锁芯积着盐垢，钥匙孔早被锈填满，看不出最近被拧动过的痕迹。台阶上的灰尘倒有几处被蹭开，可那也许是你们自己踩的，手指一抹，痕迹就散了。手电的光一偏，反倒晃得眼睛发花。\n\n就在这晃神的当口，铁门后面又响了一下，很轻，像有什么贴着门板缓缓移过去。谁在里面这么耐心？你们打算退开去翻仓库，还是索性把耳朵贴上去听个明白？",
+      "narration_count": 2,
+      "message_roles": [
+        "GM",
+        "玩家·自定义",
+        "系统"
+      ],
+      "websocket_count": 1
+    },
+    "preset_host_dm_skip_prep": {
+      "passed": true,
+      "story_prep_visible": false,
+      "has_cancel_button": true,
+      "url": "http://127.0.0.1:8900/rooms/10"
+    }
+  },
+  "errors": [],
+  "passed": true
+}
