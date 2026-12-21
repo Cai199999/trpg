@@ -5,6 +5,8 @@ import { createRoom, fetchLobby } from "../api/lobby";
 import type { LobbyResponse, RoomSummary } from "../api/types";
 import { setApiMode } from "../api/http";
 import { useAppStore } from "../stores/appStore";
+import CharacterManagerModal from "../components/CharacterManagerModal";
+import WarehouseModal from "../components/WarehouseModal";
 
 const STATUS_LABEL: Record<string, string> = {
   lobby: "等待中",
@@ -21,6 +23,9 @@ export default function LobbyPage() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
+  const [showCharacters, setShowCharacters] = useState(false);
+  const [showWarehouse, setShowWarehouse] = useState(false);
+  const [showFriends, setShowFriends] = useState(false);
 
   const load = useCallback(async () => {
     if (!activeProfile) return;
@@ -82,6 +87,27 @@ export default function LobbyPage() {
         </div>
         <div className="topbar-actions">
           <span className="mode-badge">{lobby?.title || activeProfile.slot}</span>
+          <button
+            className="ghost-btn small"
+            type="button"
+            onClick={() => setShowFriends(true)}
+          >
+            好友
+          </button>
+          <button
+            className="ghost-btn small"
+            type="button"
+            onClick={() => setShowCharacters(true)}
+          >
+            我的角色
+          </button>
+          <button
+            className="ghost-btn small"
+            type="button"
+            onClick={() => setShowWarehouse(true)}
+          >
+            局外仓库
+          </button>
           <button
             className="ghost-btn small"
             type="button"
@@ -237,6 +263,34 @@ export default function LobbyPage() {
           onCreated={(roomId) => navigate(`/rooms/${roomId}`)}
         />
       ) : null}
+      {showCharacters && (
+        <CharacterManagerModal
+          profileId={activeProfile.id}
+          onClose={() => setShowCharacters(false)}
+        />
+      )}
+      {showWarehouse && (
+        <WarehouseModal
+          profileId={activeProfile.id}
+          onClose={() => setShowWarehouse(false)}
+        />
+      )}
+      {showFriends && (
+        <div className="modal-backdrop" onClick={() => setShowFriends(false)}>
+          <div className="modal-card" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-head">
+              <h2>好友</h2>
+              <button type="button" className="icon-close" onClick={() => setShowFriends(false)}>
+                ×
+              </button>
+            </div>
+            <p className="muted">好友功能与档案无关，三条大厅共用。</p>
+            <p className="empty-hint">
+              还没有好友。好友搜索、申请与私聊将在后续版本接入。
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

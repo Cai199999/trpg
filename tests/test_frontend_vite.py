@@ -130,6 +130,21 @@ def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
         for marker in markers:
             assert marker in text, (path, marker)
     assert "CombatHud" in game_stage and "MapPanel" in game_stage
+    account_api = Path("web/src/api/account.ts").read_text(encoding="utf-8")
+    for marker in (
+        "/me/characters",
+        "/me/warehouse",
+        "/me/backpack",
+        "/chat/stream",
+        "depositToWarehouse",
+    ):
+        assert marker in account_api, marker
+    for path, marker in (
+        ("web/src/components/CharacterManagerModal.tsx", "characterAgentChat"),
+        ("web/src/components/WarehouseModal.tsx", "fetchWarehouse"),
+        ("web/src/components/ItemsPanel.tsx", "存仓库"),
+    ):
+        assert marker in Path(path).read_text(encoding="utf-8")
 
 
 def test_frontend_mode_react_switch_and_fallback(tmp_path: Path) -> None:

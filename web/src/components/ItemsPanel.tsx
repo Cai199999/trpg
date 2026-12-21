@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { depositToWarehouse } from "../api/account";
 import {
   discardBackpackItem,
   fetchBackpack,
@@ -126,6 +127,19 @@ export default function ItemsPanel({
                     }
                   >
                     公开
+                  </button>
+                  <button
+                    className="ghost-btn tiny"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () => depositToWarehouse(roomId, profileId, item.id),
+                        "已存入仓库"
+                      )
+                    }
+                  >
+                    存仓库
                   </button>
                   <button
                     className="ghost-btn tiny"

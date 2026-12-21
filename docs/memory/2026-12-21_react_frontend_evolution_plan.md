@@ -135,5 +135,6 @@ FRONTEND_MODE=react .venv/bin/python scripts/dev_up.py
 - [x] Phase 2 核心：对局消息流、WebSocket 事件增量刷新与重连、行动 SSE 流式叙事、问题/暗线应答、终局选择、行动建议/换一种写法、讨论、基础状态展示
 - [x] Phase 3 第一批：背包（使用/公开/丢弃）、GM 辅助与审批/旁白发送、消息反馈（赞踩+原因标签）、笔记本、骰子检定浮层、赛后房间评价
 - [x] Phase 3 第二批：2D/3D 区域与网格地图、区域详情、分头场景列表/加入/归队、角色面板、战斗/重伤 HUD 与快捷行动
-- [ ] Phase 3 余项：角色新建/导入/角色 Agent 流式对话、仓库/好友、地图动画与细节打磨
+- [x] Phase 3 收尾：角色库（列表/收藏/删除/JSON 导入/角色 Agent 流式创建）、局外仓库与账号背包转移/删除/历史、房间道具存仓库、好友占位
+- [ ] Phase 4：手动角色表单完整编辑、地图动画细节、全流程 E2E 与 `FRONTEND_MODE=react` 切换验收
 - [ ] Phase 4：E2E 与 `FRONTEND_MODE=react` 切换验收
