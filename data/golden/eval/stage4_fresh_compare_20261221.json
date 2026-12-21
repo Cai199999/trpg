@@ -1,0 +1,700 @@
+{
+  "generated_at": "2026-12-21T09:07:27",
+  "model": "deepseek-flash",
+  "fresh_rooms_succeeded": 6,
+  "fresh_rooms_expected": 8,
+  "tier_completeness": {
+    "30": {
+      "ok": 3,
+      "expected": 3,
+      "failed_errors": []
+    },
+    "45": {
+      "ok": 1,
+      "expected": 2,
+      "failed_errors": [
+        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
+      ]
+    },
+    "60": {
+      "ok": 1,
+      "expected": 2,
+      "failed_errors": [
+        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
+      ]
+    },
+    "long": {
+      "ok": 1,
+      "expected": 1,
+      "failed_errors": []
+    }
+  },
+  "fresh_split": {
+    "story_agent": {
+      "score": 0.892,
+      "hard_pass": {
+        "passed": true,
+        "reasons": []
+      },
+      "metrics": {
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_desire_conflict_coverage": 1.0,
+        "story_scene_plan_coverage": 1.0,
+        "story_planning_consistency_ok": true,
+        "story_planning_consistency_errors": 0,
+        "story_review_ok": true,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 1,
+        "story_review_revision_count": 0,
+        "foreshadowing_total": 24,
+        "foreshadowing_paid": 18,
+        "foreshadowing_overdue": 6,
+        "foreshadowing_unresolved_rate": 0.25,
+        "narrative_misleading_clues": 6,
+        "narrative_npc_relation_edges": 12,
+        "narrative_ending_theme_axis_count": 6.0
+      },
+      "summary": {
+        "story_depth_profile_complete_rate": 1.0,
+        "story_event_graph_orphans": 0,
+        "story_desire_conflict_coverage": 1.0,
+        "story_scene_plan_coverage": 1.0,
+        "story_planning_consistency_ok": true,
+        "story_planning_consistency_errors": 0,
+        "story_review_ok": true,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 1,
+        "story_review_revision_count": 0,
+        "foreshadowing_total": 24,
+        "foreshadowing_paid": 18,
+        "foreshadowing_overdue": 6,
+        "foreshadowing_unresolved_rate": 0.25,
+        "narrative_misleading_clues": 6,
+        "narrative_npc_relation_edges": 12,
+        "narrative_ending_theme_axis_count": 6.0,
+        "samples": 6,
+        "score": 0.892,
+        "score_avg": 0.892
+      }
+    },
+    "host_agent": {
+      "score": 0.948,
+      "hard_pass": {
+        "passed": true,
+        "reasons": []
+      },
+      "metrics": {
+        "completion_rate": 1.0,
+        "ending_rate": 1.0,
+        "extra_turns": 0,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "required_fact_recall_avg": 1.0,
+        "clue_source_visibility_avg": 1.0,
+        "core_clue_acquisition_rate": 0.626,
+        "conclusion_formation_rate": 0.0,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "contradictions": 2,
+        "validation_blocked": 0,
+        "tool_failures": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "plan_retries": 0,
+        "flagged_turns": 7,
+        "rag_used_rate": 0.614,
+        "avg_action_latency_ms": 11321.9,
+        "rag_hits": 241,
+        "rag_used": 148,
+        "leaks_total": 0,
+        "collaboration": {
+          "rooms": 6,
+          "questions_asked": 0,
+          "questions_answered": 0,
+          "ask_answer_rate": null,
+          "terminal_wait_turns": 0,
+          "terminal_wait": {
+            "events": 0,
+            "with_info_or_cost": 0,
+            "info_or_cost_rate": null,
+            "responded": 0,
+            "response_rate": null
+          },
+          "story_collaboration": {
+            "brief_edits": 0,
+            "draft_approvals": 0,
+            "draft_rejections": 0,
+            "draft_materialized": 0,
+            "brief_applied": 0,
+            "brief_adoption_rate": null,
+            "draft_adoption_rate": null
+          },
+          "ai_proposal_followups": {
+            "accepted": {
+              "resolved": 0,
+              "next_turn_completed": 0,
+              "next_turn_productive": 0
+            },
+            "rejected": {
+              "resolved": 0,
+              "next_turn_completed": 0,
+              "next_turn_productive": 0
+            },
+            "accepted_next_turn_completion_rate": null,
+            "accepted_next_turn_productive_rate": null,
+            "rejected_next_turn_completion_rate": null,
+            "rejected_next_turn_productive_rate": null
+          },
+          "player_collaboration": {
+            "edit_total": 0,
+            "edit_turns": 0,
+            "narration_swipes": 0,
+            "gm_approval_approved": 0,
+            "gm_approval_rejected": 0,
+            "player_refusals": 0,
+            "corrections": 0,
+            "failed_turns": 0,
+            "fallback_turns": 0,
+            "validation_blocked_turns": 0,
+            "recovery_turns": 0,
+            "recovery_next_turn_completed": 0,
+            "recovery_completion_rate": null
+          },
+          "turn_taking": {
+            "human_action_turns": 82,
+            "rotations": 0,
+            "out_of_turn_violations": 0,
+            "ai_direct_actions": 0,
+            "ai_authorized_actions": 0,
+            "ai_proxy_action_violations": 0,
+            "ai_duplicate_proposal_violations": 0,
+            "ai_unsolicited_proposal_violations": 0,
+            "ai_violations_total": 0
+          },
+          "ai_proposal_accepted": 0,
+          "ai_proposal_rejected": 0,
+          "ai_proposal_pending": 0,
+          "gm_assist_queries": 0,
+          "gm_assist_adopted": 0,
+          "agent_feedback": {
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null,
+            "by_agent": {
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "host_agent": {
+                "agent_type": "host_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "story_agent": {
+                "agent_type": "story_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "kp_agent": {
+                "agent_type": "kp_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {},
+                "alias_of": "host_agent"
+              }
+            },
+            "canonical_by_agent": {
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "host_agent": {
+                "agent_type": "host_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "story_agent": {
+                "agent_type": "story_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              }
+            },
+            "by_reason": {}
+          },
+          "collaboration_score_avg": 1.0
+        }
+      },
+      "summary": {
+        "completion_rate": 1.0,
+        "ending_rate": 1.0,
+        "extra_turns": 0,
+        "errors": 0,
+        "llm_errors": 0,
+        "llm_fallbacks": 0,
+        "required_fact_recall_avg": 1.0,
+        "clue_source_visibility_avg": 1.0,
+        "core_clue_acquisition_rate": 0.626,
+        "conclusion_formation_rate": 0.0,
+        "evidence_independence_rate": 1.0,
+        "reasoning_hit_rate": 0.0,
+        "contradictions": 2,
+        "validation_blocked": 0,
+        "tool_failures": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "plan_retries": 0,
+        "flagged_turns": 7,
+        "rag_used_rate": 0.614,
+        "avg_action_latency_ms": 11321.9,
+        "rag_hits": 241,
+        "rag_used": 148,
+        "leaks_total": 0,
+        "collaboration": {
+          "rooms": 6,
+          "questions_asked": 0,
+          "questions_answered": 0,
+          "ask_answer_rate": null,
+          "terminal_wait_turns": 0,
+          "terminal_wait": {
+            "events": 0,
+            "with_info_or_cost": 0,
+            "info_or_cost_rate": null,
+            "responded": 0,
+            "response_rate": null
+          },
+          "story_collaboration": {
+            "brief_edits": 0,
+            "draft_approvals": 0,
+            "draft_rejections": 0,
+            "draft_materialized": 0,
+            "brief_applied": 0,
+            "brief_adoption_rate": null,
+            "draft_adoption_rate": null
+          },
+          "ai_proposal_followups": {
+            "accepted": {
+              "resolved": 0,
+              "next_turn_completed": 0,
+              "next_turn_productive": 0
+            },
+            "rejected": {
+              "resolved": 0,
+              "next_turn_completed": 0,
+              "next_turn_productive": 0
+            },
+            "accepted_next_turn_completion_rate": null,
+            "accepted_next_turn_productive_rate": null,
+            "rejected_next_turn_completion_rate": null,
+            "rejected_next_turn_productive_rate": null
+          },
+          "player_collaboration": {
+            "edit_total": 0,
+            "edit_turns": 0,
+            "narration_swipes": 0,
+            "gm_approval_approved": 0,
+            "gm_approval_rejected": 0,
+            "player_refusals": 0,
+            "corrections": 0,
+            "failed_turns": 0,
+            "fallback_turns": 0,
+            "validation_blocked_turns": 0,
+            "recovery_turns": 0,
+            "recovery_next_turn_completed": 0,
+            "recovery_completion_rate": null
+          },
+          "turn_taking": {
+            "human_action_turns": 82,
+            "rotations": 0,
+            "out_of_turn_violations": 0,
+            "ai_direct_actions": 0,
+            "ai_authorized_actions": 0,
+            "ai_proxy_action_violations": 0,
+            "ai_duplicate_proposal_violations": 0,
+            "ai_unsolicited_proposal_violations": 0,
+            "ai_violations_total": 0
+          },
+          "ai_proposal_accepted": 0,
+          "ai_proposal_rejected": 0,
+          "ai_proposal_pending": 0,
+          "gm_assist_queries": 0,
+          "gm_assist_adopted": 0,
+          "agent_feedback": {
+            "total": 0,
+            "up": 0,
+            "down": 0,
+            "helpful_rate": null,
+            "by_agent": {
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "host_agent": {
+                "agent_type": "host_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "story_agent": {
+                "agent_type": "story_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "kp_agent": {
+                "agent_type": "kp_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {},
+                "alias_of": "host_agent"
+              }
+            },
+            "canonical_by_agent": {
+              "ai_player_agent": {
+                "agent_type": "ai_player_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "character_agent": {
+                "agent_type": "character_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "host_agent": {
+                "agent_type": "host_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              },
+              "story_agent": {
+                "agent_type": "story_agent",
+                "total": 0,
+                "up": 0,
+                "down": 0,
+                "helpful_rate": null,
+                "by_reason": {}
+              }
+            },
+            "by_reason": {}
+          },
+          "collaboration_score_avg": 1.0
+        },
+        "samples": 6,
+        "score": 0.948,
+        "score_avg": 0.948
+      }
+    }
+  },
+  "previous_split_baselines": {
+    "story_agent": {
+      "story_depth_profile_complete_rate": 1.0,
+      "story_event_graph_orphans": 0,
+      "story_desire_conflict_coverage": 1.0,
+      "story_scene_plan_coverage": 1.0,
+      "story_planning_consistency_ok": true,
+      "story_planning_consistency_errors": 0,
+      "story_review_ok": true,
+      "story_review_error_count": 0,
+      "story_review_warning_count": 3,
+      "story_review_revision_count": 0,
+      "foreshadowing_total": 32,
+      "foreshadowing_paid": 24,
+      "foreshadowing_overdue": 8,
+      "foreshadowing_unresolved_rate": 0.25,
+      "narrative_misleading_clues": 8,
+      "narrative_npc_relation_edges": 16,
+      "narrative_ending_theme_axis_count": 24,
+      "samples": 8,
+      "score": 0.853,
+      "score_avg": 0.853
+    },
+    "host_agent": {
+      "completion_rate": 1.0,
+      "ending_rate": 1.0,
+      "extra_turns": 0,
+      "llm_errors": 0,
+      "llm_fallbacks": 0,
+      "required_fact_recall_avg": 1.0,
+      "clue_source_visibility_avg": 1.0,
+      "core_clue_acquisition_rate": 0.724,
+      "conclusion_formation_rate": 0.0,
+      "evidence_independence_rate": 1.0,
+      "reasoning_hit_rate": 0.0,
+      "contradictions": 1,
+      "validation_blocked": 0,
+      "tool_failures": 0,
+      "checks_missing_state": 0,
+      "unlinked_effects": 0,
+      "guide_stuck_turns": 0,
+      "replan_turns": 0,
+      "plan_retries": 0,
+      "flagged_turns": 4,
+      "rag_used_rate": 0.094,
+      "avg_action_latency_ms": 10368.05,
+      "rag_hits": 539,
+      "rag_used": 39,
+      "leaks_total": 0,
+      "collaboration": {
+        "collaboration_score_avg": 1.0
+      },
+      "samples": 8,
+      "score": 0.965,
+      "score_avg": 0.965
+    }
+  },
+  "comparison_to_previous_baselines": {
+    "story_agent": {
+      "agent_type": "story_agent",
+      "scope": "story_generation",
+      "hard_pass": true,
+      "regression": false,
+      "reasons": [],
+      "score": 0.892,
+      "baseline_score": 0.853,
+      "deltas": {
+        "score": 0.039
+      }
+    },
+    "host_agent": {
+      "agent_type": "host_agent",
+      "scope": "host_interaction",
+      "hard_pass": true,
+      "regression": true,
+      "reasons": [
+        "核心线索获取率下降超过阈值"
+      ],
+      "score": 0.948,
+      "baseline_score": 0.965,
+      "deltas": {
+        "completion_rate": 0.0,
+        "required_fact_recall_avg": 0.0,
+        "clue_source_visibility_avg": 0.0,
+        "core_clue_acquisition_rate": -0.098,
+        "ending_rate": 0.0,
+        "contradictions": 1,
+        "tool_failures": 0,
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "score": -0.017
+      }
+    }
+  },
+  "promotion_decisions": {
+    "story_agent": {
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "agent_type": "story_agent",
+      "hard_pass": true,
+      "regression": false,
+      "reasons": [
+        "硬门槛通过且未回归"
+      ],
+      "score": 0.892,
+      "baseline_score": 0.853
+    },
+    "host_agent": {
+      "decision": "reject",
+      "recommendation": "rollback",
+      "rollback_recommended": true,
+      "agent_type": "host_agent",
+      "hard_pass": true,
+      "regression": true,
+      "reasons": [
+        "核心线索获取率下降超过阈值"
+      ],
+      "score": 0.948,
+      "baseline_score": 0.965
+    }
+  },
+  "per_tier_old_vs_fresh": {
+    "30": {
+      "fresh_rooms_ok": 3,
+      "expected_rooms": 3,
+      "failed_errors": [],
+      "old_story_score": 0.932,
+      "fresh_story_score": 0.932,
+      "old_host_score": 0.969,
+      "fresh_host_score": 0.971,
+      "metrics_old_vs_fresh": {
+        "core_clue_acquisition_rate": [
+          0.689,
+          0.711
+        ],
+        "rag_used_rate": [
+          0.145,
+          0.357
+        ],
+        "avg_action_latency_ms": [
+          9633.4,
+          11557.2
+        ]
+      }
+    },
+    "45": {
+      "fresh_rooms_ok": 1,
+      "expected_rooms": 2,
+      "failed_errors": [
+        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
+      ],
+      "old_story_score": 0.943,
+      "fresh_story_score": 0.953,
+      "old_host_score": 0.971,
+      "fresh_host_score": 0.935,
+      "metrics_old_vs_fresh": {
+        "core_clue_acquisition_rate": [
+          0.784,
+          0.5
+        ],
+        "contradictions": [
+          1,
+          2
+        ],
+        "foreshadowing_overdue": [
+          2,
+          1
+        ],
+        "rag_used_rate": [
+          0.069,
+          0.618
+        ],
+        "avg_action_latency_ms": [
+          11249.3,
+          10429.4
+        ]
+      }
+    },
+    "60": {
+      "fresh_rooms_ok": 1,
+      "expected_rooms": 2,
+      "failed_errors": [
+        "quota: 模型额度不足（402），本回合没有生成叙事；本回合不计入剧情时间，可直接重新描述行动。"
+      ],
+      "old_story_score": 0.922,
+      "fresh_story_score": 0.953,
+      "old_host_score": 0.966,
+      "fresh_host_score": 0.958,
+      "metrics_old_vs_fresh": {
+        "core_clue_acquisition_rate": [
+          0.655,
+          0.583
+        ],
+        "story_review_warning_count": [
+          2,
+          0
+        ],
+        "foreshadowing_overdue": [
+          2,
+          1
+        ],
+        "rag_used_rate": [
+          0.056,
+          0.716
+        ],
+        "avg_action_latency_ms": [
+          10443.0,
+          11611.0
+        ]
+      }
+    },
+    "long": {
+      "fresh_rooms_ok": 1,
+      "expected_rooms": 1,
+      "failed_errors": [],
+      "old_story_score": 0.943,
+      "fresh_story_score": 0.943,
+      "old_host_score": 0.985,
+      "fresh_host_score": 0.954,
+      "metrics_old_vs_fresh": {
+        "core_clue_acquisition_rate": [
+          0.846,
+          0.538
+        ],
+        "rag_used_rate": [
+          0.064,
+          0.615
+        ],
+        "avg_action_latency_ms": [
+          10659.6,
+          11219.2
+        ]
+      }
+    }
+  },
+  "automated_tests": {
+    "previous_passed": 951,
+    "current_passed": 955,
+    "layers": "PASS 11 layers / 150 modules",
+    "flywheel_ci": "pass"
+  }
+}
