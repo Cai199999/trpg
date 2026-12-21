@@ -23,6 +23,7 @@ import type {
   RoomView,
 } from "../api/types";
 import { useAppStore } from "../stores/appStore";
+import GameStage from "../components/GameStage";
 
 const STATUS_LABEL: Record<string, string> = {
   lobby: "等待中",
@@ -465,15 +466,13 @@ export default function RoomPage() {
                 />
               </>
             ) : (
-              <section className="panel placeholder-panel">
-                <span className="eyebrow">PHASE 2</span>
-                <h2>对局进行中 · React 对局界面迁移中</h2>
-                <p>
-                  等待区已完成成员、角色、审批、准备与开始流程。
-                  对局消息流、WebSocket 事件同步、行动与 SSE 流式叙事将在下一阶段接入。
-                  当前仍可使用旧前端进入完整对局。
-                </p>
-              </section>
+              <GameStage
+                room={room}
+                roomId={numericRoomId}
+                profileId={activeProfile.id}
+                mode={activeProfile.slot}
+                onRoomUpdate={setRoom}
+              />
             )}
           </>
         )}

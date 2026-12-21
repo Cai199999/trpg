@@ -92,6 +92,24 @@ def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
     ):
         assert marker in room_page or marker in lobby_api
     assert "story_prep_skipped" in room_page
+    game_stage = Path("web/src/components/GameStage.tsx").read_text(encoding="utf-8")
+    game_api = Path("web/src/api/game.ts").read_text(encoding="utf-8")
+    ws_hook = Path("web/src/hooks/useRoomSocket.ts").read_text(encoding="utf-8")
+    for marker in (
+        "sendActionStream",
+        "answerQuestion",
+        "replySecretThread",
+        "sendDiscussion",
+        "swipeLastNarration",
+        "useRoomSocket",
+        "streamingText",
+        "ending_choices",
+    ):
+        assert (
+            marker in game_stage or marker in game_api or marker in ws_hook
+        ), marker
+    assert "/actions/stream" in game_api
+    assert "/ws/rooms/" in ws_hook
 
 
 def test_frontend_mode_react_switch_and_fallback(tmp_path: Path) -> None:

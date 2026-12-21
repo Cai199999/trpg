@@ -132,4 +132,5 @@ FRONTEND_MODE=react .venv/bin/python scripts/dev_up.py
 - [x] 预案：后端 `FRONTEND_MODE` 默认 legacy；react 模式入口/`/assets`/SPA fallback 与构建缺失回退已测试
 - [x] Phase 1 核心（等待区）：成员列表、角色选择（预设/角色库）、角色审批、准备/开始/取消、添加 AI 玩家、准备聊天、生成式故事筹备与发布
 - [ ] Phase 1 余项：大厅标签筛选/快速匹配完整化、角色新建/导入完整表单
-- [ ] Phase 2–4 待推进：对局消息流/WS/SSE、复杂交互与 E2E
+- [x] Phase 2 核心：对局消息流、WebSocket 事件增量刷新与重连、行动 SSE 流式叙事、问题/暗线应答、终局选择、行动建议/换一种写法、讨论、基础状态展示
+- [ ] Phase 3–4 待推进：骰子动画/3D 地图/背包/笔记本/GM 辅助审批/反馈/角色创建、E2E 与切换验收

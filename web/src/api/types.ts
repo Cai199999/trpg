@@ -113,6 +113,7 @@ export interface RoomMessage {
   kind: string;
   text: string;
   created_at?: string;
+  payload?: Record<string, any>;
 }
 
 export interface RoomMemberView {
@@ -153,4 +154,26 @@ export interface RoomView {
   messages?: RoomMessage[];
   max_players?: number;
   min_players?: number;
+  last_seq?: number;
+  ended?: boolean;
+  ending?: string | null;
+  elapsed_sec?: number;
+  question?: {
+    id: string;
+    question?: string;
+    options?: string[];
+  } | null;
+  secret_thread?: {
+    id: string;
+    question?: string;
+    options?: string[];
+    suggested?: string;
+    status?: string;
+  } | null;
+  self_status?: {
+    hp?: number;
+    max_hp?: number;
+    conditions?: string[];
+    [key: string]: any;
+  } | null;
 }
