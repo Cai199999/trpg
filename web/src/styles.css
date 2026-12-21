@@ -492,3 +492,32 @@ textarea { resize: vertical; min-height: 84px; }
   .search-input { max-width: none; }
   .field-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Waiting room phase 1 */
+.room-hint { margin-top: 12px; }
+.room-hint a { color: var(--cyan); text-decoration: none; }
+.room-prep-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.host-control-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.member-main { display: grid; gap: 2px; flex: 1; }
+.member-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.member-row.self { border-color: rgba(245, 185, 66, 0.32); background: rgba(245, 185, 66, 0.04); }
+.approval-actions { display: flex; gap: 6px; }
+.primary-btn.tiny, .ghost-btn.tiny { padding: 5px 10px; border-radius: 8px; font-size: 12px; }
+.chat-box {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(7, 11, 17, 0.48);
+  margin-bottom: 12px;
+}
+.chat-box.tall { max-height: 340px; }
+.chat-line { display: flex; gap: 10px; font-size: 13px; line-height: 1.65; }
+.chat-line .chat-role { flex: 0 0 auto; color: var(--accent); font-size: 12px; min-width: 84px; }
+.chat-line.system { color: var(--muted); }
+.chat-form { display: flex; gap: 10px; }
+.story-prep-panel { border-color: rgba(245, 185, 66, 0.33); }

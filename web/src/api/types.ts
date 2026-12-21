@@ -97,6 +97,41 @@ export interface CreatedRoom {
   state?: Record<string, unknown>;
 }
 
+export interface CharacterSummary {
+  id: number;
+  name: string;
+  ruleset_id?: string;
+  ruleset_version?: string;
+  occupation?: string;
+  background?: string;
+  avatar?: string;
+}
+
+export interface RoomMessage {
+  id: number;
+  role: string;
+  kind: string;
+  text: string;
+  created_at?: string;
+}
+
+export interface RoomMemberView {
+  member_id: number;
+  profile_id?: number | null;
+  display_name?: string;
+  avatar_url?: string | null;
+  role?: string;
+  is_gm?: boolean;
+  seat_no?: number;
+  ready?: boolean;
+  is_ai?: boolean;
+  status?: string;
+  character_name?: string;
+  character_avatar?: string | null;
+  approval_status?: string | null;
+  story_injection?: string | null;
+}
+
 export interface RoomView {
   session_id: number;
   title: string;
@@ -104,12 +139,18 @@ export interface RoomView {
   dm_mode?: boolean;
   clock_min?: number;
   target_min?: number;
-  members?: Array<{
-    member_id: number;
-    display_name?: string;
-    role?: string;
-    ready?: boolean;
-    is_ai?: boolean;
-  }>;
+  current_member_id?: number | null;
+  members?: RoomMemberView[];
   state?: Record<string, unknown>;
+  module?: {
+    id?: string;
+    title?: string;
+    preset_tier?: string;
+    content_pack_id?: string;
+    content_pack_version?: string;
+  };
+  ruleset?: { id?: string; name?: string; version?: string };
+  messages?: RoomMessage[];
+  max_players?: number;
+  min_players?: number;
 }

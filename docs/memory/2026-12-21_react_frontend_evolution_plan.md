@@ -130,4 +130,6 @@ FRONTEND_MODE=react .venv/bin/python scripts/dev_up.py
 - [x] 登录/注册/demo、模式选择、大厅与创建房间基础闭环
 - [x] `web/` 类型检查与构建通过；React dev 预览已启动在 `http://127.0.0.1:5192/`（代理 8900）
 - [x] 预案：后端 `FRONTEND_MODE` 默认 legacy；react 模式入口/`/assets`/SPA fallback 与构建缺失回退已测试
-- [ ] Phase 1–4 待推进：补齐房间准备区、对局消息流/WS/SSE、复杂交互与 E2E
+- [x] Phase 1 核心（等待区）：成员列表、角色选择（预设/角色库）、角色审批、准备/开始/取消、添加 AI 玩家、准备聊天、生成式故事筹备与发布
+- [ ] Phase 1 余项：大厅标签筛选/快速匹配完整化、角色新建/导入完整表单
+- [ ] Phase 2–4 待推进：对局消息流/WS/SSE、复杂交互与 E2E

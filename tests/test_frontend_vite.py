@@ -78,6 +78,20 @@ def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
     http = Path("web/src/api/http.ts").read_text(encoding="utf-8")
     assert 'TOKEN_KEY = "trpg.auth.token"' in http
     assert 'headers.set("X-Mode", activeMode)' in http
+    room_page = Path("web/src/pages/RoomPage.tsx").read_text(encoding="utf-8")
+    lobby_api = Path("web/src/api/lobby.ts").read_text(encoding="utf-8")
+    for marker in (
+        "decideMemberCharacter",
+        "setRoomCharacter",
+        "setStoryInjection",
+        "setReady",
+        "roomControl",
+        "sendRoomChat",
+        "storyChat",
+        "publishRoom",
+    ):
+        assert marker in room_page or marker in lobby_api
+    assert "story_prep_skipped" in room_page
 
 
 def test_frontend_mode_react_switch_and_fallback(tmp_path: Path) -> None:
