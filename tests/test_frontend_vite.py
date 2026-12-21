@@ -47,3 +47,64 @@ def test_frontend_skips_story_prep_for_preset_host_dm() -> None:
     assert "created.state?.story_prep_skipped" in script
     assert 'config.story_source === "preset"' in script
     assert "if (config.dm_mode && !skipStoryPrep) openStoryPrep();" in script
+
+
+def test_react_web_scaffold_is_isolated_from_legacy_frontend() -> None:
+    package = json.loads(Path("web/package.json").read_text(encoding="utf-8"))
+    assert package["scripts"]["build"].startswith("tsc --noEmit && vite build")
+    assert "react" in package["dependencies"]
+    assert "react-router-dom" in package["dependencies"]
+    assert "zustand" in package["dependencies"]
+    config = Path("web/vite.config.ts").read_text(encoding="utf-8")
+    assert '"/api"' in config and '"/ws"' in config
+    assert "5192" in config
+    for path in (
+        "web/index.html",
+        "web/src/main.tsx",
+        "web/src/App.tsx",
+        "web/src/api/http.ts",
+        "web/src/stores/appStore.ts",
+        "web/src/pages/AuthPage.tsx",
+        "web/src/pages/ModePage.tsx",
+        "web/src/pages/LobbyPage.tsx",
+        "web/src/pages/RoomPage.tsx",
+        "web/src/styles.css",
+    ):
+        assert Path(path).is_file(), path
+    # 旧前端源码保持原位置不动，默认 legacy 模式继续可用。
+    assert Path("app/static/index.html").is_file()
+    assert Path("app/static/app.js").is_file()
+    assert Path("app/static/style.css").is_file()
+    http = Path("web/src/api/http.ts").read_text(encoding="utf-8")
+    assert 'TOKEN_KEY = "trpg.auth.token"' in http
+    assert 'headers.set("X-Mode", activeMode)' in http
+
+
+def test_frontend_mode_react_switch_and_fallback(tmp_path: Path) -> None:
+    from app.config import resolve_frontend_index
+
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+    source = static_dir / "index.html"
+    source.write_text("legacy-source", encoding="utf-8")
+    old_dist = static_dir / "dist"
+    old_dist.mkdir()
+    old_built = old_dist / "index.html"
+    old_built.write_text("legacy-built", encoding="utf-8")
+    web_dist = tmp_path / "web-dist"
+    web_dist.mkdir()
+    react_index = web_dist / "index.html"
+    react_index.write_text("react", encoding="utf-8")
+
+    # 默认 legacy 不读取 React 构建。
+    assert resolve_frontend_index(
+        static_dir, frontend_mode="legacy", web_dist_dir=web_dist
+    ) == old_built
+    # react 模式且构建存在时切换到独立 React 入口。
+    assert resolve_frontend_index(
+        static_dir, frontend_mode="react", web_dist_dir=web_dist
+    ) == react_index
+    # react 模式构建缺失时自动回退旧入口，避免切前端导致平台不可用。
+    assert resolve_frontend_index(
+        static_dir, frontend_mode="react", web_dist_dir=tmp_path / "missing"
+    ) == old_built

@@ -16,7 +16,7 @@ from urllib.parse import urlencode
 
 import httpx
 import websockets
-from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -24,7 +24,11 @@ from sqlalchemy import select
 
 from app.api.schemas import AuthLoginRequest, AuthRegisterRequest
 from app.application.auth_service import AuthService, issue_token, verify_token
-from app.config import resolve_frontend_index, settings
+from app.config import (
+    resolve_frontend_assets_dir,
+    resolve_frontend_index,
+    settings,
+)
 from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
 from app.infrastructure.db.models import User, UserIdentity
@@ -350,7 +354,7 @@ def create_portal_app(
     async def no_cache_shell(request: Request, call_next):
         """入口 HTML/静态资源强制回源，避免浏览器继续用旧版前端。"""
         response = await call_next(request)
-        if request.url.path == "/" or request.url.path.startswith("/static/"):
+        if request.url.path == "/" or request.url.path.startswith(("/static/", "/assets/")):
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         return response
 
@@ -517,10 +521,21 @@ def create_portal_app(
                 pass
 
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    react_assets = resolve_frontend_assets_dir()
+    if react_assets is not None:
+        app.mount("/assets", StaticFiles(directory=react_assets), name="react-assets")
 
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(resolve_frontend_index(static_dir))
+
+    if str(settings.frontend_mode or "").strip().lower() == "react":
+
+        @app.get("/{full_path:path}")
+        def spa_fallback(full_path: str) -> FileResponse:
+            if full_path.startswith(("api/", "ws/", "static/", "assets/")):
+                raise HTTPException(status_code=404)
+            return FileResponse(resolve_frontend_index(static_dir))
 
     @app.exception_handler(GameError)
     def game_error_handler(_request: Request, exc: GameError) -> JSONResponse:

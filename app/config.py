@@ -5,10 +5,40 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def resolve_frontend_index(static_dir: Path) -> Path:
-    """优先返回 Vite 构建产物 index.html；未构建时回退源码入口。"""
+def resolve_frontend_index(
+    static_dir: Path,
+    *,
+    frontend_mode: str | None = None,
+    web_dist_dir: Path | None = None,
+) -> Path:
+    """解析前端入口：react 模式优先独立 React 构建，否则回退旧 Vite/源码入口。"""
+    mode = str(
+        frontend_mode
+        if frontend_mode is not None
+        else getattr(settings, "frontend_mode", "legacy") or "legacy"
+    ).strip().lower()
+    web_dir = (
+        Path(web_dist_dir)
+        if web_dist_dir is not None
+        else Path(getattr(settings, "web_dist_dir", BASE_DIR / "web" / "dist"))
+    )
+    if mode == "react":
+        react_index = web_dir / "index.html"
+        if react_index.is_file():
+            return react_index
     built = Path(static_dir) / "dist" / "index.html"
     return built if built.is_file() else Path(static_dir) / "index.html"
+
+
+def resolve_frontend_assets_dir() -> Path | None:
+    """react 模式且独立 React 构建存在时，返回待挂载的 assets 目录。"""
+    mode = str(getattr(settings, "frontend_mode", "legacy") or "legacy").strip().lower()
+    if mode != "react":
+        return None
+    assets = Path(
+        getattr(settings, "web_dist_dir", BASE_DIR / "web" / "dist")
+    ) / "assets"
+    return assets if assets.is_dir() else None
 
 
 class Settings(BaseSettings):
@@ -297,6 +327,9 @@ class Settings(BaseSettings):
     analytics_salt: str = "dev-analytics-salt"
     content_dir: Path = BASE_DIR / "app" / "content"
     static_dir: Path = BASE_DIR / "app" / "static"
+    # 前端入口切换：legacy=现有原生前端（app/static），react=独立 React 构建（web/dist）。
+    frontend_mode: str = "legacy"
+    web_dist_dir: Path = BASE_DIR / "web" / "dist"
     # A5 诊断词典；不是 NRC-VAD 完整映射，缺省只做情感弧线参考。
     vad_lexicon_path: Path = BASE_DIR / "app" / "content" / "eval" / "vad_zh.json"
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -11,7 +11,11 @@ from app.application.ai_player_service import AIPlayerWorker, TurnTimeoutWorker
 from app.application.world_clock_service import WorldClockWorker
 from app.application.auth_service import verify_token
 from app.application.game_service import refresh_room_content_views
-from app.config import resolve_frontend_index, settings
+from app.config import (
+    resolve_frontend_assets_dir,
+    resolve_frontend_index,
+    settings,
+)
 from app.domain.auth_context import current_user_id as current_user_ctx
 from app.domain.errors import GameError
 from app.infrastructure.db.session import init_db
@@ -52,6 +56,9 @@ def create_app() -> FastAPI:
     app.include_router(ws_router)
     static_dir = Path(settings.static_dir)
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
+    react_assets = resolve_frontend_assets_dir()
+    if react_assets is not None:
+        app.mount("/assets", StaticFiles(directory=react_assets), name="react-assets")
 
     @app.middleware("http")
     async def auth_context(request: Request, call_next):
@@ -83,7 +90,7 @@ def create_app() -> FastAPI:
     async def no_cache_shell(request: Request, call_next):
         """入口 HTML 与静态资源强制回源，避免浏览器继续用旧版创建角色面板。"""
         response = await call_next(request)
-        if request.url.path == "/" or request.url.path.startswith("/static/"):
+        if request.url.path == "/" or request.url.path.startswith(("/static/", "/assets/")):
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         return response
 
@@ -94,6 +101,14 @@ def create_app() -> FastAPI:
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(resolve_frontend_index(static_dir))
+
+    if str(settings.frontend_mode or "").strip().lower() == "react":
+
+        @app.get("/{full_path:path}")
+        def spa_fallback(full_path: str) -> FileResponse:
+            if full_path.startswith(("api/", "ws/", "static/", "assets/")):
+                raise HTTPException(status_code=404)
+            return FileResponse(resolve_frontend_index(static_dir))
 
     @app.exception_handler(GameError)
     def game_error_handler(_request: Request, exc: GameError) -> JSONResponse:
