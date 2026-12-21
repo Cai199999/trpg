@@ -144,3 +144,9 @@ FRONTEND_MODE=react .venv/bin/python scripts/dev_up.py
 - 回退：`.env` 改回 `FRONTEND_MODE=legacy`（或删除）并 `dev_up.py --stop && dev_up.py`；数据/账号/房间不迁移
 - 注：`tests/conftest.py` 固定测试环境 `FRONTEND_MODE=legacy`，避免本机 .env 已切 React 时旧前端契约测试误判
 - [ ] Phase 4：E2E 与 `FRONTEND_MODE=react` 切换验收
+
+## 切换记录：2026-12-21 已切回旧前端
+
+- 按用户决定，`.env` 已改回 `FRONTEND_MODE=legacy` 并重启 Portal/三模式服务；
+- 已验证：Portal 根路径 `/` 返回旧前端（非 React root），`/static/index.html` 200，`/health` 200；
+- React 工程与 `web/dist` 保留，后续可随时再次 `FRONTEND_MODE=react` 切换验证。
