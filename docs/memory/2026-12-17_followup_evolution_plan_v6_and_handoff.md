@@ -203,3 +203,12 @@ git revert <commit>
 - 回归：**951 passed**；分层 **PASS（11 层 / 150 模块）**；飞轮 CI 通过。
 - 真实验收：`deepseek-flash`，产物 `data/golden/eval/story_agent_stage3_acceptance_20261221.json`，AI 主持新房间 action（`check.resolved`/`clue.discovered`/`node.resolved` 齐全，叙事兑现检定与线索）与人类 KP+2 玩家场景（越序拦截、`llm_kp_assist`、KP 密语隔离）均 `passed=true`。
 - 细则见 `docs/memory/2026-12-21_story_agent_stage3b_acceptance.md`。
+
+## 九、2026-12-21 追加：阶段 4 反馈迁移与拆分飞轮默认报表
+
+- 反馈目标迁移：API/GameService 默认 `agent_type=host_agent`，前端 narration/gm/hint 改投 `host_agent`、筹备助手改投 `story_agent`；旧 `agent:kp_agent:*` 作为 `host_agent` 兼容别名读写（`by_agent["kp_agent"]` 保留别名视图，`canonical_by_agent` 防重复计数）。
+- 报表默认展示拆分飞轮：`report_markdown` 顶部固定输出故事生成 Agent / 对局主持 Agent 分数、硬门槛、关键指标与反馈率；旧四档综合指标保留为历史视图。
+- CI 输出 `split_flywheels` 分飞轮 decision/recommendation/rollback。
+- `story_agent_split_baseline.py` 记录生成/主持模型与提示词版本，并在写入前对两类基线分别做 promote/reject/rollback 判定；全量新真实房间基线刷新待长档真实房间运行窗口执行（旧 `v4_story_*` 保留归档）。
+- 真实验收：`deepseek-flash`，产物 `data/golden/eval/story_agent_stage4_acceptance_20261221.json`（新生成故事房间 100，默认反馈落 `agent:host_agent:*`、旧别名归一、拆分飞轮报告 `passed=true`）。
+- 细则见 `docs/memory/2026-12-21_story_agent_stage4_acceptance.md`。

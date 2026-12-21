@@ -1,0 +1,64 @@
+{
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "database_url": "",
+  "room_id": 100,
+  "start_elapsed_seconds": 6.56,
+  "opening_preview": "雨比往常更密，远处滚过不合季节的雷声。你们沿着旧码头的木栈走到尽头，鞋底一沾上水，木板就发出闷闷的回响。海边的旧灯塔在雾里只剩半截轮廓。\n\n石阶上有一小片暗渍，像是被雨打湿又被人踩过；角落里，什么东西半埋在湿沙里，边缘湿得发黑，不像海带。潮水离最高线只差一点了。你们打算先做什么？",
+  "action": "我检查旧码头栈桥上的绳索和潮水留下的痕迹。",
+  "action_elapsed_seconds": 15.39,
+  "action_error": "",
+  "action_narration_preview": "栈桥尽头的缆绳勒进木桩，绳头磨得发亮，可结扣却与旧印子错开了半个指宽——有人新近解开又重系过。栈板缝里圈着一道干泥线，比眼下潮位高出许多。\n\n你们蹲下去，在湿沙边缘捡到一片衣物碎布，泥水早已渗进纤维，断口却撕得齐整，不像被浪扯的。灯塔在雾里只剩半截轮廓，潮水还在一寸寸往上爬。这片碎布，你们打算先拿给谁看？",
+  "feedback_host": {
+    "agent_type": "host_agent",
+    "target_id": "agent:host_agent:1123"
+  },
+  "feedback_legacy_alias": {
+    "agent_type": "host_agent",
+    "target_id": "agent:host_agent:legacy-kp-alias-1"
+  },
+  "agent_feedback_summary": {
+    "total": 2,
+    "host_agent": {
+      "agent_type": "host_agent",
+      "total": 2,
+      "up": 2,
+      "down": 0,
+      "helpful_rate": 1.0,
+      "by_reason": {
+        "helpful": 1
+      }
+    },
+    "kp_agent_alias": {
+      "agent_type": "kp_agent",
+      "total": 2,
+      "up": 2,
+      "down": 0,
+      "helpful_rate": 1.0,
+      "by_reason": {
+        "helpful": 1
+      },
+      "alias_of": "host_agent"
+    },
+    "canonical_host_agent": {
+      "agent_type": "host_agent",
+      "total": 2,
+      "up": 2,
+      "down": 0,
+      "helpful_rate": 1.0,
+      "by_reason": {
+        "helpful": 1
+      }
+    }
+  },
+  "split_flywheel": {
+    "story_score": 0.84,
+    "host_score": 0.62,
+    "story_hard_pass": true,
+    "host_hard_pass": true
+  },
+  "report_has_split_section": true,
+  "report_has_host_feedback": true,
+  "report_markdown_preview": "# 飞轮基线报告\n\n- 场景：generated_story\n- Provider：`openai_compatible` / `deepseek-flash`\n- 房间数：1，重复局：1\n\n## 拆分飞轮（默认展示：故事生成 Agent / 对局主持 Agent）\n\n| 飞轮 | 分数 | 硬门槛 | 关键指标 |\n| --- | --- | --- | --- |\n| 故事生成 Agent | 0.84 | True | 深度 1.0 / 审查 error 0 / 伏笔超期 0 / 反馈有帮助率 None |\n| 对局主持 Agent | 0.62 | True | 完成率 0.0 / 事实召回 1.0 / 泄露 0 / 反馈有帮助率 1.0（旧 kp_agent 别名 1.0） |\n\n> 旧四档综合指标保留为历史兼容视图；拆分飞轮为默认评估口径。\n\n| 指标 | 值 |\n| --- | --- |\n| 完成率 | 0% |\n| 结局率 | 0% |\n| 锚点命中率 | 0% |\n| 必需事实召回率 | 1.000 |\n| 核心线索获取率 | 20% |\n| 结论形成率 | 0% |\n| 证据独立性 | 1.000 |\n| 推理命中率 | 0% |\n| 结局分布 | {'none': 1} |\n| 卡死率 | 100% |\n| 矛盾检出 | 0 |\n| 叙事拦截 | 0 |\n|",
+  "passed": true
+}

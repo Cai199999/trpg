@@ -21,6 +21,7 @@ from typing import Any
 from app.config import settings
 
 from app.application.intent_classifier import normalize_intent_label
+from app.domain.agent_feedback import normalize_feedback_agent_type
 from app.domain.story_depth import story_depth_report
 from app.domain.story_flywheel import (
     failure_attribution,
@@ -621,7 +622,13 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
     for collab in collaboration_rows:
         feedback = collab.get("feedback") if isinstance(collab.get("feedback"), dict) else {}
         # 聚合时只保留计数，具体明细由 summarize_agent_feedback 从原始 rows 计算。
-        for agent_type, bucket in (feedback.get("by_agent") or {}).items():
+        # canonical_by_agent 不含 kp_agent 兼容别名镜像，避免跨房间重复计数。
+        buckets = (
+            feedback.get("canonical_by_agent")
+            if isinstance(feedback.get("canonical_by_agent"), dict)
+            else feedback.get("by_agent")
+        )
+        for agent_type, bucket in (buckets or {}).items():
             if not isinstance(bucket, dict):
                 continue
             for _ in range(int(bucket.get("up", 0) or 0)):
@@ -648,18 +655,35 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
 
     agent_feedback_agg = summarize_agent_feedback(feedback_rows_flat)
     for agent_type, counts in reason_counts_by_agent.items():
-        bucket = agent_feedback_agg.setdefault("by_agent", {}).setdefault(
-            agent_type,
-            {
-                "agent_type": agent_type,
-                "total": 0,
-                "up": 0,
-                "down": 0,
-                "helpful_rate": None,
-                "by_reason": {},
-            },
-        )
-        bucket["by_reason"] = dict(counts)
+        canonical = normalize_feedback_agent_type(agent_type)
+        for group_key in ("by_agent", "canonical_by_agent"):
+            group = agent_feedback_agg.setdefault(group_key, {})
+            bucket = group.setdefault(
+                canonical,
+                {
+                    "agent_type": canonical,
+                    "total": 0,
+                    "up": 0,
+                    "down": 0,
+                    "helpful_rate": None,
+                    "by_reason": {},
+                },
+            )
+            bucket["by_reason"] = dict(counts)
+        if canonical == "host_agent":
+            alias = agent_feedback_agg.setdefault("by_agent", {}).setdefault(
+                "kp_agent",
+                {
+                    "agent_type": "kp_agent",
+                    "alias_of": "host_agent",
+                    "total": 0,
+                    "up": 0,
+                    "down": 0,
+                    "helpful_rate": None,
+                    "by_reason": {},
+                },
+            )
+            alias["by_reason"] = dict(counts)
         overall = agent_feedback_agg.setdefault("by_reason", {})
         for code, count in counts.items():
             overall[code] = overall.get(code, 0) + int(count)
@@ -1197,6 +1221,32 @@ def compare_to_baseline(
 
 def report_markdown(report: dict[str, Any]) -> str:
     summary = report["summary"]
+    split = (
+        summary.get("flywheel_split")
+        if isinstance(summary.get("flywheel_split"), dict)
+        else {}
+    )
+    if not split:
+        split = split_flywheel_metrics(summary)
+    story_split = split.get("story_agent") or {}
+    host_split = split.get("host_agent") or {}
+    collab_summary_for_feedback = (
+        summary.get("collaboration")
+        if isinstance(summary.get("collaboration"), dict)
+        else {}
+    )
+    agent_feedback_by_agent = (
+        (collab_summary_for_feedback.get("agent_feedback") or {}).get("by_agent")
+        if isinstance(
+            collab_summary_for_feedback.get("agent_feedback"), dict
+        )
+        else {}
+    ) or {}
+
+    def _feedback_rate(agent_key: str) -> Any:
+        bucket = agent_feedback_by_agent.get(agent_key)
+        return bucket.get("helpful_rate") if isinstance(bucket, dict) else None
+
     lines = [
         "# 飞轮基线报告",
         "",
@@ -1204,6 +1254,25 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"- Provider：`{report.get('provider')}` / `{report.get('model')}`"
         + (f" / effort=`{report['effort']}`" if report.get("effort") else ""),
         f"- 房间数：{summary['rooms']}，重复局：{summary['replay_samples']}",
+        "",
+        "## 拆分飞轮（默认展示：故事生成 Agent / 对局主持 Agent）",
+        "",
+        "| 飞轮 | 分数 | 硬门槛 | 关键指标 |",
+        "| --- | --- | --- | --- |",
+        f"| 故事生成 Agent | {story_split.get('score')} | "
+        f"{(story_split.get('hard_pass') or {}).get('passed')} | "
+        f"深度 {summary.get('story_depth_profile_complete_rate')} / "
+        f"审查 error {summary.get('story_review_error_count', 0)} / "
+        f"伏笔超期 {summary.get('foreshadowing_overdue', 0)} / "
+        f"反馈有帮助率 {_feedback_rate('story_agent')} |",
+        f"| 对局主持 Agent | {host_split.get('score')} | "
+        f"{(host_split.get('hard_pass') or {}).get('passed')} | "
+        f"完成率 {summary.get('completion_rate')} / "
+        f"事实召回 {summary.get('required_fact_recall_avg')} / "
+        f"泄露 {summary.get('leaks') if summary.get('leaks') is not None else report.get('leaks', 0)} / "
+        f"反馈有帮助率 {_feedback_rate('host_agent')}（旧 kp_agent 别名 {_feedback_rate('kp_agent')}） |",
+        "",
+        "> 旧四档综合指标保留为历史兼容视图；拆分飞轮为默认评估口径。",
         "",
         "| 指标 | 值 |",
         "| --- | --- |",
@@ -1397,33 +1466,6 @@ def report_markdown(report: dict[str, Any]) -> str:
                 "",
                 f"- regression：`{comparison['regression']}`",
                 *[f"- {reason}" for reason in comparison["reasons"]],
-            ]
-        )
-    split = (
-        summary.get("flywheel_split")
-        if isinstance(summary.get("flywheel_split"), dict)
-        else {}
-    )
-    if split:
-        story_split = split.get("story_agent") or {}
-        host_split = split.get("host_agent") or {}
-        lines.extend(
-            [
-                "",
-                "## 拆分飞轮（故事生成 Agent / 对局主持 Agent）",
-                "",
-                "| 飞轮 | 分数 | 硬门槛 | 关键指标 |",
-                "| --- | --- | --- | --- |",
-                f"| 故事生成 Agent | {story_split.get('score')} | "
-                f"{(story_split.get('hard_pass') or {}).get('passed')} | "
-                f"深度 {summary.get('story_depth_profile_complete_rate')} / "
-                f"审查 error {summary.get('story_review_error_count', 0)} / "
-                f"伏笔超期 {summary.get('foreshadowing_overdue', 0)} |",
-                f"| 对局主持 Agent | {host_split.get('score')} | "
-                f"{(host_split.get('hard_pass') or {}).get('passed')} | "
-                f"完成率 {summary.get('completion_rate')} / "
-                f"事实召回 {summary.get('required_fact_recall_avg')} / "
-                f"泄露 {summary.get('leaks') if summary.get('leaks') is not None else report.get('leaks', 0)} |",
             ]
         )
     return "\n".join(lines)

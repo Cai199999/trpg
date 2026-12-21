@@ -1200,7 +1200,7 @@ def agent_message_feedback_reasons(rating: str | None = Query(default=None)) -> 
 
 @router.post("/feedback/agent-message")
 def submit_agent_message_feedback(payload: AgentMessageFeedbackRequest) -> dict:
-    """单条 Agent 输出反馈（赞/踩）；可按 kp_agent / ai_player_agent 等归因。"""
+    """单条 Agent 输出反馈（赞/踩）；默认归因 host_agent，兼容 kp_agent 别名。"""
     return service.submit_agent_message_feedback(
         profile_id=payload.profile_id,
         room_id=payload.room_id,

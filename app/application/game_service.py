@@ -81,7 +81,10 @@ from app.application.action_option_agent import ActionOptionAgent
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.coc_intents import INTENTS
 from app.domain.content import ContentPack
-from app.domain.agent_feedback import decode_agent_feedback_comment
+from app.domain.agent_feedback import (
+    decode_agent_feedback_comment,
+    normalize_feedback_agent_type,
+)
 from app.domain.errors import GameError
 from app.domain.item_visibility import public_item_visible
 from app.domain.immersion_guard import (
@@ -2203,13 +2206,17 @@ class GameService:
         *,
         profile_id: int,
         room_id: int | None = None,
-        agent_type: str = "kp_agent",
+        agent_type: str = "host_agent",
         message_id: str = "",
         rating: str = "up",
         comment: str = "",
         reason_tags: list[str] | None = None,
     ) -> dict:
-        """记录单条 Agent 输出反馈；不写入游戏事件流。"""
+        """记录单条 Agent 输出反馈；不写入游戏事件流。
+
+        默认归因对局主持 Agent；旧 kp_agent 作为 host_agent 兼容别名归一存储。
+        """
+        agent_type = normalize_feedback_agent_type(agent_type)
         with db_session() as session:
             profile = self.repo.get_profile(session, int(profile_id))
             if profile is None:

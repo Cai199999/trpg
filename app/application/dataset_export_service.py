@@ -15,7 +15,11 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.domain.agent_feedback import decode_agent_feedback_comment
+from app.domain.agent_feedback import (
+    agent_type_from_target_id,
+    decode_agent_feedback_comment,
+    normalize_feedback_agent_type,
+)
 from app.domain.story_flywheel import (
     summarize_agent_feedback,
     summarize_collaboration,
@@ -26,12 +30,8 @@ DATASET_SCHEMA_VERSION = "feedback_dataset.v1"
 
 
 def _agent_type_from_target(target_id: str) -> str:
-    text = str(target_id or "")
-    if text.startswith("agent:"):
-        parts = text.split(":")
-        if len(parts) >= 2:
-            return parts[1]
-    return ""
+    raw_type, _message_id = agent_type_from_target_id(target_id)
+    return raw_type
 
 
 class DatasetExportService:
@@ -61,6 +61,7 @@ class DatasetExportService:
         for row in feedback_rows:
             decoded = decode_agent_feedback_comment(row.comment)
             agent_type = _agent_type_from_target(row.target_id)
+            canonical_agent_type = normalize_feedback_agent_type(agent_type)
             rating = "up" if int(row.score or 0) >= 4 else "down"
             feedback_records.append(
                 {
@@ -69,7 +70,8 @@ class DatasetExportService:
                     "room_id": row.room_id,
                     "target_type": row.target_type,
                     "target_id": row.target_id,
-                    "agent_type": agent_type,
+                    "agent_type": canonical_agent_type,
+                    "source_agent_type": agent_type,
                     "dimension": row.dimension,
                     "score": row.score,
                     "rating": rating,

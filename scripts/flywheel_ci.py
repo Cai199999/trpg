@@ -147,6 +147,22 @@ def main(argv: list[str] | None = None) -> int:
     ]
     rollback = [row["path"] for row in rows if row.get("rollback_recommended")]
     failed = [row["path"] for row in rows if row.get("status") in {"fail", "missing", "invalid"}]
+    split_flywheels: dict[str, dict[str, Any]] = {}
+    for agent_type in ("story_agent", "host_agent"):
+        matched = next(
+            (row for row in rows if row.get("tier") == agent_type), None
+        )
+        if matched is None:
+            continue
+        split_flywheels[agent_type] = {
+            "path": matched["path"],
+            "status": matched["status"],
+            "hard_pass": matched["hard_pass"],
+            "decision": matched["decision"],
+            "recommendation": matched["recommendation"],
+            "rollback_recommended": matched["rollback_recommended"],
+            "issues": list(matched.get("issues") or []),
+        }
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "code_revision": current,
@@ -156,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "rollback_targets": rollback,
         "failed_baselines": failed,
+        "split_flywheels": split_flywheels,
         "baselines": rows,
     }
     text = json.dumps(report, ensure_ascii=False, indent=2)

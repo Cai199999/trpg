@@ -12,7 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.domain.agent_feedback import decode_agent_feedback_comment
+from app.domain.agent_feedback import (
+    AGENT_FEEDBACK_TYPES,
+    agent_type_from_target_id,
+    decode_agent_feedback_comment,
+    normalize_feedback_agent_type,
+)
 
 STORY_TIERS: dict[str, dict[str, Any]] = {
     "story_30": {
@@ -262,18 +267,30 @@ def get_tier_config(tier: str | None) -> dict[str, Any]:
     return STORY_TIERS[key]
 
 
+def _feedback_bucket(agent_type: str) -> dict[str, Any]:
+    return {
+        "agent_type": agent_type,
+        "total": 0,
+        "up": 0,
+        "down": 0,
+        "helpful_rate": None,
+        "by_reason": {},
+    }
+
+
 def summarize_agent_feedback(feedback_rows: list[dict[str, Any]] | None) -> dict[str, Any]:
-    """按 agent_type 拆分单条消息的赞/踩反馈。"""
+    """按 agent_type 拆分单条消息的赞/踩反馈。
+
+    - 规范主体：host_agent / story_agent / ai_player_agent / character_agent；
+    - 旧 `agent:kp_agent:*` 作为 `host_agent` 的兼容别名归入规范统计；
+    - `by_agent["kp_agent"]` 保留为 host_agent 的只读别名视图，
+      `canonical_by_agent` 仅含规范桶，供跨房间聚合避免重复计数。
+    """
+    canonical_types = sorted(
+        {normalize_feedback_agent_type(key) for key in AGENT_FEEDBACK_TYPES}
+    )
     per_agent: dict[str, dict[str, Any]] = {
-        key: {
-            "agent_type": key,
-            "total": 0,
-            "up": 0,
-            "down": 0,
-            "helpful_rate": None,
-            "by_reason": {},
-        }
-        for key in AGENT_FLYWHEEL_TYPES
+        key: _feedback_bucket(key) for key in canonical_types
     }
     total = 0
     up = 0
@@ -287,24 +304,11 @@ def summarize_agent_feedback(feedback_rows: list[dict[str, Any]] | None) -> dict
         if str(row.get("dimension") or "") != "helpful":
             continue
         target_id = str(row.get("target_id") or "")
-        agent_type = ""
-        if target_id.startswith("agent:"):
-            parts = target_id.split(":")
-            if len(parts) >= 2:
-                agent_type = parts[1]
-        if not agent_type:
+        raw_type, _message_id = agent_type_from_target_id(target_id)
+        if not raw_type:
             continue
-        bucket = per_agent.setdefault(
-            agent_type,
-            {
-                "agent_type": agent_type,
-                "total": 0,
-                "up": 0,
-                "down": 0,
-                "helpful_rate": None,
-                "by_reason": {},
-            },
-        )
+        agent_type = normalize_feedback_agent_type(raw_type)
+        bucket = per_agent.setdefault(agent_type, _feedback_bucket(agent_type))
         score = int(row.get("score") or 0)
         bucket["total"] += 1
         total += 1
@@ -324,12 +328,34 @@ def summarize_agent_feedback(feedback_rows: list[dict[str, Any]] | None) -> dict
             round(bucket["up"] / bucket["total"], 3) if bucket["total"] else None
         )
         bucket.setdefault("by_reason", {})
+    canonical_by_agent = {
+        key: {
+            **bucket,
+            "by_reason": dict(bucket.get("by_reason") or {}),
+        }
+        for key, bucket in per_agent.items()
+    }
+    by_agent = {
+        key: {
+            **bucket,
+            "by_reason": dict(bucket.get("by_reason") or {}),
+        }
+        for key, bucket in per_agent.items()
+    }
+    host_bucket = per_agent.get("host_agent") or _feedback_bucket("host_agent")
+    by_agent["kp_agent"] = {
+        **host_bucket,
+        "agent_type": "kp_agent",
+        "alias_of": "host_agent",
+        "by_reason": dict(host_bucket.get("by_reason") or {}),
+    }
     return {
         "total": total,
         "up": up,
         "down": down,
         "helpful_rate": round(up / total, 3) if total else None,
-        "by_agent": per_agent,
+        "by_agent": by_agent,
+        "canonical_by_agent": canonical_by_agent,
         "by_reason": overall_by_reason,
     }
 
@@ -1351,6 +1377,7 @@ def summarize_agent_flywheels(
         host_rewards.append("host.gm_assist_adopted")
     story_agent = {
         **story_report,
+        "feedback": fb("story_agent"),
         "penalties": story_penalties,
         "rewards": story_rewards,
         "penalty_count": len(story_penalties),
@@ -1358,6 +1385,7 @@ def summarize_agent_flywheels(
     }
     host_agent = {
         **host_report,
+        "feedback": fb("host_agent"),
         "penalties": host_penalties,
         "rewards": host_rewards,
         "penalty_count": len(host_penalties),

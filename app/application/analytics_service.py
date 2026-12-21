@@ -22,6 +22,7 @@ from app.config import settings
 from app.domain.agent_feedback import (
     decode_agent_feedback_comment,
     encode_agent_feedback_comment,
+    normalize_feedback_agent_type,
     normalize_reason_tags,
     summarize_reason_tags,
 )
@@ -56,9 +57,15 @@ FEEDBACK_DIMENSIONS = {
     "replay",
     "helpful",
 }
-# Agent 飞轮层级的反馈主体：AI 辅助 KP 与 AI 玩家分别独立，
-# character_agent 作为同一 agent 层的辅助子类保留。
-AGENT_FEEDBACK_TYPES = {"kp_agent", "ai_player_agent", "character_agent"}
+# Agent 飞轮层级的反馈主体：对局主持/故事生成/旧 kp_agent 兼容别名、
+# AI 玩家与角色 Agent；实际落库前会归一旧别名。
+AGENT_FEEDBACK_TYPES = {
+    "host_agent",
+    "story_agent",
+    "kp_agent",
+    "ai_player_agent",
+    "character_agent",
+}
 
 
 def _elapsed_ms(started_at: Any) -> int | None:
@@ -303,7 +310,8 @@ class AnalyticsService:
         - target_type=message，dimension=helpful；
         - score: 5=up, 1=down；
         - target_id 编码 agent_type 与消息 id，便于后续拆出
-          kp_agent / ai_player_agent / character_agent 独立飞轮；
+          host_agent / story_agent / ai_player_agent / character_agent 独立飞轮；
+          旧 kp_agent 作为 host_agent 兼容别名在写入前归一；
         - 原因标签与备注编码后写入 comment，不改表结构。
         """
         if not self.enabled:
@@ -311,6 +319,7 @@ class AnalyticsService:
         agent_type = str(agent_type or "").strip()
         if agent_type not in AGENT_FEEDBACK_TYPES:
             raise GameError("FEEDBACK_AGENT_INVALID", "反馈的 Agent 类型不合法", 422)
+        agent_type = normalize_feedback_agent_type(agent_type)
         rating = str(rating or "").strip().lower()
         if rating not in {"up", "down"}:
             raise GameError("FEEDBACK_RATING_INVALID", "反馈只能是 up 或 down", 422)

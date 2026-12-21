@@ -192,3 +192,90 @@ def test_split_baselines_are_first_version_and_ci_ready() -> None:
     script = Path("scripts/flywheel_ci.py").read_text(encoding="utf-8")
     assert "agent_story.json" in script
     assert "agent_host.json" in script
+
+
+def test_report_markdown_shows_split_flywheels_by_default() -> None:
+    from app.application.flywheel_service import report_markdown
+
+    report = {
+        "scenarios": ["custom"],
+        "provider": "deepseek",
+        "model": "deepseek-flash",
+        "leaks": 0,
+        "summary": {
+            "rooms": 1,
+            "replay_samples": 1,
+            "completion_rate": 1.0,
+            "ending_rate": 1.0,
+            "anchor_hit_rate": 1.0,
+            "required_fact_recall_avg": 1.0,
+            "contradictions": 0,
+            "validation_blocked": 0,
+            "guide_stuck_turns": 0,
+            "replan_turns": 0,
+            "tool_failures": 0,
+            "unlinked_effects": 0,
+            "replay_consistent": True,
+            "story_depth_profile_complete_rate": 1.0,
+            "story_event_graph_orphans": 0,
+            "story_planning_consistency_ok": True,
+            "story_review_ok": True,
+            "story_review_error_count": 0,
+            "story_review_warning_count": 0,
+            "foreshadowing_total": 1,
+            "foreshadowing_paid": 1,
+            "foreshadowing_overdue": 0,
+            "collaboration": {
+                "agent_feedback": {
+                    "by_agent": {
+                        "host_agent": {"total": 1, "helpful_rate": 1.0},
+                        "story_agent": {"total": 1, "helpful_rate": 0.5},
+                    }
+                }
+            },
+        },
+    }
+    markdown = report_markdown(report)
+    assert "## 拆分飞轮（默认展示：故事生成 Agent / 对局主持 Agent）" in markdown
+    assert "故事生成 Agent" in markdown
+    assert "对局主持 Agent" in markdown
+    assert "旧 kp_agent 别名" in markdown
+
+
+def test_flywheel_ci_outputs_split_flywheel_decisions() -> None:
+    import contextlib
+    import io
+
+    from scripts.flywheel_ci import main
+
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = main(
+            [
+                "--baseline",
+                "data/golden/flywheel/agent_story.json",
+                "--baseline",
+                "data/golden/flywheel/agent_host.json",
+            ]
+        )
+    assert code == 0
+    report = json.loads(buffer.getvalue())
+    assert set(report["split_flywheels"]) == {"story_agent", "host_agent"}
+    for agent_type in ("story_agent", "host_agent"):
+        entry = report["split_flywheels"][agent_type]
+        assert entry["decision"] == "promote"
+        assert entry["recommendation"] == "promote"
+        assert entry["rollback_recommended"] is False
+
+
+def test_split_baseline_derivation_records_generation_and_host_versions() -> None:
+    from scripts.story_agent_split_baseline import DEFAULT_INPUTS, build_baselines
+
+    story, host = build_baselines(DEFAULT_INPUTS)
+    for payload in (story, host):
+        exp = payload["experiment"]
+        assert exp["story_generation_model"]
+        assert exp["story_generation_prompt_version"]
+        assert exp["host_agent_model"]
+        assert exp["host_agent_prompt_version"]
+        assert exp["sources"]

@@ -27,6 +27,37 @@ _REASON_BY_CODE = {item["code"]: item for item in AGENT_FEEDBACK_REASONS}
 _TAGS_PREFIX = "[agent-feedback:tags="
 _MAX_TAGS = 8
 
+# 单条 Agent 反馈的归因主体。
+# - host_agent：对局主持 Agent（开局后 narration/gm/hint 消息）；
+# - story_agent：故事生成 Agent（筹备助手/生成输出）；
+# - kp_agent：旧版对局主持消息反馈命名，保留为 host_agent 的兼容别名读取；
+# - ai_player_agent / character_agent：独立子飞轮。
+AGENT_FEEDBACK_TYPES: tuple[str, ...] = (
+    "host_agent",
+    "story_agent",
+    "kp_agent",
+    "ai_player_agent",
+    "character_agent",
+)
+AGENT_FEEDBACK_ALIASES: dict[str, str] = {"kp_agent": "host_agent"}
+
+
+def normalize_feedback_agent_type(agent_type: str) -> str:
+    """把反馈主体归一到当前命名；旧 kp_agent 作为 host_agent 兼容别名。"""
+    raw = str(agent_type or "").strip()
+    return AGENT_FEEDBACK_ALIASES.get(raw, raw)
+
+
+def agent_type_from_target_id(target_id: str) -> tuple[str, str]:
+    """从 `agent:<agent_type>:<message_id>` 解出原始主体与消息 id。"""
+    text = str(target_id or "")
+    if not text.startswith("agent:"):
+        return "", ""
+    parts = text.split(":", 2)
+    if len(parts) < 2:
+        return "", ""
+    return parts[1], (parts[2] if len(parts) > 2 else "")
+
 
 def list_agent_feedback_reasons(rating: str | None = None) -> list[dict[str, Any]]:
     """返回可选原因标签；传 rating 时只返回该赞/踩适用的标签。"""

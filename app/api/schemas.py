@@ -224,7 +224,9 @@ class FeedbackRequest(BaseModel):
 class AgentMessageFeedbackRequest(BaseModel):
     profile_id: int = Field(gt=0)
     room_id: int | None = Field(default=None, gt=0)
-    agent_type: Literal["kp_agent", "ai_player_agent", "character_agent"] = "kp_agent"
+    agent_type: Literal[
+        "host_agent", "story_agent", "kp_agent", "ai_player_agent", "character_agent"
+    ] = "host_agent"
     message_id: str = Field(min_length=1, max_length=128)
     rating: Literal["up", "down"] = "up"
     comment: str = Field(default="", max_length=2000)

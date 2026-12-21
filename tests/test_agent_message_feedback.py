@@ -41,17 +41,19 @@ def test_agent_message_feedback_up_down_updates_and_splits_agent_types() -> None
     up = service.submit_agent_message_feedback(
         profile_id=profile["id"],
         room_id=room_id,
-        agent_type="kp_agent",
+        agent_type="host_agent",
         message_id="msg-42",
         rating="up",
     )
     assert up["recorded"] is True
     assert up["target_type"] == "message"
     assert up["dimension"] == "helpful"
-    assert up["target_id"] == "agent:kp_agent:msg-42"
+    assert up["agent_type"] == "host_agent"
+    assert up["target_id"] == "agent:host_agent:msg-42"
     assert up["score"] == 5
 
     # 同一玩家同一条消息切换为踩：更新同一行，不新增。
+    # 旧客户端仍发送 kp_agent：写入前归一为 host_agent 别名，命中同一行。
     down = service.submit_agent_message_feedback(
         profile_id=profile["id"],
         room_id=room_id,
@@ -62,6 +64,8 @@ def test_agent_message_feedback_up_down_updates_and_splits_agent_types() -> None
         comment="解释太多且时间线对不上",
     )
     assert down["id"] == up["id"]
+    assert down["agent_type"] == "host_agent"
+    assert down["target_id"] == "agent:host_agent:msg-42"
     assert down["score"] == 1
     assert down["reason_tags"] == ["over_explaining", "factual_error"]
     assert down["note"] == "解释太多且时间线对不上"
@@ -88,7 +92,7 @@ def test_agent_message_feedback_up_down_updates_and_splits_agent_types() -> None
         )
     assert len(rows) == 2
     by_target = {row.target_id: row for row in rows}
-    assert by_target["agent:kp_agent:msg-42"].score == 1
+    assert by_target["agent:host_agent:msg-42"].score == 1
     assert by_target["agent:ai_player_agent:msg-99"].score == 5
     summary = service.analytics_summary(room_id, profile["id"])
     assert summary["feedback"]["dimensions"]["helpful"]["count"] == 2
@@ -97,7 +101,7 @@ def test_agent_message_feedback_up_down_updates_and_splits_agent_types() -> None
         "factual_error": 1,
     }
     rows_api = service.list_feedback(room_id, profile["id"])
-    kp_row = next(row for row in rows_api if row["target_id"] == "agent:kp_agent:msg-42")
+    kp_row = next(row for row in rows_api if row["target_id"] == "agent:host_agent:msg-42")
     assert kp_row["reason_tags"] == ["over_explaining", "factual_error"]
     assert kp_row["note"] == "解释太多且时间线对不上"
 
@@ -128,6 +132,12 @@ def test_agent_message_feedback_up_down_updates_and_splits_agent_types() -> None
             },
         ]
     )
+    # 旧 target_id agent:kp_agent:* 仍兼容读取到 host_agent，并保留 kp_agent 别名视图。
+    assert agent_summary["by_agent"]["host_agent"]["total"] == 1
+    assert agent_summary["by_agent"]["host_agent"]["by_reason"] == {
+        "over_explaining": 1,
+        "factual_error": 1,
+    }
     assert agent_summary["by_agent"]["kp_agent"]["by_reason"] == {
         "over_explaining": 1,
         "factual_error": 1,
@@ -252,9 +262,48 @@ def test_frontend_has_agent_feedback_controls_and_endpoint() -> None:
     assert "agent-feedback-panel" in script
     assert "reason_tags" in script
     assert "appendAgentFeedbackControl" in script
-    assert 'agentType: "kp_agent"' in script
+    assert 'return "host_agent"' in script
+    assert 'agentType: "story_agent"' in script
+    assert 'agentType: "kp_agent"' in script  # 人类 KP 辅助面板保留独立 kp_agent
     assert 'agentType: "ai_player_agent"' not in script  # 由消息角色动态判定
     assert 'agentType: "character_agent"' in script
     assert "agent-feedback" in style
     assert "agent-feedback-panel" in style
     assert "style.css?v=20261217-01" in html
+
+
+def test_agent_message_feedback_defaults_to_host_agent_and_legacy_alias_reads() -> None:
+    from app.api.schemas import AgentMessageFeedbackRequest
+    from app.domain.story_flywheel import summarize_agent_feedback
+
+    schema = AgentMessageFeedbackRequest(profile_id=1, message_id="default-msg")
+    assert schema.agent_type == "host_agent"
+
+    profile = _profile()
+    service = GameService()
+    row = service.submit_agent_message_feedback(
+        profile_id=profile["id"],
+        room_id=None,
+        message_id="default-target",
+        rating="up",
+    )
+    assert row["target_id"] == "agent:host_agent:default-target"
+    assert row["agent_type"] == "host_agent"
+
+    # 旧数据 agent:kp_agent:* 兼容读取为 host_agent，同时保留 kp_agent 别名视图。
+    legacy = summarize_agent_feedback(
+        [
+            {
+                "target_type": "message",
+                "dimension": "helpful",
+                "target_id": "agent:kp_agent:legacy-1",
+                "score": 1,
+                "comment": "[agent-feedback:tags=factual_error]",
+            }
+        ]
+    )
+    assert legacy["by_agent"]["host_agent"]["total"] == 1
+    assert legacy["by_agent"]["kp_agent"]["total"] == 1
+    assert legacy["by_agent"]["kp_agent"]["alias_of"] == "host_agent"
+    assert legacy["canonical_by_agent"]["host_agent"]["total"] == 1
+    assert "kp_agent" not in legacy["canonical_by_agent"]

@@ -138,19 +138,40 @@ def aggregate_tier_summaries(
     return result, rooms
 
 
-def _experiment(tier_paths: list[Path], samples: int) -> dict[str, Any]:
-    return {
-        "code_version": "story-agent-v1-baseline",
-        "branch": "derived-from-v4-story-tiers",
-        "dirty": False,
-        "provider": "openai_compatible",
-        "model": "deepseek-flash",
-        "effort": "low",
-        "samples": samples,
-        "baseline_path": "",
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "sources": [str(path.relative_to(ROOT)) for path in tier_paths],
-    }
+def _experiment(
+    tier_paths: list[Path],
+    samples: int,
+    tiers: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    from app.application.flywheel_service import experiment_metadata
+
+    meta = experiment_metadata(samples=samples)
+    first = tiers[0] if tiers else {}
+    if isinstance(first.get("experiment"), dict):
+        source_exp = first["experiment"]
+        for key in (
+            "story_generation_model",
+            "story_generation_prompt_version",
+            "host_agent_model",
+            "host_agent_prompt_version",
+        ):
+            if source_exp.get(key):
+                meta[key] = source_exp[key]
+    if first.get("provider"):
+        meta["provider"] = first["provider"]
+    if first.get("model"):
+        meta["model"] = first["model"]
+    if first.get("effort"):
+        meta["effort"] = first["effort"]
+    meta.update(
+        {
+            "branch": "derived-from-story-tier-reports",
+            "dirty": False,
+            "baseline_path": "",
+            "sources": [str(path.relative_to(ROOT)) for path in tier_paths],
+        }
+    )
+    return meta
 
 
 def build_baselines(inputs: tuple[Path, ...]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -199,7 +220,7 @@ def build_baselines(inputs: tuple[Path, ...]) -> tuple[dict[str, Any], dict[str,
             "score": story_report["score"],
             "baseline_score": None,
         },
-        "experiment": _experiment(list(inputs), rooms),
+        "experiment": _experiment(list(inputs), rooms, tiers),
     }
     host_baseline = {
         "generated_at": now,
@@ -228,12 +249,14 @@ def build_baselines(inputs: tuple[Path, ...]) -> tuple[dict[str, Any], dict[str,
             "score": host_report["score"],
             "baseline_score": None,
         },
-        "experiment": _experiment(list(inputs), rooms),
+        "experiment": _experiment(list(inputs), rooms, tiers),
     }
     return story_baseline, host_baseline
 
 
 def main(argv: list[str] | None = None) -> int:
+    from app.domain.story_flywheel import agent_promotion_decision
+
     parser = argparse.ArgumentParser(description="派生故事生成/主持拆分飞轮基线")
     parser.add_argument(
         "--input",
@@ -255,15 +278,59 @@ def main(argv: list[str] | None = None) -> int:
         "agent_story.json": story_baseline,
         "agent_host.json": host_baseline,
     }
+    decisions: dict[str, Any] = {}
+    for name, payload in payloads.items():
+        existing: dict[str, Any] | None = None
+        path = out_dir / name
+        if path.exists():
+            try:
+                existing = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                existing = None
+        decision = agent_promotion_decision(
+            payload, existing, str(payload.get("agent_type") or "")
+        )
+        payload["promotion"] = decision
+        decisions[name] = {
+            "decision": decision.get("decision"),
+            "recommendation": decision.get("recommendation"),
+            "rollback_recommended": decision.get("rollback_recommended"),
+            "score": decision.get("score"),
+            "baseline_score": decision.get("baseline_score"),
+            "reasons": decision.get("reasons"),
+        }
     if not args.dry_run:
         out_dir.mkdir(parents=True, exist_ok=True)
         for name, payload in payloads.items():
-            (out_dir / name).write_text(
+            decision = payload["promotion"]
+            target = (
+                out_dir / name
+                if decision.get("decision") == "promote"
+                else out_dir / name.replace(".json", "_rejected.json")
+            )
+            target.write_text(
                 json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                 encoding="utf-8",
             )
-    print(json.dumps({name: data["summary"] for name, data in payloads.items()}, ensure_ascii=False, indent=2))
-    return 0
+    print(
+        json.dumps(
+            {
+                "summaries": {
+                    name: data["summary"] for name, data in payloads.items()
+                },
+                "decisions": decisions,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return (
+        0
+        if all(
+            item.get("decision") == "promote" for item in decisions.values()
+        )
+        else 5
+    )
 
 
 if __name__ == "__main__":

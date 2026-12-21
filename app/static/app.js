@@ -1952,7 +1952,7 @@ function appendAgentFeedbackControl(bubble, { agentType, messageId }) {
 
 function agentFeedbackTypeForMessage(message, session) {
   if (!message) return "";
-  if (["narration", "gm", "hint"].includes(message.kind)) return "kp_agent";
+  if (["narration", "gm", "hint"].includes(message.kind)) return "host_agent";
   if (message.kind === "chat") {
     const aiNames = new Set(
       (session?.members || [])
@@ -1979,7 +1979,7 @@ function renderStoryPrepMessages() {
     bubble.append(who, document.createTextNode(message.content));
     if (message.role === "assistant") {
       appendAgentFeedbackControl(bubble, {
-        agentType: "kp_agent",
+        agentType: "story_agent",
         messageId: message.feedbackId || `story-prep-${index}`,
       });
     }

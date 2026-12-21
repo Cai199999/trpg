@@ -168,7 +168,8 @@ def test_dataset_export_is_read_only_and_contains_reason_tags() -> None:
     record = next(
         item for item in feedback_lines if item["target_id"].endswith("dataset-msg")
     )
-    assert record["agent_type"] == "kp_agent"
+    assert record["agent_type"] == "host_agent"
+    assert record["source_agent_type"] == "host_agent"
     assert record["rating"] == "down"
     assert record["reason_tags"] == ["factual_error", "npc_inconsistent"]
     assert record["note"] == "时间线冲突"
