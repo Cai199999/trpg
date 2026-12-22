@@ -5,6 +5,7 @@ from app.infrastructure.db.models import Profile, Room
 from app.infrastructure.db.repositories.lobby import LobbyRepository
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
+from support import inline_character
 
 
 def _profiles(client: TestClient) -> dict[str, dict]:
@@ -63,7 +64,7 @@ def test_join_ready_start_and_per_member_actions(client: TestClient) -> None:
         f"/api/v1/rooms/{room_id}/join",
         json={
             "profile_id": second,
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     )
     assert joined.status_code == 200
@@ -102,7 +103,10 @@ def test_join_ready_start_and_per_member_actions(client: TestClient) -> None:
         json={"profile_id": second, "ready": True},
     )
     assert ready.status_code == 200
-    assert all(member["ready"] for member in ready.json()["members"])
+    ready_members = {member["profile_id"]: member for member in ready.json()["members"]}
+    assert ready_members[second]["ready"] is True
+    # 房主进入时默认未准备；其他玩家准备后房主可以点击开始（开始视为房主准备确认）。
+    assert ready_members[host["id"]]["ready"] is False
 
     started = client.post(
         f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]}
@@ -143,7 +147,7 @@ def test_member_can_change_room_character_while_waiting(
         f"/api/v1/rooms/{room_id}/character",
         json={
             "profile_id": second,
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     )
 
@@ -169,7 +173,10 @@ def test_non_host_cannot_start_or_pause(client: TestClient) -> None:
 
 def test_pause_resume_and_cancel(client: TestClient) -> None:
     room_id, host, second = _create_custom_room(client)
-    client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})
+    client.post(
+        f"/api/v1/rooms/{room_id}/join",
+        json={"profile_id": second, "character": inline_character()},
+    )
     client.post(
         f"/api/v1/rooms/{room_id}/ready",
         json={"profile_id": second, "ready": True},
@@ -237,22 +244,29 @@ def test_player_events_exclude_dm_channel_and_reconnect(client: TestClient) -> N
 
 def test_websocket_pushes_new_visible_events(client: TestClient) -> None:
     room_id, host, second = _create_custom_room(client)
-    client.post(f"/api/v1/rooms/{room_id}/join", json={"profile_id": second})
+    client.post(
+        f"/api/v1/rooms/{room_id}/join",
+        json={"profile_id": second, "character": inline_character()},
+    )
     client.post(
         f"/api/v1/rooms/{room_id}/ready",
         json={"profile_id": second, "ready": True},
     )
-    client.post(f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]})
+    started = client.post(
+        f"/api/v1/rooms/{room_id}/start", params={"profile_id": host["id"]}
+    )
+    assert started.status_code == 200
     last_seq = client.get(f"/api/v1/sessions/{room_id}/events").json()[-1]["seq"]
 
     with client.websocket_connect(
         f"/ws/rooms/{room_id}?profile_id={host['id']}&last_seq={last_seq}"
     ) as websocket:
-        client.post(
+        acted = client.post(
             f"/api/v1/rooms/{room_id}/actions",
             params={"profile_id": host["id"]},
             json={"text": "我四处看看"},
         )
+        assert acted.status_code == 200
         message = websocket.receive_json()
 
     assert message["kind"] == "event"

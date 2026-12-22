@@ -50,7 +50,18 @@ _AFFECTED_PATTERNS = (
     "换句话说",
     "总而言之",
     "在这个意义上",
-    "总而言之",
+)
+
+# 反复使用同一类“账本/记录/纸页”意象时给软告警；不把文风当作硬门槛。
+_LEDGER_MOTIF_TERMS = (
+    "账本",
+    "账簿",
+    "账册",
+    "台账",
+    "账目",
+    "登记簿",
+    "记录簿",
+    "流水账",
 )
 
 _DIMENSION_BY_PREFIX = {
@@ -389,6 +400,13 @@ class StoryReviewService:
         for phrase in _AFFECTED_PATTERNS:
             if phrase and phrase in corpus:
                 add("style.ai_trace_phrase", f"出现疑似 AI 腔短语：{phrase}")
+        motif_hits = sum(corpus.count(term) for term in _LEDGER_MOTIF_TERMS)
+        if motif_hits >= 2:
+            add(
+                "style.ledger_motif_repetition",
+                f"账本/登记/记录类意象重复出现 {motif_hits} 次，建议用不同场景与物件承载线索",
+                count=motif_hits,
+            )
 
         # 节奏：压力分布与拍数检查。
         nodes = [node for node in (data.get("key_nodes") or []) if isinstance(node, dict)]
@@ -470,8 +488,25 @@ class StoryReviewService:
     def _llm_review_issues(
         self, story: dict[str, Any], llm_call: LLMUpdate
     ) -> tuple[list[dict[str, Any]], str]:
+        try:
+            from app.application.narrative_experience_service import (
+                NarrativeExperienceService,
+            )
+
+            quality_experiences = NarrativeExperienceService().generation_context()
+        except Exception:  # noqa: BLE001
+            quality_experiences = {"count": 0, "prompt": "", "constraints": [], "fingerprint": ""}
         payload = {
             "stage": "review",
+            "quality_experience_constraints": list(
+                quality_experiences.get("constraints") or []
+            ),
+            "quality_experience_prompt": str(
+                quality_experiences.get("prompt") or ""
+            ),
+            "quality_experience_fingerprint": str(
+                quality_experiences.get("fingerprint") or ""
+            ),
             "rubric": [
                 "theme_consistency",
                 "character_depth",

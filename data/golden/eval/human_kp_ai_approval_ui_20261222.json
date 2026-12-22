@@ -1,0 +1,28 @@
+{
+  "generated_at": "2026-12-22T06:57:22.298Z",
+  "steps": [
+    {
+      "name": "human_kp_ai_approval_ui",
+      "dm_mode": true,
+      "room_id": 179,
+      "ai_member": {
+        "name": "知情记者",
+        "approval_status": "pending",
+        "ready": false,
+        "character_hidden": false
+      },
+      "pending_label_shown": true,
+      "approve_button_visible": true,
+      "view_card_visible": true,
+      "card_full_info_visible": true,
+      "card_preview": "姓名\n知情记者\n审批\npending\n职业/身份\n地方记者\n基本信息\n年龄 31\n背景\nPERSONAL_DESCRIPTION 眼下有很重的黑眼圈，记录时几乎不抬头。 · IDEOLOGY 有些真相写出来会害死人。\n暗线\n我其实在钟楼里见过那个失踪的人，是我把他引进去的。\n属性\nSTR 50 · CON 55 · SIZ 60 · DEX 55 · APP 50 · INT 65 · POW 60 · EDU 70\n状态\n幸运 50\n技能\nSPOT_HIDDEN 55 · LISTEN 50 · LIBRARY_USE 60 · PSYCHOLOGY 45 · FAST_TALK 50 · FIGHTING_BRAWL 50 · DODGE 27 · FIREARMS_HANDGUN 35 · OCCULT 15 · FIRST_AID 30\n物品\n笔记本、手电、左轮手枪\n完整角色卡数据",
+      "after_approval": {
+        "approval_status": "approved",
+        "ready": true
+      },
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "errors": []
+}

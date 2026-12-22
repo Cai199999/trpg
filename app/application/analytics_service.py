@@ -40,11 +40,12 @@ INPUT_TYPES = {
     "node_enter",
     "session_start",
     "secret_open",
+    "kp_ooc",
 }
 # 玩家实际输入：用于选项率/自由输入率等体验指标。
 PLAYER_INPUT_TYPES = {"free_text", "option", "quick_action"}
 # 这些输入默认只保留元数据，不落原文。
-PRIVATE_INPUT_TYPES = {"secret_reply", "gm_assist", "gm_narration"}
+PRIVATE_INPUT_TYPES = {"secret_reply", "gm_assist", "gm_narration", "kp_ooc"}
 FEEDBACK_TARGETS = {"room", "node", "check", "message"}
 FEEDBACK_DIMENSIONS = {
     "overall",

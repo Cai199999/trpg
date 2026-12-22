@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 
+from support import inline_character
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
@@ -205,7 +206,7 @@ def test_segmented_quality_and_eval_review_summary() -> None:
             content_pack_id="custom_lighthouse",
             story_source="generated",
             tags=["ocean", "investigation", "dark"],
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
         )
     )
     service = GameService(llm=_QuietLLM())
@@ -219,3 +220,13 @@ def test_segmented_quality_and_eval_review_summary() -> None:
         room = session.get(Room, room_id)
         run_sheet = dict(room.run_sheet_json or {})
     assert check_projection_drift(run_sheet.get("blueprint"), run_sheet) == []
+
+
+def test_review_flags_repeated_ledger_motif_as_soft_style_warning() -> None:
+    sheet = _generated()
+    sheet["premise"] = "旧码头漂来一本账本，账本里夹着登记簿，登记簿又指向另一本账本。"
+    sheet["clues"][0]["text"] = sheet["clues"][0]["text"] + "（账本）"
+    result = StoryReviewService().review_story(sheet)
+    codes = {item["code"] for item in result["issues"]}
+    assert "style.ledger_motif_repetition" in codes
+    assert result["rubric"]["style"]["status"] == "warn"

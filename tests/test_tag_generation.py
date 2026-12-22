@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from support import inline_character
 from app.application.story_generator_service import StoryGeneratorService
 from app.infrastructure.db.models import Character, Profile, Room
 from app.infrastructure.db.repositories.lobby import LobbyRepository
@@ -149,7 +150,7 @@ def test_create_generated_room_with_settings_and_play(
             "visibility": "private",
             "allow_late_join": True,
             "allow_custom_character": False,
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     )
 
@@ -213,7 +214,7 @@ def test_private_room_is_hidden_from_other_profiles(
             "story_source": "generated",
             "tags": ["mystery"],
             "visibility": "private",
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     ).json()
     room_id = created["session_id"]
@@ -245,7 +246,7 @@ def test_late_join_and_custom_card_policy(client: TestClient) -> None:
             "tags": ["mystery"],
             "allow_late_join": False,
             "allow_custom_character": False,
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     ).json()
     closed_id = closed["session_id"]
@@ -268,7 +269,7 @@ def test_late_join_and_custom_card_policy(client: TestClient) -> None:
             "tags": ["mystery"],
             "allow_late_join": True,
             "allow_custom_character": False,
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     ).json()
     open_id = open_room["session_id"]
@@ -310,14 +311,14 @@ def test_late_join_and_custom_card_policy(client: TestClient) -> None:
     assert custom_card.status_code == 409
     assert custom_card.json()["error"]["code"] == "CHARACTER_POLICY"
 
-    # 同一个“不允许自带卡”的房间，允许房间内新建（inline）。
+    # 同一个“不允许自带卡”的房间，允许房间内新建（inline）；角色名需唯一。
     joined = client.post(
         f"/api/v1/rooms/{open_id}/join",
         json={
             "profile_id": second,
             "character": {
                 "source": "inline",
-                "sheet": form["default_sheet"],
+                "sheet": {**form["default_sheet"], "name": "第二调查员"},
             },
         },
     )

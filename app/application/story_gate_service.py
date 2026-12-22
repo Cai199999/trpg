@@ -160,17 +160,87 @@ def snapshot_gates(snapshots: list[dict[str, Any]]) -> dict[str, Any]:
     return report
 
 
+def narrative_quality_gates(
+    evaluation: dict[str, Any] | str | None,
+) -> dict[str, Any]:
+    """叙事质量硬门槛：只把 error 级叙事问题作为 gate 失败，warning 留作提示。
+
+    `evaluation` 可以是评测子中台报告，也可以直接传完整故事 `.md`
+    （仅跑确定性快检，不调用模型）。
+    """
+    from app.domain.narrative_quality_platform import (
+        RUBRIC_DIMENSIONS,
+        parse_story_markdown,
+    )
+
+    if isinstance(evaluation, str):
+        from app.application.narrative_eval_platform import evaluate_parsed_story
+
+        report = evaluate_parsed_story(
+            parse_story_markdown(evaluation), use_llm=False
+        )
+    elif isinstance(evaluation, dict):
+        report = evaluation
+    else:
+        report = {}
+    findings = [
+        item
+        for item in (
+            report.get("findings")
+            or (report.get("deterministic") or {}).get("findings")
+            or []
+        )
+        if isinstance(item, dict)
+    ]
+    errors = [item for item in findings if item.get("severity") == "error"]
+    warnings = [item for item in findings if item.get("severity") == "warning"]
+    gates = {
+        "no_p0_errors": _gate(
+            not errors,
+            count=len(errors),
+            codes=[str(item.get("code") or "") for item in errors[:10]],
+        )
+    }
+    for dimension in RUBRIC_DIMENSIONS:
+        dim_id = str(dimension["id"])
+        dim_errors = [
+            item for item in errors if str(item.get("dimension") or "") == dim_id
+        ]
+        gates[f"{dim_id}_error_free"] = _gate(
+            not dim_errors,
+            codes=[str(item.get("code") or "") for item in dim_errors[:8]],
+        )
+    summary = _summarize("narrative_quality", gates)
+    overall = report.get("overall") if isinstance(report.get("overall"), dict) else {}
+    summary.update(
+        {
+            "score": overall.get("score"),
+            "passed": overall.get("passed"),
+            "rubric_version": report.get("rubric_version") or "",
+            "warnings": [
+                str(item.get("code") or "")
+                for item in warnings[:20]
+            ],
+            "finding_count": len(findings),
+        }
+    )
+    return summary
+
+
 def aggregate_gates(
     *,
     blueprint: dict[str, Any] | None = None,
     run_sheet: dict[str, Any] | None = None,
     snapshots: list[dict[str, Any]] | None = None,
+    narrative_quality: dict[str, Any] | str | None = None,
 ) -> dict[str, Any]:
     reports = []
     if blueprint is not None:
         reports.append(blueprint_gates(blueprint, run_sheet))
     if snapshots is not None:
         reports.append(snapshot_gates(snapshots))
+    if narrative_quality is not None:
+        reports.append(narrative_quality_gates(narrative_quality))
     failed = [
         f"{report['kind']}.{name}"
         for report in reports

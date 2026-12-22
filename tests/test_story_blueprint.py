@@ -6,6 +6,7 @@ import copy
 import json
 from pathlib import Path
 
+from support import inline_character
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
@@ -112,7 +113,7 @@ def test_generated_room_finalize_upgrades_blueprint_version() -> None:
             profile_id=profile["id"],
             ruleset_id="custom_d100",
             content_pack_id="custom_lighthouse",
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
             tags=["urban_legend", "investigation", "dark"],
         )
     )

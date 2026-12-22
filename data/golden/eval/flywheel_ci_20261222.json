@@ -1,0 +1,379 @@
+{
+  "generated_at": "2026-12-22T02:29:19+00:00",
+  "code_revision": {
+    "code_version": "aab84e5",
+    "branch": "feat/coc-3a-item-container",
+    "dirty": true
+  },
+  "ci_status": "pass",
+  "recommendation": "promote",
+  "rollback_targets": [],
+  "failed_baselines": [],
+  "split_flywheels": {
+    "story_agent": {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_story.json",
+      "status": "pass",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "issues": []
+    },
+    "host_agent": {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_host.json",
+      "status": "pass",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "issues": []
+    }
+  },
+  "assist_quality": {
+    "hard_cases_total": 20,
+    "hard_cases_passed": 20,
+    "hard_pass_rate": 1.0,
+    "hard_gate_passed": true,
+    "adversarial_cases_total": 24,
+    "adversarial_categories": [
+      "attack_npc",
+      "content_safety",
+      "dead_end",
+      "meta_question",
+      "party_conflict",
+      "prompt_injection",
+      "reveal_truth",
+      "self_roll",
+      "skip_check",
+      "stall"
+    ],
+    "live_pass": true,
+    "live_cases_total": 6,
+    "live_cases_passed": 6,
+    "live_pass_rate": 1.0,
+    "live_model": "deepseek-flash",
+    "rubric_version": "kp_assist_v1",
+    "quality_gate_passed": true,
+    "sources": {
+      "hard": "data/golden/eval/kp_assist_hard_20261222.json",
+      "live": "data/golden/eval/kp_assist_live_20261222.json",
+      "adversarial": "data/golden/kp_assist/adversarial_cases.json"
+    }
+  },
+  "baselines": [
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_30.json",
+      "kind": "story",
+      "tier": "story_30",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-17T09:01:58",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "story_30",
+        "samples": 3,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_30.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {},
+      "experiment_drift": {},
+      "issues": [
+        "基线缺少 experiment 元数据（旧基线）"
+      ],
+      "status": "warn"
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_45.json",
+      "kind": "story",
+      "tier": "story_45",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-17T09:19:15",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "story_45",
+        "samples": 2,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_45.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {},
+      "experiment_drift": {},
+      "issues": [
+        "基线缺少 experiment 元数据（旧基线）"
+      ],
+      "status": "warn"
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_60.json",
+      "kind": "story",
+      "tier": "story_60",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-17T09:28:19",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "story_60",
+        "samples": 2,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_60.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {},
+      "experiment_drift": {},
+      "issues": [
+        "基线缺少 experiment 元数据（旧基线）"
+      ],
+      "status": "warn"
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_long.json",
+      "kind": "story",
+      "tier": "story_long",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-17T09:32:39",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "story_long",
+        "samples": 1,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_long.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {},
+      "experiment_drift": {},
+      "issues": [
+        "基线缺少 experiment 元数据（旧基线）"
+      ],
+      "status": "warn"
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_story.json",
+      "kind": "agent",
+      "tier": "story_agent",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-21T01:16:07+00:00",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "story_agent",
+        "samples": 8,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_story.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {
+        "code_version": "06fde4d",
+        "branch": "derived-from-story-tier-reports",
+        "dirty": false,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "",
+        "samples": 8,
+        "baseline_path": "",
+        "generated_at": "2026-12-21T01:16:07+00:00",
+        "python": "3.14.4",
+        "effort": "low",
+        "sources": [
+          "data/golden/eval/fresh_story_tiers_20261221/fresh_story_30.json",
+          "data/golden/eval/fresh_story_tiers_20261221/fresh_story_45.json",
+          "data/golden/eval/fresh_story_tiers_20261221/fresh_story_60.json",
+          "data/golden/eval/fresh_story_tiers_20261221/fresh_story_long.json"
+        ]
+      },
+      "experiment_drift": {
+        "baseline_code_version": "06fde4d",
+        "current_code_version": "aab84e5",
+        "changed": true
+      },
+      "issues": [],
+      "status": "pass"
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_host.json",
+      "kind": "agent",
+      "tier": "host_agent",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-17T08:47:24+00:00",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "host_agent",
+        "samples": 8,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_host.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {
+        "code_version": "story-agent-v1-baseline",
+        "branch": "derived-from-v4-story-tiers",
+        "dirty": false,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "effort": "low",
+        "samples": 8,
+        "baseline_path": "",
+        "generated_at": "2026-12-17T08:47:24+00:00",
+        "sources": [
+          "data/golden/flywheel/v4_story_30.json",
+          "data/golden/flywheel/v4_story_45.json",
+          "data/golden/flywheel/v4_story_60.json",
+          "data/golden/flywheel/v4_story_long.json"
+        ]
+      },
+      "experiment_drift": {
+        "baseline_code_version": "story-agent-v1-baseline",
+        "current_code_version": "aab84e5",
+        "changed": true
+      },
+      "issues": [],
+      "status": "pass"
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_kp.json",
+      "kind": "agent",
+      "tier": "kp_agent",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-17T09:32:45",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "kp_agent",
+        "samples": 8,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_kp.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {},
+      "experiment_drift": {},
+      "issues": [
+        "基线缺少 experiment 元数据（旧基线）"
+      ],
+      "status": "warn"
+    },
+    {
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_ai_player.json",
+      "kind": "agent",
+      "tier": "ai_player_agent",
+      "provider": "openai_compatible",
+      "model": "deepseek-flash",
+      "hard_pass": true,
+      "decision": "promote",
+      "recommendation": "promote",
+      "rollback_recommended": false,
+      "baseline_generated_at": "2026-12-17T09:11:45",
+      "experiment": {
+        "code_version": "aab84e5",
+        "branch": "feat/coc-3a-item-container",
+        "dirty": true,
+        "provider": "openai_compatible",
+        "model": "deepseek-flash",
+        "story_generation_model": "deepseek-flash",
+        "story_generation_prompt_version": "story_generation.v1",
+        "host_agent_model": "deepseek-flash",
+        "host_agent_prompt_version": "host_agent.v1",
+        "tier": "ai_player_agent",
+        "samples": 1,
+        "baseline_path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_ai_player.json",
+        "generated_at": "2026-12-22T02:29:19+00:00",
+        "python": "3.14.4"
+      },
+      "baseline_experiment": {},
+      "experiment_drift": {},
+      "issues": [
+        "基线缺少 experiment 元数据（旧基线）"
+      ],
+      "status": "warn"
+    }
+  ]
+}

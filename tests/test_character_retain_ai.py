@@ -4,6 +4,7 @@ from app.application.narration_guard import NarrationGuard
 from app.infrastructure.db.models import Character, Room
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
+from support import inline_character
 
 
 def _profile(client: TestClient, slot: str = "custom") -> dict:
@@ -20,7 +21,7 @@ def _create_room(client: TestClient, profile_id: int) -> int:
             "content_pack_id": "custom_lighthouse",
             "story_source": "generated",
             "tags": ["urban_legend", "investigation", "dark"],
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     ).json()
     return view["session_id"]
@@ -72,7 +73,13 @@ def test_retain_character_after_game_and_lock_agent(client: TestClient) -> None:
     with db_session() as session:
         character = session.get(Character, retained["id"])
         assert character is not None
-        assert character.sheet_json == expected_sheet
+        expected_sheet["adventure_count"] = 0
+        # 赛后保留角色也遵守同档案主题色不重复，可能在入库时获得新主题色。
+        expected_sheet.pop("theme_color", None)
+        actual_sheet = dict(character.sheet_json)
+        actual_sheet.pop("theme_color", None)
+        assert actual_sheet == expected_sheet
+        assert character.sheet_json.get("theme_color")
         assert character.origin == "retained"
         assert character.tags_json == ["retained"]
 
@@ -211,8 +218,13 @@ def test_host_can_add_and_remove_ai_member_in_lobby(client: TestClient) -> None:
     ).json()
     ai_members = [member for member in added["members"] if member["is_ai"]]
     assert len(ai_members) == 1
-    assert ai_members[0]["display_name"] == "灯塔助手"
+    # 生成式故事 AI 角色由角色 Agent 完整创建；可见信息展示，完整卡隐藏。
     assert ai_members[0]["ready"] is True
+    assert ai_members[0]["character_hidden"] is True
+    assert ai_members[0]["character_name"]
+    assert ai_members[0]["display_name"] == ai_members[0]["character_name"]
+    assert ai_members[0]["character_occupation"]
+    assert ai_members[0]["pending_character"] is False
 
     removed = client.delete(
         f"/api/v1/rooms/{room_id}/ai-members/{ai_members[0]['member_id']}"

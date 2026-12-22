@@ -67,6 +67,9 @@ class RoomCreateRequest(BaseModel):
     character: RoomCharacterSpec | None = None
     tags: list[str] = Field(default_factory=list, max_length=20)
     story_source: Literal["preset", "generated"] = "preset"
+    # 玩法模式：调查（角色默认不注入背景/暗线、故事剥离具体角色）
+    # 或饰演（高耦合、默认注入角色背景/暗线）。
+    play_mode: Literal["investigation", "roleplay"] = "roleplay"
     time_target_min: int | None = Field(default=None, ge=10, le=180)
     story_pipeline_llm: bool | None = None
     visibility: Literal["public", "private"] = "public"
@@ -107,6 +110,16 @@ class StoryChatRequest(BaseModel):
 class PublishRoomRequest(BaseModel):
     profile_id: int = Field(gt=0)
     brief: dict[str, Any] | None = None
+
+
+class PrepCharacterGenerateRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+    # 主持人给角色 Agent 的额外要求（可选）。
+    prompt: str = Field(default="", max_length=800)
+
+
+class PrepCharacterSelectRequest(BaseModel):
+    profile_id: int = Field(gt=0)
 
 
 class BlueprintStageUpdateRequest(BaseModel):
@@ -262,7 +275,8 @@ class SetRoomCharacterRequest(BaseModel):
 
 class StoryInjectionRequest(BaseModel):
     profile_id: int = Field(gt=0)
-    story_injection: Literal["none", "story_agent", "kp"]
+    # default 表示清除人类 KP 覆盖，回落到玩法模式默认策略。
+    story_injection: Literal["none", "story_agent", "kp", "default"]
 
 
 class ReconnectRequest(BaseModel):
@@ -313,6 +327,14 @@ class RoomCharacterCreateRequest(BaseModel):
     sheet: dict[str, Any]
 
 
+class RoomCharacterRecommendationRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+
+
+class AIMemberRegenerateRequest(BaseModel):
+    profile_id: int = Field(gt=0)
+
+
 class RetainCharacterRequest(BaseModel):
     profile_id: int = Field(gt=0)
 
@@ -327,3 +349,63 @@ class AddAIMemberRequest(BaseModel):
 class AICharacterRequest(BaseModel):
     profile_id: int = Field(gt=0)
     character: RoomCharacterSpec
+
+
+class NarrativeEvaluationRequest(BaseModel):
+    markdown: str = Field(min_length=1, max_length=500000)
+    title: str = Field(default="", max_length=200)
+    source: str = Field(default="uploaded_markdown", max_length=64)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    previous_evaluation_id: int | None = Field(default=None, gt=0)
+    use_llm: bool | None = None
+
+
+class NarrativeRevisionRequest(BaseModel):
+    markdown: str = Field(min_length=1, max_length=500000)
+    title: str = Field(default="", max_length=200)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    use_llm: bool | None = None
+
+
+class NarrativeRewriteRequest(BaseModel):
+    use_llm: bool | None = None
+    evaluate_use_llm: bool | None = None
+
+
+class NarrativeExperienceStatusRequest(BaseModel):
+    status: str = Field(min_length=2, max_length=24)
+    note: str = Field(default="", max_length=500)
+
+
+class NarrativeJobRequest(BaseModel):
+    kind: Literal["evaluate", "rewrite"] = "evaluate"
+    markdown: str | None = Field(default=None, max_length=500000)
+    title: str = Field(default="", max_length=200)
+    source: str = Field(default="uploaded_markdown", max_length=64)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    use_llm: bool | None = None
+    rewrite: bool = False
+    evaluation_id: int | None = Field(default=None, gt=0)
+
+
+class NarrativeRegressionRequest(BaseModel):
+    baseline_evaluation_ids: list[int] = Field(min_length=1, max_length=100)
+    candidate_evaluation_ids: list[int] = Field(min_length=1, max_length=100)
+
+
+class NarrativeExperienceRolloutRequest(BaseModel):
+    baseline_evaluation_ids: list[int] = Field(min_length=1, max_length=100)
+    candidate_evaluation_ids: list[int] = Field(min_length=1, max_length=100)
+    experience_ids: list[int] = Field(default_factory=list, max_length=100)
+    apply: bool = True
+
+
+class NarrativeExperienceCreateRequest(BaseModel):
+    dimension: str = Field(min_length=2, max_length=48)
+    pattern_key: str = Field(default="", max_length=96)
+    pattern: str = Field(min_length=2, max_length=1000)
+    principle: str = Field(min_length=2, max_length=1000)
+    constraint_text: str = Field(default="", max_length=1200)
+    check_hint: str = Field(default="", max_length=800)
+    status: str = Field(default="candidate", max_length=24)
+    source: str = Field(default="curated", max_length=24)

@@ -195,6 +195,9 @@ class ContextService:
             "pending_dynamic_node",
             "session_overlay",
             "npc_trust",
+            "preset_character_pool",
+            "prep_synopsis_sent",
+            "character_agent_sessions",
         ):
             state.pop(internal_key, None)
         secret_context = self.repo.list_resolved_secret_threads(

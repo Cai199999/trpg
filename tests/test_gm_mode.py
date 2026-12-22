@@ -6,6 +6,7 @@ from app.application.room_service import RoomCreateSpec, RoomService
 from app.infrastructure.db.models import Profile, Room
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
+from support import inline_character
 
 
 def _profiles() -> dict[str, dict]:
@@ -52,7 +53,7 @@ def _gm_room() -> tuple[int, int, int]:
     RoomService().join_room(
         room_id,
         pr["id"],
-        {"source": "pregen", "id": "reporter"},
+        inline_character(),
     )
     return room_id, gm["id"], pr["id"]
 
@@ -99,7 +100,7 @@ def test_gm_room_story_prep_publish_and_approval() -> None:
 
     service.room_chat(room_id, pr_id, "大家好，我准备好了。")
     RoomService().set_room_character(
-        room_id, pr_id, {"source": "pregen", "id": "reporter"}
+        room_id, pr_id, inline_character()
     )
     pending_card = service.get_member_character(room_id, gm_id, pr_member.id)
     assert pending_card["approval_status"] == "pending"
@@ -163,7 +164,7 @@ def test_preset_host_dm_skips_story_prep_and_does_not_inject_brief() -> None:
     RoomService().join_room(
         room_id,
         pr["id"],
-        {"source": "pregen", "id": "reporter"},
+        inline_character(),
     )
     service = GameService()
     for call in (
@@ -179,7 +180,7 @@ def test_preset_host_dm_skips_story_prep_and_does_not_inject_brief() -> None:
         assert raised.code == "STORY_PREP_DISABLED"
 
     RoomService().set_room_character(
-        room_id, pr["id"], {"source": "pregen", "id": "reporter"}
+        room_id, pr["id"], inline_character()
     )
     with db_session() as session:
         repo = GameRepository()

@@ -1,0 +1,424 @@
+{
+  "version": 1,
+  "title": "TRPG Agent 平台功能图谱",
+  "description": "基于真实运行服务 + 浏览器 E2E（真实 deepseek-flash 模型）验证的平台功能图谱。feature 的 steps 对应 E2E 报告的步骤键；后续新增功能只需在 registry 增补节点并补充/复用 E2E 步骤，再运行 scripts/platform_feature_map.py update。",
+  "groups": [
+    {
+      "id": "L1",
+      "title": "L1 入口、接口与账号",
+      "summary": "账号注册/登录、三模式门户、健康检查与规则目录、React 独立入口"
+    },
+    {
+      "id": "L2",
+      "title": "L2 大厅、房间与席位",
+      "summary": "大厅检索与标签、快速匹配、角色库/局外仓库/好友、建房选项、等待区、玩法模式与 KP 注入"
+    },
+    {
+      "id": "L4",
+      "title": "L4 故事准备与内容包",
+      "summary": "生成式故事 draft/正式故事、故事筹备横版对话、筹备候选角色生成、发布房间"
+    },
+    {
+      "id": "L5",
+      "title": "L5 对局编排与主持",
+      "summary": "开局开场、行动 SSE、真实模型叙事、骰子/检定消息、侧栏角色/背包/地图/笔记本"
+    },
+    {
+      "id": "L10",
+      "title": "L10 双前端（Legacy HTML + React）",
+      "summary": "旧版 HTML/JS 与 React 独立构建共用同一套 API 与账号体系"
+    },
+    {
+      "id": "L11",
+      "title": "L11 跨层治理与待补 E2E",
+      "summary": "功能图谱更新链路，以及尚未纳入本次真实 E2E 的平台能力（待后续补步骤）"
+    }
+  ],
+  "features": [
+    {
+      "id": "health_catalog",
+      "group": "L1",
+      "title": "服务健康检查与规则/内容目录",
+      "entry": "GET /health · GET /api/v1/rulesets",
+      "steps": [
+        "health_api"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "auth_session",
+      "group": "L1",
+      "title": "真实账号注册与登录会话",
+      "entry": "POST /api/v1/auth/register · 旧版登录门 / React 注册",
+      "steps": [
+        "legacy_login_modes",
+        "react_lobby_modal"
+      ],
+      "depends_on": [
+        "health_catalog"
+      ]
+    },
+    {
+      "id": "portal_modes",
+      "group": "L1",
+      "title": "三模式入口（CoC / DnD / 自定义）",
+      "entry": "模式选择页（旧版 .mode-card / React ModePage）",
+      "steps": [
+        "legacy_login_modes",
+        "react_lobby_modal"
+      ],
+      "depends_on": [
+        "auth_session"
+      ]
+    },
+    {
+      "id": "lobby_hub",
+      "group": "L2",
+      "title": "大厅检索、标签筛选与快速匹配",
+      "entry": "大厅房间列表 / 快速匹配弹窗 / 标签筛选",
+      "steps": [
+        "lobby_hub"
+      ],
+      "depends_on": [
+        "portal_modes"
+      ]
+    },
+    {
+      "id": "lobby_drawers",
+      "group": "L2",
+      "title": "角色库 / 局外仓库 / 好友入口",
+      "entry": "大厅顶栏抽屉：我的角色、局外仓库、好友",
+      "steps": [
+        "lobby_hub"
+      ],
+      "depends_on": [
+        "lobby_hub"
+      ]
+    },
+    {
+      "id": "room_create_options",
+      "group": "L2",
+      "title": "创建房间选项（故事来源/主持模式/玩法模式）",
+      "entry": "POST /api/v1/rooms · 建房弹窗",
+      "steps": [
+        "create_room_options",
+        "react_lobby_modal"
+      ],
+      "depends_on": [
+        "auth_session"
+      ]
+    },
+    {
+      "id": "play_mode_investigation",
+      "group": "L2",
+      "title": "调查模式：角色只作调查员层次、默认不注入",
+      "entry": "play_mode=investigation · 玩家侧隐藏注入切换",
+      "steps": [
+        "create_room_options",
+        "investigation_room_real"
+      ],
+      "depends_on": [
+        "room_create_options"
+      ]
+    },
+    {
+      "id": "play_mode_roleplay",
+      "group": "L2",
+      "title": "饰演模式：角色与故事高耦合、默认注入",
+      "entry": "play_mode=roleplay · 横版筹备与候选角色",
+      "steps": [
+        "create_room_options",
+        "roleplay_prep_modal_real"
+      ],
+      "depends_on": [
+        "room_create_options"
+      ]
+    },
+    {
+      "id": "waiting_room_flow",
+      "group": "L2",
+      "title": "等待区成员、准备与开局",
+      "entry": "等待区成员列表 / 准备按钮 / 开始游戏",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "depends_on": [
+        "room_create_options"
+      ]
+    },
+    {
+      "id": "waiting_chat",
+      "group": "L2",
+      "title": "等待区聊天",
+      "entry": "等待区聊天输入框",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "depends_on": [
+        "waiting_room_flow"
+      ]
+    },
+    {
+      "id": "preset_host_dm",
+      "group": "L2",
+      "title": "预设故事 + 房主主持人跳过故事筹备",
+      "entry": "story_source=preset + dm_mode=true",
+      "steps": [
+        "preset_host_dm_skip_prep"
+      ],
+      "depends_on": [
+        "room_create_options"
+      ]
+    },
+    {
+      "id": "preset_investigator_rule",
+      "group": "L2",
+      "title": "预设故事隐藏玩法模式选择；非预设角色视为调查员默认不注入",
+      "entry": "创建房间弹窗（旧版/React）+ 房间注入策略",
+      "steps": [
+        "preset_host_dm_skip_prep",
+        "react_lobby_modal"
+      ],
+      "depends_on": [
+        "room_create_options"
+      ],
+      "note": "E2E 验证预设故事下不显示玩法模式选择、非预设提示可见；后端注入规则由单测覆盖：预设角色沿用默认，非预设角色默认 none，KP 显式覆盖优先。"
+    },
+    {
+      "id": "prep_candidates",
+      "group": "L4",
+      "title": "筹备候选角色：按需生成、选用与暗线可见性",
+      "entry": "POST /rooms/{id}/prep-characters/generate · 横版筹备弹窗 / 等待区",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "depends_on": [
+        "play_mode_roleplay"
+      ]
+    },
+    {
+      "id": "kp_injection_policy",
+      "group": "L2",
+      "title": "人类 KP 注入策略（优先级高于玩法模式默认）",
+      "entry": "PUT /rooms/{id}/story-injection · 等待区 KP 注入下拉",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "depends_on": [
+        "play_mode_roleplay"
+      ]
+    },
+    {
+      "id": "story_generation",
+      "group": "L4",
+      "title": "生成式故事 draft 与开局正式故事（真实模型）",
+      "entry": "POST /rooms 生成 draft · 开局 finalize 正式故事",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "depends_on": [
+        "room_create_options"
+      ]
+    },
+    {
+      "id": "story_prep_modal",
+      "group": "L4",
+      "title": "故事筹备横版弹窗与真实筹备对话",
+      "entry": "POST /rooms/{id}/story-chat · 横版弹窗（左对话/右候选+发布）",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "depends_on": [
+        "play_mode_roleplay"
+      ]
+    },
+    {
+      "id": "prep_character_agent",
+      "group": "L4",
+      "title": "筹备 Agent 调用角色 Agent 生成候选角色",
+      "entry": "POST /rooms/{id}/prep-characters/generate（真实角色 Agent）",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "depends_on": [
+        "story_prep_modal"
+      ]
+    },
+    {
+      "id": "publish_room",
+      "group": "L4",
+      "title": "确认筹备稿并发布房间",
+      "entry": "POST /rooms/{id}/publish",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "depends_on": [
+        "story_prep_modal"
+      ]
+    },
+    {
+      "id": "game_start_opening",
+      "group": "L5",
+      "title": "开局与开场叙事（真实模型）",
+      "entry": "POST /rooms/{id}/start · 开场旁白",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "depends_on": [
+        "waiting_room_flow",
+        "story_generation"
+      ]
+    },
+    {
+      "id": "action_sse_real",
+      "group": "L5",
+      "title": "玩家行动提交、SSE 流式与真实模型回合叙事",
+      "entry": "POST /rooms/{id}/actions/stream · 行动输入框",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "depends_on": [
+        "game_start_opening"
+      ]
+    },
+    {
+      "id": "game_sidebar",
+      "group": "L5",
+      "title": "对局侧栏：角色面板、背包、地图、笔记本",
+      "entry": "侧栏角色 / 背包 / 地图 / 笔记本",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "depends_on": [
+        "game_start_opening"
+      ]
+    },
+    {
+      "id": "react_frontend",
+      "group": "L10",
+      "title": "React 独立前端入口、大厅与建房弹窗",
+      "entry": "React Vite 前端（与旧版共用 API 与账号）",
+      "steps": [
+        "react_lobby_modal"
+      ],
+      "depends_on": [
+        "portal_modes"
+      ]
+    },
+    {
+      "id": "legacy_frontend",
+      "group": "L10",
+      "title": "旧版 HTML/JS 前端完整主流程",
+      "entry": "app/static 旧版入口（legacy 模式）",
+      "steps": [
+        "legacy_login_modes",
+        "lobby_hub",
+        "investigation_room_real",
+        "roleplay_prep_modal_real"
+      ],
+      "depends_on": [
+        "portal_modes"
+      ]
+    },
+    {
+      "id": "feature_map_update",
+      "group": "L11",
+      "title": "功能图谱 E2E 报告自动更新链路",
+      "entry": "scripts/platform_feature_map_e2e.cjs + scripts/platform_feature_map.py",
+      "steps": [],
+      "depends_on": [],
+      "note": "由本次交付的脚本与报告产物验证；不单独消耗 LLM 步骤。",
+      "manual_verified": true
+    },
+    {
+      "id": "gm_assist_host_dm",
+      "group": "L11",
+      "title": "人类 KP 的 AI 辅助与角色审批",
+      "entry": "GM Assist 面板 / 角色审批",
+      "steps": [
+        "host_dm_multiplayer_gm_assist"
+      ],
+      "depends_on": [
+        "waiting_room_flow"
+      ],
+      "note": "覆盖：第二玩家加入、角色批准、开启行动审批、人类 KP AI 辅助真实回复、批准玩家行动。"
+    },
+    {
+      "id": "ending_and_retain",
+      "group": "L11",
+      "title": "对局结束、赛后评价与保留角色",
+      "entry": "结束对局 / 赛后反馈面板 / 保留角色",
+      "steps": [
+        "ending_retain_real"
+      ],
+      "depends_on": [
+        "action_sse_real"
+      ],
+      "note": "覆盖：结束对局 → 赛后评分提交 → 保留角色入库；终局节点结局弹窗另见待补节点。"
+    },
+    {
+      "id": "split_scenes_multiplayer",
+      "group": "L11",
+      "title": "多人/分头场景与独立行动隔离",
+      "entry": "分头场景 / solo 行动",
+      "steps": [
+        "host_dm_multiplayer_gm_assist"
+      ],
+      "depends_on": [
+        "game_start_opening"
+      ],
+      "note": "覆盖：双浏览器上下文（KP + 第二玩家）加入/批准/开局，玩家单独行动后出现分头场景；第三方视角隔离未覆盖。"
+    },
+    {
+      "id": "items_warehouse_flow",
+      "group": "L11",
+      "title": "道具背包使用与局外仓库流转",
+      "entry": "背包 / 局外仓库 / 存取",
+      "steps": [
+        "items_warehouse_real"
+      ],
+      "depends_on": [
+        "game_sidebar"
+      ],
+      "note": "覆盖：CoC 全预设《黑鸦堡的雨夜》局内个人背包（4 件随身物品）→ 存入账号仓库 → 移入背包 → 移回仓库（真实 UI）。"
+    },
+    {
+      "id": "feedback_flywheel",
+      "group": "L11",
+      "title": "玩家反馈采集与飞轮评测",
+      "entry": "赞/踩反馈 / 飞轮报告",
+      "steps": [
+        "investigation_room_real",
+        "ending_retain_real"
+      ],
+      "depends_on": [],
+      "note": "覆盖：单条 Agent 输出赞/踩反馈与赛后分维度评分；离线飞轮评估由 CI/脚本另外验证。"
+    },
+    {
+      "id": "story_blueprint_longform",
+      "group": "L11",
+      "title": "故事蓝图阶段审批与长档分层生成",
+      "entry": "Blueprint / Longform / 分层 LLM",
+      "steps": [
+        "blueprint_longform_api"
+      ],
+      "depends_on": [
+        "story_generation"
+      ],
+      "note": "通过已认证真实 API 验证：蓝图阶段驳回/批准、整份批准与锁定、长篇 8 环节启动/记录/顺序守卫/批准；无独立前端页面。"
+    },
+    {
+      "id": "ending_modal_choices",
+      "group": "L11",
+      "title": "终局节点与结局弹窗",
+      "entry": "终局节点 resolve / 结局弹窗 / 末尾评价入口",
+      "steps": [
+        "ending_modal_real"
+      ],
+      "depends_on": [
+        "action_sse_real"
+      ],
+      "note": "覆盖：预设《灯塔最后一夜》真实推进到终局节点，结局徽标、尾声入口与结局弹窗展示。"
+    }
+  ]
+}

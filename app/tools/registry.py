@@ -3955,6 +3955,10 @@ class ToolRegistry:
                 "latency_ms": latency_ms,
                 "usage": response.get("usage") or {},
                 "validator": response.get("validator") or {"ok": True},
+                "used_fallback": bool(
+                    (response.get("meta") or {}).get("used_fallback")
+                ),
+                "meta": response.get("meta") or {},
             },
         )
         a2a = {
@@ -3963,6 +3967,7 @@ class ToolRegistry:
             "latency_ms": latency_ms,
             "usage": response.get("usage") or {},
             "output": output,
+            "meta": response.get("meta") or {},
         }
         return {"item": item_dict, "a2a": a2a}
 

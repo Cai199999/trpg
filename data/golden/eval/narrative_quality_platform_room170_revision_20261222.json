@@ -1,0 +1,653 @@
+{
+  "schema_version": "narrative_platform.v1",
+  "evaluation_id": 2,
+  "artifact_id": 2,
+  "previous_evaluation_id": 1,
+  "status": "completed",
+  "rubric_version": "narrative_quality.v1",
+  "prompt_version": "narrative_quality_eval.v1",
+  "model": "deepseek-flash",
+  "score": 87,
+  "passed": false,
+  "report": {
+    "schema_version": "narrative_quality_eval.v1",
+    "rubric_version": "narrative_quality.v1",
+    "prompt_version": "narrative_quality_eval.v1",
+    "generated_at": "2026-12-22T07:41:34+00:00",
+    "model": "deepseek-flash",
+    "isolation": {
+      "per_story_context": true,
+      "history_injected": false,
+      "story_chars": 11090
+    },
+    "story": {
+      "title": "《别相信镜子》",
+      "metadata": {
+        "room_id": 170,
+        "file": "docs/stories/room_170_别相信镜子.md",
+        "title": "别相信镜子",
+        "rewritten_from_evaluation_id": 1,
+        "rewrite_model": "deepseek-flash",
+        "rewrite_prompt_version": "narrative_rewrite.v1",
+        "rewrite_change_summary": [
+          "将“镜子”从环境装饰提升为核心异常：明确观察廊旧镀银镜会保留延迟残像，并与查房误判、转院记录伪造、用药事故掩盖形成因果链。",
+          "补全 GM 真相：写明责任人佩尔与克兰、露丝仍活着并被藏在负一层旧水疗室、镜面运作规则与交叉验证方式。",
+          "重写全部线索，使 clue_01 至 clue_04 各有独立来源、观察信息与验证动作；删除共用模板长句，并为误导线索指定两条反证路径。",
+          "补全海伦·莫里斯与托比亚斯·格雷的姓名、身份、动机、隐瞒、信任条件、口吻与可提供线索，并加入克兰与佩尔的 NPC 档案。",
+          "将第 4 回合 SAN 失败叙事化为“镜像回避与强迫计数”，并在第 5、6 回合体现为回避镜面、动作变慢与复核成本。",
+          "重写七个结局，分别绑定相信镜像、打破镜面、救人、取证、自保、交易与失败等不同价值取舍及代价。",
+          "统一机构名为“晨露疗养院”，修改第 1 回合玩家行动避免重复开场推门，扩展实际对局到 7 回合并延迟汇合节点。",
+          "让第 3 回合同伴行动分别产出独立信息与信任变化，第 6 回合由玛戈完成对误导线索的独立反证。"
+        ],
+        "rewrite_validation": {
+          "ok": true,
+          "issues": [],
+          "original_chars": 6385,
+          "revised_chars": 11090,
+          "preserved_sections": [
+            "故事梗概",
+            "开场",
+            "人物（NPC）",
+            "关键节点",
+            "线索",
+            "结论",
+            "结局",
+            "世界书",
+            "主角提示（角色创建参考）",
+            "角色要求",
+            "主持人内部真相（GM only）",
+            "本局角色（公开信息）",
+            "实际对局记录"
+          ],
+          "missing_sections": [],
+          "original_clue_count": 6,
+          "revised_clue_count": 6,
+          "original_title": "《别相信镜子》",
+          "revised_title": "《别相信镜子》"
+        }
+      },
+      "sections": [
+        "故事梗概",
+        "开场",
+        "人物（NPC）",
+        "关键节点",
+        "线索",
+        "结论",
+        "结局",
+        "世界书",
+        "主角提示（角色创建参考）",
+        "角色要求",
+        "主持人内部真相（GM only）",
+        "本局角色（公开信息）",
+        "实际对局记录"
+      ],
+      "stats": {
+        "clues": 6,
+        "npcs": 4,
+        "roster": 4,
+        "key_nodes": 5,
+        "endings": 7,
+        "turns": 7
+      }
+    },
+    "deterministic": {
+      "score": 94,
+      "findings": [
+        {
+          "code": "style.boilerplate_repetition",
+          "dimension": "style_originality",
+          "severity": "warning",
+          "title": "跨章节反复出现同一模板化长句/意象",
+          "evidence": "“接下来你们准备怎”×8；“下来你们准备怎么”×8；“来你们准备怎么做”×8；“回合测试玩家Co”×7",
+          "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+          "section": "whole",
+          "pattern_key": "template_boilerplate_repetition"
+        }
+      ]
+    },
+    "llm": {
+      "status": "used",
+      "used": true,
+      "model": "deepseek-flash",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 9833,
+        "completion_tokens": 7229,
+        "total_tokens": 17062,
+        "prompt_tokens_details": {
+          "cached_tokens": 768
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2786
+        },
+        "prompt_cache_hit_tokens": 768,
+        "prompt_cache_miss_tokens": 9065
+      },
+      "dimensions": {
+        "content_fidelity": {
+          "score": 5.0,
+          "summary": "标题、标签、梗概、开场、GM 真相与七个结局都围绕“镜面延迟残像 + 记录篡改 + 过量用药藏匿”这一核心机制；机制在实局中可被验证（同步动作、怀表计时、门牌号 2 与 5 不符、内侧手印）；GM 真相写明了具体责任人、动机、剂量、去向与交叉印证路径，未出现模板替换。"
+        },
+        "clue_diversity": {
+          "score": 4.0,
+          "summary": "clue_01、02a、02b、03、04 与 red herring 的载体类型与验证动作彼此不同（物证、文件拓印、证词加钥匙、现场实验、药柜底联），且设有两条反证路径与两条交叉印证链。扣分点在于 clue_02b 与科拉夜班笔记在“23:40 镜中仍见2号床有人而房间已空”这一事实上信息同构，来源虽不同但信息冗余。"
+        },
+        "npc_specificity": {
+          "score": 4.0,
+          "summary": "海伦、托比亚斯、克兰、佩尔四人均有姓名、身份、动机、隐瞒内容、信任条件、口吻与可提供线索，并与其他线索来源对应。扣分点为实际提供独立线索的科拉与玛戈只在“本局角色”和对局记录中出现，未在人物（NPC）表写明信任条件、口吻与隐瞒项；且科拉与海伦有同夜班、同见证的重叠。"
+        },
+        "san_endings": {
+          "score": 5.0,
+          "summary": "第 4 回合理智检定挂在与核心异常直接相关的反光面和水汽场景，失败以“镜像回避与强迫计数”具体叙事化，并给出机制后果（镜面调查受惩罚骰、每次需多花一次动作确认门锁人数），第 6 回合真实兑现为动作变慢需同伴复核。七个结局分别对应相信镜像、先用残像取证再封镜、救人、与知情者并肩、自保取证、交易共谋、失败，代价各不相同且回扣核心机制。"
+        },
+        "pacing_playtest": {
+          "score": 4.0,
+          "summary": "实际 7 回合落在 6–8 回合区间；第 1 回合玩家行动未重复开场已发生的对话与凝视，而是转入登记簿与镜框底槽调查；核心异常至少出现三次可验证现象（第 1 回合内侧擦痕、第 4 回合延迟倒影与多余人影、第 6 回合同步动作与手印）；第 3 回合同伴行动产出三条独立信息与信任变化。扣分点：第 3 回合玩家已声明“分头核对…到走廊窗台汇合”，与第 5–6 回合的“汇合”节点在语义上重复，削弱延迟汇合的节奏设计。"
+        },
+        "style_originality": {
+          "score": 3.0,
+          "summary": "语言本身与故事机制贴合度较好，未照搬参考文本的具体机构或事故意象，但每回合收尾几乎固定使用同一提问句（“接下来，你们准备怎么做？”及其变体出现八次），构成结构性模板复用，第 2 回合仅换主语保持同一骨架。"
+        },
+        "narrative_craft": {
+          "score": 3.0,
+          "summary": "因果链总体闭合，场景细节基本都服务于调查与选择；但存在两处事实矛盾：第 5 回合海伦已当面交出夜班交接便条并由托比亚斯在便条背面画图，第 6 回合玩家仍“用旧钥匙打开储物柜取便条”；转院登记册在第 2 回合 KP 叙事中为“少了一整页”，在梗概、clue_02a 与线索描述中为“撕去一角”。此外海伦与科拉同为夜班见证者却互不引用，可信度略弱。"
+        }
+      },
+      "score": 80.3,
+      "issues": [
+        {
+          "dimension": "style_originality",
+          "severity": "warning",
+          "code": "style.boilerplate_repetition",
+          "title": "每回合收尾固定复用同一提问句",
+          "evidence": "第 1–7 回合 KP 叙事结尾反复出现“接下来，你们准备怎么做？”以及“接下来，你们打算从这份记录里先抓住哪一处不放？”，与开场“接下来，你们准备怎么做？”构成同骨架回收，全篇八次。",
+          "suggestion": "按当回合情境改写收尾：第 2 回合以文件时间矛盾发问（如追问填写时间与补签顺序），第 4 回合以症状限制发问（在不能直视反光面的前提下如何继续），第 6 回合以是否进入负一层发问；禁止各回合共用同一提问骨架。",
+          "section": "实际对局记录",
+          "source": "llm",
+          "pattern_key": "style.boilerplate_repetition"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "error",
+          "code": "continuity.item_handover_conflict",
+          "title": "便条交付时点与后续获取动作互相矛盾",
+          "evidence": "第 5 回合 KP 叙事：“她交出夜班交接便条…他把侧廊消防门和左端地下通道的位置画在便条背面”；第 6 回合玩家行动仍为“我用旧钥匙打开储物柜取便条”，KP 叙事又说“储物柜里除了夜班交接便条，还有一小片被撕下的查房记录”。",
+          "suggestion": "二选其一：让第 5 回合只交出钥匙与口头证词，将便条与撕下的查房记录都留在储物柜、由第 6 回合用钥匙取得；或把第 6 回合的柜内发现改为第二件物品（如备用查房底稿），并明确托比亚斯的通道草图另纸绘制。",
+          "section": "实际对局记录",
+          "source": "llm",
+          "pattern_key": "continuity.item_handover_conflict"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "warning",
+          "code": "continuity.document_damage_mismatch",
+          "title": "同一份转院登记册的损毁程度描述不一致",
+          "evidence": "梗概与 clue_02a 写“转院页被撕去一角”；第 2 回合 KP 叙事写“封闭病栋的转院登记册少了一整页，撕裂边缘还带着新纸的毛糙”。",
+          "suggestion": "统一为一种损毁形态：若保留“撕去一角”，则第 2 回合应描述为“页角缺失导致转院去向与签署栏不全，下一页留下复写压痕”；若保留“缺一整页”，则同步修改梗概、clue_02a、结论与 GM 真相中的措辞。",
+          "section": "线索 / 实际对局记录",
+          "source": "llm",
+          "pattern_key": "continuity.document_damage_mismatch"
+        },
+        {
+          "dimension": "clue_diversity",
+          "severity": "warning",
+          "code": "clue.same_event_testimony_duplication",
+          "title": "两条证词线索共享同一时点同一现象",
+          "evidence": "clue_02b：“她承认23:40查房时镜中仍映出露丝坐在2号床，实际房间已空”；科拉夜班笔记（第 3 回合）：“她承认23:40那一轮，自己从水汽里看见露丝坐在2号床，可推开房门时床是空的”。",
+          "suggestion": "拆分两人信息：海伦只保留“担架轮向左端楼梯移动、补签经过、储物柜钥匙”，科拉的笔记改为另一时刻或另一类信息（如换药推车声音与药房领药时间不符、被撕去的那几页记录的是谁的值班），避免两条线索重复同一事实。",
+          "section": "线索",
+          "source": "llm",
+          "pattern_key": "clue.same_event_testimony_duplication"
+        },
+        {
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "code": "npc.missing_profile_for_clue_bearing_actor",
+          "title": "提供独立线索的行动者未进入 NPC 档案",
+          "evidence": "科拉·惠特菲尔德与玛戈·伦德格伦在第 3、6 回合分别提供夜班笔记、药房底联与侧门反证，并存在信任条件（科拉要求先保证病人安全、玛戈要求不先暴露姓名），但“人物（NPC）”章节仅列出海伦、托比亚斯、克兰、佩尔。",
+          "suggestion": "在人物（NPC）章节补入科拉与玛戈两条条目，写明身份、动机、隐瞒内容（如科拉担心自己值班失职被追责、玛戈受审计流程约束）、信任条件、口吻与可提供线索，并在 GM 真相或世界书中说明两人与海伦的夜班关系及彼此信息不共享的原因。",
+          "section": "人物（NPC）",
+          "source": "llm",
+          "pattern_key": "npc.missing_profile_for_clue_bearing_actor"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "info",
+          "code": "pacing.early_meeting_overlap",
+          "title": "前段出现汇合行为，与正式汇合节点语义重叠",
+          "evidence": "第 3 回合玩家行动：“把结果带到走廊窗台汇合”；第 5、6 回合节点推进才分别到“汇合：疗养院的阴影”。",
+          "suggestion": "将第 3 回合措辞改为“各自带回走廊交换口头情报，未整理成完整时间线”，并在汇合节点明确写出“三份记录拼合成完整时间线”这一增量，使汇合节点保留独立价值。",
+          "section": "实际对局记录",
+          "source": "llm",
+          "pattern_key": "pacing.early_meeting_overlap"
+        }
+      ],
+      "rewrite_guidance": "以“核心异常可被实验验证”为骨架保留现有因果链：物证方向、文件时间、目击证词、现场实验、现场药单须各自承担一段不可替代的信息，禁止任两条线索共享同一时点同一现象。所有 NPC（含提供线索的同伴）必须写明身份、动机、隐瞒项、信任条件与口吻，且其证词不得与现有档案冲突。对局记录部分要像真实对局而非模板：每回合收尾提问必须由当回合新信息生成，禁止跨回合复用同一收尾骨架；物品交付、文档损毁、门锁状态等物理状态在回合之间必须单向推进且前后一致。理智失败的后果要在后续回合被兑现为具体动作代价（如受罚、需他人复核、额外动作），而非仅记录数值。结局保持按价值取舍分组（取证、救人、结盟、自保、交易、失败、毁灭），每个结局的代价要与核心机制直接挂钩。"
+    },
+    "findings": [
+      {
+        "code": "style.boilerplate_repetition",
+        "dimension": "style_originality",
+        "severity": "warning",
+        "title": "跨章节反复出现同一模板化长句/意象",
+        "evidence": "“接下来你们准备怎”×8；“下来你们准备怎么”×8；“来你们准备怎么做”×8；“回合测试玩家Co”×7",
+        "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "section": "whole",
+        "pattern_key": "template_boilerplate_repetition",
+        "source": "deterministic"
+      },
+      {
+        "dimension": "style_originality",
+        "severity": "warning",
+        "code": "style.boilerplate_repetition",
+        "title": "每回合收尾固定复用同一提问句",
+        "evidence": "第 1–7 回合 KP 叙事结尾反复出现“接下来，你们准备怎么做？”以及“接下来，你们打算从这份记录里先抓住哪一处不放？”，与开场“接下来，你们准备怎么做？”构成同骨架回收，全篇八次。",
+        "suggestion": "按当回合情境改写收尾：第 2 回合以文件时间矛盾发问（如追问填写时间与补签顺序），第 4 回合以症状限制发问（在不能直视反光面的前提下如何继续），第 6 回合以是否进入负一层发问；禁止各回合共用同一提问骨架。",
+        "section": "实际对局记录",
+        "source": "llm",
+        "pattern_key": "style.boilerplate_repetition"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "error",
+        "code": "continuity.item_handover_conflict",
+        "title": "便条交付时点与后续获取动作互相矛盾",
+        "evidence": "第 5 回合 KP 叙事：“她交出夜班交接便条…他把侧廊消防门和左端地下通道的位置画在便条背面”；第 6 回合玩家行动仍为“我用旧钥匙打开储物柜取便条”，KP 叙事又说“储物柜里除了夜班交接便条，还有一小片被撕下的查房记录”。",
+        "suggestion": "二选其一：让第 5 回合只交出钥匙与口头证词，将便条与撕下的查房记录都留在储物柜、由第 6 回合用钥匙取得；或把第 6 回合的柜内发现改为第二件物品（如备用查房底稿），并明确托比亚斯的通道草图另纸绘制。",
+        "section": "实际对局记录",
+        "source": "llm",
+        "pattern_key": "continuity.item_handover_conflict"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "warning",
+        "code": "continuity.document_damage_mismatch",
+        "title": "同一份转院登记册的损毁程度描述不一致",
+        "evidence": "梗概与 clue_02a 写“转院页被撕去一角”；第 2 回合 KP 叙事写“封闭病栋的转院登记册少了一整页，撕裂边缘还带着新纸的毛糙”。",
+        "suggestion": "统一为一种损毁形态：若保留“撕去一角”，则第 2 回合应描述为“页角缺失导致转院去向与签署栏不全，下一页留下复写压痕”；若保留“缺一整页”，则同步修改梗概、clue_02a、结论与 GM 真相中的措辞。",
+        "section": "线索 / 实际对局记录",
+        "source": "llm",
+        "pattern_key": "continuity.document_damage_mismatch"
+      },
+      {
+        "dimension": "clue_diversity",
+        "severity": "warning",
+        "code": "clue.same_event_testimony_duplication",
+        "title": "两条证词线索共享同一时点同一现象",
+        "evidence": "clue_02b：“她承认23:40查房时镜中仍映出露丝坐在2号床，实际房间已空”；科拉夜班笔记（第 3 回合）：“她承认23:40那一轮，自己从水汽里看见露丝坐在2号床，可推开房门时床是空的”。",
+        "suggestion": "拆分两人信息：海伦只保留“担架轮向左端楼梯移动、补签经过、储物柜钥匙”，科拉的笔记改为另一时刻或另一类信息（如换药推车声音与药房领药时间不符、被撕去的那几页记录的是谁的值班），避免两条线索重复同一事实。",
+        "section": "线索",
+        "source": "llm",
+        "pattern_key": "clue.same_event_testimony_duplication"
+      },
+      {
+        "dimension": "npc_specificity",
+        "severity": "warning",
+        "code": "npc.missing_profile_for_clue_bearing_actor",
+        "title": "提供独立线索的行动者未进入 NPC 档案",
+        "evidence": "科拉·惠特菲尔德与玛戈·伦德格伦在第 3、6 回合分别提供夜班笔记、药房底联与侧门反证，并存在信任条件（科拉要求先保证病人安全、玛戈要求不先暴露姓名），但“人物（NPC）”章节仅列出海伦、托比亚斯、克兰、佩尔。",
+        "suggestion": "在人物（NPC）章节补入科拉与玛戈两条条目，写明身份、动机、隐瞒内容（如科拉担心自己值班失职被追责、玛戈受审计流程约束）、信任条件、口吻与可提供线索，并在 GM 真相或世界书中说明两人与海伦的夜班关系及彼此信息不共享的原因。",
+        "section": "人物（NPC）",
+        "source": "llm",
+        "pattern_key": "npc.missing_profile_for_clue_bearing_actor"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "info",
+        "code": "pacing.early_meeting_overlap",
+        "title": "前段出现汇合行为，与正式汇合节点语义重叠",
+        "evidence": "第 3 回合玩家行动：“把结果带到走廊窗台汇合”；第 5、6 回合节点推进才分别到“汇合：疗养院的阴影”。",
+        "suggestion": "将第 3 回合措辞改为“各自带回走廊交换口头情报，未整理成完整时间线”，并在汇合节点明确写出“三份记录拼合成完整时间线”这一增量，使汇合节点保留独立价值。",
+        "section": "实际对局记录",
+        "source": "llm",
+        "pattern_key": "pacing.early_meeting_overlap"
+      }
+    ],
+    "revision_brief": [
+      {
+        "priority": "P1",
+        "section": "whole",
+        "target": "跨章节反复出现同一模板化长句/意象",
+        "issue": "“接下来你们准备怎”×8；“下来你们准备怎么”×8；“来你们准备怎么做”×8；“回合测试玩家Co”×7",
+        "instruction": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "acceptance_check": "style.boilerplate_repetition",
+        "source": "deterministic",
+        "code": "style.boilerplate_repetition"
+      },
+      {
+        "priority": "P0",
+        "section": "实际对局记录",
+        "target": "第 1–7 回合 KP 叙事收尾句",
+        "issue": "各回合固定复用同一提问骨架，形成模板化表达。",
+        "instruction": "为每一回合单独写收尾提问，绑定当回合获得的具体信息（转院页时间矛盾、镜框纤维、断电签名、理智失败症状、海伦的担架去向、镜面延迟与门牌不符、旧水疗室现场），删去“接下来，你们准备怎么做？”等通用问句，开场收尾同样改写。",
+        "acceptance_check": "检索“接下来”类提问骨架在全篇出现不超过 1 次，且各回合收尾句均含当回合专属信息。",
+        "source": "llm"
+      },
+      {
+        "priority": "P0",
+        "section": "实际对局记录",
+        "target": "第 5、6 回合的夜班交接便条交付",
+        "issue": "第 5 回合已当面交出便条并由托比亚斯在背面画图，第 6 回合又从储物柜取便条。",
+        "instruction": "第 5 回合改为海伦交出观察廊储物柜旧钥匙、口述 23:40 见闻，强调便条她不敢随身携带；第 6 回合凭钥匙开柜取得交接便条与撕下的查房记录，托比亚斯的通道草图改为另纸手绘或口述路线。",
+        "acceptance_check": "全流程中每件物品只有一个首次获取时点；第 5 回合结束时便条尚未易手，第 7 回合离场前玩家持有物品清单与各回合一致。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "线索 / 故事梗概 / 结论 / 实际对局记录",
+        "target": "clue_02a 与第 2 回合的转院登记册损毁描述",
+        "issue": "“撕去一角”与“少了一整页”并存。",
+        "instruction": "统一采用一种损毁形态并同步修改梗概、clue_02a、结论、GM 真相与第 2 回合 KP 叙事；若采用“撕去一角”，需说明缺角正落在转院去向与签署栏，下一页仍留复写压痕。",
+        "acceptance_check": "以“页/角”相关关键词检索，全篇对同一份登记册的损毁形态表述一致。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "线索",
+        "target": "clue_02b 与科拉夜班笔记的信息分工",
+        "issue": "两条线索在同一时点描述同一现象，信息同构。",
+        "instruction": "将“23:40 镜中仍见2号床有人”只保留在科拉夜班笔记一条，海伦的证词改为提供“担架轮向左端楼梯移动、补签经过、储物柜钥匙、对佩尔的观察”；同时说明两人因值班交接与恐惧互不交换记录。",
+        "acceptance_check": "clue_02b 与科拉笔记的“独有信息”字段互不重叠，且彼此仍能交叉印证同一时间线。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "人物（NPC）",
+        "target": "科拉·惠特菲尔德与玛戈·伦德格伦条目",
+        "issue": "两名提供独立线索的行动者缺少正式档案。",
+        "instruction": "补写两条 NPC 条目，含身份、动机、隐瞒内容、信任条件、口吻与可提供线索，并与第 3、6 回合的实际表述一致（科拉要求先保证病人安全；玛戈要求不先曝光姓名、须核对原始凭证）。",
+        "acceptance_check": "人物章节每名行动者都有五项字段，且第 3、6 回合的对话与信任触发条件与档案逐条对应。",
+        "source": "llm"
+      },
+      {
+        "priority": "P2",
+        "section": "实际对局记录",
+        "target": "第 3 回合玩家行动措辞",
+        "issue": "“到走廊窗台汇合”与汇合节点重叠，削弱延迟汇合。",
+        "instruction": "改为“分头核对后在走廊口头交换发现，暂不整理成完整线索链”，并在汇合节点明确以三份记录拼出时间线作为增量。",
+        "acceptance_check": "第 3 回合文本不含“汇合”字样，汇合节点保留独有的信息整合产出。",
+        "source": "llm"
+      }
+    ],
+    "deidentified_experiences": [
+      {
+        "dimension": "style_originality",
+        "pattern_key": "template_boilerplate_repetition",
+        "pattern": "跨章节反复出现同一模板化长句或固定意象",
+        "principle": "黄金集只提供结构节奏参照，不复用具体短语与意象",
+        "constraint_text": "限制模板句复现，按当前故事语境生成独立表达",
+        "check_hint": "统计跨章节 n-gram 重复频次，复核是否为固定模板泄漏"
+      },
+      {
+        "dimension": "style_originality",
+        "pattern_key": "scene_closing_question_boilerplate",
+        "pattern": "各回合或各章节以同一提问骨架反复收尾，仅替换主语或个别词，形成可见的语言模板。",
+        "principle": "收尾问句应当是该回合新信息的产物，而非固定句式。",
+        "constraint_text": "任何单一提问骨架在全篇出现不得超过一次；每回合收尾须嵌入该回合独有的事实、限制或代价。",
+        "check_hint": "统计各回合末句的句式重合度，若存在同一模板问句重复两次以上即判问题。"
+      },
+      {
+        "dimension": "narrative_craft",
+        "pattern_key": "item_state_handover_contradiction",
+        "pattern": "某件信息载体或物品在一回合中已被当面交付，后续回合又出现一次从存放处取得同一物品的动作。",
+        "principle": "物品与信息的流转状态须单向推进，获取动作与持有清单严格对账。",
+        "constraint_text": "每件关键物品只设一个首次获取时点；交付、交出、取出三类动作不得对同一物品重复发生，后续回合只能引用或核对该物品。",
+        "check_hint": "列出全部关键物品的获取回合与持有者，检查是否有同一物品出现两次“获得/交出”动作。"
+      },
+      {
+        "dimension": "narrative_craft",
+        "pattern_key": "某核心机制_damage_description_drift",
+        "pattern": "同一份关键文档的损毁形态在概览、线索条目与实局叙事中描述不同（缺失范围、撕口位置、是否留有压痕）。",
+        "principle": "文档的物理状态是推理证据的一部分，必须在所有章节保持同一形态并与可验证细节匹配。",
+        "constraint_text": "为每份关键文档设定唯一损毁形态与验证方式，并在所有提及处使用同一表述；不同章节不得使用数量或部位不同的损毁词。",
+        "check_hint": "检索损毁相关词条，逐文档比对概览、线索、结论与实局描写的形态是否一致。"
+      },
+      {
+        "dimension": "clue_diversity",
+        "pattern_key": "duplicate_某核心机制_same_timestamp",
+        "pattern": "两条来源不同的证词线索描述同一时间点、同一现象，仅叙述者不同，导致信息同构。",
+        "principle": "证人数量不等于线索数量；每名证人的独有信息必须落在不同事实、不同时间点或不同感知通道上。",
+        "constraint_text": "同一可观察现象只允许一条证词线索承载其核心描述；其余证词须提供互补事实（转移方向、程序异常、时间差、矛盾点）。",
+        "check_hint": "比对各证词线索的“独有信息”字段，若出现同一时间点加同一现象的描述即判重复。"
+      },
+      {
+        "dimension": "npc_specificity",
+        "pattern_key": "clue_bearing_actor_without_profile",
+        "pattern": "在实际流程中提供独立线索并表现出信任条件的行动者，未进入人物档案，仅以一次性对白出现。",
+        "principle": "凡承担线索供给的行动者都需要完整人物档案，否则其信息与信任门槛无法被稳定复用。",
+        "constraint_text": "所有提供线索的行动者都必须具备身份、动机、隐瞒项、信任条件与口吻字段；同职能角色之间的信息隔离需给出可验证的理由。",
+        "check_hint": "交叉核对“可提供线索”来源列表与人物档案列表，两者应完全覆盖。"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "pattern_key": "early_convergence_wording_overlap",
+        "pattern": "前段回合已出现全员汇合或信息汇总的动作描述，后段又设置正式的汇合节点，造成结构节奏重叠。",
+        "principle": "汇合节点应代表信息链首次闭合，而非人员首次碰面；前段只能写局部情报交换。",
+        "constraint_text": "在正式汇合节点之前，回合描述不得使用“汇合/汇总/拼成完整线索”等表述；汇合节点须明确给出新增的信息整合产出。",
+        "check_hint": "检查汇合节点之前各回合的叙述用词，若已出现汇合语义且节点未产生新整合结果即判重叠。"
+      }
+    ],
+    "deidentification": {
+      "story_specific_terms_masked": [],
+      "overlap_masked": 2
+    },
+    "overall": {
+      "score": 87,
+      "passed": false,
+      "hard_gate_failed": [
+        "continuity.item_handover_conflict"
+      ],
+      "counts": {
+        "errors": 1,
+        "warnings": 5,
+        "infos": 1
+      }
+    },
+    "revision": {
+      "source_evaluation_id": 1,
+      "model": "deepseek-flash",
+      "usage": {
+        "prompt_tokens": 10373,
+        "completion_tokens": 28835,
+        "total_tokens": 39208,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 20406
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 10373
+      },
+      "prompt_version": "narrative_rewrite.v1",
+      "change_summary": [
+        "将“镜子”从环境装饰提升为核心异常：明确观察廊旧镀银镜会保留延迟残像，并与查房误判、转院记录伪造、用药事故掩盖形成因果链。",
+        "补全 GM 真相：写明责任人佩尔与克兰、露丝仍活着并被藏在负一层旧水疗室、镜面运作规则与交叉验证方式。",
+        "重写全部线索，使 clue_01 至 clue_04 各有独立来源、观察信息与验证动作；删除共用模板长句，并为误导线索指定两条反证路径。",
+        "补全海伦·莫里斯与托比亚斯·格雷的姓名、身份、动机、隐瞒、信任条件、口吻与可提供线索，并加入克兰与佩尔的 NPC 档案。",
+        "将第 4 回合 SAN 失败叙事化为“镜像回避与强迫计数”，并在第 5、6 回合体现为回避镜面、动作变慢与复核成本。",
+        "重写七个结局，分别绑定相信镜像、打破镜面、救人、取证、自保、交易与失败等不同价值取舍及代价。",
+        "统一机构名为“晨露疗养院”，修改第 1 回合玩家行动避免重复开场推门，扩展实际对局到 7 回合并延迟汇合节点。",
+        "让第 3 回合同伴行动分别产出独立信息与信任变化，第 6 回合由玛戈完成对误导线索的独立反证。"
+      ],
+      "addressed_issue_codes": [
+        "fidelity.title_truth_missing_anchors",
+        "title_mechanism_unrealized",
+        "gm_truth_under_specified",
+        "clue.repetitive_pattern",
+        "clue_template_isomorphism",
+        "red_herring_weak_counterevidence",
+        "npc.thin_profile",
+        "npc.profile_dimensions_missing",
+        "npc_thin_profile",
+        "san.consequence_not_narrated",
+        "san_numeric_only",
+        "ending.choices_thin",
+        "ending_template_thin",
+        "pacing.fast_resolution",
+        "pacing_fast_resolution",
+        "opening_action_duplicate",
+        "continuity_institution_name",
+        "companion_actions_not_consequential",
+        "style.boilerplate_repetition",
+        "boilerplate_repetition"
+      ],
+      "validation": {
+        "ok": true,
+        "issues": [],
+        "original_chars": 6385,
+        "revised_chars": 11090,
+        "preserved_sections": [
+          "故事梗概",
+          "开场",
+          "人物（NPC）",
+          "关键节点",
+          "线索",
+          "结论",
+          "结局",
+          "世界书",
+          "主角提示（角色创建参考）",
+          "角色要求",
+          "主持人内部真相（GM only）",
+          "本局角色（公开信息）",
+          "实际对局记录"
+        ],
+        "missing_sections": [],
+        "original_clue_count": 6,
+        "revised_clue_count": 6,
+        "original_title": "《别相信镜子》",
+        "revised_title": "《别相信镜子》"
+      }
+    }
+  },
+  "created_at": "2026-12-22T07:41:34.700219",
+  "artifact": {
+    "schema_version": "narrative_platform.v1",
+    "artifact_id": 2,
+    "title": "别相信镜子",
+    "source": "auto_rewrite_submission",
+    "content_hash": "ae33baf902a2df6e667ae5f94e63af13d83b40c51456dcd4e8c11090c72540c0",
+    "metadata": {
+      "room_id": 170,
+      "file": "docs/stories/room_170_别相信镜子.md",
+      "title": "别相信镜子",
+      "rewritten_from_evaluation_id": 1,
+      "rewrite_model": "deepseek-flash",
+      "rewrite_prompt_version": "narrative_rewrite.v1",
+      "rewrite_change_summary": [
+        "将“镜子”从环境装饰提升为核心异常：明确观察廊旧镀银镜会保留延迟残像，并与查房误判、转院记录伪造、用药事故掩盖形成因果链。",
+        "补全 GM 真相：写明责任人佩尔与克兰、露丝仍活着并被藏在负一层旧水疗室、镜面运作规则与交叉验证方式。",
+        "重写全部线索，使 clue_01 至 clue_04 各有独立来源、观察信息与验证动作；删除共用模板长句，并为误导线索指定两条反证路径。",
+        "补全海伦·莫里斯与托比亚斯·格雷的姓名、身份、动机、隐瞒、信任条件、口吻与可提供线索，并加入克兰与佩尔的 NPC 档案。",
+        "将第 4 回合 SAN 失败叙事化为“镜像回避与强迫计数”，并在第 5、6 回合体现为回避镜面、动作变慢与复核成本。",
+        "重写七个结局，分别绑定相信镜像、打破镜面、救人、取证、自保、交易与失败等不同价值取舍及代价。",
+        "统一机构名为“晨露疗养院”，修改第 1 回合玩家行动避免重复开场推门，扩展实际对局到 7 回合并延迟汇合节点。",
+        "让第 3 回合同伴行动分别产出独立信息与信任变化，第 6 回合由玛戈完成对误导线索的独立反证。"
+      ],
+      "rewrite_validation": {
+        "ok": true,
+        "issues": [],
+        "original_chars": 6385,
+        "revised_chars": 11090,
+        "preserved_sections": [
+          "故事梗概",
+          "开场",
+          "人物（NPC）",
+          "关键节点",
+          "线索",
+          "结论",
+          "结局",
+          "世界书",
+          "主角提示（角色创建参考）",
+          "角色要求",
+          "主持人内部真相（GM only）",
+          "本局角色（公开信息）",
+          "实际对局记录"
+        ],
+        "missing_sections": [],
+        "original_clue_count": 6,
+        "revised_clue_count": 6,
+        "original_title": "《别相信镜子》",
+        "revised_title": "《别相信镜子》"
+      }
+    },
+    "created_at": "2026-12-22T07:40:45.798593+00:00"
+  },
+  "experiences_stored": 7,
+  "rewrite": {
+    "source_evaluation_id": 1,
+    "model": "deepseek-flash",
+    "usage": {
+      "prompt_tokens": 10373,
+      "completion_tokens": 28835,
+      "total_tokens": 39208,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 20406
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 10373
+    },
+    "prompt_version": "narrative_rewrite.v1",
+    "change_summary": [
+      "将“镜子”从环境装饰提升为核心异常：明确观察廊旧镀银镜会保留延迟残像，并与查房误判、转院记录伪造、用药事故掩盖形成因果链。",
+      "补全 GM 真相：写明责任人佩尔与克兰、露丝仍活着并被藏在负一层旧水疗室、镜面运作规则与交叉验证方式。",
+      "重写全部线索，使 clue_01 至 clue_04 各有独立来源、观察信息与验证动作；删除共用模板长句，并为误导线索指定两条反证路径。",
+      "补全海伦·莫里斯与托比亚斯·格雷的姓名、身份、动机、隐瞒、信任条件、口吻与可提供线索，并加入克兰与佩尔的 NPC 档案。",
+      "将第 4 回合 SAN 失败叙事化为“镜像回避与强迫计数”，并在第 5、6 回合体现为回避镜面、动作变慢与复核成本。",
+      "重写七个结局，分别绑定相信镜像、打破镜面、救人、取证、自保、交易与失败等不同价值取舍及代价。",
+      "统一机构名为“晨露疗养院”，修改第 1 回合玩家行动避免重复开场推门，扩展实际对局到 7 回合并延迟汇合节点。",
+      "让第 3 回合同伴行动分别产出独立信息与信任变化，第 6 回合由玛戈完成对误导线索的独立反证。"
+    ],
+    "addressed_issue_codes": [
+      "fidelity.title_truth_missing_anchors",
+      "title_mechanism_unrealized",
+      "gm_truth_under_specified",
+      "clue.repetitive_pattern",
+      "clue_template_isomorphism",
+      "red_herring_weak_counterevidence",
+      "npc.thin_profile",
+      "npc.profile_dimensions_missing",
+      "npc_thin_profile",
+      "san.consequence_not_narrated",
+      "san_numeric_only",
+      "ending.choices_thin",
+      "ending_template_thin",
+      "pacing.fast_resolution",
+      "pacing_fast_resolution",
+      "opening_action_duplicate",
+      "continuity_institution_name",
+      "companion_actions_not_consequential",
+      "style.boilerplate_repetition",
+      "boilerplate_repetition"
+    ],
+    "validation": {
+      "ok": true,
+      "issues": [],
+      "original_chars": 6385,
+      "revised_chars": 11090,
+      "preserved_sections": [
+        "故事梗概",
+        "开场",
+        "人物（NPC）",
+        "关键节点",
+        "线索",
+        "结论",
+        "结局",
+        "世界书",
+        "主角提示（角色创建参考）",
+        "角色要求",
+        "主持人内部真相（GM only）",
+        "本局角色（公开信息）",
+        "实际对局记录"
+      ],
+      "missing_sections": [],
+      "original_clue_count": 6,
+      "revised_clue_count": 6,
+      "original_title": "《别相信镜子》",
+      "revised_title": "《别相信镜子》"
+    }
+  }
+}

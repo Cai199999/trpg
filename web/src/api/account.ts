@@ -10,6 +10,7 @@ export interface CharacterItem {
   favorite?: boolean;
   retained?: boolean;
   avatar?: string | null;
+  theme_color?: string;
   occupation?: string;
   background?: string;
   tags?: string[];

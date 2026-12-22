@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>叙事质量中台 · trpg-agent</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0d1117; --panel: #151b23; --panel2: #1b2430; --line: #2a3542;
+        --text: #e6edf3; --muted: #8b98a5; --accent: #58a6ff;
+        --green: #3fb950; --amber: #d29922; --red: #f85149; --violet: #bc8cff;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif; }
+      a { color: var(--accent); }
+      .wrap { max-width: 1280px; margin: 0 auto; padding: 18px 18px 60px; }
+      .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; background: linear-gradient(135deg, #172233, #151b23); border: 1px solid var(--line); border-radius: 16px; }
+      .topbar h1 { margin: 0; font-size: 22px; }
+      .topbar .eyebrow { color: var(--accent); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 2px; }
+      .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .muted { color: var(--muted); font-size: 12px; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 14px; }
+      .card h2, .card h3 { margin: 0 0 10px; }
+      .card h2 { font-size: 17px; }
+      .card h3 { font-size: 14px; }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+      .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+      .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+      .stat span { color: var(--muted); font-size: 12px; }
+      button, .btn { cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 7px 12px; font: inherit; }
+      button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+      button.ghost { background: transparent; }
+      button.danger { border-color: #6e2b2b; color: #ff9b9b; }
+      button.small { padding: 4px 8px; font-size: 12px; }
+      button:disabled { opacity: .55; cursor: wait; }
+      textarea, input[type="text"], select { width: 100%; background: #0f151d; color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; font: inherit; }
+      textarea { min-height: 130px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+      input[type="file"] { color: var(--muted); font-size: 12px; }
+      label.check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+      .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .spacer { flex: 1; }
+      .pill { display: inline-block; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+      .pill.error { color: #ff9b9b; border-color: #6e2b2b; background: rgba(248,81,73,.08); }
+      .pill.warning { color: #f2cc60; border-color: #6b5422; background: rgba(210,153,34,.08); }
+      .pill.info { color: #a5d6ff; border-color: #2b4b6b; background: rgba(88,166,255,.08); }
+      .pill.ok { color: #7ee787; border-color: #2b5a37; background: rgba(63,185,80,.08); }
+      .pill.pending { color: #f2cc60; border-color: #6b5422; }
+      .pill.failed { color: #ff9b9b; border-color: #6e2b2b; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { text-align: left; vertical-align: top; padding: 7px 8px; border-bottom: 1px solid #202a36; }
+      th { color: var(--muted); font-weight: 500; }
+      .scroll { max-height: 320px; overflow: auto; }
+      .bar { height: 6px; background: #26313f; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+      .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+      .dim-row { margin-bottom: 8px; }
+      .dim-head { display: flex; justify-content: space-between; font-size: 12px; gap: 8px; }
+      .empty { color: var(--muted); font-size: 12px; padding: 12px 0; }
+      pre.diff { max-height: 320px; overflow: auto; background: #0b1017; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 11px; white-space: pre-wrap; word-break: break-word; }
+      .finding { padding: 8px 0; border-bottom: 1px dashed #202a36; }
+      .finding:last-child { border-bottom: 0; }
+      .finding-title { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-weight: 600; }
+      .finding p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+      .brief { padding: 9px 0; border-bottom: 1px dashed #202a36; }
+      .brief:last-child { border-bottom: 0; }
+      .brief p { margin: 3px 0 0; font-size: 12px; }
+      .toast { position: fixed; right: 18px; bottom: 18px; z-index: 50; max-width: 420px; padding: 10px 14px; border-radius: 10px; background: #1f2937; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.4); display: none; }
+      .toast.show { display: block; }
+      .job-item { padding: 6px 0; border-bottom: 1px dashed #202a36; font-size: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .tab { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+      .tab button.active { border-color: var(--accent); color: var(--accent); }
+      @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .stats { grid-template-columns: repeat(2, 1fr); } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Narrative Quality Middle Platform</p>
+          <h1>叙事质量中台</h1>
+          <span class="muted" id="meta-line">加载中…</span>
+        </div>
+        <div class="top-actions">
+          <button class="ghost small" id="refresh-btn" type="button">刷新数据</button>
+          <a class="btn" href="/">返回平台</a>
+        </div>
+      </header>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="grid">
+        <section class="card">
+          <div class="row">
+            <h2>提交完整故事 .md</h2>
+            <span class="spacer"></span>
+            <span class="muted" id="submit-hint">每次评测使用独立上下文</span>
+          </div>
+          <div class="row" style="margin: 8px 0;">
+            <input type="file" id="md-file" accept=".md,text/markdown" />
+            <input type="text" id="story-title" placeholder="故事标题（可选）" style="max-width: 260px;" />
+          </div>
+          <textarea id="story-md" placeholder="粘贴跑完一个完整故事的 .md 内容，或选择本地 .md 文件…"></textarea>
+          <div class="row" style="margin-top: 10px;">
+            <label class="check"><input type="checkbox" id="use-llm" checked /> 使用真实模型评测</label>
+            <label class="check"><input type="checkbox" id="auto-rewrite" /> 评测后自动改写并复评</label>
+            <span class="spacer"></span>
+            <button class="primary" id="submit-job-btn" type="button">加入评测任务队列</button>
+          </div>
+          <p class="muted" id="job-status" style="margin-top: 8px;"></p>
+        </section>
+
+        <section class="card">
+          <div class="row">
+            <h2>任务队列</h2>
+            <span class="spacer"></span>
+            <button class="ghost small" id="refresh-jobs-btn" type="button">刷新任务</button>
+          </div>
+          <div id="jobs-list" class="scroll"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="row">
+          <h2>其他测评中台（非完整故事类）</h2>
+          <span class="spacer"></span>
+          <span class="muted" id="other-eval-meta"></span>
+          <button class="ghost small" id="refresh-other-btn" type="button">刷新其他测评</button>
+        </div>
+        <div id="other-eval-list" class="scroll"></div>
+      </section>
+
+      <div class="grid">
+        <section class="card">
+          <div class="row">
+            <h2>评测记录</h2>
+            <span class="spacer"></span>
+            <select id="eval-select" style="max-width: 320px;"></select>
+          </div>
+          <div class="row" style="margin: 8px 0;">
+            <button class="primary small" id="rewrite-btn" type="button" disabled>按简报自动改写并复评</button>
+            <button class="ghost small" id="diff-btn" type="button" disabled>查看与上一轮 diff</button>
+            <span class="muted" id="eval-hint"></span>
+          </div>
+          <div id="eval-detail"><div class="empty">尚未选择评测记录。</div></div>
+        </section>
+
+        <section class="card">
+          <div class="row">
+            <h2>趋势与差异</h2>
+            <span class="spacer"></span>
+            <button class="ghost small" id="refresh-trends-btn" type="button">刷新趋势</button>
+          </div>
+          <div id="trends-summary" class="muted"></div>
+          <div id="trends-table" class="scroll"></div>
+          <div id="diff-panel"></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="row">
+          <h2>脱敏经验卡治理</h2>
+          <span class="spacer"></span>
+          <span class="muted" id="active-context-meta">生效经验上下文加载中…</span>
+          <label class="check"><input type="checkbox" id="only-candidate" /> 只看 candidate</label>
+          <button class="ghost small" id="refresh-exp-btn" type="button">刷新经验卡</button>
+        </div>
+        <div id="experiences-table" class="scroll"></div>
+      </section>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+      const state = { subplatforms: null, summary: null, evaluations: [], currentEval: null, jobs: [], polling: null };
+      const $ = (id) => document.getElementById(id);
+      const apiBase = "/api/v1/quality-platform";
+      let toastTimer = null;
+
+      function toast(message) {
+        const el = $("toast");
+        el.textContent = String(message || "");
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 4000);
+      }
+      function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+      }
+      async function api(path, options = {}) {
+        const token = (() => { try { return localStorage.getItem("trpg.auth.token") || ""; } catch { return ""; } })();
+        const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const resp = await fetch(`${apiBase}${path}`, { ...options, headers });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const err = new Error(data?.error?.message || data?.detail || `请求失败：${resp.status}`);
+          err.code = data?.error?.code || "";
+          err.status = resp.status;
+          throw err;
+        }
+        return data;
+      }
+
+      async function loadMeta() {
+        const data = await api("/subplatforms");
+        state.subplatforms = data;
+        $("meta-line").textContent = `rubric ${data.rubric_version} · prompt ${data.prompt_version} · 子中台：${(data.items || []).map((i) => i.name || i.id).join(" / ")}`;
+      }
+      async function loadSummary() {
+        const data = await api("/summary");
+        state.summary = data;
+        const items = [
+          ["故事制品", data.artifacts], ["评测次数", data.evaluations],
+          ["通过数", data.evaluations_passed], ["平均分", data.average_score ?? "—"],
+          ["复评关联", data.revision_linked_evaluations], ["脱敏经验", data.experiences],
+        ];
+        $("stats").innerHTML = items.map(([label, value]) => `<div class="stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`).join("");
+      }
+      async function loadEvaluations(selectId) {
+        const data = await api("/evaluations?limit=30");
+        state.evaluations = data.items || [];
+        const sel = $("eval-select");
+        sel.innerHTML = state.evaluations.length
+          ? state.evaluations.map((item) => `<option value="${item.evaluation_id}">#${item.evaluation_id} · ${esc((item.report?.story?.title) || "未命名")} · ${esc(item.score)}分 · ${item.passed ? "通过" : "未通过"}</option>`).join("")
+          : `<option value="">暂无评测</option>`;
+        if (selectId && state.evaluations.some((e) => Number(e.evaluation_id) === Number(selectId))) sel.value = String(selectId);
+        const currentId = selectId || (sel.value ? Number(sel.value) : null);
+        if (currentId) await loadEvaluationDetail(currentId);
+      }
+      async function loadEvaluationDetail(id, keepDiff = false) {
+        const row = await api(`/evaluations/${id}`);
+        state.currentEval = row;
+        const report = row.report || {};
+        const overall = report.overall || {};
+        const llm = report.llm || {};
+        const dims = llm.dimensions || {};
+        const findings = report.findings || [];
+        const brief = report.revision_brief || [];
+        const exps = report.deidentified_experiences || [];
+        const revision = report.revision || null;
+        const dimHtml = Object.entries(dims).map(([key, val]) => {
+          const score = Number(val?.score || 0);
+          return `<div class="dim-row"><div class="dim-head"><span>${esc(key)}</span><span>${score.toFixed(1)} / 5</span></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, score * 20))}%"></i></div><div class="muted" style="font-size:11px;">${esc(val?.summary || "")}</div></div>`;
+        }).join("");
+        const findingHtml = findings.length ? findings.map((f) => `<div class="finding"><div class="finding-title"><span class="pill ${esc(f.severity)}">${esc(f.severity)}</span><span>${esc(f.code)}</span><span class="muted">${esc(f.dimension || "")}${f.source ? ` · ${esc(f.source)}` : ""}</span></div><p>${esc(f.title || "")}${f.evidence ? `：${esc(f.evidence)}` : ""}</p>${f.suggestion ? `<p>建议：${esc(f.suggestion)}</p>` : ""}</div>`).join("") : `<div class="empty">无问题项。</div>`;
+        const briefHtml = brief.length ? brief.map((b) => `<div class="brief"><div class="row"><span class="pill">${esc(b.priority || "P1")}</span><strong>${esc(b.section || "整体")}</strong><span class="muted">${esc(b.target || "")}</span></div><p>${esc(b.instruction || "")}</p>${b.acceptance_check ? `<p class="muted">验收：${esc(b.acceptance_check)}</p>` : ""}</div>`).join("") : `<div class="empty">无修改简报。</div>`;
+        const expHtml = exps.length ? `<table><thead><tr><th>维度</th><th>结构问题</th><th>原则 / 约束</th></tr></thead><tbody>${exps.map((e) => `<tr><td>${esc(e.dimension)}</td><td>${esc(e.pattern)}</td><td>${esc(e.principle)}<div class="muted">${esc(e.constraint_text)}</div></td></tr>`).join("")}</tbody></table>` : `<div class="empty">无脱敏经验。</div>`;
+        $("eval-detail").innerHTML = `
+          <div class="row" style="margin-bottom:8px;">
+            <strong>#${esc(row.evaluation_id)} ${esc(report.story?.title || report.story?.metadata?.title || "")}</strong>
+            <span class="pill ${overall.passed ? "ok" : "error"}">${overall.passed ? "通过" : "未通过"} · ${esc(overall.score)}分</span>
+            <span class="pill ${llm.status === "used" ? "ok" : "warning"}">模型 ${esc(llm.status || "unknown")}${llm.model ? ` · ${esc(llm.model)}` : ""}</span>
+            ${revision ? `<span class="pill info">自动改写自 #${esc(revision.source_evaluation_id)}</span>` : ""}
+          </div>
+          ${revision ? `<p class="muted">改写摘要：${esc((revision.change_summary || []).join("；"))}</p>` : ""}
+          <h3>维度评分</h3>${dimHtml || `<div class="empty">本次未调用模型评分。</div>`}
+          <h3>问题与证据</h3><div class="scroll">${findingHtml}</div>
+          <h3>修改简报</h3><div class="scroll">${briefHtml}</div>
+          <h3>脱敏经验</h3><div class="scroll">${expHtml}</div>
+        `;
+        $("rewrite-btn").disabled = false;
+        $("diff-btn").disabled = !(row.previous_evaluation_id || state.evaluations.some((e) => e.evaluation_id !== row.evaluation_id));
+        $("eval-hint").textContent = `artifact #${row.artifact_id} · rubric ${row.rubric_version}`;
+        if (!keepDiff) $("diff-panel").innerHTML = "";
+      }
+      async function loadJobs() {
+        const data = await api("/jobs?limit=12");
+        state.jobs = data.items || [];
+        $("jobs-list").innerHTML = state.jobs.length ? state.jobs.map((job) => `<div class="job-item"><span class="pill ${esc(job.status)}">${esc(job.status)}</span><strong>#${esc(job.job_id)}</strong><span>${esc(job.kind)}</span><span class="muted">attempts ${esc(job.attempts)}</span>${job.result?.score !== undefined ? `<span class="muted">score ${esc(job.result.score)}</span>` : ""}<span class="spacer"></span><span class="muted">${esc(job.last_error || "")}</span></div>`).join("") : `<div class="empty">暂无任务</div>`;
+      }
+      async function loadTrends() {
+        const data = await api("/trends?limit=30");
+        $("trends-summary").textContent = `样本 ${data.series?.samples ?? 0} · 平均分 ${data.series?.average_score ?? "—"} · 通过 ${data.series?.passed ?? 0} · 复评关联 ${data.series?.revision_linked ?? 0}`;
+        const points = data.points || [];
+        $("trends-table").innerHTML = points.length ? `<table><thead><tr><th>评测</th><th>标题</th><th>分数</th><th>通过</th><th>上轮</th><th>模型</th></tr></thead><tbody>${points.map((p) => `<tr><td>#${esc(p.evaluation_id)}</td><td>${esc(p.title || "")}</td><td>${esc(p.score)}</td><td>${p.passed ? "是" : "否"}</td><td>${p.previous_evaluation_id ? `#${esc(p.previous_evaluation_id)}` : "—"}</td><td>${esc(p.model || p.llm_status || "")}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">暂无趋势数据</div>`;
+      }
+      async function showDiff() {
+        const current = state.currentEval;
+        if (!current) return;
+        try {
+          const payload = await api(`/evaluations/${current.evaluation_id}/diff`);
+          const diff = payload.diff || {};
+          $("diff-panel").innerHTML = `
+            <h3 style="margin-top:12px;">Diff：#${esc(payload.against_evaluation_id)} → #${esc(payload.evaluation_id)}（${diff.score_delta >= 0 ? "+" : ""}${esc(diff.score_delta)} 分）</h3>
+            <p class="muted">已解决 ${esc((diff.findings_resolved || []).length)} · 新增 ${esc((diff.findings_added || []).length)} · 仍存在 ${esc((diff.findings_remaining || []).length)} · 章节变化：${esc((diff.section_changes?.changed || []).join("、") || "无")}</p>
+            <pre class="diff">${esc(diff.unified_diff_preview || "（无 diff）")}</pre>`;
+        } catch (err) {
+          $("diff-panel").innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+        }
+      }
+      async function loadExperiences() {
+        const status = $("only-candidate").checked ? "candidate" : "";
+        const data = await api(`/experiences?limit=100${status ? `&status=${status}` : ""}`);
+        const items = data.items || [];
+        $("experiences-table").innerHTML = items.length ? `<table><thead><tr><th>ID</th><th>维度</th><th>结构问题 / 原则</th><th>状态</th><th>出现</th><th>操作</th></tr></thead><tbody>${items.map((item) => {
+          const actions = [];
+          if (item.status === "candidate") actions.push(["validated", "验证通过"], ["retired", "退役"]);
+          if (item.status === "validated") actions.push(["active", "生效"], ["candidate", "退回"], ["retired", "退役"]);
+          if (item.status === "active") actions.push(["retired", "退役"]);
+          if (item.status === "retired") actions.push(["candidate", "重新候选"]);
+          return `<tr><td>#${esc(item.experience_id)}</td><td>${esc(item.dimension)}</td><td>${esc(item.pattern)}<div class="muted">${esc(item.principle)}</div></td><td><span class="pill">${esc(item.status)}</span></td><td>${esc(item.occurrences)}</td><td>${actions.map(([to, label]) => `<button class="small ghost" data-exp="${esc(item.experience_id)}" data-to="${esc(to)}" type="button">${esc(label)}</button>`).join(" ")}</td></tr>`;
+        }).join("")}</tbody></table>` : `<div class="empty">暂无经验卡</div>`;
+      }
+      async function loadOtherEvaluations() {
+        try {
+          const data = await api("/other-evaluations");
+          $("other-eval-meta").textContent = `可用 ${data.available_evaluators}/${data.total_evaluators} · 非完整故事类 Agent/评测产物聚合`;
+          const items = data.items || [];
+          $("other-eval-list").innerHTML = items.length ? `<table><thead><tr><th>评测</th><th>范围</th><th>状态</th><th>模型</th><th>核心指标</th></tr></thead><tbody>${items.map((item) => {
+            const metrics = Object.entries(item.metrics || {}).filter(([, value]) => value !== null && value !== undefined && value !== "").slice(0, 6).map(([key, value]) => `${key}=${typeof value === "object" ? JSON.stringify(value) : value}`).join(" · ");
+            return `<tr><td><strong>${esc(item.name || item.id)}</strong><div class="muted">${esc(item.id)}</div></td><td>${esc(item.scope || "")}</td><td><span class="pill ${item.status === "pass" ? "ok" : item.status === "no_artifact" ? "" : "warning"}">${esc(item.status)}</span></td><td>${esc(item.model || "—")}</td><td>${esc(metrics || "—")}</td></tr>`;
+          }).join("")}</tbody></table>` : `<div class="empty">暂无其他测评记录</div>`;
+        } catch (err) {
+          $("other-eval-meta").textContent = `读取失败：${err.message}`;
+        }
+      }
+      async function loadActiveContext() {
+        try {
+          const ctx = await api("/experiences/active-context");
+          $("active-context-meta").textContent = ctx.count
+            ? `生效经验 ${ctx.count} 条 · 已注入生成提示词 · fingerprint ${ctx.fingerprint}`
+            : "当前没有生效经验；candidate/validated 经验不会注入生成提示词";
+        } catch (err) {
+          $("active-context-meta").textContent = `上下文读取失败：${err.message}`;
+        }
+      }
+      function bindExperienceActions() {
+        $("experiences-table").onclick = async (event) => {
+          const btn = event.target.closest("button[data-exp]");
+          if (!btn) return;
+          const note = window.prompt("审核备注（可选）", "") ?? "";
+          btn.disabled = true;
+          try {
+            await api(`/experiences/${btn.dataset.exp}`, { method: "PATCH", body: JSON.stringify({ status: btn.dataset.to, note }) });
+            toast("经验卡状态已更新");
+            await loadExperiences();
+            await loadSummary();
+            await loadActiveContext();
+          } catch (err) { toast(err.message); btn.disabled = false; }
+        };
+      }
+      async function pollJob(jobId) {
+        clearTimeout(state.polling);
+        const job = await api(`/jobs/${jobId}`);
+        $("job-status").textContent = `任务 #${job.job_id}：${job.status}（attempts ${job.attempts}）${job.last_error ? ` · ${job.last_error}` : ""}`;
+        if (job.status === "completed") {
+          toast(`任务 #${job.job_id} 完成`);
+          await loadJobs();
+          await loadEvaluationDetail(job.result.evaluation_id);
+          await loadEvaluations(job.result.evaluation_id);
+          await loadSummary();
+          await loadTrends();
+          await loadExperiences();
+          await loadActiveContext();
+          return;
+        }
+        if (job.status === "failed") {
+          toast(`任务失败：${job.last_error || "未知错误"}`);
+          await loadJobs();
+          return;
+        }
+        state.polling = setTimeout(() => pollJob(jobId), 1500);
+      }
+      async function submitJob() {
+        const markdown = $("story-md").value.trim();
+        if (!markdown) { toast("请粘贴或选择完整故事 .md"); return; }
+        const btn = $("submit-job-btn");
+        btn.disabled = true;
+        try {
+          const job = await api("/jobs", {
+            method: "POST",
+            body: JSON.stringify({
+              kind: "evaluate",
+              markdown,
+              title: $("story-title").value.trim(),
+              source: "quality_platform_ui",
+              use_llm: $("use-llm").checked,
+              rewrite: $("auto-rewrite").checked,
+            }),
+          });
+          $("job-status").textContent = `已入队任务 #${job.job_id}（${job.status}）`;
+          await loadJobs();
+          pollJob(job.job_id);
+        } catch (err) { toast(err.message); }
+        finally { btn.disabled = false; }
+      }
+      async function submitRewrite() {
+        if (!state.currentEval) return;
+        const btn = $("rewrite-btn");
+        btn.disabled = true;
+        try {
+          const job = await api("/jobs", {
+            method: "POST",
+            body: JSON.stringify({ kind: "rewrite", evaluation_id: state.currentEval.evaluation_id, use_llm: $("use-llm").checked }),
+          });
+          $("job-status").textContent = `已入队改写任务 #${job.job_id}`;
+          await loadJobs();
+          pollJob(job.job_id);
+        } catch (err) { toast(err.message); btn.disabled = false; }
+      }
+      function bindEvents() {
+        $("md-file").addEventListener("change", (event) => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            $("story-md").value = String(reader.result || "");
+            if (!$("story-title").value.trim()) $("story-title").value = file.name.replace(/\.md$/i, "");
+          };
+          reader.readAsText(file, "utf-8");
+        });
+        $("submit-job-btn").addEventListener("click", submitJob);
+        $("rewrite-btn").addEventListener("click", submitRewrite);
+        $("diff-btn").addEventListener("click", showDiff);
+        $("eval-select").addEventListener("change", () => { if ($("eval-select").value) loadEvaluationDetail(Number($("eval-select").value)); });
+        $("only-candidate").addEventListener("change", loadExperiences);
+        $("refresh-btn").addEventListener("click", refreshAll);
+        $("refresh-jobs-btn").addEventListener("click", loadJobs);
+        $("refresh-trends-btn").addEventListener("click", loadTrends);
+        $("refresh-exp-btn").addEventListener("click", () => { void loadExperiences(); void loadActiveContext(); });
+        $("refresh-other-btn").addEventListener("click", loadOtherEvaluations);
+        bindExperienceActions();
+      }
+      async function refreshAll() {
+        try {
+          await loadMeta();
+          await loadSummary();
+          await loadEvaluations(state.currentEval?.evaluation_id);
+          await loadJobs();
+          await loadTrends();
+          await loadExperiences();
+          await loadActiveContext();
+          await loadOtherEvaluations();
+        } catch (err) { toast(err.message); }
+      }
+      bindEvents();
+      refreshAll();
+    </script>
+  </body>
+</html>

@@ -3,6 +3,7 @@ import type {
   CharacterSummary,
   CreatedRoom,
   LobbyResponse,
+  PrepCharacter,
   RoomView,
 } from "./types";
 
@@ -17,6 +18,7 @@ export interface CreateRoomInput {
   content_pack_version?: string;
   module_id?: string;
   story_source: "preset" | "generated";
+  play_mode?: "investigation" | "roleplay";
   dm_mode: boolean;
   difficulty: string;
   time_target_min?: number;
@@ -38,6 +40,24 @@ export async function createRoom(input: CreateRoomInput): Promise<CreatedRoom> {
 
 export async function fetchRoom(roomId: number, profileId: number): Promise<RoomView> {
   return request<RoomView>(`/api/v1/rooms/${roomId}?profile_id=${profileId}`);
+}
+
+export interface MemberCharacterDetail {
+  member_id: number;
+  approval_status?: string | null;
+  story_injection?: string | null;
+  character_hidden?: boolean;
+  sheet: Record<string, unknown>;
+}
+
+export async function getMemberCharacter(
+  roomId: number,
+  memberId: number,
+  profileId: number
+): Promise<MemberCharacterDetail> {
+  return request<MemberCharacterDetail>(
+    `/api/v1/rooms/${roomId}/members/${memberId}/character?profile_id=${profileId}`
+  );
 }
 
 
@@ -72,7 +92,7 @@ export async function setRoomCharacter(
 export async function setStoryInjection(
   roomId: number,
   profileId: number,
-  storyInjection: "none" | "story_agent" | "kp"
+  storyInjection: "none" | "story_agent" | "kp" | "default"
 ): Promise<RoomView> {
   return request<RoomView>(`/api/v1/rooms/${roomId}/story-injection`, {
     method: "PUT",
@@ -128,6 +148,20 @@ export async function addAiMember(
   });
 }
 
+export async function regenerateAiMember(
+  roomId: number,
+  profileId: number,
+  memberId: number
+): Promise<RoomView> {
+  return request<RoomView>(
+    `/api/v1/rooms/${roomId}/ai-members/${memberId}/regenerate`,
+    {
+      method: "POST",
+      body: JSON.stringify({ profile_id: profileId }),
+    }
+  );
+}
+
 export async function sendRoomChat(
   roomId: number,
   profileId: number,
@@ -159,4 +193,31 @@ export async function publishRoom(
     method: "POST",
     body: JSON.stringify({ profile_id: profileId, brief }),
   });
+}
+
+export async function generatePrepCharacter(
+  roomId: number,
+  profileId: number,
+  prompt = ""
+): Promise<{ item: PrepCharacter; items: PrepCharacter[] }> {
+  return request(`/api/v1/rooms/${roomId}/prep-characters/generate`, {
+    method: "POST",
+    body: JSON.stringify({ profile_id: profileId, prompt }),
+  });
+}
+
+export async function selectPrepCharacter(
+  roomId: number,
+  profileId: number,
+  prepCharacterId: string
+): Promise<RoomView> {
+  return request(
+    `/api/v1/rooms/${roomId}/prep-characters/${encodeURIComponent(
+      prepCharacterId
+    )}/select`,
+    {
+      method: "POST",
+      body: JSON.stringify({ profile_id: profileId }),
+    }
+  );
 }

@@ -808,3 +808,114 @@ class SessionArchive(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class NarrativeArtifact(Base):
+    """叙事质量中台数据子中台：上传/平台回传的完整故事 Markdown 制品。"""
+
+    __tablename__ = "narrative_artifact"
+    __table_args__ = (
+        Index("ix_narrative_artifact_hash_created", "content_hash", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    source: Mapped[str] = mapped_column(String(64), default="uploaded_markdown", nullable=False)
+    content_md: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class NarrativeEvaluation(Base):
+    """叙事质量中台评测记录：每次完整 `.md` 评测一个独立版本并保留血缘。"""
+
+    __tablename__ = "narrative_evaluation"
+    __table_args__ = (
+        Index("ix_narrative_eval_artifact_created", "artifact_id", "created_at"),
+        Index("ix_narrative_eval_previous", "previous_evaluation_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    artifact_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    previous_evaluation_id: Mapped[int | None] = mapped_column(
+        BigInteger, nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(24), default="completed", nullable=False)
+    rubric_version: Mapped[str] = mapped_column(String(48), nullable=False)
+    prompt_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    model: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    score: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    report_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class NarrativeExperience(Base):
+    """脱敏后的跨故事叙事经验卡；按维度/模式/约束指纹聚合去重。"""
+
+    __tablename__ = "narrative_experience"
+    __table_args__ = (
+        UniqueConstraint(
+            "dimension",
+            "pattern_key",
+            "constraint_fingerprint",
+            name="uq_narrative_experience_key",
+        ),
+        Index("ix_narrative_experience_dimension", "dimension", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    evaluation_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    artifact_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    source: Mapped[str] = mapped_column(String(24), default="evaluation", nullable=False)
+    dimension: Mapped[str] = mapped_column(String(48), nullable=False)
+    pattern_key: Mapped[str] = mapped_column(String(96), nullable=False)
+    constraint_fingerprint: Mapped[str] = mapped_column(String(32), nullable=False)
+    pattern: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    principle: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    constraint_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    check_hint: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    occurrences: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="candidate", nullable=False)
+    review_history_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class NarrativeQualityJob(Base):
+    """叙事质量中台任务队列：批量评测/自动改写的持久化 outbox。"""
+
+    __tablename__ = "narrative_quality_job"
+    __table_args__ = (
+        Index("ix_narrative_quality_job_status_available", "status", "available_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    result_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    available_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    locked_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    locked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

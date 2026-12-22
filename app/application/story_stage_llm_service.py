@@ -15,6 +15,7 @@ import httpx
 from app.application.story_pipeline_service import StageHandler
 from app.config import settings
 from app.domain.prompt_layers import render_rtco
+from app.domain.play_mode import normalize_play_mode, story_generation_guidance
 from app.domain.story_inputs import (
     ADVENTURE_LLM_PROMPT_MAX_CHARS,
     clip_adventure,
@@ -23,7 +24,6 @@ from app.infrastructure.llm.base import reasoning_effort_param
 
 STAGE_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
     "theme": (
-        "title",
         "premise",
         "opening",
         "genre",
@@ -77,7 +77,6 @@ STAGE_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
 # P2：重点阶段的模型必须产出字段（用于观测模型产物主导率，未返回仍由 fallback 补齐。
 STAGE_REQUIRED_RETURN_FIELDS: dict[str, tuple[str, ...]] = {
     "theme": (
-        "title",
         "premise",
         "opening",
         "controlling_idea",
@@ -103,8 +102,8 @@ STAGE_REQUIRED_RETURN_FIELDS: dict[str, tuple[str, ...]] = {
 
 STAGE_INSTRUCTIONS: dict[str, str] = {
     "theme": (
-        "生成立意：标题、梗概、开场白、题材/基调与难度；补充 controlling_idea（控制性主题思想）、"
-        "dramatic_question（核心戏剧问题）与 tone_constraints；标题不要使用序号式命名。"
+        "生成立意：梗概、开场白、题材/基调与难度；补充 controlling_idea（控制性主题思想）、"
+        "dramatic_question（核心戏剧问题）与 tone_constraints；不要生成标题，标题由独立命名 Agent 负责。"
     ),
     "world": (
         "生成世界观补充：可选世界书条目、文风约束与节奏设置；补充 world_facts（不可变世界硬事实）"
@@ -118,6 +117,8 @@ STAGE_INSTRUCTIONS: dict[str, str] = {
         "主角 protagonist_profile 必须包含 fear、stakes、personal_cost、relationship_binding；"
         "幕后人物必须实体化为 antagonist（带 goal、means、voice、pressure）；"
         "另给 character_arcs。"
+        "线索与叙述避免反复堆叠同一类意象（如账本/登记簿/档案/纸页记录），"
+        "用不同场景、物件、人物动作与证词承载信息。"
     ),
     "outline": (
         "生成全书大纲：必须由你完整产出 case_facts、gm_truth、key_nodes、clues、conclusions、"
@@ -234,14 +235,32 @@ class StoryStageLLM:
                 "只输出 required_shape.fields 中列出的顶层字段，不要添加额外字段；"
                 "单个阶段 JSON 尽量控制在 3500 字以内，避免输出被截断。"
             )
+        play_mode = normalize_play_mode(request.get("play_mode"))
+        mode_guidance = story_generation_guidance(play_mode)
+        if stage in ("theme", "characters", "outline"):
+            rules = f"{rules} {mode_guidance}"
+        quality_prompt = str(request.get("quality_experience_prompt") or "").strip()
+        if quality_prompt:
+            rules = f"{rules} {quality_prompt}"
         return {
             "stage": stage,
+            "story_title": str(request.get("title") or ""),
+            "play_mode": play_mode,
+            "play_mode_guidance": mode_guidance,
             "instruction": STAGE_INSTRUCTIONS.get(stage, ""),
+            "quality_experience_constraints": list(
+                request.get("quality_experiences") or []
+            ),
+            "quality_experience_fingerprint": str(
+                request.get("quality_experience_fingerprint") or ""
+            ),
             "upstream": upstream,
             "player_adventure": clip_adventure(
                 request.get("adventure"), limit=ADVENTURE_LLM_PROMPT_MAX_CHARS
             ),
-            "party": list(request.get("party") or []),
+            "party": (
+                [] if play_mode == "investigation" else list(request.get("party") or [])
+            ),
             "tags": list(request.get("tags") or []),
             "ruleset_id": str(request.get("ruleset_id") or ""),
             "duration_min": request.get("duration_min"),

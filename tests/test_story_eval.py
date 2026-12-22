@@ -213,6 +213,10 @@ def test_golden_report_marks_historical_deviations() -> None:
     assert "single_ai_message_per_narrative" in report["failed_gates"]
     assert report["gates"]["single_public_check_per_turn"]["max"] == 2
     assert report["gates"]["single_ai_message_per_narrative"]["max"] == 6
+    # 黄金集报告同时提供结构指标（转折/线索/节点/回合），用于比较叙事结构而非文风模仿。
+    assert report["structure"]["turns"] >= 1
+    assert report["structure"]["clues_discovered"] >= 1
+    assert report["structure"]["nodes_resolved"] >= 1
 
 
 def test_room_report_covers_structural_metrics(client: TestClient) -> None:

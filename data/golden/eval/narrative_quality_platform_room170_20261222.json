@@ -1,0 +1,854 @@
+{
+  "evaluation_id": 1,
+  "artifact_id": 1,
+  "previous_evaluation_id": null,
+  "status": "completed",
+  "score": 39,
+  "passed": false,
+  "rubric_version": "narrative_quality.v1",
+  "prompt_version": "narrative_quality_eval.v1",
+  "model": "deepseek-flash",
+  "created_at": "2026-12-22T07:24:33.121903+00:00",
+  "experiences_stored": 16,
+  "report": {
+    "schema_version": "narrative_quality_eval.v1",
+    "rubric_version": "narrative_quality.v1",
+    "prompt_version": "narrative_quality_eval.v1",
+    "generated_at": "2026-12-22T07:24:33+00:00",
+    "model": "deepseek-flash",
+    "isolation": {
+      "per_story_context": true,
+      "history_injected": false,
+      "story_chars": 6385
+    },
+    "story": {
+      "title": "《别相信镜子》",
+      "metadata": {
+        "room_id": 170,
+        "file": "docs/stories/room_170_别相信镜子.md",
+        "title": "别相信镜子"
+      },
+      "sections": [
+        "故事梗概",
+        "开场",
+        "人物（NPC）",
+        "关键节点",
+        "线索",
+        "结论",
+        "结局",
+        "世界书",
+        "主角提示（角色创建参考）",
+        "角色要求",
+        "主持人内部真相（GM only）",
+        "本局角色（公开信息）",
+        "实际对局记录"
+      ],
+      "stats": {
+        "clues": 6,
+        "npcs": 2,
+        "roster": 4,
+        "key_nodes": 5,
+        "endings": 7,
+        "turns": 4
+      }
+    },
+    "deterministic": {
+      "score": 43,
+      "findings": [
+        {
+          "code": "fidelity.title_truth_missing_anchors",
+          "dimension": "content_fidelity",
+          "severity": "error",
+          "title": "标题/标签核心机制未在真相或关键段落中兑现",
+          "evidence": "标题：《别相信镜子》；真相/开场/结局中未检出标题机制锚点",
+          "suggestion": "让标题暗示的核心机制在开场、GM 真相、线索或结局中具体运作；若核心设定已被替换，应恢复原设定而不是套用通用模板。",
+          "section": "gm_truth",
+          "pattern_key": "title_truth_core_anchor_drift"
+        },
+        {
+          "code": "clue.repetitive_pattern",
+          "dimension": "clue_diversity",
+          "severity": "warning",
+          "title": "多条线索高度同构或复用同一长句模板",
+          "evidence": "clue_01↔clue_02a：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.25）；clue_01↔clue_02b：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.21）；clue_01↔clue_03：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.26）",
+          "suggestion": "为每条线索拆分独立来源、独立信息与独立验证方式，减少共享模板句。",
+          "section": "clues",
+          "pattern_key": "clue_template_isomorphism"
+        },
+        {
+          "code": "npc.thin_profile",
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "title": "部分 NPC 只有简短身份说明",
+          "evidence": "信息偏少的 NPC：知情者",
+          "suggestion": "补全身份、动机、隐瞒内容、信任条件与口吻。",
+          "section": "npcs",
+          "pattern_key": "npc_profile_thin"
+        },
+        {
+          "code": "npc.profile_dimensions_missing",
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "title": "NPC 档案缺少可扮演维度",
+          "evidence": "未覆盖：动机/目标、信任条件、口吻/语气",
+          "suggestion": "为重要 NPC 补齐动机、秘密/隐瞒、信任条件、口吻与可提供线索。",
+          "section": "npcs",
+          "pattern_key": "npc_profile_dimensions_missing"
+        },
+        {
+          "code": "san.consequence_not_narrated",
+          "dimension": "san_endings",
+          "severity": "warning",
+          "title": "SAN 失败只体现数值变化，缺少叙事后果",
+          "evidence": "实际对局记录中存在理智检定失败，但回合叙事未出现短期疯狂/恐惧/强迫等症状",
+          "suggestion": "将失败后果写进当前或后续回合：短期疯狂、恐惧症、强迫行为、感官失真等，并影响行动。",
+          "section": "playtest",
+          "pattern_key": "san_numeric_only"
+        },
+        {
+          "code": "ending.choices_thin",
+          "dimension": "san_endings",
+          "severity": "warning",
+          "title": "结局缺少差异化价值选择",
+          "evidence": "揭开并封印源头：你揭开并封印了这起事件的源头。；先救出重要之人：你先把被卷入事件的人带离，再回头处理留下的东西。；与知情者并肩：在知情者的帮助下，你控制住了局面。；离开，把事件留在身后：你选择离开，把这起事件留在身后。",
+          "suggestion": "将结局映射到真相、救人、自保、牺牲、失败等不同价值取舍，并呼应核心机制。",
+          "section": "endings",
+          "pattern_key": "ending_value_choice_thin"
+        },
+        {
+          "code": "pacing.fast_resolution",
+          "dimension": "pacing_playtest",
+          "severity": "warning",
+          "title": "对局回合偏少但节点推进较快",
+          "evidence": "当前 4 回合，已出现 2 次节点推进",
+          "suggestion": "安全时长下建议 6–8 回合，让核心异常至少出现两次可验证现象并留出反证空间。",
+          "section": "playtest",
+          "pattern_key": "pacing_fast_node_resolution"
+        },
+        {
+          "code": "style.boilerplate_repetition",
+          "dimension": "style_originality",
+          "severity": "warning",
+          "title": "跨章节反复出现同一模板化长句/意象",
+          "evidence": "“别相信镜子中的主”×25；“相信镜子中的主要”×25；“信镜子中的主要现”×25；“镜子中的主要现场”×25",
+          "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+          "section": "whole",
+          "pattern_key": "template_boilerplate_repetition"
+        }
+      ]
+    },
+    "llm": {
+      "status": "used",
+      "used": true,
+      "model": "deepseek-flash",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 6481,
+        "completion_tokens": 11027,
+        "total_tokens": 17508,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 5743
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 6481
+      },
+      "dimensions": {
+        "content_fidelity": {
+          "score": 2.0,
+          "summary": "标题与标签指向“镜子”和“理智”，但 GM 真相、线索、结论与结局实际只围绕失踪者、封闭病栋、病历篡改展开；镜子仅作环境装饰出现，核心机制未兑现。"
+        },
+        "clue_diversity": {
+          "score": 2.0,
+          "summary": "线索来源类型虽多，但多条线索复用同一时间状语、同一句式和同一核心事实，独立信息不足；误导线索缺少明确可执行的反证路径。"
+        },
+        "npc_specificity": {
+          "score": 1.0,
+          "summary": "核心 NPC 只有“知情者”“沉默的见证人”功能标签和一句身份说明，缺少姓名、动机、隐瞒内容、信任条件、稳定口吻与可提供线索的明确绑定。"
+        },
+        "san_endings": {
+          "score": 2.0,
+          "summary": "SAN 触发与药剂气味、认知模糊有初步关联，但失败后仅扣 1 点理智，缺少短期疯狂、恐惧症或强迫行为等叙事后果；结局为通用价值标签，未与“镜子”机制和具体真相绑定。"
+        },
+        "pacing_playtest": {
+          "score": 2.0,
+          "summary": "4 回合已推进 2 次节点，节奏偏快；首回合“推开疗养院大门”与开场已在门厅的场景重复；同伴行动未转化为独立线索或信任变化。"
+        },
+        "style_originality": {
+          "score": 1.0,
+          "summary": "“「别相信镜子」中的主要现场”“最近三轮查房之间，失踪者在……附近留下……”等模板化短语在节点、线索、结论、世界书和提示中高频复用，语言未按场景重写。"
+        },
+        "narrative_craft": {
+          "score": 2.0,
+          "summary": "调查骨架基本连贯，但机构名称前后不一致（晨露疗养院/山谷疗养院），开场与首回合动作冲突，NPC 身份与证词关系薄弱，恐怖张力多依赖潮湿、气味等通用氛围，缺少与核心机制绑定的选择后果。"
+        }
+      },
+      "score": 34.7,
+      "issues": [
+        {
+          "dimension": "content_fidelity",
+          "severity": "error",
+          "code": "title_mechanism_unrealized",
+          "title": "标题核心机制未在真相、线索、SAN 或结局中兑现",
+          "evidence": "标题《别相信镜子》；GM 真相只写“失踪者被转进封闭病栋，记录随后被改写”“院内有人篡改病历以掩盖一次失控事故”，线索与结局均未出现镜子作为因果机制，镜面仅在开场“走廊尽头的镜面泛着一层水汽”和第 4 回合玩家行动“留意镜子、反光物”中被提及。",
+          "suggestion": "将镜子设为可调查、可验证的核心异常：明确镜中影像或反光与失踪者转院、病历改写、失控事故之间的因果关系；至少两条线索提供镜面异常及交叉证据；SAN 触发与至少两个结局围绕“是否相信镜中认知/破坏镜面”展开。若无意使用镜子，则需同步改标题与标签，不能保留装饰性提及。",
+          "section": "标题/GM 真相/线索/结局",
+          "source": "llm",
+          "pattern_key": "title_mechanism_unrealized"
+        },
+        {
+          "dimension": "content_fidelity",
+          "severity": "warning",
+          "code": "gm_truth_under_specified",
+          "title": "GM 真相缺少责任人、去向与核心机制细节",
+          "evidence": "GM 真相写“幕后动因是：院内有人篡改病历以掩盖一次失控事故”，未指明篡改者是谁、何种失控事故、失踪者最终去向或身份状态，也未说明“别相信镜子”如何参与机制。",
+          "suggestion": "补全肇事者或共谋者、失控事故经过、失踪者当前状态或转移路线、镜面异常的运作规则，并让至少两条不同来源的线索可交叉指向这些事实。",
+          "section": "主持人内部真相（GM only）",
+          "source": "llm",
+          "pattern_key": "gm_truth_under_specified"
+        },
+        {
+          "dimension": "clue_diversity",
+          "severity": "warning",
+          "code": "clue_template_isomorphism",
+          "title": "多条线索复用同一时间状语、句式与核心事实",
+          "evidence": "clue_01、clue_02a、clue_02b、clue_03、clue_04 均以“最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下……”起句；clue_02a 与 clue_03 都落到“失踪者被转进封闭病栋，记录随后被改写”。",
+          "suggestion": "逐条拆分独立来源、独立信息与独立验证方式：例如一条验证转院时间，一条验证签名笔迹，一条验证镜面异常，一条验证药剂批次或门禁记录；删除共用起句，避免只替换物品名。",
+          "section": "线索",
+          "source": "llm",
+          "pattern_key": "clue_template_isomorphism"
+        },
+        {
+          "dimension": "clue_diversity",
+          "severity": "warning",
+          "code": "red_herring_weak_counterevidence",
+          "title": "误导线索缺少明确反证路径",
+          "evidence": "clue_red_herring 称“失踪只是一场意外，与沾着泥水的衣物碎片有关”，结论只写“与现场核心证据并不一致，需要另行反证”，未说明哪条线索、如何验证可以推翻。",
+          "suggestion": "为误导线索指定可执行的反证路径，例如现场物证上的拖拽痕迹与“意外”说法矛盾、值班记录证明有人进入封闭病栋，并允许玩家通过至少两条调查路径取得反证。",
+          "section": "线索/结论",
+          "source": "llm",
+          "pattern_key": "red_herring_weak_counterevidence"
+        },
+        {
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "code": "npc_thin_profile",
+          "title": "核心 NPC 仅功能标签，缺少可扮演维度",
+          "evidence": "人物（NPC）仅列“知情者：了解「失踪者」事件内情的人”“沉默的见证人：在「失踪者」事件前后见过异常却回避作证的人”；正文中无姓名、动机、隐瞒内容、信任条件与稳定口吻。",
+          "suggestion": "为二者补姓名或职务、与失踪者或事故的关系、各自知道与隐瞒的事实、信任建立条件、口吻与可提供线索；让“知情者”和“见证人”的证词与节点来源一致且可独立获取。",
+          "section": "人物（NPC）",
+          "source": "llm",
+          "pattern_key": "npc_thin_profile"
+        },
+        {
+          "dimension": "san_endings",
+          "severity": "warning",
+          "code": "san_numeric_only",
+          "title": "SAN 失败仅扣数值，未产生叙事后果",
+          "evidence": "第 4 回合理智检定失败，损失 1 点理智；KP 叙事仅写“太阳穴突突跳，耳朵嗡嗡作响……分辨不清”，未出现短期疯狂、恐惧症、强迫行为或对后续行动的持续影响。",
+          "suggestion": "将 SAN 失败写成具体症状，如对反光物的回避、反复确认门闩、幻听脚步声、强迫计数等，并在后续回合设置行动惩罚或错误判断；症状应与核心异常机制绑定。",
+          "section": "实际对局记录/第 4 回合",
+          "source": "llm",
+          "pattern_key": "san_numeric_only"
+        },
+        {
+          "dimension": "san_endings",
+          "severity": "warning",
+          "code": "ending_template_thin",
+          "title": "结局缺少差异化价值选择与核心机制呼应",
+          "evidence": "结局为“揭开并封印源头”“先救出重要之人”“与知情者并肩”“离开，把事件留在身后”等通用句；如“你揭开并封印了这起事件的源头”未提及镜子、失踪者去向或篡改病历的具体代价。",
+          "suggestion": "把每个结局绑定具体价值取舍与核心机制结果：例如相信镜中影像并付出理智代价、破坏镜面但失去失踪者线索、救出证人但让记录被销毁、带着证据离开但让院内继续掩盖；写明不同结局的代价与回收线索。",
+          "section": "结局",
+          "source": "llm",
+          "pattern_key": "ending_template_thin"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "warning",
+          "code": "pacing_fast_resolution",
+          "title": "4 回合已推进 2 次节点，节奏过快",
+          "evidence": "当前回合数 4，已出现 2 次节点推进（第 2 回合到“追查线：理智”，第 4 回合到“汇合：疗养院的阴影”），线索仅获得 clue_01、clue_02a。",
+          "suggestion": "在安全时长下扩展到 6–8 回合：让核心异常至少两次以可验证现象出现，安排一次误导与反证、一次同伴独立发现，避免过早汇合；节点推进需由玩家完成关键验证而非仅检定成功。",
+          "section": "实际对局记录",
+          "source": "llm",
+          "pattern_key": "pacing_fast_resolution"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "warning",
+          "code": "opening_action_duplicate",
+          "title": "首回合行动与开场已发生场景重复",
+          "evidence": "开场已写“疗养院的门厅冷得像地窖……知情者先到了”，第 1 回合玩家行动却为“我推开晨露疗养院的大门，向前台和园长出示记者证”。",
+          "suggestion": "调整开场为尚未进入门厅，或把第 1 回合行动改为已在门厅内对前台/园长追问、检查登记簿，避免重复开场动作；同时统一机构名称。",
+          "section": "开场/第 1 回合",
+          "source": "llm",
+          "pattern_key": "opening_action_duplicate"
+        },
+        {
+          "dimension": "style_originality",
+          "severity": "warning",
+          "code": "boilerplate_repetition",
+          "title": "跨章节反复出现同一模板化长句与核心短语",
+          "evidence": "“「别相信镜子」中的主要现场”在节点、线索、结论、世界书、主角提示中反复出现约 25 次；“最近三轮查房之间，失踪者在……留下……”在 5 条线索中重复。",
+          "suggestion": "按场景重写表达：节点使用具体地点或记录名称，线索使用具体发现句式，避免把标题嵌入每个句子；统一术语但每段变换句法与信息落点。",
+          "section": "whole",
+          "source": "llm",
+          "pattern_key": "boilerplate_repetition"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "warning",
+          "code": "continuity_institution_name",
+          "title": "机构名称前后不一致",
+          "evidence": "第 1 回合出现“晨露疗养院”；同伴登场中科拉称“山谷疗养院的夜班护理员”。",
+          "suggestion": "统一机构名，并在世界书、NPC 档案、开场与各回合固定；检查所有人物介绍与叙事段落。",
+          "section": "实际对局记录/同伴登场",
+          "source": "llm",
+          "pattern_key": "continuity_institution_name"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "warning",
+          "code": "companion_actions_not_consequential",
+          "title": "同伴行动未转化为独立线索或剧情后果",
+          "evidence": "第 3 回合玩家要求埃利亚斯检查设备记录、科拉回忆夜班、玛戈核对审计记录，但 KP 叙事只汇总为“设备交接单背面的墨迹、夜班那几笔含糊的记号、审计栏里对不上的数目”，最终只获得 clue_02a，未给每条同伴行动独立线索或信任变化。",
+          "suggestion": "为每个同伴行动写清检查对象、结果与独立信息；让至少一项改变信任、解锁路径或产生代价，而不是合并成氛围句。",
+          "section": "第 3 回合",
+          "source": "llm",
+          "pattern_key": "companion_actions_not_consequential"
+        }
+      ],
+      "rewrite_guidance": "先修复标题机制与 GM 真相，再重写线索、NPC、SAN 后果与结局。保留当前疗养院、失踪者、记录篡改的调查骨架，但必须把“镜子”从装饰提升为可调查、可验证、可影响理智与结局的核心异常；所有线索需有独立来源、独立信息与验证方式；NPC 需具备可扮演维度；SAN 失败必须叙事化并影响行动；结局需绑定具体价值取舍与机制代价；统一机构名、时间线与首回合行动，避免通用模板长句跨章节复用。"
+    },
+    "findings": [
+      {
+        "code": "fidelity.title_truth_missing_anchors",
+        "dimension": "content_fidelity",
+        "severity": "error",
+        "title": "标题/标签核心机制未在真相或关键段落中兑现",
+        "evidence": "标题：《别相信镜子》；真相/开场/结局中未检出标题机制锚点",
+        "suggestion": "让标题暗示的核心机制在开场、GM 真相、线索或结局中具体运作；若核心设定已被替换，应恢复原设定而不是套用通用模板。",
+        "section": "gm_truth",
+        "pattern_key": "title_truth_core_anchor_drift",
+        "source": "deterministic"
+      },
+      {
+        "code": "clue.repetitive_pattern",
+        "dimension": "clue_diversity",
+        "severity": "warning",
+        "title": "多条线索高度同构或复用同一长句模板",
+        "evidence": "clue_01↔clue_02a：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.25）；clue_01↔clue_02b：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.21）；clue_01↔clue_03：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.26）",
+        "suggestion": "为每条线索拆分独立来源、独立信息与独立验证方式，减少共享模板句。",
+        "section": "clues",
+        "pattern_key": "clue_template_isomorphism",
+        "source": "deterministic"
+      },
+      {
+        "code": "npc.thin_profile",
+        "dimension": "npc_specificity",
+        "severity": "warning",
+        "title": "部分 NPC 只有简短身份说明",
+        "evidence": "信息偏少的 NPC：知情者",
+        "suggestion": "补全身份、动机、隐瞒内容、信任条件与口吻。",
+        "section": "npcs",
+        "pattern_key": "npc_profile_thin",
+        "source": "deterministic"
+      },
+      {
+        "code": "npc.profile_dimensions_missing",
+        "dimension": "npc_specificity",
+        "severity": "warning",
+        "title": "NPC 档案缺少可扮演维度",
+        "evidence": "未覆盖：动机/目标、信任条件、口吻/语气",
+        "suggestion": "为重要 NPC 补齐动机、秘密/隐瞒、信任条件、口吻与可提供线索。",
+        "section": "npcs",
+        "pattern_key": "npc_profile_dimensions_missing",
+        "source": "deterministic"
+      },
+      {
+        "code": "san.consequence_not_narrated",
+        "dimension": "san_endings",
+        "severity": "warning",
+        "title": "SAN 失败只体现数值变化，缺少叙事后果",
+        "evidence": "实际对局记录中存在理智检定失败，但回合叙事未出现短期疯狂/恐惧/强迫等症状",
+        "suggestion": "将失败后果写进当前或后续回合：短期疯狂、恐惧症、强迫行为、感官失真等，并影响行动。",
+        "section": "playtest",
+        "pattern_key": "san_numeric_only",
+        "source": "deterministic"
+      },
+      {
+        "code": "ending.choices_thin",
+        "dimension": "san_endings",
+        "severity": "warning",
+        "title": "结局缺少差异化价值选择",
+        "evidence": "揭开并封印源头：你揭开并封印了这起事件的源头。；先救出重要之人：你先把被卷入事件的人带离，再回头处理留下的东西。；与知情者并肩：在知情者的帮助下，你控制住了局面。；离开，把事件留在身后：你选择离开，把这起事件留在身后。",
+        "suggestion": "将结局映射到真相、救人、自保、牺牲、失败等不同价值取舍，并呼应核心机制。",
+        "section": "endings",
+        "pattern_key": "ending_value_choice_thin",
+        "source": "deterministic"
+      },
+      {
+        "code": "pacing.fast_resolution",
+        "dimension": "pacing_playtest",
+        "severity": "warning",
+        "title": "对局回合偏少但节点推进较快",
+        "evidence": "当前 4 回合，已出现 2 次节点推进",
+        "suggestion": "安全时长下建议 6–8 回合，让核心异常至少出现两次可验证现象并留出反证空间。",
+        "section": "playtest",
+        "pattern_key": "pacing_fast_node_resolution",
+        "source": "deterministic"
+      },
+      {
+        "code": "style.boilerplate_repetition",
+        "dimension": "style_originality",
+        "severity": "warning",
+        "title": "跨章节反复出现同一模板化长句/意象",
+        "evidence": "“别相信镜子中的主”×25；“相信镜子中的主要”×25；“信镜子中的主要现”×25；“镜子中的主要现场”×25",
+        "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "section": "whole",
+        "pattern_key": "template_boilerplate_repetition",
+        "source": "deterministic"
+      },
+      {
+        "dimension": "content_fidelity",
+        "severity": "error",
+        "code": "title_mechanism_unrealized",
+        "title": "标题核心机制未在真相、线索、SAN 或结局中兑现",
+        "evidence": "标题《别相信镜子》；GM 真相只写“失踪者被转进封闭病栋，记录随后被改写”“院内有人篡改病历以掩盖一次失控事故”，线索与结局均未出现镜子作为因果机制，镜面仅在开场“走廊尽头的镜面泛着一层水汽”和第 4 回合玩家行动“留意镜子、反光物”中被提及。",
+        "suggestion": "将镜子设为可调查、可验证的核心异常：明确镜中影像或反光与失踪者转院、病历改写、失控事故之间的因果关系；至少两条线索提供镜面异常及交叉证据；SAN 触发与至少两个结局围绕“是否相信镜中认知/破坏镜面”展开。若无意使用镜子，则需同步改标题与标签，不能保留装饰性提及。",
+        "section": "标题/GM 真相/线索/结局",
+        "source": "llm",
+        "pattern_key": "title_mechanism_unrealized"
+      },
+      {
+        "dimension": "content_fidelity",
+        "severity": "warning",
+        "code": "gm_truth_under_specified",
+        "title": "GM 真相缺少责任人、去向与核心机制细节",
+        "evidence": "GM 真相写“幕后动因是：院内有人篡改病历以掩盖一次失控事故”，未指明篡改者是谁、何种失控事故、失踪者最终去向或身份状态，也未说明“别相信镜子”如何参与机制。",
+        "suggestion": "补全肇事者或共谋者、失控事故经过、失踪者当前状态或转移路线、镜面异常的运作规则，并让至少两条不同来源的线索可交叉指向这些事实。",
+        "section": "主持人内部真相（GM only）",
+        "source": "llm",
+        "pattern_key": "gm_truth_under_specified"
+      },
+      {
+        "dimension": "clue_diversity",
+        "severity": "warning",
+        "code": "clue_template_isomorphism",
+        "title": "多条线索复用同一时间状语、句式与核心事实",
+        "evidence": "clue_01、clue_02a、clue_02b、clue_03、clue_04 均以“最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下……”起句；clue_02a 与 clue_03 都落到“失踪者被转进封闭病栋，记录随后被改写”。",
+        "suggestion": "逐条拆分独立来源、独立信息与独立验证方式：例如一条验证转院时间，一条验证签名笔迹，一条验证镜面异常，一条验证药剂批次或门禁记录；删除共用起句，避免只替换物品名。",
+        "section": "线索",
+        "source": "llm",
+        "pattern_key": "clue_template_isomorphism"
+      },
+      {
+        "dimension": "clue_diversity",
+        "severity": "warning",
+        "code": "red_herring_weak_counterevidence",
+        "title": "误导线索缺少明确反证路径",
+        "evidence": "clue_red_herring 称“失踪只是一场意外，与沾着泥水的衣物碎片有关”，结论只写“与现场核心证据并不一致，需要另行反证”，未说明哪条线索、如何验证可以推翻。",
+        "suggestion": "为误导线索指定可执行的反证路径，例如现场物证上的拖拽痕迹与“意外”说法矛盾、值班记录证明有人进入封闭病栋，并允许玩家通过至少两条调查路径取得反证。",
+        "section": "线索/结论",
+        "source": "llm",
+        "pattern_key": "red_herring_weak_counterevidence"
+      },
+      {
+        "dimension": "npc_specificity",
+        "severity": "warning",
+        "code": "npc_thin_profile",
+        "title": "核心 NPC 仅功能标签，缺少可扮演维度",
+        "evidence": "人物（NPC）仅列“知情者：了解「失踪者」事件内情的人”“沉默的见证人：在「失踪者」事件前后见过异常却回避作证的人”；正文中无姓名、动机、隐瞒内容、信任条件与稳定口吻。",
+        "suggestion": "为二者补姓名或职务、与失踪者或事故的关系、各自知道与隐瞒的事实、信任建立条件、口吻与可提供线索；让“知情者”和“见证人”的证词与节点来源一致且可独立获取。",
+        "section": "人物（NPC）",
+        "source": "llm",
+        "pattern_key": "npc_thin_profile"
+      },
+      {
+        "dimension": "san_endings",
+        "severity": "warning",
+        "code": "san_numeric_only",
+        "title": "SAN 失败仅扣数值，未产生叙事后果",
+        "evidence": "第 4 回合理智检定失败，损失 1 点理智；KP 叙事仅写“太阳穴突突跳，耳朵嗡嗡作响……分辨不清”，未出现短期疯狂、恐惧症、强迫行为或对后续行动的持续影响。",
+        "suggestion": "将 SAN 失败写成具体症状，如对反光物的回避、反复确认门闩、幻听脚步声、强迫计数等，并在后续回合设置行动惩罚或错误判断；症状应与核心异常机制绑定。",
+        "section": "实际对局记录/第 4 回合",
+        "source": "llm",
+        "pattern_key": "san_numeric_only"
+      },
+      {
+        "dimension": "san_endings",
+        "severity": "warning",
+        "code": "ending_template_thin",
+        "title": "结局缺少差异化价值选择与核心机制呼应",
+        "evidence": "结局为“揭开并封印源头”“先救出重要之人”“与知情者并肩”“离开，把事件留在身后”等通用句；如“你揭开并封印了这起事件的源头”未提及镜子、失踪者去向或篡改病历的具体代价。",
+        "suggestion": "把每个结局绑定具体价值取舍与核心机制结果：例如相信镜中影像并付出理智代价、破坏镜面但失去失踪者线索、救出证人但让记录被销毁、带着证据离开但让院内继续掩盖；写明不同结局的代价与回收线索。",
+        "section": "结局",
+        "source": "llm",
+        "pattern_key": "ending_template_thin"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "warning",
+        "code": "pacing_fast_resolution",
+        "title": "4 回合已推进 2 次节点，节奏过快",
+        "evidence": "当前回合数 4，已出现 2 次节点推进（第 2 回合到“追查线：理智”，第 4 回合到“汇合：疗养院的阴影”），线索仅获得 clue_01、clue_02a。",
+        "suggestion": "在安全时长下扩展到 6–8 回合：让核心异常至少两次以可验证现象出现，安排一次误导与反证、一次同伴独立发现，避免过早汇合；节点推进需由玩家完成关键验证而非仅检定成功。",
+        "section": "实际对局记录",
+        "source": "llm",
+        "pattern_key": "pacing_fast_resolution"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "warning",
+        "code": "opening_action_duplicate",
+        "title": "首回合行动与开场已发生场景重复",
+        "evidence": "开场已写“疗养院的门厅冷得像地窖……知情者先到了”，第 1 回合玩家行动却为“我推开晨露疗养院的大门，向前台和园长出示记者证”。",
+        "suggestion": "调整开场为尚未进入门厅，或把第 1 回合行动改为已在门厅内对前台/园长追问、检查登记簿，避免重复开场动作；同时统一机构名称。",
+        "section": "开场/第 1 回合",
+        "source": "llm",
+        "pattern_key": "opening_action_duplicate"
+      },
+      {
+        "dimension": "style_originality",
+        "severity": "warning",
+        "code": "boilerplate_repetition",
+        "title": "跨章节反复出现同一模板化长句与核心短语",
+        "evidence": "“「别相信镜子」中的主要现场”在节点、线索、结论、世界书、主角提示中反复出现约 25 次；“最近三轮查房之间，失踪者在……留下……”在 5 条线索中重复。",
+        "suggestion": "按场景重写表达：节点使用具体地点或记录名称，线索使用具体发现句式，避免把标题嵌入每个句子；统一术语但每段变换句法与信息落点。",
+        "section": "whole",
+        "source": "llm",
+        "pattern_key": "boilerplate_repetition"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "warning",
+        "code": "continuity_institution_name",
+        "title": "机构名称前后不一致",
+        "evidence": "第 1 回合出现“晨露疗养院”；同伴登场中科拉称“山谷疗养院的夜班护理员”。",
+        "suggestion": "统一机构名，并在世界书、NPC 档案、开场与各回合固定；检查所有人物介绍与叙事段落。",
+        "section": "实际对局记录/同伴登场",
+        "source": "llm",
+        "pattern_key": "continuity_institution_name"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "warning",
+        "code": "companion_actions_not_consequential",
+        "title": "同伴行动未转化为独立线索或剧情后果",
+        "evidence": "第 3 回合玩家要求埃利亚斯检查设备记录、科拉回忆夜班、玛戈核对审计记录，但 KP 叙事只汇总为“设备交接单背面的墨迹、夜班那几笔含糊的记号、审计栏里对不上的数目”，最终只获得 clue_02a，未给每条同伴行动独立线索或信任变化。",
+        "suggestion": "为每个同伴行动写清检查对象、结果与独立信息；让至少一项改变信任、解锁路径或产生代价，而不是合并成氛围句。",
+        "section": "第 3 回合",
+        "source": "llm",
+        "pattern_key": "companion_actions_not_consequential"
+      }
+    ],
+    "revision_brief": [
+      {
+        "priority": "P0",
+        "section": "gm_truth",
+        "target": "标题/标签核心机制未在真相或关键段落中兑现",
+        "issue": "标题：《别相信镜子》；真相/开场/结局中未检出标题机制锚点",
+        "instruction": "让标题暗示的核心机制在开场、GM 真相、线索或结局中具体运作；若核心设定已被替换，应恢复原设定而不是套用通用模板。",
+        "acceptance_check": "fidelity.title_truth_missing_anchors",
+        "source": "deterministic",
+        "code": "fidelity.title_truth_missing_anchors"
+      },
+      {
+        "priority": "P1",
+        "section": "clues",
+        "target": "多条线索高度同构或复用同一长句模板",
+        "issue": "clue_01↔clue_02a：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.25）；clue_01↔clue_02b：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.21）；clue_01↔clue_03：公共片段“：最近三轮查房之间，失踪者在「别相信镜子」中的主要现场附近留下”（相似度 0.26）",
+        "instruction": "为每条线索拆分独立来源、独立信息与独立验证方式，减少共享模板句。",
+        "acceptance_check": "clue.repetitive_pattern",
+        "source": "deterministic",
+        "code": "clue.repetitive_pattern"
+      },
+      {
+        "priority": "P1",
+        "section": "npcs",
+        "target": "部分 NPC 只有简短身份说明",
+        "issue": "信息偏少的 NPC：知情者",
+        "instruction": "补全身份、动机、隐瞒内容、信任条件与口吻。",
+        "acceptance_check": "npc.thin_profile",
+        "source": "deterministic",
+        "code": "npc.thin_profile"
+      },
+      {
+        "priority": "P1",
+        "section": "npcs",
+        "target": "NPC 档案缺少可扮演维度",
+        "issue": "未覆盖：动机/目标、信任条件、口吻/语气",
+        "instruction": "为重要 NPC 补齐动机、秘密/隐瞒、信任条件、口吻与可提供线索。",
+        "acceptance_check": "npc.profile_dimensions_missing",
+        "source": "deterministic",
+        "code": "npc.profile_dimensions_missing"
+      },
+      {
+        "priority": "P1",
+        "section": "playtest",
+        "target": "SAN 失败只体现数值变化，缺少叙事后果",
+        "issue": "实际对局记录中存在理智检定失败，但回合叙事未出现短期疯狂/恐惧/强迫等症状",
+        "instruction": "将失败后果写进当前或后续回合：短期疯狂、恐惧症、强迫行为、感官失真等，并影响行动。",
+        "acceptance_check": "san.consequence_not_narrated",
+        "source": "deterministic",
+        "code": "san.consequence_not_narrated"
+      },
+      {
+        "priority": "P1",
+        "section": "endings",
+        "target": "结局缺少差异化价值选择",
+        "issue": "揭开并封印源头：你揭开并封印了这起事件的源头。；先救出重要之人：你先把被卷入事件的人带离，再回头处理留下的东西。；与知情者并肩：在知情者的帮助下，你控制住了局面。；离开，把事件留在身后：你选择离开，把这起事件留在身后。",
+        "instruction": "将结局映射到真相、救人、自保、牺牲、失败等不同价值取舍，并呼应核心机制。",
+        "acceptance_check": "ending.choices_thin",
+        "source": "deterministic",
+        "code": "ending.choices_thin"
+      },
+      {
+        "priority": "P1",
+        "section": "playtest",
+        "target": "对局回合偏少但节点推进较快",
+        "issue": "当前 4 回合，已出现 2 次节点推进",
+        "instruction": "安全时长下建议 6–8 回合，让核心异常至少出现两次可验证现象并留出反证空间。",
+        "acceptance_check": "pacing.fast_resolution",
+        "source": "deterministic",
+        "code": "pacing.fast_resolution"
+      },
+      {
+        "priority": "P1",
+        "section": "whole",
+        "target": "跨章节反复出现同一模板化长句/意象",
+        "issue": "“别相信镜子中的主”×25；“相信镜子中的主要”×25；“信镜子中的主要现”×25；“镜子中的主要现场”×25",
+        "instruction": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "acceptance_check": "style.boilerplate_repetition",
+        "source": "deterministic",
+        "code": "style.boilerplate_repetition"
+      },
+      {
+        "priority": "P0",
+        "section": "标题/GM 真相/线索/结局",
+        "target": "《别相信镜子》的核心机制",
+        "issue": "标题中的“镜子”未在真相、线索、SAN 与结局中形成可验证机制，仅作环境装饰。",
+        "instruction": "保留疗养院、失踪者、记录篡改的调查骨架，但必须把镜子提升为核心异常：明确镜中影像或反光如何与失踪者转院、病历改写、失控事故产生因果；至少两条线索提供可验证的镜面异常；一次 SAN 触发和至少两个结局围绕“相信/打破镜面认知”的取舍展开。",
+        "acceptance_check": "GM 真相可读到镜子的运作规则、责任人与失踪者去向；线索中至少两条含具体镜面异常与交叉证据；SAN 失败症状与镜子相关；两个结局明确体现相信或打破镜面认知的不同代价。",
+        "source": "llm"
+      },
+      {
+        "priority": "P0",
+        "section": "线索/结论",
+        "target": "clue_01、clue_02a、clue_02b、clue_03、clue_04、clue_red_herring",
+        "issue": "多条线索共享同一时间状语、同一句式和同一核心事实，独立信息不足；误导线索缺少可执行反证。",
+        "instruction": "逐条重写线索：每条固定独立来源、独立观察与独立验证方式；删除“最近三轮查房之间，失踪者在……附近留下……”共用起句；让 clue_02a 与 clue_03 分别承担不同事实；为 clue_red_herring 指定具体反证线索与验证动作。",
+        "acceptance_check": "五条线索不再共享同一长句模板；每条至少含一个独有信息点；至少两条可交叉印证；误导线索有明确、可执行的反证路径。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "人物（NPC）",
+        "target": "知情者、沉默的见证人",
+        "issue": "NPC 只有功能标签和一句身份说明，缺少可扮演维度。",
+        "instruction": "为二者补姓名或职务、与失踪者/事故的关系、动机、隐瞒内容、信任条件、口吻与可提供线索；把证词绑定到具体节点和线索来源，确保可独立获取。",
+        "acceptance_check": "每个 NPC 档案含姓名/身份/动机/隐瞒内容/信任条件/口吻/可提供线索；正文对话与档案一致，且不直接说破全部真相。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "实际对局记录/第 4 回合/SAN",
+        "target": "第 4 回合理智检定失败",
+        "issue": "SAN 失败仅扣 1 点理智，没有短期疯狂、恐惧症或强迫行为等叙事后果。",
+        "instruction": "在失败后立即写出可命名的症状，例如对反光物产生回避、反复确认门闩、幻听脚步声或强迫计数，并在下一回合造成检定惩罚、错误判断或额外行动成本。",
+        "acceptance_check": "SAN 失败段落出现明确症状；后续回合能看出该症状对行动或判断的影响，而非只记录数值变化。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "结局",
+        "target": "所有 ending",
+        "issue": "结局为通用价值标签，未与核心机制和具体真相绑定。",
+        "instruction": "将每个结局映射到真相、救人、自保、牺牲、失败等不同价值取舍，并写明核心机制结果与代价；至少两个结局体现相反选择，如相信镜中影像以换取线索、破坏镜面但失去失踪者去向。",
+        "acceptance_check": "每个结局包含具体选择、机制后果与代价；至少两个结局呈现相反价值取向，且不再只替换标题或通用句。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "开场/第 1 回合/实际对局记录",
+        "target": "地点名称、首回合行动、节奏",
+        "issue": "首回合推门与开场已在门厅重复；机构名“晨露疗养院”与“山谷疗养院”不一致；4 回合推进 2 次节点过快。",
+        "instruction": "统一机构名；修改开场或首回合行动，避免重复“推门进入”；把对局扩展到 6–8 回合，增加一次可验证异常、一次反证机会和一次同伴独立发现，延迟汇合节点。",
+        "acceptance_check": "全文机构名唯一；首回合不再重复开场已发生的动作；回合数达到 6–8 且核心异常至少两次以可验证现象出现。",
+        "source": "llm"
+      },
+      {
+        "priority": "P2",
+        "section": "全文",
+        "target": "模板化长句与标题嵌入",
+        "issue": "“「别相信镜子」中的主要现场”等短语跨节点、线索、结论、世界书高频重复。",
+        "instruction": "重写节点、线索、结论、世界书和主角提示中的重复表达，避免每句嵌入标题；用具体场景名词替代“主要现场”等泛称，保持术语统一但句法多样。",
+        "acceptance_check": "全文检索模板化长句不再高频重复；同一概念在不同章节使用不同但准确的场景表达。",
+        "source": "llm"
+      }
+    ],
+    "deidentified_experiences": [
+      {
+        "dimension": "content_fidelity",
+        "pattern_key": "title_truth_core_anchor_drift",
+        "pattern": "标题/标签与故事真相的核心机制脱节",
+        "principle": "标题或标签暗示的核心机制必须在开场、真相与结局中被实际兑现",
+        "constraint_text": "生成或改写后校验核心主题锚点出现在关键章节，禁止标题与真相各说各话",
+        "check_hint": "检查标题关键词在去除标题自引用后的真相/开场/结局文本中是否有对应机制"
+      },
+      {
+        "dimension": "clue_diversity",
+        "pattern_key": "clue_template_isomorphism",
+        "pattern": "多条线索共享同一事实骨架或长句式",
+        "principle": "线索应分别提供独立来源、独立信息和独立验证方式",
+        "constraint_text": "禁止三条以上线索复用同一句子模板或同一事实表述，需交叉印证而非重复陈述",
+        "check_hint": "比较线索之间最长公共子串与字面相似度，并结合语义复核"
+      },
+      {
+        "dimension": "npc_specificity",
+        "pattern_key": "npc_profile_thin",
+        "pattern": "NPC 仅有身份标签，缺少可扮演信息",
+        "principle": "核心 NPC 需要具备动机、隐瞒内容、信任条件与口吻",
+        "constraint_text": "扩展 NPC 档案，避免只写一句话身份说明",
+        "check_hint": "检查每个 NPC 条目的信息长度与字段覆盖"
+      },
+      {
+        "dimension": "npc_specificity",
+        "pattern_key": "npc_profile_dimensions_missing",
+        "pattern": "NPC 档案缺少动机/隐瞒/信任/口吻等维度",
+        "principle": "NPC 的知道、隐瞒、想要与信任条件应明确可触发",
+        "constraint_text": "为重要 NPC 补齐动机、秘密、信任条件、口吻与可提供线索",
+        "check_hint": "按 NPC 维度清单检查字段覆盖"
+      },
+      {
+        "dimension": "san_endings",
+        "pattern_key": "san_numeric_only",
+        "pattern": "SAN 失败只扣数值，没有叙事后果",
+        "principle": "理智检定失败应把短期疯狂、恐惧或强迫行为写进叙事并影响后续",
+        "constraint_text": "SAN 失败后至少呈现一种具体症状或行为后果，不能只写扣点",
+        "check_hint": "在 SAN 失败回合检查是否出现疯狂/恐惧/强迫等症状表述"
+      },
+      {
+        "dimension": "san_endings",
+        "pattern_key": "ending_value_choice_thin",
+        "pattern": "结局数量不足或缺少价值选择",
+        "principle": "结局应对应真相、救人、自保、牺牲、失败等不同价值选择",
+        "constraint_text": "为核心机制设计互相区别的价值取向结局，避免单一通用收束",
+        "check_hint": "检查结局数量、摘要差异度与主题呼应"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "pattern_key": "pacing_fast_node_resolution",
+        "pattern": "对局回合数偏少但节点推进过快",
+        "principle": "安全时长下应给调查、验证与误导反证留足回合",
+        "constraint_text": "建议单局 6–8 回合并让核心异常至少出现两次可验证现象",
+        "check_hint": "比较当前回合数与已结算节点数/建议节奏"
+      },
+      {
+        "dimension": "style_originality",
+        "pattern_key": "template_boilerplate_repetition",
+        "pattern": "跨章节反复出现同一模板化长句或固定意象",
+        "principle": "黄金集只提供结构节奏参照，不复用具体短语与意象",
+        "constraint_text": "限制模板句复现，按当前故事语境生成独立表达",
+        "check_hint": "统计跨章节 n-gram 重复频次，复核是否为固定模板泄漏"
+      },
+      {
+        "dimension": "content_fidelity",
+        "pattern_key": "title_core_mechanism_drift",
+        "pattern": "标题暗示的核心载体未在真相、线索、理智触发或结局中形成可验证机制，仅作为环境描写出现。",
+        "principle": "标题关键词必须从氛围符号转化为可调查、可验证、可影响结局的因果机制。",
+        "constraint_text": "后续生成或改写时，标题核心载体至少要在真相、两条线索、一次理智触发与两个结局中承担因果作用，不得只作装饰性提及。",
+        "check_hint": "检查标题关键词是否在 GM 真相、线索、理智触发和结局中均有具体运作，而非仅出现在场景描写。"
+      },
+      {
+        "dimension": "clue_diversity",
+        "pattern_key": "clue_template_isomorphism",
+        "pattern": "多条线索共享同一时间状语、同一句式和同一核心事实，仅替换物品或来源标签，独立信息不足。",
+        "principle": "每条线索应具有独立来源、独立信息点与独立验证方式，避免多线索共用同一事实模板。",
+        "constraint_text": "线索生成时禁止复用同一长句框架；每条线索至少提供两个独有信息点，并至少有一条可交叉印证、一条具备明确反证路径。",
+        "check_hint": "逐条比对线索的句式、时间状语、核心事实与验证方式，检查是否存在只换物品名的同构线索。"
+      },
+      {
+        "dimension": "clue_diversity",
+        "pattern_key": "某核心机制_without_refutation_path",
+        "pattern": "误导线索只给出传闻结论，未提供可由玩家执行的反证路径。",
+        "principle": "误导线索必须配套可获得的相反证据与验证方式，使玩家能够主动推翻传闻。",
+        "constraint_text": "每一条误导线索需绑定至少一条反证线索、明确验证动作与可获得路径，不得只写“需要另行反证”。",
+        "check_hint": "检查误导结论是否能在至少两条调查路径中被具体证据推翻，并确认反证线索未被节点跳线永久移除。"
+      },
+      {
+        "dimension": "npc_specificity",
+        "pattern_key": "functional_npc_thin_profile",
+        "pattern": "核心角色只有功能标签和一句身份说明，缺少姓名、动机、隐瞒内容、信任条件与口吻。",
+        "principle": "核心 NPC 必须可被扮演和追问，其知道、隐瞒与信任条件应直接服务于线索获取。",
+        "constraint_text": "重要 NPC 档案必须包含姓名或职务、动机、隐瞒内容、信任条件、口吻与可提供线索；正文证词与档案一致。",
+        "check_hint": "检查每个核心 NPC 是否具备可扮演维度，并确认其证词来源与节点路径一致且可独立获取。"
+      },
+      {
+        "dimension": "san_endings",
+        "pattern_key": "sanity某核心机制_numeric_only",
+        "pattern": "理智检定失败只扣数值，未产生短期心理症状与后续行动后果。",
+        "principle": "理智失败应转化为可命名的叙事症状，并对后续判断或行动产生持续影响。",
+        "constraint_text": "理智失败后必须写出短期疯狂、恐惧症、强迫行为或感官失真等具体症状，并在后续回合设置行动惩罚、错误判断或额外成本。",
+        "check_hint": "检查每当理智检定失败，叙事中是否出现明确症状，且后续回合能兑现其行动影响。"
+      },
+      {
+        "dimension": "san_endings",
+        "pattern_key": "ending_generic_value_labels",
+        "pattern": "结局按通用价值标签排列，未绑定核心机制与具体代价。",
+        "principle": "结局应围绕真相、救人、自保、牺牲、失败等价值取舍展开，并回扣核心机制的具体结果。",
+        "constraint_text": "每个结局必须写明具体选择、机制后果与代价；至少两个结局体现相反价值取向，禁止只替换标题或套用通用句。",
+        "check_hint": "检查结局是否与核心机制、真相和线索回收相关，并确认不同结局之间的价值取舍和代价存在实质差异。"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "pattern_key": "early_scene_duplication_and_fast_merge",
+        "pattern": "开场已完成的场景被首回合行动重复，且节点在过少回合内过早汇合。",
+        "principle": "首回合行动应推进开场后的新选择，核心异常需多次可验证出现后再进入汇合。",
+        "constraint_text": "开场与首回合不得重复同一进入动作；安全时长下单局应保留 6–8 回合，核心异常至少两次可验证，避免过早汇合。",
+        "check_hint": "检查首回合行动是否与开场场景重复，并核对回合数、节点推进次数与核心异常出现次数。"
+      },
+      {
+        "dimension": "style_originality",
+        "pattern_key": "template_phrase_repetition_across_sections",
+        "pattern": "同一模板化长句或核心短语跨章节高频复用，语言不服务当下场景。",
+        "principle": "参考结构只用于校准转折密度与揭示节奏，具体表达必须按当前场景重写。",
+        "constraint_text": "禁止跨章节复用固定长句、固定起句或把标题机械嵌入每个句子；同一概念应使用准确且多样的场景化表达。",
+        "check_hint": "检索高频重复短语与固定句式，检查节点、线索、结论和世界书是否机械复用同一模板。"
+      }
+    ],
+    "deidentification": {
+      "story_specific_terms_masked": [],
+      "overlap_masked": 2
+    },
+    "overall": {
+      "score": 39,
+      "passed": false,
+      "hard_gate_failed": [
+        "fidelity.title_truth_missing_anchors",
+        "title_mechanism_unrealized"
+      ],
+      "counts": {
+        "errors": 2,
+        "warnings": 18,
+        "infos": 0
+      }
+    },
+    "evaluation_id": 1
+  },
+  "artifact": {
+    "schema_version": "narrative_platform.v1",
+    "artifact_id": 1,
+    "title": "别相信镜子",
+    "source": "room_170_complete_markdown",
+    "content_hash": "3e79b2ba4b53138a8d99aef5cf319fa632eeebac8646b3fe836387bc33a3b403",
+    "metadata": {
+      "room_id": 170,
+      "file": "docs/stories/room_170_别相信镜子.md",
+      "title": "别相信镜子"
+    },
+    "created_at": "2026-12-22T07:23:32.512356+00:00"
+  }
+}

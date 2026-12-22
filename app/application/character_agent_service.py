@@ -1,7 +1,8 @@
 """角色创建 Agent：多轮对话，按规则引导角色卡与背景。
 
 Mock 下用确定性多轮脚本；配置 DeepSeek 后走真实模型。
-客户端每轮提交完整 messages 与当前 draft，服务端不保存会话状态（A2A 风格）。
+客户端每轮提交完整 messages 与当前 draft；房间内对话按房间+档案持久化，
+用于保留故事推荐角色与多轮输出，避免关闭后重复生成。
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import httpx
+from sqlalchemy import select
 
 from app.application.character_service import CharacterService
 from app.application.character_template_service import (
@@ -32,9 +34,12 @@ from app.domain.coc_skills import (
     skill_spending,
 )
 from app.config import settings
+from app.domain.character_readiness import is_pending_character_sheet
+from app.domain.character_theme import ensure_theme_color, shade_hex
 from app.domain.errors import GameError
+from app.domain.play_mode import play_mode_label
 from app.domain.token_budget import estimate_tokens
-from app.infrastructure.db.models import Character
+from app.infrastructure.db.models import Character, Room, RoomMember, RoomCharacter, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import reasoning_effort_param
@@ -98,8 +103,19 @@ class CharacterAgentService:
         draft: dict[str, Any] | None = None,
         character_id: int | None = None,
         room_id: int | None = None,
+        *,
+        intent: str | None = None,
+        story_context_override: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        ctx = self._prepare_chat(profile_id, messages, draft, character_id, room_id)
+        ctx = self._prepare_chat(
+            profile_id,
+            messages,
+            draft,
+            character_id,
+            room_id,
+            intent=intent,
+            story_context_override=story_context_override,
+        )
         if self._use_mock_llm():
             result = self._mock_from_ctx(ctx)
         else:
@@ -111,7 +127,9 @@ class CharacterAgentService:
                 trace = result.setdefault("_trace", {})
                 trace["source"] = "fallback_to_mock"
                 trace["error"] = model_error
-        return self._finalize_chat(ctx, result)
+        final = self._finalize_chat(ctx, result)
+        self._persist_chat_session(ctx, final)
+        return final
 
     def open_stream(
         self,
@@ -137,6 +155,9 @@ class CharacterAgentService:
         draft: dict[str, Any] | None,
         character_id: int | None,
         room_id: int | None,
+        *,
+        intent: str | None = None,
+        story_context_override: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """集中完成档案/表单准备；同步版与流式版共用同一套规则。"""
         if character_id is not None:
@@ -147,6 +168,9 @@ class CharacterAgentService:
         else:
             form_data = self.character_service.get_form(profile_id)
             default_sheet = form_data.get("base_sheet") or form_data["default_sheet"]
+        if story_context_override is not None:
+            form_data = dict(form_data)
+            form_data["story_context"] = copy.deepcopy(story_context_override)
         requirements = form_data.get("requirements")
         # 大厅也允许 Agent 基于背景给出属性建议；规则集最低值与点数池仍然有效。
         slot = form_data["mode"]
@@ -157,6 +181,7 @@ class CharacterAgentService:
             "draft": draft or {},
             "character_id": character_id,
             "room_id": room_id,
+            "intent": intent,
             "form_data": form_data,
             "default_sheet": default_sheet,
             "requirements": requirements,
@@ -165,9 +190,413 @@ class CharacterAgentService:
             "started_perf": time.perf_counter(),
         }
 
+    def recommend_for_room(self, room_id: int, profile_id: int) -> dict[str, Any]:
+        """根据故事生成得到的角色信息，为进入房间创建角色的玩家推荐角色。
+
+        同一房间+档案只生成一次；结果连同对话保存在房间状态里，关闭再打开直接复用。
+        """
+        form_data = self.character_service.room_character_form(room_id, profile_id)
+        story_context = (
+            form_data.get("story_context")
+            if isinstance(form_data.get("story_context"), dict)
+            else None
+        )
+        if not story_context:
+            return {
+                "agent": "character_agent",
+                "reply": "",
+                "sheet": None,
+                "ready": False,
+                "warnings": [],
+                "recommended": False,
+                "story_context": None,
+            }
+        saved = (
+            form_data.get("character_agent_session")
+            if isinstance(form_data.get("character_agent_session"), dict)
+            else None
+        )
+        if saved and saved.get("recommendation_generated"):
+            messages = saved.get("messages")
+            reply = ""
+            if isinstance(messages, list):
+                for message in reversed(messages):
+                    if (
+                        isinstance(message, dict)
+                        and str(message.get("role") or "") == "assistant"
+                        and str(message.get("content") or "").strip()
+                    ):
+                        reply = str(message.get("content") or "")
+                        break
+            if reply:
+                return {
+                    "agent": "character_agent",
+                    "reply": reply,
+                    "sheet": saved.get("agent_sheet"),
+                    "ready": False,
+                    "warnings": [],
+                    "points": None,
+                    "requirements": None,
+                    "ruleset": None,
+                    "recommended": True,
+                    "cached": True,
+                    "story_context": story_context,
+                    "source": str(saved.get("recommendation_source") or ""),
+                }
+        result = self.chat(
+            profile_id,
+            [
+                {
+                    "role": "user",
+                    "content": (
+                        "请根据本局故事与已生成的角色信息，为我推荐适合扮演的角色方向"
+                        "（1-3 个贴合故事的职业/身份方向），并给出一份可直接采用的推荐角色初稿。"
+                        "角色不能与房间里已有角色重名或概念重复。"
+                    ),
+                }
+            ],
+            draft=None,
+            room_id=room_id,
+            intent="story_recommendation",
+        )
+        sheet = result.get("sheet")
+        if isinstance(sheet, dict):
+            forbidden = self._existing_character_names(form_data)
+            for item in self._room_existing_characters(room_id):
+                name = str(item.get("name") or "").strip()
+                if name and name.casefold() not in {
+                    existing.casefold() for existing in forbidden
+                }:
+                    forbidden.append(name)
+            name = str(sheet.get("name") or "").strip()
+            if not name or name.casefold() in {item.casefold() for item in forbidden}:
+                sheet = copy.deepcopy(sheet)
+                sheet["name"] = self._unique_character_name(
+                    form_data.get("mode") or "custom", name, forbidden
+                )
+                result["sheet"] = sheet
+        self._save_recommendation_session(room_id, profile_id, result)
+        result["recommended"] = True
+        result["cached"] = False
+        result["story_context"] = story_context
+        return result
+
+    def create_ai_character_for_room(
+        self,
+        room_id: int,
+        host_profile_id: int,
+        *,
+        exclude_member_id: int | None = None,
+    ) -> dict[str, Any]:
+        """交给角色 Agent 完整创建/重新生成一个 AI 玩家角色（对房主隐藏内容）。"""
+        form_data = self.character_service.room_character_form(
+            room_id, host_profile_id
+        )
+        story_context = (
+            copy.deepcopy(form_data.get("story_context"))
+            if isinstance(form_data.get("story_context"), dict)
+            else None
+        )
+        existing = self._room_existing_characters(
+            room_id, exclude_member_id=exclude_member_id
+        )
+        if story_context is None:
+            with db_session() as session:
+                room = session.get(Room, room_id)
+                state = dict(room.state_json or {}) if room else {}
+                run_sheet = dict(room.run_sheet_json or {}) if room else {}
+                brief = state.get("story_brief")
+                brief = brief if isinstance(brief, dict) else {}
+                play_mode = str(state.get("play_mode") or "roleplay")
+                story_context = {
+                    "title": str(
+                        run_sheet.get("title")
+                        or (room.title if room is not None else "")
+                    ),
+                    "premise": str(
+                        brief.get("synopsis") or run_sheet.get("premise") or ""
+                    ),
+                    "opening": str(run_sheet.get("opening") or ""),
+                    "play_mode": play_mode,
+                    "play_mode_label": play_mode_label(play_mode),
+                }
+        story_context["existing_characters"] = existing
+        story_context["for_ai_player"] = True
+        base_messages = [
+            {
+                "role": "user",
+                "content": (
+                    "请根据本局故事、角色要求与已有角色，为一名 AI 玩家完整创建一个原创角色"
+                    "（姓名、职业、背景、暗线、属性与技能），不要与已有角色重名或概念重复。"
+                ),
+            }
+        ]
+        forbidden_names = [
+            str(item.get("name") or "")
+            for item in existing
+            if str(item.get("name") or "").strip()
+        ]
+        result: dict[str, Any] = {}
+        for attempt in range(2):
+            messages = list(base_messages)
+            if attempt > 0:
+                messages.extend(
+                    [
+                        {"role": "assistant", "content": "上一个候选角色与已有角色重复。"},
+                        {
+                            "role": "user",
+                            "content": "请换一个不与已有角色重复的姓名和角色概念，并保持完整角色卡。",
+                        },
+                    ]
+                )
+            result = self.chat(
+                host_profile_id,
+                messages,
+                draft=None,
+                room_id=room_id,
+                intent="ai_character_creation",
+                story_context_override=story_context,
+            )
+            sheet = result.get("sheet") if isinstance(result.get("sheet"), dict) else {}
+            name = str(sheet.get("name") or "").strip()
+            if name and name.casefold() not in {
+                item.casefold() for item in forbidden_names
+            }:
+                break
+        sheet = result.get("sheet") if isinstance(result.get("sheet"), dict) else {}
+        name = str(sheet.get("name") or "").strip()
+        if not name or name.casefold() in {
+            item.casefold() for item in forbidden_names
+        }:
+            sheet = copy.deepcopy(sheet)
+            sheet["name"] = self._unique_character_name(
+                form_data.get("mode") or "custom", name, forbidden_names
+            )
+            result["sheet"] = sheet
+        result["existing_characters"] = existing
+        return result
+
     @staticmethod
     def _use_mock_llm() -> bool:
         return settings.llm_provider == "mock" or not settings.deepseek_api_key
+
+    @staticmethod
+    def _existing_theme_colors(form_data: dict[str, Any]) -> list[str]:
+        colors: list[str] = []
+        seen: set[str] = set()
+        sources: list[Any] = []
+        story_context = form_data.get("story_context")
+        if isinstance(story_context, dict):
+            sources.append(story_context.get("existing_characters"))
+        sources.append(form_data.get("existing_characters"))
+        for source in sources:
+            if not isinstance(source, list):
+                continue
+            for item in source:
+                if not isinstance(item, dict):
+                    continue
+                color = str(item.get("theme_color") or "").strip().lower()
+                if not color.startswith("#") or len(color) != 7 or color in seen:
+                    continue
+                seen.add(color)
+                colors.append(color)
+        return colors
+
+    @staticmethod
+    def _existing_character_names(form_data: dict[str, Any]) -> list[str]:
+        names: list[str] = []
+        seen: set[str] = set()
+        sources: list[Any] = []
+        story_context = form_data.get("story_context")
+        if isinstance(story_context, dict):
+            sources.append(story_context.get("existing_characters"))
+        sources.append(form_data.get("existing_characters"))
+        for source in sources:
+            if not isinstance(source, list):
+                continue
+            for item in source:
+                if isinstance(item, dict):
+                    name = str(item.get("name") or "").strip()
+                elif isinstance(item, str):
+                    name = item.strip()
+                else:
+                    name = ""
+                if not name or name.casefold() in seen:
+                    continue
+                seen.add(name.casefold())
+                names.append(name)
+        return names
+
+    @classmethod
+    def _unique_character_name(
+        cls, slot: str, preferred: str | None, forbidden_names: list[str]
+    ) -> str:
+        used = {
+            str(name).strip().casefold()
+            for name in forbidden_names
+            if str(name or "").strip()
+        }
+        candidate = str(preferred or "").strip()
+        if candidate and candidate.casefold() not in used:
+            return candidate
+        for default_name in _DEFAULT_COC_NAMES:
+            if default_name.casefold() not in used:
+                return default_name
+        base = candidate or (
+            "无名冒险者"
+            if slot == "dnd"
+            else "无名旅人"
+            if slot == "custom"
+            else _DEFAULT_COC_NAMES[0]
+        )
+        index = 2
+        while f"{base}{index}".casefold() in used:
+            index += 1
+        return f"{base}{index}"
+
+    def _room_existing_characters(
+        self, room_id: int, *, exclude_member_id: int | None = None
+    ) -> list[dict[str, str]]:
+        existing: list[dict[str, str]] = []
+        seen: set[str] = set()
+        with db_session() as session:
+            room = session.get(Room, room_id)
+            if room is None:
+                return existing
+            state = dict(room.state_json or {})
+            for row in session.scalars(
+                select(RoomCharacter).where(RoomCharacter.room_id == room_id)
+            ).all():
+                if exclude_member_id is not None and row.member_id == exclude_member_id:
+                    continue
+                sheet = dict(row.state_json or row.snapshot_json or {})
+                if is_pending_character_sheet(sheet):
+                    continue
+                name = str(sheet.get("name") or "").strip()
+                if not name or name.casefold() in seen:
+                    continue
+                seen.add(name.casefold())
+                existing.append(
+                    {
+                        "name": name,
+                        "occupation": str(
+                            sheet.get("occupation") or sheet.get("class") or ""
+                        ).strip(),
+                        "theme_color": str(sheet.get("theme_color") or ""),
+                    }
+                )
+            sessions = state.get("character_agent_sessions")
+            if isinstance(sessions, dict):
+                for entry in sessions.values():
+                    if not isinstance(entry, dict):
+                        continue
+                    agent_sheet = entry.get("agent_sheet")
+                    if not isinstance(agent_sheet, dict):
+                        continue
+                    name = str(agent_sheet.get("name") or "").strip()
+                    if not name or name.casefold() in seen:
+                        continue
+                    seen.add(name.casefold())
+                    existing.append(
+                        {
+                            "name": name,
+                            "occupation": str(
+                                agent_sheet.get("occupation")
+                                or agent_sheet.get("class")
+                                or ""
+                            ).strip(),
+                            "theme_color": str(
+                                agent_sheet.get("theme_color") or ""
+                            ),
+                        }
+                    )
+        return existing
+
+    def _update_room_agent_session(
+        self,
+        room_id: int,
+        profile_id: int,
+        *,
+        messages: list[dict[str, str]] | None = None,
+        agent_sheet: dict[str, Any] | None = None,
+        recommendation_generated: bool | None = None,
+        recommendation_source: str | None = None,
+    ) -> None:
+        try:
+            with db_session() as session:
+                room = session.get(Room, room_id)
+                if room is None:
+                    return
+                state = dict(room.state_json or {})
+                sessions = (
+                    dict(state.get("character_agent_sessions") or {})
+                    if isinstance(state.get("character_agent_sessions"), dict)
+                    else {}
+                )
+                key = str(profile_id)
+                entry = (
+                    dict(sessions.get(key) or {})
+                    if isinstance(sessions.get(key), dict)
+                    else {}
+                )
+                if messages is not None:
+                    entry["messages"] = copy.deepcopy(messages)
+                if isinstance(agent_sheet, dict):
+                    entry["agent_sheet"] = copy.deepcopy(agent_sheet)
+                if recommendation_generated is not None:
+                    entry["recommendation_generated"] = bool(
+                        recommendation_generated
+                    )
+                if recommendation_source is not None:
+                    entry["recommendation_source"] = str(recommendation_source)
+                entry["updated_at"] = utcnow().isoformat()
+                sessions[key] = entry
+                state["character_agent_sessions"] = sessions
+                self.repo.update_state(session, room, state)
+        except Exception:
+            # 持久化失败不应阻断角色对话输出本身。
+            return
+
+    def _persist_chat_session(
+        self, ctx: dict[str, Any], final: dict[str, Any]
+    ) -> None:
+        if not ctx.get("room_id") or ctx.get("intent") is not None:
+            return
+        messages: list[dict[str, str]] = []
+        for message in ctx.get("messages") or []:
+            role = str(message.get("role") or "user")
+            content = str(message.get("content") or "")
+            if content.strip():
+                messages.append({"role": role, "content": content})
+        reply = str(final.get("reply") or "").strip()
+        if reply:
+            messages.append({"role": "assistant", "content": reply})
+        self._update_room_agent_session(
+            int(ctx["room_id"]),
+            int(ctx["profile_id"]),
+            messages=messages[-30:],
+            agent_sheet=(
+                final.get("sheet") if isinstance(final.get("sheet"), dict) else None
+            ),
+        )
+
+    def _save_recommendation_session(
+        self, room_id: int, profile_id: int, final: dict[str, Any]
+    ) -> None:
+        reply = str(final.get("reply") or "").strip()
+        trace = final.get("trace") if isinstance(final.get("trace"), dict) else {}
+        self._update_room_agent_session(
+            room_id,
+            profile_id,
+            messages=(
+                [{"role": "assistant", "content": reply}] if reply else []
+            ),
+            agent_sheet=(
+                final.get("sheet") if isinstance(final.get("sheet"), dict) else None
+            ),
+            recommendation_generated=True,
+            recommendation_source=str(trace.get("source") or ""),
+        )
 
     def _mock_from_ctx(self, ctx: dict[str, Any]) -> dict[str, Any]:
         return self._mock_reply(
@@ -177,6 +606,7 @@ class CharacterAgentService:
             ctx["default_sheet"],
             ctx["form_data"],
             requirements=ctx["requirements"],
+            intent=ctx.get("intent"),
         )
 
     def _model_from_ctx(self, ctx: dict[str, Any]) -> dict[str, Any]:
@@ -241,6 +671,7 @@ class CharacterAgentService:
             )
         yield _sse_event("status", {"stage": "finalizing", "label": "正在整理角色卡…"})
         final = self._finalize_chat(ctx, result)
+        self._persist_chat_session(ctx, final)
         if emitted == 0:
             # Mock/降级/模型未按格式输出时没有 token 增量，用一次 delta 补齐正文。
             yield _sse_event("delta", {"text": str(final.get("reply") or "")})
@@ -268,10 +699,22 @@ class CharacterAgentService:
                 },
             }
         # 头像生成是角色 Agent 的一个工具，不是单独 Agent。
-        final = self._maybe_generate_avatar(result, messages, slot)
+        existing_theme_colors = self._existing_theme_colors(ctx["form_data"])
+        final = self._maybe_generate_avatar(
+            result,
+            messages,
+            slot,
+            exclude_theme_colors=existing_theme_colors,
+        )
         sheet = final.get("sheet") or {}
         name_overridden = False
-        if slot == "coc" and not self._explicit_name(messages):
+        # 推荐/自动创建的角色名由 Agent 生成并保证房间内唯一，不能再被默认名覆盖。
+        if (
+            slot == "coc"
+            and not self._explicit_name(messages)
+            and ctx.get("intent")
+            not in {"story_recommendation", "ai_character_creation"}
+        ):
             current_name = str(sheet.get("name") or "").strip()
             if current_name and "·" not in current_name:
                 sheet["name"] = self._default_name(messages)
@@ -600,11 +1043,13 @@ class CharacterAgentService:
         result: dict[str, Any],
         messages: list[dict[str, str]],
         slot: str,
+        *,
+        exclude_theme_colors: list[str] | None = None,
     ) -> dict[str, Any]:
-        """角色 Agent 的 generate_avatar 技能：识别头像请求并生成头像。
+        """角色 Agent 生成角色时同时生成头像，并确保角色拥有随机主题色。
 
-        目前不依赖外部生图模型，按角色名/职业/背景确定性生成一张 SVG 头像；
-        后续可把这个工具内部替换为真实生图服务，对外接口不变。
+        用户明确要求“生成/换头像”时重新生成头像并记录工具调用；
+        角色卡没有头像时（推荐角色、AI 角色、首次对话）自动同时生成头像。
         """
         latest = next(
             (
@@ -615,28 +1060,45 @@ class CharacterAgentService:
             "",
         )
         keywords = ("头像", "生成头像", "画个头像", "换张头像", "头像生成")
-        if not any(keyword in latest for keyword in keywords):
-            return result
+        avatar_requested = any(keyword in latest for keyword in keywords)
         sheet = result.get("sheet")
         if not isinstance(sheet, dict):
             return result
-        sheet["avatar"] = self._generate_avatar(sheet, slot)
-        result["tool_calls"] = list(result.get("tool_calls") or []) + [
-            {"tool": "generate_avatar", "args": {"slot": slot}}
-        ]
-        result["reply"] = (
-            str(result.get("reply", "")).rstrip()
-            + "\n\n（已调用角色 Agent 的头像工具生成头像，可在左侧预览。）"
+        theme_color = ensure_theme_color(
+            sheet, exclude=exclude_theme_colors or []
         )
+        has_avatar = bool(str(sheet.get("avatar") or "").strip())
+        if not has_avatar or avatar_requested:
+            sheet["avatar"] = self._generate_avatar(
+                sheet, slot, theme_color=theme_color
+            )
+            if avatar_requested:
+                result["tool_calls"] = list(result.get("tool_calls") or []) + [
+                    {"tool": "generate_avatar", "args": {"slot": slot}}
+                ]
+                result["reply"] = (
+                    str(result.get("reply", "")).rstrip()
+                    + "\n\n（已调用角色 Agent 的头像工具生成头像，可在左侧预览。）"
+                )
         return result
 
-    def _generate_avatar(self, sheet: dict[str, Any], slot: str) -> str:
+    def _generate_avatar(
+        self,
+        sheet: dict[str, Any],
+        slot: str,
+        *,
+        theme_color: str | None = None,
+    ) -> str:
         name = str(sheet.get("name") or "无名角色")
         occupation = str(sheet.get("occupation") or sheet.get("class") or "")
         seed = hashlib.sha256(f"{slot}:{name}:{occupation}".encode()).hexdigest()
         hue = int(seed[:4], 16) % 360
-        accent = f"hsl({hue}, 55%, 62%)"
-        dark = f"hsl({(hue + 28) % 360}, 45%, 20%)"
+        accent = str(
+            theme_color
+            or sheet.get("theme_color")
+            or ensure_theme_color(sheet)
+        )
+        dark = shade_hex(accent, 0.32)
         motif = {
             "coc": (
                 f'<circle cx="62" cy="30" r="12" fill="none" '
@@ -686,6 +1148,8 @@ class CharacterAgentService:
         default_sheet: dict[str, Any],
         form_data: dict[str, Any],
         requirements: dict[str, Any] | None = None,
+        *,
+        intent: str | None = None,
     ) -> dict[str, Any]:
         user_messages = [
             message["content"].strip()
@@ -694,6 +1158,19 @@ class CharacterAgentService:
         ]
         if requirements:
             sheet = self._enforce_room_minimums(sheet, requirements)
+        story_context = form_data.get("story_context")
+        if (
+            intent == "story_recommendation"
+            and isinstance(story_context, dict)
+            and story_context.get("recommended_roles")
+        ):
+            return self._mock_story_recommendation(
+                slot, sheet, form_data, story_context, requirements
+            )
+        if intent == "ai_character_creation" and isinstance(story_context, dict):
+            return self._mock_ai_character(
+                slot, sheet, form_data, story_context, requirements
+            )
         if not user_messages:
             return self._room_result(
                 self._first_question(slot),
@@ -770,6 +1247,209 @@ class CharacterAgentService:
         if slot == "coc" and sheet.get("skills"):
             reply += "\n" + self._skill_points_text(sheet, requirements)
         return self._result(reply, sheet, ready, form_data)
+
+    def _mock_story_recommendation(
+        self,
+        slot: str,
+        sheet: dict[str, Any],
+        form_data: dict[str, Any],
+        story_context: dict[str, Any],
+        requirements: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        """Mock 下的故事角色推荐：所有语义内容来自故事生成的角色投影。"""
+        sheet = copy.deepcopy(sheet)
+        role = story_context["recommended_roles"][0]
+        protagonist = story_context.get("protagonist") or {}
+        seed_text = " ".join(
+            [
+                str(story_context.get("title") or ""),
+                str(role.get("title") or ""),
+            ]
+        )
+        if not str(sheet.get("name") or "").strip():
+            preferred = str(role.get("name_hint") or "").strip()
+            if not preferred:
+                if slot == "coc":
+                    digest = hashlib.sha256(seed_text.encode("utf-8")).digest()
+                    preferred = _DEFAULT_COC_NAMES[
+                        digest[0] % len(_DEFAULT_COC_NAMES)
+                    ]
+                else:
+                    preferred = "无名冒险者" if slot == "dnd" else "无名旅人"
+            sheet["name"] = self._unique_character_name(
+                slot,
+                preferred,
+                self._existing_character_names(form_data),
+            )
+        occupation = str(
+            role.get("title")
+            or protagonist.get("occupation")
+            or sheet.get("occupation")
+            or ""
+        ).strip()
+        if occupation:
+            sheet["occupation"] = occupation
+            if slot == "dnd":
+                sheet["class"] = occupation
+        background_parts = [
+            str(role.get("summary") or "").strip(),
+            str(role.get("motivation") or "").strip(),
+            str(role.get("story_hook") or "").strip(),
+        ]
+        background_text = "；".join(
+            dict.fromkeys(item for item in background_parts if item)
+        )
+        if slot == "coc":
+            background = sheet.get("background")
+            if not isinstance(background, dict):
+                background = {"personal_description": "", "ideology": ""}
+            if not str(background.get("personal_description") or "").strip():
+                background["personal_description"] = background_text[:240]
+            if not str(background.get("ideology") or "").strip():
+                background["ideology"] = str(
+                    protagonist.get("belief") or ""
+                )[:120]
+            sheet["background"] = background
+            hooks = protagonist.get("hooks") or {}
+            for key in ("important_person", "meaningful_place", "precious_item"):
+                value = str(hooks.get(key) or "").strip()
+                if value and not str(sheet.get(key) or "").strip():
+                    sheet[key] = value
+        elif slot == "dnd":
+            if not str(sheet.get("background") or "").strip():
+                sheet["background"] = background_text[:240]
+        else:
+            if not str(sheet.get("story") or "").strip():
+                sheet["story"] = background_text[:240]
+        if requirements:
+            sheet = self._apply_attribute_plan(sheet, requirements, seed_text)
+            if slot == "coc" and occupation:
+                sheet["occupation"] = occupation
+            sheet, _fitted = self._fit_room_points(sheet, requirements)
+            if slot == "coc":
+                sheet = self._suggest_skills(sheet, requirements, seed_text)
+            sheet = self._enforce_room_minimums(sheet, requirements)
+        elif slot == "coc" and occupation:
+            sheet["occupation"] = occupation
+        reply = str(story_context.get("opening_message") or "").strip()
+        reply += (
+            "\n我已根据推荐方向准备好一份角色初稿，可点击“应用 Agent 建议”，"
+            "也可以直接告诉我你想调整的职业、背景或与故事的关系。"
+        )
+        return self._room_result(
+            reply, sheet, False, form_data, requirements
+        )
+
+    def _mock_ai_character(
+        self,
+        slot: str,
+        sheet: dict[str, Any],
+        form_data: dict[str, Any],
+        story_context: dict[str, Any],
+        requirements: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        """Mock 下由角色 Agent 完整创建 AI 玩家角色（房主侧不展示内容）。"""
+        sheet = copy.deepcopy(sheet)
+        roles = story_context.get("recommended_roles") or []
+        role = roles[0] if roles and isinstance(roles[0], dict) else {}
+        protagonist = (
+            story_context.get("protagonist")
+            if isinstance(story_context.get("protagonist"), dict)
+            else {}
+        )
+        forbidden = self._existing_character_names(form_data)
+        preferred = str(role.get("name_hint") or "").strip()
+        if not preferred:
+            if slot == "coc":
+                seed_text = " ".join(
+                    [
+                        str(story_context.get("title") or ""),
+                        str(len(forbidden)),
+                    ]
+                )
+                digest = hashlib.sha256(seed_text.encode("utf-8")).digest()
+                preferred = _DEFAULT_COC_NAMES[
+                    digest[0] % len(_DEFAULT_COC_NAMES)
+                ]
+            else:
+                preferred = "无名冒险者" if slot == "dnd" else "无名旅人"
+        sheet["name"] = self._unique_character_name(slot, preferred, forbidden)
+        occupation = str(
+            role.get("title")
+            or protagonist.get("occupation")
+            or ""
+        ).strip()
+        if not occupation:
+            occupation = {
+                "coc": "调查者",
+                "dnd": "冒险者",
+            }.get(slot, "旅人")
+        sheet["occupation"] = occupation
+        if slot == "dnd":
+            sheet["class"] = occupation
+        background_parts = [
+            str(role.get("summary") or "").strip(),
+            str(role.get("motivation") or "").strip(),
+            str(role.get("story_hook") or "").strip(),
+        ]
+        background_text = "；".join(
+            dict.fromkeys(item for item in background_parts if item)
+        )
+        if not background_text:
+            background_text = "；".join(
+                item
+                for item in (
+                    str(story_context.get("premise") or "").strip(),
+                    str(protagonist.get("desire") or "").strip(),
+                )
+                if item
+            )
+        if slot == "coc":
+            background = sheet.get("background")
+            if not isinstance(background, dict):
+                background = {"personal_description": "", "ideology": ""}
+            if not str(background.get("personal_description") or "").strip():
+                background["personal_description"] = background_text[:240]
+            if not str(background.get("ideology") or "").strip():
+                background["ideology"] = str(
+                    protagonist.get("belief") or ""
+                )[:120]
+            sheet["background"] = background
+            hooks = protagonist.get("hooks") if isinstance(protagonist.get("hooks"), dict) else {}
+            for key in ("important_person", "meaningful_place", "precious_item"):
+                value = str(hooks.get(key) or "").strip()
+                if value and not str(sheet.get(key) or "").strip():
+                    sheet[key] = value
+        elif slot == "dnd":
+            if not str(sheet.get("background") or "").strip():
+                sheet["background"] = background_text[:240]
+        else:
+            if not str(sheet.get("story") or "").strip():
+                sheet["story"] = background_text[:240]
+        self._suggest_secret(
+            sheet,
+            background_text or str(story_context.get("title") or ""),
+            slot,
+        )
+        if requirements:
+            sheet = self._apply_attribute_plan(
+                sheet, requirements, background_text or occupation
+            )
+            if slot == "coc":
+                sheet["occupation"] = occupation
+            sheet, _fitted = self._fit_room_points(sheet, requirements)
+            if slot == "coc":
+                sheet = self._suggest_skills(
+                    sheet, requirements, background_text or occupation
+                )
+            sheet = self._enforce_room_minimums(sheet, requirements)
+        return self._room_result(
+            "已由角色 Agent 为 AI 玩家完整创建角色。",
+            sheet,
+            True,
+            form_data,
+            requirements,
+        )
 
     def _room_result(
         self,
@@ -1632,6 +2312,85 @@ class CharacterAgentService:
         """只发送模型需要改的字段；标准技能由服务端重算。"""
         return {key: sheet[key] for key in _CHARACTER_SHEET_KEYS if key in sheet}
 
+    @staticmethod
+    def _normalize_skill_map(value: Any) -> dict[str, int]:
+        """把模型偶发返回的列表/嵌套技能结构统一为 {技能名: 数值}。"""
+        result: dict[str, int] = {}
+        if isinstance(value, dict):
+            for key, item in value.items():
+                name = str(key or "").strip()
+                if not name:
+                    continue
+                raw = item
+                if isinstance(item, dict):
+                    raw = item.get(
+                        "value",
+                        item.get("target", item.get("score", item.get("level", 50))),
+                    )
+                try:
+                    result[name] = int(raw)
+                except (TypeError, ValueError):
+                    continue
+            return result
+        if isinstance(value, list):
+            for item in value:
+                if isinstance(item, dict):
+                    name = (
+                        item.get("name")
+                        or item.get("skill")
+                        or item.get("id")
+                        or item.get("label")
+                        or ""
+                    )
+                    raw = item.get(
+                        "value",
+                        item.get("target", item.get("score", item.get("level", 50))),
+                    )
+                elif isinstance(item, str):
+                    name = item
+                    raw = 50
+                else:
+                    continue
+                name = str(name or "").strip()
+                if not name:
+                    continue
+                try:
+                    result[name] = int(raw)
+                except (TypeError, ValueError):
+                    result[name] = 50
+        return result
+
+    @staticmethod
+    def _normalize_skill_labels(value: Any) -> dict[str, str]:
+        if isinstance(value, dict):
+            return {
+                str(key): str(label)
+                for key, label in value.items()
+                if str(key or "").strip()
+            }
+        result: dict[str, str] = {}
+        if isinstance(value, list):
+            for item in value:
+                if isinstance(item, dict):
+                    key = str(
+                        item.get("id")
+                        or item.get("skill_id")
+                        or item.get("name")
+                        or item.get("label")
+                        or ""
+                    ).strip()
+                    label = str(
+                        item.get("label") or item.get("name") or key
+                    ).strip()
+                elif isinstance(item, str):
+                    key = item.strip()
+                    label = key
+                else:
+                    continue
+                if key:
+                    result[key] = label or key
+        return result
+
     @classmethod
     def _merge_sheet(
         cls, base: dict[str, Any], patch: dict[str, Any]
@@ -1639,19 +2398,22 @@ class CharacterAgentService:
         """递归合并模型返回的增量字段，避免缺字段时把默认卡清空。"""
         merged = copy.deepcopy(base)
         for key, value in patch.items():
-            if (
-                isinstance(value, dict)
-                and isinstance(merged.get(key), dict)
-                and key not in {"skills", "skill_labels"}
-            ):
+            if key == "skills":
+                normalized = cls._normalize_skill_map(value)
+                if isinstance(merged.get(key), dict):
+                    merged[key].update(normalized)
+                else:
+                    merged[key] = normalized
+                continue
+            if key == "skill_labels":
+                normalized = cls._normalize_skill_labels(value)
+                if isinstance(merged.get(key), dict):
+                    merged[key].update(normalized)
+                else:
+                    merged[key] = normalized
+                continue
+            if isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = cls._merge_sheet(merged[key], value)
-            elif (
-                key in {"skills", "skill_labels"}
-                and isinstance(value, dict)
-                and isinstance(merged.get(key), dict)
-            ):
-                # 技能/标签按 id 合并：模型只返回自定义技能时保留标准技能基础值。
-                merged[key].update(value)
             else:
                 merged[key] = copy.deepcopy(value)
         return merged
@@ -1694,6 +2456,42 @@ class CharacterAgentService:
                 "属性不得低于 minimums；points_total 是高于 minimums 的可追加点数。"
                 "请直接给属性/技能/背景建议，不要让玩家从零逐项分配。"
             )
+        story_text = ""
+        story_context = (
+            form_data.get("story_context")
+            if isinstance(form_data, dict)
+            else None
+        )
+        if isinstance(story_context, dict):
+            compact_story = {
+                key: story_context.get(key)
+                for key in (
+                    "title",
+                    "premise",
+                    "protagonist",
+                    "npcs",
+                    "recommended_roles",
+                    "existing_characters",
+                    "for_ai_player",
+                )
+                if story_context.get(key)
+            }
+            story_text = (
+                "\n本局故事角色资料（来自故事生成，仅用于推荐贴合故事的角色与填写角色卡；"
+                "不要泄露 gm_truth、隐藏真相或未公开的 NPC 秘密）："
+                f"{json.dumps(compact_story, ensure_ascii=False)}\n"
+                "玩家进入房间创建角色时，如尚未指定角色或询问推荐，先结合这些故事角色信息"
+                "给出 1–3 个相应的角色方向（职业/身份、与故事的联系、玩法定位），"
+                "再把玩家选定的方向写入 sheet；可以同时给出一份推荐角色初稿。"
+                "不同角色之间不能重复：姓名必须与 existing_characters 中的角色不同，"
+                "也不要复用已有角色的身份/背景概念；为 AI 玩家创建时必须返回完整角色卡。"
+            )
+        existing_names = self._existing_character_names(form_data)
+        if existing_names and "existing_characters" not in story_text:
+            story_text += (
+                "\n房间内已有角色（新角色姓名与身份不得重复）："
+                f"{json.dumps(existing_names, ensure_ascii=False)}"
+            )
         return (
             "你是跑团角色创建助手。只用中文，只输出 JSON："
             '{"reply": "给玩家的回复", "sheet": {角色卡增量}, '
@@ -1713,6 +2511,7 @@ class CharacterAgentService:
             f"{self._coc_skill_prompt() if slot == 'coc' else ''}\n"
             "sheet 只返回需要修改的字段；标准技能不要整表重复输出。\n"
             f"{requirement_text}\n"
+            f"{story_text}\n"
             f"角色卡骨架：{json.dumps(self._compact_sheet(default_sheet), ensure_ascii=False)}\n"
             "可编辑顶层字段：name, gender, occupation, age, characteristics, "
             "background, key_connections, important_person, meaningful_place, "
@@ -1826,6 +2625,28 @@ class CharacterAgentService:
         # 明确换职业时先丢掉旧背景/暗线，再合并模型的新增量。
         sheet = self._reset_concept_fields(sheet, messages)
         candidate = parsed.get("sheet")
+        if not isinstance(candidate, dict):
+            # 兼容模型直接返回扁平角色字段（忘记包在 sheet 里）的情况：
+            # 只取角色卡已知字段，避免把 reply/warnings 等混进角色卡。
+            flat_keys = set(_CHARACTER_SHEET_KEYS) | {
+                "skills",
+                "skill_labels",
+                "removed_skills",
+                "inventory",
+                "derived",
+                "combat",
+                "mythos",
+                "equipment",
+                "spells",
+                "saves",
+                "currency",
+                "attacks",
+            }
+            flat = {
+                key: value for key, value in parsed.items() if key in flat_keys
+            }
+            if flat:
+                candidate = flat
         if isinstance(candidate, dict):
             # 允许模型只返回增量字段；缺省字段沿用默认卡，避免卡片被清空。
             sheet = self._merge_sheet(sheet, candidate)

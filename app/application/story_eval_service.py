@@ -23,6 +23,7 @@ from app.domain.story_depth import story_depth_report
 from app.domain.story_foreshadow import foreshadow_state_report
 from app.domain.story_planning import story_planning_report
 from app.config import settings
+from app.application.story_judge_service import structure_summary
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
@@ -1243,6 +1244,7 @@ def golden_report(
         ),
         "world_response": world_response_report(golden.get("events") or []),
         "style": style_report(golden.get("events") or []),
+        "structure": structure_summary(golden),
         "vad": vad_arc_report(golden.get("events") or []),
         "gates": gates,
         "failed_gates": failed,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 
+from support import inline_character
 from app.application.context_service import ContextService
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
@@ -63,7 +64,7 @@ def _room() -> tuple[int, dict]:
             content_pack_id="custom_lighthouse",
             story_source="generated",
             tags=["ocean", "investigation", "dark"],
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
         )
     )
     return room_id, profile

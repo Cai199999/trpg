@@ -116,33 +116,35 @@ def test_retained_character_defaults_to_no_background_injection() -> None:
     assert character_ctx["skills"]
 
 
-def test_retained_character_explicit_injection_and_switch() -> None:
+def test_player_cannot_override_injection_and_switch_is_rejected() -> None:
     profile = _coc_profile()
     character_id = _make_character(profile["id"], origin="retained")
     room_id = _create_room_with_character(
         profile["id"], character_id, story_injection="story_agent"
     )
-    character_ctx = _context_character(room_id, profile["id"])
-    assert character_ctx.get("background")
-    assert character_ctx.get("secret_line")
-    # 准备阶段切换为不提交后，故事上下文立即隐藏背景和暗线。
-    RoomService().set_story_injection(room_id, profile["id"], "none")
+    # 玩家在创建时传入 story_injection 不再生效：保留角色默认仍不注入。
+    with db_session() as session:
+        room_character = session.scalar(
+            select(RoomCharacter).where(RoomCharacter.room_id == room_id)
+        )
+        assert room_character.story_injection == "none"
     character_ctx = _context_character(room_id, profile["id"])
     assert "background" not in character_ctx
     assert "secret_line" not in character_ctx
+    # AI 主持房间没有人类 KP：普通玩家修改注入策略被后端拒绝。
+    try:
+        RoomService().set_story_injection(room_id, profile["id"], "story_agent")
+        assert False, "player switch should be rejected"
+    except GameError as exc:
+        assert exc.code == "STORY_INJECTION_FORBIDDEN"
 
 
 def test_retained_kp_mode_hides_from_story_agent() -> None:
     profile = _coc_profile()
     character_id = _make_character(profile["id"], origin="retained")
     room_id = _create_room_with_character(
-        profile["id"], character_id, story_injection="kp"
+        profile["id"], character_id, story_injection="story_agent"
     )
-    with db_session() as session:
-        room_character = session.scalar(
-            select(RoomCharacter).where(RoomCharacter.room_id == room_id)
-        )
-        assert room_character.story_injection == "kp"
     character_ctx = _context_character(room_id, profile["id"])
     assert "background" not in character_ctx
     assert "secret_line" not in character_ctx

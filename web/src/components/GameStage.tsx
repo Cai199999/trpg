@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   answerQuestion,
   replySecretThread,
   sendAction,
   sendActionStream,
   sendDiscussion,
+  sendKpOocChat,
   swipeLastNarration,
 } from "../api/game";
 import type { RoomMessage, RoomView } from "../api/types";
@@ -54,8 +55,34 @@ function MessageBubble({
   const feedbackAgent = ["narration", "gm", "hint"].includes(message.kind)
     ? "host_agent"
     : "";
+  const chatStyle = (() => {
+    if (message.kind !== "chat") return { className: "", style: undefined };
+    const payload = (message.payload || {}) as Record<string, unknown>;
+    if (payload.from === "ai_kp") {
+      return { className: "chat-ai-kp", style: { "--chat-accent": "#f5b942" } };
+    }
+    if (payload.target === "kp") {
+      return { className: "chat-target-kp", style: { "--chat-accent": "#c792ea" } };
+    }
+    if (payload.ai === true || payload.member_id) {
+      return { className: "chat-ai-player", style: { "--chat-accent": "#5fd7c4" } };
+    }
+    const palette = ["#79c0ff", "#d2a8ff", "#ffa657", "#f778ba", "#7ee787"];
+    const seed = String(message.role || "player");
+    let total = 0;
+    for (let index = 0; index < seed.length; index += 1) {
+      total = (total * 31 + seed.charCodeAt(index)) >>> 0;
+    }
+    return {
+      className: "chat-player",
+      style: { "--chat-accent": palette[total % palette.length] },
+    };
+  })();
   return (
-    <article className={`game-message kind-${message.kind}`}>
+    <article
+      className={`game-message kind-${message.kind} ${chatStyle.className}`.trim()}
+      style={chatStyle.style as CSSProperties | undefined}
+    >
       <span className="game-message-role">{message.role || "系统"}</span>
       {message.kind === "narration" ? (
         <div className="game-message-text narration-text">{message.text}</div>
@@ -122,6 +149,7 @@ export default function GameStage({
   const [tab, setTab] = useState<"action" | "discussion">("action");
   const [text, setText] = useState("");
   const [discussionText, setDiscussionText] = useState("");
+  const [discussionTarget, setDiscussionTarget] = useState("all");
   const [sending, setSending] = useState(false);
   const [streamingText, setStreamingText] = useState("");
   const [error, setError] = useState("");
@@ -313,7 +341,17 @@ export default function GameStage({
     setSending(true);
     setError("");
     try {
-      const view = await sendDiscussion(roomId, profileId, content);
+      const view =
+        discussionTarget === "kp"
+          ? await sendKpOocChat(roomId, profileId, content)
+          : discussionTarget.startsWith("ai:")
+            ? await sendDiscussion(
+                roomId,
+                profileId,
+                content,
+                Number(discussionTarget.slice(3))
+              )
+            : await sendDiscussion(roomId, profileId, content);
       onRoomUpdate(view);
       setDiscussionText("");
     } catch (err) {
@@ -697,10 +735,31 @@ export default function GameStage({
           )
         ) : (
           <form className="composer-box" onSubmit={submitDiscussion}>
+            <select
+              className="discussion-target-select"
+              value={discussionTarget}
+              onChange={(event) => setDiscussionTarget(event.target.value)}
+              disabled={sending}
+              title="对谁说"
+            >
+              <option value="all">全体</option>
+              {!room.dm_mode && <option value="kp">{masterLabel}（AI）</option>}
+              {(room.members || [])
+                .filter((member) => member.is_ai)
+                .map((member) => (
+                  <option key={member.member_id} value={`ai:${member.member_id}`}>
+                    {member.display_name || "AI 同伴"}
+                  </option>
+                ))}
+            </select>
             <textarea
               value={discussionText}
               onChange={(event) => setDiscussionText(event.target.value)}
-              placeholder="和同伴讨论，不会触发行动叙事…"
+              placeholder={
+                discussionTarget === "kp"
+                  ? `向 ${masterLabel}（AI）询问当前公开进度或规则，所有玩家可见…`
+                  : "和同伴讨论，不会触发行动叙事…"
+              }
               rows={2}
               disabled={sending}
             />

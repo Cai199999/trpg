@@ -186,3 +186,24 @@ def test_frontend_mode_react_switch_and_fallback(tmp_path: Path) -> None:
     assert resolve_frontend_index(
         static_dir, frontend_mode="react", web_dist_dir=tmp_path / "missing"
     ) == old_built
+
+
+def test_room_creating_overlay_in_legacy_and_react() -> None:
+    legacy_html = Path("app/static/index.html").read_text(encoding="utf-8")
+    legacy_js = Path("app/static/app.js").read_text(encoding="utf-8")
+    legacy_css = Path("app/static/style.css").read_text(encoding="utf-8")
+    react_lobby = Path("web/src/pages/LobbyPage.tsx").read_text(encoding="utf-8")
+    react_css = Path("web/src/styles.css").read_text(encoding="utf-8")
+
+    assert 'id="room-creating-overlay"' in legacy_html
+    assert "故事正在生成中" in legacy_html
+    assert "showRoomCreatingOverlay" in legacy_js
+    assert "hideRoomCreatingOverlay" in legacy_js
+    assert ".room-creating-backdrop" in legacy_css and "filter: blur" in legacy_css
+    assert ".room-creating-spinner" in legacy_css
+    assert "function RoomCreatingOverlay" in react_lobby
+    assert "故事正在生成中" in react_lobby
+    assert "onCreatingChange(true)" in react_lobby
+    assert "creatingRoom && <RoomCreatingOverlay" in react_lobby
+    assert ".room-creating-backdrop" in react_css and "filter: blur" in react_css
+    assert ".room-creating-spinner" in react_css

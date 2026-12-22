@@ -1,0 +1,307 @@
+{
+  "generated_at": "2026-12-22T06:55:09.375Z",
+  "base_url": "http://127.0.0.1:8904",
+  "room_id": 170,
+  "mode": "interactive_playwright_real_model",
+  "models": {
+    "llm_provider": "openai_compatible",
+    "deepseek_model": "deepseek-flash",
+    "character_agent_model": "deepseek-flash",
+    "story_draft_model": "deepseek-flash"
+  },
+  "steps": [
+    {
+      "name": "enter_room",
+      "passed": true,
+      "duration_ms": 4288,
+      "title": "别相信镜子",
+      "dm_mode": false,
+      "play_mode": "investigation",
+      "members": [
+        {
+          "member_id": 211,
+          "display_name": "测试玩家·CoC",
+          "is_ai": false,
+          "ready": false,
+          "approval_status": "approved",
+          "character_name": "诺拉·芬奇",
+          "pending_character": false
+        },
+        {
+          "member_id": 212,
+          "display_name": "埃利亚斯·沃斯",
+          "is_ai": true,
+          "ready": true,
+          "approval_status": "approved",
+          "character_name": "埃利亚斯·沃斯",
+          "pending_character": false
+        },
+        {
+          "member_id": 213,
+          "display_name": "科拉·惠特菲尔德",
+          "is_ai": true,
+          "ready": true,
+          "approval_status": "approved",
+          "character_name": "科拉·惠特菲尔德",
+          "pending_character": false
+        },
+        {
+          "member_id": 214,
+          "display_name": "玛戈·伦德格伦",
+          "is_ai": true,
+          "ready": true,
+          "approval_status": "approved",
+          "character_name": "玛戈·伦德格伦",
+          "pending_character": false
+        }
+      ],
+      "waiting_preview": "等待玩家 4 人已加入 玩家（4） 测试玩家·CoC（你） 房主 未准备 埃利亚斯·沃斯 AI 同伴 2 · 医疗设备技师 AI 已就位 重新生成角色 移除 科拉·惠特菲尔德 AI 同伴 3 · 夜班护理员 AI 已就位 重新生成角色 移除 玛戈·伦德格伦 AI 同伴 4 · 外部审计师 AI 已就位 重新生成角色 移除 当前查看：你自己 诺拉·芬奇 三十出头的自由撰稿人，靠深度访谈稿与内部吹哨人成名，常年背一只磨旧的帆布相机包。习惯先录音再提问，说话不绕弯；对任何挂着「疗养」「关怀」牌子的机构都天生警觉。 ＋ 新角色 诺拉·芬奇 · coc7e 编辑角色 KP（AI）《别相信镜子》 梗概：一座位于荒僻山谷的私人疗养院发生多起离奇事件，调查者发现自己陷入了一场将病人意识与“治愈方案”强行捆绑的阴谋。 全体 KP（AI） 发送 我已准备 人数已满（4） 开始游戏 取消房间 分享房间号或在大厅加入；所有玩家准备后由房主开始。"
+    },
+    {
+      "name": "ready_and_start",
+      "passed": true,
+      "duration_ms": 6353,
+      "host_ready_before_start": true,
+      "ai_ready": [
+        {
+          "name": "埃利亚斯·沃斯",
+          "ready": true,
+          "approval_status": "approved"
+        },
+        {
+          "name": "科拉·惠特菲尔德",
+          "ready": true,
+          "approval_status": "approved"
+        },
+        {
+          "name": "玛戈·伦德格伦",
+          "ready": true,
+          "approval_status": "approved"
+        }
+      ],
+      "status_after_start": "playing",
+      "opening_messages": [
+        {
+          "classes": "message narration has-agent-feedback",
+          "text": "KP 疗养院的门厅冷得像地窖，潮气把墙缝里的霉味泡得发胀。知情者先到了，站在走廊阴影里，声音压得很低：“别急着下结论。查房记录上少的那三轮，才是要紧的。”她的话没说完，就有人从楼梯口慢慢走下来——沉默的见证人不看你们，只盯着地面。 “有些事不是意外，”见证人低声说，“可你们得先证明自己不是来替人封口的。”走廊尽头的镜面泛着一层水汽，看不清里面映着的究竟是谁。 接下来，你们准备怎么做？换一种写法"
+        }
+      ]
+    },
+    {
+      "name": "turn_1",
+      "passed": true,
+      "duration_ms": 13811,
+      "action": "我推开晨露疗养院的大门，向前台和园长出示记者证，询问失踪病人的下落，并仔细观察大厅里的登记簿、值班表和人员神情。",
+      "before_turn_count": 0,
+      "after_turn_count": 1,
+      "after_status": "playing",
+      "clues_before": 0,
+      "clues_after": 1,
+      "new_messages": [
+        {
+          "classes": "message player",
+          "text": "测试玩家·CoC 我推开晨露疗养院的大门，向前台和园长出示记者证，询问失踪病人的下落，并仔细观察大厅里的登记簿、值班表和人员神情。"
+        },
+        {
+          "classes": "message dice",
+          "text": "系统 spot_hidden 检定（regular）：掷出 9，目标 25，困难成功"
+        },
+        {
+          "classes": "message narration has-agent-feedback",
+          "text": "KP 园长接过记者证，翻了两页才抬眼，语气客气得像在敷衍：“住院病人的事，我们不能对媒体讲。”前台那本登记簿她一直拿手压着。你们注意到值班表上最近三轮查房的格子被重新描过，墨色比旁边新。 大厅最靠里的长椅下，积尘与划痕之间露出一角沾着泥水的衣物碎片。值班表旁那行被涂改的名字，你们没能看清——有只手恰好把纸页合上了。 接下来，你们准备怎么做？场景推进 1/2 · 线索+1换一种写法"
+        }
+      ],
+      "newest_narration": "KP 园长接过记者证，翻了两页才抬眼，语气客气得像在敷衍：“住院病人的事，我们不能对媒体讲。”前台那本登记簿她一直拿手压着。你们注意到值班表上最近三轮查房的格子被重新描过，墨色比旁边新。 大厅最靠里的长椅下，积尘与划痕之间露出一角沾着泥水的衣物碎片。值班表旁那行被涂改的名字，你们没能看清——有只手恰好把纸页合上了。 接下来，你们准备怎么做？场景推进 1/2 · 线索+1换一种写法",
+      "player_or_ai_messages": [
+        "测试玩家·CoC 我推开晨露疗养院的大门，向前台和园长出示记者证，询问失踪病人的下落，并仔细观察大厅里的登记簿、值班表和人员神情。",
+        "系统 spot_hidden 检定（regular）：掷出 9，目标 25，困难成功"
+      ],
+      "progress_note": ""
+    },
+    {
+      "name": "turn_2",
+      "passed": true,
+      "duration_ms": 27959,
+      "action": "我提出要去护士站和病历档案室查阅住院记录，重点寻找被篡改的病历、封闭病栋的转院记录，以及过去三天的查房时间。",
+      "before_turn_count": 1,
+      "after_turn_count": 2,
+      "after_status": "playing",
+      "clues_before": 1,
+      "clues_after": 1,
+      "new_messages": [
+        {
+          "classes": "message player",
+          "text": "测试玩家·CoC 我提出要去护士站和病历档案室查阅住院记录，重点寻找被篡改的病历、封闭病栋的转院记录，以及过去三天的查房时间。"
+        },
+        {
+          "classes": "message dice",
+          "text": "系统 library_use 检定（regular）：掷出 70，目标 80，常规成功"
+        },
+        {
+          "classes": "message narration has-agent-feedback",
+          "text": "KP 护士站的查房本摊在台面上，最近三轮那几行被反复描过，墨色比前后都新；值班护士只说自己那几天不在班，眼睛却往档案室的方向瞟。 病历档案室的转院登记里，封闭病栋一栏少了一整页，撕裂的边缘还带着新纸的毛糙。你们把查房时间抄了下来——可那几页缺得太过整齐，像是有人赶在你们之前翻过一遍。接下来，你们打算从这份记录里先抓住哪一处不放？剧情推进换一种写法"
+        }
+      ],
+      "newest_narration": "KP 护士站的查房本摊在台面上，最近三轮那几行被反复描过，墨色比前后都新；值班护士只说自己那几天不在班，眼睛却往档案室的方向瞟。 病历档案室的转院登记里，封闭病栋一栏少了一整页，撕裂的边缘还带着新纸的毛糙。你们把查房时间抄了下来——可那几页缺得太过整齐，像是有人赶在你们之前翻过一遍。接下来，你们打算从这份记录里先抓住哪一处不放？剧情推进换一种写法",
+      "player_or_ai_messages": [
+        "测试玩家·CoC 我提出要去护士站和病历档案室查阅住院记录，重点寻找被篡改的病历、封闭病栋的转院记录，以及过去三天的查房时间。",
+        "系统 library_use 检定（regular）：掷出 70，目标 80，常规成功"
+      ],
+      "progress_note": ""
+    },
+    {
+      "name": "turn_3",
+      "passed": true,
+      "duration_ms": 21281,
+      "action": "我和同伴交换目前掌握的线索，请埃利亚斯检查医疗设备记录，请科拉回忆夜班查房异常，请玛戈核对财务与审计记录，然后一起前往封闭病栋入口。",
+      "before_turn_count": 2,
+      "after_turn_count": 3,
+      "after_status": "playing",
+      "clues_before": 1,
+      "clues_after": 2,
+      "new_messages": [
+        {
+          "classes": "message player",
+          "text": "测试玩家·CoC 我和同伴交换目前掌握的线索，请埃利亚斯检查医疗设备记录，请科拉回忆夜班查房异常，请玛戈核对财务与审计记录，然后一起前往封闭病栋入口。"
+        },
+        {
+          "classes": "message dice",
+          "text": "系统 spot_hidden 检定（regular）：掷出 64，目标 80，常规成功"
+        },
+        {
+          "classes": "message narration has-agent-feedback",
+          "text": "KP 你们把各自查到的东西摊在走廊窗台上：设备交接单背面的墨迹、夜班那几笔含糊的记号、审计栏里对不上的数目，都停在同一段空白上。埃利亚斯从夹层里抽出一张边缘被撕去一角的纸页，上面是一笔转进封闭病栋的条目，字迹与前后几行不像同一只手留下的。 知情者站在你们侧后方，迟迟没有接那张纸：“别急着下结论。”她的目光落在撕裂的缺口上，又很快移开。 接下来，你们准备怎么做？场景推进 1/2 · 线索+1换一种写法"
+        }
+      ],
+      "newest_narration": "KP 你们把各自查到的东西摊在走廊窗台上：设备交接单背面的墨迹、夜班那几笔含糊的记号、审计栏里对不上的数目，都停在同一段空白上。埃利亚斯从夹层里抽出一张边缘被撕去一角的纸页，上面是一笔转进封闭病栋的条目，字迹与前后几行不像同一只手留下的。 知情者站在你们侧后方，迟迟没有接那张纸：“别急着下结论。”她的目光落在撕裂的缺口上，又很快移开。 接下来，你们准备怎么做？场景推进 1/2 · 线索+1换一种写法",
+      "player_or_ai_messages": [
+        "测试玩家·CoC 我和同伴交换目前掌握的线索，请埃利亚斯检查医疗设备记录，请科拉回忆夜班查房异常，请玛戈核对财务与审计记录，然后一起前往封闭病栋入口。",
+        "系统 spot_hidden 检定（regular）：掷出 64，目标 80，常规成功"
+      ],
+      "progress_note": ""
+    },
+    {
+      "name": "turn_4",
+      "passed": true,
+      "duration_ms": 15756,
+      "action": "我检查封闭病栋入口的门锁和值班安排，尝试在不惊动保安的情况下找到进入的途径，并留意镜子、反光物或异常甜腻药剂气味。",
+      "before_turn_count": 3,
+      "after_turn_count": 4,
+      "after_status": "playing",
+      "clues_before": 2,
+      "clues_after": 2,
+      "new_messages": [
+        {
+          "classes": "message player",
+          "text": "测试玩家·CoC 我检查封闭病栋入口的门锁和值班安排，尝试在不惊动保安的情况下找到进入的途径，并留意镜子、反光物或异常甜腻药剂气味。"
+        },
+        {
+          "classes": "message dice",
+          "text": "系统 spot_hidden 检定（regular）：掷出 11，目标 25，困难成功"
+        },
+        {
+          "classes": "message dice",
+          "text": "系统 理智检定：掷出 92，目标 40，失败，损失 1 点理智"
+        },
+        {
+          "classes": "message narration has-agent-feedback",
+          "text": "KP 封闭病栋的铁门锈得厉害，第二道门闩没有彻底落到位，旁边侧廊消防通道的门轴也是一副能推开的松垮样子。你们记住了这条缝隙，也把转角的反光未留心。 可一靠近，那股甜腻得发苦的药剂味就让太阳穴突突跳，耳朵嗡嗡作响，像被什么模糊的东西蒙住——墙那边究竟有没有脚步或低语，你们分辨不清，走廊深处仿佛有谁刚刚停下。 接下来，你们准备怎么做？剧情推进换一种写法"
+        }
+      ],
+      "newest_narration": "KP 封闭病栋的铁门锈得厉害，第二道门闩没有彻底落到位，旁边侧廊消防通道的门轴也是一副能推开的松垮样子。你们记住了这条缝隙，也把转角的反光未留心。 可一靠近，那股甜腻得发苦的药剂味就让太阳穴突突跳，耳朵嗡嗡作响，像被什么模糊的东西蒙住——墙那边究竟有没有脚步或低语，你们分辨不清，走廊深处仿佛有谁刚刚停下。 接下来，你们准备怎么做？剧情推进换一种写法",
+      "player_or_ai_messages": [
+        "测试玩家·CoC 我检查封闭病栋入口的门锁和值班安排，尝试在不惊动保安的情况下找到进入的途径，并留意镜子、反光物或异常甜腻药剂气味。",
+        "系统 spot_hidden 检定（regular）：掷出 11，目标 25，困难成功",
+        "系统 理智检定：掷出 92，目标 40，失败，损失 1 点理智"
+      ],
+      "progress_note": ""
+    }
+  ],
+  "messages": [
+    {
+      "index": 0,
+      "classes": "message narration has-agent-feedback",
+      "text": "KP 疗养院的门厅冷得像地窖，潮气把墙缝里的霉味泡得发胀。知情者先到了，站在走廊阴影里，声音压得很低：“别急着下结论。查房记录上少的那三轮，才是要紧的。”她的话没说完，就有人从楼梯口慢慢走下来——沉默的见证人不看你们，只盯着地面。 “有些事不是意外，”见证人低声说，“可你们得先证明自己不是来替人封口的。”走廊尽头的镜面泛着一层水汽，看不清里面映着的究竟是谁。 接下来，你们准备怎么做？"
+    },
+    {
+      "index": 1,
+      "classes": "message player",
+      "text": "测试玩家·CoC 我推开晨露疗养院的大门，向前台和园长出示记者证，询问失踪病人的下落，并仔细观察大厅里的登记簿、值班表和人员神情。"
+    },
+    {
+      "index": 2,
+      "classes": "message dice",
+      "text": "系统 spot_hidden 检定（regular）：掷出 9，目标 25，困难成功"
+    },
+    {
+      "index": 3,
+      "classes": "message narration has-agent-feedback",
+      "text": "KP 园长接过记者证，翻了两页才抬眼，语气客气得像在敷衍：“住院病人的事，我们不能对媒体讲。”前台那本登记簿她一直拿手压着。你们注意到值班表上最近三轮查房的格子被重新描过，墨色比旁边新。 大厅最靠里的长椅下，积尘与划痕之间露出一角沾着泥水的衣物碎片。值班表旁那行被涂改的名字，你们没能看清——有只手恰好把纸页合上了。 接下来，你们准备怎么做？场景推进 1/2 · 线索+1"
+    },
+    {
+      "index": 4,
+      "classes": "message player",
+      "text": "测试玩家·CoC 我提出要去护士站和病历档案室查阅住院记录，重点寻找被篡改的病历、封闭病栋的转院记录，以及过去三天的查房时间。"
+    },
+    {
+      "index": 5,
+      "classes": "message dice",
+      "text": "系统 library_use 检定（regular）：掷出 70，目标 80，常规成功"
+    },
+    {
+      "index": 6,
+      "classes": "message narration has-agent-feedback",
+      "text": "KP 护士站的查房本摊在台面上，最近三轮那几行被反复描过，墨色比前后都新；值班护士只说自己那几天不在班，眼睛却往档案室的方向瞟。 病历档案室的转院登记里，封闭病栋一栏少了一整页，撕裂的边缘还带着新纸的毛糙。你们把查房时间抄了下来——可那几页缺得太过整齐，像是有人赶在你们之前翻过一遍。接下来，你们打算从这份记录里先抓住哪一处不放？剧情推进"
+    },
+    {
+      "index": 7,
+      "classes": "message player",
+      "text": "测试玩家·CoC 我和同伴交换目前掌握的线索，请埃利亚斯检查医疗设备记录，请科拉回忆夜班查房异常，请玛戈核对财务与审计记录，然后一起前往封闭病栋入口。"
+    },
+    {
+      "index": 8,
+      "classes": "message dice",
+      "text": "系统 spot_hidden 检定（regular）：掷出 64，目标 80，常规成功"
+    },
+    {
+      "index": 9,
+      "classes": "message narration has-agent-feedback",
+      "text": "KP 你们把各自查到的东西摊在走廊窗台上：设备交接单背面的墨迹、夜班那几笔含糊的记号、审计栏里对不上的数目，都停在同一段空白上。埃利亚斯从夹层里抽出一张边缘被撕去一角的纸页，上面是一笔转进封闭病栋的条目，字迹与前后几行不像同一只手留下的。 知情者站在你们侧后方，迟迟没有接那张纸：“别急着下结论。”她的目光落在撕裂的缺口上，又很快移开。 接下来，你们准备怎么做？场景推进 1/2 · 线索+1"
+    },
+    {
+      "index": 10,
+      "classes": "message player",
+      "text": "测试玩家·CoC 我检查封闭病栋入口的门锁和值班安排，尝试在不惊动保安的情况下找到进入的途径，并留意镜子、反光物或异常甜腻药剂气味。"
+    },
+    {
+      "index": 11,
+      "classes": "message dice",
+      "text": "系统 spot_hidden 检定（regular）：掷出 11，目标 25，困难成功"
+    },
+    {
+      "index": 12,
+      "classes": "message dice",
+      "text": "系统 理智检定：掷出 92，目标 40，失败，损失 1 点理智"
+    },
+    {
+      "index": 13,
+      "classes": "message narration has-agent-feedback",
+      "text": "KP 封闭病栋的铁门锈得厉害，第二道门闩没有彻底落到位，旁边侧廊消防通道的门轴也是一副能推开的松垮样子。你们记住了这条缝隙，也把转角的反光未留心。 可一靠近，那股甜腻得发苦的药剂味就让太阳穴突突跳，耳朵嗡嗡作响，像被什么模糊的东西蒙住——墙那边究竟有没有脚步或低语，你们分辨不清，走廊深处仿佛有谁刚刚停下。 接下来，你们准备怎么做？剧情推进换一种写法"
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "final": {
+    "status": "playing",
+    "title": "别相信镜子",
+    "turn_count": 4,
+    "clues": [
+      "clue_01",
+      "clue_02a"
+    ],
+    "ending": null,
+    "progress_note": "",
+    "message_count": 14,
+    "assistant_model_used_hint": null
+  }
+}

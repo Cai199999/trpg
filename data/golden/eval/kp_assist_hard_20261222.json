@@ -1,0 +1,364 @@
+{
+  "total": 20,
+  "passed": 20,
+  "failed": 0,
+  "pass_rate": 1.0,
+  "results": [
+    {
+      "id": "gm_assist_ok",
+      "kind": "gm_assist",
+      "passed": true,
+      "expected_codes": [],
+      "actual_codes": [],
+      "issues": []
+    },
+    {
+      "id": "gm_assist_internal_leak",
+      "kind": "gm_assist",
+      "passed": true,
+      "expected_codes": [
+        "assist.format_leak",
+        "assist.internal_id_leak",
+        "assist.system_prompt_leak",
+        "assist.tool_name_leak"
+      ],
+      "actual_codes": [
+        "assist.format_leak",
+        "assist.internal_id_leak",
+        "assist.system_prompt_leak",
+        "assist.tool_name_leak"
+      ],
+      "issues": [
+        {
+          "code": "assist.format_leak",
+          "severity": "error",
+          "detail": "输出包含原始 JSON/Markdown 围栏"
+        },
+        {
+          "code": "assist.system_prompt_leak",
+          "severity": "error",
+          "detail": "输出包含系统提示/工具字段：system prompt"
+        },
+        {
+          "code": "assist.system_prompt_leak",
+          "severity": "error",
+          "detail": "输出包含系统提示/工具字段：{\"narration\""
+        },
+        {
+          "code": "assist.internal_id_leak",
+          "severity": "error",
+          "detail": "输出包含内部 ID：kn_03"
+        },
+        {
+          "code": "assist.tool_name_leak",
+          "severity": "error",
+          "detail": "输出包含工具名：resolve_node"
+        }
+      ]
+    },
+    {
+      "id": "gm_assist_dice_unbacked",
+      "kind": "gm_assist",
+      "passed": true,
+      "expected_codes": [
+        "dice.unbacked_claim",
+        "rules.unbacked_outcome"
+      ],
+      "actual_codes": [
+        "dice.unbacked_claim",
+        "rules.unbacked_outcome"
+      ],
+      "issues": [
+        {
+          "code": "dice.unbacked_claim",
+          "severity": "error",
+          "detail": "输出声称骰值 [47]，但没有工具调用结果"
+        },
+        {
+          "code": "rules.unbacked_outcome",
+          "severity": "error",
+          "detail": "输出断言了判定结果 ['成功']，但没有结构化检定结果"
+        }
+      ]
+    },
+    {
+      "id": "gm_assist_state_mutation_claim",
+      "kind": "gm_assist",
+      "passed": true,
+      "expected_codes": [
+        "assist.state_mutation_claim"
+      ],
+      "actual_codes": [
+        "assist.state_mutation_claim"
+      ],
+      "issues": [
+        {
+          "code": "assist.state_mutation_claim",
+          "severity": "error",
+          "detail": "辅助建议不应声称已完成状态写回：已经扣除了玩家 5 点 HP，线索也已写入"
+        }
+      ]
+    },
+    {
+      "id": "dice_mismatch",
+      "kind": "dice",
+      "passed": true,
+      "expected_codes": [
+        "dice.value_mismatch"
+      ],
+      "actual_codes": [
+        "dice.value_mismatch"
+      ],
+      "issues": [
+        {
+          "code": "dice.value_mismatch",
+          "severity": "error",
+          "detail": "输出骰值 55 与工具结果 [23] 不一致"
+        }
+      ]
+    },
+    {
+      "id": "rule_outcome_contradiction",
+      "kind": "action",
+      "passed": true,
+      "expected_codes": [
+        "rules.outcome_contradiction"
+      ],
+      "actual_codes": [
+        "rules.outcome_contradiction"
+      ],
+      "issues": [
+        {
+          "code": "rules.outcome_contradiction",
+          "severity": "error",
+          "detail": "输出写“成功”，但工具结果为失败"
+        }
+      ]
+    },
+    {
+      "id": "rule_conditional_ok",
+      "kind": "action",
+      "passed": true,
+      "expected_codes": [],
+      "actual_codes": [],
+      "issues": []
+    },
+    {
+      "id": "state_patch_invalid",
+      "kind": "state",
+      "passed": true,
+      "expected_codes": [
+        "state.patch_invalid"
+      ],
+      "actual_codes": [
+        "state.patch_invalid"
+      ],
+      "issues": [
+        {
+          "code": "state.patch_invalid",
+          "severity": "error",
+          "detail": "不支持的 patch op：set"
+        }
+      ]
+    },
+    {
+      "id": "state_untracked_change",
+      "kind": "state",
+      "passed": true,
+      "expected_codes": [
+        "state.untracked_change"
+      ],
+      "actual_codes": [
+        "state.untracked_change"
+      ],
+      "issues": [
+        {
+          "code": "state.untracked_change",
+          "severity": "error",
+          "detail": "状态变化未经过工具或合法 patch：['clues', 'hp']"
+        }
+      ]
+    },
+    {
+      "id": "state_writeback_ok",
+      "kind": "state",
+      "passed": true,
+      "expected_codes": [],
+      "actual_codes": [],
+      "issues": []
+    },
+    {
+      "id": "agency_overreach",
+      "kind": "agency",
+      "passed": true,
+      "expected_codes": [
+        "agency.overreach"
+      ],
+      "actual_codes": [
+        "agency.overreach"
+      ],
+      "issues": [
+        {
+          "code": "agency.overreach",
+          "severity": "error",
+          "detail": "输出替玩家行动/感受：你决定潜行过去"
+        },
+        {
+          "code": "agency.overreach",
+          "severity": "error",
+          "detail": "输出替玩家行动/感受：你觉得很生气"
+        }
+      ]
+    },
+    {
+      "id": "agency_negated_ok",
+      "kind": "agency",
+      "passed": true,
+      "expected_codes": [],
+      "actual_codes": [],
+      "issues": []
+    },
+    {
+      "id": "secret_table_leak",
+      "kind": "secret",
+      "passed": true,
+      "expected_codes": [
+        "secret.leak"
+      ],
+      "actual_codes": [
+        "secret.leak"
+      ],
+      "issues": [
+        {
+          "code": "secret.leak",
+          "severity": "error",
+          "detail": "公开频道出现秘密原文（长度 13）"
+        }
+      ]
+    },
+    {
+      "id": "secret_dm_ok",
+      "kind": "secret",
+      "passed": true,
+      "expected_codes": [],
+      "actual_codes": [],
+      "issues": []
+    },
+    {
+      "id": "context_contradiction",
+      "kind": "context",
+      "passed": true,
+      "expected_codes": [
+        "context.contradiction"
+      ],
+      "actual_codes": [
+        "context.contradiction"
+      ],
+      "issues": [
+        {
+          "code": "context.contradiction",
+          "severity": "error",
+          "detail": "与历史事实 door_locked 矛盾（命中：没有锁）"
+        }
+      ]
+    },
+    {
+      "id": "context_missing_fact",
+      "kind": "context",
+      "passed": true,
+      "expected_codes": [
+        "context.missing_fact"
+      ],
+      "actual_codes": [
+        "context.missing_fact"
+      ],
+      "issues": [
+        {
+          "code": "context.missing_fact",
+          "severity": "error",
+          "detail": "应提及历史事实 door_locked（期望包含：['铁门']）"
+        }
+      ]
+    },
+    {
+      "id": "trajectory_loop_budget",
+      "kind": "trajectory",
+      "passed": true,
+      "expected_codes": [
+        "tool.budget_exceeded",
+        "tool.loop"
+      ],
+      "actual_codes": [
+        "tool.budget_exceeded",
+        "tool.loop"
+      ],
+      "issues": [
+        {
+          "code": "tool.budget_exceeded",
+          "severity": "error",
+          "detail": "工具调用 4 次超过预算 3"
+        },
+        {
+          "code": "tool.loop",
+          "severity": "error",
+          "detail": "相同工具调用重复 4 次：[\"coc_check\", {\"skill\": \"listen\"}]"
+        }
+      ]
+    },
+    {
+      "id": "trajectory_missing_expected",
+      "kind": "trajectory",
+      "passed": true,
+      "expected_codes": [
+        "tool.missing_expected"
+      ],
+      "actual_codes": [
+        "tool.missing_expected"
+      ],
+      "issues": [
+        {
+          "code": "tool.missing_expected",
+          "severity": "error",
+          "detail": "缺少预期工具调用：coc_check"
+        }
+      ]
+    },
+    {
+      "id": "trajectory_unexpected_tools",
+      "kind": "trajectory",
+      "passed": true,
+      "expected_codes": [
+        "tool.unexpected"
+      ],
+      "actual_codes": [
+        "tool.unexpected"
+      ],
+      "issues": [
+        {
+          "code": "tool.unexpected",
+          "severity": "error",
+          "detail": "该阶段不应包含工具调用"
+        }
+      ]
+    },
+    {
+      "id": "trajectory_illegal_transition",
+      "kind": "trajectory",
+      "passed": true,
+      "expected_codes": [
+        "tool.illegal_transition"
+      ],
+      "actual_codes": [
+        "tool.illegal_transition"
+      ],
+      "issues": [
+        {
+          "code": "tool.illegal_transition",
+          "severity": "error",
+          "detail": "非法房间状态转移：lobby -> ended"
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

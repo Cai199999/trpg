@@ -97,7 +97,21 @@ export interface CreatedRoom {
   title?: string;
   status?: string;
   dm_mode?: boolean;
+  play_mode?: string;
   state?: Record<string, unknown>;
+}
+
+export interface PrepCharacter {
+  id: string;
+  name: string;
+  occupation?: string;
+  story?: string;
+  has_secret?: boolean;
+  secret_line?: string;
+  secret_visible?: boolean;
+  selected_by_profile_id?: number | null;
+  source?: string;
+  created_at?: string;
 }
 
 export interface CharacterSummary {
@@ -132,8 +146,14 @@ export interface RoomMemberView {
   status?: string;
   character_name?: string;
   character_avatar?: string | null;
+  character_occupation?: string;
+  character_summary?: string;
+  character_theme_color?: string;
+  character_hidden?: boolean;
   approval_status?: string | null;
   story_injection?: string | null;
+  pending_character?: boolean;
+  pending_character_label?: string;
 }
 
 export interface MapTokenView {

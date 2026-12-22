@@ -18,6 +18,7 @@ from app.application.ruleset_registry import RuleSetRegistry
 from app.domain.character_visibility import visible_characters
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
+from app.domain.preset_pool import build_preset_pool, public_preset_pool
 from app.domain.tags import catalog_payload
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import Profile
@@ -123,11 +124,10 @@ class LobbyService:
             ]
             pregen_payload = self._pregen_payload(pregen) if pregen else None
             for preset in official_presets:
-                preset["pregens"] = [
-                    self._pregen_payload(candidate)
-                    for candidate in pack.pregens.values()
-                    if preset["id"] in candidate.module_ids or not candidate.module_ids
-                ]
+                # 每个预设故事只展示属于自己模组的独立角色池，不共享内容包全集。
+                preset["pregens"] = public_preset_pool(
+                    build_preset_pool(pack, preset["id"], "preset")
+                )
 
             return {
                 "profile": self._profile_dict(profile),
@@ -220,8 +220,13 @@ class LobbyService:
 
             pack = self._pack_for(config, version)
             module = next(iter(pack.modules.values()))
-            pregen = next(iter(pack.pregens.values()), None)
-            character = {"source": "pregen", "id": pregen.id} if pregen else None
+            pool = build_preset_pool(pack, module.id, "preset")
+            first_pool_entry = pool[0] if pool else None
+            character = (
+                {"source": "pregen", "id": first_pool_entry["id"]}
+                if first_pool_entry
+                else None
+            )
 
         room_id = self.room_service.create_room(
             RoomCreateSpec(

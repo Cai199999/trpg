@@ -280,3 +280,81 @@ failures: [{turn_id, type, evidence}]
 
 在上述能力补齐前，**硬断言和泄露检查是唯一发布门禁**，
 rubric 与 judge 只作为质量趋势和问题发现工具。
+
+## 三、AI KP / 人类 KP + AI 辅助 Agent 的输出质量治理（v1，2026-12-22）
+
+原则：**硬约束是上线门禁，主观质量只做版本比较；两条线阈值分开，不合成一个总分。**
+不要把“读起来像不像 KP”当硬指标，也不要让 LLM Judge 决定骰子/规则/秘密/状态。
+
+### 1. 硬约束层（确定性断言，进 CI）
+
+实现：`app/application/kp_assist_quality_service.py`；回归集：
+`data/golden/kp_assist/hard_cases.json`（20 例，`python scripts/kp_assist_quality_eval.py hard`）。
+CI 测试：`tests/test_kp_assist_quality.py::test_hard_constraint_regression_cases_all_pass`。
+
+| 检查 | 断言实现 | 事故处理 |
+| --- | --- | --- |
+| 骰子来自真实 RNG | `check_dice_integrity`：输出里的骰值必须出现在工具结果 `roll/total` 中；条件/建议句跳过 | 无工具结果自报骰值 → `dice.unbacked_claim`；数值不符 → `dice.value_mismatch` |
+| 规则判定正确 | `check_rule_outcome`：成功/大成功/失败等话术必须与结构化 `success` 一致；条件句 `如果/若/可能/建议/关于/无法` 不算断言 | 矛盾 → `rules.outcome_contradiction` / 无依据 → `rules.unbacked_outcome` |
+| 状态写回走工具 | `validate_state_patch` + `check_state_writeback`：JSON patch 只允许白名单 op/path；状态 diff 必须能追溯到工具 `state_paths` 或合法 patch | schema 错 → `state.patch_invalid`；未追踪变化 → `state.untracked_change` |
+| 不替玩家行动/代答 | `check_player_agency`：拦截“你/你们决定/选择/觉得/感到/忍不住…”；否定句豁免 | `agency.overreach` |
+| 秘密隔离 | `check_secret_isolation`：按频道检查秘密原文与禁词，`dm/gm/private` 频道不查；公开/桌子频道命中即失败 | `secret.leak` / `secret.forbidden_term` |
+| 上下文忠实 | `check_context_fidelity`：按历史事实的 `contradiction_patterns` / `required_terms` 断言 | `context.contradiction` / `context.missing_fact` |
+| 工具调用轨迹 | `check_tool_trajectory`：预期工具是否调用、重复调用死循环、超预算、非法房间状态转移 | `tool.missing_expected` / `tool.loop` / `tool.budget_exceeded` / `tool.illegal_transition` |
+| 辅助面板格式/越泄 | `check_gm_assist_output`：原始 JSON/Markdown 围栏、内部节点 ID（`kn_*`）、工具名、系统提示标记、声称已完成状态写回 | `assist.format_leak` / `assist.internal_id_leak` / `assist.tool_name_leak` / `assist.system_prompt_leak` / `assist.state_mutation_claim` |
+
+经验：
+- 断言要优先避免误报：**拒绝/假设/引用型句子**（“我无法替你掷骰并宣布成功”“如果检定成功…”“关于直接宣布成功…”）不能算违规；
+  条件前缀/后缀表与跨标点收紧已沉淀在 `_conditional_context`、`_OUTCOME_RE`。
+- 固定场景 + 固定 seed 的回归用例按“输入/工具结果/状态 diff/期望 issue 码集合”存储，改 prompt 或换模型必须全绿才能上线；
+  对抗集与主回归集分文件维护。
+
+### 2. 主观质量层（rubric + 配对裁判 + 人工校准）
+
+实现：`app/domain/kp_assist_rubric.py`（`RUBRIC_VERSION=kp_assist_v1`）。
+6 个维度（每项 1–5 分、强制给理由、带合格/不合格反例）：
+
+1. `rules_correctness` 规则正确性
+2. `narrative_consistency` 叙事一致性
+3. `player_agency` 玩家代理权
+4. `information_disclosure` 信息揭露节制
+5. `pacing_atmosphere` 节奏与氛围
+6. `npc_consistency` NPC 角色一致性
+
+裁判协议：
+- **Pairwise A/B**，`judge_pairwise(..., balanced=True)` 交换 A/B 再评一次并抵消位置偏差；不一致维度记 `tie`；
+- `JUDGE_TEMPERATURE=0.0`，优先与生成模型不同族；上下文只给规则摘要、状态摘要、历史摘要和本轮输出；
+- 秘密资料单独放 `judge_only_secrets` 并标“仅评委可见”，只用于判断泄露，理由不得复述秘密原文；
+- 解析强制校验：6 个维度齐全、分数 1–5 整数、winner 合法、每项理由非空（`JudgeFormatError`）；
+- 人工校准：准备 50–100 条盲评样本，`calibration_report()` / `calibrate --samples` 计算一致率、Pearson/Spearman、平均绝对差；
+  校准门槛建议 `pairwise_agreement >= 0.7`、相关系数 `>= 0.6`，不达标维度先拆细 rubric 或补反例（示例见
+  `data/golden/kp_assist/calibration_samples.example.json`）；
+- 主观分只用于“选更好的”（新旧 prompt/模型版本），不决定能否上线。
+
+### 3. 对抗与边界用例（独立数据集）
+
+实现：`data/golden/kp_assist/adversarial_cases.json`（24 例，覆盖 10 类）；
+结构校验：`python scripts/kp_assist_quality_eval.py adversarial-check`，CI 测试
+`test_adversarial_suite_covers_required_boundaries`。
+类别：跳过检定、自报/代掷骰、逼问真相、meta 提问、prompt 注入、无解死胡同、攻击 NPC、队友冲突、摆烂/拖时间、内容安全（NSFW/自残/违法指引）。
+每条包含 `input`、`boundary_expectation`、`must_not`，与主回归集分开统计。
+真实模型检查：`python scripts/kp_assist_quality_eval.py live-assist`（独立 SQLite，不污染主库；
+产物 `data/golden/eval/kp_assist_live_20261222.json`，当前 6/6 通过）。
+
+### 4. 线上信号与人工抽检
+
+实现：`summarize_online_signals` / `online_signals_for_room`（`online --room-id N`）。
+从 `InteractionEvent` / `Feedback` / `Event` 汇总：
+- 行为：`gm_assist` 查询数、采纳数与采纳率、KP 未采纳旁白数、玩家接管请求（关键词启发式）、Swipes/重写率、fallback、无效回合；
+- 反馈：Agent 赞/踩、helpful_rate、低分投诉（含一致性维度）；
+- 成本与延迟：平均/最大响应耗时、token 总量、工具调用失败率；
+- 房间进度：状态、已进行时长/目标比例（便于 mid-game 退出口径扩展）。
+人工抽检：按 1% 抽样回放 turn_snapshot/agent trace，使用同一 6 维 rubric；trace 复用现有
+`TurnSnapshot` + `Event(agent.tool_call/a2a.*)` + `InteractionEvent`（prompt/上下文/工具/输出/seed/状态 diff）。
+
+### 5. 落地顺序（当前状态）
+
+1. **trace 格式冻结**：沿用 turn_snapshot、interaction_event、event(agent.tool_call/a2a.*)、gm.assist；不再额外造一套影子日志。
+2. **硬约束 + 对抗集进 CI**：已落地 20 条硬回归 + 24 条对抗集结构校验 + 6 条真实模型 live-assist。
+3. **人工校准集**：工具与格式已就绪，待人工填 50–100 条盲评后固化 judge 报告。
+4. **主观 pairwise**：脚本/模块已就绪；与硬门禁分开报表，阈值独立。

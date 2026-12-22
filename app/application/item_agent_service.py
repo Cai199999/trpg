@@ -86,28 +86,30 @@ class ItemAgentService:
         if item_type == "key_item" and not (node_id or clue_id):
             return self._rejected("OUT_OF_SCENE", "关键道具必须绑定节点或线索")
 
+        fallback_reason = ""
         if settings.llm_provider != "mock" and settings.deepseek_api_key:
-            try:
-                output, usage = self._generate_with_llm(
-                    payload, item_type=item_type, seed=seed
-                )
-                self._validate_output(output, item_type)
-                output["item_type"] = item_type
-                return self._ok(output, usage=usage)
-            except Exception:
-                # 生成失败重试一次，再回退确定性模板；不让评测被外部模型卡住。
+            for _attempt in range(2):
                 try:
                     output, usage = self._generate_with_llm(
                         payload, item_type=item_type, seed=seed
                     )
                     self._validate_output(output, item_type)
+                    # 关键道具固定进入公开语义；模型偶发输出 personal 时以契约归一。
+                    if item_type == "key_item":
+                        output["visibility"] = "public"
                     output["item_type"] = item_type
                     return self._ok(output, usage=usage)
-                except Exception:
-                    pass
+                except Exception as exc:  # noqa: BLE001 - 记录原因后重试/降级
+                    fallback_reason = str(exc)[:300]
+            # 二次失败：显式标注降级原因，便于 A2A 观测与评测排查。
 
         output = self._deterministic(payload, item_type=item_type, seed=seed)
-        return self._ok(output, usage={}, fallback=True)
+        return self._ok(
+            output,
+            usage={},
+            fallback=True,
+            fallback_reason=fallback_reason,
+        )
 
     def _deterministic(
         self, payload: dict[str, Any], *, item_type: str, seed: int | None
@@ -229,13 +231,20 @@ class ItemAgentService:
         *,
         usage: dict[str, Any],
         fallback: bool = False,
+        fallback_reason: str = "",
     ) -> dict[str, Any]:
+        meta: dict[str, Any] = {
+            "used_fallback": fallback,
+            "source": "deterministic_template" if fallback else "llm",
+        }
+        if fallback_reason:
+            meta["fallback_reason"] = fallback_reason
         return {
             "status": "ok",
             "output": output,
             "validator": {"ok": True, "issues": []},
             "usage": usage,
-            "meta": {"used_fallback": fallback},
+            "meta": meta,
         }
 
     @staticmethod

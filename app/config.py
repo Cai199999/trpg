@@ -176,6 +176,16 @@ class Settings(BaseSettings):
     gm_assist_model: str = ""
     gm_assist_max_tokens: int = 2048
     gm_assist_history_limit: int = 12
+    # AI KP 只读桌聊（OOC）：只对话、只读公开快照、不提供工具。
+    kp_ooc_llm_enabled: bool = True
+    kp_ooc_model: str = ""
+    kp_ooc_max_tokens: int = 1024
+    kp_ooc_history_limit: int = 8
+    # 异步故事标题 Agent：仅在用户未填标题的生成式房间中后台起名。
+    title_agent_llm_enabled: bool = True
+    title_agent_model: str = ""
+    title_agent_max_tokens: int = 512
+    title_agent_timeout_seconds: float = 30.0
     # AI 玩家自主轮转：服务端后台按间隔让 AI 座位依次行动。
     ai_autoplay_enabled: bool = False
     ai_autoplay_interval_seconds: float = 12.0
@@ -264,6 +274,22 @@ class Settings(BaseSettings):
     story_review_llm_model: str = ""
     story_review_llm_max_tokens: int = 16384
     story_review_llm_timeout_seconds: float = 180.0
+    # 叙事质量中台（评测子中台）：独立模型/上下文配置；空模型回退主模型。
+    # 完整 .md 评测输出结构化修改建议与脱敏经验；mock 环境显式标记不可用，不伪造模型结论。
+    narrative_quality_llm_enabled: bool = True
+    narrative_quality_model: str = ""
+    narrative_quality_max_tokens: int = 16384
+    narrative_quality_timeout_seconds: float = 180.0
+    narrative_quality_max_story_chars: int = 60000
+    # 叙事质量中台：按修改简报自动改写完整故事 Markdown（输出完整稿，不是 diff）。
+    narrative_rewrite_model: str = ""
+    narrative_rewrite_max_tokens: int = 32768
+    narrative_rewrite_timeout_seconds: float = 240.0
+    # 叙事质量中台任务队列 worker：批量评测/自动改写的持久化 outbox。
+    narrative_quality_worker_enabled: bool = True
+    narrative_quality_worker_interval: float = 1.0
+    narrative_quality_job_max_attempts: int = 3
+    narrative_quality_job_retry_seconds: float = 30.0
     # CoC 失败前进：节点没有配置 failure_effects 时，用时间与压力作为代价。
     coc_failure_forward_enabled: bool = True
     # 普通失败（常规压力）的基础时间代价；低/高压力覆盖值见下。

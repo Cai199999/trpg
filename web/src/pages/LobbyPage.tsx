@@ -30,6 +30,7 @@ export default function LobbyPage() {
   const [roomTagExpanded, setRoomTagExpanded] = useState(false);
   const [tagClicks, setTagClicks] = useState<Record<string, number>>({});
   const [showMatch, setShowMatch] = useState(false);
+  const [creatingRoom, setCreatingRoom] = useState(false);
 
   const load = useCallback(async () => {
     if (!activeProfile) return;
@@ -192,6 +193,15 @@ export default function LobbyPage() {
           >
             局外仓库
           </button>
+          <a
+            className="ghost-btn small"
+            href="/quality-platform"
+            target="_blank"
+            rel="noopener"
+            style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+          >
+            质量中台
+          </a>
           <button
             className="ghost-btn small"
             type="button"
@@ -380,6 +390,7 @@ export default function LobbyPage() {
           data={data}
           defaultSource={presetMode}
           onClose={() => setShowCreate(false)}
+          onCreatingChange={setCreatingRoom}
           onCreated={(roomId) => navigate(`/rooms/${roomId}`)}
         />
       ) : null}
@@ -403,6 +414,7 @@ export default function LobbyPage() {
           onClose={() => setShowWarehouse(false)}
         />
       )}
+      {creatingRoom && <RoomCreatingOverlay />}
       {showFriends && (
         <div className="modal-backdrop" onClick={() => setShowFriends(false)}>
           <div className="modal-card" onClick={(event) => event.stopPropagation()}>
@@ -423,15 +435,64 @@ export default function LobbyPage() {
   );
 }
 
+function RoomCreatingOverlay() {
+  return (
+    <div
+      className="room-creating-overlay"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <div className="room-creating-backdrop" aria-hidden="true">
+        <div className="room-creating-fake-header">
+          <div className="room-creating-fake-title">
+            <div className="skeleton-line w-40" />
+            <div className="skeleton-line w-20 thin" />
+          </div>
+          <div className="room-creating-fake-actions">
+            <div className="skeleton-pill" />
+            <div className="skeleton-pill" />
+            <div className="skeleton-pill wide" />
+          </div>
+        </div>
+        <div className="room-creating-fake-layout">
+          <aside className="room-creating-fake-column">
+            <div className="skeleton-block small" />
+            <div className="skeleton-block small" />
+          </aside>
+          <main className="room-creating-fake-main">
+            <div className="skeleton-line w-50" />
+            <div className="skeleton-block" />
+            <div className="skeleton-line w-80" />
+            <div className="skeleton-line w-60 thin" />
+          </main>
+          <aside className="room-creating-fake-column">
+            <div className="skeleton-block small" />
+            <div className="skeleton-block tall" />
+          </aside>
+        </div>
+      </div>
+      <div className="room-creating-center" role="status">
+        <div className="room-creating-card">
+          <div className="room-creating-spinner" aria-hidden="true" />
+          <strong>故事正在生成中</strong>
+          <p className="muted">正在编织梗概、场景与开场，完成后自动进入房间…</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CreateRoomModal({
   data,
   defaultSource,
   onClose,
+  onCreatingChange,
   onCreated,
 }: {
   data: LobbyResponse;
   defaultSource: "preset" | "generated";
   onClose: () => void;
+  onCreatingChange: (creating: boolean) => void;
   onCreated: (roomId: number) => void;
 }) {
   const { activeProfile } = useAppStore();
@@ -445,6 +506,9 @@ function CreateRoomModal({
   const [difficulty, setDifficulty] = useState("standard");
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [dmMode, setDmMode] = useState<"ai" | "host_dm">("ai");
+  const [playMode, setPlayMode] = useState<"investigation" | "roleplay">(
+    "roleplay"
+  );
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -478,14 +542,18 @@ function CreateRoomModal({
       }
       const fullPreset = source === "preset" && selectedPreset?.preset_tier === "full";
       const dm = dmMode === "host_dm";
-      const character =
-        !dm && !fullPreset
-          ? {
-              source: "pregen" as const,
-              id:
-                (source === "preset" && selectedPreset?.pregens?.[0]?.id) || undefined,
-            }
+      // 预设角色池只在预设故事中使用；生成式故事不传预生成角色，由服务端默认加号待确认角色。
+      const presetPregenId =
+        source === "preset" && !dm && !fullPreset
+          ? selectedPreset?.pregens?.[0]?.id
           : undefined;
+      const character = presetPregenId
+        ? {
+            source: "pregen" as const,
+            id: presetPregenId,
+          }
+        : undefined;
+      onCreatingChange(true);
       const created = await createRoom({
         profile_id: activeProfile.id,
         ruleset_id: lobby.ruleset?.id || "",
@@ -497,6 +565,7 @@ function CreateRoomModal({
           undefined,
         module_id: source === "preset" ? selectedPreset?.id : undefined,
         story_source: source,
+        play_mode: source === "preset" ? "roleplay" : playMode,
         difficulty,
         dm_mode: dm,
         title: title.trim() || undefined,
@@ -515,6 +584,7 @@ function CreateRoomModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "创建房间失败");
     } finally {
+      onCreatingChange(false);
       setSubmitting(false);
     }
   };
@@ -668,7 +738,34 @@ function CreateRoomModal({
               <option value="host_dm">房主主持人 + AI 辅助</option>
             </select>
           </label>
+          {source !== "preset" && (
+            <label className="field">
+              玩法模式
+              <select
+                value={playMode}
+                onChange={(event) =>
+                  setPlayMode(
+                    event.target.value as "investigation" | "roleplay"
+                  )
+                }
+              >
+                <option value="roleplay">饰演（角色与故事环环相扣）</option>
+                <option value="investigation">调查（角色只作调查员层次）</option>
+              </select>
+            </label>
+          )}
         </div>
+        {source !== "preset" ? (
+          <p className="field-hint">
+            {playMode === "investigation"
+              ? "调查模式：故事生成剥离具体玩家角色，角色背景/暗线默认不注入。"
+              : "饰演模式：故事与角色高度耦合，角色背景/暗线默认注入；人类 KP 可再覆盖。"}
+          </p>
+        ) : (
+          <p className="field-hint">
+            预设故事不提供玩法模式选择；非预设角色统一视为调查员，默认不注入其背景与暗线。
+          </p>
+        )}
 
         {source === "preset" && dmMode === "host_dm" && (
           <p className="notice">

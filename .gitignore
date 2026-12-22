@@ -37,3 +37,8 @@ node_modules/
 app/static/dist/
 web/node_modules/
 web/dist/
+
+# 功能图谱 E2E 临时服务 PID
+.feature_e2e_*.pid
+# 完整流程验收临时状态（含登录 token，不提交）
+data/golden/eval/full_lifecycle_state_*.json

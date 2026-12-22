@@ -3,8 +3,10 @@ import json
 from app.application.story_judge_service import (
     DIMENSIONS,
     aggregate_verdicts,
+    build_judge_messages,
     judge_pairwise,
     render_story_for_judge,
+    structure_summary,
 )
 
 
@@ -85,3 +87,44 @@ def test_aggregate_verdicts_counts_dimensions() -> None:
     assert report["overall"] == {"A": 1, "B": 1, "tie": 1}
     assert report["dimensions"]["coherence"] == {"A": 1, "B": 1, "tie": 1}
     assert report["overall_a_win_rate"] == 0.333
+
+
+def test_story_judge_focuses_on_structure_not_style_imitation() -> None:
+    story = {
+        "turns": [
+            {"action": "我检查码头", "narration": ["潮水拍着木桩。"]},
+            {"action": "我核对线索", "narration": ["纸页背面有一处涂改。"]},
+        ],
+        "events": [
+            {
+                "type": "clue.discovered",
+                "payload": {"clue": {"id": "clue_01", "text": "涂改的日期"}},
+            },
+            {
+                "type": "node.resolved",
+                "payload": {"node_id": "kn_01", "outcome": "success"},
+            },
+            {"type": "check.resolved", "payload": {"detail": "检定成功"}},
+            {"type": "check.hidden", "payload": {"secret": "不要给裁判"}},
+        ],
+        "observed": {
+            "clues": ["clue_01"],
+            "resolved_nodes": ["kn_01"],
+            "ending": {"ending_id": "ending_true"},
+        },
+    }
+    summary = structure_summary(story)
+    assert summary["turns"] == 2
+    assert summary["clues_discovered"] == 1
+    assert summary["nodes_resolved"] == 1
+    assert summary["checks"] >= 1
+    assert summary["ending_id"] == "ending_true"
+    rendered = render_story_for_judge(story)
+    assert "结构摘要" in rendered
+    assert "回合 2" in rendered and "线索 1" in rendered
+    assert "不要给裁判" not in rendered
+    messages = build_judge_messages("故事A", "故事B")
+    system = messages[0]["content"]
+    assert "叙事结构" in system
+    assert "转折" in system and "线索数量" in system
+    assert "账本" in system and "不是文风模仿目标" in system

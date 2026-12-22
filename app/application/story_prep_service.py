@@ -13,6 +13,11 @@ from app.config import settings
 from app.domain.errors import GameError
 from app.domain.room_state import should_skip_story_prep, story_prep_enabled
 from app.domain.mode_labels import master_label_for_ruleset
+from app.domain.play_mode import (
+    play_mode_label,
+    room_play_mode,
+    story_prep_guidance,
+)
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
 
@@ -41,10 +46,13 @@ class StoryPrepService:
             }
             for npc in run_sheet.get("npcs", [])
         ]
+        play_mode = room_play_mode(room)
         return {
             "title": run_sheet.get("title") or room.title,
             "synopsis": run_sheet.get("premise", ""),
             "opening": run_sheet.get("opening", ""),
+            "play_mode": play_mode,
+            "play_mode_label": play_mode_label(play_mode),
             "details": {
                 "npcs": npcs,
                 "clues": [clue.get("text", "") for clue in run_sheet.get("clues", [])],
@@ -116,12 +124,16 @@ class StoryPrepService:
             and settings.llm_provider != "mock"
         )
         if use_llm:
+            play_mode = room_play_mode(room)
             context = {
                 "phase": "story_prep",
                 "mode": "story_prep",
                 "title": brief.get("title", ""),
+                "play_mode": play_mode,
                 "story_prep": {
                     "brief": brief,
+                    "play_mode": play_mode,
+                    "play_mode_guidance": story_prep_guidance(play_mode),
                     "history": list(messages[-12:]),
                     "latest_user_message": user_messages[-1] if user_messages else "",
                 },
@@ -150,3 +162,13 @@ class StoryPrepService:
             "brief": brief,
             "source": "deterministic",
         }
+
+    def generate_character(
+        self, room: Room, profile_id: int, *, prompt: str = ""
+    ) -> dict[str, Any]:
+        """故事筹备 Agent 按需调用角色 Agent 生成候选角色（故事 + 暗线）。"""
+        from app.application.prep_character_service import PrepCharacterService
+
+        return PrepCharacterService(self.repo).generate(
+            room.id, profile_id, prompt=prompt
+        )

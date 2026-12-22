@@ -1,0 +1,928 @@
+{
+  "schema_version": "narrative_new_story_acceptance.v1",
+  "generated_at": "2026-12-22T08:42:28+00:00",
+  "title": "远滩的停摆信标",
+  "adventure": "一座停用多年的离岸信标每隔四夜会自行亮起三十秒，值班记录却写着从未通电；一名潜海检修员在灯室失踪，只留下被盐蚀的潜水日志与一段颠倒的灯光编码，调查者要在补给船离开前查清信标为何自己点亮。",
+  "tags": [
+    "ocean",
+    "investigation",
+    "dark",
+    "mystery"
+  ],
+  "duration_min": 30,
+  "models": {
+    "story_generation": "deepseek-flash",
+    "evaluation": "deepseek-flash",
+    "rubric_version": "narrative_quality.v1",
+    "prompt_version": "narrative_quality_eval.v1"
+  },
+  "active_experience_context": {
+    "count": 16,
+    "fingerprint": "1d7e72334620cb39",
+    "constraints": [
+      {
+        "experience_id": 43,
+        "dimension": "style_originality",
+        "pattern": "同一关键事实在多章节被逐字重复讲完，形成模板化长句",
+        "principle": "关键信息完整说明一次，其他章节只做指代或推进新增信息",
+        "constraint_text": "同一关键事实只在最合适的章节完整说明一次，其他章节用短指代或补充新信息，禁止跨章节逐字复述同一长句",
+        "check_hint": "统计跨章节重复长句，并检查同一事实是否被多次完整复述"
+      },
+      {
+        "experience_id": 42,
+        "dimension": "npc_specificity",
+        "pattern": "主要反派或核心行动者只出现在世界书/真相，未进入人物（NPC）章节",
+        "principle": "人物章节应是全部核心行动者的可扮演档案入口",
+        "constraint_text": "人物（NPC）章节必须列出所有核心 NPC 与主要反派，不能只在世界书或 GM 真相中出现；每名核心角色都补齐身份、动机、隐瞒、信任条件、口吻与可提供线索",
+        "check_hint": "核对人物章节名单是否覆盖所有提供线索、阻挠调查或推动冲突的核心行动者"
+      },
+      {
+        "experience_id": 41,
+        "dimension": "content_fidelity",
+        "pattern": "时间尺度、设备/媒介类型、内容容量、地点位置与信任条件在不同章节出现互斥设定",
+        "principle": "跨章节事实需要单一设定源，同一事实在所有引用处保持一致",
+        "constraint_text": "为故事建立全局事实清单（时间尺度、设备/媒介、内容容量、地点位置、人物信任条件），正文各章节引用同一版本；修改任一项时同步更新全部引用",
+        "check_hint": "抽查梗概、开场、节点、线索、世界书与真相中的时间/设备/容量/地点/信任条件是否一致"
+      },
+      {
+        "experience_id": 35,
+        "dimension": "style_originality",
+        "pattern": "不同故事跨章节复用同一模板长句、固定起句或高频意象",
+        "principle": "参考样本只提供结构节奏参照，具体表达必须服务当下故事",
+        "constraint_text": "参考样本仅用于校准转折密度、线索数量与揭示节奏；禁止复用具体短语、固定起句和高频模板意象，每次改写给表达绑定当前场景独有的事实",
+        "check_hint": "统计跨章节 8 字以上重复片段，并检查是否出现固定模板化表达"
+      },
+      {
+        "experience_id": 34,
+        "dimension": "pacing_playtest",
+        "pattern": "同伴行动只汇总成笼统结果，且单局过早汇合、前后段重复汇总",
+        "principle": "同伴行动应产生独立线索或信任变化，节奏需留出调查与反证空间",
+        "constraint_text": "同伴行动必须分别转化为独立线索、信任变化或额外成本；安全时长建议 6–8 回合，正式汇合前不得提前使用全员汇总式推进，汇合节点必须给出新增整合产出",
+        "check_hint": "检查每个同伴行动是否产生独立后果，并核对回合数与节点推进节奏"
+      },
+      {
+        "experience_id": 33,
+        "dimension": "pacing_playtest",
+        "pattern": "首回合重复开场已完成的动作，核心异常缺少可验证现象",
+        "principle": "开场应停在新的决策点，核心异常需要通过可验证现象反复进入对局",
+        "constraint_text": "开场应结束在可回应的新决策点，首回合不得重复开场已发生的进入动作；核心异常在全篇至少出现两次可由玩家观察、验证或反证的现象",
+        "check_hint": "比较开场与首回合行动重叠度，并统计核心异常的可验证现象次数"
+      },
+      {
+        "experience_id": 32,
+        "dimension": "san_endings",
+        "pattern": "结局只按通用价值标签排列，未绑定核心机制、具体选择与代价",
+        "principle": "结局应体现真相、救人、自保、牺牲、失败等不同价值选择并说明代价",
+        "constraint_text": "每个结局必须写明玩家的具体选择、核心机制后果与付出的代价；至少两个结局体现相反价值取向，禁止只替换标题或套用通用收尾句",
+        "check_hint": "检查结局是否各有独立选择、机制后果与价值取向，而非通用文案"
+      },
+      {
+        "experience_id": 31,
+        "dimension": "san_endings",
+        "pattern": "理智检定触发随机或只与通用氛围有关，失败只扣数值没有叙事后果",
+        "principle": "SAN 应绑定故事核心异常机制，失败必须改变角色的行动与叙事",
+        "constraint_text": "SAN 触发必须绑定故事核心机制或异常现象；失败后写出短期疯狂、恐惧症、强迫行为或感官失真等具体症状，并影响后续行动或检定成本",
+        "check_hint": "检查 SAN 触发理由是否来自核心机制，以及失败回合/后续是否出现具体症状"
+      },
+      {
+        "experience_id": 30,
+        "dimension": "npc_specificity",
+        "pattern": "世界行动者或一次性线索提供者未写入人物档案，信息边界不可追踪",
+        "principle": "每个能提供信息或阻碍调查的行动者都应具备知道、隐瞒与提供线索的边界",
+        "constraint_text": "反派、协助者、旁观者等世界行动者各自写明知道什么、隐瞒什么、在什么条件下提供什么线索；提供线索的一次性角色也必须进入可追踪档案",
+        "check_hint": "检查所有提供线索或阻挠调查的角色是否都有知识/隐瞒/条件三项"
+      },
+      {
+        "experience_id": 29,
+        "dimension": "npc_specificity",
+        "pattern": "核心 NPC 只有功能标签与一句身份说明，缺少可扮演信息",
+        "principle": "核心 NPC 需要姓名、身份、动机、隐瞒内容、信任条件与稳定口吻",
+        "constraint_text": "重要 NPC 档案必须包含姓名或稳定称谓、身份、动机、隐瞒内容、信任条件与口吻；正文证词必须与档案一致",
+        "check_hint": "逐一检查核心 NPC 的六个档案维度及正文证词一致性"
+      },
+      {
+        "experience_id": 28,
+        "dimension": "clue_diversity",
+        "pattern": "关键线索只绑定单一人情线或单节点路径，玩家跳过支线后信息永久缺失",
+        "principle": "关键信息应有冗余获取路径，避免单线失败导致推理断链",
+        "constraint_text": "关键线索不能只依赖单一人情线或单节点；必须存在第二条可发现路径或替代证据，跳线时仍能通过其他来源获得核心信息",
+        "check_hint": "沿不同节点路径检查关键结论所需事实是否都可持续获得"
+      },
+      {
+        "experience_id": 27,
+        "dimension": "clue_diversity",
+        "pattern": "线索之间只有重复陈述，没有交叉印证或可执行的误导反证路径",
+        "principle": "证据链通过交叉印证与反证形成，而不是靠重复信息堆叠",
+        "constraint_text": "至少两条线索需要互相矛盾或必须交叉印证；每条误导线索必须绑定可由玩家独立获得的反证线索、验证动作与获得路径",
+        "check_hint": "检查误导线索是否有对应反证线索，以及真结论是否引用多个独立证据组"
+      },
+      {
+        "experience_id": 26,
+        "dimension": "clue_diversity",
+        "pattern": "多条线索共享同一事实骨架、时间状语或长句式，只是替换物品或来源标签",
+        "principle": "每条线索应提供独立来源、独有信息与独立验证方式",
+        "constraint_text": "每条线索必须同时具备独立来源、至少两个独有信息点与玩家可执行的验证方式；禁止三条以上线索复用同一事实骨架或长句模板",
+        "check_hint": "比较线索之间最长公共子串与字面相似度，并逐条检查来源/信息/验证字段"
+      },
+      {
+        "experience_id": 25,
+        "dimension": "content_fidelity",
+        "pattern": "正式定稿覆盖草稿核心设定，退化为与标题无关的题材通用模板",
+        "principle": "定稿应继承草稿已经确立的核心机制、人物关系与因果骨架",
+        "constraint_text": "正式生成必须继承草稿的核心设定与因果方向；补全节点和线索时不得用通用题材模板替换已确立的核心机制",
+        "check_hint": "比较 draft 与 final 的核心机制、主要冲突和结局方向是否一致"
+      },
+      {
+        "experience_id": 24,
+        "dimension": "content_fidelity",
+        "pattern": "GM 真相停留在抽象泛称，缺少可推理的动机、机制、去向与证据链",
+        "principle": "GM 真相必须具体可验证，能支撑线索推理与终局选择",
+        "constraint_text": "GM 真相必须明确写出主要人物的动机、核心机制的运作规则、受影响对象的去向或身份真伪，以及至少两类可交叉印证的证据",
+        "check_hint": "检查真相是否同时回答动机、机制、去向/身份、证据四个问题"
+      },
+      {
+        "experience_id": 23,
+        "dimension": "content_fidelity",
+        "pattern": "标题或标签暗示的核心机制在正文中只作装饰，没有成为真相与选择的因果核心",
+        "principle": "标题、标签、开场、GM 真相、线索、理智触发与结局必须围绕同一核心机制展开",
+        "constraint_text": "标题或标签暗示的核心机制必须在开场、GM 真相、至少两条线索、一次理智触发和至少两个结局中承担因果作用，不得只作环境提及",
+        "check_hint": "去除标题自引用后，检查核心机制锚点是否出现在真相、线索、理智触发与结局"
+      }
+    ]
+  },
+  "generation": {
+    "elapsed_seconds": 308.7,
+    "markdown_path": "docs/stories/new_story_远滩的停摆信标.md",
+    "runsheet_path": "data/golden/eval/narrative_quality_new_story_20261222_runsheet.json",
+    "markdown_chars": 7031,
+    "pipeline_trace": [
+      {
+        "stage": "theme",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [],
+        "input_hash": "44136fa355b3678a",
+        "output_hash": "117c559efbc7c899",
+        "elapsed_ms": 24951.5,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash",
+        "cache_hit": false,
+        "llm_fields": {
+          "returned_fields": [
+            "premise",
+            "opening",
+            "genre",
+            "tone",
+            "content_rating",
+            "difficulty",
+            "controlling_idea",
+            "dramatic_question",
+            "tone_constraints"
+          ],
+          "fallback_fields": [],
+          "merged_fields": [
+            "premise",
+            "opening",
+            "genre",
+            "tone",
+            "content_rating",
+            "difficulty",
+            "controlling_idea",
+            "dramatic_question",
+            "tone_constraints"
+          ],
+          "returned_count": 9,
+          "allowed_count": 9,
+          "required_fields": [
+            "premise",
+            "opening",
+            "controlling_idea",
+            "dramatic_question"
+          ],
+          "required_returned": [
+            "premise",
+            "opening",
+            "controlling_idea",
+            "dramatic_question"
+          ],
+          "required_returned_rate": 1.0,
+          "skipped": false
+        }
+      },
+      {
+        "stage": "world",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme"
+        ],
+        "input_hash": "13103ade4aedf536",
+        "output_hash": "0e9ae629ca2c71b5",
+        "elapsed_ms": 69531.5,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash",
+        "cache_hit": false,
+        "llm_fields": {
+          "returned_fields": [
+            "worldbook",
+            "style_guide",
+            "pacing",
+            "world_facts",
+            "information_boundaries"
+          ],
+          "fallback_fields": [],
+          "merged_fields": [
+            "worldbook",
+            "style_guide",
+            "pacing",
+            "world_facts",
+            "information_boundaries"
+          ],
+          "returned_count": 5,
+          "allowed_count": 5,
+          "required_fields": [
+            "world_facts",
+            "information_boundaries"
+          ],
+          "required_returned": [
+            "world_facts",
+            "information_boundaries"
+          ],
+          "required_returned_rate": 1.0,
+          "skipped": false
+        }
+      },
+      {
+        "stage": "characters",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world"
+        ],
+        "input_hash": "86243b502b8c7cbd",
+        "output_hash": "a2a468b4ebbb1cec",
+        "elapsed_ms": 77426.3,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash",
+        "cache_hit": false,
+        "llm_fields": {
+          "returned_fields": [
+            "npcs",
+            "character_requirements",
+            "protagonist_profile",
+            "character_arcs",
+            "antagonist"
+          ],
+          "fallback_fields": [],
+          "merged_fields": [
+            "npcs",
+            "character_requirements",
+            "protagonist_profile",
+            "character_arcs",
+            "antagonist"
+          ],
+          "returned_count": 5,
+          "allowed_count": 5,
+          "required_fields": [
+            "npcs",
+            "protagonist_profile",
+            "antagonist"
+          ],
+          "required_returned": [
+            "npcs",
+            "protagonist_profile",
+            "antagonist"
+          ],
+          "required_returned_rate": 1.0,
+          "skipped": false
+        }
+      },
+      {
+        "stage": "outline",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters"
+        ],
+        "input_hash": "86ddb00a239ae6a7",
+        "output_hash": "634d916f1efeb000",
+        "elapsed_ms": 94577.7,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash",
+        "cache_hit": false,
+        "llm_fields": {
+          "returned_fields": [
+            "case_facts",
+            "gm_truth",
+            "key_nodes",
+            "clues",
+            "conclusions",
+            "endings",
+            "hook_events",
+            "narrative_signals",
+            "event_graph",
+            "desire_conflict_events",
+            "acts",
+            "sequences",
+            "foreshadowing_records",
+            "foreshadowing_plan",
+            "timeline_anchors",
+            "compass",
+            "rolling_plan",
+            "fabula",
+            "syuzhet",
+            "consistency_check"
+          ],
+          "fallback_fields": [],
+          "merged_fields": [
+            "case_facts",
+            "gm_truth",
+            "key_nodes",
+            "clues",
+            "conclusions",
+            "endings",
+            "hook_events",
+            "narrative_signals",
+            "event_graph",
+            "desire_conflict_events",
+            "acts",
+            "sequences",
+            "foreshadowing_records",
+            "foreshadowing_plan",
+            "timeline_anchors",
+            "compass",
+            "rolling_plan",
+            "fabula",
+            "syuzhet",
+            "consistency_check"
+          ],
+          "returned_count": 20,
+          "allowed_count": 20,
+          "required_fields": [
+            "case_facts",
+            "gm_truth",
+            "key_nodes",
+            "clues",
+            "conclusions",
+            "endings",
+            "event_graph",
+            "desire_conflict_events",
+            "foreshadowing_records",
+            "foreshadowing_plan",
+            "timeline_anchors"
+          ],
+          "required_returned": [
+            "case_facts",
+            "gm_truth",
+            "key_nodes",
+            "clues",
+            "conclusions",
+            "endings",
+            "event_graph",
+            "desire_conflict_events",
+            "foreshadowing_records",
+            "foreshadowing_plan",
+            "timeline_anchors"
+          ],
+          "required_returned_rate": 1.0,
+          "skipped": false
+        }
+      },
+      {
+        "stage": "scene_cards",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline"
+        ],
+        "input_hash": "eba6154890d9c67a",
+        "output_hash": "a3b2be78da20f99d",
+        "elapsed_ms": 39685.7,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash",
+        "cache_hit": false,
+        "llm_fields": {
+          "returned_fields": [
+            "cards"
+          ],
+          "fallback_fields": [],
+          "merged_fields": [
+            "cards"
+          ],
+          "returned_count": 1,
+          "allowed_count": 1,
+          "required_fields": [
+            "cards"
+          ],
+          "required_returned": [
+            "cards"
+          ],
+          "required_returned_rate": 1.0,
+          "skipped": false
+        }
+      },
+      {
+        "stage": "prose",
+        "status": "ok",
+        "attempts": 1,
+        "input_stages": [
+          "theme",
+          "world",
+          "characters",
+          "outline",
+          "scene_cards"
+        ],
+        "input_hash": "a83b823c77690145",
+        "output_hash": "11d7d8e5bfd90224",
+        "elapsed_ms": 2.2,
+        "error": "",
+        "retry_errors": [],
+        "model": "deepseek-flash",
+        "cache_hit": false,
+        "llm_fields": {
+          "returned_fields": [],
+          "fallback_fields": [
+            "format",
+            "drafts"
+          ],
+          "merged_fields": [
+            "format",
+            "drafts"
+          ],
+          "returned_count": 0,
+          "required_fields": [],
+          "required_returned": [],
+          "required_returned_rate": null,
+          "skipped": true
+        }
+      }
+    ]
+  },
+  "evaluation": {
+    "schema_version": "narrative_platform.v1",
+    "evaluation_id": 6,
+    "artifact_id": 6,
+    "previous_evaluation_id": null,
+    "status": "completed",
+    "rubric_version": "narrative_quality.v1",
+    "prompt_version": "narrative_quality_eval.v1",
+    "model": "deepseek-flash",
+    "score": 89,
+    "passed": true,
+    "report": {
+      "schema_version": "narrative_quality_eval.v1",
+      "rubric_version": "narrative_quality.v1",
+      "prompt_version": "narrative_quality_eval.v1",
+      "generated_at": "2026-12-22T08:44:54+00:00",
+      "model": "deepseek-flash",
+      "isolation": {
+        "per_story_context": true,
+        "history_injected": false,
+        "story_chars": 7031
+      },
+      "story": {
+        "title": "《远滩的停摆信标》",
+        "metadata": {
+          "acceptance": "phase4_active_experience_reflow",
+          "story_title": "远滩的停摆信标",
+          "active_experience_fingerprint": "1d7e72334620cb39",
+          "active_experience_count": 16,
+          "renderer": "npc_node_cleanup_v2",
+          "title": "远滩的停摆信标"
+        },
+        "sections": [
+          "故事梗概",
+          "开场",
+          "人物（NPC）",
+          "关键节点",
+          "线索",
+          "结论",
+          "结局",
+          "世界书",
+          "主角提示（角色创建参考）",
+          "角色要求",
+          "主持人内部真相（GM only）"
+        ],
+        "stats": {
+          "clues": 10,
+          "npcs": 5,
+          "roster": 0,
+          "key_nodes": 5,
+          "endings": 7,
+          "turns": 0
+        }
+      },
+      "deterministic": {
+        "score": 94,
+        "findings": [
+          {
+            "code": "style.boilerplate_repetition",
+            "dimension": "style_originality",
+            "severity": "warning",
+            "title": "跨章节反复出现同一模板化长句/意象",
+            "evidence": "“电池与潮汐定时器”×7；“退潮后约一小时可”×5；“空架与工具箱编号”×5；“三短闪表示取消有”×4",
+            "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+            "section": "whole",
+            "pattern_key": "template_boilerplate_repetition"
+          }
+        ]
+      },
+      "llm": {
+        "status": "used",
+        "used": true,
+        "model": "deepseek-flash",
+        "error": "",
+        "usage": {
+          "prompt_tokens": 6760,
+          "completion_tokens": 12224,
+          "total_tokens": 18984,
+          "prompt_tokens_details": {
+            "cached_tokens": 768
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 7938
+          },
+          "prompt_cache_hit_tokens": 768,
+          "prompt_cache_miss_tokens": 5992
+        },
+        "dimensions": {
+          "content_fidelity": {
+            "score": 5.0,
+            "summary": "标题、梗概、开场、GM真相与结局均围绕“停用信标绕过主电路自行亮灯”这一核心机制展开；独立电池与潮汐定时器、透镜反转、编码含义、失踪者去向、三分钟灯号与一夜离港窗口均可由线索交叉验证，未发现核心设定被通用模板替换。"
+          },
+          "clue_diversity": {
+            "score": 4.0,
+            "summary": "线索覆盖灯室物证、值班房物证、基座物证、船上证词、岸上口供与涵洞现场，来源和信息类型多样，并有红鲱鱼及其明确反证路径。主要问题是 clue_08 的来源标签与正文获取场景不一致，且阿棠口供的交换条件依赖“三短闪含义被说破”，可能形成单点前置。"
+          },
+          "npc_specificity": {
+            "score": 4.0,
+            "summary": "五名核心NPC均有姓名、身份、动机、隐瞒内容、知道信息与口吻示例，周启燧、彭海生、阿棠、小陈的证词也与线索来源基本对应。但周启燧条目中身份与行动描述重复堆叠，且部分信任/施压条件散落在世界书与GM约束中，人物条目本身不够整洁。"
+          },
+          "san_endings": {
+            "score": 5.0,
+            "summary": "SAN触发明确绑定无电灯室亮灯、定时器与闪光同步、气穴周期敲击等核心异常；失败后果包含强迫计数、盐雾幻听、密闭恐惧与反复检查主闸，并影响行动与检定成本。七个结局围绕真相公开、救人优先、交易、自保、牺牲、失败与灾难展开，与核心机制和潮汐时限呼应。"
+          },
+          "pacing_playtest": {
+            "score": 4.0,
+            "summary": "开场已发生的登礁场景没有要求玩家重复行动，核心异常至少通过开场灯室异常、基座同步现象与气穴敲击多次出现；同伴与NPC行动可转化为线索、信任变化或时限后果，整体可按6–8回合推进。但“汇合：潮汐表与编码对照”缺少明确前置证据门槛，且涵洞窗口与离港时间较紧，开场汽笛句也略显拗口。"
+          },
+          "style_originality": {
+            "score": 3.0,
+            "summary": "故事设定和结构具有原创性，但跨章节存在明显的模板化短语复用：“电池与潮汐定时器”约7次、“退潮后约一小时可”约5次、“空架与工具箱编号”约5次、“三短闪表示取消有”约4次，并伴随“必须兑现的事实/必须事实”成对重复，削弱了文风完成度。"
+          },
+          "narrative_craft": {
+            "score": 4.0,
+            "summary": "因果链总体连贯，主电路未接通与暗格供电、透镜反转与反序读码、日志与定时器同步、敲击与灯号间隔之间能够互证；潮湿、盐蚀、潮汐窗口和离港倒计时营造出有效张力，玩家行动具有后果与能动性。扣分点在于 clue_08 来源标签错位、关键时间句表达不够清晰，以及“最后一批货”的具体性质较弱。"
+          }
+        },
+        "score": 83.4,
+        "issues": [
+          {
+            "dimension": "style_originality",
+            "severity": "warning",
+            "code": "style.boilerplate_repetition",
+            "title": "核心机制短句跨章节反复逐字复用",
+            "evidence": "“电池与潮汐定时器”在人物、关键节点、世界书与GM真相中约出现7次；“退潮后约一小时可”约5次；“空架与工具箱编号”约5次；“三短闪表示取消有”约4次；关键节点还反复使用“必须兑现的事实”后再列“必须事实”的成对结构。",
+            "suggestion": "保留GM真相中的一次完整机制定义，其余章节改为功能化表达：关键节点写可观察现象与玩家行动后果，线索写独立来源与验证方式，世界书写玩家可发现的规则。删除“必须兑现的事实/必须事实”成对重复，将同一事实压缩为一次节点说明。",
+            "section": "whole",
+            "source": "llm",
+            "pattern_key": "style.boilerplate_repetition"
+          },
+          {
+            "dimension": "clue_diversity",
+            "severity": "warning",
+            "code": "clue.source_mismatch_and_dependency",
+            "title": "线索来源标签错位且岸上口供存在单点前置",
+            "evidence": "clue_08 标注为“[灯室物证 / true]”，正文却是“岑断续说明：三短闪是‘取消／有外人’；他下潜时把警告描粗在防水布上”，实际来源应为气穴救援后的证词；clue_09 又写阿棠“用三短闪含义交换口供后，说出周启燧负责设灯转货”。",
+            "suggestion": "将 clue_08 改标为“气穴证词／救援后证词”，并增加一条不依赖岑获救的口供或物证路径，例如让防水布副本、阿棠账本副本或周启燧在压力下承认编码含义，使阿棠口供可在未进入气穴时通过独立证据交换获得。",
+            "section": "线索",
+            "source": "llm",
+            "pattern_key": "clue.source_mismatch_and_dependency"
+          },
+          {
+            "dimension": "npc_specificity",
+            "severity": "warning",
+            "code": "npc.field_duplication",
+            "title": "周启燧条目字段重复且信任条件散落",
+            "evidence": "周启燧条目先写“身份：信标看护人／现场主使与主要阻挠者”，后又在隐瞒内容后追加“利用信标灯号与潮汐涵洞安排接应、制伏并关押岑永康的现场执行人”，重复身份与行动定位；其“保证不立刻报警才逐层透露”的条件主要出现在世界书与GM约束，而非NPC条目内。",
+            "suggestion": "按“身份／公开身份／动机／隐瞒／知道／可提供线索／信任或施压条件／口吻”重排每名NPC，删除周启燧条目内重复的身份句，并把周启燧、彭海生、阿棠、小陈、岑永康的信任条件直接写入各自条目。",
+            "section": "人物（NPC）",
+            "source": "llm",
+            "pattern_key": "npc.field_duplication"
+          },
+          {
+            "dimension": "pacing_playtest",
+            "severity": "warning",
+            "code": "pacing.convergence_without_gate",
+            "title": "汇合节点缺少前置证据门槛",
+            "evidence": "“### 汇合：潮汐表与编码对照”作为关键节点，虽然列出彭海生、阿棠与空架工具箱的交换条件，但没有写明玩家至少应已掌握哪类现场证据才能进入跨人物对照；若玩家先接触彭海生和阿棠，可能过早合并信息，压缩6–8回合的调查节奏。",
+            "suggestion": "将该节点改名为“线索对照与时限确认”，明确规定进入条件：至少取得一条灯室或基座物证，并至少取得一条船上或岸上口供；同时用船期、汽笛和潮汐窗口把彭海生、阿棠、周启燧、小陈的访问分散到不同回合。",
+            "section": "关键节点",
+            "source": "llm",
+            "pattern_key": "pacing.convergence_without_gate"
+          },
+          {
+            "dimension": "narrative_craft",
+            "severity": "info",
+            "code": "prose.ambiguous_time_signal",
+            "title": "开场汽笛时间句表达拗口",
+            "evidence": "开场句“补给船的手提汽笛在雾里响了两声——你们知道它不会再响第三次之前离开”存在双重否定和语序歧义，玩家不易立刻判断“第三声汽笛”与离港的先后关系。",
+            "suggestion": "改为直接可执行的表述，例如“汽笛已经响过两声——你们知道，第三声一响，它就会离港”，并在后续节点统一使用同一时间信号表述。",
+            "section": "开场",
+            "source": "llm",
+            "pattern_key": "prose.ambiguous_time_signal"
+          },
+          {
+            "dimension": "narrative_craft",
+            "severity": "info",
+            "code": "content.undefined_cargo",
+            "title": "“最后一批货”缺少具体性质与对应证据",
+            "evidence": "周启燧动机写“把岑永康和最后一批货转走”，阿棠条目写“收货上线”，但线索与结论中没有说明这批货的性质，也没有对应的货物物证或账目线索。",
+            "suggestion": "在不改变核心机制的前提下明确“货”的类别或至少其禁运属性，并用借桶记录、油桶酸味、鱼筐交接或账本副本中的一项形成可验证证据，使阿棠与彭海生的交易线更具体。",
+            "section": "人物（NPC）与线索",
+            "source": "llm",
+            "pattern_key": "content.undefined_cargo"
+          }
+        ],
+        "rewrite_guidance": "先锁定不可变核心：独立供电与周期触发绕过主电路、透镜反转导致读码方向反转、暗格与受潮汐窗口限制的藏身点可被同步验证、失踪者仍活着且必须在离港前处置、现场看护者与岸上收货方及船期方构成三方关系，以及围绕真相公开、救人优先、交易、自保、牺牲、失败和灾难展开的结局选择。改写时优先消除跨章节逐字复用的机制短句与字段堆叠：GM真相给完整因果，关键节点给可观察现象和行动后果，线索给独立来源与验证方式，世界书给玩家可发现的规则。每名NPC按字段清理重复，并把信任/施压条件写进人物条目。关键信息至少保留两条独立获取路径，尤其不能让岸上口供依赖后置救援证词；汇合或对照节点必须写明前置证据门槛，并用船期、汽笛和潮汐窗口维持6–8回合节奏。不得为去重而删除暗格供电、透镜反转、藏身点救援或结局分支。"
+      },
+      "findings": [
+        {
+          "code": "style.boilerplate_repetition",
+          "dimension": "style_originality",
+          "severity": "warning",
+          "title": "跨章节反复出现同一模板化长句/意象",
+          "evidence": "“电池与潮汐定时器”×7；“退潮后约一小时可”×5；“空架与工具箱编号”×5；“三短闪表示取消有”×4",
+          "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+          "section": "whole",
+          "pattern_key": "template_boilerplate_repetition",
+          "source": "deterministic"
+        },
+        {
+          "dimension": "style_originality",
+          "severity": "warning",
+          "code": "style.boilerplate_repetition",
+          "title": "核心机制短句跨章节反复逐字复用",
+          "evidence": "“电池与潮汐定时器”在人物、关键节点、世界书与GM真相中约出现7次；“退潮后约一小时可”约5次；“空架与工具箱编号”约5次；“三短闪表示取消有”约4次；关键节点还反复使用“必须兑现的事实”后再列“必须事实”的成对结构。",
+          "suggestion": "保留GM真相中的一次完整机制定义，其余章节改为功能化表达：关键节点写可观察现象与玩家行动后果，线索写独立来源与验证方式，世界书写玩家可发现的规则。删除“必须兑现的事实/必须事实”成对重复，将同一事实压缩为一次节点说明。",
+          "section": "whole",
+          "source": "llm",
+          "pattern_key": "style.boilerplate_repetition"
+        },
+        {
+          "dimension": "clue_diversity",
+          "severity": "warning",
+          "code": "clue.source_mismatch_and_dependency",
+          "title": "线索来源标签错位且岸上口供存在单点前置",
+          "evidence": "clue_08 标注为“[灯室物证 / true]”，正文却是“岑断续说明：三短闪是‘取消／有外人’；他下潜时把警告描粗在防水布上”，实际来源应为气穴救援后的证词；clue_09 又写阿棠“用三短闪含义交换口供后，说出周启燧负责设灯转货”。",
+          "suggestion": "将 clue_08 改标为“气穴证词／救援后证词”，并增加一条不依赖岑获救的口供或物证路径，例如让防水布副本、阿棠账本副本或周启燧在压力下承认编码含义，使阿棠口供可在未进入气穴时通过独立证据交换获得。",
+          "section": "线索",
+          "source": "llm",
+          "pattern_key": "clue.source_mismatch_and_dependency"
+        },
+        {
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "code": "npc.field_duplication",
+          "title": "周启燧条目字段重复且信任条件散落",
+          "evidence": "周启燧条目先写“身份：信标看护人／现场主使与主要阻挠者”，后又在隐瞒内容后追加“利用信标灯号与潮汐涵洞安排接应、制伏并关押岑永康的现场执行人”，重复身份与行动定位；其“保证不立刻报警才逐层透露”的条件主要出现在世界书与GM约束，而非NPC条目内。",
+          "suggestion": "按“身份／公开身份／动机／隐瞒／知道／可提供线索／信任或施压条件／口吻”重排每名NPC，删除周启燧条目内重复的身份句，并把周启燧、彭海生、阿棠、小陈、岑永康的信任条件直接写入各自条目。",
+          "section": "人物（NPC）",
+          "source": "llm",
+          "pattern_key": "npc.field_duplication"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "warning",
+          "code": "pacing.convergence_without_gate",
+          "title": "汇合节点缺少前置证据门槛",
+          "evidence": "“### 汇合：潮汐表与编码对照”作为关键节点，虽然列出彭海生、阿棠与空架工具箱的交换条件，但没有写明玩家至少应已掌握哪类现场证据才能进入跨人物对照；若玩家先接触彭海生和阿棠，可能过早合并信息，压缩6–8回合的调查节奏。",
+          "suggestion": "将该节点改名为“线索对照与时限确认”，明确规定进入条件：至少取得一条灯室或基座物证，并至少取得一条船上或岸上口供；同时用船期、汽笛和潮汐窗口把彭海生、阿棠、周启燧、小陈的访问分散到不同回合。",
+          "section": "关键节点",
+          "source": "llm",
+          "pattern_key": "pacing.convergence_without_gate"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "info",
+          "code": "prose.ambiguous_time_signal",
+          "title": "开场汽笛时间句表达拗口",
+          "evidence": "开场句“补给船的手提汽笛在雾里响了两声——你们知道它不会再响第三次之前离开”存在双重否定和语序歧义，玩家不易立刻判断“第三声汽笛”与离港的先后关系。",
+          "suggestion": "改为直接可执行的表述，例如“汽笛已经响过两声——你们知道，第三声一响，它就会离港”，并在后续节点统一使用同一时间信号表述。",
+          "section": "开场",
+          "source": "llm",
+          "pattern_key": "prose.ambiguous_time_signal"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "info",
+          "code": "content.undefined_cargo",
+          "title": "“最后一批货”缺少具体性质与对应证据",
+          "evidence": "周启燧动机写“把岑永康和最后一批货转走”，阿棠条目写“收货上线”，但线索与结论中没有说明这批货的性质，也没有对应的货物物证或账目线索。",
+          "suggestion": "在不改变核心机制的前提下明确“货”的类别或至少其禁运属性，并用借桶记录、油桶酸味、鱼筐交接或账本副本中的一项形成可验证证据，使阿棠与彭海生的交易线更具体。",
+          "section": "人物（NPC）与线索",
+          "source": "llm",
+          "pattern_key": "content.undefined_cargo"
+        }
+      ],
+      "revision_brief": [
+        {
+          "priority": "P1",
+          "section": "whole",
+          "target": "跨章节反复出现同一模板化长句/意象",
+          "issue": "“电池与潮汐定时器”×7；“退潮后约一小时可”×5；“空架与工具箱编号”×5；“三短闪表示取消有”×4",
+          "instruction": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+          "acceptance_check": "style.boilerplate_repetition",
+          "source": "deterministic",
+          "code": "style.boilerplate_repetition"
+        },
+        {
+          "priority": "P0",
+          "section": "whole",
+          "target": "跨章节重复的机制短句与成对清单结构",
+          "issue": "“电池与潮汐定时器”“退潮后约一小时可”“空架与工具箱编号”“三短闪表示取消有”等短句在人物、节点、世界书、GM真相和线索中反复逐字出现，且“必须兑现的事实/必须事实”成对重复。",
+          "instruction": "保留GM真相中的一次完整因果说明；关键节点改写为玩家可观察的现象与行动后果；线索改写为独立来源和验证方式；世界书改写为玩家可发现的规则。删除“必须兑现的事实”后紧跟同义“必须事实”清单的重复结构，并将每处出现的“电池与潮汐定时器”改成符合该章节功能的表述，例如“暗格供电与周期触发同步”“无主电路供电的定时装置”等，避免逐字复述。",
+          "acceptance_check": "统计核心机制短句跨章节逐字出现次数，任一短语不超过2次；关键节点中不再出现“必须兑现的事实/必须事实”成对重复；各章节仍能独立读出机制、证据与后果。",
+          "source": "llm"
+        },
+        {
+          "priority": "P0",
+          "section": "线索",
+          "target": "clue_08 与 clue_09 的来源和获取依赖",
+          "issue": "clue_08 标为灯室物证但内容来自岑永康获救后的说明；clue_09 的阿棠口供依赖“三短闪含义被说破”，可能形成必须先救出岑才能推进岸上口供的单点路径。",
+          "instruction": "将 clue_08 改为“气穴证词／救援后证词”，并新增一条岸上或物证路径，使阿棠口供可通过防水布副本、账本副本或周启燧在施压下的部分承认来交换；同时保留clue_08作为交叉印证，而不是唯一前提。",
+          "acceptance_check": "clue_08 的来源标签与正文获取场景一致；在不进入气穴的情况下，玩家仍可通过至少一条岸上或物证路径取得三短闪含义或足以交换阿棠口供的替代证据；线索依赖图中不存在循环依赖。",
+          "source": "llm"
+        },
+        {
+          "priority": "P1",
+          "section": "人物（NPC）",
+          "target": "周启燧条目与五名NPC的信任条件",
+          "issue": "周启燧条目重复堆叠身份与行动描述，且多数信任/施压条件散落在世界书和GM约束中。",
+          "instruction": "清理周启燧条目，删除“利用信标灯号与潮汐涵洞安排接应、制伏并关押岑永康的现场执行人”这一重复身份句，改为独立“隐瞒／行动”字段；为周启燧、彭海生、阿棠、小陈、岑永康分别补写“信任或施压条件”，并保持口吻示例不变。",
+          "acceptance_check": "每名NPC条目均能在本条目内直接查到身份、公开身份、动机、隐瞒、知道、可提供线索、信任条件和口吻；同一人物条目内不再出现同义身份或隐瞒句重复。",
+          "source": "llm"
+        },
+        {
+          "priority": "P1",
+          "section": "关键节点",
+          "target": "“汇合：潮汐表与编码对照”",
+          "issue": "该节点未写前置证据门槛，玩家可能在早期直接完成跨人物信息合并，压缩调查节奏。",
+          "instruction": "改名为“线索对照与时限确认”，写明进入条件：至少取得一条灯室或基座物证，并至少取得一条船上或岸上口供；将彭海生、阿棠、周启燧、小陈的访问分别绑定到船上、岸上、礁盘与汽笛前时段，用第三声汽笛和潮汐窗口作为回合推进器。",
+          "acceptance_check": "沿最短路径检查，玩家在缺少至少一类现场证据时不能触发该对照节点；单局可按6–8回合逐步展开，不会在前期把所有人物口供一次性合并。",
+          "source": "llm"
+        },
+        {
+          "priority": "P2",
+          "section": "开场",
+          "target": "汽笛时间句",
+          "issue": "“你们知道它不会再响第三次之前离开”语义拗口，影响玩家对离港时限的判断。",
+          "instruction": "改为明确句式，例如“汽笛已经响过两声——你们知道，第三声一响，它就会离港”，并与结尾节点中的第三声汽笛表述保持一致。",
+          "acceptance_check": "开场与结局时间句均可直接转写为“第三声汽笛后离港”的单一时间关系，不存在双重否定或先后歧义。",
+          "source": "llm"
+        },
+        {
+          "priority": "P2",
+          "section": "人物（NPC）与线索",
+          "target": "“最后一批货”",
+          "issue": "周启燧动机中的“最后一批货”性质不明，缺少对应物证或账目线索。",
+          "instruction": "明确该批货的禁运属性或类别，并在借桶记录、油桶酸味、鱼筐交接或账本副本中至少增加一条对应证据，使阿棠与彭海生的交易线可被验证。",
+          "acceptance_check": "玩家能够从至少一条线索说出“货”的性质与运输方式，且该证据与阿棠、彭海生的口供及周启燧的动机相互印证。",
+          "source": "llm"
+        }
+      ],
+      "deidentified_experiences": [
+        {
+          "dimension": "style_originality",
+          "pattern_key": "template_boilerplate_repetition",
+          "pattern": "跨章节反复出现同一模板化长句或固定意象",
+          "principle": "黄金集只提供结构节奏参照，不复用具体短语与意象",
+          "constraint_text": "限制模板句复现，按当前故事语境生成独立表达",
+          "check_hint": "统计跨章节 n-gram 重复频次，复核是否为固定模板泄漏"
+        },
+        {
+          "dimension": "style_originality",
+          "pattern_key": "某核心机制_phrase_cross_section_reuse",
+          "pattern": "同一核心机制说明短句在多个章节逐字或近似复用，并伴随成对重复的清单标题，形成模板化长句。",
+          "principle": "机制事实在一处完整定义，其他章节改写为该场景的可观察现象、调查动作或后果，避免复述。",
+          "constraint_text": "任一核心机制短句跨章节逐字出现不超过两次；清单标题与正文不得重复同一组事实。",
+          "check_hint": "统计核心短语跨章节出现次数，并检查清单标题后是否原样重复前文。"
+        },
+        {
+          "dimension": "clue_diversity",
+          "pattern_key": "clue_source_label_mismatch_and_single_gate",
+          "pattern": "线索的来源标签与其实际获取场景不一致，部分口供的交换条件依赖另一处后才能解释的关键信息，形成单点前置。",
+          "principle": "线索来源须与获取地点或对象一致；关键解释至少保留两条独立获取路径，避免因行动顺序或时间窗口永久丢失。",
+          "constraint_text": "每条线索标明真实来源、独立验证方式和至少一个不依赖后置线索的获取路径；口供交换条件不得引用尚未可得的线索。",
+          "check_hint": "逐条核对来源标签与正文内容；画出关键信息的获取依赖图，检查是否存在循环或单点。"
+        },
+        {
+          "dimension": "npc_specificity",
+          "pattern_key": "npc_profile_field_stack",
+          "pattern": "人物档案把身份、动机、隐瞒和行动描述堆叠在同一段，且信任条件散落在其他章节。",
+          "principle": "人物卡按公开身份、动机、隐瞒、知道什么、可提供线索、信任条件、口吻分字段书写，避免同义重复。",
+          "constraint_text": "同一人物的身份或隐瞒内容不得在条目内重复；信任条件必须写在人物条目本身。",
+          "check_hint": "逐人物核对字段完整性和重复句，并确认信任条件可直接在人物条目内查到。"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "pattern_key": "convergence_node_missing_gate",
+          "pattern": "汇合或线索对照节点未明确前置证据门槛，玩家可能凭早期少量信息直接进入跨人物信息合并，压缩调查节奏。",
+          "principle": "汇合节点应绑定若干可验证的前置发现，并借场景位置和时间压力分散调查回合。",
+          "constraint_text": "汇合节点写明进入条件；保证单局在建议回合数内逐步释放线索，不能因访问顺序提前合并。",
+          "check_hint": "检查最短路径是否可在缺少至少一类现场证据时触发汇合节点。"
+        },
+        {
+          "dimension": "narrative_craft",
+          "pattern_key": "ambiguous_time_pressure_sentence",
+          "pattern": "时间压力关键句在不同章节重复但措辞含混，玩家难以判断事件先后和最后行动窗口。",
+          "principle": "用单一时间轴和明确触发信号表达时限，关键句须能直接转化为行动判断。",
+          "constraint_text": "所有时间点、可通行窗口和离场信号须在同一时间表上对齐；避免双重否定或歧义句。",
+          "check_hint": "把关键时间句转写成时间表，检查是否出现先后矛盾或无法判定行动窗口。"
+        }
+      ],
+      "deidentification": {
+        "story_specific_terms_masked": [],
+        "overlap_masked": 1
+      },
+      "overall": {
+        "score": 89,
+        "passed": true,
+        "hard_gate_failed": [],
+        "counts": {
+          "errors": 0,
+          "warnings": 5,
+          "infos": 2
+        }
+      }
+    },
+    "created_at": "2026-12-22T08:44:54.617682"
+  },
+  "baseline_evaluation": {
+    "evaluation_id": 1,
+    "score": 39,
+    "passed": false,
+    "hard_gate_failed": [
+      "fidelity.title_truth_missing_anchors",
+      "title_mechanism_unrealized"
+    ]
+  },
+  "comparison": {
+    "score_delta": 50.0,
+    "dimension_deltas": {
+      "clue_diversity": {
+        "baseline": 2.0,
+        "new": 4.0,
+        "delta": 2.0
+      },
+      "content_fidelity": {
+        "baseline": 2.0,
+        "new": 5.0,
+        "delta": 3.0
+      },
+      "narrative_craft": {
+        "baseline": 2.0,
+        "new": 4.0,
+        "delta": 2.0
+      },
+      "npc_specificity": {
+        "baseline": 1.0,
+        "new": 4.0,
+        "delta": 3.0
+      },
+      "pacing_playtest": {
+        "baseline": 2.0,
+        "new": 4.0,
+        "delta": 2.0
+      },
+      "san_endings": {
+        "baseline": 2.0,
+        "new": 5.0,
+        "delta": 3.0
+      },
+      "style_originality": {
+        "baseline": 1.0,
+        "new": 3.0,
+        "delta": 2.0
+      }
+    }
+  },
+  "timing": {
+    "generation_seconds": 308.7,
+    "evaluation_seconds": 54.8,
+    "total_seconds": 450.0,
+    "rewrite_and_reevaluation_seconds": 161.1
+  },
+  "selected_evaluation_note": "Final delivered .md corresponds to evaluation #6 (generated with 16 active deidentified experiences; cleaned NPC/truth rendering). Later rewrite/cleanup experiments are retained in lineage but this evaluated version has best pass status and highest score."
+}

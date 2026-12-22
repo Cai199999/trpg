@@ -1,0 +1,1106 @@
+{
+  "scenario": "item_lifecycle_take_out_put_warehouse_withdraw_new_room_take_out",
+  "note": "功能性状态链路验证（LLM_PROVIDER=mock 仅用于开局，不涉及模型输出质量验收）。",
+  "item": {
+    "name": "档案箱",
+    "warehouse_item_id": 1
+  },
+  "steps": [
+    {
+      "id": "01_room_a_initial",
+      "passed": true,
+      "room_id": 1,
+      "selected_item": {
+        "id": 1,
+        "name": "档案箱",
+        "uses_remaining": null,
+        "source_type": "character_inventory"
+      },
+      "tracking": {
+        "rooms": {
+          "1": {
+            "title": "黑鸦堡的雨夜",
+            "status": "playing",
+            "items": [
+              {
+                "id": 1,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.755197",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 2,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "放大镜",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756161",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 3,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "钢笔",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756407",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 4,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "被撕下的日记页",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756621",
+                "node_id": null,
+                "clue_id": "clue_08",
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              }
+            ],
+            "events": []
+          }
+        },
+        "warehouse_item": null,
+        "warehouse_events": []
+      }
+    },
+    {
+      "id": "02_take_out_to_account_backpack",
+      "passed": true,
+      "warehouse_item_id": 1,
+      "tracking": {
+        "rooms": {
+          "1": {
+            "title": "黑鸦堡的雨夜",
+            "status": "playing",
+            "items": [
+              {
+                "id": 1,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "transferred",
+                "created_at": "2026-12-22T02:30:09.755197",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 2,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "放大镜",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756161",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 3,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "钢笔",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756407",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 4,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "被撕下的日记页",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756621",
+                "node_id": null,
+                "clue_id": "clue_08",
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              }
+            ],
+            "events": [
+              {
+                "seq": 4,
+                "type": "warehouse.deposited",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "room_item_id": 1,
+                  "name": "档案箱"
+                }
+              }
+            ]
+          }
+        },
+        "warehouse_item": {
+          "id": 1,
+          "profile_id": 1,
+          "container": "backpack",
+          "name": "档案箱",
+          "description": "角色随身物品",
+          "item_type": "persistent_item",
+          "uses_remaining": null,
+          "effects": [],
+          "source": "room",
+          "status": "active",
+          "created_at": "2026-12-22T02:30:09.893040"
+        },
+        "warehouse_events": [
+          {
+            "id": 1,
+            "item_id": 1,
+            "action": "deposit",
+            "from_container": "room",
+            "to_container": "backpack",
+            "room_id": 1,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.894255"
+          }
+        ]
+      }
+    },
+    {
+      "id": "03_move_to_warehouse",
+      "passed": true,
+      "warehouse_item_id": 1,
+      "tracking": {
+        "rooms": {
+          "1": {
+            "title": "黑鸦堡的雨夜",
+            "status": "playing",
+            "items": [
+              {
+                "id": 1,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "transferred",
+                "created_at": "2026-12-22T02:30:09.755197",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 2,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "放大镜",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756161",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 3,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "钢笔",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756407",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 4,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "被撕下的日记页",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756621",
+                "node_id": null,
+                "clue_id": "clue_08",
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              }
+            ],
+            "events": [
+              {
+                "seq": 4,
+                "type": "warehouse.deposited",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "room_item_id": 1,
+                  "name": "档案箱"
+                }
+              }
+            ]
+          }
+        },
+        "warehouse_item": {
+          "id": 1,
+          "profile_id": 1,
+          "container": "warehouse",
+          "name": "档案箱",
+          "description": "角色随身物品",
+          "item_type": "persistent_item",
+          "uses_remaining": null,
+          "effects": [],
+          "source": "room",
+          "status": "active",
+          "created_at": "2026-12-22T02:30:09.893040"
+        },
+        "warehouse_events": [
+          {
+            "id": 2,
+            "item_id": 1,
+            "action": "move_to_warehouse",
+            "from_container": "backpack",
+            "to_container": "warehouse",
+            "room_id": null,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.919074"
+          },
+          {
+            "id": 1,
+            "item_id": 1,
+            "action": "deposit",
+            "from_container": "room",
+            "to_container": "backpack",
+            "room_id": 1,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.894255"
+          }
+        ]
+      }
+    },
+    {
+      "id": "04_withdraw_into_room_b",
+      "passed": true,
+      "room_id": 2,
+      "room_item_id": 5,
+      "tracking": {
+        "rooms": {
+          "1": {
+            "title": "黑鸦堡的雨夜",
+            "status": "playing",
+            "items": [
+              {
+                "id": 1,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "transferred",
+                "created_at": "2026-12-22T02:30:09.755197",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 2,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "放大镜",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756161",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 3,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "钢笔",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756407",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 4,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "被撕下的日记页",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756621",
+                "node_id": null,
+                "clue_id": "clue_08",
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              }
+            ],
+            "events": [
+              {
+                "seq": 4,
+                "type": "warehouse.deposited",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "room_item_id": 1,
+                  "name": "档案箱"
+                }
+              }
+            ]
+          },
+          "2": {
+            "title": "黑鸦堡的雨夜",
+            "status": "playing",
+            "items": [
+              {
+                "id": 5,
+                "room_id": 2,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "personal",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:10.045313",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "warehouse",
+                "source_id": "1"
+              }
+            ],
+            "events": [
+              {
+                "seq": 5,
+                "type": "warehouse.withdrawn",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "item": {
+                    "id": 5,
+                    "room_id": 2,
+                    "owner_profile_id": 1,
+                    "owner_member_id": null,
+                    "container": "personal",
+                    "item_type": "session_item",
+                    "name": "档案箱",
+                    "description": "角色随身物品",
+                    "uses_remaining": null,
+                    "effects": [],
+                    "visibility": "personal",
+                    "status": "active",
+                    "created_at": "2026-12-22T02:30:10.045313+00:00"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "warehouse_item": {
+          "id": 1,
+          "profile_id": 1,
+          "container": "warehouse",
+          "name": "档案箱",
+          "description": "角色随身物品",
+          "item_type": "persistent_item",
+          "uses_remaining": null,
+          "effects": [],
+          "source": "room",
+          "status": "in_room",
+          "created_at": "2026-12-22T02:30:09.893040"
+        },
+        "warehouse_events": [
+          {
+            "id": 3,
+            "item_id": 1,
+            "action": "withdraw",
+            "from_container": "warehouse",
+            "to_container": "room",
+            "room_id": 2,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:10.045886"
+          },
+          {
+            "id": 2,
+            "item_id": 1,
+            "action": "move_to_warehouse",
+            "from_container": "backpack",
+            "to_container": "warehouse",
+            "room_id": null,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.919074"
+          },
+          {
+            "id": 1,
+            "item_id": 1,
+            "action": "deposit",
+            "from_container": "room",
+            "to_container": "backpack",
+            "room_id": 1,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.894255"
+          }
+        ]
+      }
+    },
+    {
+      "id": "05_take_out_again_to_warehouse",
+      "passed": true,
+      "deposit_response": {
+        "warehouse_item": {
+          "id": 1,
+          "profile_id": 1,
+          "container": "warehouse",
+          "name": "档案箱",
+          "description": "角色随身物品",
+          "item_type": "persistent_item",
+          "uses_remaining": null,
+          "effects": [],
+          "source": "room",
+          "status": "active",
+          "created_at": "2026-12-22T02:30:09.893040"
+        },
+        "item": {
+          "id": 5,
+          "room_id": 2,
+          "owner_profile_id": 1,
+          "owner_member_id": null,
+          "container": "personal",
+          "item_type": "session_item",
+          "name": "档案箱",
+          "description": "角色随身物品",
+          "uses_remaining": null,
+          "effects": [],
+          "visibility": "personal",
+          "status": "transferred",
+          "created_at": "2026-12-22T02:30:10.045313"
+        }
+      },
+      "tracking": {
+        "rooms": {
+          "1": {
+            "title": "黑鸦堡的雨夜",
+            "status": "playing",
+            "items": [
+              {
+                "id": 1,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "transferred",
+                "created_at": "2026-12-22T02:30:09.755197",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 2,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "放大镜",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756161",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 3,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "钢笔",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756407",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 4,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "被撕下的日记页",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "active",
+                "created_at": "2026-12-22T02:30:09.756621",
+                "node_id": null,
+                "clue_id": "clue_08",
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              }
+            ],
+            "events": [
+              {
+                "seq": 4,
+                "type": "warehouse.deposited",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "room_item_id": 1,
+                  "name": "档案箱"
+                }
+              }
+            ]
+          },
+          "2": {
+            "title": "黑鸦堡的雨夜",
+            "status": "playing",
+            "items": [
+              {
+                "id": 5,
+                "room_id": 2,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "personal",
+                "status": "transferred",
+                "created_at": "2026-12-22T02:30:10.045313",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "warehouse",
+                "source_id": "1"
+              }
+            ],
+            "events": [
+              {
+                "seq": 5,
+                "type": "warehouse.withdrawn",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "item": {
+                    "id": 5,
+                    "room_id": 2,
+                    "owner_profile_id": 1,
+                    "owner_member_id": null,
+                    "container": "personal",
+                    "item_type": "session_item",
+                    "name": "档案箱",
+                    "description": "角色随身物品",
+                    "uses_remaining": null,
+                    "effects": [],
+                    "visibility": "personal",
+                    "status": "active",
+                    "created_at": "2026-12-22T02:30:10.045313+00:00"
+                  }
+                }
+              },
+              {
+                "seq": 6,
+                "type": "warehouse.returned",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "room_item_id": 5
+                }
+              }
+            ]
+          }
+        },
+        "warehouse_item": {
+          "id": 1,
+          "profile_id": 1,
+          "container": "warehouse",
+          "name": "档案箱",
+          "description": "角色随身物品",
+          "item_type": "persistent_item",
+          "uses_remaining": null,
+          "effects": [],
+          "source": "room",
+          "status": "active",
+          "created_at": "2026-12-22T02:30:09.893040"
+        },
+        "warehouse_events": [
+          {
+            "id": 4,
+            "item_id": 1,
+            "action": "return",
+            "from_container": "room",
+            "to_container": "warehouse",
+            "room_id": 2,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:10.072259"
+          },
+          {
+            "id": 3,
+            "item_id": 1,
+            "action": "withdraw",
+            "from_container": "warehouse",
+            "to_container": "room",
+            "room_id": 2,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:10.045886"
+          },
+          {
+            "id": 2,
+            "item_id": 1,
+            "action": "move_to_warehouse",
+            "from_container": "backpack",
+            "to_container": "warehouse",
+            "room_id": null,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.919074"
+          },
+          {
+            "id": 1,
+            "item_id": 1,
+            "action": "deposit",
+            "from_container": "room",
+            "to_container": "backpack",
+            "room_id": 1,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.894255"
+          }
+        ]
+      }
+    },
+    {
+      "id": "06_after_rooms_ended",
+      "passed": true,
+      "tracking": {
+        "rooms": {
+          "1": {
+            "title": "黑鸦堡的雨夜",
+            "status": "ended",
+            "items": [
+              {
+                "id": 1,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "transferred",
+                "created_at": "2026-12-22T02:30:09.755197",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 2,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "放大镜",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "expired",
+                "created_at": "2026-12-22T02:30:09.756161",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 3,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "钢笔",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "expired",
+                "created_at": "2026-12-22T02:30:09.756407",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              },
+              {
+                "id": 4,
+                "room_id": 1,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "被撕下的日记页",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "player:1",
+                "status": "expired",
+                "created_at": "2026-12-22T02:30:09.756621",
+                "node_id": null,
+                "clue_id": "clue_08",
+                "source_type": "character_inventory",
+                "source_id": "lucas_fenn"
+              }
+            ],
+            "events": [
+              {
+                "seq": 4,
+                "type": "warehouse.deposited",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "room_item_id": 1,
+                  "name": "档案箱"
+                }
+              },
+              {
+                "seq": 5,
+                "type": "item.expired",
+                "payload": {
+                  "item_id": 2,
+                  "item_name": "放大镜",
+                  "container": "personal",
+                  "owner_profile_id": 1,
+                  "owner_member_id": null,
+                  "reason": "room_ended"
+                }
+              },
+              {
+                "seq": 6,
+                "type": "item.expired",
+                "payload": {
+                  "item_id": 3,
+                  "item_name": "钢笔",
+                  "container": "personal",
+                  "owner_profile_id": 1,
+                  "owner_member_id": null,
+                  "reason": "room_ended"
+                }
+              },
+              {
+                "seq": 7,
+                "type": "item.expired",
+                "payload": {
+                  "item_id": 4,
+                  "item_name": "被撕下的日记页",
+                  "container": "personal",
+                  "owner_profile_id": 1,
+                  "owner_member_id": null,
+                  "reason": "room_ended"
+                }
+              }
+            ]
+          },
+          "2": {
+            "title": "黑鸦堡的雨夜",
+            "status": "ended",
+            "items": [
+              {
+                "id": 5,
+                "room_id": 2,
+                "owner_profile_id": 1,
+                "owner_member_id": null,
+                "container": "personal",
+                "item_type": "session_item",
+                "name": "档案箱",
+                "description": "角色随身物品",
+                "uses_remaining": null,
+                "effects": [],
+                "visibility": "personal",
+                "status": "transferred",
+                "created_at": "2026-12-22T02:30:10.045313",
+                "node_id": null,
+                "clue_id": null,
+                "source_type": "warehouse",
+                "source_id": "1"
+              }
+            ],
+            "events": [
+              {
+                "seq": 5,
+                "type": "warehouse.withdrawn",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "item": {
+                    "id": 5,
+                    "room_id": 2,
+                    "owner_profile_id": 1,
+                    "owner_member_id": null,
+                    "container": "personal",
+                    "item_type": "session_item",
+                    "name": "档案箱",
+                    "description": "角色随身物品",
+                    "uses_remaining": null,
+                    "effects": [],
+                    "visibility": "personal",
+                    "status": "active",
+                    "created_at": "2026-12-22T02:30:10.045313+00:00"
+                  }
+                }
+              },
+              {
+                "seq": 6,
+                "type": "warehouse.returned",
+                "payload": {
+                  "warehouse_item_id": 1,
+                  "room_item_id": 5
+                }
+              }
+            ]
+          }
+        },
+        "warehouse_item": {
+          "id": 1,
+          "profile_id": 1,
+          "container": "warehouse",
+          "name": "档案箱",
+          "description": "角色随身物品",
+          "item_type": "persistent_item",
+          "uses_remaining": null,
+          "effects": [],
+          "source": "room",
+          "status": "active",
+          "created_at": "2026-12-22T02:30:09.893040"
+        },
+        "warehouse_events": [
+          {
+            "id": 4,
+            "item_id": 1,
+            "action": "return",
+            "from_container": "room",
+            "to_container": "warehouse",
+            "room_id": 2,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:10.072259"
+          },
+          {
+            "id": 3,
+            "item_id": 1,
+            "action": "withdraw",
+            "from_container": "warehouse",
+            "to_container": "room",
+            "room_id": 2,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:10.045886"
+          },
+          {
+            "id": 2,
+            "item_id": 1,
+            "action": "move_to_warehouse",
+            "from_container": "backpack",
+            "to_container": "warehouse",
+            "room_id": null,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.919074"
+          },
+          {
+            "id": 1,
+            "item_id": 1,
+            "action": "deposit",
+            "from_container": "room",
+            "to_container": "backpack",
+            "room_id": 1,
+            "profile_id": 1,
+            "payload": {
+              "name": "档案箱"
+            },
+            "created_at": "2026-12-22T02:30:09.894255"
+          }
+        ]
+      }
+    }
+  ],
+  "passed": true
+}

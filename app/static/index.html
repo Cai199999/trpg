@@ -35,6 +35,7 @@
             <span id="mode-account-email" class="muted"></span>
           </div>
           <div class="mode-account-actions">
+            <a class="link-pill" href="/quality-platform" target="_blank" rel="noopener">质量中台</a>
             <button id="mode-account-center" class="ghost" type="button">个人中心</button>
             <button id="mode-account-logout" class="ghost" type="button">退出 / 切换账号</button>
           </div>
@@ -87,6 +88,7 @@
                 <path d="M12 12v8" />
               </svg>
             </button>
+            <a class="link-pill" href="/quality-platform" target="_blank" rel="noopener">质量中台</a>
             <button id="lobby-switch-mode" class="ghost">切换模式</button>
           </div>
         </header>
@@ -197,6 +199,16 @@
             <span id="waiting-status" class="muted"></span>
           </div>
           <div id="waiting-members" class="waiting-members"></div>
+          <div id="waiting-prep-characters" class="prep-characters-panel" hidden></div>
+          <div id="waiting-story-injection-wrap" hidden>
+            <label class="field-label" for="waiting-story-injection">KP 注入策略（优先级高于玩法模式默认）</label>
+            <select id="waiting-story-injection" class="room-search">
+              <option value="default">按玩法模式默认</option>
+              <option value="kp">提交给 KP（人类主持人可见）</option>
+              <option value="story_agent">提交给主持 Agent（AI 主持人可见）</option>
+              <option value="none">不注入</option>
+            </select>
+          </div>
           <div id="waiting-character-box" class="waiting-character">
             <div id="waiting-character-owner" class="muted waiting-character-owner"></div>
             <div class="character-item waiting-character-card">
@@ -207,19 +219,15 @@
               </div>
             </div>
             <select id="waiting-character-select" class="room-search"></select>
-            <div id="waiting-story-injection-wrap" hidden>
-              <label class="field-label" for="waiting-story-injection">角色背景/暗线</label>
-              <select id="waiting-story-injection" class="room-search">
-                <option value="story_agent">提交给主持 Agent（AI 主持人可见）</option>
-                <option value="kp">提交给 KP（人类主持人可见）</option>
-                <option value="none">不提交（仅使用属性/技能等其他信息）</option>
-              </select>
-            </div>
             <button id="room-create-character-btn" class="ghost">创建角色</button>
           </div>
           <div class="waiting-chat">
             <div id="waiting-chat-messages" class="waiting-chat-messages"></div>
             <form id="waiting-chat-form" class="agent-composer">
+              <select id="waiting-chat-target" class="room-search waiting-chat-target" title="对谁说">
+                <option value="all">全体</option>
+                <option value="kp">KP（AI）</option>
+              </select>
               <input id="waiting-chat-input" class="modal-input" placeholder="准备阶段聊天…" autocomplete="off" />
               <button class="primary" type="submit">发送</button>
             </form>
@@ -599,6 +607,14 @@
           <option value="host_dm">房主主持人 + AI 辅助</option>
         </select>
 
+        <div id="room-play-mode-wrap">
+          <label class="field-label" for="room-play-mode">玩法模式</label>
+          <select id="room-play-mode" class="modal-input">
+            <option value="roleplay" selected>饰演（角色与故事环环相扣）</option>
+            <option value="investigation">调查（角色只作调查员层次）</option>
+          </select>
+        </div>
+
         <div id="create-tags-section">
           <label class="field-label">故事标签（元素 / 风格 / 机制）</label>
           <div id="create-tags" class="tag-catalog"></div>
@@ -658,19 +674,26 @@
       </div>
     </div>
 
-    <div id="story-prep-drawer" class="drawer modal" hidden>
-      <div class="drawer-panel">
+    <div id="story-prep-drawer" class="drawer modal story-prep-modal" hidden>
+      <div class="drawer-panel story-prep-panel-horizontal">
         <header class="drawer-head">
           <h3 id="story-prep-title">故事筹备 · 主持人 与故事生成 Agent</h3>
           <button class="drawer-close" data-drawer="story-prep-drawer">×</button>
         </header>
-        <div id="story-prep-messages" class="agent-messages"></div>
-        <form id="story-prep-form" class="agent-composer">
-          <input id="story-prep-input" class="modal-input" placeholder="修改梗概、节点或 NPC…" autocomplete="off" />
-          <button id="story-prep-send" class="primary" type="submit">发送</button>
-        </form>
-        <div class="modal-actions">
-          <button id="story-prep-confirm" class="primary">确定并发布房间</button>
+        <div class="story-prep-grid">
+          <div class="story-prep-chat">
+            <div id="story-prep-messages" class="agent-messages"></div>
+            <form id="story-prep-form" class="agent-composer">
+              <input id="story-prep-input" class="modal-input" placeholder="修改梗概、节点或 NPC…" autocomplete="off" />
+              <button id="story-prep-send" class="primary" type="submit">发送</button>
+            </form>
+          </div>
+          <aside class="story-prep-side">
+            <div id="story-prep-characters" class="prep-characters-panel" hidden></div>
+            <div class="modal-actions">
+              <button id="story-prep-confirm" class="primary">确定并发布房间</button>
+            </div>
+          </aside>
         </div>
       </div>
     </div>
@@ -803,6 +826,52 @@
 
     <div id="transfer-menu" class="context-menu" hidden>
       <button id="transfer-menu-action" type="button"></button>
+    </div>
+
+    <!-- 创建房间后的虚化房间页 + 生成中提示 -->
+    <div
+      id="room-creating-overlay"
+      class="room-creating-overlay"
+      hidden
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <div class="room-creating-backdrop" aria-hidden="true">
+        <div class="room-creating-fake-header">
+          <div class="room-creating-fake-title">
+            <div class="skeleton-line w-40"></div>
+            <div class="skeleton-line w-20 thin"></div>
+          </div>
+          <div class="room-creating-fake-actions">
+            <div class="skeleton-pill"></div>
+            <div class="skeleton-pill"></div>
+            <div class="skeleton-pill wide"></div>
+          </div>
+        </div>
+        <div class="room-creating-fake-layout">
+          <aside class="room-creating-fake-column">
+            <div class="skeleton-block small"></div>
+            <div class="skeleton-block small"></div>
+          </aside>
+          <main class="room-creating-fake-main">
+            <div class="skeleton-line w-50"></div>
+            <div class="skeleton-block"></div>
+            <div class="skeleton-line w-80"></div>
+            <div class="skeleton-line w-60 thin"></div>
+          </main>
+          <aside class="room-creating-fake-column">
+            <div class="skeleton-block small"></div>
+            <div class="skeleton-block tall"></div>
+          </aside>
+        </div>
+      </div>
+      <div class="room-creating-center" role="status">
+        <div class="room-creating-card">
+          <div class="room-creating-spinner" aria-hidden="true"></div>
+          <strong>故事正在生成中</strong>
+          <p class="muted">正在编织梗概、场景与开场，完成后自动进入房间…</p>
+        </div>
+      </div>
     </div>
 
     <div id="toast" class="toast" hidden></div>

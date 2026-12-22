@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 
+from support import inline_character
 from app.application.story_generator_service import StoryGeneratorService
 from app.application.story_pipeline_service import (
     StoryPipelineError,
@@ -52,7 +53,8 @@ def test_layered_story_calls_llm_per_stage_with_upstream_injection() -> None:
     ]
     upstream_by_stage = dict(seen)
     assert upstream_by_stage["theme"] == {}
-    assert upstream_by_stage["world"]["theme"]["title"] == "分层生成标题"
+    # 标题不由故事生成 Agent 产生，theme 阶段模型返回的 title 被忽略。
+    assert upstream_by_stage["world"]["theme"]["title"] == "未命名故事"
     assert "outline" in upstream_by_stage["scene_cards"]
     assert "prose" not in upstream_by_stage["scene_cards"]
     blueprint = story["blueprint"]
@@ -60,10 +62,13 @@ def test_layered_story_calls_llm_per_stage_with_upstream_injection() -> None:
     assert len(trace) == len(STAGE_ORDER)
     assert all(item["status"] == "ok" and item["attempts"] == 1 for item in trace)
     assert all(item["model"] == "fake-stage-model" for item in trace)
-    assert blueprint["stages"]["theme"]["content"]["title"] == "分层生成标题"
+    assert blueprint["stages"]["theme"]["content"]["title"] == "未命名故事"
+    assert "title" not in blueprint["stages"]["theme"]["content"] or (
+        blueprint["stages"]["theme"]["content"]["title"] != "分层生成标题"
+    )
     # 白名单合并：不在允许字段中的模型输出被忽略，fallback 的其他字段保留。
     assert "unused_field" not in blueprint["stages"]["theme"]["content"]
-    assert story["title"] == "分层生成标题"
+    assert story["title"] == "未命名故事"
     assert story["ruleset"]["id"] == "custom_d100"
     assert story["worldbook"] == [
         {"id": "wb_llm", "text": "由阶段模型补充的世界书条目。"}
@@ -153,7 +158,7 @@ def test_generate_layered_story_with_instantiate_and_version() -> None:
     assert story["instance"]["id"]
     blueprint = story["blueprint"]
     assert blueprint["blueprint_version"] == 3
-    assert blueprint["stages"]["theme"]["content"]["title"] == "实例化分层标题"
+    assert blueprint["stages"]["theme"]["content"]["title"] == "未命名故事"
     from app.domain.story_blueprint import check_projection_drift
 
     assert check_projection_drift(blueprint, story) == []
@@ -179,7 +184,7 @@ def test_generated_room_finalize_uses_layered_llm_when_enabled(monkeypatch) -> N
             profile_id=profile["id"],
             ruleset_id="custom_d100",
             content_pack_id="custom_lighthouse",
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
             tags=["urban_legend", "investigation", "dark"],
             # 30 分钟短局默认走确定性 fallback；本测试显式选择分层 LLM。
             story_pipeline_llm=True,
@@ -210,7 +215,7 @@ def test_generated_room_finalize_uses_layered_llm_when_enabled(monkeypatch) -> N
     blueprint = run_sheet["blueprint"]
     assert blueprint["status"] == "approved"
     assert blueprint["blueprint_version"] == 2
-    assert blueprint["stages"]["theme"]["content"]["title"] == "最终分层标题"
+    assert blueprint["stages"]["theme"]["content"]["title"] == "未命名故事"
     assert blueprint["pipeline_trace"]
     assert check_projection_drift(blueprint, run_sheet) == []
 

@@ -1,5 +1,6 @@
 import pytest
 
+from support import inline_character
 from app.application.game_service import GameService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
@@ -30,7 +31,7 @@ def _create_custom_room(
             content_pack_id="custom_lighthouse",
             story_source="generated",
             tags=["urban_legend", "investigation", "dark"],
-            character=character or {"source": "pregen", "id": "reporter"},
+            character=character or inline_character(),
         )
     )
 

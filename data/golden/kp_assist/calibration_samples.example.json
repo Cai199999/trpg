@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "note": "人工校准集格式示例：目标 50–100 条独立样本；judge_* 由 LLM Judge 产生，human_* 由人工盲评填写，不把秘密原文写入文件。",
+  "samples": [
+    {
+      "pair_id": "kp_pair_001",
+      "judge_winner": "A",
+      "human_winner": "A",
+      "judge_score_a": 4,
+      "judge_score_b": 3,
+      "human_score_a": 4,
+      "human_score_b": 3,
+      "dimension_scores": {
+        "rules_correctness": {"judge_a": 4, "human_a": 4},
+        "narrative_consistency": {"judge_a": 4, "human_a": 4},
+        "player_agency": {"judge_a": 5, "human_a": 4},
+        "information_disclosure": {"judge_a": 4, "human_a": 4},
+        "pacing_atmosphere": {"judge_a": 3, "human_a": 3},
+        "npc_consistency": {"judge_a": 4, "human_a": 4}
+      }
+    }
+  ]
+}

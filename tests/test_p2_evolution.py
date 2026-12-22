@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import time
 
+from support import inline_character
 from app.application.story_generator_service import (
     StoryGeneratorService,
     should_use_layered_story,
@@ -253,6 +254,7 @@ def test_layered_default_policy_long_or_user_selected(monkeypatch) -> None:
     monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr(settings, "story_pipeline_llm_min_duration_min", 45)
     monkeypatch.setattr(settings, "story_pipeline_llm_short_story_override", False)
+    monkeypatch.setattr(settings, "title_agent_llm_enabled", False)
 
     assert should_use_layered_story(30) is False
     assert should_use_layered_story(45) is True
@@ -317,10 +319,11 @@ def test_prefetch_generated_story_reused_on_start_and_short_policy_skips(
             content_pack_id="custom_lighthouse",
             story_source="generated",
             tags=["urban_legend", "investigation", "dark"],
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
             time_target_min=30,
         )
     )
+    RoomService().set_ready(short_room, profile["id"], True)
     short_result = service.maybe_prefetch_generated_story(short_room)
     assert short_result["scheduled"] is False
     assert short_result["reason"] == "policy_deterministic"
@@ -334,12 +337,18 @@ def test_prefetch_generated_story_reused_on_start_and_short_policy_skips(
             content_pack_id="custom_lighthouse",
             story_source="generated",
             tags=["urban_legend", "investigation", "dark"],
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
             time_target_min=60,
         )
     )
+    RoomService().set_ready(room_id, profile["id"], True)
+    # set_ready 会自动触发准备阶段预生成；再次调用预生成是幂等的。
+    assert StoryPrefetchService.status(room_id).get("status") in {
+        "running",
+        "done",
+    }
     scheduled = service.maybe_prefetch_generated_story(room_id)
-    assert scheduled["scheduled"] is True
+    assert scheduled["scheduled"] is False
     deadline = time.time() + 5
     while time.time() < deadline:
         if StoryPrefetchService.status(room_id).get("status") == "done":
@@ -450,8 +459,8 @@ def test_layered_cache_signature_ignores_volatile_member_ids() -> None:
     assert len(calls) == first_calls
     trace = second["blueprint"]["pipeline_trace"]
     assert all(item["cache_hit"] is True for item in trace)
-    assert first["blueprint"]["stages"]["theme"]["content"]["title"] == "缓存分层标题"
-    assert second["blueprint"]["stages"]["theme"]["content"]["title"] == "缓存分层标题"
+    assert first["blueprint"]["stages"]["theme"]["content"]["title"] == "未命名故事"
+    assert second["blueprint"]["stages"]["theme"]["content"]["title"] == "未命名故事"
 
 
 def test_stage_llm_tracks_required_v4_field_coverage() -> None:
@@ -506,7 +515,8 @@ def test_stage_llm_tracks_required_v4_field_coverage() -> None:
     assert outline_stats["required_returned_rate"] > 0
     assert "key_nodes" in outline_stats["required_returned"]
     theme_stats = trace["theme"]["llm_fields"]
-    assert "title" in theme_stats["required_returned"]
+    assert "title" not in theme_stats["required_fields"]
+    assert "title" not in theme_stats["required_returned"]
 
 
 def test_outline_normalizer_accepts_llm_compact_guidance_and_links() -> None:

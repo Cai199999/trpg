@@ -71,6 +71,13 @@ from app.application.story_prefetch_service import (
     request_signature,
 )
 from app.application.story_prep_service import StoryPrepService
+from app.application.kp_ooc_service import (
+    build_kp_ooc_context,
+    build_public_snapshot,
+    public_chat_history,
+    public_progress_summary,
+    sanitize_public_kp_reply,
+)
 from app.application.story_blueprint_service import StoryBlueprintService
 from app.application.story_longform_service import StoryLongformService
 from app.application.story_gate_service import aggregate_gates
@@ -94,6 +101,12 @@ from app.domain.immersion_guard import (
     refusal_text,
     soft_refusal_text,
 )
+from app.domain.character_readiness import (
+    PENDING_CHARACTER_LABEL,
+    is_character_incomplete,
+)
+from app.domain.play_mode import room_play_mode
+from app.domain.story_briefing import prep_synopsis_text
 from app.domain.room_state import assert_transition, should_skip_story_prep
 from app.domain.session_overlay import effective_run_sheet
 from app.domain.story_graph import (
@@ -265,6 +278,44 @@ class GameService:
                     f"至少需要 {room.min_players} 名玩家才能开局",
                     409,
                 )
+            # 开始游戏前强制校验所有玩家角色已完成（含 AI 待添加占位与未创建角色的人类玩家）。
+            incomplete_labels: list[str] = []
+            for member in players:
+                room_character = session.scalar(
+                    select(RoomCharacter).where(
+                        RoomCharacter.room_id == room.id,
+                        RoomCharacter.member_id == member.id,
+                    )
+                )
+                if is_character_incomplete(room_character):
+                    if member.is_ai:
+                        label = f"AI 同伴 {member.seat_no}"
+                    else:
+                        profile = (
+                            self.repo.get_profile(session, member.profile_id)
+                            if member.profile_id
+                            else None
+                        )
+                        label = (
+                            profile.display_name
+                            if profile is not None
+                            else f"玩家 {member.seat_no}"
+                        )
+                    incomplete_labels.append(label)
+            if incomplete_labels:
+                raise GameError(
+                    "CHARACTER_INCOMPLETE",
+                    "请完善角色：" + "、".join(incomplete_labels),
+                    409,
+                )
+            # 房主点击“开始游戏”视为房主自己的准备确认；其他玩家仍需准备。
+            if not room.dm_mode:
+                host_member = next(
+                    (member for member in players if member.role == "host"),
+                    None,
+                )
+                if host_member is not None and not host_member.ready:
+                    host_member.ready = True
             if any(not member.ready for member in players):
                 raise GameError(
                     "READY_REQUIRED",
@@ -2314,10 +2365,12 @@ class GameService:
                 room_state=dict(room.state_json or {}),
             )
             run_sheet = dict(room.run_sheet_json or {})
+            narrative_quality = self._narrative_quality_preflight(room, run_sheet)
             report["hard_gates"] = aggregate_gates(
                 blueprint=run_sheet.get("blueprint"),
                 run_sheet=run_sheet,
                 snapshots=snapshots,
+                narrative_quality=narrative_quality,
             )
             return report
 
@@ -2560,6 +2613,13 @@ class GameService:
             room.visibility = str(
                 state.get("target_visibility") or room.visibility or "public"
             )
+            synopsis_text = ""
+            if not state.get("prep_synopsis_sent"):
+                synopsis_text = prep_synopsis_text(
+                    room.run_sheet_json or {}, state, fallback_title=room.title
+                )
+                if synopsis_text:
+                    state["prep_synopsis_sent"] = True
             self.repo.update_state(session, room, state)
             self.repo.append_event(
                 session,
@@ -2576,6 +2636,24 @@ class GameService:
                     "story_brief_note_count": len(provided_brief.get("notes") or []),
                 },
             )
+            if synopsis_text:
+                master_label = master_label_for_ruleset(room.ruleset_id)
+                self.repo.append_event(
+                    session,
+                    room,
+                    "room.chat",
+                    "table",
+                    "table",
+                    "system",
+                    None,
+                    {
+                        "text": synopsis_text,
+                        "author_name": f"{master_label}（故事主持）",
+                        "ai": False,
+                        "from": "host_agent",
+                        "phase": "prep_synopsis",
+                    },
+                )
             return self._build_view(session, room, profile_id=profile_id)
 
     def ai_player_action(
@@ -3890,6 +3968,174 @@ class GameService:
             )
             return self._build_view(session, room, profile_id=profile_id)
 
+    def kp_ooc_chat(
+        self, session_id: int, profile_id: int, text: str
+    ) -> SessionView:
+        """AI KP 只读桌聊：只对话、只读公开快照、不提供工具、不改变状态。
+
+        对话写入 room.chat 公开频道，所有玩家可见；人类 KP 房间不可用。
+        """
+        content = str(text or "").strip()
+        if not content:
+            raise GameError("EMPTY_CHAT", "消息不能为空", 422)
+        started_perf = time.perf_counter()
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if room.dm_mode:
+                raise GameError(
+                    "KP_OOC_DISABLED",
+                    "人类主持房间请直接与主持人交流，KP(AI) 桌聊仅用于 AI 主持房间",
+                    409,
+                )
+            member = self.repo.get_member_by_profile(session, room.id, profile_id)
+            if member is None:
+                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
+            if room.status not in {"lobby", "playing", "paused"}:
+                raise GameError(
+                    "ROOM_NOT_PLAYING",
+                    f"房间当前状态为 {room.status}，不能使用 KP(AI) 桌聊",
+                    409,
+                )
+            prep_phase = room.status == "lobby"
+            profile = self.repo.get_profile(session, profile_id)
+            snapshot = build_public_snapshot(session, self.repo, room)
+            history = public_chat_history(
+                session,
+                self.repo,
+                room,
+                limit=int(settings.kp_ooc_history_limit or 8),
+            )
+            master_label = master_label_for_ruleset(room.ruleset_id)
+            self.repo.append_event(
+                session,
+                room,
+                "room.chat",
+                "table",
+                "table",
+                "player",
+                member.id,
+                {
+                    "text": content,
+                    "author_name": profile.display_name if profile else "玩家",
+                    "ooc": True,
+                    "target": "kp",
+                    **({"phase": "prep_chat"} if prep_phase else {}),
+                },
+            )
+            room_id = room.id
+            secret_lines = self._secret_lines_for_room(session, room_id=room_id)
+            gm_truth = str(
+                ((room.run_sheet_json or {}).get("gm_truth") or "")
+            ).strip()
+        context = build_kp_ooc_context(
+            snapshot,
+            history=history,
+            question=content,
+            master_label=master_label,
+        )
+        reply = ""
+        source = ""
+        llm_error = ""
+        usage: dict[str, Any] = {}
+        use_llm = bool(
+            settings.kp_ooc_llm_enabled
+            and settings.llm_provider != "mock"
+            and self.llm is not None
+        )
+        if use_llm:
+            try:
+                result = self.llm.respond(context)
+                advice = str(result.narration or "").strip()
+                meta = result.meta if isinstance(result.meta, dict) else {}
+                if (
+                    advice
+                    and not meta.get("fallback")
+                    and advice not in {"……", "…"}
+                ):
+                    reply = advice
+                    source = "llm_kp_ooc"
+                    usage = dict(result.usage or {})
+                else:
+                    llm_error = str(
+                        meta.get("error_kind") or "empty_response"
+                    )[:200]
+            except Exception as exc:  # noqa: BLE001 - 显式降级
+                llm_error = str(exc)[:300]
+        if not reply:
+            if use_llm:
+                reply = (
+                    "（KP 同步模型暂不可用，以下为公开进度摘要）\n"
+                    + public_progress_summary(snapshot)
+                )
+                source = "kp_ooc_fallback"
+            else:
+                reply = public_progress_summary(snapshot)
+                source = "kp_ooc_deterministic"
+        forbidden_terms = [gm_truth] if len(gm_truth) >= 4 else []
+        sanitized = sanitize_public_kp_reply(
+            reply,
+            secrets=secret_lines,
+            forbidden_terms=forbidden_terms,
+        )
+        reply = str(sanitized["reply"] or "")
+        guard_issues = list(sanitized.get("guard_issues") or [])
+        guarded = bool(sanitized.get("guarded"))
+        if guarded:
+            source = "kp_ooc_guarded"
+        latency_ms = round((time.perf_counter() - started_perf) * 1000, 1)
+        prompt_tokens = int(usage.get("prompt_tokens") or 0)
+        completion_tokens = int(usage.get("completion_tokens") or 0)
+        total_tokens = int(usage.get("total_tokens") or 0) or (
+            prompt_tokens + completion_tokens
+        )
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            ai_name = f"{master_label_for_ruleset(room.ruleset_id)}（AI）"
+            payload: dict[str, Any] = {
+                "text": reply,
+                "author_name": ai_name,
+                "ooc": True,
+                "target": "kp",
+                "from": "ai_kp",
+                "ai": True,
+                "source": source,
+                "state_unchanged": True,
+                "snapshot_hash": snapshot.get("snapshot_hash", ""),
+                "guarded": guarded,
+                "guard_issues": guard_issues,
+                "latency_ms": latency_ms,
+                **({"phase": "prep_chat"} if room.status == "lobby" else {}),
+            }
+            if llm_error:
+                payload["llm_error"] = llm_error
+            if usage:
+                payload["usage"] = usage
+            self.repo.append_event(
+                session,
+                room,
+                "room.chat",
+                "table",
+                "table",
+                "ai",
+                None,
+                payload,
+            )
+            self.analytics.record_interaction(
+                session,
+                room,
+                profile_id=profile_id,
+                input_type="kp_ooc",
+                node_id=str((room.state_json or {}).get("current_node_id") or ""),
+                response_ms=latency_ms,
+                fallback=source != "llm_kp_ooc",
+                llm_calls=1 if source == "llm_kp_ooc" else 0,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=total_tokens,
+                source_id=str(snapshot.get("snapshot_hash") or ""),
+            )
+            return self._build_view(session, room, profile_id=profile_id)
+
     def decide_member_character(
         self,
         session_id: int,
@@ -3914,6 +4160,10 @@ class GameService:
             if room_character is None:
                 raise GameError("ROOM_CHARACTER_MISSING", "玩家还没有角色卡", 409)
             room_character.approval_status = "approved" if approve else "rejected"
+            if member.is_ai:
+                # 人类 KP 模式下，AI 玩家必须先通过角色审批才能准备；
+                # 批准后自动进入已准备状态，退回则保持未准备。
+                member.ready = bool(approve)
             self.repo.append_event(
                 session,
                 room,
@@ -3949,13 +4199,13 @@ class GameService:
                 room_character.state_json or room_character.snapshot_json or {}
             )
             mode = str(room_character.story_injection or "story_agent")
-            if mode != "kp":
-                for field in self.context_service.STORY_PRIVATE_CHARACTER_FIELDS:
-                    sheet.pop(field, None)
+            # 人类 KP 模式下，所有玩家（含 AI 玩家与其他人类扮演角色）的
+            # 完整角色卡都应对 KP 可见，供其审批与主持时查阅。
             return {
                 "member_id": member.id,
                 "approval_status": room_character.approval_status,
                 "story_injection": mode,
+                "character_hidden": False,
                 "sheet": sheet,
             }
 
@@ -6439,6 +6689,11 @@ class GameService:
             member_sheet["_member_id"] = member.id
             party_sheets.append(member_sheet)
         primary_character = party_sheets[0] if party_sheets else None
+        play_mode = room_play_mode(room)
+        if play_mode == "investigation":
+            # 调查模式：正式故事生成同样剥离玩家角色及其背景/钩子。
+            party_sheets = []
+            primary_character = None
         previous_blueprint = (
             run_sheet.get("blueprint")
             if isinstance(run_sheet.get("blueprint"), dict)
@@ -6469,6 +6724,7 @@ class GameService:
             "character": primary_character,
             "party": party_sheets,
             "story_brief": state.get("story_brief") or {},
+            "play_mode": play_mode,
         }
         signature_payload = {
             "ruleset_id": ruleset_id,
@@ -6482,6 +6738,7 @@ class GameService:
             "character": primary_character,
             "party": party_sheets,
             "blueprint_version": blueprint_version,
+            "play_mode": play_mode,
         }
         return {
             "state": state,
@@ -6603,6 +6860,17 @@ class GameService:
             "target_visibility",
             "story_brief",
             "adventure_prompt",
+            "play_mode",
+            "kp_story_injection",
+            "prep_characters",
+            "preset_character_pool",
+            "character_agent_sessions",
+            "title_source",
+            "title_status",
+            "title_fallback",
+            "title_error",
+            "title_generated_at",
+            "title_agent_model",
         ):
             if key in state:
                 new_state[key] = state[key]
@@ -6616,7 +6884,29 @@ class GameService:
             )
         room.run_sheet_json = story_data
         room.module_id = story_data.get("id") or room.module_id
-        room.title = story_data.get("title") or room.title
+        # 异步标题 Agent 负责的标题不被故事稿覆盖；其余标题沿用原逻辑。
+        if state.get("title_source") not in {
+            "title_agent",
+            "title_agent_fallback",
+        }:
+            room.title = story_data.get("title") or room.title
+        narrative_quality = self._narrative_quality_preflight(
+            room, story_data, title=room.title
+        )
+        if narrative_quality is not None:
+            overall = narrative_quality.get("overall") or {}
+            new_state["narrative_quality_gate"] = {
+                "rubric_version": narrative_quality.get("rubric_version") or "",
+                "score": overall.get("score"),
+                "passed": overall.get("passed"),
+                "hard_gate_failed": list(overall.get("hard_gate_failed") or []),
+                "warning_codes": [
+                    str(item.get("code") or "")
+                    for item in (narrative_quality.get("findings") or [])
+                    if isinstance(item, dict) and item.get("severity") == "warning"
+                ][:20],
+                "generated_at": narrative_quality.get("generated_at") or "",
+            }
         self.repo.update_state(session, room, new_state)
         scene = session.scalar(
             select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
@@ -6650,7 +6940,41 @@ class GameService:
                 "story_brief_edited": bool(state.get("story_brief_edited")),
                 "prefetch_hit": prefetch_hit,
                 "prefetch_status": prefetch_status,
+                "narrative_quality": new_state.get("narrative_quality_gate") or {},
             },
+        )
+
+    def _narrative_quality_preflight(
+        self,
+        room: Room,
+        run_sheet: dict[str, Any],
+        *,
+        title: str | None = None,
+    ) -> dict[str, Any] | None:
+        """生成式故事的结构/叙事确定性 preflight；预设故事跳过。"""
+        state = room.state_json if isinstance(room.state_json, dict) else {}
+        story_source = str(
+            getattr(room, "story_source", None)
+            or state.get("story_source")
+            or "preset"
+        )
+        if story_source == "preset" or not isinstance(run_sheet, dict):
+            return None
+        if not (run_sheet.get("clues") or run_sheet.get("gm_truth")):
+            return None
+        from app.application.narrative_eval_platform import evaluate_parsed_story
+        from app.domain.narrative_quality_platform import (
+            parse_story_markdown,
+            render_story_sheet_markdown,
+        )
+
+        markdown = render_story_sheet_markdown(
+            run_sheet,
+            title=str(title or room.title or run_sheet.get("title") or ""),
+            story_source=story_source,
+        )
+        return evaluate_parsed_story(
+            parse_story_markdown(markdown), use_llm=False
         )
 
     def _party_warnings(
@@ -6694,8 +7018,40 @@ class GameService:
                 )
         return warnings
 
-    def _member_views(self, session: Session, room: Room) -> list[dict]:
+    @staticmethod
+    def _public_character_projection(sheet: dict[str, Any]) -> dict[str, Any]:
+        """AI 玩家可公开的展示信息：姓名/职业/头像/公开故事摘要；不含数值与暗线。"""
+        background = sheet.get("background")
+        if isinstance(background, dict):
+            summary = str(
+                background.get("personal_description")
+                or background.get("ideology")
+                or ""
+            )
+        else:
+            summary = str(background or "")
+        if not summary.strip():
+            summary = str(sheet.get("story") or "")
+        return {
+            "name": str(sheet.get("name") or "").strip(),
+            "occupation": str(
+                sheet.get("occupation") or sheet.get("class") or ""
+            ).strip(),
+            "avatar": sheet.get("avatar"),
+            "theme_color": str(sheet.get("theme_color") or ""),
+            "summary": " ".join(summary.split()).strip()[:240],
+        }
+
+    def _member_views(
+        self, session: Session, room: Room, viewer_profile_id: int | None = None
+    ) -> list[dict]:
         views: list[dict] = []
+        room_state = room.state_json if isinstance(room.state_json, dict) else {}
+        story_source = str(
+            getattr(room, "story_source", None)
+            or room_state.get("story_source")
+            or "preset"
+        )
         for member in self.repo.list_members(session, room.id):
             profile = (
                 self.repo.get_profile(session, member.profile_id)
@@ -6717,20 +7073,74 @@ class GameService:
                 if room_character
                 else ""
             )
+            pending_character = (
+                member.role != "gm"
+                and is_character_incomplete(room_character)
+            )
+            # 仅 AI-KP 模式下对房主隐藏 AI 角色的完整卡；人类 KP 模式
+            # 下 KP 需要审核并掌握所有角色信息，因此不做隐藏。
+            hide_ai_content = bool(
+                member.is_ai
+                and story_source != "preset"
+                and not bool(room.dm_mode)
+                and (
+                    viewer_profile_id is None
+                    or viewer_profile_id == room.host_profile_id
+                )
+            )
+            character_sheet = (
+                dict(room_character.state_json or room_character.snapshot_json or {})
+                if room_character
+                else {}
+            )
+            character_occupation = ""
+            character_summary = ""
+            character_theme_color = str(
+                character_sheet.get("theme_color") or ""
+            )
+            if hide_ai_content:
+                # 可见信息（姓名/职业/头像/公开摘要）仍展示；只是完整角色卡、
+                # 属性技能与暗线不对房主开放。
+                public = self._public_character_projection(character_sheet)
+                pending_character = (
+                    member.role != "gm"
+                    and is_character_incomplete(room_character)
+                )
+                display_name = (
+                    public["name"]
+                    or f"AI 同伴 {member.seat_no}"
+                )
+                avatar_url = public["avatar"]
+                character_name = public["name"]
+                character_avatar = public["avatar"]
+                character_occupation = public["occupation"]
+                character_summary = public["summary"]
+            else:
+                display_name = (
+                    profile.display_name
+                    if profile
+                    else (ai_name if member.is_ai else "玩家")
+                )
+                avatar_url = (
+                    profile.avatar_url
+                    if profile
+                    else (ai_sheet.get("avatar") if member.is_ai else None)
+                )
+                character_avatar = (
+                    character_sheet.get("avatar")
+                    if room_character
+                    else None
+                )
+                if member.is_ai:
+                    public = self._public_character_projection(character_sheet)
+                    character_occupation = public["occupation"]
+                    character_summary = public["summary"]
             views.append(
                 {
                     "member_id": member.id,
                     "profile_id": member.profile_id,
-                    "display_name": (
-                        profile.display_name
-                        if profile
-                        else (ai_name if member.is_ai else "玩家")
-                    ),
-                    "avatar_url": (
-                        profile.avatar_url
-                        if profile
-                        else (ai_sheet.get("avatar") if member.is_ai else None)
-                    ),
+                    "display_name": display_name,
+                    "avatar_url": avatar_url,
                     "role": member.role,
                     "is_gm": member.role == "gm",
                     "seat_no": member.seat_no,
@@ -6738,16 +7148,20 @@ class GameService:
                     "is_ai": member.is_ai,
                     "status": member.status,
                     "character_name": character_name,
-                    "character_avatar": (
-                        (room_character.state_json or {}).get("avatar")
-                        if room_character
-                        else None
-                    ),
+                    "character_avatar": character_avatar,
+                    "character_occupation": character_occupation,
+                    "character_summary": character_summary,
+                    "character_theme_color": character_theme_color,
+                    "character_hidden": hide_ai_content,
                     "approval_status": (
                         room_character.approval_status if room_character else None
                     ),
                     "story_injection": (
                         room_character.story_injection if room_character else None
+                    ),
+                    "pending_character": pending_character,
+                    "pending_character_label": (
+                        PENDING_CHARACTER_LABEL if pending_character else ""
                     ),
                 }
             )
@@ -6796,7 +7210,7 @@ class GameService:
     ) -> SessionView:
         self._expire_madness(session, room)
         ruleset, pack = self._resolve_room_ruleset(session, room)
-        members = self._member_views(session, room)
+        members = self._member_views(session, room, profile_id)
         member = self._select_member(session, room, profile_id) if members else None
         room_character = None
         if member is not None and member.role != "gm":
@@ -6810,6 +7224,7 @@ class GameService:
         state = dict(room.state_json or {})
         # 待发送提示与去重记录只留在服务端，不提前暴露给前端。
         state.pop("pending_hint", None)
+        state.pop("character_agent_sessions", None)
         state.pop("node_attempts", None)
         state.pop("guide_attempts", None)
         state.pop("guide_last", None)
@@ -6817,6 +7232,32 @@ class GameService:
         state.pop("terminal_wait_state", None)
         state.pop("replan_log", None)
         state.pop("replan_count", None)
+        # 玩法模式与筹备候选角色：旧房间缺省按饰演；候选角色按查看者投影，
+        # 未授权的暗线与完整角色卡不下发到前端（含 WebSocket 推送视图）。
+        state["play_mode"] = room_play_mode(room)
+        from app.domain.preset_pool import build_preset_pool, public_preset_pool
+
+        raw_preset_pool = state.get("preset_character_pool")
+        if not isinstance(raw_preset_pool, list):
+            raw_preset_pool = (
+                build_preset_pool(
+                    pack,
+                    room.module_id,
+                    str(
+                        getattr(room, "story_source", None)
+                        or state.get("story_source")
+                        or "preset"
+                    ),
+                )
+                if pack is not None
+                else []
+            )
+        state["preset_character_pool"] = public_preset_pool(raw_preset_pool)
+        from app.application.prep_character_service import PrepCharacterService
+
+        state["prep_characters"] = PrepCharacterService.visible_for_viewer(
+            session, self.repo, room, profile_id
+        )
         run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
         ending_choices: list[dict[str, Any]] = []
         if room.status == "playing":
@@ -6869,6 +7310,7 @@ class GameService:
             current_member_id=member.id if member else None,
             viewer_profile_id=profile_id,
             ending_choices=ending_choices,
+            state_override=state,
         )
 
 

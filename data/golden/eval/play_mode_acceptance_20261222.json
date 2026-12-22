@@ -1,0 +1,70 @@
+{
+  "model": "deepseek-flash",
+  "character_agent_model": "deepseek-flash",
+  "scenarios": {
+    "investigation_generation": {
+      "room_id": 1,
+      "play_mode": "investigation",
+      "draft_source": "llm",
+      "draft_model": "deepseek-flash",
+      "title": "九号仓的钟",
+      "premise": "每逢雨夜退潮，旧仓库区的钟声会把工人引向水下的沉箱，调查者需要查明钟声与失踪者的关联。",
+      "opening": "雨下了一整夜，港口东侧的旧仓库区仍亮着几盏昏黄的灯。最近三周，这里已经有五名夜班工人在雨夜消失，他们最后被看见的地方，都在九号仓附近。今夜的潮位表显示退潮比往常早了一个小时，而码头工人正围着仓库大门低声议论：昨天晚上，钟声又响了。没人去敲钟，可整座旧仓库区都听见了那个声音。（本局细节：有人在你来之前就已经到过这里，留下了一串湿脚印。）",
+      "character_name_in_story": false,
+      "story_injection": "none"
+    },
+    "roleplay_prep_character": {
+      "room_id": 2,
+      "story_prep_source": "llm_story_prep",
+      "story_prep_reply": "……",
+      "prep_character": {
+        "id": "prep_5717b35b",
+        "name": "Elena Marchetti",
+        "occupation": "港务处潮汐记录员",
+        "story": "在旧码头长大，父亲是驳船系缆工；少年时在灯塔为老看守人打下手，学过航海仪器与潮汐记录，后进入港务处负责涨落潮记录簿。她发现数名失踪者都在大潮前一晚的低潮时段消失，对应的登记页被撕过。",
+        "secret_line": "三年前的大潮夜，埃琳娜按值班表签了字却没有亲自核验水位刻度，隔夜一名系缆工落水失踪；那一页登记被撕掉，她始终不敢追查，因此查案时也在暗中确认自己当年的签字是否放走了某个人。",
+        "source": "model"
+      },
+      "kp_sees_secret": true,
+      "player_sees_secret_before_ready": false
+    },
+    "investigation_story_prep": {
+      "room_id": 3,
+      "source": "llm_story_prep",
+      "reply": "……"
+    }
+  },
+  "passed": true,
+  "checks": [
+    {
+      "name": "调查模式真实模型生成且剥离玩家角色",
+      "passed": true,
+      "detail": "llm"
+    },
+    {
+      "name": "调查模式角色默认不注入",
+      "passed": true,
+      "detail": "none"
+    },
+    {
+      "name": "饰演模式筹备对话真实模型返回",
+      "passed": true,
+      "detail": "llm_story_prep"
+    },
+    {
+      "name": "筹备 Agent 调用角色 Agent 生成候选角色",
+      "passed": true,
+      "detail": "model"
+    },
+    {
+      "name": "KP 可见暗线、未准备玩家不可见暗线且不下发角色卡",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "调查模式筹备对话真实模型返回",
+      "passed": true,
+      "detail": "llm_story_prep"
+    }
+  ]
+}

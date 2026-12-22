@@ -439,6 +439,79 @@ def summarize_collaboration(
         round(gm_assist_adopted / gm_assist_queries, 3) if gm_assist_queries else None
     )
 
+    # --- AI KP 只读桌聊（OOC）：只对话、只读公开信息、不提供工具 ---
+    kp_ooc_queries = sum(
+        1
+        for event in events
+        if event.get("type") == "room.chat"
+        and isinstance(event.get("payload"), dict)
+        and event["payload"].get("target") == "kp"
+        and event["payload"].get("from") != "ai_kp"
+    )
+    kp_ooc_replies = [
+        event.get("payload") or {}
+        for event in events
+        if event.get("type") == "room.chat"
+        and isinstance(event.get("payload"), dict)
+        and event["payload"].get("from") == "ai_kp"
+    ]
+    kp_ooc_reply_count = len(kp_ooc_replies)
+    kp_ooc_llm_success = sum(
+        1 for payload in kp_ooc_replies if payload.get("source") == "llm_kp_ooc"
+    )
+    kp_ooc_fallback = sum(
+        1
+        for payload in kp_ooc_replies
+        if str(payload.get("source") or "")
+        in {"kp_ooc_fallback", "kp_ooc_deterministic"}
+    )
+    kp_ooc_guarded = sum(
+        1 for payload in kp_ooc_replies if payload.get("guarded") is True
+    )
+    kp_ooc_state_changes = sum(
+        1
+        for payload in kp_ooc_replies
+        if payload.get("state_unchanged") is False
+    )
+    kp_ooc_latencies = [
+        float(payload.get("latency_ms") or 0)
+        for payload in kp_ooc_replies
+        if isinstance(payload.get("latency_ms"), (int, float))
+    ]
+    kp_ooc_prompt_tokens = 0
+    kp_ooc_completion_tokens = 0
+    kp_ooc_total_tokens = 0
+    for payload in kp_ooc_replies:
+        usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+        kp_ooc_prompt_tokens += int(usage.get("prompt_tokens") or 0)
+        kp_ooc_completion_tokens += int(usage.get("completion_tokens") or 0)
+        kp_ooc_total_tokens += int(usage.get("total_tokens") or 0)
+    kp_ooc_metrics = {
+        "queries": kp_ooc_queries,
+        "replies": kp_ooc_reply_count,
+        "response_rate": (
+            round(kp_ooc_reply_count / kp_ooc_queries, 3)
+            if kp_ooc_queries
+            else None
+        ),
+        "llm_success_rate": (
+            round(kp_ooc_llm_success / kp_ooc_reply_count, 3)
+            if kp_ooc_reply_count
+            else None
+        ),
+        "fallback_replies": kp_ooc_fallback,
+        "guarded_replies": kp_ooc_guarded,
+        "state_changes": kp_ooc_state_changes,
+        "avg_latency_ms": (
+            round(sum(kp_ooc_latencies) / len(kp_ooc_latencies), 1)
+            if kp_ooc_latencies
+            else None
+        ),
+        "prompt_tokens": kp_ooc_prompt_tokens,
+        "completion_tokens": kp_ooc_completion_tokens,
+        "total_tokens": kp_ooc_total_tokens,
+    }
+
     # --- 故事筹备/草稿：真人 GM 修改与采纳 ---
     brief_edits = sum(
         1
@@ -750,6 +823,7 @@ def summarize_collaboration(
         "gm_assist_queries": gm_assist_queries,
         "gm_assist_adopted": gm_assist_adopted,
         "gm_assist_adoption_rate": gm_assist_rate,
+        "kp_ooc": kp_ooc_metrics,
         "feedback": feedback,
         "collaboration_score": _collaboration_score(
             ask_answer_rate=ask_answer_rate,
@@ -1026,6 +1100,11 @@ def host_interaction_flywheel(metrics: dict[str, Any] | None) -> dict[str, Any]:
         reasons.append("leaks_total 必须为 0")
     if errors > 0:
         reasons.append("errors 必须为 0")
+    kp_ooc = (
+        collab.get("kp_ooc") if isinstance(collab.get("kp_ooc"), dict) else {}
+    )
+    if int(kp_ooc.get("state_changes") or 0) > 0:
+        reasons.append("KP(AI) 只读桌聊不得修改游戏状态")
     if checks_missing > 0:
         reasons.append("check 缺少 state")
     if unlinked > 0:

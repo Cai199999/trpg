@@ -13,6 +13,7 @@ os.environ["AGENT_WORKER_ENABLED"] = "false"
 os.environ["AI_AUTOPLAY_ENABLED"] = "false"
 os.environ["TURN_TIMEOUT_ENABLED"] = "false"
 os.environ["WORLD_CLOCK_ENABLED"] = "false"
+os.environ["NARRATIVE_QUALITY_WORKER_ENABLED"] = "false"
 # 测试默认按旧前端入口断言；真实启动环境可通过 .env/FRONTEND_MODE=react 切换。
 os.environ["FRONTEND_MODE"] = "legacy"
 

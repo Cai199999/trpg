@@ -89,6 +89,9 @@
         "app/application/warehouse_service.py",
         "app/application/map_service.py",
         "app/domain/room_state.py",
+        "app/domain/play_mode.py",
+        "app/domain/character_readiness.py",
+        "app/domain/preset_pool.py",
         "app/infrastructure/db/repositories/lobby.py"
       ],
       "resources": [],
@@ -139,7 +142,8 @@
         "tests/test_match.py",
         "tests/test_room_limit.py",
         "tests/test_rooms_api.py",
-        "tests/test_multiplayer.py"
+        "tests/test_multiplayer.py",
+        "tests/test_preset_pool_isolation.py"
       ]
     },
     {
@@ -156,6 +160,7 @@
         "app/domain/combat.py",
         "app/domain/mode_labels.py",
         "app/domain/character_labels.py",
+        "app/domain/character_theme.py",
         "app/domain/character_visibility.py",
         "app/domain/traits.py",
         "app/application/check_service.py",
@@ -210,6 +215,8 @@
       "module_patterns": [
         "app/application/story_generator_service.py",
         "app/application/story_prep_service.py",
+        "app/application/title_agent_service.py",
+        "app/application/prep_character_service.py",
         "app/application/story_blueprint_service.py",
         "app/application/story_pipeline_service.py",
         "app/application/story_prefetch_service.py",
@@ -222,6 +229,8 @@
         "app/domain/session_overlay.py",
         "app/domain/story_longform.py",
         "app/domain/story_inputs.py",
+        "app/domain/prep_character.py",
+        "app/domain/story_briefing.py",
         "app/domain/story_truth.py",
         "app/domain/story_depth.py",
         "app/domain/story_planning.py",
@@ -273,6 +282,7 @@
         "tests/test_tag_generation.py",
         "tests/test_story_instance.py",
         "tests/test_story_blueprint.py",
+        "tests/test_room_character_and_title.py",
         "tests/test_story_pipeline.py",
         "tests/test_story_stage_llm.py",
         "tests/test_story_longform.py",
@@ -281,7 +291,9 @@
         "tests/test_story_depth_architecture.py",
         "tests/test_story_planning_architecture.py",
         "tests/test_story_foreshadowing_lifecycle.py",
-        "tests/test_story_review_architecture.py"
+        "tests/test_story_review_architecture.py",
+        "tests/test_prep_synopsis_and_recommendation.py",
+        "tests/test_character_agent_persistence_and_ai.py"
       ]
     },
     {
@@ -290,6 +302,7 @@
       "purpose": "start/act 主循环、上下文与记忆、LLM 规划/叙事、CoC 守秘人契约与失败前进、工具网关、暗线任务",
       "module_patterns": [
         "app/application/game_service.py",
+        "app/application/kp_ooc_service.py",
         "app/application/host_plan_service.py",
         "app/application/turn_orchestrator.py",
         "app/application/narration_service.py",
@@ -594,14 +607,40 @@
         "app/application/style_metrics.py",
         "app/application/story_eval_service.py",
         "app/application/story_gate_service.py",
-        "app/application/story_judge_service.py"
+        "app/application/story_judge_service.py",
+        "app/application/kp_assist_quality_service.py",
+        "app/domain/kp_assist_rubric.py",
+        "app/application/narrative_platform.py",
+        "app/application/narrative_eval_platform.py",
+        "app/application/narrative_rewrite_platform.py",
+        "app/application/narrative_job_service.py",
+        "app/application/narrative_experience_service.py",
+        "app/application/other_eval_platform.py",
+        "app/application/narrative_data_platform.py",
+        "app/domain/narrative_quality_platform.py"
       ],
       "resources": [],
       "entrypoints": [
         "GET /api/v1/rooms/{id}/analytics",
         "GET /api/v1/rooms/{id}/snapshots",
         "GET /api/v1/rooms/{id}/diagnosis",
-        "GET /api/v1/rooms/{id}/agent-trace"
+        "GET /api/v1/rooms/{id}/agent-trace",
+        "POST /api/v1/quality-platform/evaluations",
+        "POST /api/v1/quality-platform/evaluations/{id}/rewrite",
+        "GET /api/v1/quality-platform/summary",
+        "GET /api/v1/quality-platform/other-evaluations",
+        "GET /api/v1/quality-platform/experiences/active-context",
+        "POST /api/v1/quality-platform/experiences",
+        "POST /api/v1/quality-platform/regressions",
+        "POST /api/v1/quality-platform/experiences/rollout",
+        "GET /api/v1/quality-platform/calibration/export",
+        "POST /api/v1/quality-platform/jobs",
+        "GET /api/v1/quality-platform/jobs/{id}",
+        "GET /api/v1/quality-platform/trends",
+        "GET /api/v1/quality-platform/evaluations/{id}/diff",
+        "PATCH /api/v1/quality-platform/experiences/{id}",
+        "GET /api/v1/quality-platform/subplatforms",
+        "GET /api/v1/quality-platform/experiences"
       ],
       "depends_on": [
         "L5",
@@ -672,12 +711,15 @@
         "tests/test_story_golden.py",
         "tests/test_world_response_probe.py",
         "tests/test_story_judge.py",
+        "tests/test_kp_assist_quality.py",
         "tests/test_judge_calibration.py",
         "tests/test_judge_review_page.py",
-        "tests/test_story_gates.py"
+        "tests/test_story_gates.py",
+        "tests/test_narrative_quality_platform.py"
       ],
       "gaps": [
-        "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。"
+        "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。",
+        "叙事质量中台 Phase 1/2/3 已落评测/数据子中台、自动改写复评、故事 gate、趋势/diff/经验治理与持久化任务队列；界面化与批量校准页在后续阶段。"
       ]
     },
     {

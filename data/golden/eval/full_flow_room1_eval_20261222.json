@@ -1,0 +1,486 @@
+{
+  "evaluation_id": 9,
+  "artifact_id": 9,
+  "previous_evaluation_id": null,
+  "status": "completed",
+  "score": 80,
+  "passed": false,
+  "rubric_version": "narrative_quality.v1",
+  "prompt_version": "narrative_quality_eval.v1",
+  "model": "deepseek-flash",
+  "created_at": "2026-12-22T09:14:52.132668+00:00",
+  "experiences_stored": 7,
+  "report": {
+    "schema_version": "narrative_quality_eval.v1",
+    "rubric_version": "narrative_quality.v1",
+    "prompt_version": "narrative_quality_eval.v1",
+    "generated_at": "2026-12-22T09:14:52+00:00",
+    "model": "deepseek-flash",
+    "isolation": {
+      "per_story_context": true,
+      "history_injected": false,
+      "story_chars": 11909
+    },
+    "story": {
+      "title": "《潮汐钟楼的回声》",
+      "metadata": {
+        "room_id": 181,
+        "flow": "full_lifecycle",
+        "stage": "room1",
+        "title": "潮汐钟楼的回声"
+      },
+      "sections": [
+        "故事梗概",
+        "开场",
+        "人物（NPC）",
+        "关键节点",
+        "线索",
+        "关键道具",
+        "结论",
+        "结局",
+        "世界书",
+        "主角提示（角色创建参考）",
+        "角色要求",
+        "主持人内部真相（GM only）",
+        "本局角色（公开信息）",
+        "实际对局记录",
+        "全流程记录"
+      ],
+      "stats": {
+        "clues": 9,
+        "npcs": 5,
+        "roster": 1,
+        "key_nodes": 4,
+        "endings": 6,
+        "turns": 2
+      }
+    },
+    "deterministic": {
+      "score": 94,
+      "findings": [
+        {
+          "code": "style.boilerplate_repetition",
+          "dimension": "style_originality",
+          "severity": "warning",
+          "title": "跨章节反复出现同一模板化长句/意象",
+          "evidence": "“0261222T”×17；“261222T0”×17；“61222T09”×17；“1222T091”×17",
+          "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+          "section": "whole",
+          "pattern_key": "template_boilerplate_repetition"
+        }
+      ]
+    },
+    "llm": {
+      "status": "used",
+      "used": true,
+      "model": "deepseek-flash",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 9547,
+        "completion_tokens": 8047,
+        "total_tokens": 17594,
+        "prompt_tokens_details": {
+          "cached_tokens": 640
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3548
+        },
+        "prompt_cache_hit_tokens": 640,
+        "prompt_cache_miss_tokens": 8907
+      },
+      "dimensions": {
+        "content_fidelity": {
+          "score": 4.0,
+          "summary": "标题、梗概、开场、GM真相与结局基本围绕“潮钟配重被上调—多敲成为信号—老丁被关气室—涨潮封路”的同一机制展开，机械证据与人事证据可交叉验证。扣分点在实际对局记录出现“守钟人的学徒”这一设定外角色，且玩家名“林潮生”与NPC“林干事”同姓易混，对局记录与设定表未完全对齐。"
+        },
+        "clue_diversity": {
+          "score": 4.0,
+          "summary": "线索来源较分散：机械刮痕、潮位复现、值班簿记号、暗渠拖痕、港务所涂改、渔人听测、阿鲞路线、陈四交换条件与民俗误导各有独立信息。机械组与人事组能交叉印证，误导线索可由拍差听测和机械复现反证。部分路线线索仍偏依赖单一NPC，若玩家跳过接触可能缺少替代入口。"
+        },
+        "npc_specificity": {
+          "score": 4.0,
+          "summary": "老丁、老周、林干事、阿鲞、陈四均写有身份、动机、隐瞒内容、信任条件、口吻与可提供信息，证词与线索来源大体一致。扣分点是“值班簿”持有者标为老丁但获取方式写“塔顶值班室原处翻看”，持有状态与场景位置存在小矛盾；玩家角色与NPC同姓也削弱辨识度。"
+        },
+        "san_endings": {
+          "score": 3.0,
+          "summary": "六个结局围绕公开真相、先救人、港区内部处理、自保撤离、恢复配重掩盖、失败死亡等价值选择展开，且与核心机制呼应，主题化较好。但故事虽带“理智”标签并在角色要求中提及POW与耳鸣症状，正文没有具体的SAN触发场景、失败后果与短期疯狂/强迫行为描写，理智机制未真正落地。"
+        },
+        "pacing_playtest": {
+          "score": 2.0,
+          "summary": "实际对局仅2回合即结束，远低于建议的6—8回合；首回合玩家行动重复开场已展示的盐线、门锁、潮汐表等现场信息，并询问不存在的“学徒”；第2回合检定失败却直接推进到分线调查节点，且“已获得线索”为空，行动结果与节点推进不匹配。KP叙事中还有“一段听不清的话那一段蒙着厚盐垢”这类病句。"
+        },
+        "style_originality": {
+          "score": 3.0,
+          "summary": "故事自身的海洋机械悬疑文风较统一，潮钟、暗渠、气室等意象服务调查与选择，未明显照搬参考文本。但确定性发现指出跨章节反复出现同一时间戳串，属于系统日志字段在全文中的模板化重复；此外“必须兑现的事实”等平台结构句在多节点重复，需与叙事正文分离。"
+        },
+        "narrative_craft": {
+          "score": 3.0,
+          "summary": "设计层面的因果链完整：配重刮痕—潮位复现—十三响—暗渠信号—老丁被关—陈四走私线—涨潮封路，悬疑张力与选择后果成立。执行层面存在明显断裂：玩家行动引用设定外角色，KP未纠正而转移给林干事；失败检定仍推进节点却无代价；第2回合叙事称“分不出哪道是新痕”却已推进并暗示暗渠有人挪动，前后依据不足。"
+        }
+      },
+      "score": 66.6,
+      "issues": [
+        {
+          "dimension": "pacing_playtest",
+          "severity": "error",
+          "code": "playtest.references_nonexistent_npc",
+          "title": "玩家行动引用不存在的“守钟人的学徒”",
+          "evidence": "第1回合玩家行动：“向守钟人的学徒询问昨夜十三下钟声出现时他在哪里。”人物表与GM真相中均无“学徒”，只有老丁、老周、林干事、阿鲞、陈四。",
+          "suggestion": "将行动中的“学徒”改为现有NPC（如林干事、老周或老丁家属），或在KP叙事中明确纠正“钟楼没有学徒”，并给出可行动替代对象；不要用林干事的无关反应掩盖实体不存在。",
+          "section": "实际对局记录·第1回合",
+          "source": "llm",
+          "pattern_key": "playtest.references_nonexistent_npc"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "error",
+          "code": "playtest.failed_roll_advances_without_cost",
+          "title": "检定失败仍推进节点且无线索或代价",
+          "evidence": "第2回合spot_hidden检定失败，节点推进写“结果 failure · 推进到「分线调查：塔顶与暗渠」”，但“已获得线索”仍为（无），KP叙事只说“分不出哪道是新痕”。",
+          "suggestion": "失败检定不应无后果推进关键节点；可改为失败只给部分环境信息并消耗时间，或让玩家以替代路径进入分线，同时明确潮水推进、NPC警觉或工具损坏等代价。只有成功或明确替代路径才推进到分线调查。",
+          "section": "实际对局记录·第2回合",
+          "source": "llm",
+          "pattern_key": "playtest.failed_roll_advances_without_cost"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "error",
+          "code": "playtest.short_session_and_repetitive_opening",
+          "title": "对局仅2回合结束且首回合行动重复开场",
+          "evidence": "实际对局记录“当前回合数：2”“当前状态：ended”；开场已写门缝白盐、锁孔无钥匙、挂钟01:20、潮汐表23:40/04:10，第1回合玩家再次“检查钟楼入口的潮痕与门锁”。",
+          "suggestion": "将单局节奏扩展到6—8回合：首回合应处理开场未给答案的缺口，例如暗渠吸拢声来源、渔具铺听测证词或林干事的记录矛盾；塔顶、暗渠、渔具铺、港务所分线分别承担新信息，避免重复已展示的盐线与门锁。",
+          "section": "实际对局记录·开场至第2回合",
+          "source": "llm",
+          "pattern_key": "playtest.short_session_and_repetitive_opening"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "warning",
+          "code": "prose.corrupted_or_ungrammatical_sentence",
+          "title": "KP叙事出现病句/乱码式表达",
+          "evidence": "第2回合KP叙事：“一段听不清的话那一段蒙着厚盐垢，你们凑近分辨了几遍，仍分不出哪道是新痕。”",
+          "suggestion": "改为可读的感官描写，例如“工具箱内壁蒙着厚盐垢，几道新旧不一的划痕被盐壳盖住，凑近也难分辨哪道是昨夜留下的”。同时检查该回合所有句子是否通顺、是否与检定结果一致。",
+          "section": "实际对局记录·第2回合KP叙事",
+          "source": "llm",
+          "pattern_key": "prose.corrupted_or_ungrammatical_sentence"
+        },
+        {
+          "dimension": "san_endings",
+          "severity": "warning",
+          "code": "san.missing_trigger_and_consequence",
+          "title": "理智标签与POW要求未落到具体SAN机制",
+          "evidence": "故事标签含“理智”，角色要求写“建议至少一人 POW ≥ 50 以承受节奏性耳鸣类症状”，但全文没有SAN触发场景、检定失败后果或短期疯狂/恐惧症/强迫行为条目。",
+          "suggestion": "补充SAN规则：在首次听见整点外多敲、复现十三响、气室共鸣敲铁等场景触发SAN；失败后果绑定核心机制，如数拍强迫、对潮声恐惧、耳鸣幻听、坚持“潮爷点名”式错误归因；并说明短期持续与恢复方式。",
+          "section": "SAN与结局/角色要求",
+          "source": "llm",
+          "pattern_key": "san.missing_trigger_and_consequence"
+        },
+        {
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "code": "npc.item_holder_location_mismatch",
+          "title": "值班簿持有者与获取位置不一致",
+          "evidence": "关键道具表：“值班簿：持有者：npc / 老丁；获取方式：塔顶值班室原处翻看；来源节点：kn_02”。老丁此时被关在暗渠气室，值班簿却在塔顶原处。",
+          "suggestion": "将值班簿持有者改为“scene / 塔顶值班室”或“none / 塔顶原处”，并注明老丁离开前未带走；若坚持老丁持有，则获取方式应改为通过救援后取得或由老丁口述。",
+          "section": "关键道具",
+          "source": "llm",
+          "pattern_key": "npc.item_holder_location_mismatch"
+        },
+        {
+          "dimension": "content_fidelity",
+          "severity": "warning",
+          "code": "character.name_collision",
+          "title": "玩家角色与NPC同姓易混淆",
+          "evidence": "本局角色为“林潮生”，NPC为“林干事”；对局记录中同时出现“林干事”与玩家“林潮生”，且玩家行动询问“学徒”时KP以林干事回应，读者易误认。",
+          "suggestion": "将NPC改为不同姓氏或明确以职务称呼区分，例如“港务所值班员老秦”；若保留“林干事”，在首次出现时写明“港务所林干事（与调查员林潮生无亲故）”，避免混淆。",
+          "section": "人物/本局角色",
+          "source": "llm",
+          "pattern_key": "character.name_collision"
+        },
+        {
+          "dimension": "style_originality",
+          "severity": "warning",
+          "code": "style.boilerplate_repetition",
+          "title": "跨章节反复出现同一时间戳串，形成模板化重复",
+          "evidence": "确定性发现：“0261222T”×17；“261222T0”×17；“61222T09”×17；“1222T091”×17，均来自全流程记录中的时间戳字段反复出现。",
+          "suggestion": "全流程记录中的系统时间戳应折叠为一行摘要或移入非叙事附录，叙事正文不直接嵌入原始时间戳串；同时检查“必须兑现的事实”“必须事实”等结构句是否在叙事稿中过度重复，平台展示时与正文分离。",
+          "section": "whole/全流程记录",
+          "source": "llm",
+          "pattern_key": "style.boilerplate_repetition"
+        },
+        {
+          "dimension": "clue_diversity",
+          "severity": "info",
+          "code": "clue.route_dependency_single_npc",
+          "title": "部分路线线索的独立入口仍偏窄",
+          "evidence": "clue_07“阿鲞在暗渠里用绳头敲出三短一长……承认气室在蓄水井前第二道铁环后”与clue_08“陈四在塔基通道被证据与潮水堵住时承认……”主要依赖特定NPC当面接触；若玩家未进入暗渠或未封住陈四退路，路线信息只能靠老丁敲击回应补足。",
+          "suggestion": "为“气室位置”增加环境证据路径，例如暗渠水位刻度旁的旧铁环编号、值班簿小方框与蓄水井结构图的对应关系；让玩家即使不先遇阿鲞，也能通过场景测量与记录交叉定位。",
+          "section": "线索/关键节点",
+          "source": "llm",
+          "pattern_key": "clue.route_dependency_single_npc"
+        }
+      ],
+      "rewrite_guidance": "先修复设定与对局记录的一致性，再补足理智机制与对局节奏。所有玩家行动中出现的角色、物件、地点必须能在人物表、世界书或道具表中找到；检定失败应产生时间、潮水、NPC态度或线索质量上的代价，不得无后果推进关键节点。单局按6—8回合设计，首回合不要复述开场已展示的现场细节，应把行动引向未解决的声音来源、证词矛盾或暗渠测量。SAN触发与失败后果必须绑定“多出的敲击—潮位复现—气室共鸣”这一核心异常，并产生数拍强迫、潮声恐惧、耳鸣幻听等叙事后果。结局保留现有价值选择，但要让每个结局明确对应证据公开程度、救援优先级与港区生计代价。系统日志与时间戳应与叙事正文分离并折叠，避免跨章节模板化重复；误导线索保留反证路径，关键路线信息至少设置两条独立获取入口。"
+    },
+    "findings": [
+      {
+        "code": "style.boilerplate_repetition",
+        "dimension": "style_originality",
+        "severity": "warning",
+        "title": "跨章节反复出现同一模板化长句/意象",
+        "evidence": "“0261222T”×17；“261222T0”×17；“61222T09”×17；“1222T091”×17",
+        "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "section": "whole",
+        "pattern_key": "template_boilerplate_repetition",
+        "source": "deterministic"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "error",
+        "code": "playtest.references_nonexistent_npc",
+        "title": "玩家行动引用不存在的“守钟人的学徒”",
+        "evidence": "第1回合玩家行动：“向守钟人的学徒询问昨夜十三下钟声出现时他在哪里。”人物表与GM真相中均无“学徒”，只有老丁、老周、林干事、阿鲞、陈四。",
+        "suggestion": "将行动中的“学徒”改为现有NPC（如林干事、老周或老丁家属），或在KP叙事中明确纠正“钟楼没有学徒”，并给出可行动替代对象；不要用林干事的无关反应掩盖实体不存在。",
+        "section": "实际对局记录·第1回合",
+        "source": "llm",
+        "pattern_key": "playtest.references_nonexistent_npc"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "error",
+        "code": "playtest.failed_roll_advances_without_cost",
+        "title": "检定失败仍推进节点且无线索或代价",
+        "evidence": "第2回合spot_hidden检定失败，节点推进写“结果 failure · 推进到「分线调查：塔顶与暗渠」”，但“已获得线索”仍为（无），KP叙事只说“分不出哪道是新痕”。",
+        "suggestion": "失败检定不应无后果推进关键节点；可改为失败只给部分环境信息并消耗时间，或让玩家以替代路径进入分线，同时明确潮水推进、NPC警觉或工具损坏等代价。只有成功或明确替代路径才推进到分线调查。",
+        "section": "实际对局记录·第2回合",
+        "source": "llm",
+        "pattern_key": "playtest.failed_roll_advances_without_cost"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "error",
+        "code": "playtest.short_session_and_repetitive_opening",
+        "title": "对局仅2回合结束且首回合行动重复开场",
+        "evidence": "实际对局记录“当前回合数：2”“当前状态：ended”；开场已写门缝白盐、锁孔无钥匙、挂钟01:20、潮汐表23:40/04:10，第1回合玩家再次“检查钟楼入口的潮痕与门锁”。",
+        "suggestion": "将单局节奏扩展到6—8回合：首回合应处理开场未给答案的缺口，例如暗渠吸拢声来源、渔具铺听测证词或林干事的记录矛盾；塔顶、暗渠、渔具铺、港务所分线分别承担新信息，避免重复已展示的盐线与门锁。",
+        "section": "实际对局记录·开场至第2回合",
+        "source": "llm",
+        "pattern_key": "playtest.short_session_and_repetitive_opening"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "warning",
+        "code": "prose.corrupted_or_ungrammatical_sentence",
+        "title": "KP叙事出现病句/乱码式表达",
+        "evidence": "第2回合KP叙事：“一段听不清的话那一段蒙着厚盐垢，你们凑近分辨了几遍，仍分不出哪道是新痕。”",
+        "suggestion": "改为可读的感官描写，例如“工具箱内壁蒙着厚盐垢，几道新旧不一的划痕被盐壳盖住，凑近也难分辨哪道是昨夜留下的”。同时检查该回合所有句子是否通顺、是否与检定结果一致。",
+        "section": "实际对局记录·第2回合KP叙事",
+        "source": "llm",
+        "pattern_key": "prose.corrupted_or_ungrammatical_sentence"
+      },
+      {
+        "dimension": "san_endings",
+        "severity": "warning",
+        "code": "san.missing_trigger_and_consequence",
+        "title": "理智标签与POW要求未落到具体SAN机制",
+        "evidence": "故事标签含“理智”，角色要求写“建议至少一人 POW ≥ 50 以承受节奏性耳鸣类症状”，但全文没有SAN触发场景、检定失败后果或短期疯狂/恐惧症/强迫行为条目。",
+        "suggestion": "补充SAN规则：在首次听见整点外多敲、复现十三响、气室共鸣敲铁等场景触发SAN；失败后果绑定核心机制，如数拍强迫、对潮声恐惧、耳鸣幻听、坚持“潮爷点名”式错误归因；并说明短期持续与恢复方式。",
+        "section": "SAN与结局/角色要求",
+        "source": "llm",
+        "pattern_key": "san.missing_trigger_and_consequence"
+      },
+      {
+        "dimension": "npc_specificity",
+        "severity": "warning",
+        "code": "npc.item_holder_location_mismatch",
+        "title": "值班簿持有者与获取位置不一致",
+        "evidence": "关键道具表：“值班簿：持有者：npc / 老丁；获取方式：塔顶值班室原处翻看；来源节点：kn_02”。老丁此时被关在暗渠气室，值班簿却在塔顶原处。",
+        "suggestion": "将值班簿持有者改为“scene / 塔顶值班室”或“none / 塔顶原处”，并注明老丁离开前未带走；若坚持老丁持有，则获取方式应改为通过救援后取得或由老丁口述。",
+        "section": "关键道具",
+        "source": "llm",
+        "pattern_key": "npc.item_holder_location_mismatch"
+      },
+      {
+        "dimension": "content_fidelity",
+        "severity": "warning",
+        "code": "character.name_collision",
+        "title": "玩家角色与NPC同姓易混淆",
+        "evidence": "本局角色为“林潮生”，NPC为“林干事”；对局记录中同时出现“林干事”与玩家“林潮生”，且玩家行动询问“学徒”时KP以林干事回应，读者易误认。",
+        "suggestion": "将NPC改为不同姓氏或明确以职务称呼区分，例如“港务所值班员老秦”；若保留“林干事”，在首次出现时写明“港务所林干事（与调查员林潮生无亲故）”，避免混淆。",
+        "section": "人物/本局角色",
+        "source": "llm",
+        "pattern_key": "character.name_collision"
+      },
+      {
+        "dimension": "style_originality",
+        "severity": "warning",
+        "code": "style.boilerplate_repetition",
+        "title": "跨章节反复出现同一时间戳串，形成模板化重复",
+        "evidence": "确定性发现：“0261222T”×17；“261222T0”×17；“61222T09”×17；“1222T091”×17，均来自全流程记录中的时间戳字段反复出现。",
+        "suggestion": "全流程记录中的系统时间戳应折叠为一行摘要或移入非叙事附录，叙事正文不直接嵌入原始时间戳串；同时检查“必须兑现的事实”“必须事实”等结构句是否在叙事稿中过度重复，平台展示时与正文分离。",
+        "section": "whole/全流程记录",
+        "source": "llm",
+        "pattern_key": "style.boilerplate_repetition"
+      },
+      {
+        "dimension": "clue_diversity",
+        "severity": "info",
+        "code": "clue.route_dependency_single_npc",
+        "title": "部分路线线索的独立入口仍偏窄",
+        "evidence": "clue_07“阿鲞在暗渠里用绳头敲出三短一长……承认气室在蓄水井前第二道铁环后”与clue_08“陈四在塔基通道被证据与潮水堵住时承认……”主要依赖特定NPC当面接触；若玩家未进入暗渠或未封住陈四退路，路线信息只能靠老丁敲击回应补足。",
+        "suggestion": "为“气室位置”增加环境证据路径，例如暗渠水位刻度旁的旧铁环编号、值班簿小方框与蓄水井结构图的对应关系；让玩家即使不先遇阿鲞，也能通过场景测量与记录交叉定位。",
+        "section": "线索/关键节点",
+        "source": "llm",
+        "pattern_key": "clue.route_dependency_single_npc"
+      }
+    ],
+    "revision_brief": [
+      {
+        "priority": "P1",
+        "section": "whole",
+        "target": "跨章节反复出现同一模板化长句/意象",
+        "issue": "“0261222T”×17；“261222T0”×17；“61222T09”×17；“1222T091”×17",
+        "instruction": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "acceptance_check": "style.boilerplate_repetition",
+        "source": "deterministic",
+        "code": "style.boilerplate_repetition"
+      },
+      {
+        "priority": "P0",
+        "section": "实际对局记录·第1—2回合",
+        "target": "玩家行动、KP叙事与节点推进",
+        "issue": "玩家行动引用不存在的“守钟人的学徒”；第2回合检定失败仍推进节点且未获得线索；KP叙事存在病句。",
+        "instruction": "把“学徒”改为现有NPC或由KP明确纠正“钟楼无学徒”；重写第2回合，使spot_hidden失败产生时间消耗、盐垢遮挡、暗渠水声变化等代价，而不是直接推进到分线调查；修正“一段听不清的话那一段蒙着厚盐垢”为通顺感官句。",
+        "acceptance_check": "逐条核对第1—2回合行动中出现的实体均能在人物表或世界书中找到；失败检定有明确叙事后果；节点推进与线索获得记录一致；KP叙事无病句。",
+        "source": "llm"
+      },
+      {
+        "priority": "P0",
+        "section": "实际对局记录/全流程记录",
+        "target": "单局回合数与调查节奏",
+        "issue": "实际仅2回合即结束，首回合重复开场已给的门缝盐线、锁孔、潮汐表信息，未覆盖塔顶、暗渠、渔具铺、港务所分线。",
+        "instruction": "将验收对局扩展到6—8回合：首回合处理开场未解决的声音来源或NPC证词，第二至四回合分线调查塔顶配重刮痕、暗渠水位与拖痕、渔具铺拍差证词，第五至六回合交叉证据并进入气室/陈四施压，最后在04:10前做救援与公开选择。避免开场已展示的盐线门锁作为首回合唯一行动。",
+        "acceptance_check": "对局记录回合数达到6—8；每个回合至少新增一条独立信息或改变一个NPC信任/潮水状态；开场与首回合无重复事实。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "SAN与结局/角色要求",
+        "target": "SAN触发与失败后果",
+        "issue": "有“理智”标签与POW要求，但没有具体SAN触发、失败后果与短期疯狂描写。",
+        "instruction": "补充三处SAN触发：首次听见整点外多敲、按潮位复现十三响、气室共鸣敲铁；失败后果绑定故事机制，如数拍强迫、对潮声恐惧、耳鸣幻听、坚持“潮爷点名”式错误归因；写明短期持续与恢复条件，并与误导线索和结局选择联动。",
+        "acceptance_check": "全文能检索到具体SAN触发场景、失败后果条目与恢复说明；至少一个结局或节点引用SAN后果。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "关键道具/人物",
+        "target": "值班簿持有者与NPC辨识",
+        "issue": "值班簿标为老丁持有但获取方式在塔顶原处；玩家“林潮生”与NPC“林干事”同姓易混。",
+        "instruction": "将值班簿持有者改为“scene / 塔顶值班室（老丁离开前留在原处）”；将NPC“林干事”改为不同姓氏或明确以“港务所值班员”称呼，并在首次出现处加一句身份区分。",
+        "acceptance_check": "道具持有者与获取方式不再冲突；玩家与NPC姓名不再同姓混淆，或首次出现有明确区分说明。",
+        "source": "llm"
+      },
+      {
+        "priority": "P2",
+        "section": "全流程记录",
+        "target": "系统时间戳与结构句展示",
+        "issue": "全流程记录中同一时间戳串反复出现17次，形成模板化重复，并被确定性发现标记。",
+        "instruction": "将全流程记录中的时间戳折叠为“2026-12-22 09:12—09:13”一行摘要，叙事正文不嵌入原始时间戳串；平台结构句“必须兑现的事实/必须事实”与叙事稿分离展示。",
+        "acceptance_check": "叙事正文中原始时间戳串出现次数为0；全流程记录时间戳不超过一行摘要；确定性重复发现消失。",
+        "source": "llm"
+      }
+    ],
+    "deidentified_experiences": [
+      {
+        "dimension": "style_originality",
+        "pattern_key": "template_boilerplate_repetition",
+        "pattern": "跨章节反复出现同一模板化长句或固定意象",
+        "principle": "黄金集只提供结构节奏参照，不复用具体短语与意象",
+        "constraint_text": "限制模板句复现，按当前故事语境生成独立表达",
+        "check_hint": "统计跨章节 n-gram 重复频次，复核是否为固定模板泄漏"
+      },
+      {
+        "dimension": "style_originality",
+        "pattern_key": "system_timestamp_repetition_misread_as_prose",
+        "pattern": "跨章节反复嵌入原始系统时间戳与日志字段，形成表面模板化重复",
+        "principle": "系统日志应与叙事文本分离，在展示时折叠为摘要，避免被误读为叙事模板",
+        "constraint_text": "叙事章节不直接嵌入原始时间戳串；重复系统事件以一行摘要或附录呈现",
+        "check_hint": "统计叙事正文中原始时间戳串出现次数，应为0"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "pattern_key": "first_action_repeats_opening_details",
+        "pattern": "玩家首回合行动重复开场已展示的现场细节，未产生新信息",
+        "principle": "开场只展示可行动缺口，首回合行动应改变信息状态或引入新对象",
+        "constraint_text": "首回合行动必须指向开场未解决的新线索、新证词或新测量目标",
+        "check_hint": "对照开场与首回合叙事，检查是否新增至少一条事实"
+      },
+      {
+        "dimension": "narrative_craft",
+        "pattern_key": "failed_roll_still_advances_node_without_cost",
+        "pattern": "检定失败仍直接推进关键节点且不提供线索或代价",
+        "principle": "失败应产生代价、时间消耗或替代信息，节点推进需与检定结果匹配",
+        "constraint_text": "失败检定不得无后果推进关键节点；必须写明代价或替代路径",
+        "check_hint": "逐条核对检定结果、节点推进与线索获得记录是否一致"
+      },
+      {
+        "dimension": "npc_specificity",
+        "pattern_key": "player_action_references_nonexistent_entity",
+        "pattern": "玩家行动引用世界书中不存在的角色，主持未纠正而转移话题",
+        "principle": "对局中所有行动实体应可回到人物表或世界书；不存在实体应即时澄清",
+        "constraint_text": "主持对不存在角色必须明确纠正，并给出可行动的替代对象",
+        "check_hint": "列出行动中出现的所有实体，逐一比对人物表与世界书"
+      },
+      {
+        "dimension": "san_endings",
+        "pattern_key": "sanity_tag_without_mechanism",
+        "pattern": "故事带理智标签与属性要求，但无理智触发与失败叙事后果",
+        "principle": "理智机制需绑定核心异常并产生短期行为后果，不能只停留在标签或属性门槛",
+        "constraint_text": "至少给出触发场景、检定失败后果与恢复/持续影响，并与核心异常联动",
+        "check_hint": "检索是否存在具体触发场景、失败后果条目与恢复说明"
+      },
+      {
+        "dimension": "clue_diversity",
+        "pattern_key": "key_route_clue_single_npc_dependency",
+        "pattern": "关键路线或位置线索主要依赖单一角色当面提供，跳过该角色则信息缺失",
+        "principle": "关键路线信息应至少具备两条独立获取路径，避免因跳线永久消失",
+        "constraint_text": "为关键位置或路线信息设置第二来源，如环境证据、记录交叉或另一名知情者",
+        "check_hint": "绘制关键线索获取路径图，检查是否存在至少两个独立入口"
+      }
+    ],
+    "deidentification": {
+      "story_specific_terms_masked": [],
+      "overlap_masked": 0
+    },
+    "overall": {
+      "score": 80,
+      "passed": false,
+      "hard_gate_failed": [
+        "playtest.references_nonexistent_npc",
+        "playtest.failed_roll_advances_without_cost",
+        "playtest.short_session_and_repetitive_opening"
+      ],
+      "counts": {
+        "errors": 3,
+        "warnings": 6,
+        "infos": 1
+      }
+    },
+    "evaluation_id": 9
+  },
+  "artifact": {
+    "schema_version": "narrative_platform.v1",
+    "artifact_id": 9,
+    "title": "潮汐钟楼的回声",
+    "source": "full_flow_room1",
+    "content_hash": "06653cf10d4e4baae4347de6a513a6c73bf4cabf2ec7b1d369530c0947f70ac8",
+    "metadata": {
+      "room_id": 181,
+      "flow": "full_lifecycle",
+      "stage": "room1",
+      "title": "潮汐钟楼的回声"
+    },
+    "created_at": "2026-12-22T09:13:58.058975+00:00"
+  }
+}

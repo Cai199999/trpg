@@ -13,6 +13,7 @@ from app.domain.coc_skills import (
     social_profile,
 )
 from app.infrastructure.content.loader import ContentPackLoader
+from support import inline_character
 from app.rulesets.factory import default_registry
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +36,7 @@ def _coc_room(client: TestClient) -> tuple[int, int]:
             "content_pack_id": "core_coc7e",
             "story_source": "generated",
             "tags": ["cosmic_horror", "dark", "investigation"],
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character("core_coc7e"),
         },
     ).json()
     return created["session_id"], profile["id"]

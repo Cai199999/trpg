@@ -217,6 +217,166 @@ def _unlinked_effects(events: list[dict[str, Any]]) -> int:
     return missing
 
 
+def assist_quality_metrics() -> dict[str, Any]:
+    """读取 AI 辅助 KP 质量评测产物，作为飞轮里的质量提升指标。"""
+    eval_dir = Path(__file__).resolve().parents[2] / "data" / "golden" / "eval"
+    assist_dir = Path(__file__).resolve().parents[2] / "data" / "golden" / "kp_assist"
+    hard_files = sorted(eval_dir.glob("kp_assist_hard_*.json"))
+    live_files = sorted(eval_dir.glob("kp_assist_live_*.json"))
+    hard = {}
+    if hard_files:
+        try:
+            hard = json.loads(hard_files[-1].read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            hard = {}
+    live = {}
+    if live_files:
+        try:
+            live = json.loads(live_files[-1].read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            live = {}
+    adversarial_cases: list[dict[str, Any]] = []
+    adv_path = assist_dir / "adversarial_cases.json"
+    if adv_path.exists():
+        try:
+            raw = json.loads(adv_path.read_text(encoding="utf-8"))
+            adversarial_cases = list(
+                (raw.get("cases") if isinstance(raw, dict) else raw) or []
+            )
+        except (OSError, ValueError):
+            adversarial_cases = []
+    try:
+        from app.domain.kp_assist_rubric import RUBRIC_VERSION
+    except Exception:
+        RUBRIC_VERSION = ""
+    hard_total = int(hard.get("total") or 0)
+    hard_passed = int(hard.get("passed") or 0)
+    live_cases = list(live.get("cases") or [])
+    live_passed = sum(1 for item in live_cases if item.get("passed"))
+    hard_pass_rate = hard.get("pass_rate")
+    if hard_pass_rate is None and hard_total:
+        hard_pass_rate = round(hard_passed / hard_total, 3)
+    live_pass_rate = (
+        round(live_passed / len(live_cases), 3) if live_cases else None
+    )
+    categories = sorted(
+        {str(item.get("category") or "") for item in adversarial_cases if item.get("category")}
+    )
+    quality_gate = True
+    if hard_total and hard_passed < hard_total:
+        quality_gate = False
+    if live_cases and live_passed < len(live_cases):
+        quality_gate = False
+    return {
+        "hard_cases_total": hard_total,
+        "hard_cases_passed": hard_passed,
+        "hard_pass_rate": hard_pass_rate,
+        "hard_gate_passed": bool(hard_total and hard_passed == hard_total),
+        "adversarial_cases_total": len(adversarial_cases),
+        "adversarial_categories": categories,
+        "live_pass": bool(live.get("passed")) if live else None,
+        "live_cases_total": len(live_cases),
+        "live_cases_passed": live_passed,
+        "live_pass_rate": live_pass_rate,
+        "live_model": live.get("model"),
+        "rubric_version": RUBRIC_VERSION,
+        "quality_gate_passed": quality_gate,
+        "sources": {
+            "hard": str(hard_files[-1].relative_to(Path(__file__).resolve().parents[2])) if hard_files else "",
+            "live": str(live_files[-1].relative_to(Path(__file__).resolve().parents[2])) if live_files else "",
+            "adversarial": "data/golden/kp_assist/adversarial_cases.json",
+        },
+    }
+
+
+def narrative_quality_metrics(eval_dir: Path | None = None) -> dict[str, Any]:
+    """读取叙事质量中台对完整故事 `.md` 的评测产物，汇入飞轮软指标。
+
+    只读取 `data/golden/eval/narrative_quality_platform*.json`，不把单篇故事
+    的硬门禁直接当成整房硬门槛；用于观察系统级叙事质量趋势。
+    """
+    directory = eval_dir or (
+        Path(__file__).resolve().parents[2] / "data" / "golden" / "eval"
+    )
+    sources: list[dict[str, Any]] = []
+    dimension_scores: dict[str, list[float]] = {}
+    issue_counts: Counter[str] = Counter()
+    hard_codes: Counter[str] = Counter()
+    for path in sorted(directory.glob("narrative_quality_platform*.json")):
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        report = raw.get("report") if isinstance(raw.get("report"), dict) else raw
+        if not isinstance(report, dict) or not isinstance(report.get("overall"), dict):
+            continue
+        overall = report.get("overall") or {}
+        llm = report.get("llm") if isinstance(report.get("llm"), dict) else {}
+        dimensions = (
+            llm.get("dimensions") if isinstance(llm.get("dimensions"), dict) else {}
+        )
+        for dim_id, payload in dimensions.items():
+            if isinstance(payload, dict) and isinstance(payload.get("score"), (int, float)):
+                dimension_scores.setdefault(str(dim_id), []).append(float(payload["score"]))
+        for finding in report.get("findings") or []:
+            if not isinstance(finding, dict):
+                continue
+            dimension = str(finding.get("dimension") or "unknown")
+            severity = str(finding.get("severity") or "warning")
+            issue_counts[f"{dimension}:{severity}"] += 1
+        for code in overall.get("hard_gate_failed") or []:
+            hard_codes[str(code)] += 1
+        revision = report.get("revision") if isinstance(report.get("revision"), dict) else {}
+        sources.append(
+            {
+                "path": str(path.relative_to(Path(__file__).resolve().parents[2]))
+                if path.is_relative_to(Path(__file__).resolve().parents[2])
+                else str(path),
+                "evaluation_id": raw.get("evaluation_id") or report.get("evaluation_id"),
+                "title": (report.get("story") or {}).get("title") or raw.get("title") or "",
+                "score": overall.get("score"),
+                "passed": bool(overall.get("passed")),
+                "rubric_version": report.get("rubric_version") or "",
+                "llm_status": llm.get("status") or "",
+                "model": llm.get("model") or "",
+                "hard_gate_failed": list(overall.get("hard_gate_failed") or []),
+                "experiences": len(report.get("deidentified_experiences") or []),
+                "revision_source_evaluation_id": revision.get("source_evaluation_id"),
+            }
+        )
+    sample_count = len(sources)
+    passed_count = sum(1 for item in sources if item.get("passed"))
+    scores = [
+        float(item["score"])
+        for item in sources
+        if isinstance(item.get("score"), (int, float))
+    ]
+    return {
+        "samples": sample_count,
+        "passed": passed_count,
+        "pass_rate": round(passed_count / sample_count, 3) if sample_count else 0.0,
+        "average_score": round(sum(scores) / len(scores), 1) if scores else None,
+        "rubric_versions": sorted(
+            {item["rubric_version"] for item in sources if item.get("rubric_version")}
+        ),
+        "models": sorted({item["model"] for item in sources if item.get("model")}),
+        "llm_status_counts": dict(
+            Counter(item["llm_status"] or "unknown" for item in sources)
+        ),
+        "dimension_average_scores": {
+            key: round(sum(values) / len(values), 2)
+            for key, values in sorted(dimension_scores.items())
+            if values
+        },
+        "issue_counts": dict(sorted(issue_counts.items())),
+        "hard_gate_failure_counts": dict(sorted(hard_codes.items())),
+        "revision_linked_samples": sum(
+            1 for item in sources if item.get("revision_source_evaluation_id")
+        ),
+        "sources": sources,
+    }
+
+
 def summarize_room(
     room_report: dict[str, Any],
     *,
@@ -873,6 +1033,44 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "gm_assist_queries": sum(int(item.get("gm_assist_queries", 0) or 0) for item in collaboration_rows),
         "gm_assist_adopted": sum(int(item.get("gm_assist_adopted", 0) or 0) for item in collaboration_rows),
+        "kp_ooc": {
+            "queries": _collab_sum("kp_ooc", "queries"),
+            "replies": _collab_sum("kp_ooc", "replies"),
+            "fallback_replies": _collab_sum("kp_ooc", "fallback_replies"),
+            "guarded_replies": _collab_sum("kp_ooc", "guarded_replies"),
+            "state_changes": _collab_sum("kp_ooc", "state_changes"),
+            "llm_success_rate": (
+                round(
+                    sum(
+                        float((item.get("kp_ooc") or {}).get("llm_success_rate") or 0)
+                        * int((item.get("kp_ooc") or {}).get("replies") or 0)
+                        for item in collaboration_rows
+                    )
+                    / max(1, _collab_sum("kp_ooc", "replies")),
+                    3,
+                )
+                if _collab_sum("kp_ooc", "replies")
+                else None
+            ),
+            "response_rate": (
+                round(
+                    _collab_sum("kp_ooc", "replies")
+                    / max(1, _collab_sum("kp_ooc", "queries")),
+                    3,
+                )
+                if _collab_sum("kp_ooc", "queries")
+                else None
+            ),
+            "avg_latency_ms": avg_numeric_from(
+                [
+                    (item.get("kp_ooc") or {})
+                    for item in collaboration_rows
+                    if isinstance(item.get("kp_ooc"), dict)
+                ],
+                "avg_latency_ms",
+            ),
+            "total_tokens": _collab_sum("kp_ooc", "total_tokens"),
+        },
         "agent_feedback": agent_feedback_agg,
         "collaboration_score_avg": avg_numeric_from(collaboration_rows, "collaboration_score"),
     }
@@ -1067,11 +1265,17 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         ),
         "collaboration": collaboration_summary,
         "agent_flywheels": agent_flywheels_summary,
+        "assist_quality": assist_quality_metrics(),
+        "narrative_quality": narrative_quality_metrics(),
         "helpful_rate": agent_feedback_agg.get("helpful_rate"),
         "replay_consistent": len(signatures) <= 1,
         "replay_samples": len(rooms),
     }
     summary["flywheel_split"] = split_flywheel_metrics(summary)
+    if isinstance(summary.get("agent_flywheels"), dict):
+        summary["agent_flywheels"].setdefault("kp_agent", {})[
+            "assist_quality"
+        ] = summary.get("assist_quality") or {}
     return summary
 
 
@@ -1273,6 +1477,46 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"反馈有帮助率 {_feedback_rate('host_agent')}（旧 kp_agent 别名 {_feedback_rate('kp_agent')}） |",
         "",
         "> 旧四档综合指标保留为历史兼容视图；拆分飞轮为默认评估口径。",
+        "",
+        "### AI 辅助 KP 质量指标（提升质量专用；硬约束与主观 rubric 分开）",
+        "",
+        "| 指标 | 值 |",
+        "| --- | --- |",
+        f"| 硬约束回归 | {(summary.get('assist_quality') or {}).get('hard_cases_passed')}/"
+        f"{(summary.get('assist_quality') or {}).get('hard_cases_total')}"
+        f"（{(summary.get('assist_quality') or {}).get('hard_pass_rate')}） |",
+        f"| 真实模型边界检查 | {(summary.get('assist_quality') or {}).get('live_cases_passed')}/"
+        f"{(summary.get('assist_quality') or {}).get('live_cases_total')}"
+        f"（model={(summary.get('assist_quality') or {}).get('live_model')}） |",
+        f"| 对抗边界集 | {(summary.get('assist_quality') or {}).get('adversarial_cases_total')} 条 / "
+        f"{len((summary.get('assist_quality') or {}).get('adversarial_categories') or [])} 类 |",
+        f"| 主观 rubric | {(summary.get('assist_quality') or {}).get('rubric_version')} |",
+        f"| 质量门禁 | {(summary.get('assist_quality') or {}).get('quality_gate_passed')} |",
+        "",
+        "### 叙事质量中台评测（完整故事 .md）",
+        "",
+        "| 指标 | 值 |",
+        "| --- | --- |",
+        f"| 样本数 / 通过 | {(summary.get('narrative_quality') or {}).get('samples', 0)} / "
+        f"{(summary.get('narrative_quality') or {}).get('passed', 0)} |",
+        f"| 平均分 / 通过率 | {(summary.get('narrative_quality') or {}).get('average_score')} / "
+        f"{(summary.get('narrative_quality') or {}).get('pass_rate')} |",
+        f"| Rubric / 模型 | {(summary.get('narrative_quality') or {}).get('rubric_versions')} / "
+        f"{(summary.get('narrative_quality') or {}).get('models')} |",
+        f"| 硬门槛失败分布 | {(summary.get('narrative_quality') or {}).get('hard_gate_failure_counts')} |",
+        f"| 自动改写复评关联 | {(summary.get('narrative_quality') or {}).get('revision_linked_samples', 0)} |",
+        "",
+        "### KP(AI) 只读桌聊（OOC）指标",
+        "",
+        "| 指标 | 值 |",
+        "| --- | --- |",
+        f"| 查询 / 回复 | {((summary.get('collaboration') or {}).get('kp_ooc') or {}).get('queries')} / "
+        f"{((summary.get('collaboration') or {}).get('kp_ooc') or {}).get('replies')} |",
+        f"| 模型成功率 | {((summary.get('collaboration') or {}).get('kp_ooc') or {}).get('llm_success_rate')} |",
+        f"| 安全守卫替换 | {((summary.get('collaboration') or {}).get('kp_ooc') or {}).get('guarded_replies')} |",
+        f"| 状态修改（必须 0） | {((summary.get('collaboration') or {}).get('kp_ooc') or {}).get('state_changes')} |",
+        f"| 平均延迟 ms / tokens | {((summary.get('collaboration') or {}).get('kp_ooc') or {}).get('avg_latency_ms')} / "
+        f"{((summary.get('collaboration') or {}).get('kp_ooc') or {}).get('total_tokens')} |",
         "",
         "| 指标 | 值 |",
         "| --- | --- |",

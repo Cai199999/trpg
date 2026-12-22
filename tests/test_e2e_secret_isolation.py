@@ -9,6 +9,7 @@ from app.infrastructure.db.models import Profile, Room
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
+from support import inline_character
 
 
 class SecretLLM:
@@ -64,7 +65,7 @@ def _setup() -> tuple[int, int, int]:
             content_pack_id="custom_lighthouse",
             story_source="generated",
             tags=["urban_legend", "investigation", "dark"],
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
         )
     )
     from app.infrastructure.content.loader import ContentPackLoader

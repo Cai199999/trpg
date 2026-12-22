@@ -316,7 +316,17 @@ export default function CharacterManagerModal({
               <div className="character-list-react">
                 {items.map((item) => (
                   <article className="character-card-react" key={item.id}>
-                    <div className="avatar-dot">
+                    <div
+                      className="avatar-dot"
+                      style={
+                        item.theme_color
+                          ? {
+                              borderColor: item.theme_color,
+                              boxShadow: `0 0 0 2px ${item.theme_color}33`,
+                            }
+                          : undefined
+                      }
+                    >
                       {(item.name || "?").slice(0, 1)}
                     </div>
                     <div className="character-card-body">

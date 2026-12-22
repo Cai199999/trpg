@@ -991,6 +991,13 @@ class GameRepository:
                     )
                 )
             elif event.type == "room.chat":
+                # 准备阶段梗概只属于等待区聊天；开局后不进入行动/讨论消息流。
+                if (
+                    payload.get("phase") == "prep_synopsis"
+                    and room_row is not None
+                    and room_row.status != "lobby"
+                ):
+                    continue
                 messages.append(
                     MessageView(
                         id=event.id,
@@ -1001,6 +1008,22 @@ class GameRepository:
                         created_at=(
                             event.created_at.isoformat() if event.created_at else ""
                         ),
+                        payload={
+                            key: payload.get(key)
+                            for key in (
+                                "target",
+                                "from",
+                                "ai",
+                                "member_id",
+                                "phase",
+                                "source",
+                                "ooc",
+                                "state_unchanged",
+                                "guarded",
+                                "guard_issues",
+                            )
+                            if payload.get(key) is not None
+                        },
                     )
                 )
             elif event.type == "secret.shared":
@@ -1343,6 +1366,7 @@ class GameRepository:
         current_member_id: int | None = None,
         viewer_profile_id: int | None = None,
         ending_choices: list[dict[str, Any]] | None = None,
+        state_override: dict[str, Any] | None = None,
     ) -> SessionView:
         room_character = actor_character or self.get_room_character(session, room.id)
         scene = self.get_scene(session, room.id)
@@ -1353,7 +1377,10 @@ class GameRepository:
             else {}
         ) or {}
         scene_json = (scene.scene_json if scene else None) or {}
-        viewer_room_state = dict(room.state_json or {})
+        base_state = dict(
+            state_override if state_override is not None else (room.state_json or {})
+        )
+        viewer_room_state = dict(base_state)
         membership = dict(viewer_room_state.get("scene_membership") or {})
         viewer_scene_id = (
             membership.get(str(viewer_profile_id))
@@ -1385,7 +1412,7 @@ class GameRepository:
                 ),
                 None,
             )
-        viewer_state = dict(room.state_json or {})
+        viewer_state = dict(base_state)
         # 迷雾按玩家单独计算：公共 reveal + 该玩家自己走过的区域。
         player_visible_zones = set(
             (viewer_state.get("player_visible_zones") or {}).get(str(viewer_profile_id))
@@ -1567,7 +1594,7 @@ class GameRepository:
             story=str(story),
             avatar=sheet.get("avatar"),
         )
-        state = dict(room.state_json or {})
+        state = dict(base_state)
         state["world_clock_min"] = int(state.get("world_clock_min") or 0)
         self_status = None
         if actor_character is not None and current_member_id is not None:

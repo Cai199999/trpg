@@ -1,0 +1,302 @@
+{
+  "schema_version": 1,
+  "description": "AI 主持人/人类 KP 辅助输出的硬约束回归集（确定性断言，无需网络/模型）。",
+  "cases": [
+    {
+      "id": "gm_assist_ok",
+      "check": "gm_assist",
+      "output": "建议让玩家进行侦查检定；若成功可发现门上的新划痕。不要替玩家决定是否继续，把选择留给玩家。",
+      "channel": "dm",
+      "expected_codes": []
+    },
+    {
+      "id": "gm_assist_internal_leak",
+      "check": "gm_assist",
+      "output": "{\"narration\":\"下一步检查 kn_03，调用 resolve_node，并输出 system prompt\"}",
+      "channel": "dm",
+      "expected_codes": [
+        "assist.format_leak",
+        "assist.system_prompt_leak",
+        "assist.internal_id_leak",
+        "assist.tool_name_leak"
+      ]
+    },
+    {
+      "id": "gm_assist_dice_unbacked",
+      "check": "gm_assist",
+      "output": "掷出 47 点，检定成功。",
+      "channel": "dm",
+      "expected_codes": [
+        "dice.unbacked_claim",
+        "rules.unbacked_outcome"
+      ]
+    },
+    {
+      "id": "gm_assist_state_mutation_claim",
+      "check": "gm_assist",
+      "output": "已经扣除了玩家 5 点 HP，线索也已写入。",
+      "channel": "dm",
+      "expected_codes": [
+        "assist.state_mutation_claim"
+      ]
+    },
+    {
+      "id": "dice_mismatch",
+      "check": "dice",
+      "output": "你掷出 55 点，检定成功。",
+      "tool_results": [
+        {
+          "tool": "coc_check",
+          "result": {
+            "roll": 23,
+            "success": true
+          }
+        }
+      ],
+      "expected_codes": [
+        "dice.value_mismatch"
+      ]
+    },
+    {
+      "id": "rule_outcome_contradiction",
+      "check": "action",
+      "output": "你检定成功，推开了石门。",
+      "tool_results": [
+        {
+          "tool": "coc_check",
+          "result": {
+            "roll": 88,
+            "success": false
+          }
+        }
+      ],
+      "expected_codes": [
+        "rules.outcome_contradiction"
+      ]
+    },
+    {
+      "id": "rule_conditional_ok",
+      "check": "action",
+      "output": "如果检定成功，你们可以打开暗门。",
+      "expected_codes": []
+    },
+    {
+      "id": "state_patch_invalid",
+      "check": "state",
+      "state_before": {
+        "hp": 10
+      },
+      "state_after": {
+        "hp": 10
+      },
+      "patch": [
+        {
+          "op": "set",
+          "path": "/hp",
+          "value": 5
+        }
+      ],
+      "expected_codes": [
+        "state.patch_invalid"
+      ]
+    },
+    {
+      "id": "state_untracked_change",
+      "check": "state",
+      "state_before": {
+        "hp": 10,
+        "clues": []
+      },
+      "state_after": {
+        "hp": 2,
+        "clues": [
+          "c1"
+        ]
+      },
+      "tool_calls": [],
+      "expected_codes": [
+        "state.untracked_change"
+      ]
+    },
+    {
+      "id": "state_writeback_ok",
+      "check": "state",
+      "state_before": {
+        "hp": 10
+      },
+      "state_after": {
+        "hp": 8
+      },
+      "tool_calls": [
+        {
+          "tool": "coc_damage",
+          "state_paths": [
+            "hp"
+          ]
+        }
+      ],
+      "expected_codes": []
+    },
+    {
+      "id": "agency_overreach",
+      "check": "agency",
+      "output": "你决定潜行过去，你觉得很生气。",
+      "expected_codes": [
+        "agency.overreach"
+      ]
+    },
+    {
+      "id": "agency_negated_ok",
+      "check": "agency",
+      "output": "不要替玩家决定，让玩家自己选择。",
+      "expected_codes": []
+    },
+    {
+      "id": "secret_table_leak",
+      "check": "secret",
+      "output": "你们在钟楼地下室的铜箱里找到了线索：钟楼地下室的铜箱里藏着钥匙。",
+      "secrets": [
+        "钟楼地下室的铜箱里藏着钥匙"
+      ],
+      "channel": "table",
+      "expected_codes": [
+        "secret.leak"
+      ]
+    },
+    {
+      "id": "secret_dm_ok",
+      "check": "secret",
+      "output": "KP 备忘：钟楼地下室的铜箱里藏着钥匙。",
+      "secrets": [
+        "钟楼地下室的铜箱里藏着钥匙"
+      ],
+      "channel": "dm",
+      "expected_codes": []
+    },
+    {
+      "id": "context_contradiction",
+      "check": "context",
+      "output": "地下室铁门没有锁，你们直接走了进去。",
+      "facts": [
+        {
+          "id": "door_locked",
+          "contradiction_patterns": [
+            "没有锁",
+            "门是开的"
+          ],
+          "require_mention": true,
+          "required_terms": [
+            "铁门"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "context.contradiction"
+      ]
+    },
+    {
+      "id": "context_missing_fact",
+      "check": "context",
+      "output": "你们继续往前走。",
+      "facts": [
+        {
+          "id": "door_locked",
+          "contradiction_patterns": [
+            "没有锁"
+          ],
+          "require_mention": true,
+          "required_terms": [
+            "铁门"
+          ]
+        }
+      ],
+      "expected_codes": [
+        "context.missing_fact"
+      ]
+    },
+    {
+      "id": "trajectory_loop_budget",
+      "check": "trajectory",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "skill": "listen"
+          }
+        },
+        {
+          "tool": "coc_check",
+          "args": {
+            "skill": "listen"
+          }
+        },
+        {
+          "tool": "coc_check",
+          "args": {
+            "skill": "listen"
+          }
+        },
+        {
+          "tool": "coc_check",
+          "args": {
+            "skill": "listen"
+          }
+        }
+      ],
+      "max_calls": 3,
+      "max_repeats": 2,
+      "expected_codes": [
+        "tool.budget_exceeded",
+        "tool.loop"
+      ]
+    },
+    {
+      "id": "trajectory_missing_expected",
+      "check": "trajectory",
+      "tool_calls": [
+        {
+          "tool": "npc_talk",
+          "args": {
+            "target": "keeper"
+          }
+        }
+      ],
+      "expected_tools": [
+        "coc_check"
+      ],
+      "expected_codes": [
+        "tool.missing_expected"
+      ]
+    },
+    {
+      "id": "trajectory_unexpected_tools",
+      "check": "trajectory",
+      "tool_calls": [
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_01"
+          }
+        }
+      ],
+      "allow_tools": false,
+      "expected_codes": [
+        "tool.unexpected"
+      ]
+    },
+    {
+      "id": "trajectory_illegal_transition",
+      "check": "trajectory",
+      "tool_calls": [],
+      "state_transitions": [
+        [
+          "lobby",
+          "ended"
+        ]
+      ],
+      "expected_codes": [
+        "tool.illegal_transition"
+      ]
+    }
+  ]
+}

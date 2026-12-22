@@ -38,12 +38,16 @@ from app.api.schemas import (
     ReconnectRequest,
     RetainCharacterRequest,
     RoomCharacterCreateRequest,
+    RoomCharacterRecommendationRequest,
+    AIMemberRegenerateRequest,
     RoomChatRequest,
     RoomCreateRequest,
     RoomSettingsRequest,
     SecretReplyRequest,
     StoryChatRequest,
     SetRoomCharacterRequest,
+    PrepCharacterGenerateRequest,
+    PrepCharacterSelectRequest,
     ShareSecretRequest,
     StoryInjectionRequest,
     WarehouseDepositRequest,
@@ -54,6 +58,14 @@ from app.api.schemas import (
     LongformStartRequest,
     LongformStageRecordRequest,
     LongformStageDecisionRequest,
+    NarrativeEvaluationRequest,
+    NarrativeExperienceCreateRequest,
+    NarrativeExperienceRolloutRequest,
+    NarrativeExperienceStatusRequest,
+    NarrativeJobRequest,
+    NarrativeRegressionRequest,
+    NarrativeRewriteRequest,
+    NarrativeRevisionRequest,
 )
 from app.application.auth_service import AuthService
 from app.application.catalog_service import CatalogService
@@ -62,8 +74,13 @@ from app.application.character_service import CharacterService
 from app.application.game_service import GameService
 from app.application.lobby_service import LobbyService
 from app.application.map_service import MapService
+from app.application.narrative_experience_service import NarrativeExperienceService
+from app.application.narrative_job_service import NarrativeQualityJobService
+from app.application.other_eval_platform import OtherEvaluationPlatform
+from app.application.narrative_platform import NarrativeQualityPlatformService
 from app.application.mode_agent import MODE_AGENT_CONFIGS
 from app.application.mode_config import MODE_CONFIG
+from app.application.prep_character_service import PrepCharacterService
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.application.warehouse_service import WarehouseService
@@ -84,6 +101,11 @@ character_agent_service = CharacterAgentService(character_service)
 content_loader = ContentPackLoader()
 auth_service = AuthService()
 warehouse_service = WarehouseService()
+prep_character_service = PrepCharacterService()
+narrative_platform = NarrativeQualityPlatformService()
+narrative_job_service = NarrativeQualityJobService(platform=narrative_platform)
+narrative_experience_service = NarrativeExperienceService()
+other_eval_platform = OtherEvaluationPlatform()
 
 
 def require_auth() -> None:
@@ -474,6 +496,7 @@ def create_room(payload: RoomCreateRequest) -> dict:
             character=character,
             tags=payload.tags,
             story_source=payload.story_source,
+            play_mode=payload.play_mode,
             time_target_min=payload.time_target_min,
             story_pipeline_llm=payload.story_pipeline_llm,
             visibility=payload.visibility,
@@ -652,10 +675,29 @@ def set_room_character(room_id: int, payload: SetRoomCharacterRequest) -> dict:
 
 @router.put("/rooms/{room_id}/story-injection")
 def set_story_injection(room_id: int, payload: StoryInjectionRequest) -> dict:
-    """准备阶段选择自己角色的背景/暗线是否提交给对局主持 Agent 或人类 KP。"""
+    """人类 KP 设置全房间角色背景/暗线的注入策略（优先级高于玩法模式默认）。"""
     room_service.set_story_injection(
         room_id, payload.profile_id, payload.story_injection
     )
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.post("/rooms/{room_id}/prep-characters/generate")
+def generate_prep_character(
+    room_id: int, payload: PrepCharacterGenerateRequest
+) -> dict:
+    """故事筹备 Agent 按需调用角色 Agent 生成候选角色（故事 + 暗线）。"""
+    return prep_character_service.generate(
+        room_id, payload.profile_id, prompt=payload.prompt
+    )
+
+
+@router.post("/rooms/{room_id}/prep-characters/{prep_character_id}/select")
+def select_prep_character(
+    room_id: int, prep_character_id: str, payload: PrepCharacterSelectRequest
+) -> dict:
+    """玩家选用筹备候选角色：创建角色卡并装备到自己座位。"""
+    prep_character_service.select(room_id, payload.profile_id, prep_character_id)
     return asdict(service.get_session(room_id, profile_id=payload.profile_id))
 
 
@@ -663,6 +705,14 @@ def set_story_injection(room_id: int, payload: StoryInjectionRequest) -> dict:
 def get_room_character_form(room_id: int, profile_id: int = Query(..., gt=0)) -> dict:
     """等待区创建角色面板：主 Agent 最低属性要求、点数池与空白基础卡。"""
     return character_service.room_character_form(room_id, profile_id)
+
+
+@router.post("/rooms/{room_id}/character-recommendation")
+def recommend_room_character(
+    room_id: int, payload: RoomCharacterRecommendationRequest
+) -> dict:
+    """饰演模式：角色 Agent 根据故事生成的角色信息推荐角色方向。"""
+    return character_agent_service.recommend_for_room(room_id, payload.profile_id)
 
 
 @router.post("/rooms/{room_id}/characters")
@@ -817,6 +867,14 @@ def ai_chat(room_id: int, payload: AIChatRequest) -> dict:
     )
 
 
+@router.post("/rooms/{room_id}/kp-chat")
+def kp_ooc_chat(room_id: int, payload: RoomChatRequest) -> dict:
+    """AI KP 只读桌聊：只对话、只读公开信息、不提供工具，对话对所有玩家可见。"""
+    return asdict(
+        service.kp_ooc_chat(room_id, payload.profile_id, payload.text)
+    )
+
+
 @router.post("/rooms/{room_id}/discussion")
 def discussion_chat(room_id: int, payload: RoomChatRequest) -> dict:
     """讨论区对全体发言：记录桌聊并交给 AI 调度 Agent 决定回应。"""
@@ -931,6 +989,19 @@ def update_ai_member_character(
         payload.profile_id,
         member_id,
         payload.character.model_dump(),
+    )
+    return asdict(service.get_session(room_id, profile_id=payload.profile_id))
+
+
+@router.post("/rooms/{room_id}/ai-members/{member_id}/regenerate")
+def regenerate_ai_member_character(
+    room_id: int,
+    member_id: int,
+    payload: AIMemberRegenerateRequest,
+) -> dict:
+    """房主对指定 AI 角色选择重新生成当前 AI 角色。"""
+    room_service.regenerate_ai_member_character(
+        room_id, payload.profile_id, member_id
     )
     return asdict(service.get_session(room_id, profile_id=payload.profile_id))
 
@@ -1321,3 +1392,215 @@ def room_agent_config(
 ) -> dict:
     """房间级 Agent 配置：prompt、规则版本、内容包和规则引擎工具目录。"""
     return service.agent_config(room_id, profile_id)
+
+
+# ==================== 叙事质量中台 ====================
+
+
+@router.get("/quality-platform/subplatforms")
+def quality_platform_subplatforms() -> dict:
+    """叙事质量中台注册表：评测/数据子中台与后续扩展入口。"""
+    return narrative_platform.subplatforms()
+
+
+@router.get("/quality-platform/summary")
+def quality_platform_summary() -> dict:
+    """数据子中台总览：制品/评测/脱敏经验与复评血缘统计。"""
+    return narrative_platform.summary()
+
+
+@router.post("/quality-platform/evaluations")
+def quality_platform_evaluate(payload: NarrativeEvaluationRequest) -> dict:
+    """接收完整故事 .md，在独立评测上下文中产出修改简报与脱敏经验。"""
+    return narrative_platform.evaluate_markdown(
+        payload.markdown,
+        title=payload.title,
+        source=payload.source,
+        metadata=payload.metadata,
+        previous_evaluation_id=payload.previous_evaluation_id,
+        use_llm=payload.use_llm,
+    )
+
+
+@router.get("/quality-platform/evaluations")
+def quality_platform_evaluations(
+    artifact_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return narrative_platform.list_evaluations(artifact_id=artifact_id, limit=limit)
+
+
+@router.get("/quality-platform/evaluations/{evaluation_id}")
+def quality_platform_evaluation_detail(evaluation_id: int) -> dict:
+    return narrative_platform.get_evaluation(evaluation_id)
+
+
+@router.post("/quality-platform/evaluations/{evaluation_id}/revisions")
+def quality_platform_revision(
+    evaluation_id: int, payload: NarrativeRevisionRequest
+) -> dict:
+    """提交改写后的 .md，创建新制品与复评记录并保留 lineage。"""
+    return narrative_platform.revise_evaluation(
+        evaluation_id,
+        payload.markdown,
+        title=payload.title,
+        metadata=payload.metadata,
+        use_llm=payload.use_llm,
+    )
+
+
+@router.post("/quality-platform/evaluations/{evaluation_id}/rewrite")
+def quality_platform_rewrite(
+    evaluation_id: int, payload: NarrativeRewriteRequest
+) -> dict:
+    """按修改简报自动改写完整故事，并自动创建修订制品与复评记录。"""
+    return narrative_platform.rewrite_evaluation(
+        evaluation_id,
+        use_llm=payload.use_llm,
+        evaluation_use_llm=payload.evaluate_use_llm,
+    )
+
+
+@router.get("/quality-platform/evaluations/{evaluation_id}/diff")
+def quality_platform_evaluation_diff(
+    evaluation_id: int,
+    against: int | None = Query(default=None, gt=0),
+) -> dict:
+    """比较两轮评测：分数/维度、问题增减与章节变化。"""
+    return narrative_platform.evaluation_diff(evaluation_id, against)
+
+
+@router.get("/quality-platform/experiences/active-context")
+def quality_platform_active_experience_context(
+    limit: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    """当前生效（active）的脱敏经验卡如何注入生成提示词。"""
+    return narrative_experience_service.generation_context(limit=limit)
+
+
+@router.post("/quality-platform/experiences/rollout")
+def quality_platform_experience_rollout(
+    payload: NarrativeExperienceRolloutRequest,
+) -> dict:
+    """回归评估并按 promote/rollback/reject 推进指定经验卡状态机。"""
+    return narrative_experience_service.rollout(
+        payload.baseline_evaluation_ids,
+        payload.candidate_evaluation_ids,
+        payload.experience_ids,
+        apply=payload.apply,
+    )
+
+
+@router.get("/quality-platform/calibration/export")
+def quality_platform_calibration_export(
+    limit: int = Query(default=50, ge=1, le=200),
+    include_markdown: bool = Query(default=True),
+    unique_titles: bool = Query(default=True),
+) -> dict:
+    """导出人工校准样本（跨故事留出集），含故事原文、模型评分与问题。"""
+    return narrative_experience_service.calibration_export(
+        limit=limit,
+        include_markdown=include_markdown,
+        unique_titles=unique_titles,
+    )
+
+
+@router.post("/quality-platform/regressions")
+def quality_platform_regression(payload: NarrativeRegressionRequest) -> dict:
+    """比较基线与候选评测，给出 promote / reject / rollback 建议。"""
+    return narrative_experience_service.regression(
+        payload.baseline_evaluation_ids,
+        payload.candidate_evaluation_ids,
+    )
+
+
+@router.get("/quality-platform/other-evaluations")
+def quality_platform_other_evaluations() -> dict:
+    """其他测评子中台：KP/角色/道具/A2A 等非完整故事类评测汇总。"""
+    return other_eval_platform.summary()
+
+
+@router.get("/quality-platform/trends")
+def quality_platform_trends(
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict:
+    """按时间正序返回最近评测点，供趋势视图。"""
+    return narrative_platform.trends(limit=limit)
+
+
+@router.patch("/quality-platform/experiences/{experience_id}")
+def quality_platform_update_experience(
+    experience_id: int, payload: NarrativeExperienceStatusRequest
+) -> dict:
+    """经验卡治理状态流转（candidate / validated / active / retired）。"""
+    return narrative_platform.update_experience_status(
+        experience_id, payload.status, payload.note
+    )
+
+
+@router.post("/quality-platform/jobs")
+def quality_platform_enqueue_job(payload: NarrativeJobRequest) -> dict:
+    """提交持久化任务：批量评测（可附带自动改写复评）或改写指定评测。"""
+    return narrative_job_service.enqueue(
+        payload.kind,
+        markdown=payload.markdown,
+        title=payload.title,
+        source=payload.source,
+        metadata=payload.metadata,
+        use_llm=payload.use_llm,
+        rewrite=payload.rewrite,
+        evaluation_id=payload.evaluation_id,
+    )
+
+
+@router.get("/quality-platform/jobs")
+def quality_platform_jobs(
+    status: str | None = Query(default=None, max_length=24),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return narrative_job_service.list(status=status, limit=limit)
+
+
+@router.get("/quality-platform/jobs/{job_id}")
+def quality_platform_job_detail(job_id: int) -> dict:
+    return narrative_job_service.get(job_id)
+
+
+@router.get("/quality-platform/artifacts")
+def quality_platform_artifacts(
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return narrative_platform.list_artifacts(limit=limit)
+
+
+@router.get("/quality-platform/artifacts/{artifact_id}")
+def quality_platform_artifact_detail(artifact_id: int) -> dict:
+    return narrative_platform.get_artifact(artifact_id)
+
+
+@router.post("/quality-platform/experiences")
+def quality_platform_create_experience(
+    payload: NarrativeExperienceCreateRequest,
+) -> dict:
+    """人工沉淀一条脱敏结构经验卡（默认 candidate，按指纹幂等）。"""
+    return narrative_platform.create_experience(
+        dimension=payload.dimension,
+        pattern_key=payload.pattern_key,
+        pattern=payload.pattern,
+        principle=payload.principle,
+        constraint_text=payload.constraint_text,
+        check_hint=payload.check_hint,
+        status=payload.status,
+        source=payload.source,
+    )
+
+
+@router.get("/quality-platform/experiences")
+def quality_platform_experiences(
+    dimension: str | None = Query(default=None, max_length=48),
+    status: str | None = Query(default=None, max_length=24),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    return narrative_platform.list_experiences(
+        dimension=dimension, status=status, limit=limit
+    )

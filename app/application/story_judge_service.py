@@ -43,14 +43,96 @@ DIMENSIONS: tuple[dict[str, str], ...] = (
 
 _SYSTEM = (
     "你是跑团故事评测裁判。只比较两份玩家可见的故事记录，判断哪一份在给定维度上更好。"
-    "不要因为长度、文采或单句漂亮而忽略因果、一致性与世界回应。"
+    "优先比较叙事结构：关键转折是否有效、线索数量与证据链是否充分、节点推进与因果是否完整；"
+    "不要因为长度、文采、辞藻或反复使用某类固定意象（如账本、登记簿、档案、纸页记录等）而加分。"
+    "黄金集用于校准转折、线索数量与叙事结构，不是文风模仿目标。"
     "只输出 JSON，不要 Markdown。"
 )
+
+
+def structure_summary(story: dict[str, Any]) -> dict[str, Any]:
+    """玩家可见的叙事结构摘要：回合/线索/节点/检定，不提取也不评价文风。"""
+    story = story if isinstance(story, dict) else {}
+    events = [event for event in (story.get("events") or []) if isinstance(event, dict)]
+    turns = [turn for turn in (story.get("turns") or []) if isinstance(turn, dict)]
+    observed = story.get("observed") if isinstance(story.get("observed"), dict) else {}
+
+    def payload(event: dict[str, Any]) -> dict[str, Any]:
+        value = event.get("payload")
+        return value if isinstance(value, dict) else {}
+
+    clue_ids: set[str] = set()
+    node_ids: set[str] = set()
+    action_count = 0
+    check_count = 0
+    structural_beats = 0
+    for event in events:
+        event_type = str(event.get("type") or "")
+        data = payload(event)
+        if event_type == "action.declared":
+            action_count += 1
+        elif event_type == "clue.discovered":
+            clue = data.get("clue") if isinstance(data.get("clue"), dict) else {}
+            clue_id = str(clue.get("id") or data.get("clue_id") or "").strip()
+            if clue_id:
+                clue_ids.add(clue_id)
+            structural_beats += 1
+        elif event_type == "node.resolved":
+            node_id = str(data.get("node_id") or data.get("from") or "").strip()
+            if node_id:
+                node_ids.add(node_id)
+            structural_beats += 1
+        elif event_type in {"check.resolved", "check.hidden"}:
+            check_count += 1
+        elif event_type in {"ending.reached", "secret.thread.opened", "question.asked"}:
+            structural_beats += 1
+    if turns:
+        action_count = max(action_count, len(turns))
+    observed_clues = observed.get("clues")
+    if isinstance(observed_clues, list):
+        clue_ids.update(str(item) for item in observed_clues if str(item or "").strip())
+    observed_nodes = observed.get("resolved_nodes")
+    if isinstance(observed_nodes, list):
+        node_ids.update(str(item) for item in observed_nodes if str(item or "").strip())
+    node_path = observed.get("node_path")
+    if isinstance(node_path, list):
+        for item in node_path:
+            if isinstance(item, dict) and str(item.get("node_id") or "").strip():
+                node_ids.add(str(item["node_id"]).strip())
+    checks_per_turn = observed.get("checks_per_turn")
+    if isinstance(checks_per_turn, list):
+        check_count = max(check_count, sum(int(item or 0) for item in checks_per_turn))
+    ending = observed.get("ending") if isinstance(observed.get("ending"), dict) else {}
+    ending_id = str(ending.get("ending_id") or "").strip()
+    return {
+        "turns": action_count,
+        "clues_discovered": len(clue_ids),
+        "nodes_resolved": len(node_ids),
+        "node_path_length": len(node_path) if isinstance(node_path, list) else 0,
+        "checks": check_count,
+        "structural_beats": structural_beats,
+        "ending_id": ending_id,
+    }
 
 
 def render_story_for_judge(story: dict[str, Any], *, max_chars: int = 12000) -> str:
     """从黄金集/房间报告提取玩家可见内容，排除 DM/暗骰/检查。"""
     lines: list[str] = []
+    summary = structure_summary(story)
+    if any(
+        summary.get(key)
+        for key in ("turns", "clues_discovered", "nodes_resolved", "checks")
+    ):
+        lines.append(
+            "【结构摘要（只作结构比较，不因文风加分）】"
+            f"回合 {summary['turns']} · 线索 {summary['clues_discovered']} · "
+            f"节点 {summary['nodes_resolved']} · 检定 {summary['checks']}"
+            + (
+                f" · 结局 {summary['ending_id']}"
+                if summary.get("ending_id")
+                else ""
+            )
+        )
     turns = story.get("turns") or []
     if turns:
         for turn in turns:

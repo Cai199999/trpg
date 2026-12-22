@@ -1,0 +1,327 @@
+{
+  "generated_at": "2026-12-22T06:19:11.276Z",
+  "legacy_base_url": "http://127.0.0.1:8904",
+  "react_base_url": "http://127.0.0.1:5192",
+  "browser": "/home/admin1/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome",
+  "models": {
+    "story_draft_model": "deepseek-flash",
+    "character_agent_model": "deepseek-flash",
+    "llm_provider": "openai_compatible"
+  },
+  "steps": {
+    "health_api": {
+      "passed": true,
+      "duration_ms": 52,
+      "health": "ok",
+      "rulesets": [
+        "coc7e",
+        "custom_d100",
+        "d100_core",
+        "dnd5e_srd"
+      ],
+      "portal_modes": []
+    },
+    "legacy_login_modes": {
+      "passed": true,
+      "duration_ms": 1903,
+      "registered_email": "feature-e2e-1797920353837@example.com",
+      "token_stored": true,
+      "mode_cards": [
+        "CoC 功能图谱验收·CoC 宇宙恐怖 黑暗 调查 角色 0 个 最近：暂无冒险",
+        "DnD 功能图谱验收·DnD 奇幻 史诗 战斗 角色 0 个 最近：暂无冒险",
+        "自定义 功能图谱验收·自定义 悬疑 角色驱动 调查 角色 0 个 最近：暂无冒险"
+      ],
+      "lobby_label": "自定义 大厅 · 功能图谱验收·自定义"
+    },
+    "lobby_hub": {
+      "passed": true,
+      "duration_ms": 856,
+      "quick_match_tags": 40,
+      "room_filter_tags": 40,
+      "drawers": [
+        "characters",
+        "warehouse",
+        "friends"
+      ]
+    },
+    "create_room_options": {
+      "passed": true,
+      "duration_ms": 121,
+      "play_modes": [
+        "饰演（角色与故事环环相扣）",
+        "调查（角色只作调查员层次）"
+      ],
+      "host_modes": [
+        "AI GM",
+        "房主 GM + AI 辅助"
+      ],
+      "story_sources": [
+        "按标签生成",
+        "官方预设"
+      ]
+    },
+    "investigation_room_real": {
+      "passed": true,
+      "duration_ms": 25619,
+      "room_id": 171,
+      "create_and_start_ms_before_action": 25205,
+      "room_meta": "自定义 d100（新版） 2.0 · 目标 30 分钟 · 调查模式 · 等待开始",
+      "prep_synopsis_in_chat": true,
+      "synopsis_leak_absent": true,
+      "synopsis_title_matches_room_title": true,
+      "prep_kp_chat_ok": true,
+      "prep_kp_reply_preview": "1. 故事梗概：雨夜港口的旧仓库接连有人失踪，调查者要查清“潮汐”与“钟声”背后的真相，走悬疑与推理的路线，整体基调偏暗。 2. 当前状态：故事仍在筹备阶段，正式节点尚未生成；线索和队伍都还是空的。 3. 已公开的还有两位相关人物：了解失踪事件的「知情者」，以及见过异常却回避作证的「沉默的见证人」。 4. 待角色与 GM 确认后，才会进入正式调查；具体真相现在不便细说，可以在游戏内自行查证。",
+      "creating_overlay_ok": true,
+      "creating_overlay_visible": true,
+      "creating_overlay_hidden_after_enter": true,
+      "creating_overlay_text": "故事正在生成中 正在编织梗概、场景与开场，完成后自动进入房间…",
+      "waiting_chat_preview": "GM（AI）《E2E 调查模式 1797920353837》 梗概：玩家的冒险设想：雨夜港口旧仓库连续有人失踪，调查者要查清潮汐与钟声背后的真相。在此前提下，一场悬疑风格的故事：线索、秘密与反转。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。",
+      "generated_preset_pool_empty": true,
+      "generated_pending_default": true,
+      "host_character_created": true,
+      "host_character_name": "E2E 调查员 3837",
+      "play_mode_shown": true,
+      "player_injection_switch_hidden": true,
+      "player_prep_panel_hidden": true,
+      "waiting_chat_ok": true,
+      "opening_preview": "GM 雨夜，港口旧仓库的铁门半掩，月亮被云压得很低。你们先到，脚下的积水映着门缝里漏出的光，风里有一股潮腥味。 过了一会儿，一个克制的声音从阴影里响起：“别急着下结论。”对方没有走近；远处，另一个人背靠着集装箱，冷淡地避开了目光。你们要先从哪里查起？换一种写法",
+      "action": "我检查灯塔入口的门锁和台阶上的灰尘，寻找最近有人来过的痕迹。",
+      "narration_count": 2,
+      "action_narration_preview": "GM 你们蹲到台阶边细看，那扇门锁早被换过，锈迹新旧驳杂，落尘被雨水抹匀，看不出谁最近踩过。弯腰久了，头顶传来一声极轻的“咔哒”，抬头时只剩檐口滴水，四下又静下来。 “知情者”在几步外停住，克制地低声说：别急着下结论。另一边的见证人却把脸转向海面。眼下你们是想换个角度再查一遍，还是先开口问问这两人？场景推进 1/2换一种写法",
+      "message_kinds": [
+        "message narration has-agent-feedback",
+        "message player",
+        "message dice"
+      ],
+      "model_fallback_detected": false,
+      "system_messages": [],
+      "side_panels": {
+        "character": true,
+        "backpack": true,
+        "map": true,
+        "map_preview": "入口 town E2E 调查员 3837 迷雾 未探索 迷雾 未探索 迷雾 未探索",
+        "notebook": true
+      },
+      "message_feedback_ok": true,
+      "message_feedback_payload": "{\"id\":116,\"room_id\":171,\"target_type\":\"message\",\"target_id\":\"agent:host_agent:6176\",\"dimension\":\"helpful\",\"score\":5,\"agent_type\":\"host_agent\",\"message_id\":\"6176",
+      "message_feedback_panel_error": ""
+    },
+    "roleplay_story_recommendation_real": {
+      "passed": true,
+      "duration_ms": 34624,
+      "prep_synopsis_in_chat": true,
+      "recommendation_status": 200,
+      "recommendation_source": "model",
+      "story_context_present": true,
+      "recommended_role_titles": [
+        "调查者"
+      ],
+      "recommendation_reply_preview": "本局发生在风暴潮将至的旧码头：三名居民接连失踪，灯塔守夜人藏着数十年的秘密。以下三个方向都适合你，玩法定位各有侧重： 1. 港务局海难档案员（前海岸警卫队搜救员）——掌握潮汐、航标与旧事故报告，靠“纸面证据”推进，适合喜欢追查记录、拼接时间线的玩家。玩法定位：查案与现场判断。 2. 本地报社记者——消息灵通、擅长撬开“沉默的见证人”的嘴，社会资源与谈判能力强，适合偏社交与施压的玩家。玩法定位：舆论、套话、施压。 3. 灯塔助理，守夜人门下的学徒——最接近秘密源头，靠亲历与观察获取线索，但被守夜人盯得最紧，适合喜欢身处险境、近距离探索的玩家。玩法定位：潜入与近距离观察。 下面是一份可直接采用的角色初稿，采用方向 1： 姓名 Henrik Voss，41 岁，港务局海难档案员。曾在海岸警卫队做搜救，因一次没有找到人",
+      "sheet_name": "Henrik Voss",
+      "sheet_occupation": "港务局海难档案员",
+      "character_avatar_theme_color_ok": true,
+      "character_avatar_present": true,
+      "character_theme_color": "#e07a5f",
+      "apply_suggestion_visible": true,
+      "conversation_restored": true,
+      "reopened_apply_visible": true,
+      "recommendation_request_count": 1,
+      "recommendation_cached": true,
+      "ai_added_status": 200,
+      "ai_character_hidden": true,
+      "ai_visible_info": true,
+      "ai_character_name": "Ines Kavanaugh",
+      "ai_character_occupation": "验潮站技术员",
+      "ai_character_theme_color": "#4fb3e8",
+      "recommendation_theme_color": "#e07a5f",
+      "ai_regenerate_theme_color": "#d65db1",
+      "ai_add_button_busy_label": true,
+      "ai_add_cursor_waiting": true,
+      "manual_ai_edit_status": 403,
+      "manual_ai_edit_error": "AI_CHARACTER_MANAGED",
+      "ai_regenerate_status": 200,
+      "ai_regenerate_hidden": true,
+      "ai_regenerate_visible_info": true,
+      "ai_regenerate_button_busy_label": true,
+      "ai_regenerate_cursor_waiting": true
+    },
+    "preset_host_dm_skip_prep": {
+      "passed": true,
+      "duration_ms": 1707,
+      "story_prep_hidden": true,
+      "preset_play_mode_hidden": true,
+      "waiting_status": "主持人 1 位 · 玩家 0 名已加入"
+    },
+    "roleplay_prep_modal_real": {
+      "passed": true,
+      "duration_ms": 40346,
+      "horizontal_layout": true,
+      "story_chat_sources": [
+        "llm_story_prep",
+        "llm_story_prep"
+      ],
+      "candidate_source": "model",
+      "layout": {
+        "columns": "583.547px 402.453px",
+        "children": [
+          {
+            "x": 219,
+            "y": 121,
+            "width": 583.546875,
+            "height": 1074.65625
+          },
+          {
+            "x": 818.546875,
+            "y": 121,
+            "width": 402.453125,
+            "height": 236.28125
+          }
+        ],
+        "panel": {
+          "width": 1040,
+          "height": 880
+        }
+      },
+      "first_prep_reply_preview": "故事生成 Agent 抱歉，上一条被截断。下面重发一份完整筹备建议，仍按饰演模式打磨。 一、开场与倒计时。把“三小时”做成可见的潮位刻度：开场「潮漫木桩」约剩三小时，之后依次是「码头外沿漫水」「礁石路被淹」「灯塔底层进水」三个硬节点。每到节点永久关闭一处区域，该区域未取的线索要么回收、要么彻底消失，取舍因此有真实代价。开场“有人比你先到”的湿脚印，建议连成一条物证链：脚印由码头向内、途中变拖痕、末端指向管理房后门被撬的锁；脚印一小时内会被潮水抹平，甚至可由调查者自己踩乱，时间压力由此落到玩家身上。 二、真相的备选。A（推荐）：守夜人不是凶手，而是“把人藏起来”的人。失踪三人各自触到灯塔底座通往旧渔市地窖的走私通道，满潮时通道灌水，他",
+      "chat_reply_preview": "故事生成 Agent {\"narration\":\"收到，按“独立调查事件”收紧：把原来偏氛围的悬疑改成一条可走通、可倒查的取证链，压力来自潮位与证物消失，而不是鬼怪。以下可直接替换或填入 brief。\\n\\n一、收紧后的梗概（建议直接替换 synopsis）\\n「满潮前三个小时，独立调查者必须查清旧码头三起失踪案的因果。警方以意外溺水结案，留下三处疑点：三人的出港记录被同一笔迹划掉、码头管理房的潮汐表被改早半小时、一名失踪者遗留的锈蚀钥匙能打开储物棚第七排。钥匙指向一只储物柜，柜里有灯塔储物间登记簿与一张手绘的地窖平面图；登记簿说明，三起“溺水”都发生在礁石路被潮水封断的同一时段，而真正把人藏起来的，是每晚点灯的守夜人。他并非凶手，",
+      "candidate_preview": "玛伦·林德奎斯特 · 港务局档案与潮汐记录员 在旧码头片区长大，父亲做了一辈子驳船工，母亲在鱼市记账。她出于习惯进了港务局，管的是潮汐表、船籍登记和旧航次档案——别人觉得沉闷的活计，她做得比谁都快。三年前旧码头一带开始有人失踪，她的登记簿上多出几行永远没有返航记录的船名，她开始在下班后独自翻自己的档案。同事说她冷静、话少、记性好；也知道她一旦问起什么，就不会停。她习惯先护住身边的人，再谈真相，这让她常常在关键处沉默。 暗线：她比所有人更早注意到——失踪者名单里第一个名字出现前一周，灯塔就已在夜间亮起，而那一夜她在档案室的灯下翻到了父亲当年一批未结案的货单，之后她主动把那一卷旧档标注成了受潮损毁。她至今没告诉任何人旧档的存在，也说不清自己是在保护父亲，还是在保护自己。",
+      "candidate_secret_visible_to_kp": true,
+      "waiting_candidates": 1,
+      "kp_injection_visible": true,
+      "kp_injection_default": "default",
+      "kp_injection_after_set_none": "none"
+    },
+    "ending_retain_real": {
+      "passed": true,
+      "duration_ms": 1149,
+      "room_title": "E2E 调查模式 1797920353837",
+      "reenter_button": "继续",
+      "ended_meta": "自定义 d100（新版） 2.0 · 目标 30 分钟 · 调查模式 · 已结束",
+      "feedback_rows": 5,
+      "feedback_saved": true,
+      "retain_visible": true,
+      "retain_ok": true,
+      "ending_modal_in_this_run": false
+    },
+    "items_warehouse_real": {
+      "passed": true,
+      "duration_ms": 4698,
+      "room_id": 175,
+      "room_code": "DIK1EV",
+      "module": "the_sleepless_castle",
+      "backpack_items_before_deposit": 4,
+      "deposited_item": "档案箱",
+      "deposit_ok": true,
+      "warehouse_roundtrip_ok": true
+    },
+    "host_dm_multiplayer_gm_assist": {
+      "passed": true,
+      "duration_ms": 34060,
+      "room_id": 176,
+      "second_player_registered": true,
+      "character_approved": true,
+      "gm_approval_enabled": true,
+      "pending_action_text": "我检查钟楼门口的台阶与门锁。",
+      "gm_assist_reply_preview": "GM 助手 建议第一段：优先让玩家在仓库里找撬棍，而不是硬推铁门。翻找时加一点细微反馈，比如架子松动的声音、仓库另一头有东西移位的轻响，说明有东西在回应他们；守塔人本来就警惕外人下去，这时可以用“刚离开不久”的余温、潮气和留在门边的痕迹来暗示他还在附近。记者的职业习惯也许会让玩家想记录或拍照，这正好能带出一点时间压力，但不要逼玩家去做。 建议第二段：铁门打开后，下一处调查最好落在值班室被水泡过的日志上，而不是继续围着门打转。日志里能读出的关键页是控制台三个开关的顺序，如果玩家跳过日志直奔控制台，不必卡死，让操作出现不匹配的后果或异常反馈就行；如果先去日志，再给一点物证或痕迹的线索。风险提醒：常规压力下，硬推失败可以给一次补救机会，只",
+      "approved_narration_preview": "GM 台阶上的雨水被搅开过，一道比鞋底更窄的水印从门口斜进走廊，末端被风干了一半。门锁是插销式的，锈得发红，锁舌卡死了；门框上却有几道新蹭掉的漆，像有人从里面急着推过它。 潮气从门缝底下渗出来，比外面的雨还冷。仓库在走廊另一头，那里据说有把旧撬棍——你们是先去取它，还是就着现在的位置硬推这门？检定成功换一种写法",
+      "solo_action_status": 200,
+      "split_scene_rows": 1,
+      "split_scene_preview": "地下室 · 记者 · 地下室铁门 进行中",
+      "player_errors": []
+    },
+    "ending_modal_real": {
+      "passed": true,
+      "duration_ms": 47279,
+      "room_id": 177,
+      "room_code": "Z8KSG4",
+      "ended_at_action": "我熄灭灯塔，放走下面的东西",
+      "ending_badge": "达成结局「你熄灭了灯塔，放走了被压在下面的东西。」 · 预设结局",
+      "ending_meta": "自定义 d100（新版） 2.0 · 目标 30 分钟 · 预设故事 · 已结束",
+      "ending_title": "达成结局：你熄灭了灯塔，放走了被压在下面的东西。",
+      "ending_summary_preview": "你熄灭了灯塔，放走了被压在下面的东西。",
+      "ending_epilogue_preview": "天亮时海面异常平静。守塔人回来了，但他的眼睛一直看着海底。"
+    },
+    "blueprint_longform_api": {
+      "passed": true,
+      "duration_ms": 523,
+      "room_id": 178,
+      "stage_count": 6,
+      "after_reject_blueprint_status": "reviewing",
+      "approved_stage_statuses": [
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved",
+        "approved"
+      ],
+      "whole_blueprint_status": "approved",
+      "longform_start_stage": "theme",
+      "recorded_theme_status": "draft",
+      "blocked_guard_status": 422,
+      "blocked_guard_error": "LONGFORM_PREVIOUS_NOT_APPROVED",
+      "after_theme_approve_stage": "world",
+      "locked_status": "locked",
+      "longform_summary": {
+        "status": "in_progress",
+        "current_stage": "world",
+        "stages": {
+          "theme": {
+            "status": "approved",
+            "version": 1
+          },
+          "world": {
+            "status": "pending",
+            "version": 0
+          },
+          "characters": {
+            "status": "pending",
+            "version": 0
+          },
+          "outline": {
+            "status": "pending",
+            "version": 0
+          },
+          "chapter_outline": {
+            "status": "pending",
+            "version": 0
+          },
+          "scene_cards": {
+            "status": "pending",
+            "version": 0
+          },
+          "prose_draft": {
+            "status": "pending",
+            "version": 0
+          },
+          "review_final": {
+            "status": "pending",
+            "version": 0
+          }
+        }
+      }
+    },
+    "react_lobby_modal": {
+      "passed": true,
+      "duration_ms": 1732,
+      "registered_email": "react-feature-1797920353837@example.com",
+      "mode_cards": 3,
+      "preset_play_mode_hidden": true,
+      "play_mode_options": [
+        "饰演（角色与故事环环相扣）",
+        "调查（角色只作调查员层次）"
+      ],
+      "lobby_has_warehouse": true,
+      "errors": []
+    }
+  },
+  "errors": [],
+  "passed": true,
+  "console_errors": [
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "console: Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "console: Failed to load resource: the server responded with a status of 422 (Unprocessable Content)"
+  ]
+}

@@ -129,7 +129,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json-out", default="", help="可选输出 JSON 路径")
     args = parser.parse_args(argv)
 
-    from app.application.flywheel_service import code_revision_info
+    from app.application.flywheel_service import (
+        assist_quality_metrics,
+        code_revision_info,
+    )
 
     paths = (
         [Path(item) for item in args.baseline]
@@ -163,6 +166,11 @@ def main(argv: list[str] | None = None) -> int:
             "rollback_recommended": matched["rollback_recommended"],
             "issues": list(matched.get("issues") or []),
         }
+    assist_quality = assist_quality_metrics()
+    if assist_quality.get("hard_cases_total") and not assist_quality.get(
+        "quality_gate_passed"
+    ):
+        failed = [*failed, "assist_quality"]
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "code_revision": current,
@@ -173,6 +181,7 @@ def main(argv: list[str] | None = None) -> int:
         "rollback_targets": rollback,
         "failed_baselines": failed,
         "split_flywheels": split_flywheels,
+        "assist_quality": assist_quality,
         "baselines": rows,
     }
     text = json.dumps(report, ensure_ascii=False, indent=2)

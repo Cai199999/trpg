@@ -21,6 +21,10 @@ from app.application.story_pipeline_service import (
 )
 from app.application.story_stage_llm_service import StoryStageLLM
 from app.domain.narrative_signals import default_narrative_signals
+from app.domain.play_mode import (
+    normalize_play_mode,
+    story_generation_guidance,
+)
 from app.domain.story_blueprint import (
     create_story_blueprint,
     project_blueprint_to_run_sheet,
@@ -34,6 +38,7 @@ from app.application.story_review_service import review_and_revise_story
 from app.domain.story_depth import ensure_story_depth
 from app.domain.story_planning import ensure_story_planning
 from app.domain.story_truth import build_gm_truth, validate_clues_against_gm_truth
+from app.application.title_agent_service import TITLE_PLACEHOLDER
 from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.tags import TAG_LOOKUP, tag_labels, tags_by_category
@@ -79,7 +84,7 @@ _TITLE_THINGS = {
     "chase": ["足迹", "末班车", "追捕"],
     "horror": ["尖叫", "低语", "阴影"],
     "sanity": ["幻听", "噩梦", "镜中人"],
-    "resource": ["账本", "库存", "欠条"],
+    "resource": ["凭据", "库存", "欠条"],
     "default": [
         "记录",
         "回声",
@@ -121,7 +126,7 @@ _SEQUENCE_TITLE_RE = re.compile(r"第\s*[0-9一二三四五六七八九十百]+\
 
 _TITLE_TEMPLATES = (
     "{place}的{thing}",
-    "关于{thing}的{adj}记录",
+    "关于{thing}的{adj}传闻",
     "{adj}{place}",
     "在{place}醒来",
     "最后一封{thing}",
@@ -147,13 +152,13 @@ _GENERAL_INVESTIGATION_SKILLS: dict[str, tuple[tuple[str, int], ...]] = {
 _CLUE_TEXT_TEMPLATES: dict[str, str] = {
     "physical": "在「{title}」的积尘和划痕之间，你找到一件实物：{detail}。",
     "observation": "你留意到「{title}」有一处细节与别处不同：{detail}。",
-    "document": "在「{title}」翻到的纸页上可辨认出一行记录：{detail}。",
+    "document": "在「{title}」找到的书面材料里夹着一条凭据：{detail}。",
     "testimony": "在「{title}」的追问里，有人低声说出证词：{detail}。",
 }
 _CLUE_CRITICAL_TEMPLATES: dict[str, str] = {
     "physical": "{detail}；实物边缘的磨损与现场痕迹吻合，说明它被留在这里并不久。",
     "observation": "{detail}；这些细节与入口处的发现互为补充，并非偶然。",
-    "document": "{detail}；纸页上的记号与现场实景可以相互印证，缺了哪一处都拼不完整。",
+    "document": "{detail}；凭据上的记号与现场实景可以相互印证，缺了哪一处都拼不完整。",
     "testimony": "{detail}；证词里的犹豫与现场痕迹吻合，说明对方隐瞒了关键的一环。",
 }
 
@@ -274,8 +279,14 @@ class StoryGeneratorService:
         party: list[dict[str, Any]] | None = None,
         story_brief: dict[str, Any] | None = None,
         seed: int | None = None,
+        play_mode: str = "roleplay",
     ) -> dict[str, Any]:
         seed = seed if seed is not None else secrets.randbelow(1_000_000)
+        normalized_mode = normalize_play_mode(play_mode)
+        # 调查模式剥离具体玩家角色：不把角色背景/钩子写进故事主线。
+        if normalized_mode == "investigation":
+            character = None
+            party = None
         selected = [tag for tag in tags if tag in TAG_LOOKUP]
         defaults = {
             "coc7e": ("cosmic_horror", "dark", "investigation"),
@@ -290,9 +301,8 @@ class StoryGeneratorService:
         element_prompt = elements[0].get("prompt", element_label)
         mechanic_prompt = mechanics[0].get("prompt", mechanic_label)
 
-        story_title = title or self._generate_title(
-            elements[0], styles[0], mechanics[0], seed
-        )
+        # 故事生成 Agent 不再负责起标题；标题由用户输入或独立的标题 Agent 负责。
+        story_title = str(title or TITLE_PLACEHOLDER)
         # 多人房间的 party 注入策略：
         # - 第一玩家完整卡保留为 character（兼容单人流程与案件锚点主来源）；
         # - party 传入所有玩家的当前角色卡，共同决定案件事实、钩子群与
@@ -627,6 +637,7 @@ class StoryGeneratorService:
         character: dict[str, Any] | None = None,
         party: list[dict[str, Any]] | None = None,
         seed: int | None = None,
+        play_mode: str = "roleplay",
     ) -> dict[str, Any]:
         """生成故事 draft：只给方向、梗概与候选节拍，不含完整判定图。
 
@@ -634,6 +645,10 @@ class StoryGeneratorService:
         标签驱动的确定性 draft。
         """
         seed = seed if seed is not None else secrets.randbelow(1_000_000)
+        normalized_mode = normalize_play_mode(play_mode)
+        if normalized_mode == "investigation":
+            character = None
+            party = None
         full = self.generate(
             ruleset_id=ruleset_id,
             ruleset_version=ruleset_version,
@@ -646,6 +661,7 @@ class StoryGeneratorService:
             character=character,
             party=party,
             seed=seed,
+            play_mode=normalized_mode,
         )
         draft = {
             "schema_version": full.get("schema_version", "1.0"),
@@ -668,6 +684,14 @@ class StoryGeneratorService:
             "narrative_signals": full.get("narrative_signals")
             or default_narrative_signals(duration_min=duration_min),
         }
+        draft["draft_source"] = "deterministic"
+        if normalized_mode == "roleplay":
+            # 饰演模式：保留故事生成得到的角色资料，供准备阶段角色 Agent
+            # 在玩家创建角色时读取并结合故事推荐角色。
+            for key in ("protagonist_profile", "character_arcs"):
+                value = full.get(key)
+                if value:
+                    draft[key] = copy.deepcopy(value)
         if settings.llm_provider != "mock" and settings.deepseek_api_key:
             try:
                 polished = self._draft_with_llm(
@@ -679,17 +703,32 @@ class StoryGeneratorService:
                     party=self._party_summary(
                         self._normalize_party(character, party)
                     ),
+                    play_mode=normalized_mode,
                 )
                 draft.update(
                     {
                         key: polished[key]
-                        for key in ("title", "premise", "opening", "beats")
+                        for key in ("premise", "opening", "beats")
                         if polished.get(key)
                     }
                 )
-            except Exception:
-                pass
-        hook_text = self._character_hook_text(character)
+                # 标题不由故事生成 Agent 产生：保留调用方传入的用户标题或占位标题。
+                draft["title"] = str(title or TITLE_PLACEHOLDER)
+                # 显式记录本次 draft 是否真正来自模型，避免验收把兜底误当模型结果。
+                draft["draft_source"] = "llm"
+                draft["draft_model"] = str(
+                    settings.story_generation_model
+                    or settings.story_draft_model
+                    or settings.deepseek_model
+                )
+            except Exception as exc:  # noqa: BLE001 - 显式记录失败但不阻断建房
+                draft["draft_source"] = "deterministic_fallback"
+                draft["draft_error"] = str(exc)[:300]
+        hook_text = (
+            self._character_hook_text(character)
+            if normalized_mode == "roleplay"
+            else ""
+        )
         if hook_text and hook_text not in str(draft.get("premise") or ""):
             draft["premise"] = f"{draft.get('premise') or ''} {hook_text}".strip()
         scene = full.get("scene") or {}
@@ -741,6 +780,13 @@ class StoryGeneratorService:
         **generate_kwargs: Any,
     ) -> dict[str, Any]:
         """分层生成正式故事：默认确定性投影，长局/显式选择时逐阶段调用模型。"""
+        play_mode = normalize_play_mode(generate_kwargs.get("play_mode"))
+        generate_kwargs = dict(generate_kwargs)
+        generate_kwargs["play_mode"] = play_mode
+        if play_mode == "investigation":
+            # 调查模式剥离具体玩家角色，故事与角色背景/钩子解耦。
+            generate_kwargs["character"] = None
+            generate_kwargs["party"] = None
         base = self.generate(**generate_kwargs)
         if instantiate:
             from app.application.story_service import StoryService
@@ -809,6 +855,7 @@ class StoryGeneratorService:
             for item in party_summary
             if isinstance(item, dict)
         ]
+        quality_context = self._quality_experience_context()
         blueprint = pipeline.run(
             run_sheet=base,
             source="generated",
@@ -817,6 +864,13 @@ class StoryGeneratorService:
             handlers=handlers,
             request_extra={
                 "adventure": str(generate_kwargs.get("adventure") or ""),
+                "title": str(generate_kwargs.get("title") or ""),
+                "quality_experiences": list(quality_context.get("constraints") or []),
+                "quality_experience_prompt": str(quality_context.get("prompt") or ""),
+                "quality_experience_fingerprint": str(
+                    quality_context.get("fingerprint") or ""
+                ),
+                "play_mode": play_mode,
                 "party": party_signature,
                 "tags": list(generate_kwargs.get("tags") or []),
                 "ruleset_id": str(generate_kwargs.get("ruleset_id") or ""),
@@ -876,6 +930,23 @@ class StoryGeneratorService:
                 parts.append(f"{label}：{value[:80]}")
         return "角色剧情钩子：" + "；".join(parts) if parts else ""
 
+    @staticmethod
+    def _quality_experience_context() -> dict[str, Any]:
+        """读取已生效脱敏经验；读取失败时返回空上下文，不阻断故事生成。"""
+        try:
+            from app.application.narrative_experience_service import (
+                NarrativeExperienceService,
+            )
+
+            return NarrativeExperienceService().generation_context()
+        except Exception:  # noqa: BLE001
+            return {
+                "count": 0,
+                "fingerprint": "",
+                "constraints": [],
+                "prompt": "",
+            }
+
     def _draft_with_llm(
         self,
         *,
@@ -885,15 +956,21 @@ class StoryGeneratorService:
         adventure: str = "",
         base: dict[str, Any],
         party: list[dict[str, Any]] | None = None,
+        play_mode: str = "roleplay",
     ) -> dict[str, Any]:
+        normalized_mode = normalize_play_mode(play_mode)
+        quality_context = self._quality_experience_context()
         system = (
-            "你是跑团故事策划。只输出 JSON："
-            '{"title":"标题","premise":"一句话梗概","opening":"开场白",'
+            "你是跑团故事策划。"
+            + story_generation_guidance(normalized_mode)
+            + (quality_context.get("prompt") or "")
+            + "只输出 JSON："
+            '{"premise":"一句话梗概","opening":"开场白",'
             '"beats":["候选节拍1","候选节拍2","候选节拍3"]}。'
+            "不要生成或返回标题字段；标题由独立的命名 Agent 负责。"
             "玩家冒险设想优先于标签：先满足玩家的具体想法，再用标签补足氛围。"
-            "标题像真实跑团模组：用具体地点、物件或人物加一个简短氛围短语，"
-            "例如《死光》《黑水溪》《雾中灯塔》《最后一封信》；"
-            "不要用“第X个/第X声/第X夜”这类序号式命名，也不要堆砌数字。"
+            "避免把账本/登记簿/纸页记录等同一类意象当作唯一悬疑符号，"
+            "用人物、场景与事件推进故事；"
             "不要输出完整规则节点、骰子或结局。"
         )
         payload = {
@@ -912,9 +989,15 @@ class StoryGeneratorService:
                             ),
                             "tags": tags,
                             "duration_min": duration_min,
-                            "party": list(party or []),
+                            "play_mode": normalized_mode,
+                            "party": (
+                                [] if normalized_mode == "investigation" else list(party or [])
+                            ),
                             "fallback_title": base.get("title", ""),
                             "fallback_premise": base.get("premise", ""),
+                            "quality_experience_constraints": list(
+                                quality_context.get("constraints") or []
+                            ),
                         },
                         ensure_ascii=False,
                     ),
@@ -940,13 +1023,7 @@ class StoryGeneratorService:
             return {}
         parsed = json.loads(content[start : end + 1])
         beats = [str(item) for item in parsed.get("beats") or [] if str(item).strip()]
-        title = str(parsed.get("title") or "").strip()
-        # 用户要求标题少用序号式数字；模型仍写出“第X个/第X声”时丢弃，
-        # 回退到模板标题，避免整局标题变成系列编号。
-        if _SEQUENCE_TITLE_RE.search(title):
-            title = ""
         return {
-            "title": title,
             "premise": str(parsed.get("premise") or "").strip(),
             "opening": str(parsed.get("opening") or "").strip(),
             "beats": beats[:6],
@@ -2017,7 +2094,7 @@ class StoryGeneratorService:
                 "不需要额外道具，但需要成功完成调查检定。"
             ),
             "document": (
-                f"来自「{node_title}」可翻阅的纸页与记录；"
+                f"来自「{node_title}」可查阅的书面材料；"
                 f"需要先取得「{key_item_name}」并成功完成调查检定。"
             ),
             "testimony": (

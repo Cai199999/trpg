@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes import router
 from app.api.ws import router as ws_router
 from app.application.agent_job_service import AgentJobWorker
+from app.application.narrative_job_service import NarrativeQualityJobWorker
 from app.application.ai_player_service import AIPlayerWorker, TurnTimeoutWorker
 from app.application.world_clock_service import WorldClockWorker
 from app.application.auth_service import verify_token
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
     ai_worker = AIPlayerWorker()
     timeout_worker = TurnTimeoutWorker()
     world_clock_worker = WorldClockWorker()
+    narrative_quality_worker = NarrativeQualityJobWorker()
 
     @app.on_event("startup")
     def start_agent_worker() -> None:
@@ -44,6 +46,8 @@ def create_app() -> FastAPI:
             timeout_worker.start()
         if settings.world_clock_enabled:
             world_clock_worker.start()
+        if settings.narrative_quality_worker_enabled:
+            narrative_quality_worker.start()
 
     @app.on_event("shutdown")
     def stop_agent_worker() -> None:
@@ -51,6 +55,7 @@ def create_app() -> FastAPI:
         ai_worker.stop()
         timeout_worker.stop()
         world_clock_worker.stop()
+        narrative_quality_worker.stop()
 
     app.include_router(router)
     app.include_router(ws_router)
@@ -101,6 +106,11 @@ def create_app() -> FastAPI:
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(resolve_frontend_index(static_dir))
+
+    @app.get("/quality-platform")
+    def quality_platform_page() -> FileResponse:
+        """叙事质量中台独立控制台（评测/改写/趋势/经验卡治理）。"""
+        return FileResponse(Path(settings.static_dir) / "quality_platform.html")
 
     if str(settings.frontend_mode or "").strip().lower() == "react":
 

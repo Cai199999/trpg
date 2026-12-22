@@ -1,0 +1,46 @@
+{
+  "model": {
+    "character_agent_model": "deepseek-flash",
+    "provider": "openai_compatible"
+  },
+  "room_id": 1,
+  "prep_synopsis": {
+    "present": true,
+    "role": "GM（AI）",
+    "phase": "prep_synopsis",
+    "preview": "《灯塔下的湿脚印》\n梗概：潮水涨满前的旧码头接连有人失踪，调查者必须顺着湿脚印和海雾中的灯光，查明灯塔与失踪者之间被潮汐掩埋的联系。"
+  },
+  "story_context": {
+    "present": true,
+    "title": "灯塔下的湿脚印",
+    "protagonist_occupation": "调查者",
+    "recommended_roles": [
+      {
+        "id": "story_protagonist",
+        "title": "调查者",
+        "name_hint": "",
+        "summary": "查明「失踪者」在「雾港失踪案」中的主要现场失踪的真相，并在代价与安全之间作出选择。",
+        "traits": [
+          "敏感",
+          "控制欲",
+          "善于观察"
+        ],
+        "story_hook": "与「失踪者」相关的旧日关系",
+        "motivation": "查明「失踪者」在「雾港失踪案」中的主要现场失踪的真相，并在代价与安全之间作出选择。",
+        "source": "story_protagonist_profile"
+      }
+    ],
+    "has_gm_truth": false,
+    "has_hidden_identity": false
+  },
+  "character_recommendation": {
+    "recommended": true,
+    "source": "model",
+    "trace_present": true,
+    "reply": "结合「雾港失踪案」的潮汐、灯塔与湿脚印，我给你三个方向：\n\n1. 潮汐记录员兼志愿调查者（推荐）：常年在旧码头观测水位与气象，最先察觉潮汐时刻与失踪时刻之间存在规律；敏感、观察敏锐、喜欢把证据核对到闭合，玩法偏重现场勘查与数据比对。\n2. 港务档案员：熟悉旧码头与灯塔的产权、船只出入与报备记录，掌握“纸面上的真相”，玩法偏重文书和死档挖掘，也更容易碰到知情者的推脱。\n3. 灯塔守夜人的学徒：亲手记录过雾夜中的灯光变化，是沉默见证人的主要接触人；玩法偏重现场追踪与人情打探，但身处危险 frontline。\n\n下面是按方向 1 给出的可直接采用的初稿：\n- 姓名：诺拉·哈洛伦（Nora Halloran），34 岁，潮汐记录员兼志愿调查者\n- 属性：力量 9，敏捷 12，智力 15，体质 11，魅力 13（追加 20 点已用完，符合 8–18 区间）\n- 背景：在旧码头记录潮位与雾情七年，习惯把每次异常记在本子上；三年前有个亲近的人在这条码头附近失踪，卷宗被草草结案。\n- 自定义技能建议：潮汐与气象判读 60、现场勘查 55、档案检索 50、说服与问询 45\n- 暗线（仅你、我与主持人可见）：她当年向警方隐瞒了失踪者最后一晚的行踪细节，一旦查到自己头上，就要面对隐瞒的后果。\n\n只需回我一句：是否采用此稿，以及你与那位失踪的亲近之人是什么关系（恋人、家人，还是旧同事）？如果没有指定，我就按“旧同事兼多年朋友”定稿。\n属性点：已用 20/20，剩余 0（在最低值之上，不要求全部用完）。",
+    "sheet_name": "诺拉·哈洛伦",
+    "sheet_occupation": "调查者",
+    "story_premise_mentioned": false
+  },
+  "passed": true
+}

@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from app.application.mode_agent import ensure_profile_mode
 from app.application.mode_config import MODE_CONFIG
 from app.application.ruleset_registry import RuleSetRegistry
+from app.domain.character_readiness import is_pending_character_sheet
+from app.domain.character_theme import ensure_theme_color, is_valid_theme_color
 from app.domain.character_labels import (
     COC_CHARACTERISTIC_LABELS,
     CUSTOM_ATTRIBUTE_LABELS,
@@ -29,7 +31,9 @@ from app.domain.coc_skills import (
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
 from app.domain.mode_labels import master_label_for_slot
+from app.domain.play_mode import room_play_mode
 from app.domain.rulesets.base import RuleSet
+from app.domain.story_briefing import build_roleplay_character_context
 from app.domain.traits import get_traits
 from app.infrastructure.content.loader import ContentPackLoader
 from app.infrastructure.db.models import (
@@ -335,6 +339,93 @@ class CharacterService:
                     base_sheet.get("characteristics") or minimums,
                     str(base_sheet.get("occupation") or ""),
                 )
+            state = room.state_json if isinstance(room.state_json, dict) else {}
+            story_source = str(
+                getattr(room, "story_source", None)
+                or state.get("story_source")
+                or "preset"
+            )
+            story_context = build_roleplay_character_context(
+                room.run_sheet_json or {},
+                state,
+                play_mode=room_play_mode(room),
+                story_source=story_source,
+            )
+            viewer_member = session.scalar(
+                select(RoomMember).where(
+                    RoomMember.room_id == room.id,
+                    RoomMember.profile_id == profile_id,
+                )
+            )
+            room_members = {
+                member.id: member
+                for member in session.scalars(
+                    select(RoomMember).where(RoomMember.room_id == room.id)
+                ).all()
+            }
+            existing_characters: list[dict[str, str]] = []
+            seen_existing: set[str] = set()
+            for row in session.scalars(
+                select(RoomCharacter).where(RoomCharacter.room_id == room.id)
+            ).all():
+                if viewer_member is not None and row.member_id == viewer_member.id:
+                    continue
+                # AI 玩家仅公开姓名/职业/主题色摘要，进入提示词用于避免重名/重色；
+                # 完整卡与暗线不会通过此列表泄露。
+                sheet = dict(row.state_json or row.snapshot_json or {})
+                if is_pending_character_sheet(sheet):
+                    continue
+                name = str(sheet.get("name") or "").strip()
+                if not name or name.casefold() in seen_existing:
+                    continue
+                seen_existing.add(name.casefold())
+                existing_characters.append(
+                    {
+                        "name": name,
+                        "occupation": str(
+                            sheet.get("occupation") or sheet.get("class") or ""
+                        ).strip(),
+                        "theme_color": str(sheet.get("theme_color") or ""),
+                    }
+                )
+            sessions = state.get("character_agent_sessions")
+            if isinstance(sessions, dict):
+                for key, entry in sessions.items():
+                    if str(key) == str(profile_id) or not isinstance(entry, dict):
+                        continue
+                    agent_sheet = entry.get("agent_sheet")
+                    if not isinstance(agent_sheet, dict):
+                        continue
+                    name = str(agent_sheet.get("name") or "").strip()
+                    if not name or name.casefold() in seen_existing:
+                        continue
+                    seen_existing.add(name.casefold())
+                    existing_characters.append(
+                        {
+                            "name": name,
+                            "occupation": str(
+                                agent_sheet.get("occupation")
+                                or agent_sheet.get("class")
+                                or ""
+                            ).strip(),
+                            "theme_color": str(
+                                agent_sheet.get("theme_color") or ""
+                            ),
+                        }
+                    )
+            if isinstance(story_context, dict):
+                story_context = copy.deepcopy(story_context)
+                story_context["existing_characters"] = existing_characters
+            session_entry = (
+                sessions.get(str(profile_id))
+                if isinstance(sessions, dict)
+                else None
+            )
+            character_agent_session = (
+                copy.deepcopy(session_entry)
+                if isinstance(session_entry, dict)
+                else None
+            )
             return {
                 "mode": slot,
                 "room": {"id": room.id, "title": room.title},
@@ -347,15 +438,18 @@ class CharacterService:
                 "base_sheet": base_sheet,
                 "form": {"sections": self._room_form_sections(slot, scheme, minimums)},
                 "avatar_options": ROOM_AVATAR_OPTIONS,
+                "story_context": story_context,
+                "existing_characters": existing_characters,
+                "character_agent_session": character_agent_session,
             }
 
-    def create_room_character(
+    def validate_room_character_sheet(
         self,
         room_id: int,
         profile_id: int,
         sheet: dict[str, Any],
     ) -> dict[str, Any]:
-        """校验等待区创建的角色：最低属性、上限与点数池，不要求点数用完。"""
+        """校验并归一化等待区角色卡（最低属性、上限与点数池）。"""
         form = self.room_character_form(room_id, profile_id)
         requirements = form["requirements"]
         path = requirements["attribute_path"]
@@ -403,9 +497,19 @@ class CharacterService:
             intelligence = int(values.get("int", minimums.get("int", 8)))
             merged["hp"] = merged["max_hp"] = max(1, 6 + con)
             merged["sanity"] = merged["max_sanity"] = max(1, 40 + intelligence)
+        return merged
+
+    def create_room_character(
+        self,
+        room_id: int,
+        profile_id: int,
+        sheet: dict[str, Any],
+    ) -> dict[str, Any]:
+        """校验等待区创建的角色：最低属性、上限与点数池，不要求点数用完。"""
+        merged = self.validate_room_character_sheet(room_id, profile_id, sheet)
         return self.create_character(
             profile_id,
-            name,
+            str(merged.get("name") or ""),
             merged,
             origin="room",
         )
@@ -770,6 +874,11 @@ class CharacterService:
                     422,
                 )
             normalized = report.normalized or copy.deepcopy(sheet)
+            had_theme_color = is_valid_theme_color(normalized.get("theme_color"))
+            ensure_theme_color(
+                normalized,
+                exclude=self._used_theme_colors(session, profile.id),
+            )
             if origin != "room":
                 self._assert_ruleset_minimums(profile.slot, normalized)
             if profile.slot == "coc" and origin != "room":
@@ -792,6 +901,7 @@ class CharacterService:
                 normalized,
                 origin=origin if origin in {"lobby", "room"} else "lobby",
                 tags=[],
+                ignore_theme_color=not had_theme_color,
             )
             if existing is not None:
                 return self._character_dict(existing)
@@ -889,6 +999,12 @@ class CharacterService:
                     422,
                 )
             normalized = report.normalized or copy.deepcopy(sheet)
+            ensure_theme_color(
+                normalized,
+                exclude=self._used_theme_colors(
+                    session, profile.id, exclude_character_id=character.id
+                ),
+            )
             if profile.slot == "coc":
                 skill_errors = self._validate_coc_skills(normalized)
                 if skill_errors:
@@ -1005,6 +1121,15 @@ class CharacterService:
                 sheet["lifecycle_status"] = "dead"
             elif permanent_madness:
                 sheet["lifecycle_status"] = "permanent_madness"
+            target_character_id = room_character.character_id
+            ensure_theme_color(
+                sheet,
+                exclude=self._used_theme_colors(
+                    session,
+                    profile_id,
+                    exclude_character_id=target_character_id,
+                ),
+            )
             name = str(sheet.get("name") or "保留角色")
             character = (
                 session.get(Character, room_character.character_id)
@@ -1218,6 +1343,7 @@ class CharacterService:
         *,
         origin: str = "lobby",
         tags: list[str] | None = None,
+        ignore_theme_color: bool = False,
     ) -> Character | None:
         rows = session.scalars(
             select(Character).where(
@@ -1229,13 +1355,41 @@ class CharacterService:
         ).all()
         expected_tags = sorted(tags or [])
         for character in rows:
+            existing_sheet = dict(character.sheet_json or {})
+            expected_sheet = dict(sheet or {})
+            if ignore_theme_color:
+                existing_sheet.pop("theme_color", None)
+                expected_sheet.pop("theme_color", None)
             if (
-                character.sheet_json == sheet
+                existing_sheet == expected_sheet
                 and (character.origin or "lobby") == origin
                 and sorted(character.tags_json or []) == expected_tags
             ):
                 return character
         return None
+
+    @staticmethod
+    def _used_theme_colors(
+        session: Session,
+        profile_id: int,
+        *,
+        exclude_character_id: int | None = None,
+    ) -> set[str]:
+        rows = session.scalars(
+            select(Character).where(
+                Character.profile_id == profile_id,
+                Character.status != "deleted",
+            )
+        ).all()
+        colors: set[str] = set()
+        for row in rows:
+            if exclude_character_id is not None and row.id == exclude_character_id:
+                continue
+            sheet = row.sheet_json if isinstance(row.sheet_json, dict) else {}
+            color = str(sheet.get("theme_color") or "").strip()
+            if is_valid_theme_color(color):
+                colors.add(color.lower())
+        return colors
 
     def _resolve(
         self, session: Session, profile_id: int
@@ -1505,6 +1659,7 @@ class CharacterService:
             "retained": "retained" in set(character.tags_json or []),
             "favorite": bool(character.is_favorite),
             "avatar": sheet.get("avatar"),
+            "theme_color": str(sheet.get("theme_color") or ""),
             "occupation": sheet.get("occupation") or sheet.get("class") or "",
             "background": background_text,
         }

@@ -8,6 +8,7 @@ from app.infrastructure.db.models import Profile, Room, RoomMember
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
+from support import inline_character
 
 
 class GmMessageLLM:
@@ -61,7 +62,7 @@ def _setup_room(dm_mode: bool = False) -> tuple[int, int, int]:
             content_pack_id="custom_lighthouse",
             story_source="generated",
             tags=["urban_legend", "investigation", "dark"],
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
             dm_mode=dm_mode,
         )
     )
@@ -111,7 +112,7 @@ def test_human_gm_channel_and_player_consent_reveal() -> None:
     room_id, host_profile, second_profile = _setup_room(dm_mode=True)
     service = GameService()
     RoomService().set_room_character(
-        room_id, second_profile, {"source": "pregen", "id": "reporter"}
+        room_id, second_profile, inline_character()
     )
     with db_session() as session:
         member = session.scalar(select_member(room_id, second_profile))

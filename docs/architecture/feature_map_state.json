@@ -1,0 +1,1131 @@
+{
+  "schema_version": 1,
+  "title": "TRPG Agent 平台功能图谱",
+  "description": "基于真实运行服务 + 浏览器 E2E（真实 deepseek-flash 模型）验证的平台功能图谱。feature 的 steps 对应 E2E 报告的步骤键；后续新增功能只需在 registry 增补节点并补充/复用 E2E 步骤，再运行 scripts/platform_feature_map.py update。",
+  "updated_at": "2026-12-22T06:22:45.539848+00:00",
+  "report_path": "data/golden/eval/platform_feature_map_e2e_20261222.json",
+  "run": {
+    "generated_at": "2026-12-22T06:19:11.276Z",
+    "legacy_base_url": "http://127.0.0.1:8904",
+    "react_base_url": "http://127.0.0.1:5192",
+    "models": {
+      "story_draft_model": "deepseek-flash",
+      "character_agent_model": "deepseek-flash",
+      "llm_provider": "openai_compatible"
+    },
+    "passed": true,
+    "errors": [],
+    "steps": {
+      "health_api": {
+        "passed": true,
+        "duration_ms": 52,
+        "error": null,
+        "evidence": {
+          "health": "ok",
+          "rulesets": [
+            "coc7e",
+            "custom_d100",
+            "d100_core",
+            "dnd5e_srd"
+          ],
+          "portal_modes": []
+        }
+      },
+      "legacy_login_modes": {
+        "passed": true,
+        "duration_ms": 1903,
+        "error": null,
+        "evidence": {
+          "registered_email": "feature-e2e-1797920353837@example.com",
+          "token_stored": true,
+          "mode_cards": [
+            "CoC 功能图谱验收·CoC 宇宙恐怖 黑暗 调查 角色 0 个 最近：暂无冒险",
+            "DnD 功能图谱验收·DnD 奇幻 史诗 战斗 角色 0 个 最近：暂无冒险",
+            "自定义 功能图谱验收·自定义 悬疑 角色驱动 调查 角色 0 个 最近：暂无冒险"
+          ],
+          "lobby_label": "自定义 大厅 · 功能图谱验收·自定义"
+        }
+      },
+      "lobby_hub": {
+        "passed": true,
+        "duration_ms": 856,
+        "error": null,
+        "evidence": {
+          "quick_match_tags": 40,
+          "room_filter_tags": 40,
+          "drawers": [
+            "characters",
+            "warehouse",
+            "friends"
+          ]
+        }
+      },
+      "create_room_options": {
+        "passed": true,
+        "duration_ms": 121,
+        "error": null,
+        "evidence": {
+          "play_modes": [
+            "饰演（角色与故事环环相扣）",
+            "调查（角色只作调查员层次）"
+          ],
+          "host_modes": [
+            "AI GM",
+            "房主 GM + AI 辅助"
+          ],
+          "story_sources": [
+            "按标签生成",
+            "官方预设"
+          ]
+        }
+      },
+      "investigation_room_real": {
+        "passed": true,
+        "duration_ms": 25619,
+        "error": null,
+        "evidence": {
+          "room_id": 171,
+          "create_and_start_ms_before_action": 25205,
+          "room_meta": "自定义 d100（新版） 2.0 · 目标 30 分钟 · 调查模式 · 等待开始",
+          "prep_synopsis_in_chat": true,
+          "synopsis_leak_absent": true,
+          "synopsis_title_matches_room_title": true,
+          "prep_kp_chat_ok": true,
+          "prep_kp_reply_preview": "1. 故事梗概：雨夜港口的旧仓库接连有人失踪，调查者要查清“潮汐”与“钟声”背后的真相，走悬疑与推理的路线，整体基调偏暗。 2. 当前状态：故事仍在筹备阶段，正式节点尚未生成；线索和队伍都还是空的。 3. 已公开的还有两位相关人物：了解失踪事件的「知情者」，以及见过异常却回避作证的「沉默的见证人」。 4. 待角色与 GM 确认后，才会进入正式调查；具体真相现在不便细说，可以在游戏内自行查证。",
+          "creating_overlay_ok": true,
+          "creating_overlay_visible": true,
+          "creating_overlay_hidden_after_enter": true,
+          "creating_overlay_text": "故事正在生成中 正在编织梗概、场景与开场，完成后自动进入房间…",
+          "waiting_chat_preview": "GM（AI）《E2E 调查模式 1797920353837》 梗概：玩家的冒险设想：雨夜港口旧仓库连续有人失踪，调查者要查清潮汐与钟声背后的真相。在此前提下，一场悬疑风格的故事：线索、秘密与反转。核心玩法围绕调查展开（线索搜集与推理），整体基调黑暗。",
+          "generated_preset_pool_empty": true,
+          "generated_pending_default": true,
+          "host_character_created": true,
+          "host_character_name": "E2E 调查员 3837",
+          "play_mode_shown": true,
+          "player_injection_switch_hidden": true,
+          "player_prep_panel_hidden": true,
+          "waiting_chat_ok": true,
+          "opening_preview": "GM 雨夜，港口旧仓库的铁门半掩，月亮被云压得很低。你们先到，脚下的积水映着门缝里漏出的光，风里有一股潮腥味。 过了一会儿，一个克制的声音从阴影里响起：“别急着下结论。”对方没有走近；远处，另一个人背靠着集装箱，冷淡地避开了目光。你们要先从哪里查起？换一种写法",
+          "action": "我检查灯塔入口的门锁和台阶上的灰尘，寻找最近有人来过的痕迹。",
+          "narration_count": 2,
+          "action_narration_preview": "GM 你们蹲到台阶边细看，那扇门锁早被换过，锈迹新旧驳杂，落尘被雨水抹匀，看不出谁最近踩过。弯腰久了，头顶传来一声极轻的“咔哒”，抬头时只剩檐口滴水，四下又静下来。 “知情者”在几步外停住，克制地低声说：别急着下结论。另一边的见证人却把脸转向海面。眼下你们是想换个角度再查一遍，还是先开口问问这两人？场景推进 1/2换一种写法",
+          "message_kinds": [
+            "message narration has-agent-feedback",
+            "message player",
+            "message dice"
+          ],
+          "model_fallback_detected": false,
+          "system_messages": [],
+          "side_panels": {
+            "character": true,
+            "backpack": true,
+            "map": true,
+            "map_preview": "入口 town E2E 调查员 3837 迷雾 未探索 迷雾 未探索 迷雾 未探索",
+            "notebook": true
+          },
+          "message_feedback_ok": true,
+          "message_feedback_payload": "{\"id\":116,\"room_id\":171,\"target_type\":\"message\",\"target_id\":\"agent:host_agent:6176\",\"dimension\":\"helpful\",\"score\":5,\"agent_type\":\"host_agent\",\"message_id\":\"6176",
+          "message_feedback_panel_error": ""
+        }
+      },
+      "roleplay_story_recommendation_real": {
+        "passed": true,
+        "duration_ms": 34624,
+        "error": null,
+        "evidence": {
+          "prep_synopsis_in_chat": true,
+          "recommendation_status": 200,
+          "recommendation_source": "model",
+          "story_context_present": true,
+          "recommended_role_titles": [
+            "调查者"
+          ],
+          "recommendation_reply_preview": "本局发生在风暴潮将至的旧码头：三名居民接连失踪，灯塔守夜人藏着数十年的秘密。以下三个方向都适合你，玩法定位各有侧重： 1. 港务局海难档案员（前海岸警卫队搜救员）——掌握潮汐、航标与旧事故报告，靠“纸面证据”推进，适合喜欢追查记录、拼接时间线的玩家。玩法定位：查案与现场判断。 2. 本地报社记者——消息灵通、擅长撬开“沉默的见证人”的嘴，社会资源与谈判能力强，适合偏社交与施压的玩家。玩法定位：舆论、套话、施压。 3. 灯塔助理，守夜人门下的学徒——最接近秘密源头，靠亲历…",
+          "sheet_name": "Henrik Voss",
+          "sheet_occupation": "港务局海难档案员",
+          "character_avatar_theme_color_ok": true,
+          "character_avatar_present": true,
+          "character_theme_color": "#e07a5f",
+          "apply_suggestion_visible": true,
+          "conversation_restored": true,
+          "reopened_apply_visible": true,
+          "recommendation_request_count": 1,
+          "recommendation_cached": true,
+          "ai_added_status": 200,
+          "ai_character_hidden": true,
+          "ai_visible_info": true,
+          "ai_character_name": "Ines Kavanaugh",
+          "ai_character_occupation": "验潮站技术员",
+          "ai_character_theme_color": "#4fb3e8",
+          "recommendation_theme_color": "#e07a5f",
+          "ai_regenerate_theme_color": "#d65db1",
+          "ai_add_button_busy_label": true,
+          "ai_add_cursor_waiting": true,
+          "manual_ai_edit_status": 403,
+          "manual_ai_edit_error": "AI_CHARACTER_MANAGED",
+          "ai_regenerate_status": 200,
+          "ai_regenerate_hidden": true,
+          "ai_regenerate_visible_info": true,
+          "ai_regenerate_button_busy_label": true,
+          "ai_regenerate_cursor_waiting": true
+        }
+      },
+      "preset_host_dm_skip_prep": {
+        "passed": true,
+        "duration_ms": 1707,
+        "error": null,
+        "evidence": {
+          "story_prep_hidden": true,
+          "preset_play_mode_hidden": true,
+          "waiting_status": "主持人 1 位 · 玩家 0 名已加入"
+        }
+      },
+      "roleplay_prep_modal_real": {
+        "passed": true,
+        "duration_ms": 40346,
+        "error": null,
+        "evidence": {
+          "horizontal_layout": true,
+          "story_chat_sources": [
+            "llm_story_prep",
+            "llm_story_prep"
+          ],
+          "candidate_source": "model",
+          "layout": {
+            "columns": "583.547px 402.453px",
+            "children": [
+              {
+                "x": 219,
+                "y": 121,
+                "width": 583.546875,
+                "height": 1074.65625
+              },
+              {
+                "x": 818.546875,
+                "y": 121,
+                "width": 402.453125,
+                "height": 236.28125
+              }
+            ],
+            "panel": {
+              "width": 1040,
+              "height": 880
+            }
+          },
+          "first_prep_reply_preview": "故事生成 Agent 抱歉，上一条被截断。下面重发一份完整筹备建议，仍按饰演模式打磨。 一、开场与倒计时。把“三小时”做成可见的潮位刻度：开场「潮漫木桩」约剩三小时，之后依次是「码头外沿漫水」「礁石路被淹」「灯塔底层进水」三个硬节点。每到节点永久关闭一处区域，该区域未取的线索要么回收、要么彻底消失，取舍因此有真实代价。开场“有人比你先到”的湿脚印，建议连成一条物证链：脚印由码头向内、途中变拖痕、末端指向管理房后门被撬的锁；脚印一小时内会被潮水抹平，甚至可由调查者自己踩乱…",
+          "chat_reply_preview": "故事生成 Agent {\"narration\":\"收到，按“独立调查事件”收紧：把原来偏氛围的悬疑改成一条可走通、可倒查的取证链，压力来自潮位与证物消失，而不是鬼怪。以下可直接替换或填入 brief。\\n\\n一、收紧后的梗概（建议直接替换 synopsis）\\n「满潮前三个小时，独立调查者必须查清旧码头三起失踪案的因果。警方以意外溺水结案，留下三处疑点：三人的出港记录被同一笔迹划掉、码头管理房的潮汐表被改早半小时、一名失踪者遗留的锈蚀钥匙能打开储物棚第七排。钥匙指向一只…",
+          "candidate_preview": "玛伦·林德奎斯特 · 港务局档案与潮汐记录员 在旧码头片区长大，父亲做了一辈子驳船工，母亲在鱼市记账。她出于习惯进了港务局，管的是潮汐表、船籍登记和旧航次档案——别人觉得沉闷的活计，她做得比谁都快。三年前旧码头一带开始有人失踪，她的登记簿上多出几行永远没有返航记录的船名，她开始在下班后独自翻自己的档案。同事说她冷静、话少、记性好；也知道她一旦问起什么，就不会停。她习惯先护住身边的人，再谈真相，这让她常常在关键处沉默。 暗线：她比所有人更早注意到——失踪者名单里第一个名字…",
+          "candidate_secret_visible_to_kp": true,
+          "waiting_candidates": 1,
+          "kp_injection_visible": true,
+          "kp_injection_default": "default",
+          "kp_injection_after_set_none": "none"
+        }
+      },
+      "ending_retain_real": {
+        "passed": true,
+        "duration_ms": 1149,
+        "error": null,
+        "evidence": {
+          "room_title": "E2E 调查模式 1797920353837",
+          "reenter_button": "继续",
+          "ended_meta": "自定义 d100（新版） 2.0 · 目标 30 分钟 · 调查模式 · 已结束",
+          "feedback_rows": 5,
+          "feedback_saved": true,
+          "retain_visible": true,
+          "retain_ok": true,
+          "ending_modal_in_this_run": false
+        }
+      },
+      "items_warehouse_real": {
+        "passed": true,
+        "duration_ms": 4698,
+        "error": null,
+        "evidence": {
+          "room_id": 175,
+          "room_code": "DIK1EV",
+          "module": "the_sleepless_castle",
+          "backpack_items_before_deposit": 4,
+          "deposited_item": "档案箱",
+          "deposit_ok": true,
+          "warehouse_roundtrip_ok": true
+        }
+      },
+      "host_dm_multiplayer_gm_assist": {
+        "passed": true,
+        "duration_ms": 34060,
+        "error": null,
+        "evidence": {
+          "room_id": 176,
+          "second_player_registered": true,
+          "character_approved": true,
+          "gm_approval_enabled": true,
+          "pending_action_text": "我检查钟楼门口的台阶与门锁。",
+          "gm_assist_reply_preview": "GM 助手 建议第一段：优先让玩家在仓库里找撬棍，而不是硬推铁门。翻找时加一点细微反馈，比如架子松动的声音、仓库另一头有东西移位的轻响，说明有东西在回应他们；守塔人本来就警惕外人下去，这时可以用“刚离开不久”的余温、潮气和留在门边的痕迹来暗示他还在附近。记者的职业习惯也许会让玩家想记录或拍照，这正好能带出一点时间压力，但不要逼玩家去做。 建议第二段：铁门打开后，下一处调查最好落在值班室被水泡过的日志上，而不是继续围着门打转。日志里能读出的关键页是控制台三个开关的顺序，如…",
+          "approved_narration_preview": "GM 台阶上的雨水被搅开过，一道比鞋底更窄的水印从门口斜进走廊，末端被风干了一半。门锁是插销式的，锈得发红，锁舌卡死了；门框上却有几道新蹭掉的漆，像有人从里面急着推过它。 潮气从门缝底下渗出来，比外面的雨还冷。仓库在走廊另一头，那里据说有把旧撬棍——你们是先去取它，还是就着现在的位置硬推这门？检定成功换一种写法",
+          "solo_action_status": 200,
+          "split_scene_rows": 1,
+          "split_scene_preview": "地下室 · 记者 · 地下室铁门 进行中",
+          "player_errors": []
+        }
+      },
+      "ending_modal_real": {
+        "passed": true,
+        "duration_ms": 47279,
+        "error": null,
+        "evidence": {
+          "room_id": 177,
+          "room_code": "Z8KSG4",
+          "ended_at_action": "我熄灭灯塔，放走下面的东西",
+          "ending_badge": "达成结局「你熄灭了灯塔，放走了被压在下面的东西。」 · 预设结局",
+          "ending_meta": "自定义 d100（新版） 2.0 · 目标 30 分钟 · 预设故事 · 已结束",
+          "ending_title": "达成结局：你熄灭了灯塔，放走了被压在下面的东西。",
+          "ending_summary_preview": "你熄灭了灯塔，放走了被压在下面的东西。",
+          "ending_epilogue_preview": "天亮时海面异常平静。守塔人回来了，但他的眼睛一直看着海底。"
+        }
+      },
+      "blueprint_longform_api": {
+        "passed": true,
+        "duration_ms": 523,
+        "error": null,
+        "evidence": {
+          "room_id": 178,
+          "stage_count": 6,
+          "after_reject_blueprint_status": "reviewing",
+          "approved_stage_statuses": [
+            "approved",
+            "approved",
+            "approved",
+            "approved",
+            "approved",
+            "approved"
+          ],
+          "whole_blueprint_status": "approved",
+          "longform_start_stage": "theme",
+          "recorded_theme_status": "draft",
+          "blocked_guard_status": 422,
+          "blocked_guard_error": "LONGFORM_PREVIOUS_NOT_APPROVED",
+          "after_theme_approve_stage": "world",
+          "locked_status": "locked",
+          "longform_summary": {
+            "status": "in_progress",
+            "current_stage": "world",
+            "stages": {
+              "theme": {
+                "status": "approved",
+                "version": 1
+              },
+              "world": {
+                "status": "pending",
+                "version": 0
+              },
+              "characters": {
+                "status": "pending",
+                "version": 0
+              },
+              "outline": {
+                "status": "pending",
+                "version": 0
+              },
+              "chapter_outline": {
+                "status": "pending",
+                "version": 0
+              },
+              "scene_cards": {
+                "status": "pending",
+                "version": 0
+              },
+              "prose_draft": {
+                "status": "pending",
+                "version": 0
+              },
+              "review_final": {
+                "status": "pending",
+                "version": 0
+              }
+            }
+          }
+        }
+      },
+      "react_lobby_modal": {
+        "passed": true,
+        "duration_ms": 1732,
+        "error": null,
+        "evidence": {
+          "registered_email": "react-feature-1797920353837@example.com",
+          "mode_cards": 3,
+          "preset_play_mode_hidden": true,
+          "play_mode_options": [
+            "饰演（角色与故事环环相扣）",
+            "调查（角色只作调查员层次）"
+          ],
+          "lobby_has_warehouse": true,
+          "errors": []
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "id": "L1",
+      "title": "L1 入口、接口与账号",
+      "summary": "账号注册/登录、三模式门户、健康检查与规则目录、React 独立入口"
+    },
+    {
+      "id": "L2",
+      "title": "L2 大厅、房间与席位",
+      "summary": "大厅检索与标签、快速匹配、角色库/局外仓库/好友、建房选项、等待区、玩法模式与 KP 注入"
+    },
+    {
+      "id": "L4",
+      "title": "L4 故事准备与内容包",
+      "summary": "生成式故事 draft/正式故事、故事筹备横版对话、筹备候选角色生成、发布房间"
+    },
+    {
+      "id": "L5",
+      "title": "L5 对局编排与主持",
+      "summary": "开局开场、行动 SSE、真实模型叙事、骰子/检定消息、侧栏角色/背包/地图/笔记本"
+    },
+    {
+      "id": "L10",
+      "title": "L10 双前端（Legacy HTML + React）",
+      "summary": "旧版 HTML/JS 与 React 独立构建共用同一套 API 与账号体系"
+    },
+    {
+      "id": "L11",
+      "title": "L11 跨层治理与待补 E2E",
+      "summary": "功能图谱更新链路，以及尚未纳入本次真实 E2E 的平台能力（待后续补步骤）"
+    }
+  ],
+  "features": [
+    {
+      "id": "health_catalog",
+      "group": "L1",
+      "title": "服务健康检查与规则/内容目录",
+      "entry": "GET /health · GET /api/v1/rulesets",
+      "steps": [
+        "health_api"
+      ],
+      "step_results": [
+        {
+          "key": "health_api",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "auth_session",
+      "group": "L1",
+      "title": "真实账号注册与登录会话",
+      "entry": "POST /api/v1/auth/register · 旧版登录门 / React 注册",
+      "steps": [
+        "legacy_login_modes",
+        "react_lobby_modal"
+      ],
+      "step_results": [
+        {
+          "key": "legacy_login_modes",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "react_lobby_modal",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "health_catalog"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "portal_modes",
+      "group": "L1",
+      "title": "三模式入口（CoC / DnD / 自定义）",
+      "entry": "模式选择页（旧版 .mode-card / React ModePage）",
+      "steps": [
+        "legacy_login_modes",
+        "react_lobby_modal"
+      ],
+      "step_results": [
+        {
+          "key": "legacy_login_modes",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "react_lobby_modal",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "auth_session"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "lobby_hub",
+      "group": "L2",
+      "title": "大厅检索、标签筛选与快速匹配",
+      "entry": "大厅房间列表 / 快速匹配弹窗 / 标签筛选",
+      "steps": [
+        "lobby_hub"
+      ],
+      "step_results": [
+        {
+          "key": "lobby_hub",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "portal_modes"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "lobby_drawers",
+      "group": "L2",
+      "title": "角色库 / 局外仓库 / 好友入口",
+      "entry": "大厅顶栏抽屉：我的角色、局外仓库、好友",
+      "steps": [
+        "lobby_hub"
+      ],
+      "step_results": [
+        {
+          "key": "lobby_hub",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "lobby_hub"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "room_create_options",
+      "group": "L2",
+      "title": "创建房间选项（故事来源/主持模式/玩法模式）",
+      "entry": "POST /api/v1/rooms · 建房弹窗",
+      "steps": [
+        "create_room_options",
+        "react_lobby_modal"
+      ],
+      "step_results": [
+        {
+          "key": "create_room_options",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "react_lobby_modal",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "auth_session"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "play_mode_investigation",
+      "group": "L2",
+      "title": "调查模式：角色只作调查员层次、默认不注入",
+      "entry": "play_mode=investigation · 玩家侧隐藏注入切换",
+      "steps": [
+        "create_room_options",
+        "investigation_room_real"
+      ],
+      "step_results": [
+        {
+          "key": "create_room_options",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "room_create_options"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "play_mode_roleplay",
+      "group": "L2",
+      "title": "饰演模式：角色与故事高耦合、默认注入",
+      "entry": "play_mode=roleplay · 横版筹备与候选角色",
+      "steps": [
+        "create_room_options",
+        "roleplay_prep_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "create_room_options",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "roleplay_prep_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "room_create_options"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "waiting_room_flow",
+      "group": "L2",
+      "title": "等待区成员、准备与开局",
+      "entry": "等待区成员列表 / 准备按钮 / 开始游戏",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "step_results": [
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "room_create_options"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "waiting_chat",
+      "group": "L2",
+      "title": "等待区聊天",
+      "entry": "等待区聊天输入框",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "step_results": [
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "waiting_room_flow"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "preset_host_dm",
+      "group": "L2",
+      "title": "预设故事 + 房主主持人跳过故事筹备",
+      "entry": "story_source=preset + dm_mode=true",
+      "steps": [
+        "preset_host_dm_skip_prep"
+      ],
+      "step_results": [
+        {
+          "key": "preset_host_dm_skip_prep",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "room_create_options"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "preset_investigator_rule",
+      "group": "L2",
+      "title": "预设故事隐藏玩法模式选择；非预设角色视为调查员默认不注入",
+      "entry": "创建房间弹窗（旧版/React）+ 房间注入策略",
+      "steps": [
+        "preset_host_dm_skip_prep",
+        "react_lobby_modal"
+      ],
+      "step_results": [
+        {
+          "key": "preset_host_dm_skip_prep",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "react_lobby_modal",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "room_create_options"
+      ],
+      "note": "E2E 验证预设故事下不显示玩法模式选择、非预设提示可见；后端注入规则由单测覆盖：预设角色沿用默认，非预设角色默认 none，KP 显式覆盖优先。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "prep_candidates",
+      "group": "L4",
+      "title": "筹备候选角色：按需生成、选用与暗线可见性",
+      "entry": "POST /rooms/{id}/prep-characters/generate · 横版筹备弹窗 / 等待区",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "roleplay_prep_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "play_mode_roleplay"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "kp_injection_policy",
+      "group": "L2",
+      "title": "人类 KP 注入策略（优先级高于玩法模式默认）",
+      "entry": "PUT /rooms/{id}/story-injection · 等待区 KP 注入下拉",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "roleplay_prep_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "play_mode_roleplay"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "story_generation",
+      "group": "L4",
+      "title": "生成式故事 draft 与开局正式故事（真实模型）",
+      "entry": "POST /rooms 生成 draft · 开局 finalize 正式故事",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "step_results": [
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "room_create_options"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "story_prep_modal",
+      "group": "L4",
+      "title": "故事筹备横版弹窗与真实筹备对话",
+      "entry": "POST /rooms/{id}/story-chat · 横版弹窗（左对话/右候选+发布）",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "roleplay_prep_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "play_mode_roleplay"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "prep_character_agent",
+      "group": "L4",
+      "title": "筹备 Agent 调用角色 Agent 生成候选角色",
+      "entry": "POST /rooms/{id}/prep-characters/generate（真实角色 Agent）",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "roleplay_prep_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "story_prep_modal"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "publish_room",
+      "group": "L4",
+      "title": "确认筹备稿并发布房间",
+      "entry": "POST /rooms/{id}/publish",
+      "steps": [
+        "roleplay_prep_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "roleplay_prep_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "story_prep_modal"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "game_start_opening",
+      "group": "L5",
+      "title": "开局与开场叙事（真实模型）",
+      "entry": "POST /rooms/{id}/start · 开场旁白",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "step_results": [
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "waiting_room_flow",
+        "story_generation"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "action_sse_real",
+      "group": "L5",
+      "title": "玩家行动提交、SSE 流式与真实模型回合叙事",
+      "entry": "POST /rooms/{id}/actions/stream · 行动输入框",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "step_results": [
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "game_start_opening"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "game_sidebar",
+      "group": "L5",
+      "title": "对局侧栏：角色面板、背包、地图、笔记本",
+      "entry": "侧栏角色 / 背包 / 地图 / 笔记本",
+      "steps": [
+        "investigation_room_real"
+      ],
+      "step_results": [
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "game_start_opening"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "react_frontend",
+      "group": "L10",
+      "title": "React 独立前端入口、大厅与建房弹窗",
+      "entry": "React Vite 前端（与旧版共用 API 与账号）",
+      "steps": [
+        "react_lobby_modal"
+      ],
+      "step_results": [
+        {
+          "key": "react_lobby_modal",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "portal_modes"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "legacy_frontend",
+      "group": "L10",
+      "title": "旧版 HTML/JS 前端完整主流程",
+      "entry": "app/static 旧版入口（legacy 模式）",
+      "steps": [
+        "legacy_login_modes",
+        "lobby_hub",
+        "investigation_room_real",
+        "roleplay_prep_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "legacy_login_modes",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "lobby_hub",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "roleplay_prep_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "portal_modes"
+      ],
+      "note": "",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "feature_map_update",
+      "group": "L11",
+      "title": "功能图谱 E2E 报告自动更新链路",
+      "entry": "scripts/platform_feature_map_e2e.cjs + scripts/platform_feature_map.py",
+      "steps": [],
+      "step_results": [],
+      "depends_on": [],
+      "note": "由本次交付的脚本与报告产物验证；不单独消耗 LLM 步骤。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "gm_assist_host_dm",
+      "group": "L11",
+      "title": "人类 KP 的 AI 辅助与角色审批",
+      "entry": "GM Assist 面板 / 角色审批",
+      "steps": [
+        "host_dm_multiplayer_gm_assist"
+      ],
+      "step_results": [
+        {
+          "key": "host_dm_multiplayer_gm_assist",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "waiting_room_flow"
+      ],
+      "note": "覆盖：第二玩家加入、角色批准、开启行动审批、人类 KP AI 辅助真实回复、批准玩家行动。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "ending_and_retain",
+      "group": "L11",
+      "title": "对局结束、赛后评价与保留角色",
+      "entry": "结束对局 / 赛后反馈面板 / 保留角色",
+      "steps": [
+        "ending_retain_real"
+      ],
+      "step_results": [
+        {
+          "key": "ending_retain_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "action_sse_real"
+      ],
+      "note": "覆盖：结束对局 → 赛后评分提交 → 保留角色入库；终局节点结局弹窗另见待补节点。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "split_scenes_multiplayer",
+      "group": "L11",
+      "title": "多人/分头场景与独立行动隔离",
+      "entry": "分头场景 / solo 行动",
+      "steps": [
+        "host_dm_multiplayer_gm_assist"
+      ],
+      "step_results": [
+        {
+          "key": "host_dm_multiplayer_gm_assist",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "game_start_opening"
+      ],
+      "note": "覆盖：双浏览器上下文（KP + 第二玩家）加入/批准/开局，玩家单独行动后出现分头场景；第三方视角隔离未覆盖。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "items_warehouse_flow",
+      "group": "L11",
+      "title": "道具背包使用与局外仓库流转",
+      "entry": "背包 / 局外仓库 / 存取",
+      "steps": [
+        "items_warehouse_real"
+      ],
+      "step_results": [
+        {
+          "key": "items_warehouse_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "game_sidebar"
+      ],
+      "note": "覆盖：CoC 全预设《黑鸦堡的雨夜》局内个人背包（4 件随身物品）→ 存入账号仓库 → 移入背包 → 移回仓库（真实 UI）。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "feedback_flywheel",
+      "group": "L11",
+      "title": "玩家反馈采集与飞轮评测",
+      "entry": "赞/踩反馈 / 飞轮报告",
+      "steps": [
+        "investigation_room_real",
+        "ending_retain_real"
+      ],
+      "step_results": [
+        {
+          "key": "investigation_room_real",
+          "passed": true,
+          "missing": false
+        },
+        {
+          "key": "ending_retain_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [],
+      "note": "覆盖：单条 Agent 输出赞/踩反馈与赛后分维度评分；离线飞轮评估由 CI/脚本另外验证。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "story_blueprint_longform",
+      "group": "L11",
+      "title": "故事蓝图阶段审批与长档分层生成",
+      "entry": "Blueprint / Longform / 分层 LLM",
+      "steps": [
+        "blueprint_longform_api"
+      ],
+      "step_results": [
+        {
+          "key": "blueprint_longform_api",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "story_generation"
+      ],
+      "note": "通过已认证真实 API 验证：蓝图阶段驳回/批准、整份批准与锁定、长篇 8 环节启动/记录/顺序守卫/批准；无独立前端页面。",
+      "status": "verified",
+      "status_label": "已验证"
+    },
+    {
+      "id": "ending_modal_choices",
+      "group": "L11",
+      "title": "终局节点与结局弹窗",
+      "entry": "终局节点 resolve / 结局弹窗 / 末尾评价入口",
+      "steps": [
+        "ending_modal_real"
+      ],
+      "step_results": [
+        {
+          "key": "ending_modal_real",
+          "passed": true,
+          "missing": false
+        }
+      ],
+      "depends_on": [
+        "action_sse_real"
+      ],
+      "note": "覆盖：预设《灯塔最后一夜》真实推进到终局节点，结局徽标、尾声入口与结局弹窗展示。",
+      "status": "verified",
+      "status_label": "已验证"
+    }
+  ]
+}

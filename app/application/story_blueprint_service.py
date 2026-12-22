@@ -108,7 +108,14 @@ class StoryBlueprintService:
                 ).get("title")
                 or ""
             ).strip()
-            if title:
+            title_source = str(
+                ((room.state_json or {}).get("title_source") if isinstance(room.state_json, dict) else "")
+                or ""
+            )
+            if title and title_source not in {
+                "title_agent",
+                "title_agent_fallback",
+            }:
                 room.title = title
         else:
             run_sheet = copy.deepcopy(run_sheet)

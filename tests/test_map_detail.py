@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from support import inline_character
+
 
 def _custom_profile(client: TestClient) -> dict:
     profiles = client.get("/api/v1/me/profiles").json()["items"]
@@ -16,7 +18,7 @@ def test_zone_detail_uses_tags_time_and_clues(client: TestClient) -> None:
             "content_pack_id": "custom_lighthouse",
             "story_source": "generated",
             "tags": ["mystery", "investigation", "dark"],
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     ).json()
     room_id = created["session_id"]
@@ -60,7 +62,7 @@ def test_unknown_zone_returns_404(client: TestClient) -> None:
             "content_pack_id": "custom_lighthouse",
             "story_source": "generated",
             "tags": ["mystery"],
-            "character": {"source": "pregen", "id": "reporter"},
+            "character": inline_character(),
         },
     ).json()
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from app.application.flywheel_service import (
     aggregate,
     compare_to_baseline,
@@ -498,3 +500,45 @@ def test_agent_baseline_compare_and_promotion_are_independent() -> None:
     assert agent_promotion_decision(kp_cur, kp_base, "kp_agent", cmp_kp)[
         "decision"
     ] == "promote"
+
+
+def test_narrative_quality_metrics_reads_platform_evaluations(tmp_path) -> None:
+    from app.application.flywheel_service import narrative_quality_metrics
+
+    sample = {
+        "evaluation_id": 11,
+        "report": {
+            "story": {"title": "测试故事"},
+            "rubric_version": "narrative_quality.v1",
+            "llm": {
+                "status": "used",
+                "model": "fake-model",
+                "dimensions": {
+                    "content_fidelity": {"score": 3},
+                    "clue_diversity": {"score": 4},
+                },
+            },
+            "findings": [
+                {"dimension": "clue_diversity", "severity": "warning"},
+                {"dimension": "content_fidelity", "severity": "error"},
+            ],
+            "deidentified_experiences": [{"pattern": "p"}, {"pattern": "q"}],
+            "revision": {"source_evaluation_id": 10},
+            "overall": {
+                "score": 55,
+                "passed": False,
+                "hard_gate_failed": ["fidelity.title_truth_missing_anchors"],
+            },
+        },
+    }
+    (tmp_path / "narrative_quality_platform_demo.json").write_text(
+        json.dumps(sample, ensure_ascii=False), encoding="utf-8"
+    )
+    metrics = narrative_quality_metrics(tmp_path)
+    assert metrics["samples"] == 1
+    assert metrics["passed"] == 0
+    assert metrics["average_score"] == 55.0
+    assert metrics["dimension_average_scores"]["content_fidelity"] == 3.0
+    assert metrics["hard_gate_failure_counts"]["fidelity.title_truth_missing_anchors"] == 1
+    assert metrics["revision_linked_samples"] == 1
+    assert metrics["sources"][0]["experiences"] == 2

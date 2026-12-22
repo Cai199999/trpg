@@ -145,6 +145,17 @@ export async function replySecretThread(
   );
 }
 
+export async function sendKpOocChat(
+  roomId: number,
+  profileId: number,
+  text: string
+): Promise<RoomView> {
+  return request<RoomView>(`/api/v1/rooms/${roomId}/kp-chat`, {
+    method: "POST",
+    body: JSON.stringify({ profile_id: profileId, text }),
+  });
+}
+
 export async function sendDiscussion(
   roomId: number,
   profileId: number,

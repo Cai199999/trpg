@@ -289,3 +289,11 @@ git revert <commit>
    - 筹备区角色的**故事可见**；
    - 角色的**暗线只有在全部玩家进入准备模式（准备阶段/准备区）后，才对对应玩家可见**；
    - 暗线仅对该玩家可见，不对其他玩家公开；KP 侧可见性按既有 KP 权限保留。
+
+### 五、2026-12-22 实现记录
+
+- 已按本节确认口径实现 `play_mode`（`investigation`/`roleplay`，旧房间默认 `roleplay`）、模式默认注入策略与人类 KP 覆盖（普通玩家前端不展示且后端 403 拒绝，KP 支持 `default` 清除覆盖）。
+- 调查模式故事生成（draft + 正式故事 + 分层 LLM）剥离玩家角色/party；饰演模式筹备提示要求占位角色可替换。
+- 故事筹备 Agent 支持按需调用角色 Agent 生成候选角色（`/rooms/{id}/prep-characters/generate`），候选角色故事可见、暗线仅 KP 或全部玩家准备后对选用者可见，完整角色卡不下发；玩家可通过 `/prep-characters/{id}/select` 选用。
+- 旧版与 React 的故事筹备改为横版弹窗，创建房间新增模式选择，等待区新增候选角色区与 KP 注入策略。
+- 验收：全量 969 passed；分层 PASS（11 层 / 153 模块）；`deepseek-flash` 真实验收 `data/golden/eval/play_mode_acceptance_20261222.json` `passed=true`（详见 `docs/memory/2026-12-22_play_mode_story_prep_acceptance.md`）。

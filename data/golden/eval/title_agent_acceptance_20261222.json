@@ -1,0 +1,35 @@
+{
+  "model": "deepseek-flash",
+  "room_id": 1,
+  "create_elapsed_seconds": 8.6,
+  "immediate": {
+    "title": "未命名故事",
+    "title_status": "pending",
+    "title_source": "title_agent"
+  },
+  "title_agent": {
+    "status": "done",
+    "title": "雾中灯塔播旧船名",
+    "error": "",
+    "elapsed_seconds": 0.83
+  },
+  "final": {
+    "title": "雾中灯塔播旧船名",
+    "title_status": "generated",
+    "title_source": "title_agent",
+    "title_agent_model": "deepseek-flash",
+    "run_sheet_title": "雾中灯塔播旧船名",
+    "outline_premise": "一名地方记者登上被海雾封锁的小岛追查失踪守塔人，却发现灯塔仍在播报十年前沉船的船名，必须拼出航道事故的真相。 角色剧情钩子：重要之人：失踪的守塔人；意义深长之地：海边的旧灯塔；珍贵之物：采访笔记本",
+    "outline_beats": [
+      "灯塔值班室：旧无线电自动循环播报船名，频率表与值班日志有明显缺页；你在采访笔记本中比对守塔人抄下的呼号，发现它指向十年前被改写过的航道记录。",
+      "渔村与旧码头：老渔民对那个船名闭口不谈，只肯指向退潮时才会露出的礁石；走访中可找到锈蚀船牌、半页潮汐表，或事故当晚含糊其辞的目击证词。",
+      "雾夜礁石区：跟随信号源靠近废弃灯室与礁石下的旧沉船残骸，发现播报装置和人为关闭灯塔的痕迹；守塔人的失踪似乎与掩盖事故的人有关，而潮水正在封住退路。"
+    ]
+  },
+  "user_title_case": {
+    "title": "我的测试标题",
+    "title_status": "fixed",
+    "title_source": "user"
+  },
+  "passed": true
+}

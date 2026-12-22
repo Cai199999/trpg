@@ -1,0 +1,234 @@
+{
+  "schema_version": "full_lifecycle_acceptance.v1",
+  "generated_at": "2026-12-22T09:21:28Z",
+  "profile": {
+    "id": 250,
+    "slot": "coc",
+    "email": "lifecycle-1797930746@example.com"
+  },
+  "room1": {
+    "id": 181,
+    "title": "潮汐钟楼的回声",
+    "markdown_path": "/home/admin1/Workspace/trpg-agent/docs/stories/flow_room1_潮汐钟楼的回声.md",
+    "character_id": 25,
+    "item": {
+      "id": 75,
+      "name": "潮汐表"
+    },
+    "warehouse_item_id": 18,
+    "retained_character": {
+      "id": 25,
+      "name": "林潮生",
+      "origin": "retained",
+      "tags": [
+        "retained"
+      ],
+      "adventure_count": 1
+    },
+    "evaluation": {
+      "evaluation_id": 9,
+      "artifact_id": 9,
+      "score": 80,
+      "passed": false,
+      "findings": [
+        "style.boilerplate_repetition",
+        "playtest.references_nonexistent_npc",
+        "playtest.failed_roll_advances_without_cost",
+        "playtest.short_session_and_repetitive_opening",
+        "prose.corrupted_or_ungrammatical_sentence",
+        "san.missing_trigger_and_consequence",
+        "npc.item_holder_location_mismatch",
+        "character.name_collision",
+        "style.boilerplate_repetition",
+        "clue.route_dependency_single_npc"
+      ],
+      "deidentified_experience_count": 7,
+      "markdown_path": "/home/admin1/Workspace/trpg-agent/docs/stories/flow_room1_潮汐钟楼的回声.md",
+      "report_path": "/home/admin1/Workspace/trpg-agent/data/golden/eval/full_flow_room1_eval_20261222.json"
+    },
+    "actions": [
+      "我检查钟楼入口的潮痕与门锁，向守钟人的学徒询问昨夜十三下钟声出现时他在哪里。",
+      "我登上塔顶查看守钟人的工具箱与钟绳磨损，寻找最近被人调试过的痕迹。"
+    ],
+    "narrations": [
+      "门缝内侧那道盐线呈锯齿状，从底槛往上数，指尖能摸到三道干痕，最上面一道还湿着。锁孔被盐垢堵死，钥匙插进半寸就顶住，转动时只剩干涩的摩擦声，没有松动。\n\n港务所的林干事站在门厅灯下，手里的册子合得很紧；你们提起昨夜那十三下钟声时，他只把册子往臂弯里一夹，说手续没说清之前，不便对外人多讲，随后便低头去看潮汐表边缘，不再应声。\n\n接下来，你们准备怎么做？",
+      "塔顶梯级又陡又涩，工具箱里的扳手、油壶都摆在原处，一段听不清的话那一段蒙着厚盐垢，你们凑近分辨了几遍，仍分不出哪道是新痕。杯里的凉茶早没了温度，杯沿盐渣一碰就落。\n\n退回门厅时，你们手上那张潮汐表还标着23:40与04:10两个刻度，钟绳偏离墙钩的绳痕也已记在纸上；可暗渠格栅里的吸拢声比方才沉了一拍，铁件钝响跟着短了一截。这段工夫里，下面是不是有人挪动了什么？"
+    ],
+    "markdown_chars": 30663
+  },
+  "improvement": {
+    "source_evaluation_id": 9,
+    "before_active_count": 16,
+    "before_fingerprint": "1d7e72334620cb39",
+    "after_active_count": 20,
+    "after_fingerprint": "25e785bedb21c40f",
+    "activated": [
+      {
+        "experience_id": 8,
+        "pattern_key": "template_boilerplate_repetition",
+        "dimension": "style_originality",
+        "status": "active",
+        "created": false
+      },
+      {
+        "experience_id": 66,
+        "pattern_key": "system_timestamp_repetition_misread_as_prose",
+        "dimension": "style_originality",
+        "status": "active",
+        "created": false
+      },
+      {
+        "experience_id": 67,
+        "pattern_key": "first_action_repeats_opening_details",
+        "dimension": "pacing_playtest",
+        "status": "active",
+        "created": false
+      },
+      {
+        "experience_id": 68,
+        "pattern_key": "failed_roll_still_advances_node_without_cost",
+        "dimension": "narrative_craft",
+        "status": "active",
+        "created": false
+      },
+      {
+        "experience_id": 69,
+        "pattern_key": "player_action_references_nonexistent_entity",
+        "dimension": "npc_specificity",
+        "status": "active",
+        "created": false
+      },
+      {
+        "experience_id": 70,
+        "pattern_key": "sanity_tag_without_mechanism",
+        "dimension": "san_endings",
+        "status": "active",
+        "created": false
+      },
+      {
+        "experience_id": 71,
+        "pattern_key": "key_route_clue_single_npc_dependency",
+        "dimension": "clue_diversity",
+        "status": "active",
+        "created": false
+      }
+    ]
+  },
+  "room2": {
+    "id": 182,
+    "title": "停摆渡口的湿脚印",
+    "markdown_path": "/home/admin1/Workspace/trpg-agent/docs/stories/flow_room2_停摆渡口的湿脚印.md",
+    "carried_character": {
+      "character_id": 25,
+      "character_name": "林潮生"
+    },
+    "carried_item": {
+      "warehouse_item_id": 18,
+      "room_item_id": 76,
+      "item_name": "潮汐表",
+      "container": "personal"
+    },
+    "evaluation": {
+      "evaluation_id": 10,
+      "artifact_id": 10,
+      "score": 82,
+      "passed": false,
+      "findings": [
+        "style.boilerplate_repetition",
+        "fidelity.evidence_owner_gap",
+        "fidelity.pair_count_mismatch",
+        "fidelity.rule_count_stated_only_two",
+        "clue.single_node_dependency",
+        "clue.ledger_cluster_overlap",
+        "npc.trust_threshold_unspecified",
+        "npc.motive_field_duplication",
+        "npc.missing_actor_referenced_in_play",
+        "san.no_values_or_second_trigger",
+        "endings.no_play_beats",
+        "playtest.failed_roll_no_cost",
+        "playtest.first_turn_repeats_opening",
+        "playtest.clock_budget_undefined",
+        "style.boilerplate_repetition",
+        "craft.third_party_contradiction",
+        "craft.protagonist_outcome_unclear"
+      ],
+      "markdown_path": "/home/admin1/Workspace/trpg-agent/docs/stories/flow_room2_停摆渡口的湿脚印.md",
+      "report_path": "/home/admin1/Workspace/trpg-agent/data/golden/eval/full_flow_room2_eval_20261222.json"
+    },
+    "actions": [
+      "我检查渡口石阶上湿脚印的朝向与潮线高度，向船工询问摆渡人失踪前最后接待的乘客。",
+      "我沿着湿脚印走到旧候船棚，寻找那只停在三点十七分的怀表并查看墙上的班次表。"
+    ],
+    "narrations": [
+      "周秉把秤棚那截亮刻度扫了一眼，喉咙先响了一声干咳。“十一年前这个钟点，潮位是四尺二。你们这竹尺量过落点没有？量过再谈乘客。”他转向潮线，不再开口。\n\n接下来，你们准备怎么做？",
+      "候船棚是空的。钉在梁下的班次木牌只刻到末班，最后一栏不是时辰，而是个刮深的刻数“四尺二”。棚里没有怀表——它还在秤棚的桌上，表盖像是被人翻看过。你们沿脚印回望，盐仓后檐的木板又闷响一记，短促，不像风。\n\n接下来，你们准备怎么做？"
+    ],
+    "markdown_chars": 30826
+  },
+  "active_experience_context": {
+    "count": 20,
+    "fingerprint": "25e785bedb21c40f"
+  },
+  "other_evaluation_subplatform": {
+    "available_evaluators": 4,
+    "total_evaluators": 5,
+    "items": [
+      {
+        "id": "kp_assist",
+        "name": "AI 辅助 KP 质量",
+        "status": "pass",
+        "metrics": {
+          "hard_cases_total": 20,
+          "hard_cases_passed": 20,
+          "hard_pass_rate": 1.0,
+          "live_cases_total": 6,
+          "live_cases_passed": 6,
+          "live_pass_rate": 1.0,
+          "quality_gate_passed": true
+        }
+      },
+      {
+        "id": "kp_ooc",
+        "name": "KP(AI) 只读桌聊",
+        "status": "pass",
+        "metrics": {}
+      },
+      {
+        "id": "character_agent",
+        "name": "角色 Agent 稳定性",
+        "status": "pass",
+        "metrics": {
+          "total": 6,
+          "model_rate": 1.0,
+          "signature_2_3_rate": 1.0,
+          "name_valid_rate": 1.0,
+          "occupation_match_rate": 1.0,
+          "avg_latency_ms": 3113.3,
+          "total_tokens": 6649,
+          "estimated_cost_usd": 0.003784,
+          "failures": 0
+        }
+      },
+      {
+        "id": "item_agent",
+        "name": "道具 Agent 质量",
+        "status": "pass",
+        "metrics": {
+          "golden_total": 4,
+          "golden_passed": 4,
+          "pass_rate": 1.0,
+          "failures": []
+        }
+      },
+      {
+        "id": "a2a",
+        "name": "A2A 协作评测",
+        "status": "no_artifact",
+        "metrics": {}
+      }
+    ]
+  },
+  "final_markdown_chars": 30826,
+  "score_delta_room2_minus_room1": 2.0,
+  "generation_context_limit_note": "第二局生成时 active 经验上下文默认上限 20（已随后提升至 50，保证全部 active 经验进入提示词）"
+}

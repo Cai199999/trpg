@@ -12,6 +12,7 @@ from app.domain.story_graph import select_next_link
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMResult
 from app.infrastructure.llm.openai_compat import build_system_prompt
+from support import inline_character
 
 
 def _generated_custom() -> dict:
@@ -143,7 +144,7 @@ def test_planned_unsupported_tools_are_filtered_before_execution() -> None:
             profile_id=profile["id"],
             ruleset_id="custom_d100",
             content_pack_id="custom_lighthouse",
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
             tags=["urban_legend", "investigation", "dark"],
         )
     )
@@ -178,7 +179,7 @@ def test_generated_hook_events_trigger_for_reporter_backstory() -> None:
             profile_id=profile["id"],
             ruleset_id="custom_d100",
             content_pack_id="custom_lighthouse",
-            character={"source": "pregen", "id": "reporter"},
+            character=inline_character(),
             tags=["urban_legend", "investigation", "dark"],
         )
     )

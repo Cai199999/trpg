@@ -1,0 +1,717 @@
+{
+  "evaluation_id": 10,
+  "artifact_id": 10,
+  "previous_evaluation_id": null,
+  "status": "completed",
+  "score": 82,
+  "passed": false,
+  "rubric_version": "narrative_quality.v1",
+  "prompt_version": "narrative_quality_eval.v1",
+  "model": "deepseek-flash",
+  "created_at": "2026-12-22T09:21:26.805962+00:00",
+  "experiences_stored": 11,
+  "report": {
+    "schema_version": "narrative_quality_eval.v1",
+    "rubric_version": "narrative_quality.v1",
+    "prompt_version": "narrative_quality_eval.v1",
+    "generated_at": "2026-12-22T09:21:26+00:00",
+    "model": "deepseek-flash",
+    "isolation": {
+      "per_story_context": true,
+      "history_injected": false,
+      "story_chars": 12476
+    },
+    "story": {
+      "title": "《停摆渡口的湿脚印》",
+      "metadata": {
+        "room_id": 182,
+        "flow": "full_lifecycle",
+        "stage": "room2",
+        "title": "停摆渡口的湿脚印"
+      },
+      "sections": [
+        "故事梗概",
+        "开场",
+        "人物（NPC）",
+        "关键节点",
+        "线索",
+        "关键道具",
+        "结论",
+        "结局",
+        "世界书",
+        "主角提示（角色创建参考）",
+        "角色要求",
+        "主持人内部真相（GM only）",
+        "本局角色（公开信息）",
+        "实际对局记录",
+        "全流程记录"
+      ],
+      "stats": {
+        "clues": 13,
+        "npcs": 4,
+        "roster": 1,
+        "key_nodes": 4,
+        "endings": 7,
+        "turns": 2
+      }
+    },
+    "deterministic": {
+      "score": 94,
+      "findings": [
+        {
+          "code": "style.boilerplate_repetition",
+          "dimension": "style_originality",
+          "severity": "warning",
+          "title": "跨章节反复出现同一模板化长句/意象",
+          "evidence": "“调查或检定后取得”×26；“持有者node节”×20；“有者node节点”×20；“查或检定后取得来”×20",
+          "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+          "section": "whole",
+          "pattern_key": "template_boilerplate_repetition"
+        }
+      ]
+    },
+    "llm": {
+      "status": "used",
+      "used": true,
+      "model": "deepseek-flash",
+      "error": "",
+      "usage": {
+        "prompt_tokens": 9663,
+        "completion_tokens": 13852,
+        "total_tokens": 23515,
+        "prompt_tokens_details": {
+          "cached_tokens": 640
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4334
+        },
+        "prompt_cache_hit_tokens": 640,
+        "prompt_cache_miss_tokens": 9023
+      },
+      "dimensions": {
+        "content_fidelity": {
+          "score": 3.8,
+          "summary": "标题、标签、梗概、开场、GM 真相与七个结局都围绕同一核心机制（按潮位记账、一笔一双鞋印、两双同纹说明有人代还或记账者亲自下滩）展开，机制通过脚印测量、靴纹比对、账页点数与证词三角被验证，GM 真相对动机、手段、身份与证据链写得具体；但存在两处机制落地漏洞：一是走完十四枚脚印的鞋既不是留在秤棚的旧布鞋、也不是从未被穿过的备用胶靴，穿着者无交代；二是梗概与 GM 真相反复宣称『多出一双/两双同纹鞋印』，而全部线索只能支持『十四枚一种尺码 + 窄缝一枚更小尺码』，口头结论与物证数量不匹配。"
+        },
+        "clue_diversity": {
+          "score": 3.9,
+          "summary": "13 条线索来源分散（尺量数据、味觉与结晶、笔迹干湿度、表针状态、靴内干燥度与刻纹、账页撕口与渗盐线、两名 NPC 证词、沟底斜井结构、窄缝鞋印、对手随身物证、秤棚鞋位与拖拽痕），两条误导线索（干壳粉笔字、『自己卷账跑』）都配有明确反证（落点自然无拖拽、两种脚步声）；clue_02/clue_10 的时间差、clue_06 的潮位点数与 clue_11 铜片数字构成交叉印证。扣分点在于若干关键事实仍是单源单节点：『两种脚步声』只有阿梧一人能提供，『三点十七分是刻度』只有周秉能提供，斜井与窄缝鞋印只在潮沟节点出现，玩家跳线即永久失去印证链。"
+        },
+        "npc_specificity": {
+          "score": 3.5,
+          "summary": "周秉、阿梧、严崇山、岑九斤四人均有姓名、身份、动机、隐瞒项、口吻例句与『知道/隐瞒』清单，严崇山还写明了施压手段与时间压缩行为，具体化程度较高。但信任条件只是隐含在例句里（『量过再谈』『灯留着』），没有写成可判定的门槛；人物的『动机』字段普遍是两段句子拼接（『……安稳收完这一季的贝。；成为……』），句读错误导致目标与动机混写；岑九斤只能靠物件发声，缺少可供质询的替身行动者；对局中玩家要找的『船工』与实际名册对不上。"
+        },
+        "san_endings": {
+          "score": 4.1,
+          "summary": "理智触发点直接绑在核心机制上——公开念出缺页姓名等于把这一行交还潮水，失败后果是追着潮声走的强迫行为、对特定时刻的过度敏感、涉水检定吃惩罚骰，并给出『在干燥处完整复述一次账目』的恢复路径，属于叙事化而非纯扣数值；七个结局分别覆盖真相公开、替人承担、结盟交易、自保带证、物理封堵、失败与代价，全部回扣『账结不结』与『人被记成什么』。不足是缺页念名的 SAN 损失量与二次触发边界未写，结局只有一句结论，没有给出收束时的具体兑现镜头与在场人等。"
+        },
+        "pacing_playtest": {
+          "score": 3.0,
+          "summary": "四节点对应六至八回合的体量合理，核心异常在开场与第二回合各出现一次（脚印与木板钝响），同伴/环境声细节有效制造张力。但实际对局暴露三个问题：一是首回合行动（再检查脚印朝向与潮线高度）与开场已交代完毕的场景信息高度重叠；二是两次交涉检定同时失败，叙事只让 NPC 拒答，没有时间推进、没有信任下降、没有替代线索，失败无代价；三是玩家提出的『渡口石阶』『船工』『旧候船棚』都不在设计节点或 NPC 名册内，由 KP 临时补丁，说明探索空间与节点覆盖面不足；同时两小时的返潮倒计时没有按回合折算的消耗规则。"
+        },
+        "style_originality": {
+          "score": 2.2,
+          "summary": "确定性问题成立：『在「X」调查或检定后取得（持有者：节点「X」现场）』一类模板长句在关键节点、关键道具、全流程道具三处机械重复数十次；人物字段出现『动机：……。；……』式的字段拼接与句读破损；世界书条目全部以『术语：说明』的同构句式罗列。这些表达不复用参考文本意象，但属于机器模板化复写，与当下故事语境脱节，阅读时形成明显的结构噪音。"
+        },
+        "narrative_craft": {
+          "score": 3.4,
+          "summary": "氛围扎实：退潮银灰滩面、盐晶薄壳、温的煤油灯、原地轻颤的秒针、梁下写不进时辰只写『四尺二』的班次牌，细节都服务于调查与时间压力，岑九斤『自脱鞋、自停表、自行入水』的反转也有力。但因果链存在需要补强的裂缝：十四枚脚印的鞋主人无交代；『多出一双』与物证的『多出一枚』不对等；『没有第三人干扰痕迹』与阿梧听见两种脚步、窄缝另有鞋印的说法互相牵扯；『潮线账目三条规则』实际只写出两条；念名结局未说明岑九斤的下落与生死，使价值选择的重量被削弱。"
+        }
+      },
+      "score": 69.1,
+      "issues": [
+        {
+          "dimension": "content_fidelity",
+          "severity": "error",
+          "code": "fidelity.evidence_owner_gap",
+          "title": "十四枚脚印的鞋主人无交代，核心机制无法闭合",
+          "evidence": "开场/clue_01：「鞋印尺寸比守渡人岑九斤的布鞋小两号，可鞋底纹路是手工刻的，与盐仓里那双备用胶靴完全一致」；clue_05：「备用胶靴靴内干燥、里衬无潮印」；clue_12：「岑九斤的旧布鞋整齐脱放在秤棚」；GM 真相：「走完十四枚脚印」——三者叠加后，走完脚印的人既没穿留在秤棚的布鞋，也没穿从未被穿过的胶靴，其脚上那双同纹鞋从未被提及或解释。",
+          "suggestion": "在 GM 真相与线索中明确这双鞋的来处，例如加入『岑九斤自刻的第三双（自用款）在斜井口或秤棚鞋位旁的浅坑中被发现』或『他用的是备用胶靴的同刃新刻鞋，靴样与账册同时留存』，并让 clue_05 的『靴内干燥』只否证『备用靴被穿走』，而不否证『同纹鞋存在』；同时在 NPC/道具表补上这双鞋作为可发现物证。",
+          "section": "主持人内部真相/线索",
+          "source": "llm",
+          "pattern_key": "fidelity.evidence_owner_gap"
+        },
+        {
+          "dimension": "content_fidelity",
+          "severity": "error",
+          "code": "fidelity.pair_count_mismatch",
+          "title": "『多出一双/两双同纹鞋印』的宣称与物证枚数不对等",
+          "evidence": "梗概：「为什么它多出一双」；世界书：「若出现两双同纹鞋印，说明有人替原账对象『还账』」；GM 摘要：「滩上始终是两双鞋印」；但实际线索只有 clue_01 的十四枚同一尺码，加 clue_10 窄缝处『尺码比前十四枚再小一号』的单枚鞋印，总共是『十四枚 + 一枚』，且第二双从未成对出现。",
+          "suggestion": "二选一并全文统一：若坚持『两双』机制，就在窄缝到斜井口一段补足同纹不同尺码的成对落点（例如连续两三枚，形成可量出步幅与体重的第二组数据），并把『多出一双』改成可被测量支持的说法；若坚持只有第十五枚，则把梗概、世界书与 GM 摘要的表述统一改为『多出第十五枚，说明第二名下滩者只追到窄缝就停住』，并让『一笔一双』的规则说明显式区分『双』与『枚』，避免玩家据字面推断出错误的物证规模。",
+          "section": "故事梗概/世界书/主持人内部真相",
+          "source": "llm",
+          "pattern_key": "fidelity.pair_count_mismatch"
+        },
+        {
+          "dimension": "content_fidelity",
+          "severity": "warning",
+          "code": "fidelity.rule_count_stated_only_two",
+          "title": "宣称『三条规则』但只写出两条",
+          "evidence": "GM 真相 withheld_from_public：「不得由旁白直接说破『潮线账目』三条规则」；世界书实际只给出『每笔未结清的债按潮位刻痕』『一笔一双』『两双同纹意味着代还或记账者下滩』，其中后两条高度重叠。",
+          "suggestion": "把规则明确写成三条并各有独立可验证后果，例如：一、账痕只按潮位换算不按钟点；二、一笔只有一双鞋印；三、念出姓名即等于把这一行交还潮水（触发理智检定）。第三条正是结局与 SAN 的支点，必须在世界书里与另两条并列写出。",
+          "section": "世界书",
+          "source": "llm",
+          "pattern_key": "fidelity.rule_count_stated_only_two"
+        },
+        {
+          "dimension": "clue_diversity",
+          "severity": "warning",
+          "code": "clue.single_node_dependency",
+          "title": "关键印证事实只有单节点单 NPC 一条来源",
+          "evidence": "clue_07 只有阿梧能提供『两种脚步声』；clue_08 只有周秉能提供『三点十七分是潮位刻度』；clue_09/clue_10 只在「潮沟：第十五枚」出现；gm withheld 又要求这些必须由三角推导得出，一旦玩家跳过潮沟或未取得两人信任，第二双鞋印的存在就永久无法成立。",
+          "suggestion": "为每个关键事实补一条备用来源：例如『两种脚步声』可另由潮沟泥面的落点时间差（半刻）独立推出；『三点十七分是刻度』可另由班次木牌的『四尺二』与旧账簿潮位点数对照得出；斜井与窄缝可设置『盐仓活络木板被撬开的痕迹』作为第二条入口线索。并在节点说明中写明『若玩家未进入潮沟，仍可通过盐仓后檐进入窄缝』。",
+          "section": "关键节点/线索",
+          "source": "llm",
+          "pattern_key": "clue.single_node_dependency"
+        },
+        {
+          "dimension": "clue_diversity",
+          "severity": "info",
+          "code": "clue.ledger_cluster_overlap",
+          "title": "多条线索同属账簿主题，信息边界需再切分",
+          "evidence": "clue_06（账簿缺两页、末行是潮位点数）、clue_08（周秉说缺页被取走）、clue_11（严崇山铜片刻潮位点数与缺页末行吻合）三条都落在『缺页+点数』同一事实簇上，clue_08 的独立信息量偏低。",
+          "suggestion": "让 clue_08 只提供账簿之外的信息（例如接驳私盐时的船牌流向、谁有权改动班次），把『缺页被取走』归入物证线；或让 clue_08 与 clue_06 明确互斥，形成『撕口不齐 vs 撕口整齐』的矛盾点，供玩家判断取页手法与取页者体力。",
+          "section": "线索",
+          "source": "llm",
+          "pattern_key": "clue.ledger_cluster_overlap"
+        },
+        {
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "code": "npc.trust_threshold_unspecified",
+          "title": "NPC 的信任条件只隐含在例句里，没有可判定门槛",
+          "evidence": "周秉仅以例句『你这尺子量过间距没有？量过再谈岑九斤』暗示门槛；阿梧只以『胶靴？我没穿过，鞋底在墙上晾着呢』暗示；三人均无明确的『满足何条件即交出哪条线索』。",
+          "suggestion": "为每个 NPC 补写可判定的信任门槛与解锁表：例如周秉——玩家出示实测间距数值（七寸二）或说出『三点十七分是潮位换算』后交付 clue_08，否则只给反问；阿梧——玩家先复述木板钝响时刻与『灯留着』一句后交付 clue_07 与斜井入口；严崇山——不设信任，只按被触及的线索层级提升压迫行为。",
+          "section": "人物（NPC）",
+          "source": "llm",
+          "pattern_key": "npc.trust_threshold_unspecified"
+        },
+        {
+          "dimension": "npc_specificity",
+          "severity": "warning",
+          "code": "npc.motive_field_duplication",
+          "title": "人物字段拼接错误，动机与目标混写且句读破损",
+          "evidence": "「动机：让调查者把注意力定在「岑九斤自己走失」上，同时借他们确认自己那笔旧账有没有被潮水翻出来。；把自己名字从旧账里彻底擦掉，安稳收完这一季的贝。。」阿梧、严崇山、岑九斤均有同型的『。；』拼接。",
+          "suggestion": "把四人条目拆成『动机/目标』两栏，各写一句完整陈述，删除重复句与多余句号分号；例如周秉——动机：把调查者按在『岑九斤自己走失』上；目标：把自己的名字从旧账里彻底擦掉。",
+          "section": "人物（NPC）",
+          "source": "llm",
+          "pattern_key": "npc.motive_field_duplication"
+        },
+        {
+          "dimension": "npc_specificity",
+          "severity": "info",
+          "code": "npc.missing_actor_referenced_in_play",
+          "title": "对局中被寻找的『船工』不在 NPC 名册",
+          "evidence": "第 1 回合玩家行动：「向船工询问摆渡人失踪前最后接待的乘客」；名册只有周秉、阿梧、严崇山与已失踪的岑九斤，KP 只能临时改由周秉作答。",
+          "suggestion": "增加一名接驳船员或摆渡替班人作为可询问对象（知道班次被打乱、严崇山临时调班、当夜是否有人上岸），其证词刚好补强『第二人当晚离开滩涂』这一环；或在开场中说明渡口只剩三人，把玩家的问话定向到既有 NPC。",
+          "section": "人物（NPC）/开场",
+          "source": "llm",
+          "pattern_key": "npc.missing_actor_referenced_in_play"
+        },
+        {
+          "dimension": "san_endings",
+          "severity": "warning",
+          "code": "san.no_values_or_second_trigger",
+          "title": "理智触发缺具体损失与二次触发边界",
+          "evidence": "GM san_link：「触发点为读取或复述缺页姓名；失败后出现追着潮声走的强迫行为……在干燥处完整复述一次账目方可恢复」——触发条件下没有损失量级，也说不出玩家在结局念名后是否再次触发、连续念名是否累加。",
+          "suggestion": "补写数值与次数规则：例如念名固定损失 1/1d6、成功仍损失 1；同一场景内重复念名仅首次触发；若在涉水或返潮白边到达时念名，失败额外获得一次强迫行为；并明确各结局中理智状态如何影响结局文本（例如已陷入强迫行为者无法在『白边先到』中执行撤离）。",
+          "section": "主持人内部真相/关键节点",
+          "source": "llm",
+          "pattern_key": "san.no_values_or_second_trigger"
+        },
+        {
+          "dimension": "san_endings",
+          "severity": "info",
+          "code": "endings.no_play_beats",
+          "title": "结局只有一行结论，缺少兑现镜头与在场者",
+          "evidence": "七个结局均为单句，如「把这一行念完（ending_true）：返潮压到第十四枚落点前，调查者在滩上把缺页那一行姓名与点数完整念出，第十五枚鞋印与严崇山的仿刻鞋同时被扣住。」未说明谁在场、岑九斤下落如何被交代、超自然后果如何显形。",
+          "suggestion": "为每个结局补 2–3 条兑现要点：在场 NPC 的反应（周秉是否划账、阿梧是否承认那盏灯）、可见后果（潮线是否退、第十五枚是否留在泥面）、以及岑九斤的下落处理（找到遗物/仍无踪影）。特别是 ending_true 与 ending_bond 需说明『账结了』之后滩面是否恢复『一笔一双』。",
+          "section": "结局",
+          "source": "llm",
+          "pattern_key": "endings.no_play_beats"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "warning",
+          "code": "playtest.failed_roll_no_cost",
+          "title": "两连失败检定无时间推进、无信任变化、无替代线索",
+          "evidence": "第 1 回合：charm 检定掷 56 与 42 均对目标 15 失败，KP 叙事只有「周秉……转向潮线，不再开口」，返潮两小时的倒计时未消耗，未给出任何可继续调查的替代路径。",
+          "suggestion": "为失败定义明确代价：每进行一次交涉检定推进 10–15 分钟潮位计时（并在叙述中给出白边推进的可见标志）；失败一次降低周秉信任一档，改为提供一条方向性但带误导的提示（如『问他那一夜的交接单，别问我』）；并确保任何检定回合至少产出一条可追的新行动选项。",
+          "section": "实际对局记录/第 1 回合",
+          "source": "llm",
+          "pattern_key": "playtest.failed_roll_no_cost"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "warning",
+          "code": "playtest.first_turn_repeats_opening",
+          "title": "首回合行动重复开场已交代的场景信息，且玩家探索点超出节点覆盖",
+          "evidence": "开场已写明十四枚脚印的朝向、脚窝积水发苦、怀表停在三点十七分；第 1 回合玩家再次「检查渡口石阶上湿脚印的朝向与潮线高度」，而『渡口石阶』『旧候船棚』都不在四个节点与场景清单中，KP 需自造『候船棚』与『四尺二』班次牌来承接。",
+          "suggestion": "开场把已确定信息变成已完成的现场描述，并把玩家的第一个决策点直接推向十字路口（沿脚印量到断桩 / 进秤棚看表与账簿 / 听盐仓的木板声）；同时把『渡口石阶』『候船棚』纳入世界书并各挂一条线索（例如阶面泥层被冲刷出的第二段行走痕迹、班次木牌上的『四尺二』可与周秉的旧账数字对照），使场外探索也有内容。",
+          "section": "开场/世界书",
+          "source": "llm",
+          "pattern_key": "playtest.first_turn_repeats_opening"
+        },
+        {
+          "dimension": "pacing_playtest",
+          "severity": "info",
+          "code": "playtest.clock_budget_undefined",
+          "title": "返潮倒计时缺少按回合折算的消耗规则",
+          "evidence": "设定返潮约两小时漫过脚印带、渡船六小时靠岸，但四个节点均未标注预计耗时；实际两回合过去，潮位没有推进记录。",
+          "suggestion": "给每个节点与每类行动标注潮位消耗（例如进入新节点 15 分钟、量测与比对 10 分钟、说服或对质 15 分钟、进入潮沟 25 分钟），并给出三个时间节点标志（白边抵达断桩、白边越过第十四枚、潮沟没顶）作为 KP 的可见提醒；单局总预算控制在 6–8 回合。",
+          "section": "关键节点",
+          "source": "llm",
+          "pattern_key": "playtest.clock_budget_undefined"
+        },
+        {
+          "dimension": "style_originality",
+          "severity": "error",
+          "code": "style.boilerplate_repetition",
+          "title": "跨章节机械复写同一模板长句",
+          "evidence": "「在「×」调查或检定后取得（持有者：节点「×」现场）」在关键节点、关键道具、全流程记录中重复数十次；「持有者：node / 节点「×」现场；获取方式：……；来源节点：kn_0×；关联线索：……」十余次同构复写；另见跨章节重复的『同纹』『两点脚步声』式固定描述。",
+          "suggestion": "把这些条目改写成故事语言而非模板字段：例如改为『竹尺——量脚印间距用，搁在断桩旁的盐篓里，量完可将相邻落点读成七寸二』，并在道具表中只保留最小必要字段（名称/位置/一句话效果），删除重复的『持有者：node / 节点「×」现场』套话；同时把『同纹』等高频词改写为具体描述（同刃刻痕、斜方格纹的深浅差异）。",
+          "section": "whole",
+          "source": "llm",
+          "pattern_key": "style.boilerplate_repetition"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "warning",
+          "code": "craft.third_party_contradiction",
+          "title": "『无第三人干扰痕迹』与第二人下滩并留印互相牵扯",
+          "evidence": "conclusion_03：「现场既无拖拽痕迹也无第三人干扰痕迹」；但 clue_07 记有两种脚步声、clue_10 记有窄缝同纹鞋印、kn_04 又称『缺页、第十五枚鞋印与严崇山身上同纹仿刻鞋同时在滩涂线上』。",
+          "suggestion": "把结论的措辞改为『十四枚脚印段无挣扎、无拖拽、无第三人踩踏——第二人的落点只在窄缝之后，说明他没有靠近，而是追到盐仓就停住』，并让 kn_04 的对质地点明确为『盐仓后墙窄缝与滩涂交界处』，消除『滩涂线上同时出现』的位置含混。",
+          "section": "结论/关键节点",
+          "source": "llm",
+          "pattern_key": "craft.third_party_contradiction"
+        },
+        {
+          "dimension": "narrative_craft",
+          "severity": "warning",
+          "code": "craft.protagonist_outcome_unclear",
+          "title": "岑九斤的生死与下落未交代，削弱结局的价值重量",
+          "evidence": "GM 真相：「走进斜井后未回头」；clue_09：「井内无攀爬抓痕」；kn_04：「斜井内未发现外伤或挣扎痕迹，岑九斤为自行入水」——但全部结局都没有说明念名后他是被找到、被认下身份，还是彻底消失。",
+          "suggestion": "在 GM 真相中给一个明确事实（例如『潮退后斜井底可见其随身刻刀与最后一枚鞋印，人已不在』或『念名时滩面渗出新的湿痕，指向斜井口，但井内空无一人』），并让 ending_true/ending_bond 明确『账结之后他被记成什么』，使救人、认下、带走三类选择有可对照的后果。",
+          "section": "主持人内部真相/结局",
+          "source": "llm",
+          "pattern_key": "craft.protagonist_outcome_unclear"
+        }
+      ],
+      "rewrite_guidance": "先把核心机制的物理链条补完整：谁穿着哪双鞋走完现场、走完后那双鞋在哪、第二人走到哪里停住，三者必须在 GM 真相、线索、结论、结局四处自洽，且结论的规模不得超出物证。其次清理全部模板化字段句式，把『在「X」调查或检定后取得（持有者：节点「X」现场）』这类长度与结构完全一致的句子改写成贴合本故事场景的具体动作与可读数据，道具表做减法。第三，把倒计时变成可执行的资源：为每类行动标注潮位消耗、失败代价与可见的水位标志，使检定失败不再是沉默的空转；开场不再占用首回合的调查动作，改为给出三条互斥的探索方向。第四，为关键事实补足多路径获取，避免单节点跳线永久丢失印证链；NPC 的信任门槛写成可判定条件，动机与目标分栏。最后为理智触发与每个结局补上数值、镜头与下落交代，让『念名/不念名/带走账簿/封井』这几类选择在后果上真正可对照。所有改动都围绕『按潮位记账、一笔一双』这一机制展开，不得引入与本故事无关的现成桥段。"
+    },
+    "findings": [
+      {
+        "code": "style.boilerplate_repetition",
+        "dimension": "style_originality",
+        "severity": "warning",
+        "title": "跨章节反复出现同一模板化长句/意象",
+        "evidence": "“调查或检定后取得”×26；“持有者node节”×20；“有者node节点”×20；“查或检定后取得来”×20",
+        "suggestion": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "section": "whole",
+        "pattern_key": "template_boilerplate_repetition",
+        "source": "deterministic"
+      },
+      {
+        "dimension": "content_fidelity",
+        "severity": "error",
+        "code": "fidelity.evidence_owner_gap",
+        "title": "十四枚脚印的鞋主人无交代，核心机制无法闭合",
+        "evidence": "开场/clue_01：「鞋印尺寸比守渡人岑九斤的布鞋小两号，可鞋底纹路是手工刻的，与盐仓里那双备用胶靴完全一致」；clue_05：「备用胶靴靴内干燥、里衬无潮印」；clue_12：「岑九斤的旧布鞋整齐脱放在秤棚」；GM 真相：「走完十四枚脚印」——三者叠加后，走完脚印的人既没穿留在秤棚的布鞋，也没穿从未被穿过的胶靴，其脚上那双同纹鞋从未被提及或解释。",
+        "suggestion": "在 GM 真相与线索中明确这双鞋的来处，例如加入『岑九斤自刻的第三双（自用款）在斜井口或秤棚鞋位旁的浅坑中被发现』或『他用的是备用胶靴的同刃新刻鞋，靴样与账册同时留存』，并让 clue_05 的『靴内干燥』只否证『备用靴被穿走』，而不否证『同纹鞋存在』；同时在 NPC/道具表补上这双鞋作为可发现物证。",
+        "section": "主持人内部真相/线索",
+        "source": "llm",
+        "pattern_key": "fidelity.evidence_owner_gap"
+      },
+      {
+        "dimension": "content_fidelity",
+        "severity": "error",
+        "code": "fidelity.pair_count_mismatch",
+        "title": "『多出一双/两双同纹鞋印』的宣称与物证枚数不对等",
+        "evidence": "梗概：「为什么它多出一双」；世界书：「若出现两双同纹鞋印，说明有人替原账对象『还账』」；GM 摘要：「滩上始终是两双鞋印」；但实际线索只有 clue_01 的十四枚同一尺码，加 clue_10 窄缝处『尺码比前十四枚再小一号』的单枚鞋印，总共是『十四枚 + 一枚』，且第二双从未成对出现。",
+        "suggestion": "二选一并全文统一：若坚持『两双』机制，就在窄缝到斜井口一段补足同纹不同尺码的成对落点（例如连续两三枚，形成可量出步幅与体重的第二组数据），并把『多出一双』改成可被测量支持的说法；若坚持只有第十五枚，则把梗概、世界书与 GM 摘要的表述统一改为『多出第十五枚，说明第二名下滩者只追到窄缝就停住』，并让『一笔一双』的规则说明显式区分『双』与『枚』，避免玩家据字面推断出错误的物证规模。",
+        "section": "故事梗概/世界书/主持人内部真相",
+        "source": "llm",
+        "pattern_key": "fidelity.pair_count_mismatch"
+      },
+      {
+        "dimension": "content_fidelity",
+        "severity": "warning",
+        "code": "fidelity.rule_count_stated_only_two",
+        "title": "宣称『三条规则』但只写出两条",
+        "evidence": "GM 真相 withheld_from_public：「不得由旁白直接说破『潮线账目』三条规则」；世界书实际只给出『每笔未结清的债按潮位刻痕』『一笔一双』『两双同纹意味着代还或记账者下滩』，其中后两条高度重叠。",
+        "suggestion": "把规则明确写成三条并各有独立可验证后果，例如：一、账痕只按潮位换算不按钟点；二、一笔只有一双鞋印；三、念出姓名即等于把这一行交还潮水（触发理智检定）。第三条正是结局与 SAN 的支点，必须在世界书里与另两条并列写出。",
+        "section": "世界书",
+        "source": "llm",
+        "pattern_key": "fidelity.rule_count_stated_only_two"
+      },
+      {
+        "dimension": "clue_diversity",
+        "severity": "warning",
+        "code": "clue.single_node_dependency",
+        "title": "关键印证事实只有单节点单 NPC 一条来源",
+        "evidence": "clue_07 只有阿梧能提供『两种脚步声』；clue_08 只有周秉能提供『三点十七分是潮位刻度』；clue_09/clue_10 只在「潮沟：第十五枚」出现；gm withheld 又要求这些必须由三角推导得出，一旦玩家跳过潮沟或未取得两人信任，第二双鞋印的存在就永久无法成立。",
+        "suggestion": "为每个关键事实补一条备用来源：例如『两种脚步声』可另由潮沟泥面的落点时间差（半刻）独立推出；『三点十七分是刻度』可另由班次木牌的『四尺二』与旧账簿潮位点数对照得出；斜井与窄缝可设置『盐仓活络木板被撬开的痕迹』作为第二条入口线索。并在节点说明中写明『若玩家未进入潮沟，仍可通过盐仓后檐进入窄缝』。",
+        "section": "关键节点/线索",
+        "source": "llm",
+        "pattern_key": "clue.single_node_dependency"
+      },
+      {
+        "dimension": "clue_diversity",
+        "severity": "info",
+        "code": "clue.ledger_cluster_overlap",
+        "title": "多条线索同属账簿主题，信息边界需再切分",
+        "evidence": "clue_06（账簿缺两页、末行是潮位点数）、clue_08（周秉说缺页被取走）、clue_11（严崇山铜片刻潮位点数与缺页末行吻合）三条都落在『缺页+点数』同一事实簇上，clue_08 的独立信息量偏低。",
+        "suggestion": "让 clue_08 只提供账簿之外的信息（例如接驳私盐时的船牌流向、谁有权改动班次），把『缺页被取走』归入物证线；或让 clue_08 与 clue_06 明确互斥，形成『撕口不齐 vs 撕口整齐』的矛盾点，供玩家判断取页手法与取页者体力。",
+        "section": "线索",
+        "source": "llm",
+        "pattern_key": "clue.ledger_cluster_overlap"
+      },
+      {
+        "dimension": "npc_specificity",
+        "severity": "warning",
+        "code": "npc.trust_threshold_unspecified",
+        "title": "NPC 的信任条件只隐含在例句里，没有可判定门槛",
+        "evidence": "周秉仅以例句『你这尺子量过间距没有？量过再谈岑九斤』暗示门槛；阿梧只以『胶靴？我没穿过，鞋底在墙上晾着呢』暗示；三人均无明确的『满足何条件即交出哪条线索』。",
+        "suggestion": "为每个 NPC 补写可判定的信任门槛与解锁表：例如周秉——玩家出示实测间距数值（七寸二）或说出『三点十七分是潮位换算』后交付 clue_08，否则只给反问；阿梧——玩家先复述木板钝响时刻与『灯留着』一句后交付 clue_07 与斜井入口；严崇山——不设信任，只按被触及的线索层级提升压迫行为。",
+        "section": "人物（NPC）",
+        "source": "llm",
+        "pattern_key": "npc.trust_threshold_unspecified"
+      },
+      {
+        "dimension": "npc_specificity",
+        "severity": "warning",
+        "code": "npc.motive_field_duplication",
+        "title": "人物字段拼接错误，动机与目标混写且句读破损",
+        "evidence": "「动机：让调查者把注意力定在「岑九斤自己走失」上，同时借他们确认自己那笔旧账有没有被潮水翻出来。；把自己名字从旧账里彻底擦掉，安稳收完这一季的贝。。」阿梧、严崇山、岑九斤均有同型的『。；』拼接。",
+        "suggestion": "把四人条目拆成『动机/目标』两栏，各写一句完整陈述，删除重复句与多余句号分号；例如周秉——动机：把调查者按在『岑九斤自己走失』上；目标：把自己的名字从旧账里彻底擦掉。",
+        "section": "人物（NPC）",
+        "source": "llm",
+        "pattern_key": "npc.motive_field_duplication"
+      },
+      {
+        "dimension": "npc_specificity",
+        "severity": "info",
+        "code": "npc.missing_actor_referenced_in_play",
+        "title": "对局中被寻找的『船工』不在 NPC 名册",
+        "evidence": "第 1 回合玩家行动：「向船工询问摆渡人失踪前最后接待的乘客」；名册只有周秉、阿梧、严崇山与已失踪的岑九斤，KP 只能临时改由周秉作答。",
+        "suggestion": "增加一名接驳船员或摆渡替班人作为可询问对象（知道班次被打乱、严崇山临时调班、当夜是否有人上岸），其证词刚好补强『第二人当晚离开滩涂』这一环；或在开场中说明渡口只剩三人，把玩家的问话定向到既有 NPC。",
+        "section": "人物（NPC）/开场",
+        "source": "llm",
+        "pattern_key": "npc.missing_actor_referenced_in_play"
+      },
+      {
+        "dimension": "san_endings",
+        "severity": "warning",
+        "code": "san.no_values_or_second_trigger",
+        "title": "理智触发缺具体损失与二次触发边界",
+        "evidence": "GM san_link：「触发点为读取或复述缺页姓名；失败后出现追着潮声走的强迫行为……在干燥处完整复述一次账目方可恢复」——触发条件下没有损失量级，也说不出玩家在结局念名后是否再次触发、连续念名是否累加。",
+        "suggestion": "补写数值与次数规则：例如念名固定损失 1/1d6、成功仍损失 1；同一场景内重复念名仅首次触发；若在涉水或返潮白边到达时念名，失败额外获得一次强迫行为；并明确各结局中理智状态如何影响结局文本（例如已陷入强迫行为者无法在『白边先到』中执行撤离）。",
+        "section": "主持人内部真相/关键节点",
+        "source": "llm",
+        "pattern_key": "san.no_values_or_second_trigger"
+      },
+      {
+        "dimension": "san_endings",
+        "severity": "info",
+        "code": "endings.no_play_beats",
+        "title": "结局只有一行结论，缺少兑现镜头与在场者",
+        "evidence": "七个结局均为单句，如「把这一行念完（ending_true）：返潮压到第十四枚落点前，调查者在滩上把缺页那一行姓名与点数完整念出，第十五枚鞋印与严崇山的仿刻鞋同时被扣住。」未说明谁在场、岑九斤下落如何被交代、超自然后果如何显形。",
+        "suggestion": "为每个结局补 2–3 条兑现要点：在场 NPC 的反应（周秉是否划账、阿梧是否承认那盏灯）、可见后果（潮线是否退、第十五枚是否留在泥面）、以及岑九斤的下落处理（找到遗物/仍无踪影）。特别是 ending_true 与 ending_bond 需说明『账结了』之后滩面是否恢复『一笔一双』。",
+        "section": "结局",
+        "source": "llm",
+        "pattern_key": "endings.no_play_beats"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "warning",
+        "code": "playtest.failed_roll_no_cost",
+        "title": "两连失败检定无时间推进、无信任变化、无替代线索",
+        "evidence": "第 1 回合：charm 检定掷 56 与 42 均对目标 15 失败，KP 叙事只有「周秉……转向潮线，不再开口」，返潮两小时的倒计时未消耗，未给出任何可继续调查的替代路径。",
+        "suggestion": "为失败定义明确代价：每进行一次交涉检定推进 10–15 分钟潮位计时（并在叙述中给出白边推进的可见标志）；失败一次降低周秉信任一档，改为提供一条方向性但带误导的提示（如『问他那一夜的交接单，别问我』）；并确保任何检定回合至少产出一条可追的新行动选项。",
+        "section": "实际对局记录/第 1 回合",
+        "source": "llm",
+        "pattern_key": "playtest.failed_roll_no_cost"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "warning",
+        "code": "playtest.first_turn_repeats_opening",
+        "title": "首回合行动重复开场已交代的场景信息，且玩家探索点超出节点覆盖",
+        "evidence": "开场已写明十四枚脚印的朝向、脚窝积水发苦、怀表停在三点十七分；第 1 回合玩家再次「检查渡口石阶上湿脚印的朝向与潮线高度」，而『渡口石阶』『旧候船棚』都不在四个节点与场景清单中，KP 需自造『候船棚』与『四尺二』班次牌来承接。",
+        "suggestion": "开场把已确定信息变成已完成的现场描述，并把玩家的第一个决策点直接推向十字路口（沿脚印量到断桩 / 进秤棚看表与账簿 / 听盐仓的木板声）；同时把『渡口石阶』『候船棚』纳入世界书并各挂一条线索（例如阶面泥层被冲刷出的第二段行走痕迹、班次木牌上的『四尺二』可与周秉的旧账数字对照），使场外探索也有内容。",
+        "section": "开场/世界书",
+        "source": "llm",
+        "pattern_key": "playtest.first_turn_repeats_opening"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "severity": "info",
+        "code": "playtest.clock_budget_undefined",
+        "title": "返潮倒计时缺少按回合折算的消耗规则",
+        "evidence": "设定返潮约两小时漫过脚印带、渡船六小时靠岸，但四个节点均未标注预计耗时；实际两回合过去，潮位没有推进记录。",
+        "suggestion": "给每个节点与每类行动标注潮位消耗（例如进入新节点 15 分钟、量测与比对 10 分钟、说服或对质 15 分钟、进入潮沟 25 分钟），并给出三个时间节点标志（白边抵达断桩、白边越过第十四枚、潮沟没顶）作为 KP 的可见提醒；单局总预算控制在 6–8 回合。",
+        "section": "关键节点",
+        "source": "llm",
+        "pattern_key": "playtest.clock_budget_undefined"
+      },
+      {
+        "dimension": "style_originality",
+        "severity": "error",
+        "code": "style.boilerplate_repetition",
+        "title": "跨章节机械复写同一模板长句",
+        "evidence": "「在「×」调查或检定后取得（持有者：节点「×」现场）」在关键节点、关键道具、全流程记录中重复数十次；「持有者：node / 节点「×」现场；获取方式：……；来源节点：kn_0×；关联线索：……」十余次同构复写；另见跨章节重复的『同纹』『两点脚步声』式固定描述。",
+        "suggestion": "把这些条目改写成故事语言而非模板字段：例如改为『竹尺——量脚印间距用，搁在断桩旁的盐篓里，量完可将相邻落点读成七寸二』，并在道具表中只保留最小必要字段（名称/位置/一句话效果），删除重复的『持有者：node / 节点「×」现场』套话；同时把『同纹』等高频词改写为具体描述（同刃刻痕、斜方格纹的深浅差异）。",
+        "section": "whole",
+        "source": "llm",
+        "pattern_key": "style.boilerplate_repetition"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "warning",
+        "code": "craft.third_party_contradiction",
+        "title": "『无第三人干扰痕迹』与第二人下滩并留印互相牵扯",
+        "evidence": "conclusion_03：「现场既无拖拽痕迹也无第三人干扰痕迹」；但 clue_07 记有两种脚步声、clue_10 记有窄缝同纹鞋印、kn_04 又称『缺页、第十五枚鞋印与严崇山身上同纹仿刻鞋同时在滩涂线上』。",
+        "suggestion": "把结论的措辞改为『十四枚脚印段无挣扎、无拖拽、无第三人踩踏——第二人的落点只在窄缝之后，说明他没有靠近，而是追到盐仓就停住』，并让 kn_04 的对质地点明确为『盐仓后墙窄缝与滩涂交界处』，消除『滩涂线上同时出现』的位置含混。",
+        "section": "结论/关键节点",
+        "source": "llm",
+        "pattern_key": "craft.third_party_contradiction"
+      },
+      {
+        "dimension": "narrative_craft",
+        "severity": "warning",
+        "code": "craft.protagonist_outcome_unclear",
+        "title": "岑九斤的生死与下落未交代，削弱结局的价值重量",
+        "evidence": "GM 真相：「走进斜井后未回头」；clue_09：「井内无攀爬抓痕」；kn_04：「斜井内未发现外伤或挣扎痕迹，岑九斤为自行入水」——但全部结局都没有说明念名后他是被找到、被认下身份，还是彻底消失。",
+        "suggestion": "在 GM 真相中给一个明确事实（例如『潮退后斜井底可见其随身刻刀与最后一枚鞋印，人已不在』或『念名时滩面渗出新的湿痕，指向斜井口，但井内空无一人』），并让 ending_true/ending_bond 明确『账结之后他被记成什么』，使救人、认下、带走三类选择有可对照的后果。",
+        "section": "主持人内部真相/结局",
+        "source": "llm",
+        "pattern_key": "craft.protagonist_outcome_unclear"
+      }
+    ],
+    "revision_brief": [
+      {
+        "priority": "P1",
+        "section": "whole",
+        "target": "跨章节反复出现同一模板化长句/意象",
+        "issue": "“调查或检定后取得”×26；“持有者node节”×20；“有者node节点”×20；“查或检定后取得来”×20",
+        "instruction": "黄金集只校准结构节奏；按当前故事语境重写这些表达，避免具体短语和意象复用。",
+        "acceptance_check": "style.boilerplate_repetition",
+        "source": "deterministic",
+        "code": "style.boilerplate_repetition"
+      },
+      {
+        "priority": "P0",
+        "section": "主持人内部真相/线索",
+        "target": "十四枚脚印的鞋主人与 clue_05、clue_12",
+        "issue": "走完十四枚脚印的人既未穿留在秤棚的旧布鞋，也未穿从未被穿过的备用胶靴，核心机制无法闭合",
+        "instruction": "在 GM 真相 who_did_what 中补出十和田穿鞋的具体来处（例如岑九斤自刻自用的第三双同纹鞋，走完脚印后弃于斜井口或压在秤棚鞋位旁的盐袋下），并新增一条可发现的物证线索（鞋位/盐袋下的同纹鞋），同时把 clue_05 的『靴内干燥』限定为否证『备用靴被穿走』，而非否证『同纹鞋存在』。",
+        "acceptance_check": "读者能仅凭线索列表回答『谁穿着什么鞋走完了十四枚脚印，那双鞋现在在哪里』，且该答案与 GM 真相互不矛盾。",
+        "source": "llm"
+      },
+      {
+        "priority": "P0",
+        "section": "故事梗概/世界书/主持人内部真相",
+        "target": "『多出一双』与第十五枚鞋印的证据规模",
+        "issue": "梗概与 GM 真相宣称两双同纹鞋印，物证实际只有十四枚加窄缝一枚，结论超出证据",
+        "instruction": "在两个选项中定一个并全文统一：要么在窄缝到斜井段补足第二组同纹但尺码更小的连续落点（形成可量步幅与时间差的第二组数据），要么把所有『多出一双/两双』的表述改为『多出第十五枚，说明第二名下滩者追到窄缝就停住』，并让『一笔一双』规则显式区分『双』与『枚』。",
+        "acceptance_check": "梗概、世界书规则、GM 摘要、线索数量四处对同一条物证的数量与形态描述完全一致，玩家不能据字面推出与线索数据冲突的结论。",
+        "source": "llm"
+      },
+      {
+        "priority": "P0",
+        "section": "whole",
+        "target": "关键节点/关键道具/全流程记录中的获取说明",
+        "issue": "『在「X」调查或检定后取得（持有者：节点「X」现场）』等模板长句重复数十次，另有『持有者：node / 节点「×」现场；获取方式：……』十余次同构复写",
+        "instruction": "删除所有模板字段套话，改为故事化的一到两句获取描述（位置、动作、得到什么、可读出什么数据）；道具表只保留名称、所在节点、一句话效果，取消重复的 node 前缀与同构结构。",
+        "acceptance_check": "全文搜索不存在重复出现三次以上的同一句式；任意两条道具获取说明的语言结构各不相同且能指向具体场景细节。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "实际对局记录/第 1 回合",
+        "target": "检定失败的处理规则",
+        "issue": "两次交涉检定失败后无时间推进、无信任下降、无替代线索，倒计时与张力未兑现",
+        "instruction": "在关键节点或 KP 提示中补写失败代价规则：每次检定消耗 10–15 分钟潮位时间并给出白边推进的可见标志；交涉失败降低周秉信任一档，改口提供一条带方向性但含误导的提示；任何失败回合至少产出一个新的可选行动。",
+        "acceptance_check": "重跑第 1 回合时，两次失败后对局记录中应出现可量化的潮位推进、信任变化与至少一个新行动选项。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "开场/世界书",
+        "target": "开场决策点与前两个节点的场景覆盖",
+        "issue": "首回合重复检查开场已交代的脚印信息，且『渡口石阶』『旧候船棚』『船工』不在设计内，KP 需临场补丁",
+        "instruction": "把开场已确立的脚印数据当作完成态，让玩家首个决策在三个方向间选择（量到断桩 / 进秤棚看表与账簿 / 追盐仓的木板声）；把『渡口石阶』『候船棚』写入世界书并各挂一条独立线索（如阶面第二段行走痕、班次木牌上的『四尺二』可与周秉旧账数字对照）；同时增设接驳船员作为可询问 NPC 或在开场说明渡口只剩三人。",
+        "acceptance_check": "玩家在首回合提出的每个场景或角色都能在节点、世界书或 NPC 名册中找到对应条目，且开场信息不重复叙述。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "关键节点/线索",
+        "target": "clue_07、clue_08、clue_09、clue_10 的获取路径",
+        "issue": "『两种脚步声』『三点十七分是刻度』『斜井与窄缝』均为单源单节点，跳线即永久失去印证链",
+        "instruction": "为每个关键事实补一条独立备用来源：落点时间差可独立推出两种脚步声；班次木牌『四尺二』与账簿潮位点数对照可独立推出刻度性质；盐仓活络木板被撬开的痕迹可作为进入窄缝的第二入口。并在节点说明中写明未进入潮沟时仍可通过盐仓后檐抵达窄缝。",
+        "acceptance_check": "假设玩家完全跳过潮沟节点且未获得阿梧信任，仍能凭至少两条不同来源的线索推出『当夜下滩者为两人』。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "人物（NPC）",
+        "target": "四名 NPC 的动机字段与信任门槛",
+        "issue": "动机字段出现『。；』拼接的重复句，句读破损；信任条件只隐含在例句中",
+        "instruction": "把动机拆成『动机』与『目标』两栏，各一句完整陈述，删除重复；为周秉、阿梧补写可判定的信任门槛与解锁条件（如出示实测间距七寸二→交付刻度换算；复述『灯留着』并指出木板钝响时刻→交付两种脚步声与斜井入口），严崇山不设信任，改为按被触及的线索层级提升压迫行为。",
+        "acceptance_check": "四名 NPC 条目中不再出现『。；』式拼接，且每条『知道』事实都对应一个明确的解锁条件。",
+        "source": "llm"
+      },
+      {
+        "priority": "P1",
+        "section": "结论/关键节点",
+        "target": "conclusion_03 与「返潮前的对质」现场位置",
+        "issue": "『无第三人干扰痕迹』与两种脚步声、窄缝鞋印互斥；『同时在滩涂线上』位置含混",
+        "instruction": "把 conclusion_03 改写为『十四枚脚印段无挣扎与拖拽，第二人的落点只在窄缝之后，说明他追到盐仓就停住』；把对质地点明确为盐仓后墙窄缝与滩涂交界，并交代缺页是从严崇山身上取出还是在其警觉下被发现。",
+        "acceptance_check": "结论、线索与节点描述对第二人行走范围的表述彼此一致，不再出现『无第三人痕迹』与『第二人留印』并存的矛盾。",
+        "source": "llm"
+      },
+      {
+        "priority": "P2",
+        "section": "主持人内部真相/关键节点",
+        "target": "san_link 与「返潮前的对质」",
+        "issue": "念名触发理智检定缺少损失量级与二次触发次数规则",
+        "instruction": "补写数值与次数：首次念名固定触发（建议 1/1d6，成功仍损失 1），同一场景重复念名不再次触发；在涉水或白边抵达后念名，失败额外获得一次强迫行为；并明确已在强迫状态下的角色在部分结局中无法执行撤离动作。",
+        "acceptance_check": "KP 能在不看外部规则的情况下，仅凭本故事文本确定一次念名行为的检定目标、损失数值、重复触发与否及其对结局可达性的影响。",
+        "source": "llm"
+      },
+      {
+        "priority": "P2",
+        "section": "结局",
+        "target": "七个结局条目",
+        "issue": "结局只有一行结论，缺少在场者反应、可见后果与失踪者下落的兑现要点",
+        "instruction": "为每个结局补 2–3 条兑现要点：在场 NPC 的具体反应（谁划账、谁承认那盏灯、谁被带走）、可见后果（白边是否停在第十四枚、窄缝印痕是否留存）、以及失踪者被记成什么。ending_true 与 ending_bond 需额外说明『账结之后』滩面是否恢复一笔一双。",
+        "acceptance_check": "每个结局都能被 KP 直接念成一到两句收束镜头，且至少包含一个在场 NPC 的具体动作与一项可观察的滩面变化。",
+        "source": "llm"
+      }
+    ],
+    "deidentified_experiences": [
+      {
+        "dimension": "style_originality",
+        "pattern_key": "template_某核心机制tition",
+        "pattern": "跨章节反复出现同一模板化长句或固定意象",
+        "principle": "黄金集只提供结构节奏参照，不复用具体短语与意象",
+        "constraint_text": "限制模板句复现，按当前故事语境生成独立表达",
+        "check_hint": "统计跨章节 n-gram 重复频次，复核是否为固定模板泄漏"
+      },
+      {
+        "dimension": "style_originality",
+        "pattern_key": "structured_某核心机制tition",
+        "pattern": "同一句获取说明模板在不同章节反复出现，字段结构、词序与括号格式完全一致，形成机器复写的结构噪音",
+        "principle": "清单型信息也应有各自的语境表达，模板字段只保留最小必要项，其余交给场景化描述",
+        "constraint_text": "禁止在不同章节间复用同一句式超过两次；任何『获取方式』类说明必须包含至少一个只属于该对象的场景细节，并删除重复的归属前缀套话",
+        "check_hint": "搜索全文，检查是否存在同一句式的重复计数超过两次，以及是否存在只填对象名即可复用的字段模板"
+      },
+      {
+        "dimension": "content_fidelity",
+        "pattern_key": "evidence_owner_unexplained",
+        "pattern": "现场的物理痕迹被两处物证各自否证后，痕迹的造成者与所用器材仍无交代，导致核心机制无法闭合",
+        "principle": "任何异常现象都必须能在物证链上找到唯一且被写明的制造者与制造工具，否证性线索只能排除某一可能而不能留下空白",
+        "constraint_text": "每写一条否证性物证，必须同时补一条肯定性线索指明真正的成因与器材去向；机制说明中至少有一项线索直接点明痕迹的制造者",
+        "check_hint": "逐条核对每项痕迹：是否有一处线索明确写出它的制造者与工具，且否证性线索没有占据全部解释空间"
+      },
+      {
+        "dimension": "content_fidelity",
+        "pattern_key": "claimed_scale_exceeds_evidence",
+        "pattern": "梗概与内部真相宣称某种规模的现象（成对/多组/多份），但线索只支持更小的规模，结论跑在证据前面",
+        "principle": "定量宣称必须与可被玩家清点的物证一一对应，单位与计数口径在任何章节都保持一致",
+        "constraint_text": "凡在梗概、规则或内部真相中出现的数量与单位，必须在物证列表中有等量条目支撑；若物证少于宣称，必须改写宣称而不是改写物证",
+        "check_hint": "对齐四处文本（梗概、规则条目、内部真相、线索列表）中的数量与单位用词，确认不存在仅凭宣称才能推出的规模"
+      },
+      {
+        "dimension": "clue_diversity",
+        "pattern_key": "key_fact某核心机制source",
+        "pattern": "某项关键事实只能从一个角色、一个场景节点获得，玩家路径偏离即永久失去该事实",
+        "principle": "核心推断所需的事实至少要有两条彼此独立的获取路径，来源、场景或方法不同",
+        "constraint_text": "凡被结论依赖的事实，必须标注至少两个来源，且两来源不得共用同一角色身份或同一节点；无备用来源的事实不得作为必要结论的前提",
+        "check_hint": "列出结论所依赖的每条事实，检查其来源数是否≥2 且分属不同角色或节点"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "pattern_key": "某核心机制silent_stall",
+        "pattern": "检定失败后叙事只表现为角色拒答或沉默，倒计时不推进、关系不变化、也不产生新的行动选项",
+        "principle": "时间压力型场景中，失败必须被兑换为可见的资源损失或关系代价，并给出继续推进的入口",
+        "constraint_text": "每次失败检定必须绑定一项可量化代价（时间推进、关系降档或资源损耗），并在同回合叙事末尾给出至少一个新的可选行动",
+        "check_hint": "抽取任一次失败回合，检查记录中是否出现时间推进数值、关系变化描述与新行动选项三项中的全部"
+      },
+      {
+        "dimension": "pacing_playtest",
+        "pattern_key": "first_turn_replays某核心机制",
+        "pattern": "玩家首个行动用于复核开场已完整交代过的现场信息，场景清单与角色名册又未覆盖玩家可能提出的地点与人选",
+        "principle": "开场的既成信息应视为已完成，首回合只提供未发现的决策分岔；同时保证常见探索点与常见可问者都在设计内",
+        "constraint_text": "开场后玩家需在至少三个互斥方向中做选择；玩家可能提及的每类常见场景与从业者身份，必须能在节点或角色名册中找到对应条目",
+        "check_hint": "比对开场叙述与首回合玩家行动的信息重叠度，并检查玩家提及的每个地点与身份是否有设计条目承接"
+      },
+      {
+        "dimension": "npc_specificity",
+        "pattern_key": "implicit_trust_gate",
+        "pattern": "角色的让步条件只埋在一句台词里，没有写成可判定的门槛与解锁对应关系",
+        "principle": "信任门槛应当是玩家可操作的前提动作与可观察后果的显式对应",
+        "constraint_text": "每个角色必须写明『满足何种可验证行为→交出哪一条具体信息』，并区分未满足时的替代回应",
+        "check_hint": "检查角色条目的每条已知信息是否都挂着一个可判定的解锁条件，且条件与台例句相互印证"
+      },
+      {
+        "dimension": "narrative_craft",
+        "pattern_key": "field_concat_grammar_break",
+        "pattern": "角色条目中同一字段被拼接两段句子并以错误标点相连，导致动机与目标混写、句读破损",
+        "principle": "结构化条目中的每个语义单元应独占一栏并保持句读完整，避免把两层意思压进同一行",
+        "constraint_text": "把动机、目标、隐瞒等语义单元分栏书写，每栏一句完整陈述，禁止使用拼接式标点连接两段内容",
+        "check_hint": "搜索角色条目中异常标点组合与重复语义句，确认每个语义单元只出现一次且句读完整"
+      },
+      {
+        "dimension": "san_endings",
+        "pattern_key": "trigger某核心机制magnitude_or_repeat_rule",
+        "pattern": "理智触发写明了主题与后果类型，却没有损失量级、重复触发规则与恢复条件的可执行边界",
+        "principle": "触发—后果—恢复应构成可被主持者直接执行的闭环，且与核心机制强绑定",
+        "constraint_text": "每个触发点必须写明损失量级、可否重复触发、恢复或缓解的具体行为条件，以及该状态对可达结果的影响",
+        "check_hint": "抽取触发点条目，检查是否同时具备数值、重复规则、恢复条件与结果影响四项"
+      },
+      {
+        "dimension": "narrative_craft",
+        "pattern_key": "某核心机制actor_outcome_in_endings",
+        "pattern": "失踪者的生死与下落在全篇都未被判定，导致围绕他的各项价值选择缺少可对照的后果",
+        "principle": "被拯救或被铭记的对象必须有一个明确的判定状态，选择之间才有可比较的差别",
+        "constraint_text": "凡以某一对象为中心的多个收束方案，必须先在内部设定中确定该对象的最终状态，并在每个收束方案中写出其被如何记录或安放",
+        "check_hint": "检查每个收束方案中是否都提到该对象的下落或被记录方式的差异"
+      }
+    ],
+    "deidentification": {
+      "story_specific_terms_masked": [],
+      "overlap_masked": 7
+    },
+    "overall": {
+      "score": 82,
+      "passed": false,
+      "hard_gate_failed": [
+        "fidelity.evidence_owner_gap",
+        "fidelity.pair_count_mismatch",
+        "style.boilerplate_repetition"
+      ],
+      "counts": {
+        "errors": 3,
+        "warnings": 10,
+        "infos": 4
+      }
+    },
+    "evaluation_id": 10
+  },
+  "artifact": {
+    "schema_version": "narrative_platform.v1",
+    "artifact_id": 10,
+    "title": "停摆渡口的湿脚印",
+    "source": "full_flow_room2",
+    "content_hash": "f7acc87f9a58677cc5b94dd42f30d1a9f1e854d0ba1085afe1147ab222ee6166",
+    "metadata": {
+      "room_id": 182,
+      "flow": "full_lifecycle",
+      "stage": "room2",
+      "title": "停摆渡口的湿脚印"
+    },
+    "created_at": "2026-12-22T09:19:52.016422+00:00"
+  }
+}
