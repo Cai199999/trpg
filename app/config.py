@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     # Phase C-2：分层故事生成流水线逐阶段 LLM 生成（默认关闭；关闭时走确定性投影）。
     story_pipeline_llm_enabled: bool = False
     story_pipeline_model: str = ""
-    story_pipeline_max_attempts: int = 2
+    story_pipeline_max_attempts: int = 3
     story_pipeline_max_tokens: int = 16384
     # outline 阶段需要由模型完整产出 v4 核心字段（节点/线索/结局/事件图/伏笔/时间锚），
     # deepseek-flash 的 reasoning + 长 JSON 需要更高输出预算，避免 finish_reason=length。
@@ -270,6 +270,13 @@ class Settings(BaseSettings):
     story_dynamic_node_max: int = 3
     # 生成后深度评审默认只走确定性检查；开启后才调用 LLM 软评审/修订。
     story_review_llm_enabled: bool = False
+    # 生成后、评测前的一致性修订（可选；默认关闭，真实模型不可用时记录不可用）
+    story_consistency_llm_enabled: bool = False
+    story_consistency_model: str = ""
+    story_consistency_max_tokens: int = 16384
+    story_consistency_timeout_seconds: float = 180.0
+    # 回归生成时是否启用一致性修订（默认关闭，验收可显式开启）
+    narrative_regression_consistency_review: bool = False
     # P2 可选 LLM 深度评审：默认关闭；开启后真实模型调用需 >=8192 tokens。
     story_review_llm_model: str = ""
     story_review_llm_max_tokens: int = 16384
@@ -290,6 +297,30 @@ class Settings(BaseSettings):
     narrative_quality_worker_interval: float = 1.0
     narrative_quality_job_max_attempts: int = 3
     narrative_quality_job_retry_seconds: float = 30.0
+    # 叙事质量中台·回归长跑：按周期用当前 active 经验重生成跨故事回归集并对比基线。
+    # 默认关闭，避免未经配置就周期性消耗真实模型额度；启用需指定 suite_id。
+    narrative_regression_worker_enabled: bool = False
+    narrative_regression_worker_interval: float = 30.0
+    narrative_regression_suite_id: int = 0
+    narrative_regression_interval_seconds: float = 86400.0
+    narrative_regression_use_llm: bool = True
+    narrative_regression_auto_rollout: bool = False
+    narrative_regression_experience_mode: str = "active"
+    # 每条回归用例的独立生成样本数（多样本聚合，避免单次抽样翻转决策）。
+    narrative_regression_samples_per_case: int = 3
+    # 回归运行禁用阶段缓存，确保多次采样是独立生成而非命中上次结果。
+    narrative_regression_use_stage_cache: bool = False
+    # 调度器日常运行默认不重复消耗留出集，留出集用于周期性完整验证。
+    narrative_regression_schedule_include_holdout: bool = False
+    # 跨故事多样性守卫：候选平均相似度过高或较基线明显上升时阻断 promote。
+    narrative_regression_diversity_similarity_limit: float = 0.75
+    narrative_regression_diversity_delta_limit: float = 0.2
+    # 经验卡单卡归因一次最多消融多少条 active 卡。
+    narrative_attribution_max_cards: int = 50
+    # 对局试玩采集默认回合与最大回合数。
+    narrative_playtest_max_turns: int = 8
+    # 回归运行默认不附带试玩，显式传 playtest_turns 时才对生成故事试玩采集。
+    narrative_playtest_default_turns: int = 0
     # CoC 失败前进：节点没有配置 failure_effects 时，用时间与压力作为代价。
     coc_failure_forward_enabled: bool = True
     # 普通失败（常规压力）的基础时间代价；低/高压力覆盖值见下。

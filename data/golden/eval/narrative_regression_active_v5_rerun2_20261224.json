@@ -1,0 +1,153 @@
+{
+  "queued": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 15,
+    "suite_id": 5,
+    "status": "pending",
+    "trigger": "cli",
+    "baseline_run_id": 12,
+    "experience_mode": "active",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 5,
+      "baseline_run_id": 12,
+      "experience_mode": "active",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {},
+    "last_error": "",
+    "created_at": "2026-12-24T07:46:41.976647+00:00",
+    "started_at": "",
+    "completed_at": "",
+    "updated_at": "2026-12-24T07:46:41.976647+00:00"
+  },
+  "run": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 15,
+    "suite_id": 5,
+    "status": "failed",
+    "trigger": "cli",
+    "baseline_run_id": 12,
+    "experience_mode": "active",
+    "active_experience_fingerprint": "594ee5d5cfb7e9ea",
+    "payload": {
+      "suite_id": 5,
+      "baseline_run_id": 12,
+      "experience_mode": "active",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {
+      "schema_version": "narrative_regression_run.v1",
+      "platform_schema_version": "narrative_platform.v1",
+      "rubric_version": "narrative_quality.v1",
+      "prompt_version": "narrative_quality_eval.v1",
+      "suite": {
+        "suite_id": 5,
+        "name": "跨故事叙事质量回归集 v5（通过率修复验证）",
+        "version": 1,
+        "cases_total": 2
+      },
+      "experience_mode": "active",
+      "active_experience_context": {
+        "count": 23,
+        "fingerprint": "594ee5d5cfb7e9ea",
+        "experience_ids": [
+          8,
+          71,
+          70,
+          69,
+          68,
+          67,
+          66,
+          43,
+          42,
+          41,
+          35,
+          34,
+          33,
+          32,
+          31,
+          30,
+          29,
+          28,
+          27,
+          26,
+          25,
+          24,
+          23
+        ]
+      },
+      "cases": [
+        {
+          "case_id": "reg_tide_lantern",
+          "title": "退潮后亮起的浮标灯",
+          "split": "regression",
+          "status": "failed",
+          "error": "阶段 characters 在 2 次尝试后失败：Expecting ',' delimiter: line 28 column 57 (char 962)",
+          "samples": [
+            {
+              "sample_index": 0,
+              "status": "completed",
+              "evaluation_id": 56,
+              "artifact_id": 56,
+              "score": 84,
+              "passed": false,
+              "hard_gate_failed": [
+                "mechanism_vs_scene_contradiction",
+                "timeline_window_inconsistency"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 9812,
+              "duration_seconds": 494.66
+            },
+            {
+              "sample_index": 1,
+              "status": "completed",
+              "evaluation_id": 57,
+              "artifact_id": 57,
+              "score": 84,
+              "passed": false,
+              "hard_gate_failed": [
+                "content.mechanism_direction_and_timing_conflict",
+                "npc.template_placeholder_and_duplicate_attribute"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 11423,
+              "duration_seconds": 661.62
+            },
+            {
+              "sample_index": 2,
+              "status": "failed",
+              "error": "阶段 characters 在 2 次尝试后失败：Expecting ',' delimiter: line 28 column 57 (char 962)",
+              "duration_seconds": 273.32
+            }
+          ],
+          "duration_seconds": 1429.6
+        }
+      ],
+      "cases_completed": 0,
+      "error": "用例 reg_tide_lantern 第 3 个样本失败：阶段 characters 在 2 次尝试后失败：Expecting ',' delimiter: line 28 column 57 (char 962)",
+      "decision": "failed",
+      "reasons": [
+        "用例 reg_tide_lantern 第 3 个样本失败：阶段 characters 在 2 次尝试后失败：Expecting ',' delimiter: line 28 column 57 (char 962)"
+      ]
+    },
+    "last_error": "用例 reg_tide_lantern 第 3 个样本失败：阶段 characters 在 2 次尝试后失败：Expecting ',' delimiter: line 28 column 57 (char 962)",
+    "created_at": "2026-12-24T07:46:41.976647",
+    "started_at": "2026-12-24T07:46:41.981997",
+    "completed_at": "2026-12-24T08:10:32.006223",
+    "updated_at": "2026-12-24T08:10:32.006966"
+  }
+}

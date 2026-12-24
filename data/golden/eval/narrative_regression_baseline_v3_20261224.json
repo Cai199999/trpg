@@ -1,0 +1,127 @@
+{
+  "queued": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 4,
+    "suite_id": 3,
+    "status": "pending",
+    "trigger": "cli",
+    "baseline_run_id": null,
+    "experience_mode": "none",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 3,
+      "baseline_run_id": null,
+      "experience_mode": "none",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": []
+    },
+    "result": {},
+    "last_error": "",
+    "created_at": "2026-12-24T01:49:09.924992+00:00",
+    "started_at": "",
+    "completed_at": "",
+    "updated_at": "2026-12-24T01:49:09.924992+00:00"
+  },
+  "run": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 4,
+    "suite_id": 3,
+    "status": "completed",
+    "trigger": "cli",
+    "baseline_run_id": null,
+    "experience_mode": "none",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 3,
+      "baseline_run_id": null,
+      "experience_mode": "none",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": []
+    },
+    "result": {
+      "schema_version": "narrative_regression_run.v1",
+      "platform_schema_version": "narrative_platform.v1",
+      "rubric_version": "narrative_quality.v1",
+      "prompt_version": "narrative_quality_eval.v1",
+      "suite": {
+        "suite_id": 3,
+        "name": "跨故事叙事质量回归集 v3",
+        "version": 1,
+        "cases_total": 2
+      },
+      "experience_mode": "none",
+      "active_experience_context": {
+        "count": 0,
+        "fingerprint": "",
+        "experience_ids": []
+      },
+      "cases": [
+        {
+          "case_id": "reg_tide_lantern",
+          "title": "退潮后亮起的浮标灯",
+          "split": "regression",
+          "status": "completed",
+          "evaluation_id": 18,
+          "artifact_id": 18,
+          "score": 80,
+          "passed": true,
+          "hard_gate_failed": [],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 7066,
+          "duration_seconds": 32.38
+        },
+        {
+          "case_id": "holdout_clockmaker_floor",
+          "title": "停摆钟表铺的第十三层",
+          "split": "holdout",
+          "status": "completed",
+          "evaluation_id": 19,
+          "artifact_id": 19,
+          "score": 84,
+          "passed": false,
+          "hard_gate_failed": [
+            "style.boilerplate_placeholder_list",
+            "san.mechanic_absent"
+          ],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 8250,
+          "duration_seconds": 48.55
+        }
+      ],
+      "candidate_evaluation_ids": [
+        18,
+        19
+      ],
+      "baseline_run_id": null,
+      "baseline_experience_fingerprint": "",
+      "paired_case_ids": [],
+      "baseline_evaluation_ids": [],
+      "candidate_paired_evaluation_ids": [],
+      "comparison": {},
+      "decision": "baseline",
+      "recommendation": "baseline",
+      "reasons": [
+        "首次回归运行已建立基线；后续运行将与本次配对对比"
+      ],
+      "rollout": {
+        "apply": false,
+        "decision": "baseline",
+        "experience_ids": [],
+        "updated": 0,
+        "items": []
+      },
+      "timings": {
+        "total_seconds": 80.93
+      }
+    },
+    "last_error": "",
+    "created_at": "2026-12-24T01:49:09.924992",
+    "started_at": "2026-12-24T01:49:09.949415",
+    "completed_at": "2026-12-24T01:50:30.886207",
+    "updated_at": "2026-12-24T01:50:30.886215"
+  }
+}

@@ -531,6 +531,58 @@ def test_story_sheet_markdown_and_narrative_quality_story_gate() -> None:
     assert "narrative_quality.no_p0_errors" in merged["failed_gates"]
 
 
+def test_story_sheet_markdown_separates_npc_aliases_and_conclusion_fallbacks() -> None:
+    from app.domain.narrative_quality_platform import (
+        format_npc_profile_text,
+        render_story_sheet_markdown,
+    )
+
+    npc = {
+        "name": "老周",
+        "role": "守夜人",
+        "public_identity": "守夜人，住钟楼旁",
+        "motivation": "保住钟楼",
+        "goal": "保住钟楼",
+        "desire": "证明自己不是小偷",
+        "means": "熟悉钟楼机关",
+        "pressure": "旧案追查",
+        "secret": "换过配重",
+        "hidden_identity": "旧钟表匠的学徒",
+        "voice": {"tone": "短句"},
+        "trust_condition": "先归还钥匙",
+        "knowledge": ["钟声在午夜停过"],
+    }
+    profile = format_npc_profile_text(npc)
+    assert profile.count("动机：") == 1
+    assert "动机：保住钟楼" in profile
+    assert "欲望：证明自己不是小偷" in profile
+    assert "手段：熟悉钟楼机关" in profile
+    assert "压力：旧案追查" in profile
+    assert "隐瞒：换过配重" in profile
+    assert "隐藏身份：旧钟表匠的学徒" in profile
+    assert "隐瞒：换过配重；隐藏身份：" in profile
+
+    markdown = render_story_sheet_markdown(
+        {
+            "title": "镜中回声",
+            "premise": "旧钟楼悬疑。",
+            "opening": "你们来到钟楼门口。",
+            "npcs": [npc],
+            "conclusions": [
+                {"id": "concl_text", "text": "结论一文字"},
+                {"id": "concl_statement", "statement": "结论二文字"},
+                {"id": "concl_claim", "claim": "结论三文字", "title": "结论标题"},
+                {"id": "concl_description", "description": "结论四文字"},
+            ],
+        },
+        story_source="generated",
+    )
+    assert "- **concl_text**：结论一文字" in markdown
+    assert "- **concl_statement**：结论二文字" in markdown
+    assert "- **concl_claim**：结论三文字" in markdown
+    assert "- **concl_description**：结论四文字" in markdown
+
+
 def test_quality_platform_summary_api_and_batch_file_collection(tmp_path) -> None:
     import importlib.util
     from pathlib import Path

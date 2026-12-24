@@ -181,11 +181,62 @@ def enrich_character_profile(
     """补齐角色档案字段（缺省才补，不覆盖已有模型/人工内容）。"""
     result = copy.deepcopy(profile or {})
     facts = case_facts if isinstance(case_facts, dict) else {}
-    subject = _text(facts.get("subject"), "失踪者")
-    place = _text(facts.get("place"), "主要现场")
-    item = _text(facts.get("item"), "现场遗留物")
-    motive = _text(facts.get("motive"), "有人刻意隐瞒真相")
-    cause = _text(facts.get("cause"), "现场痕迹被人为整理过")
+    subject = _text(facts.get("subject"), "")
+    place = _text(facts.get("place"), "")
+    item = _text(facts.get("item"), "")
+    motive = _text(facts.get("motive"), "")
+    cause = _text(facts.get("cause"), "")
+    time_anchor = _text(facts.get("time_anchor"), "")
+    # 判断案件事实是否仍是生成器兜底占位值；占位值不能写进角色固定文案，
+    # 否则会出现“失踪者/主要现场”与具体故事设定冲突的模板污染。
+    generic_subject = not subject or subject in {"失踪者", "相关者", "核心人物"}
+    generic_place = (
+        not place
+        or place in {"主要现场", "核心现场"}
+        or "中的主要现场" in place
+    )
+    generic_item = not item or item in {"现场遗留物", "一件现场遗留物"}
+    generic_cause = not cause or cause in {"现场痕迹被人为整理过"}
+    generic_motive = not motive or motive in {"有人刻意隐瞒真相", "有人隐瞒了真相"}
+    specific_facts = not (
+        generic_subject or generic_place or generic_item or generic_cause or generic_motive
+    )
+    subject = subject or "失踪者"
+    place = place or "主要现场"
+    item = item or "现场遗留物"
+    motive = motive or "有人刻意隐瞒真相"
+    cause = cause or "现场痕迹被人为整理过"
+    time_anchor = time_anchor or "最近几个夜晚"
+    display_subject = subject if not generic_subject else "事件相关人员"
+    display_place = place if not generic_place else "核心现场"
+    # 先归一模型常用别名：goal/motivation/desire 与 role/public_identity。
+    goal_source = _text(result.get("goal")) or _text(result.get("motivation"))
+    desire_text = _text(result.get("desire"))
+    raw_goal = goal_source or desire_text
+    if raw_goal:
+        result["goal"] = raw_goal
+        result["motivation"] = raw_goal
+        # 只有 goal/motivation 本身存在且与 desire 重复时才移除 desire；
+        # 若只有 desire，保留其字段，避免一致性修订写入的 desire 被模板覆盖。
+        if goal_source and desire_text == raw_goal:
+            result.pop("desire", None)
+    if not _text(result.get("role")):
+        result["role"] = (
+            _text(result.get("occupation"))
+            or _text(result.get("public_identity"))
+            or (
+                "调查者"
+                if is_protagonist
+                else f"了解「{display_subject}」事件内情的人"
+            )
+        )
+    voice_raw = result.get("voice")
+    if isinstance(voice_raw, str) and voice_raw.strip():
+        reply_line = _text(result.get("reply"))[:80]
+        result["voice"] = {
+            "tone": voice_raw.strip(),
+            "sample_lines": [reply_line] if reply_line else [],
+        }
     name = _text(result.get("name"), "调查者" if is_protagonist else "知情者")
     result.setdefault("name", name)
     template = (
@@ -194,8 +245,8 @@ def enrich_character_profile(
         else _NPC_DEPTH_TEMPLATES[index % len(_NPC_DEPTH_TEMPLATES)]
     )
     fmt = {
-        "subject": subject,
-        "place": place,
+        "subject": display_subject,
+        "place": display_place,
         "cause": cause,
         "motive": motive,
     }
@@ -203,13 +254,40 @@ def enrich_character_profile(
         result["public_identity"] = (
             _text(result.get("occupation"), "调查者")
             if is_protagonist
-            else _text(result.get("role"), f"了解「{subject}」事件内情的人")
+            else _text(result.get("role"), f"了解「{display_subject}」事件内情的人")
         )
     if not _text(result.get("hidden_identity")):
         result["hidden_identity"] = (
-            f"这位调查者的过去与「{subject}」在{place}的失踪存在未公开的联系。"
+            (
+                f"这位调查者的过去与「{display_subject}」在{display_place}的失踪存在未公开的联系。"
+                if specific_facts
+                else "这位调查者的过去与事件背后未被公开的一层关系相连。"
+            )
             if is_protagonist
-            else f"与「{subject}」在{place}的失踪有未公开牵连的人。"
+            else (
+                f"与「{display_subject}」在{display_place}的失踪有未公开牵连的人。"
+                if specific_facts
+                else f"表面身份之外，还与「{display_place}」事件未被公开的一层关系有关。"
+            )
+        )
+    if not is_protagonist and not _text(result.get("secret")):
+        # 隐瞒内容是 rubric 必需字段；模型漏写时从已有隐藏身份或案件事实派生。
+        result["secret"] = _text(result.get("hidden_identity")) or (
+            f"知道「{motive}」的内情，却隐瞒了与「{cause}」相关的事实。"
+            if specific_facts
+            else (
+                f"隐瞒了与「{_text(result.get('public_identity'), _text(result.get('role'), '相关者'))}」"
+                "职责相关的关键内情，不愿主动说明。"
+            )
+        )
+    if _text(result.get("hidden_identity")) == _text(result.get("secret")):
+        result["hidden_identity"] = (
+            f"对外以「{_text(result.get('public_identity'), _text(result.get('role'), '相关者'))}」示人，"
+            + (
+                f"真实牵连与「{subject}」在{place}的失踪有关。"
+                if specific_facts
+                else "实际还牵连着事件背后未被公开的一层关系。"
+            )
         )
     if not isinstance(result.get("traits"), list) or not result["traits"]:
         result["traits"] = _character_trait_pool(index)
@@ -280,6 +358,58 @@ def enrich_character_profile(
         result["suppressed_pressure"] = _format_template(
             template["suppressed_pressure"], **fmt
         )
+    if not _text(result.get("trust_condition")):
+        if specific_facts:
+            result["trust_condition"] = (
+                f"当调查者出示与「{cause}」相关、可交叉印证的证据并说明来意时愿意松口；空泛追问或施压时回避。"
+                if not is_protagonist
+                else f"当调查者把「{cause}」与至少两条不同来源的证据对上时，愿意信任并分享所知。"
+            )
+        else:
+            result["trust_condition"] = (
+                "当调查者出示能交叉印证其说法的证据并说明来意时愿意松口；空泛追问或施压时回避。"
+                if not is_protagonist
+                else "当调查者把至少两条不同来源的证据对上时，愿意信任并分享所知。"
+            )
+    raw_knowledge = result.get("knowledge")
+    knowledge: list[str] = []
+    if isinstance(raw_knowledge, list):
+        knowledge = [str(entry).strip() for entry in raw_knowledge if str(entry).strip()]
+    if not knowledge and isinstance(result.get("knowledge_tiers"), list):
+        for tier in result.get("knowledge_tiers") or []:
+            entries = tier if isinstance(tier, list) else [tier]
+            for entry in entries:
+                text_entry = str(entry).strip()
+                if text_entry and text_entry not in knowledge:
+                    knowledge.append(text_entry)
+    if not knowledge:
+        # 知识清单是 NPC 可提供线索与知情边界的基础；缺失时优先从具体事实派生，
+        # 事实本身是兜底占位时只按角色身份生成，避免写错故事设定。
+        if specific_facts:
+            knowledge = [
+                f"{time_anchor}，在{place}附近见过与「{subject}」有关的异常情况。",
+                f"知道「{item}」并非自然留下，其异常与「{cause}」有关；是否说出取决于信任。",
+            ]
+        else:
+            role_label = _text(
+                result.get("public_identity"),
+                _text(result.get("role"), _text(result.get("name"), "相关者")),
+            )
+            knowledge = [
+                f"以「{role_label}」的身份知道现场情况并非表面所见。",
+                f"只有建立信任或看到可交叉印证的证据，才会说出与「{role_label}」有关的细节。",
+            ]
+    knowledge = list(dict.fromkeys(knowledge))
+    result["knowledge"] = knowledge
+    if not isinstance(result.get("knowledge_tiers"), list) or not result.get("knowledge_tiers"):
+        tiers: list[list[str]] = [knowledge[:1]]
+        if len(knowledge) >= 2:
+            tiers.append(knowledge[1:2])
+        if len(knowledge) >= 3:
+            tiers.append(knowledge[2:])
+        if not tiers[-1]:
+            tiers[-1] = knowledge[-1:]
+        result["knowledge_tiers"] = [tier for tier in tiers if tier]
     if is_protagonist:
         binding = _text(result.get("relationship_binding"))
         if not binding:
@@ -306,6 +436,385 @@ def enrich_character_profile(
             )
     result.setdefault("truth_ref", "gm_generated_truth")
     return result
+
+
+def _compact_relation_text(value: Any) -> str:
+    return re.sub(r"[\s，。！？、；：,.!?;:'\"“”‘’（）()《》【】\[\]]+", "", str(value or ""))
+
+
+def _shares_long_fragment(text: str, target: str, *, min_len: int = 10) -> bool:
+    compact_text = _compact_relation_text(text)
+    compact_target = _compact_relation_text(target)
+    if len(compact_text) < min_len or len(compact_target) < min_len:
+        return False
+    for start in range(0, len(compact_text) - min_len + 1):
+        if compact_text[start : start + min_len] in compact_target:
+            return True
+    return False
+
+
+def _match_npc_id(source: str, npcs: list[dict[str, Any]]) -> str:
+    needle = _text(source).lower()
+    if not needle:
+        return ""
+    for npc in npcs:
+        npc_id = _text(npc.get("id"))
+        name = _text(npc.get("name"))
+        if needle in {npc_id.lower(), name.lower()}:
+            return npc_id or name
+    return ""
+
+
+def repair_item_custody_conflicts(sheet: dict[str, Any]) -> list[dict[str, Any]]:
+    """检测同一关键道具跨节点的持有者/获取路径冲突并按初始来源节点归并。"""
+    data = sheet if isinstance(sheet, dict) else {}
+    repairs: list[dict[str, Any]] = []
+    nodes = [
+        node
+        for node in (data.get("key_nodes") or [])
+        if isinstance(node, dict)
+    ]
+    clue_ids = {
+        _text(clue.get("id"))
+        for clue in (data.get("clues") or [])
+        if isinstance(clue, dict) and _text(clue.get("id"))
+    }
+    node_order = {
+        _text(node.get("id")): index
+        for index, node in enumerate(nodes)
+        if _text(node.get("id"))
+    }
+    records: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for node in nodes:
+        node_id = _text(node.get("id"))
+        for item in node.get("key_items") or []:
+            if not isinstance(item, dict):
+                continue
+            item_id = _text(item.get("id")) or _text(item.get("name"))
+            if not item_id:
+                continue
+            provenance = item.get("key_item_provenance")
+            if isinstance(provenance, dict):
+                clue_id = _text(provenance.get("clue_id"))
+                if clue_id and clue_ids and clue_id not in clue_ids:
+                    provenance["clue_id"] = ""
+                    repairs.append(
+                        {
+                            "field": "key_items.key_item_provenance.clue_id",
+                            "action": "removed_dangling_clue",
+                            "item_id": item_id,
+                            "clue_id": clue_id,
+                        }
+                    )
+            records.setdefault(item_id, []).append((node_id, item))
+    transfer_markers = ("转移", "交给", "移交", "转交", "被带到", "移入", "移动到")
+    for item_id, entries in records.items():
+        if len(entries) < 2:
+            continue
+        canonical_node, canonical_item = min(
+            entries,
+            key=lambda pair: (
+                node_order.get(
+                    _text(
+                        (pair[1].get("key_item_provenance") or {}).get("setup_node")
+                        if isinstance(pair[1].get("key_item_provenance"), dict)
+                        else ""
+                    ),
+                    node_order.get(pair[0], 9999),
+                ),
+                node_order.get(pair[0], 9999),
+            ),
+        )
+        canonical_prov = (
+            canonical_item.get("key_item_provenance")
+            if isinstance(canonical_item.get("key_item_provenance"), dict)
+            else {}
+        )
+        canonical_owner = _text(canonical_item.get("owner")) or _text(
+            canonical_prov.get("owner")
+        )
+        canonical_owner_type = _text(canonical_item.get("owner_type")) or _text(
+            canonical_prov.get("owner_type")
+        )
+        canonical_acquire = _text(canonical_item.get("acquire_path")) or _text(
+            canonical_prov.get("acquire_path")
+        )
+        for node_id, item in entries:
+            if item is canonical_item:
+                continue
+            provenance = (
+                item.get("key_item_provenance")
+                if isinstance(item.get("key_item_provenance"), dict)
+                else {}
+            )
+            owner = _text(item.get("owner")) or _text(provenance.get("owner"))
+            acquire = _text(item.get("acquire_path")) or _text(
+                provenance.get("acquire_path")
+            )
+            if owner == canonical_owner and acquire == canonical_acquire:
+                continue
+            context = " ".join(
+                [
+                    _text(item.get("acquire_path")),
+                    _text(provenance.get("acquire_path")),
+                    _text(provenance.get("source_note")),
+                ]
+            )
+            if any(marker in context for marker in transfer_markers):
+                continue
+            if canonical_owner:
+                item["owner"] = canonical_owner
+                item["owner_type"] = canonical_owner_type or item.get("owner_type") or "node"
+                provenance["owner"] = canonical_owner
+                provenance["owner_type"] = item["owner_type"]
+            if canonical_acquire:
+                item["acquire_path"] = canonical_acquire
+                provenance["acquire_path"] = canonical_acquire
+            if canonical_node:
+                provenance["setup_node"] = canonical_node
+            if isinstance(item.get("key_item_provenance"), dict):
+                item["key_item_provenance"] = provenance
+            repairs.append(
+                {
+                    "field": "key_items.custody",
+                    "action": "unified_to_setup_node",
+                    "item_id": item_id,
+                    "node_id": node_id,
+                    "setup_node": canonical_node,
+                }
+            )
+    return repairs
+
+
+def normalize_npc_consistency(sheet: dict[str, Any]) -> list[dict[str, Any]]:
+    """确定性修复 NPC 知情越界、来源不匹配与秘密台词泄露，返回修复记录。"""
+    data = sheet if isinstance(sheet, dict) else {}
+    repairs: list[dict[str, Any]] = []
+    facts = data.get("case_facts") if isinstance(data.get("case_facts"), dict) else {}
+    subject = _text(facts.get("subject"), "失踪者")
+    place = _text(facts.get("place"), "主要现场")
+    gm_truth = str(data.get("gm_truth") or "")
+    npcs = [
+        item
+        for item in (data.get("npcs") or [])
+        if isinstance(item, dict)
+    ]
+    antagonist = data.get("antagonist")
+    all_npcs = list(npcs)
+    if isinstance(antagonist, dict) and antagonist:
+        if not any(
+            _text(item.get("id")) == _text(antagonist.get("id"))
+            or _text(item.get("name")) == _text(antagonist.get("name"))
+            for item in all_npcs
+        ):
+            all_npcs.append(antagonist)
+    clues = [
+        item
+        for item in (data.get("clues") or [])
+        if isinstance(item, dict)
+    ]
+    raw_subject = _text(facts.get("subject"))
+    raw_place = _text(facts.get("place"))
+    raw_cause = _text(facts.get("cause"))
+    raw_motive = _text(facts.get("motive"))
+    display_subject = (
+        raw_subject
+        if raw_subject and raw_subject not in {"失踪者", "相关者", "核心人物"}
+        else "事件相关人员"
+    )
+    display_place = (
+        raw_place
+        if raw_place
+        and raw_place not in {"主要现场", "核心现场"}
+        and "中的主要现场" not in raw_place
+        else "核心现场"
+    )
+    display_cause = (
+        raw_cause
+        if raw_cause and raw_cause not in {"现场痕迹被人为整理过"}
+        else "现场异常"
+    )
+    display_motive = (
+        raw_motive
+        if raw_motive and raw_motive not in {"有人刻意隐瞒真相", "有人隐瞒了真相"}
+        else "隐藏的真相"
+    )
+    # 2) NPC 属性去重与反派角色冲突修复。
+    dedupe_fields = ("desire", "goal", "fear", "flaw", "mask")
+    used_values: dict[str, set[str]] = {field: set() for field in dedupe_fields}
+    for npc_index, npc in enumerate(all_npcs):
+        npc_id = _text(npc.get("id"), _text(npc.get("name")))
+        role_label = (
+            _text(npc.get("public_identity"))
+            or _text(npc.get("role"))
+            or _text(npc.get("name"))
+            or f"角色{npc_index + 1}"
+        )
+        for field in dedupe_fields:
+            current = _text(npc.get(field))
+            key = _compact_relation_text(current)
+            if not current or (key and key in used_values[field]):
+                template = _NPC_DEPTH_TEMPLATES[
+                    npc_index % len(_NPC_DEPTH_TEMPLATES)
+                ]
+                if field in template:
+                    value = template[field].format(
+                        subject=display_subject,
+                        place=display_place,
+                        cause=display_cause,
+                        motive=display_motive,
+                    )
+                else:
+                    value = (
+                        f"以「{role_label}」的身份守住与{display_subject}事件有关的立场，"
+                        "避免被卷入真相后的责任。"
+                    )
+                if _compact_relation_text(value) in used_values[field]:
+                    value = f"{value}（{role_label}的立场）"
+                npc[field] = value
+                repairs.append(
+                    {
+                        "field": f"npcs.{field}",
+                        "action": "deduplicated",
+                        "npc_id": npc_id,
+                    }
+                )
+                key = _compact_relation_text(value)
+            used_values[field].add(key)
+    antagonist_obj = data.get("antagonist")
+    if isinstance(antagonist_obj, dict) and antagonist_obj:
+        antagonist_role = _text(antagonist_obj.get("role"))
+        npc_roles = {
+            _compact_relation_text(_text(npc.get("role")))
+            for npc in npcs
+            if _text(npc.get("role"))
+        }
+        if antagonist_role and _compact_relation_text(antagonist_role) in npc_roles:
+            antagonist_obj["role"] = f"幕后主使（{antagonist_role}）"
+            repairs.append(
+                {
+                    "field": "antagonist.role",
+                    "action": "disambiguated_collision",
+                }
+            )
+    # 3) 线索来源 NPC 对齐到角色 id/name。
+    for clue in clues:
+        source = _text(clue.get("source_npc"))
+        if not source:
+            continue
+        matched = _match_npc_id(source, all_npcs)
+        if matched and matched != source:
+            clue["source_npc"] = matched
+            repairs.append(
+                {
+                    "field": "clues.source_npc",
+                    "action": "normalized",
+                    "from": source,
+                    "to": matched,
+                }
+            )
+    # 2) 逐 NPC 清理越界知识、重复知识，并保证来源线索进入知识清单。
+    for npc in all_npcs:
+        npc_id = _text(npc.get("id"), _text(npc.get("name")))
+        other_secrets = [
+            _text(other.get("secret"))
+            for other in all_npcs
+            if other is not npc and _text(other.get("secret"))
+        ]
+        own_secret = _text(npc.get("secret"))
+        raw_knowledge = npc.get("knowledge")
+        knowledge = (
+            [str(item).strip() for item in raw_knowledge if str(item).strip()]
+            if isinstance(raw_knowledge, list)
+            else []
+        )
+        cleaned: list[str] = []
+        for entry in knowledge:
+            leaks_gm_truth = _shares_long_fragment(entry, gm_truth, min_len=12)
+            leaks_other_secret = any(
+                _shares_long_fragment(entry, secret, min_len=10)
+                for secret in other_secrets
+                if secret != own_secret
+            )
+            if leaks_gm_truth or leaks_other_secret:
+                repairs.append(
+                    {
+                        "field": "npcs.knowledge",
+                        "action": "trimmed_overreach",
+                        "npc_id": npc_id,
+                        "fragment": entry[:80],
+                    }
+                )
+                continue
+            if entry not in cleaned:
+                cleaned.append(entry)
+        for clue in clues:
+            source = _text(clue.get("source_npc"))
+            if _match_npc_id(source, [npc]) != (npc_id or ""):
+                continue
+            clue_text = _text(clue.get("text"))
+            if clue_text and not any(
+                _shares_long_fragment(clue_text, entry, min_len=12)
+                or _shares_long_fragment(entry, clue_text, min_len=12)
+                for entry in cleaned
+            ):
+                cleaned.append(clue_text)
+                repairs.append(
+                    {
+                        "field": "npcs.knowledge",
+                        "action": "added_from_clue",
+                        "npc_id": npc_id,
+                        "clue_id": _text(clue.get("id")),
+                    }
+                )
+        if cleaned != knowledge:
+            npc["knowledge"] = cleaned
+            tiers = npc.get("knowledge_tiers")
+            if isinstance(tiers, list) and tiers:
+                # 同步裁剪知识分层里已移除的越界条目。
+                allowed = set(cleaned)
+                new_tiers: list[list[str]] = []
+                for tier in tiers:
+                    entries = tier if isinstance(tier, list) else [tier]
+                    kept = [
+                        str(entry).strip()
+                        for entry in entries
+                        if str(entry).strip() in allowed
+                    ]
+                    if kept:
+                        new_tiers.append(kept)
+                npc["knowledge_tiers"] = new_tiers or [cleaned[:1], cleaned[1:2] or cleaned[:1]]
+        # 3) 台词中不得直接说出自己的秘密或 GM 真相。
+        voice = npc.get("voice") if isinstance(npc.get("voice"), dict) else {}
+        sample_lines = [
+            str(item).strip()
+            for item in (voice.get("sample_lines") or [])
+            if str(item).strip()
+        ]
+        safe_lines: list[str] = []
+        for line in sample_lines:
+            if (own_secret and _shares_long_fragment(line, own_secret, min_len=8)) or (
+                gm_truth and _shares_long_fragment(line, gm_truth, min_len=12)
+            ):
+                repairs.append(
+                    {
+                        "field": "npcs.voice.sample_lines",
+                        "action": "removed_secret_leak",
+                        "npc_id": npc_id,
+                        "fragment": line[:80],
+                    }
+                )
+                continue
+            safe_lines.append(line)
+        if safe_lines != sample_lines and isinstance(npc.get("voice"), dict):
+            voice = dict(voice)
+            if not safe_lines:
+                safe_lines = [
+                    f"关于「{subject}」在{place}的事，我需要先知道你会怎样使用这些信息。"
+                ]
+            voice["sample_lines"] = safe_lines
+            npc["voice"] = voice
+    return repairs
 
 
 def build_protagonist_profile(
@@ -351,6 +860,14 @@ def build_antagonist_profile(case_facts: dict[str, Any]) -> dict[str, Any]:
         "role": f"推动「{subject}」失踪事件并掩盖真相的幕后人物",
         "is_antagonist": True,
         "goal": f"掩盖「{motive}」并阻止调查者接近{place}的真相。",
+        "desire": (
+            f"维持「{motive}」带来的掌控地位，确保{place}的秘密永远不被公开翻案。"
+        ),
+        "fear": (
+            f"害怕「{cause}」相关的多条证据被交叉印证，导致自己的幕后关系曝光。"
+        ),
+        "flaw": "过度自信于自己掌握的信息差，习惯低估调查者的耐心与核查能力。",
+        "mask": "用礼貌而居高临下的镇定掩饰对失控与曝光的恐惧。",
         "means": f"通过「{cause}」持续清理痕迹，并借知情者的沉默转移调查方向。",
         "voice": {
             "tone": "低沉、掌控、少见情绪波动",

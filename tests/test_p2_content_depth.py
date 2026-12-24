@@ -231,9 +231,11 @@ def test_normalize_generated_outline_fills_evidence_groups_and_clue_roles() -> N
         "conclusions": [
             {
                 "id": "c1",
+                "claim": "铜钥匙与转移路线记录相互印证，失踪者被转移到封闭地点。",
                 "evidence_pool": ["clue_a", "clue_b"],
                 "min_evidence": 2,
                 "independent_groups": 2,
+                "unlocks": ["knows_transfer"],
             }
         ],
     }
@@ -243,3 +245,10 @@ def test_normalize_generated_outline_fills_evidence_groups_and_clue_roles() -> N
     groups = normalized["conclusions"][0]["evidence_groups"]
     assert len(groups) == 2
     assert {group["id"] for group in groups} == {"gp_physical", "gp_document"}
+    assert (
+        normalized["conclusions"][0]["text"]
+        == "铜钥匙与转移路线记录相互印证，失踪者被转移到封闭地点。"
+    )
+    assert normalized["conclusions"][0]["unlocks"] == {
+        "flags": ["knows_transfer"]
+    }

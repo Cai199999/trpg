@@ -409,3 +409,64 @@ class NarrativeExperienceCreateRequest(BaseModel):
     check_hint: str = Field(default="", max_length=800)
     status: str = Field(default="candidate", max_length=24)
     source: str = Field(default="curated", max_length=24)
+
+
+class NarrativeRegressionCaseRequest(BaseModel):
+    case_id: str = Field(default="", max_length=64)
+    title: str = Field(min_length=1, max_length=120)
+    adventure: str = Field(default="", max_length=2000)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+    duration_min: int = Field(default=30, ge=15, le=240)
+    ruleset_id: str = Field(default="coc7e", max_length=48)
+    ruleset_version: str = Field(default="1.0", max_length=24)
+    difficulty: str = Field(default="standard", max_length=24)
+    play_mode: Literal["investigation", "roleplay"] = "investigation"
+    split: Literal["regression", "holdout"] = "regression"
+
+
+class NarrativeRegressionSuiteRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    cases: list[NarrativeRegressionCaseRequest] = Field(min_length=1, max_length=20)
+
+
+class NarrativeRegressionRunRequest(BaseModel):
+    suite_id: int = Field(gt=0)
+    baseline_run_id: int | None = Field(default=None, gt=0)
+    experience_mode: Literal["active", "none"] = "active"
+    use_llm: bool | None = None
+    apply_rollout: bool = False
+    experience_ids: list[int] = Field(default_factory=list, max_length=100)
+    samples_per_case: int | None = Field(default=None, ge=1, le=10)
+    include_holdout: bool = True
+    playtest_turns: int | None = Field(default=None, ge=0, le=20)
+
+
+class NarrativeHoldoutRotateRequest(BaseModel):
+    cases: list[NarrativeRegressionCaseRequest] = Field(min_length=1, max_length=20)
+    reason: str = Field(default="", max_length=500)
+
+
+class NarrativeExperienceAttributionRequest(BaseModel):
+    suite_id: int = Field(gt=0)
+    reference_run_id: int | None = Field(default=None, gt=0)
+    experience_ids: list[int] = Field(default_factory=list, max_length=200)
+    target_experience_ids: list[int] = Field(default_factory=list, max_length=200)
+    samples_per_case: int | None = Field(default=None, ge=1, le=10)
+    use_llm: bool | None = None
+    max_cards: int | None = Field(default=None, ge=1, le=200)
+    prune_threshold: float = Field(default=0.5, ge=0.0, le=100.0)
+    apply_prune: bool = False
+
+
+class NarrativePlaytestRunRequest(BaseModel):
+    case_id: str = Field(default="", max_length=64)
+    title: str = Field(min_length=1, max_length=120)
+    adventure: str = Field(default="", max_length=2000)
+    tags: list[str] = Field(default_factory=list, max_length=12)
+    duration_min: int = Field(default=30, ge=15, le=240)
+    ruleset_id: str = Field(default="coc7e", max_length=48)
+    ruleset_version: str = Field(default="1.0", max_length=24)
+    difficulty: str = Field(default="standard", max_length=24)
+    play_mode: Literal["investigation", "roleplay"] = "investigation"
+    turns: int | None = Field(default=None, ge=1, le=20)

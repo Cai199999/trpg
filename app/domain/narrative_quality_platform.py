@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import math
 import re
 from collections import Counter
 from difflib import unified_diff
@@ -26,7 +27,7 @@ SUBPALTFORM_REGISTRY: list[dict[str, Any]] = [
         "name": "故事测评中台",
         "responsibility": "接收完整故事 .md，在隔离上下文中按叙事质量量表评测并产出修改简报与脱敏经验",
         "api_prefix": "/api/v1/quality-platform/evaluations",
-        "capabilities": ["markdown_evaluation", "llm_isolated_context", "revision_brief", "deidentification", "auto_rewrite_loop"],
+        "capabilities": ["markdown_evaluation", "llm_isolated_context", "revision_brief", "deidentification", "auto_rewrite_loop", "cross_story_regression_longrun"],
         "schema_version": PLATFORM_SCHEMA_VERSION,
     },
     {
@@ -1211,6 +1212,129 @@ def key_item_markdown_lines(sheet: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _first_san_text(item: dict[str, Any], keys: tuple[str, ...]) -> str:
+    for key in keys:
+        value = item.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        if isinstance(value, (list, tuple)):
+            joined = "；".join(
+                str(entry).strip() for entry in value if str(entry).strip()
+            )
+            if joined:
+                return joined
+        if isinstance(value, dict):
+            joined = "；".join(
+                str(entry).strip()
+                for entry in value.values()
+                if str(entry).strip()
+            )
+            if joined:
+                return joined
+    return ""
+
+
+def _san_link_list(item: dict[str, Any], keys: tuple[str, ...]) -> list[str]:
+    rows: list[str] = []
+    for key in keys:
+        value = item.get(key)
+        if isinstance(value, (list, tuple, set)):
+            for entry in value:
+                text = str(entry).strip()
+                if text and text not in rows:
+                    rows.append(text)
+        elif isinstance(value, str) and value.strip():
+            text = value.strip()
+            if text not in rows:
+                rows.append(text)
+    return rows
+
+
+def format_san_trigger_lines(sheet: dict[str, Any]) -> list[str]:
+    """把结构化 SAN 触发渲染为评测可读章节，确保机制/后果/恢复可见。"""
+    data = sheet if isinstance(sheet, dict) else {}
+    node_titles = {
+        str(node.get("id") or "").strip(): str(
+            node.get("title") or node.get("id") or ""
+        ).strip()
+        for node in (data.get("key_nodes") or [])
+        if isinstance(node, dict) and str(node.get("id") or "").strip()
+    }
+    lines: list[str] = []
+    for item in data.get("san_triggers") or []:
+        if not isinstance(item, dict):
+            continue
+        node_id = str(item.get("node_id") or "").strip()
+        node_label = node_titles.get(node_id) or node_id or "未绑定节点"
+        trigger = _first_san_text(
+            item, ("trigger", "trigger_scene", "scene", "description", "text")
+        )
+        check_kind = _first_san_text(
+            item, ("check_kind", "skill", "check_skill")
+        ) or "sanity"
+        success_loss = item.get("success_loss")
+        failure_loss = item.get("failure_loss")
+        loss_parts: list[str] = []
+        if isinstance(success_loss, (int, float)):
+            loss_parts.append(f"成功损失 {success_loss}")
+        if isinstance(failure_loss, (int, float)):
+            loss_parts.append(f"失败损失 {failure_loss}")
+        head = (
+            f"- **{item.get('id') or 'san'}**（节点：{node_label}；检定：{check_kind}"
+            + (f"；{' / '.join(loss_parts)}" if loss_parts else "")
+            + f"）：{trigger or '（未填写触发场景）'}"
+        )
+        parts = [head]
+        mechanism = _first_san_text(
+            item, ("mechanism_ref", "mechanism", "mechanism_link", "core_mechanism")
+        )
+        if mechanism:
+            parts.append(f"机制绑定：{mechanism}")
+        failure_effect = _first_san_text(
+            item,
+            (
+                "failure_effect",
+                "failure_symptom",
+                "failure_consequence",
+                "symptom",
+                "consequence",
+                "effect",
+            ),
+        )
+        if failure_effect:
+            parts.append(f"失败后果：{failure_effect}")
+        recovery = _first_san_text(
+            item,
+            (
+                "recovery_condition",
+                "recovery",
+                "ongoing_effect",
+                "lasting_effect",
+                "after_effect",
+            ),
+        )
+        if recovery:
+            parts.append(f"恢复/持续影响：{recovery}")
+        refs: list[str] = []
+        clues = _san_link_list(item, ("linked_clues", "clue_ids", "clues"))
+        if clues:
+            refs.append("关联线索：" + "、".join(clues))
+        conclusions = _san_link_list(
+            item, ("linked_conclusions", "conclusion_ids")
+        )
+        if conclusions:
+            refs.append("关联结论：" + "、".join(conclusions))
+        endings = _san_link_list(
+            item, ("ending_refs", "ending_ids", "linked_endings")
+        )
+        if endings:
+            refs.append("关联结局：" + "、".join(endings))
+        if refs:
+            parts.append("；".join(refs))
+        lines.append("；".join(parts))
+    return lines
+
+
 def format_npc_profile_text(npc: dict[str, Any]) -> str:
     """把 NPC 结构化字段渲染为不重复、无 Python 字典外壳的可读档案文本。"""
     parts: list[str] = []
@@ -1220,21 +1344,31 @@ def format_npc_profile_text(npc: dict[str, Any]) -> str:
         parts.append(f"身份：{role + '；' if role else ''}公开身份：{public_identity}")
     elif role:
         parts.append(f"身份：{role}")
-    goals = _dedupe_texts(
-        [
-            npc.get("motivation"),
-            npc.get("goal"),
-            npc.get("desire"),
-        ]
-    )
-    if goals:
-        parts.append("动机：" + "；".join(goals))
-    means = _dedupe_texts([npc.get("means"), npc.get("pressure")])
+    # motivation/goal 是同一语义概念的不同别名，按优先级只渲染一次，
+    # 避免评测文本里出现两条“动机：”被误判为字段重复。
+    goals = _dedupe_texts([npc.get("motivation"), npc.get("goal")])
+    primary_goal = goals[0] if goals else ""
+    if primary_goal:
+        parts.append("动机：" + primary_goal)
+    desires = [item for item in _dedupe_texts([npc.get("desire")]) if item != primary_goal]
+    if desires:
+        parts.append("欲望：" + "；".join(desires))
+    means = _dedupe_texts([npc.get("means")])
     if means:
-        parts.append("手段/压力：" + "；".join(means))
-    conceal = _dedupe_texts([npc.get("secret"), npc.get("hidden_identity")])
+        parts.append("手段：" + "；".join(means))
+    pressure = _dedupe_texts([npc.get("pressure")])
+    if pressure:
+        parts.append("压力：" + "；".join(pressure))
+    conceal = _dedupe_texts([npc.get("secret")])
     if conceal:
         parts.append("隐瞒：" + "；".join(conceal))
+    hidden_identity = [
+        item
+        for item in _dedupe_texts([npc.get("hidden_identity")])
+        if item not in {role, public_identity}
+    ]
+    if hidden_identity:
+        parts.append("隐藏身份：" + "；".join(hidden_identity))
     voice = npc.get("voice")
     reply = str(npc.get("reply") or "").strip()
     if isinstance(voice, dict):
@@ -1387,10 +1521,27 @@ def render_story_sheet_markdown(
     if conclusions:
         lines.extend(["## 结论", ""])
         for item in conclusions:
+            conclusion_text = ""
+            for key in (
+                "text",
+                "summary",
+                "statement",
+                "claim",
+                "description",
+                "content",
+                "title",
+            ):
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    conclusion_text = value.strip()
+                    break
             lines.append(
-                f"- **{item.get('id') or '结论'}**：{item.get('text') or item.get('summary') or ''}"
+                f"- **{item.get('id') or '结论'}**：{conclusion_text}"
             )
         lines.append("")
+    san_lines = format_san_trigger_lines(data)
+    if san_lines:
+        lines.extend(["## 理智触发（SAN）", "", *san_lines, ""])
     endings = [item for item in (data.get("endings") or []) if isinstance(item, dict)]
     if endings:
         lines.extend(["## 结局", ""])
@@ -1689,11 +1840,55 @@ def build_generation_experience_context(
     }
 
 
+def _sample_std(values: list[Any]) -> float:
+    numbers = [float(item) for item in values if isinstance(item, (int, float))]
+    if len(numbers) < 2:
+        return 0.0
+    mean = sum(numbers) / len(numbers)
+    variance = sum((item - mean) ** 2 for item in numbers) / (len(numbers) - 1)
+    return math.sqrt(max(0.0, variance))
+
+
+def _standard_error(before_values: Any, after_values: Any) -> float | None:
+    if not isinstance(before_values, list) or not isinstance(after_values, list):
+        return None
+    before_numbers = [float(item) for item in before_values if isinstance(item, (int, float))]
+    after_numbers = [float(item) for item in after_values if isinstance(item, (int, float))]
+    if len(before_numbers) < 2 or len(after_numbers) < 2:
+        return None
+    var_before = _sample_std(before_numbers) ** 2
+    var_after = _sample_std(after_numbers) ** 2
+    return math.sqrt(var_before / len(before_numbers) + var_after / len(after_numbers))
+
+
+def _significant_drop(
+    delta: float | None,
+    before_values: Any,
+    after_values: Any,
+    limit: float,
+) -> bool:
+    """下降超过阈值且（在多样本下）达到近似 95% 统计显著才判回退。"""
+    if delta is None or delta > -limit:
+        return False
+    se = _standard_error(before_values, after_values)
+    if se is None:
+        # 单样本无法估计方差，沿用旧的阈值判断保持兼容。
+        return True
+    if se <= 1e-9:
+        return True
+    return abs(delta) >= 1.96 * se
+
+
 def decide_narrative_regression(
     before: dict[str, Any],
     after: dict[str, Any],
 ) -> dict[str, Any]:
-    """根据基线与候选评测聚合指标给出 promote/reject/rollback 建议。"""
+    """根据基线与候选评测聚合指标给出 promote/reject/rollback 建议。
+
+    多样本（samples>=2 且提供 score_values/dimension_values）时，分数与维度
+    回退需同时超过阈值并通过近似 95% 显著性检验才触发 rollback；单样本保持
+    原阈值语义以兼容历史数据。
+    """
     before = before if isinstance(before, dict) else {}
     after = after if isinstance(after, dict) else {}
     before_samples = int(before.get("samples") or 0)
@@ -1707,6 +1902,7 @@ def decide_narrative_regression(
             "pass_rate_delta": None,
             "hard_failed_delta": None,
             "dimension_deltas": {},
+            "statistics": {"score_se": None, "dimension_se": {}},
         }
     before_score = before.get("average_score")
     after_score = after.get("average_score")
@@ -1722,15 +1918,43 @@ def decide_narrative_regression(
     hard_delta = int(after.get("hard_failed") or 0) - int(before.get("hard_failed") or 0)
     before_dims = before.get("dimension_scores") or {}
     after_dims = after.get("dimension_scores") or {}
+    before_dim_values = before.get("dimension_values") or {}
+    after_dim_values = after.get("dimension_values") or {}
     dimension_deltas: dict[str, float | None] = {}
+    dimension_se: dict[str, float | None] = {}
+    ignored_drops: list[str] = []
+    dropped_dims: list[str] = []
     for key in sorted(set(before_dims) | set(after_dims)):
         b = before_dims.get(key)
         a = after_dims.get(key)
-        dimension_deltas[key] = (
+        delta = (
             round(float(a) - float(b), 2)
             if isinstance(b, (int, float)) and isinstance(a, (int, float))
             else None
         )
+        dimension_deltas[key] = delta
+        se = _standard_error(
+            (before_dim_values or {}).get(key),
+            (after_dim_values or {}).get(key),
+        )
+        dimension_se[key] = round(se, 4) if se is not None else None
+        if isinstance(delta, (int, float)) and delta <= -REGRESSION_DIMENSION_DROP_LIMIT:
+            if _significant_drop(
+                delta,
+                (before_dim_values or {}).get(key),
+                (after_dim_values or {}).get(key),
+                REGRESSION_DIMENSION_DROP_LIMIT,
+            ):
+                dropped_dims.append(f"{key}({delta})")
+            else:
+                ignored_drops.append(f"{key}({delta})")
+    score_se = _standard_error(
+        before.get("score_values"), after.get("score_values")
+    )
+    statistics = {
+        "score_se": round(score_se, 4) if score_se is not None else None,
+        "dimension_se": dimension_se,
+    }
     reasons: list[str] = []
     rollback = False
     if hard_delta > 0:
@@ -1739,47 +1963,45 @@ def decide_narrative_regression(
     if pass_delta < -REGRESSION_PASS_RATE_DROP_LIMIT:
         rollback = True
         reasons.append(f"通过率下降：{before.get('pass_rate')} → {after.get('pass_rate')}")
-    if score_delta is not None and score_delta < -REGRESSION_SCORE_DROP_LIMIT:
+    if _significant_drop(
+        score_delta,
+        before.get("score_values"),
+        after.get("score_values"),
+        REGRESSION_SCORE_DROP_LIMIT,
+    ):
         rollback = True
-        reasons.append(f"平均分下降超过阈值：{score_delta}")
-    dropped_dims = [
-        f"{key}({delta})"
-        for key, delta in dimension_deltas.items()
-        if isinstance(delta, (int, float))
-        and delta <= -REGRESSION_DIMENSION_DROP_LIMIT
-    ]
+        reasons.append(f"平均分显著下降超过阈值：{score_delta}")
     if dropped_dims:
         rollback = True
-        reasons.append("维度分明显下降：" + "、".join(dropped_dims))
+        reasons.append("维度分显著下降：" + "、".join(dropped_dims))
+    base_result = {
+        "score_delta": score_delta,
+        "pass_rate_delta": pass_delta,
+        "hard_failed_delta": hard_delta,
+        "dimension_deltas": dimension_deltas,
+        "statistics": statistics,
+        "ignored_dimension_drops": ignored_drops,
+    }
     if rollback:
         return {
             "decision": "rollback",
             "recommendation": "rollback",
             "reasons": reasons,
-            "score_delta": score_delta,
-            "pass_rate_delta": pass_delta,
-            "hard_failed_delta": hard_delta,
-            "dimension_deltas": dimension_deltas,
+            **base_result,
         }
     improved = (
         score_delta is not None
         and score_delta >= PROMOTE_SCORE_GAIN_MIN
         and pass_delta >= 0
         and hard_delta <= 0
-        and all(
-            delta is None or delta >= -REGRESSION_DIMENSION_DROP_LIMIT
-            for delta in dimension_deltas.values()
-        )
+        and not dropped_dims
     )
     if improved:
         return {
             "decision": "promote",
             "recommendation": "promote",
             "reasons": [f"平均分提升 {score_delta}，未出现硬门槛或通过率回退"],
-            "score_delta": score_delta,
-            "pass_rate_delta": pass_delta,
-            "hard_failed_delta": hard_delta,
-            "dimension_deltas": dimension_deltas,
+            **base_result,
         }
     reasons = reasons or [
         f"未见足够提升（平均分变化 {score_delta}，promote 阈值 +{PROMOTE_SCORE_GAIN_MIN}）"
@@ -1788,8 +2010,308 @@ def decide_narrative_regression(
         "decision": "reject",
         "recommendation": "reject",
         "reasons": reasons,
-        "score_delta": score_delta,
-        "pass_rate_delta": pass_delta,
-        "hard_failed_delta": hard_delta,
-        "dimension_deltas": dimension_deltas,
+        **base_result,
+    }
+
+
+# ==================== 回归长跑：跨故事回归集与留出门禁 ====================
+
+REGRESSION_CASE_SPLITS: tuple[str, ...] = ("regression", "holdout")
+REGRESSION_RUN_DECISIONS: tuple[str, ...] = (
+    "baseline",
+    "promote",
+    "reject",
+    "rollback",
+)
+
+
+def normalize_regression_cases(
+    raw_cases: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """校验并规范化跨故事回归用例（数据驱动，不绑定具体故事内容）。"""
+    from app.domain.play_mode import VALID_PLAY_MODES, normalize_play_mode
+
+    if not isinstance(raw_cases, list) or not raw_cases:
+        raise ValueError("回归集至少需要一条用例")
+    normalized: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for index, raw in enumerate(raw_cases):
+        if not isinstance(raw, dict):
+            raise ValueError(f"回归用例 #{index + 1} 必须是对象")
+        title = str(raw.get("title") or "").strip()
+        if not title:
+            raise ValueError(f"回归用例 #{index + 1} 缺少 title")
+        case_id = str(raw.get("case_id") or f"case_{index + 1}").strip()[:64]
+        if not case_id:
+            case_id = f"case_{index + 1}"
+        if case_id in seen_ids:
+            raise ValueError(f"回归用例 case_id 重复：{case_id}")
+        seen_ids.add(case_id)
+        split = str(raw.get("split") or "regression").strip().lower()
+        if split not in REGRESSION_CASE_SPLITS:
+            raise ValueError(f"回归用例 {case_id} 的 split 无效：{split}")
+        raw_tags = raw.get("tags")
+        if isinstance(raw_tags, str):
+            tags = [item.strip() for item in re.split(r"[,，、]", raw_tags) if item.strip()]
+        elif isinstance(raw_tags, list):
+            tags = [str(item).strip() for item in raw_tags if str(item).strip()]
+        else:
+            tags = []
+        try:
+            duration_min = int(raw.get("duration_min") or 30)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"回归用例 {case_id} 的 duration_min 无效") from exc
+        if duration_min < 15 or duration_min > 240:
+            raise ValueError(f"回归用例 {case_id} 的 duration_min 需在 15-240 分钟")
+        raw_play_mode = str(raw.get("play_mode") or "investigation").strip().lower()
+        play_mode = (
+            raw_play_mode
+            if raw_play_mode in VALID_PLAY_MODES
+            else normalize_play_mode(raw_play_mode)
+        )
+        normalized.append(
+            {
+                "case_id": case_id,
+                "title": title[:120],
+                "adventure": str(raw.get("adventure") or "").strip()[:2000],
+                "tags": tags,
+                "duration_min": duration_min,
+                "ruleset_id": str(raw.get("ruleset_id") or "coc7e").strip()[:48],
+                "ruleset_version": str(raw.get("ruleset_version") or "1.0").strip()[:24],
+                "difficulty": str(raw.get("difficulty") or "standard").strip()[:24],
+                "play_mode": play_mode,
+                "split": split,
+            }
+        )
+    return normalized
+
+
+def finalize_suite_regression_decision(
+    overall: dict[str, Any],
+    split_decisions: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """在整体回归决策上叠加留出集门禁，防止只对回归集过拟合。
+
+    - 整体或任一留出集出现 rollback 回退 → rollback；
+    - 整体决策 promote 但留出集分数/通过率下降或硬门槛增加 → reject（过拟合保护）；
+    - 整体 reject 保持 reject；promote 需要留出集不出现回退。
+    """
+    overall = overall if isinstance(overall, dict) else {}
+    splits = split_decisions if isinstance(split_decisions, dict) else {}
+    decision = str(overall.get("decision") or "reject")
+    reasons = [str(item) for item in (overall.get("reasons") or [])]
+    holdout = splits.get("holdout") if isinstance(splits.get("holdout"), dict) else None
+    regression_split = (
+        splits.get("regression") if isinstance(splits.get("regression"), dict) else None
+    )
+    guard: dict[str, Any] = {
+        "holdout_present": bool(holdout and int(holdout.get("samples") or 0) > 0),
+        "regression_present": bool(
+            regression_split and int(regression_split.get("samples") or 0) > 0
+        ),
+        "holdout_decision": (holdout or {}).get("decision"),
+        "regression_decision": (regression_split or {}).get("decision"),
+        "overfit_blocked": False,
+    }
+    if holdout and int(holdout.get("samples") or 0) > 0:
+        holdout_decision = str(holdout.get("decision") or "reject")
+        if holdout_decision == "rollback":
+            return {
+                "decision": "rollback",
+                "reasons": reasons + ["留出集出现回退，触发回滚保护"],
+                "overall_decision": decision,
+                "guard": guard,
+            }
+        holdout_delta = holdout.get("score_delta")
+        holdout_improved_signal = (
+            isinstance(holdout_delta, (int, float)) and holdout_delta < 0
+        ) or float(holdout.get("pass_rate_delta") or 0) < 0 or int(
+            holdout.get("hard_failed_delta") or 0
+        ) > 0
+        if decision == "promote" and holdout_improved_signal:
+            guard["overfit_blocked"] = True
+            return {
+                "decision": "reject",
+                "reasons": reasons
+                + ["整体提升但留出集出现回退，判定疑似过拟合，不推进生效"],
+                "overall_decision": decision,
+                "guard": guard,
+            }
+        if decision == "promote" and holdout_decision == "reject":
+            holdout_delta = holdout.get("score_delta")
+            if isinstance(holdout_delta, (int, float)) and holdout_delta <= 0:
+                guard["overfit_blocked"] = True
+                return {
+                    "decision": "reject",
+                    "reasons": reasons
+                    + ["留出集未见改善，不满足跨故事泛化要求，不推进生效"],
+                    "overall_decision": decision,
+                    "guard": guard,
+                }
+    elif decision == "promote":
+        reasons = reasons + ["未配置留出集样本，仅按回归集决策"]
+    return {
+        "decision": decision,
+        "reasons": reasons,
+        "overall_decision": decision,
+        "guard": guard,
+    }
+
+
+DIVERSITY_SCHEMA_VERSION = "story_diversity.v1"
+DIVERSITY_SIMILARITY_LIMIT = 0.75
+DIVERSITY_DELTA_LIMIT = 0.2
+
+
+def _diversity_normalized_chars(markdown: str) -> str:
+    """去掉 Markdown 标记、ID/代码片段与空白后保留用于比较的字符流。"""
+    text = re.sub(r"```.*?```", "", str(markdown or ""), flags=re.S)
+    text = re.sub(r"\*\*[^*]+\*\*", "", text)
+    text = re.sub(r"`[^`]+`", "", text)
+    text = re.sub(r"[#>*\-|\[\]()]", "", text)
+    return "".join(char for char in text if char.isalnum())
+
+
+def _diversity_ngrams(text: str, size: int = 5) -> set[str]:
+    if len(text) < size:
+        return {text} if text else set()
+    return {text[index : index + size] for index in range(len(text) - size + 1)}
+
+
+def compute_story_diversity(
+    stories: list[Any],
+    *,
+    ngram_size: int = 5,
+) -> dict[str, Any]:
+    """计算一组故事之间的内容相似度与共享 n-gram 比例，监测模板化塌缩。
+
+    输入为 Markdown 字符串或 {"text": ..., "case_id": ...} 对象；跨故事用
+    字符 n-gram Jaccard 衡量相似度，不依赖外部模型或词典。
+    """
+    items: list[dict[str, Any]] = []
+    for index, raw in enumerate(stories or []):
+        if isinstance(raw, dict):
+            text = str(raw.get("text") or "")
+            case_id = str(raw.get("case_id") or "")
+            sample_index = raw.get("sample_index")
+        else:
+            text = str(raw or "")
+            case_id = ""
+            sample_index = None
+        grams = _diversity_ngrams(_diversity_normalized_chars(text), ngram_size)
+        items.append(
+            {
+                "index": index,
+                "case_id": case_id,
+                "sample_index": sample_index,
+                "grams": grams,
+            }
+        )
+    active = [item for item in items if item["grams"]]
+    pair_similarities: list[float] = []
+    identical_pairs = 0
+    for left in range(len(active)):
+        for right in range(left + 1, len(active)):
+            a = active[left]["grams"]
+            b = active[right]["grams"]
+            union = len(a | b)
+            similarity = len(a & b) / union if union else 0.0
+            pair_similarities.append(round(similarity, 4))
+            if similarity >= 0.98:
+                identical_pairs += 1
+    union_grams: set[str] = set()
+    shared_grams: set[str] = set()
+    if active:
+        counts: Counter[str] = Counter()
+        for item in active:
+            union_grams |= item["grams"]
+            counts.update(item["grams"])
+        threshold = max(2, math.ceil(len(active) / 2))
+        shared_grams = {gram for gram, count in counts.items() if count >= threshold}
+    by_case: dict[str, dict[str, Any]] = {}
+    case_ids = sorted({item["case_id"] for item in active if item["case_id"]})
+    for case_id in case_ids:
+        case_items = [item for item in active if item["case_id"] == case_id]
+        case_pairs: list[float] = []
+        for left in range(len(case_items)):
+            for right in range(left + 1, len(case_items)):
+                a = case_items[left]["grams"]
+                b = case_items[right]["grams"]
+                union = len(a | b)
+                case_pairs.append(round(len(a & b) / union, 4) if union else 0.0)
+        by_case[case_id] = {
+            "story_count": len(case_items),
+            "mean_pairwise_similarity": (
+                round(sum(case_pairs) / len(case_pairs), 4) if case_pairs else None
+            ),
+            "max_pairwise_similarity": max(case_pairs) if case_pairs else None,
+        }
+    return {
+        "schema_version": DIVERSITY_SCHEMA_VERSION,
+        "story_count": len(active),
+        "pair_count": len(pair_similarities),
+        "mean_pairwise_similarity": (
+            round(sum(pair_similarities) / len(pair_similarities), 4)
+            if pair_similarities
+            else None
+        ),
+        "max_pairwise_similarity": max(pair_similarities) if pair_similarities else None,
+        "min_pairwise_similarity": min(pair_similarities) if pair_similarities else None,
+        "identical_pair_count": identical_pairs,
+        "shared_ngram_ratio": (
+            round(len(shared_grams) / len(union_grams), 4) if union_grams else None
+        ),
+        "by_case": by_case,
+    }
+
+
+def evaluate_diversity_guard(
+    candidate: dict[str, Any] | None,
+    baseline: dict[str, Any] | None = None,
+    *,
+    similarity_limit: float = DIVERSITY_SIMILARITY_LIMIT,
+    delta_limit: float = DIVERSITY_DELTA_LIMIT,
+) -> dict[str, Any]:
+    """多样性门禁：候选故事相似度过高或较基线明显上升时阻断 promote。
+
+    只在候选有至少 2 篇可比较故事时生效；单篇/空样本不误伤。
+    """
+    candidate = candidate if isinstance(candidate, dict) else {}
+    baseline = baseline if isinstance(baseline, dict) else {}
+    candidate_count = int(candidate.get("story_count") or 0)
+    base_count = int(baseline.get("story_count") or 0)
+    candidate_mean = candidate.get("mean_pairwise_similarity")
+    base_mean = baseline.get("mean_pairwise_similarity")
+    delta = (
+        round(float(candidate_mean) - float(base_mean), 4)
+        if candidate_count >= 2
+        and base_count >= 2
+        and isinstance(candidate_mean, (int, float))
+        and isinstance(base_mean, (int, float))
+        else None
+    )
+    blocked = False
+    reasons: list[str] = []
+    if candidate_count >= 2 and isinstance(candidate_mean, (int, float)):
+        # 有基线时只看“相对基线的相似度上升”（塌缩信号）；基线本身同样
+        # 模板化时不应因绝对相似度高而阻断，避免基线一致时误伤 promote。
+        if delta is None and candidate_mean >= similarity_limit:
+            blocked = True
+            reasons.append(
+                f"候选故事平均相似度过高：{candidate_mean} ≥ {similarity_limit}"
+            )
+        if delta is not None and delta >= delta_limit:
+            blocked = True
+            reasons.append(
+                f"候选故事相似度较基线明显上升：{base_mean} → {candidate_mean}（+{delta}）"
+            )
+    return {
+        "blocked": blocked,
+        "reasons": reasons,
+        "candidate_mean_pairwise_similarity": candidate_mean,
+        "baseline_mean_pairwise_similarity": base_mean,
+        "delta": delta,
+        "similarity_limit": similarity_limit,
+        "delta_limit": delta_limit,
+        "identical_pair_count": int(candidate.get("identical_pair_count") or 0),
     }

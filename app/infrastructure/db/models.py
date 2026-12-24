@@ -919,3 +919,140 @@ class NarrativeQualityJob(Base):
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class NarrativeRegressionSuite(Base):
+    """跨故事回归集：一组结构化新故事用例，含 regression / holdout 划分。"""
+
+    __tablename__ = "narrative_regression_suite"
+    __table_args__ = (
+        UniqueConstraint("name", name="uq_narrative_regression_suite_name"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    cases_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class NarrativeRegressionRun(Base):
+    """回归长跑一次运行：基线/候选制品、评测与决策血缘。"""
+
+    __tablename__ = "narrative_regression_run"
+    __table_args__ = (
+        Index("ix_narrative_regression_run_suite_created", "suite_id", "created_at"),
+        Index("ix_narrative_regression_run_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    suite_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="pending", nullable=False)
+    trigger: Mapped[str] = mapped_column(String(24), default="manual", nullable=False)
+    baseline_run_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    experience_mode: Mapped[str] = mapped_column(
+        String(16), default="active", nullable=False
+    )
+    active_experience_fingerprint: Mapped[str] = mapped_column(
+        String(32), default="", nullable=False
+    )
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    result_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class NarrativeExperienceAttribution(Base):
+    """经验卡单卡归因结果：去掉某条经验后的配对消融效果。"""
+
+    __tablename__ = "narrative_experience_attribution"
+    __table_args__ = (
+        Index(
+            "ix_narrative_attr_suite_created",
+            "suite_id",
+            "created_at",
+        ),
+        Index("ix_narrative_attr_experience", "experience_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    suite_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    reference_run_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    experience_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    dimension: Mapped[str] = mapped_column(String(48), default="", nullable=False)
+    ablation_run_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="completed", nullable=False)
+    contribution_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    score_delta: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pass_rate_delta: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hard_failed_delta: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    decision: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    report_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class NarrativeHoldoutArchive(Base):
+    """被轮换封存的留出集版本档案。"""
+
+    __tablename__ = "narrative_holdout_archive"
+    __table_args__ = (
+        Index("ix_narrative_holdout_archive_suite", "suite_id", "epoch"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    suite_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    suite_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    epoch: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    cases_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    archived_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class NarrativePlaytestReport(Base):
+    """真实对局试玩报告：逐回合采集的对局体验指标。"""
+
+    __tablename__ = "narrative_playtest_report"
+    __table_args__ = (
+        Index("ix_narrative_playtest_created", "created_at"),
+        Index("ix_narrative_playtest_artifact", "artifact_id"),
+        Index("ix_narrative_playtest_regression_run", "regression_run_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    artifact_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    evaluation_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    regression_run_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    case_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    title: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    room_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="completed", nullable=False)
+    turns: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    model: Mapped[str] = mapped_column(String(100), default="", nullable=False)
+    playtest_version: Mapped[str] = mapped_column(
+        String(32), default="playtest.v1", nullable=False
+    )
+    report_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )

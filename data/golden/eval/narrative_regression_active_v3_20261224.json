@@ -1,0 +1,289 @@
+{
+  "queued": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 5,
+    "suite_id": 3,
+    "status": "pending",
+    "trigger": "cli",
+    "baseline_run_id": 4,
+    "experience_mode": "active",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 3,
+      "baseline_run_id": 4,
+      "experience_mode": "active",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": []
+    },
+    "result": {},
+    "last_error": "",
+    "created_at": "2026-12-24T01:50:44.829037+00:00",
+    "started_at": "",
+    "completed_at": "",
+    "updated_at": "2026-12-24T01:50:44.829037+00:00"
+  },
+  "run": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 5,
+    "suite_id": 3,
+    "status": "completed",
+    "trigger": "cli",
+    "baseline_run_id": 4,
+    "experience_mode": "active",
+    "active_experience_fingerprint": "594ee5d5cfb7e9ea",
+    "payload": {
+      "suite_id": 3,
+      "baseline_run_id": 4,
+      "experience_mode": "active",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": []
+    },
+    "result": {
+      "schema_version": "narrative_regression_run.v1",
+      "platform_schema_version": "narrative_platform.v1",
+      "rubric_version": "narrative_quality.v1",
+      "prompt_version": "narrative_quality_eval.v1",
+      "suite": {
+        "suite_id": 3,
+        "name": "跨故事叙事质量回归集 v3",
+        "version": 1,
+        "cases_total": 2
+      },
+      "experience_mode": "active",
+      "active_experience_context": {
+        "count": 23,
+        "fingerprint": "594ee5d5cfb7e9ea",
+        "experience_ids": [
+          8,
+          71,
+          70,
+          69,
+          68,
+          67,
+          66,
+          43,
+          42,
+          41,
+          35,
+          34,
+          33,
+          32,
+          31,
+          30,
+          29,
+          28,
+          27,
+          26,
+          25,
+          24,
+          23
+        ]
+      },
+      "cases": [
+        {
+          "case_id": "reg_tide_lantern",
+          "title": "退潮后亮起的浮标灯",
+          "split": "regression",
+          "status": "completed",
+          "evaluation_id": 20,
+          "artifact_id": 20,
+          "score": 86,
+          "passed": true,
+          "hard_gate_failed": [],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 8470,
+          "duration_seconds": 121.36
+        },
+        {
+          "case_id": "holdout_clockmaker_floor",
+          "title": "停摆钟表铺的第十三层",
+          "split": "holdout",
+          "status": "completed",
+          "evaluation_id": 21,
+          "artifact_id": 21,
+          "score": 92,
+          "passed": true,
+          "hard_gate_failed": [],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 5974,
+          "duration_seconds": 35.7
+        }
+      ],
+      "candidate_evaluation_ids": [
+        20,
+        21
+      ],
+      "baseline_run_id": 4,
+      "baseline_experience_fingerprint": "",
+      "paired_case_ids": [
+        "reg_tide_lantern",
+        "holdout_clockmaker_floor"
+      ],
+      "baseline_evaluation_ids": [
+        18,
+        19
+      ],
+      "candidate_paired_evaluation_ids": [
+        20,
+        21
+      ],
+      "comparison": {
+        "overall": {
+          "baseline": {
+            "evaluation_ids": [
+              18,
+              19
+            ],
+            "missing_ids": [],
+            "samples": 2,
+            "average_score": 82.0,
+            "pass_rate": 0.5,
+            "passed": 1,
+            "hard_failed": 1,
+            "dimension_scores": {
+              "clue_diversity": 3.5,
+              "content_fidelity": 4.0,
+              "narrative_craft": 4.0,
+              "npc_specificity": 4.0,
+              "pacing_playtest": 4.0,
+              "san_endings": 3.0,
+              "style_originality": 3.0
+            },
+            "issue_counts": {
+              "clue_diversity:info": 1,
+              "clue_diversity:warning": 2,
+              "content_fidelity:warning": 1,
+              "npc_specificity:info": 1,
+              "npc_specificity:warning": 1,
+              "pacing_playtest:info": 1,
+              "pacing_playtest:warning": 1,
+              "san_endings:error": 1,
+              "san_endings:warning": 1,
+              "style_originality:error": 1,
+              "style_originality:info": 1,
+              "style_originality:warning": 3
+            }
+          },
+          "candidate": {
+            "evaluation_ids": [
+              20,
+              21
+            ],
+            "missing_ids": [],
+            "samples": 2,
+            "average_score": 89.0,
+            "pass_rate": 1.0,
+            "passed": 2,
+            "hard_failed": 0,
+            "dimension_scores": {
+              "clue_diversity": 4.25,
+              "content_fidelity": 4.5,
+              "narrative_craft": 4.25,
+              "npc_specificity": 4.25,
+              "pacing_playtest": 4.0,
+              "san_endings": 4.5,
+              "style_originality": 3.25
+            },
+            "issue_counts": {
+              "content_fidelity:info": 1,
+              "content_fidelity:warning": 1,
+              "narrative_craft:warning": 1,
+              "npc_specificity:info": 2,
+              "pacing_playtest:info": 1,
+              "pacing_playtest:warning": 2,
+              "san_endings:warning": 1,
+              "style_originality:warning": 4
+            }
+          },
+          "delta": {
+            "score_delta": 7.0,
+            "pass_rate_delta": 0.5,
+            "hard_failed_delta": -1,
+            "dimension_deltas": {
+              "clue_diversity": 0.75,
+              "content_fidelity": 0.5,
+              "narrative_craft": 0.25,
+              "npc_specificity": 0.25,
+              "pacing_playtest": 0.0,
+              "san_endings": 1.5,
+              "style_originality": 0.25
+            }
+          },
+          "decision": "promote",
+          "recommendation": "promote",
+          "reasons": [
+            "平均分提升 7.0，未出现硬门槛或通过率回退"
+          ]
+        },
+        "splits": {
+          "holdout": {
+            "samples": 1,
+            "baseline_samples": 1,
+            "decision": "promote",
+            "reasons": [
+              "平均分提升 8.0，未出现硬门槛或通过率回退"
+            ],
+            "score_delta": 8.0,
+            "pass_rate_delta": 1.0,
+            "hard_failed_delta": -1,
+            "baseline_average_score": 84.0,
+            "candidate_average_score": 92.0,
+            "baseline_pass_rate": 0.0,
+            "candidate_pass_rate": 1.0
+          },
+          "regression": {
+            "samples": 1,
+            "baseline_samples": 1,
+            "decision": "promote",
+            "reasons": [
+              "平均分提升 6.0，未出现硬门槛或通过率回退"
+            ],
+            "score_delta": 6.0,
+            "pass_rate_delta": 0.0,
+            "hard_failed_delta": 0,
+            "baseline_average_score": 80.0,
+            "candidate_average_score": 86.0,
+            "baseline_pass_rate": 1.0,
+            "candidate_pass_rate": 1.0
+          }
+        },
+        "decision": "promote",
+        "overall_decision": "promote",
+        "reasons": [
+          "平均分提升 7.0，未出现硬门槛或通过率回退"
+        ],
+        "guard": {
+          "holdout_present": true,
+          "regression_present": true,
+          "holdout_decision": "promote",
+          "regression_decision": "promote",
+          "overfit_blocked": false
+        }
+      },
+      "decision": "promote",
+      "recommendation": "promote",
+      "reasons": [
+        "平均分提升 7.0，未出现硬门槛或通过率回退"
+      ],
+      "rollout": {
+        "apply": false,
+        "decision": "promote",
+        "experience_ids": [],
+        "updated": 0,
+        "items": []
+      },
+      "timings": {
+        "total_seconds": 157.15
+      }
+    },
+    "last_error": "",
+    "created_at": "2026-12-24T01:50:44.829037",
+    "started_at": "2026-12-24T01:50:44.845754",
+    "completed_at": "2026-12-24T01:53:21.998969",
+    "updated_at": "2026-12-24T01:53:21.998974"
+  }
+}

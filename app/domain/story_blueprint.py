@@ -326,20 +326,42 @@ def sync_outline_content_from_run_sheet(
     """
     result = copy.deepcopy(blueprint or {})
     stages = result.get("stages")
-    outline = stages.get("outline") if isinstance(stages, dict) else None
-    if not isinstance(outline, dict):
+    if not isinstance(stages, dict):
         return result
-    content = outline.get("content")
-    if not isinstance(content, dict):
-        content = {}
-    for key in OUTLINE_KEYS:
-        if key in (run_sheet or {}):
-            content[key] = copy.deepcopy(run_sheet[key])
-    outline["content"] = content
-    outline["content_hash"] = _canonical_hash(content)
-    for item in result.get("pipeline_trace") or []:
-        if isinstance(item, dict) and item.get("stage") == "outline":
-            item["output_hash"] = outline["content_hash"]
+    synced = False
+    for stage, stage_keys in _STAGE_KEYS.items():
+        artifact = stages.get(stage)
+        if not isinstance(artifact, dict):
+            continue
+        content = artifact.get("content")
+        if not isinstance(content, dict):
+            content = {}
+        changed = False
+        for key in stage_keys:
+            if key in (run_sheet or {}) and content.get(key) != run_sheet[key]:
+                content[key] = copy.deepcopy(run_sheet[key])
+                changed = True
+        if not changed:
+            continue
+        synced = True
+        artifact["content"] = content
+        artifact["content_hash"] = _canonical_hash(content)
+        for item in result.get("pipeline_trace") or []:
+            if isinstance(item, dict) and item.get("stage") == stage:
+                item["output_hash"] = artifact["content_hash"]
+    # 修复血缘等非阶段字段进入 extra_fields，保持投影一致。
+    known = {key for keys in _STAGE_KEYS.values() for key in keys}
+    known.update({"blueprint", "story_review"})
+    extra = {
+        key: copy.deepcopy(value)
+        for key, value in (run_sheet or {}).items()
+        if key not in known
+    }
+    if extra != (result.get("extra_fields") or {}):
+        result["extra_fields"] = extra
+        synced = True
+    if not synced:
+        return result
     result["source_run_sheet_hash"] = _canonical_hash(
         {key: value for key, value in (run_sheet or {}).items() if key != "blueprint"}
     )

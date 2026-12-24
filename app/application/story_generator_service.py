@@ -621,6 +621,9 @@ class StoryGeneratorService:
         )
         ensure_story_planning(story)
         story = review_and_revise_story(story)
+        from app.domain.story_graph import repair_story_quality_contract
+
+        story = repair_story_quality_contract(story, ruleset_id=ruleset_id)
         return story
 
     def generate_draft(
@@ -777,9 +780,16 @@ class StoryGeneratorService:
         force_layered: bool = False,
         use_stage_cache: bool | None = None,
         stage_cache: StageCache | None = None,
+        quality_experience_context: dict[str, Any] | None = None,
+        consistency_review: bool | None = None,
+        consistency_llm_call: Any = None,
         **generate_kwargs: Any,
     ) -> dict[str, Any]:
-        """分层生成正式故事：默认确定性投影，长局/显式选择时逐阶段调用模型。"""
+        """分层生成正式故事：默认确定性投影，长局/显式选择时逐阶段调用模型。
+
+        `quality_experience_context` 允许调用方显式提供/关闭经验约束上下文
+        （回归长跑的无经验基线传空上下文），省略时读取当前 active 经验。
+        """
         play_mode = normalize_play_mode(generate_kwargs.get("play_mode"))
         generate_kwargs = dict(generate_kwargs)
         generate_kwargs["play_mode"] = play_mode
@@ -855,7 +865,11 @@ class StoryGeneratorService:
             for item in party_summary
             if isinstance(item, dict)
         ]
-        quality_context = self._quality_experience_context()
+        quality_context = (
+            quality_experience_context
+            if isinstance(quality_experience_context, dict)
+            else self._quality_experience_context()
+        )
         blueprint = pipeline.run(
             run_sheet=base,
             source="generated",
@@ -896,6 +910,31 @@ class StoryGeneratorService:
         story = project_blueprint_to_run_sheet(blueprint)
         ensure_story_planning(story)
         story = review_and_revise_story(story)
+        from app.domain.story_graph import repair_story_quality_contract
+
+        story = repair_story_quality_contract(
+            story,
+            ruleset_id=str((story.get("ruleset") or {}).get("id") or ""),
+        )
+        consistency_enabled = (
+            bool(consistency_review)
+            if consistency_review is not None
+            else bool(settings.story_consistency_llm_enabled)
+        )
+        if consistency_enabled:
+            from app.application.story_consistency_service import (
+                StoryConsistencyService,
+            )
+
+            story = StoryConsistencyService().revise(
+                story,
+                llm_call=consistency_llm_call,
+                use_llm=True,
+            )
+            story = repair_story_quality_contract(
+                story,
+                ruleset_id=str((story.get("ruleset") or {}).get("id") or ""),
+            )
         from app.domain.story_blueprint import sync_outline_content_from_run_sheet
 
         blueprint = sync_outline_content_from_run_sheet(blueprint, story)
@@ -1782,17 +1821,39 @@ class StoryGeneratorService:
         ]
         san_triggers = []
         if ruleset_id != "dnd5e_srd":
+            san_subject = str(case_facts.get("subject") or "失踪者")
+            san_place = str(case_facts.get("place") or "主要现场")
+            san_item = str(case_facts.get("item") or "现场遗留物")
+            san_cause = str(case_facts.get("cause") or "现场痕迹被人为整理过")
+            san_motive = str(case_facts.get("motive") or "有人刻意隐瞒真相")
+            san_mechanism = (
+                f"{san_subject}在{san_place}失踪的核心异常与「{san_cause}」相关，"
+                f"背后动因是「{san_motive}」"
+            )
             san_triggers = [
                 {
                     "id": f"san_{spec['id']}",
                     "node_id": spec["id"],
                     "beat": 2,
                     "trigger": (
-                        f"在「{spec['title']}」直面{element_label}留下的异常痕迹"
+                        f"在「{spec['title']}」直面与{san_subject}在{san_place}"
+                        f"失踪相关的核心异常（{mechanic_label}）：{san_cause}"
                     ),
                     "check_kind": "sanity",
                     "success_loss": 0,
                     "failure_loss": 1,
+                    "failure_effect": (
+                        f"理智检定失败后出现短期恐惧或强迫行为：反复回避与「{san_item}」"
+                        "相关的线索，后续调查行动承受压力，需要核验后才能稳定。"
+                    ),
+                    "recovery_condition": (
+                        "离开异常源并在安全场景与同伴核对证据、完成安抚后恢复；"
+                        "否则持续影响后续调查行动与判断。"
+                    ),
+                    "mechanism_ref": san_mechanism,
+                    "linked_clues": [],
+                    "linked_conclusions": [],
+                    "ending_refs": [],
                 }
                 for spec in specs
             ]

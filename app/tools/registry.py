@@ -3710,10 +3710,14 @@ class ToolRegistry:
             "at": utcnow().isoformat(),
         }
         state["conclusions"] = formed
-        unlocks = conclusion.get("unlocks") or {}
+        unlocks = conclusion.get("unlocks")
         flags = set(state.get("flags") or [])
-        for flag in unlocks.get("flags") or []:
-            flags.add(str(flag))
+        if isinstance(unlocks, dict):
+            for flag in unlocks.get("flags") or []:
+                flags.add(str(flag))
+        elif isinstance(unlocks, list):
+            for flag in unlocks:
+                flags.add(str(flag))
         state["flags"] = sorted(flags)
         foreshadow_events = mark_foreshadow_paid_for_conclusions(
             ctx.run_sheet, state, conclusion_id

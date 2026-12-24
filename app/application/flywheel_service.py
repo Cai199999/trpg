@@ -289,6 +289,29 @@ def assist_quality_metrics() -> dict[str, Any]:
     }
 
 
+def _narrative_playtest_metrics() -> dict[str, Any]:
+    """读取对局试玩报告，汇入飞轮的对局体验指标。"""
+    try:
+        from app.application.narrative_playtest_service import (
+            NarrativePlaytestService,
+        )
+
+        return NarrativePlaytestService().summary()
+    except Exception:  # noqa: BLE001 - 试玩表缺失/未初始化不阻断飞轮聚合
+        return {
+            "schema_version": "narrative_playtest_report.v1",
+            "samples": 0,
+            "average_turns": None,
+            "red_line_reports": 0,
+            "red_line_rate": 0.0,
+            "gate_failure_counts": {},
+            "truth_or_secret_leaks": 0,
+            "failed_checks_without_consequence": 0,
+            "models": [],
+            "latest": None,
+        }
+
+
 def narrative_quality_metrics(eval_dir: Path | None = None) -> dict[str, Any]:
     """读取叙事质量中台对完整故事 `.md` 的评测产物，汇入飞轮软指标。
 
@@ -1267,6 +1290,7 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "agent_flywheels": agent_flywheels_summary,
         "assist_quality": assist_quality_metrics(),
         "narrative_quality": narrative_quality_metrics(),
+        "narrative_playtests": _narrative_playtest_metrics(),
         "helpful_rate": agent_feedback_agg.get("helpful_rate"),
         "replay_consistent": len(signatures) <= 1,
         "replay_samples": len(rooms),
@@ -1505,6 +1529,17 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"{(summary.get('narrative_quality') or {}).get('models')} |",
         f"| 硬门槛失败分布 | {(summary.get('narrative_quality') or {}).get('hard_gate_failure_counts')} |",
         f"| 自动改写复评关联 | {(summary.get('narrative_quality') or {}).get('revision_linked_samples', 0)} |",
+        "",
+        "### 对局试玩采集（真实房间逐回合）",
+        "",
+        "| 指标 | 值 |",
+        "| --- | --- |",
+        f"| 试玩样本 / 平均回合 | {(summary.get('narrative_playtests') or {}).get('samples', 0)} / "
+        f"{(summary.get('narrative_playtests') or {}).get('average_turns')} |",
+        f"| 红线报告数 / 比例 | {(summary.get('narrative_playtests') or {}).get('red_line_reports', 0)} / "
+        f"{(summary.get('narrative_playtests') or {}).get('red_line_rate')} |",
+        f"| 真相/秘密泄露 | {(summary.get('narrative_playtests') or {}).get('truth_or_secret_leaks', 0)} |",
+        f"| 失败检定无后果 | {(summary.get('narrative_playtests') or {}).get('failed_checks_without_consequence', 0)} |",
         "",
         "### KP(AI) 只读桌聊（OOC）指标",
         "",

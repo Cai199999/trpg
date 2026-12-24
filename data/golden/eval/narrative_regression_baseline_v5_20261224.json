@@ -1,0 +1,298 @@
+{
+  "queued": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 12,
+    "suite_id": 5,
+    "status": "pending",
+    "trigger": "cli",
+    "baseline_run_id": null,
+    "experience_mode": "none",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 5,
+      "baseline_run_id": null,
+      "experience_mode": "none",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {},
+    "last_error": "",
+    "created_at": "2026-12-24T05:36:04.876647+00:00",
+    "started_at": "",
+    "completed_at": "",
+    "updated_at": "2026-12-24T05:36:04.876647+00:00"
+  },
+  "run": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 12,
+    "suite_id": 5,
+    "status": "completed",
+    "trigger": "cli",
+    "baseline_run_id": null,
+    "experience_mode": "none",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 5,
+      "baseline_run_id": null,
+      "experience_mode": "none",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {
+      "schema_version": "narrative_regression_run.v1",
+      "platform_schema_version": "narrative_platform.v1",
+      "rubric_version": "narrative_quality.v1",
+      "prompt_version": "narrative_quality_eval.v1",
+      "suite": {
+        "suite_id": 5,
+        "name": "跨故事叙事质量回归集 v5（通过率修复验证）",
+        "version": 1,
+        "cases_total": 2
+      },
+      "experience_mode": "none",
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0,
+      "active_experience_context": {
+        "count": 0,
+        "fingerprint": "",
+        "experience_ids": []
+      },
+      "cases": [
+        {
+          "case_id": "reg_tide_lantern",
+          "title": "退潮后亮起的浮标灯",
+          "split": "regression",
+          "status": "completed",
+          "evaluation_id": 40,
+          "artifact_id": 40,
+          "evaluation_ids": [
+            40,
+            41,
+            42
+          ],
+          "artifact_ids": [
+            40,
+            41,
+            42
+          ],
+          "score": 85.0,
+          "passed": false,
+          "pass_rate": 0.333,
+          "hard_gate_failed": [
+            "narrative.role_identity_contradiction",
+            "content_fidelity.template_placeholder_npc",
+            "npc_specificity.antagonist_role_collision"
+          ],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 10667,
+          "sample_count": 3,
+          "samples": [
+            {
+              "sample_index": 0,
+              "status": "completed",
+              "evaluation_id": 40,
+              "artifact_id": 40,
+              "score": 85,
+              "passed": false,
+              "hard_gate_failed": [
+                "narrative.role_identity_contradiction"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 8359,
+              "duration_seconds": 296.26
+            },
+            {
+              "sample_index": 1,
+              "status": "completed",
+              "evaluation_id": 41,
+              "artifact_id": 41,
+              "score": 84,
+              "passed": false,
+              "hard_gate_failed": [
+                "content_fidelity.template_placeholder_npc",
+                "npc_specificity.antagonist_role_collision"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 11441,
+              "duration_seconds": 285.57
+            },
+            {
+              "sample_index": 2,
+              "status": "completed",
+              "evaluation_id": 42,
+              "artifact_id": 42,
+              "score": 86,
+              "passed": true,
+              "hard_gate_failed": [],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 12202,
+              "duration_seconds": 284.65
+            }
+          ],
+          "duration_seconds": 866.48
+        },
+        {
+          "case_id": "holdout_clockmaker_floor",
+          "title": "停摆钟表铺的第十三层",
+          "split": "holdout",
+          "status": "completed",
+          "evaluation_id": 43,
+          "artifact_id": 43,
+          "evaluation_ids": [
+            43,
+            44,
+            45
+          ],
+          "artifact_ids": [
+            43,
+            44,
+            45
+          ],
+          "score": 86.67,
+          "passed": false,
+          "pass_rate": 0.333,
+          "hard_gate_failed": [
+            "contradiction_public_mask",
+            "pacing.opening_replays_first_node",
+            "narrative.mechanism_time_inconsistency"
+          ],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 9353,
+          "sample_count": 3,
+          "samples": [
+            {
+              "sample_index": 0,
+              "status": "completed",
+              "evaluation_id": 43,
+              "artifact_id": 43,
+              "score": 86,
+              "passed": false,
+              "hard_gate_failed": [
+                "contradiction_public_mask"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 9305,
+              "duration_seconds": 406.62
+            },
+            {
+              "sample_index": 1,
+              "status": "completed",
+              "evaluation_id": 44,
+              "artifact_id": 44,
+              "score": 89,
+              "passed": false,
+              "hard_gate_failed": [
+                "pacing.opening_replays_first_node",
+                "narrative.mechanism_time_inconsistency"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 8701,
+              "duration_seconds": 290.12
+            },
+            {
+              "sample_index": 2,
+              "status": "completed",
+              "evaluation_id": 45,
+              "artifact_id": 45,
+              "score": 85,
+              "passed": true,
+              "hard_gate_failed": [],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 10054,
+              "duration_seconds": 302.48
+            }
+          ],
+          "duration_seconds": 999.22
+        }
+      ],
+      "diversity": {
+        "candidate": {
+          "schema_version": "story_diversity.v1",
+          "story_count": 6,
+          "pair_count": 15,
+          "mean_pairwise_similarity": 0.0151,
+          "max_pairwise_similarity": 0.0278,
+          "min_pairwise_similarity": 0.009,
+          "identical_pair_count": 0,
+          "shared_ngram_ratio": 0.0095,
+          "by_case": {
+            "holdout_clockmaker_floor": {
+              "story_count": 3,
+              "mean_pairwise_similarity": 0.0241,
+              "max_pairwise_similarity": 0.0278
+            },
+            "reg_tide_lantern": {
+              "story_count": 3,
+              "mean_pairwise_similarity": 0.0161,
+              "max_pairwise_similarity": 0.0181
+            }
+          }
+        },
+        "baseline": {},
+        "guard": {
+          "blocked": false,
+          "reasons": [],
+          "candidate_mean_pairwise_similarity": 0.0151,
+          "baseline_mean_pairwise_similarity": null,
+          "delta": null,
+          "similarity_limit": 0.75,
+          "delta_limit": 0.2,
+          "identical_pair_count": 0
+        }
+      },
+      "playtests": [],
+      "playtest_error": "",
+      "candidate_evaluation_ids": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "baseline_run_id": null,
+      "baseline_experience_fingerprint": "",
+      "paired_case_ids": [],
+      "baseline_evaluation_ids": [],
+      "candidate_paired_evaluation_ids": [],
+      "comparison": {},
+      "decision": "baseline",
+      "recommendation": "baseline",
+      "reasons": [
+        "首次回归运行已建立基线；后续运行将与本次配对对比"
+      ],
+      "rollout": {
+        "apply": false,
+        "decision": "baseline",
+        "experience_ids": [],
+        "updated": 0,
+        "items": []
+      },
+      "timings": {
+        "total_seconds": 1867.04
+      }
+    },
+    "last_error": "",
+    "created_at": "2026-12-24T05:36:04.876647",
+    "started_at": "2026-12-24T05:36:04.930711",
+    "completed_at": "2026-12-24T06:07:12.546833",
+    "updated_at": "2026-12-24T06:07:12.546852"
+  }
+}

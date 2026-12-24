@@ -78,6 +78,37 @@ def test_layered_story_calls_llm_per_stage_with_upstream_injection() -> None:
     assert errors == []
 
 
+def test_world_stage_allows_and_requires_san_triggers() -> None:
+    from app.application.story_stage_llm_service import STAGE_ALLOWED_FIELDS
+
+    assert "san_triggers" in STAGE_ALLOWED_FIELDS["world"]
+    stage_llm = StoryStageLLM()
+    payload = stage_llm._prompt_payload(
+        "world",
+        {},
+        {"tags": [], "ruleset_id": "coc7e", "duration_min": 30},
+        {"san_triggers": [{"id": "s1", "node_id": "kn_01"}]},
+    )
+    assert "san_triggers" in payload["required_shape"]["required_fields"]
+    assert "san_triggers" in payload["rules"]
+    assert "san_triggers" in payload["instruction"]
+    assert "failure_effect" in payload["instruction"]
+
+
+def test_outline_stage_prompt_requires_conclusion_text() -> None:
+    stage_llm = StoryStageLLM()
+    payload = stage_llm._prompt_payload(
+        "outline",
+        {},
+        {"tags": [], "ruleset_id": "coc7e", "duration_min": 30},
+        {},
+    )
+    rules = payload["rules"]
+    assert "结论只保留 id/text/" in rules
+    assert "每条结论必须有非空 text" in rules
+    assert "每条结论必须写非空 text" in payload["instruction"]
+
+
 def test_stage_llm_invalid_output_retries_only_that_stage() -> None:
     base = StoryGeneratorService().generate(**_layered_kwargs())
     fallback_blueprint = StoryGeneratorService().generate_layered_story(

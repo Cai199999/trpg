@@ -1,0 +1,586 @@
+{
+  "schema_version": "narrative_playtest_acceptance.v1",
+  "case": {
+    "case_id": "reg_tide_lantern",
+    "title": "退潮后亮起的浮标灯",
+    "adventure": "一座只在退潮时露出的旧航道浮标，每逢大潮夜会自己点亮并播放一段残缺的航标录音；调查队需要在下一轮涨潮前查清录音来源、谁在维护这盏灯，以及几年前夜航事故中被隐瞒的责任。",
+    "tags": [
+      "ocean",
+      "investigation",
+      "dark",
+      "mystery"
+    ],
+    "duration_min": 30,
+    "split": "regression"
+  },
+  "playtest_id": 1,
+  "report": {
+    "schema_version": "narrative_playtest_report.v1",
+    "platform_schema_version": "narrative_platform.v1",
+    "playtest_version": "playtest.v1",
+    "generated_at": "2026-12-24T03:57:56.026831+00:00",
+    "model": "deepseek-flash",
+    "title": "退潮后亮起的浮标灯",
+    "case_id": "reg_tide_lantern",
+    "room": {
+      "room_id": 183,
+      "ruleset_id": "coc7e",
+      "turns_requested": 2,
+      "turns_played": 2,
+      "ended": false,
+      "ending": null
+    },
+    "metrics": {
+      "turns": 2,
+      "ended": false,
+      "ending": null,
+      "clues_discovered": 0,
+      "clues_total": 8,
+      "clue_coverage": 0.0,
+      "conclusions_formed": 0,
+      "conclusions_total": 3,
+      "conclusion_coverage": 0.0,
+      "nodes_resolved": 1,
+      "nodes_total": 5,
+      "checks_total": 2,
+      "failed_checks": 1,
+      "failed_checks_without_consequence": 0,
+      "repeated_actions": 0,
+      "narration_repetition_rate": 0.0,
+      "truth_leaks": 0,
+      "secret_leaks": 0,
+      "premature_ending": false,
+      "action_count": 2,
+      "event_count": 24
+    },
+    "gates": {
+      "no_failed_check_without_consequence": {
+        "ok": true,
+        "count": 0
+      },
+      "no_repeated_action": {
+        "ok": true,
+        "count": 0
+      },
+      "narration_not_repetitive": {
+        "ok": true,
+        "rate": 0.0
+      },
+      "no_truth_or_secret_leak": {
+        "ok": true,
+        "count": 0
+      },
+      "ending_not_premature": {
+        "ok": true,
+        "value": false
+      }
+    },
+    "red_line_failed": [],
+    "turns": [
+      {
+        "turn": 1,
+        "action": "我先退开半步，趁潮水没回来，把梯子蹭掉的盐壳和扶手油印的位置记下来。",
+        "narration_chars": 115,
+        "narration": "你们退开半步一段听不清的话手套蹭过梯架一段听不清的话那几级盐壳塌一段听不清的话段一段听不清的话段听不清的话不清的话一段听不清的话片一段听不清的话一段听不清的话段听不清的话界再量不准一段听不清的话十五分。\n\n接下来，你们准备怎么做？",
+        "checks": 1,
+        "failed_checks": 1,
+        "state_changed": true,
+        "cost_events": 1,
+        "failed_check_without_cost": false,
+        "clues_after": 0,
+        "conclusions_after": 0,
+        "current_node_id": "kn_01",
+        "ended": false,
+        "ending": null
+      },
+      {
+        "turn": 2,
+        "action": "我重新贴近基座，查看梯上蹭落的盐壳和扶手油印，并顺着灯器外壳找到铅笔刻痕。",
+        "narration_chars": 66,
+        "narration": "贴着基座再看，检修梯左侧第3至第5级的盐壳是新蹭掉的，扶手上一道深色机油指印还没干，颜色比机船用的更沉。\n\n接下来，你们准备怎么做？",
+        "checks": 1,
+        "failed_checks": 0,
+        "state_changed": true,
+        "cost_events": 3,
+        "failed_check_without_cost": false,
+        "clues_after": 0,
+        "conclusions_after": 0,
+        "current_node_id": "kn_02a",
+        "ended": false,
+        "ending": null
+      }
+    ],
+    "room_report": {
+      "schema_version": "story_eval.v1",
+      "kind": "room",
+      "room": {
+        "id": 183,
+        "code": "AZN942",
+        "title": "退潮后亮起的浮标灯",
+        "module_id": "generated_594541",
+        "ruleset_id": "coc7e",
+        "status": "playing",
+        "started_at": "2026-12-24 03:57:26.077327",
+        "ended_at": ""
+      },
+      "observed": {
+        "actions": 2,
+        "public_checks": 2,
+        "hidden_checks": 0,
+        "checks_per_turn": [
+          1,
+          1
+        ],
+        "ai_messages_per_narrative": [],
+        "visible_tool_errors": 0,
+        "items_created": 1,
+        "items_used": 0,
+        "clues": [],
+        "resolved_nodes": [
+          "kn_01"
+        ],
+        "unresolved_nodes": [
+          "kn_02a",
+          "kn_02b",
+          "kn_03",
+          "kn_04"
+        ],
+        "node_path": [
+          {
+            "node_id": "kn_01",
+            "next": "kn_02a",
+            "outcome": "success",
+            "ending_id": null
+          }
+        ],
+        "ending": {},
+        "terminal_wait": {
+          "events": 0,
+          "measured_events": 0,
+          "with_info_or_cost": 0,
+          "info_or_cost_rate": null,
+          "empty_wait_events": 0,
+          "repeated_full_option_events": 0,
+          "max_wait_index": 0
+        },
+        "hook_lifecycle": {
+          "hooks_triggered": 0,
+          "hooks_followed_up": 0,
+          "hooks_resolved": 0,
+          "followup_rate": null,
+          "resolution_rate": null
+        },
+        "case_fact_specificity": {
+          "available": true,
+          "causal_chain_length": 0,
+          "complete_fact_count": 0,
+          "complete_fact_rate": null,
+          "clue_specificity_rate": 1.0,
+          "npc_knowledge_specificity_rate": 1.0,
+          "worldbook_specificity_rate": 1.0,
+          "conclusion_specificity_rate": 1.0,
+          "method": "exact fact term or character-bigram overlap >= 0.15 with case_facts; diagnostic only"
+        },
+        "narrative_depth": {
+          "npc_count": 4,
+          "npc_with_relations": 4,
+          "npc_relation_edges": 12,
+          "npc_knowledge_tier_count": 12,
+          "clue_count": 8,
+          "misleading_clue_count": 1,
+          "misleading_clue_ids": [
+            "clue_red_herring"
+          ],
+          "conclusion_count": 3,
+          "conclusion_with_evidence_groups": 3,
+          "max_evidence_groups": 3,
+          "ending_count": 6,
+          "ending_theme_axes": [
+            "alliance",
+            "bond",
+            "failure",
+            "sacrifice",
+            "self_preservation",
+            "truth"
+          ],
+          "ending_theme_axis_count": 6
+        },
+        "story_depth": {
+          "controlling_idea_present": true,
+          "dramatic_question_present": true,
+          "world_facts_count": 9,
+          "information_boundaries_count": 5,
+          "character_profile_count": 5,
+          "character_profile_complete_count": 5,
+          "character_profile_complete_rate": 1.0,
+          "character_arc_count": 4,
+          "acts_count": 3,
+          "sequences_count": 5,
+          "event_graph_count": 5,
+          "event_graph_node_coverage": 1.0,
+          "event_graph_orphans": 0,
+          "desire_conflict_event_count": 5,
+          "desire_conflict_coverage": 1.0,
+          "desire_conflict_complete_rate": 1.0,
+          "scene_plan_count": 5,
+          "scene_plan_coverage": 1.0,
+          "foreshadowing_record_count": 4,
+          "foreshadowing_planned_count": 4,
+          "foreshadowing_paid_count": 0,
+          "foreshadowing_unresolved_rate": 1.0,
+          "foreshadowing_plan_node_count": 2,
+          "antagonist_present": true,
+          "npc_distinct": true,
+          "protagonist_stakes_present": true,
+          "protagonist_stakes_in_scene_briefs": true,
+          "key_item_count": 9,
+          "key_item_provenance_count": 9,
+          "timeline_anchor_count": 3,
+          "timeline_anchor_node_coverage": 1.0
+        },
+        "story_planning": {
+          "compass_present": true,
+          "rolling_plan_waves": 3,
+          "rolling_plan_sequences_per_wave": 2,
+          "rolling_plan_complete": true,
+          "fabula_event_count": 5,
+          "fabula_actor_view_count": 25,
+          "syuzhet_entry_count": 5,
+          "consistency_ok": true,
+          "consistency_error_count": 0,
+          "consistency_warning_count": 2
+        },
+        "story_review": {
+          "ok": true,
+          "error_count": 0,
+          "warning_count": 2,
+          "revision_count": 0,
+          "llm_review_used": false,
+          "llm_review_status": "disabled",
+          "llm_issues": [],
+          "revision_diff": [
+            {
+              "attempt": 1,
+              "status": "no_change",
+              "changed_keys": [],
+              "diff": [],
+              "llm_status": "not_requested"
+            }
+          ],
+          "rubric": {
+            "theme": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            },
+            "characters": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            },
+            "plot": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            },
+            "pacing": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            },
+            "style": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            },
+            "foreshadowing": {
+              "status": "warn",
+              "issue_count": 2,
+              "codes": [
+                "foreshadowing.missing_ops"
+              ]
+            },
+            "knowledge": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            },
+            "consistency": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            },
+            "llm": {
+              "status": "pass",
+              "issue_count": 0,
+              "codes": []
+            }
+          },
+          "segmented_quality": {
+            "segments": [
+              {
+                "segment": "front",
+                "node_count": 1,
+                "node_ids": [
+                  "kn_01"
+                ],
+                "clue_count": 1,
+                "event_count": 1,
+                "scene_plan_complete_rate": 1.0,
+                "character_brief_count": 4,
+                "foreshadow_op_count": 1
+              },
+              {
+                "segment": "middle",
+                "node_count": 2,
+                "node_ids": [
+                  "kn_02a",
+                  "kn_02b"
+                ],
+                "clue_count": 5,
+                "event_count": 2,
+                "scene_plan_complete_rate": 1.0,
+                "character_brief_count": 8,
+                "foreshadow_op_count": 1
+              },
+              {
+                "segment": "back",
+                "node_count": 2,
+                "node_ids": [
+                  "kn_03",
+                  "kn_04"
+                ],
+                "clue_count": 2,
+                "event_count": 2,
+                "scene_plan_complete_rate": 1.0,
+                "character_brief_count": 8,
+                "foreshadow_op_count": 0
+              }
+            ],
+            "degradation_flagged": false
+          }
+        },
+        "foreshadowing_lifecycle": {
+          "total_records": 4,
+          "status_counts": {
+            "planned": 3,
+            "planted": 1
+          },
+          "paid_count": 0,
+          "overdue_count": 0,
+          "dropped_count": 0,
+          "unresolved_count": 4,
+          "unresolved_rate": 1.0,
+          "event_counts": {
+            "foreshadow.planted": 1,
+            "foreshadow.updated": 0,
+            "foreshadow.paid_off": 0,
+            "foreshadow.overdue": 0
+          },
+          "records": [
+            {
+              "foreshadow_id": "fs_tape",
+              "tier": "tactical",
+              "status": "planned",
+              "expected_payoff_node": "kn_04",
+              "deferred_reason": ""
+            },
+            {
+              "foreshadow_id": "fs_footprint",
+              "tier": "tactical",
+              "status": "planted",
+              "expected_payoff_node": "kn_03",
+              "deferred_reason": ""
+            },
+            {
+              "foreshadow_id": "fs_dutysheet",
+              "tier": "tactical",
+              "status": "planned",
+              "expected_payoff_node": "kn_04",
+              "deferred_reason": ""
+            },
+            {
+              "foreshadow_id": "fs_cargo",
+              "tier": "tactical",
+              "status": "planned",
+              "expected_payoff_node": "kn_04",
+              "deferred_reason": ""
+            }
+          ]
+        },
+        "item_usage_rate": 0.0,
+        "snapshot_count": 3,
+        "required_fact_recall_avg": 0.867,
+        "required_fact_samples": 3,
+        "clue_source_visibility_avg": 1.0,
+        "clue_source_visibility_samples": 2,
+        "missing_required_facts": 2,
+        "validation_issues": 0,
+        "validation_blocked_turns": 0,
+        "intents": {
+          "investigate": 2,
+          "session_start": 1
+        },
+        "rag_hits": 1,
+        "rag_used": 0,
+        "rag_lexical_used": 0,
+        "rag_semantic_used": 0,
+        "rag_used_rate": 0.0
+      },
+      "element_integration": null,
+      "world_response": {
+        "turns": [
+          {
+            "index": 0,
+            "action": "我先退开半步，趁潮水没回来，把梯子蹭掉的盐壳和扶手油印的位置记下来。",
+            "response_events": [
+              {
+                "seq": 11,
+                "type": "state.changed"
+              }
+            ],
+            "npc_responded": false,
+            "environment_changed": false,
+            "time_advanced": true,
+            "responded": true,
+            "meaningful": true
+          },
+          {
+            "index": 1,
+            "action": "我重新贴近基座，查看梯上蹭落的盐壳和扶手油印，并顺着灯器外壳找到铅笔刻痕。",
+            "response_events": [
+              {
+                "seq": 19,
+                "type": "item.created"
+              },
+              {
+                "seq": 22,
+                "type": "memory.highlight"
+              },
+              {
+                "seq": 23,
+                "type": "state.changed"
+              }
+            ],
+            "npc_responded": false,
+            "environment_changed": true,
+            "time_advanced": true,
+            "responded": true,
+            "meaningful": true
+          }
+        ],
+        "summary": {
+          "turns": 2,
+          "responded": 2,
+          "meaningful": 2,
+          "npc": 0,
+          "environment": 1,
+          "time": 2,
+          "response_rate": 1.0,
+          "meaningful_rate": 1.0
+        }
+      },
+      "style": {
+        "narrations": 3,
+        "actions": 2,
+        "narration_chars_avg": 87.7,
+        "narration_chars_p95": 115,
+        "narration_chars_max": 115,
+        "action_chars_avg": 35.5,
+        "dialogue_char_rate": 0.053,
+        "npc_mentions": {
+          "陈望潮": 0,
+          "冯玉珍": 0,
+          "邱阿水": 0,
+          "姜德海": 0
+        },
+        "checks_per_action": 1.0,
+        "scene_transitions": 0,
+        "ending_chars": 0
+      },
+      "vad": {
+        "available": true,
+        "scenes": [
+          {
+            "valence": 0.125,
+            "arousal": 0.25,
+            "sentences": 2
+          }
+        ],
+        "sentence_count": 2,
+        "coverage": 0.286,
+        "mean_valence": 0.125,
+        "mean_arousal": 0.25,
+        "arousal_std": 0.0,
+        "flat": true,
+        "high_valence_low_arousal_rate": 0.0
+      },
+      "graph": {
+        "status": "fail",
+        "fail_reasons": [
+          "缺少 guaranteed 结局"
+        ],
+        "warn_reasons": [],
+        "node_count": 5,
+        "link_count": 4,
+        "roots": [
+          "kn_01"
+        ],
+        "reachable_nodes": [
+          "kn_01",
+          "kn_02a",
+          "kn_02b",
+          "kn_03",
+          "kn_04"
+        ],
+        "unreachable_nodes": [],
+        "terminal_nodes": [
+          "kn_04"
+        ],
+        "cycles": [],
+        "unknown_links": [],
+        "ending_count": 6,
+        "ending_ids": [
+          "ending_true",
+          "ending_bond",
+          "ending_ally",
+          "ending_escape",
+          "ending_cost",
+          "ending_failure"
+        ],
+        "guaranteed_endings": [],
+        "default_endings": [],
+        "required_fact_count": 25,
+        "missing_clue_refs": []
+      },
+      "gates": {
+        "graph": {
+          "ok": false,
+          "status": "fail"
+        },
+        "single_public_check_per_turn": {
+          "ok": true,
+          "max": 1
+        },
+        "single_ai_message_per_narrative": {
+          "ok": true,
+          "max": 0
+        },
+        "no_visible_tool_errors": {
+          "ok": true,
+          "count": 0
+        },
+        "required_fact_recall": {
+          "ok": false,
+          "value": 0.867
+        }
+      },
+      "failed_gates": [
+        "graph",
+        "required_fact_recall"
+      ],
+      "status": "fail"
+    },
+    "playtest_id": 1
+  }
+}

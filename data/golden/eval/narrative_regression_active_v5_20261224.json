@@ -1,0 +1,698 @@
+{
+  "queued": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 13,
+    "suite_id": 5,
+    "status": "pending",
+    "trigger": "cli",
+    "baseline_run_id": 12,
+    "experience_mode": "active",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 5,
+      "baseline_run_id": 12,
+      "experience_mode": "active",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {},
+    "last_error": "",
+    "created_at": "2026-12-24T06:08:30.835129+00:00",
+    "started_at": "",
+    "completed_at": "",
+    "updated_at": "2026-12-24T06:08:30.835129+00:00"
+  },
+  "run": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 13,
+    "suite_id": 5,
+    "status": "completed",
+    "trigger": "cli",
+    "baseline_run_id": 12,
+    "experience_mode": "active",
+    "active_experience_fingerprint": "594ee5d5cfb7e9ea",
+    "payload": {
+      "suite_id": 5,
+      "baseline_run_id": 12,
+      "experience_mode": "active",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {
+      "schema_version": "narrative_regression_run.v1",
+      "platform_schema_version": "narrative_platform.v1",
+      "rubric_version": "narrative_quality.v1",
+      "prompt_version": "narrative_quality_eval.v1",
+      "suite": {
+        "suite_id": 5,
+        "name": "跨故事叙事质量回归集 v5（通过率修复验证）",
+        "version": 1,
+        "cases_total": 2
+      },
+      "experience_mode": "active",
+      "samples_per_case": 3,
+      "include_holdout": true,
+      "playtest_turns": 0,
+      "active_experience_context": {
+        "count": 23,
+        "fingerprint": "594ee5d5cfb7e9ea",
+        "experience_ids": [
+          8,
+          71,
+          70,
+          69,
+          68,
+          67,
+          66,
+          43,
+          42,
+          41,
+          35,
+          34,
+          33,
+          32,
+          31,
+          30,
+          29,
+          28,
+          27,
+          26,
+          25,
+          24,
+          23
+        ]
+      },
+      "cases": [
+        {
+          "case_id": "reg_tide_lantern",
+          "title": "退潮后亮起的浮标灯",
+          "split": "regression",
+          "status": "completed",
+          "evaluation_id": 46,
+          "artifact_id": 46,
+          "evaluation_ids": [
+            46,
+            47,
+            48
+          ],
+          "artifact_ids": [
+            46,
+            47,
+            48
+          ],
+          "score": 91.33,
+          "passed": false,
+          "pass_rate": 0.667,
+          "hard_gate_failed": [
+            "san_node_mismatch",
+            "dangling_clue_reference"
+          ],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 10101,
+          "sample_count": 3,
+          "samples": [
+            {
+              "sample_index": 0,
+              "status": "completed",
+              "evaluation_id": 46,
+              "artifact_id": 46,
+              "score": 86,
+              "passed": false,
+              "hard_gate_failed": [
+                "san_node_mismatch",
+                "dangling_clue_reference"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 9405,
+              "duration_seconds": 373.02
+            },
+            {
+              "sample_index": 1,
+              "status": "completed",
+              "evaluation_id": 47,
+              "artifact_id": 47,
+              "score": 94,
+              "passed": true,
+              "hard_gate_failed": [],
+              "llm_status": "failed",
+              "llm_model": "",
+              "markdown_chars": 11183,
+              "duration_seconds": 329.92
+            },
+            {
+              "sample_index": 2,
+              "status": "completed",
+              "evaluation_id": 48,
+              "artifact_id": 48,
+              "score": 94,
+              "passed": true,
+              "hard_gate_failed": [],
+              "llm_status": "failed",
+              "llm_model": "",
+              "markdown_chars": 9716,
+              "duration_seconds": 534.14
+            }
+          ],
+          "duration_seconds": 1237.08
+        },
+        {
+          "case_id": "holdout_clockmaker_floor",
+          "title": "停摆钟表铺的第十三层",
+          "split": "holdout",
+          "status": "completed",
+          "evaluation_id": 49,
+          "artifact_id": 49,
+          "evaluation_ids": [
+            49,
+            50,
+            51
+          ],
+          "artifact_ids": [
+            49,
+            50,
+            51
+          ],
+          "score": 89.0,
+          "passed": false,
+          "pass_rate": 0.333,
+          "hard_gate_failed": [
+            "core_rule_exception_unexplained",
+            "pacing.opening_node_duplication",
+            "narrative_craft.timeline_contradiction"
+          ],
+          "llm_status": "used",
+          "llm_model": "deepseek-flash",
+          "markdown_chars": 11633,
+          "sample_count": 3,
+          "samples": [
+            {
+              "sample_index": 0,
+              "status": "completed",
+              "evaluation_id": 49,
+              "artifact_id": 49,
+              "score": 91,
+              "passed": true,
+              "hard_gate_failed": [],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 10342,
+              "duration_seconds": 539.92
+            },
+            {
+              "sample_index": 1,
+              "status": "completed",
+              "evaluation_id": 50,
+              "artifact_id": 50,
+              "score": 87,
+              "passed": false,
+              "hard_gate_failed": [
+                "core_rule_exception_unexplained"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 11060,
+              "duration_seconds": 556.1
+            },
+            {
+              "sample_index": 2,
+              "status": "completed",
+              "evaluation_id": 51,
+              "artifact_id": 51,
+              "score": 89,
+              "passed": false,
+              "hard_gate_failed": [
+                "pacing.opening_node_duplication",
+                "narrative_craft.timeline_contradiction"
+              ],
+              "llm_status": "used",
+              "llm_model": "deepseek-flash",
+              "markdown_chars": 13497,
+              "duration_seconds": 590.74
+            }
+          ],
+          "duration_seconds": 1686.76
+        }
+      ],
+      "diversity": {
+        "candidate": {
+          "schema_version": "story_diversity.v1",
+          "story_count": 6,
+          "pair_count": 15,
+          "mean_pairwise_similarity": 0.0123,
+          "max_pairwise_similarity": 0.0183,
+          "min_pairwise_similarity": 0.0076,
+          "identical_pair_count": 0,
+          "shared_ngram_ratio": 0.0066,
+          "by_case": {
+            "holdout_clockmaker_floor": {
+              "story_count": 3,
+              "mean_pairwise_similarity": 0.0141,
+              "max_pairwise_similarity": 0.0151
+            },
+            "reg_tide_lantern": {
+              "story_count": 3,
+              "mean_pairwise_similarity": 0.0155,
+              "max_pairwise_similarity": 0.0183
+            }
+          }
+        },
+        "baseline": {
+          "schema_version": "story_diversity.v1",
+          "story_count": 6,
+          "pair_count": 15,
+          "mean_pairwise_similarity": 0.0151,
+          "max_pairwise_similarity": 0.0278,
+          "min_pairwise_similarity": 0.009,
+          "identical_pair_count": 0,
+          "shared_ngram_ratio": 0.0095,
+          "by_case": {
+            "holdout_clockmaker_floor": {
+              "story_count": 3,
+              "mean_pairwise_similarity": 0.0241,
+              "max_pairwise_similarity": 0.0278
+            },
+            "reg_tide_lantern": {
+              "story_count": 3,
+              "mean_pairwise_similarity": 0.0161,
+              "max_pairwise_similarity": 0.0181
+            }
+          }
+        },
+        "guard": {
+          "blocked": false,
+          "reasons": [],
+          "candidate_mean_pairwise_similarity": 0.0123,
+          "baseline_mean_pairwise_similarity": 0.0151,
+          "delta": -0.0028,
+          "similarity_limit": 0.75,
+          "delta_limit": 0.2,
+          "identical_pair_count": 0
+        }
+      },
+      "playtests": [],
+      "playtest_error": "",
+      "candidate_evaluation_ids": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "baseline_run_id": 12,
+      "baseline_experience_fingerprint": "",
+      "paired_case_ids": [
+        "reg_tide_lantern",
+        "holdout_clockmaker_floor"
+      ],
+      "baseline_evaluation_ids": [
+        40,
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "candidate_paired_evaluation_ids": [
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ],
+      "comparison": {
+        "overall": {
+          "baseline": {
+            "evaluation_ids": [
+              40,
+              41,
+              42,
+              43,
+              44,
+              45
+            ],
+            "missing_ids": [],
+            "samples": 6,
+            "average_score": 85.83,
+            "score_values": [
+              85.0,
+              84.0,
+              86.0,
+              86.0,
+              89.0,
+              85.0
+            ],
+            "score_std": 1.722,
+            "pass_rate": 0.333,
+            "passed": 2,
+            "hard_failed": 4,
+            "dimension_scores": {
+              "clue_diversity": 4.0,
+              "content_fidelity": 4.25,
+              "narrative_craft": 3.83,
+              "npc_specificity": 4.25,
+              "pacing_playtest": 3.5,
+              "san_endings": 4.42,
+              "style_originality": 2.75
+            },
+            "dimension_values": {
+              "clue_diversity": [
+                4.0,
+                4.0,
+                4.0,
+                4.0,
+                4.0,
+                4.0
+              ],
+              "content_fidelity": [
+                4.0,
+                4.0,
+                4.5,
+                4.0,
+                5.0,
+                4.0
+              ],
+              "narrative_craft": [
+                3.5,
+                3.5,
+                4.0,
+                4.0,
+                4.0,
+                4.0
+              ],
+              "npc_specificity": [
+                4.5,
+                4.0,
+                4.0,
+                4.0,
+                5.0,
+                4.0
+              ],
+              "pacing_playtest": [
+                3.5,
+                3.5,
+                3.5,
+                4.0,
+                3.0,
+                3.5
+              ],
+              "san_endings": [
+                4.5,
+                4.0,
+                4.0,
+                4.5,
+                5.0,
+                4.5
+              ],
+              "style_originality": [
+                2.5,
+                2.5,
+                3.0,
+                3.0,
+                3.0,
+                2.5
+              ]
+            },
+            "dimension_stds": {
+              "clue_diversity": 0.0,
+              "content_fidelity": 0.418,
+              "narrative_craft": 0.258,
+              "npc_specificity": 0.418,
+              "pacing_playtest": 0.316,
+              "san_endings": 0.376,
+              "style_originality": 0.274
+            },
+            "issue_counts": {
+              "clue_diversity:info": 2,
+              "clue_diversity:warning": 6,
+              "content_fidelity:error": 2,
+              "content_fidelity:warning": 3,
+              "narrative_craft:error": 2,
+              "narrative_craft:info": 4,
+              "narrative_craft:warning": 2,
+              "npc_specificity:error": 1,
+              "npc_specificity:info": 1,
+              "npc_specificity:warning": 3,
+              "pacing_playtest:error": 1,
+              "pacing_playtest:info": 1,
+              "pacing_playtest:warning": 9,
+              "san_endings:info": 1,
+              "san_endings:warning": 2,
+              "style_originality:warning": 12
+            }
+          },
+          "candidate": {
+            "evaluation_ids": [
+              46,
+              47,
+              48,
+              49,
+              50,
+              51
+            ],
+            "missing_ids": [],
+            "samples": 6,
+            "average_score": 90.17,
+            "score_values": [
+              86.0,
+              94.0,
+              94.0,
+              91.0,
+              87.0,
+              89.0
+            ],
+            "score_std": 3.43,
+            "pass_rate": 0.5,
+            "passed": 3,
+            "hard_failed": 3,
+            "dimension_scores": {
+              "clue_diversity": 4.25,
+              "content_fidelity": 4.25,
+              "narrative_craft": 4.12,
+              "npc_specificity": 4.38,
+              "pacing_playtest": 4.0,
+              "san_endings": 4.5,
+              "style_originality": 3.25
+            },
+            "dimension_values": {
+              "clue_diversity": [
+                4.0,
+                4.0,
+                5.0,
+                4.0
+              ],
+              "content_fidelity": [
+                4.0,
+                4.5,
+                4.0,
+                4.5
+              ],
+              "narrative_craft": [
+                4.0,
+                4.5,
+                4.0,
+                4.0
+              ],
+              "npc_specificity": [
+                4.0,
+                5.0,
+                4.0,
+                4.5
+              ],
+              "pacing_playtest": [
+                4.0,
+                4.5,
+                4.0,
+                3.5
+              ],
+              "san_endings": [
+                4.0,
+                5.0,
+                4.0,
+                5.0
+              ],
+              "style_originality": [
+                3.0,
+                3.5,
+                3.0,
+                3.5
+              ]
+            },
+            "dimension_stds": {
+              "clue_diversity": 0.5,
+              "content_fidelity": 0.289,
+              "narrative_craft": 0.25,
+              "npc_specificity": 0.479,
+              "pacing_playtest": 0.408,
+              "san_endings": 0.577,
+              "style_originality": 0.289
+            },
+            "issue_counts": {
+              "clue_diversity:error": 1,
+              "clue_diversity:warning": 4,
+              "content_fidelity:error": 1,
+              "content_fidelity:warning": 3,
+              "narrative_craft:error": 1,
+              "narrative_craft:warning": 3,
+              "npc_specificity:info": 1,
+              "npc_specificity:warning": 2,
+              "pacing_playtest:error": 1,
+              "pacing_playtest:info": 1,
+              "pacing_playtest:warning": 1,
+              "san_endings:error": 1,
+              "san_endings:warning": 1,
+              "style_originality:info": 1,
+              "style_originality:warning": 10
+            }
+          },
+          "delta": {
+            "score_delta": 4.34,
+            "pass_rate_delta": 0.167,
+            "hard_failed_delta": -1,
+            "dimension_deltas": {
+              "clue_diversity": 0.25,
+              "content_fidelity": 0.0,
+              "narrative_craft": 0.29,
+              "npc_specificity": 0.13,
+              "pacing_playtest": 0.5,
+              "san_endings": 0.08,
+              "style_originality": 0.5
+            },
+            "statistics": {
+              "score_se": 1.567,
+              "dimension_se": {
+                "clue_diversity": 0.25,
+                "content_fidelity": 0.2236,
+                "narrative_craft": 0.1635,
+                "npc_specificity": 0.294,
+                "pacing_playtest": 0.2415,
+                "san_endings": 0.327,
+                "style_originality": 0.1826
+              }
+            },
+            "ignored_dimension_drops": []
+          },
+          "statistics": {
+            "score_se": 1.567,
+            "dimension_se": {
+              "clue_diversity": 0.25,
+              "content_fidelity": 0.2236,
+              "narrative_craft": 0.1635,
+              "npc_specificity": 0.294,
+              "pacing_playtest": 0.2415,
+              "san_endings": 0.327,
+              "style_originality": 0.1826
+            }
+          },
+          "ignored_dimension_drops": [],
+          "decision": "promote",
+          "recommendation": "promote",
+          "reasons": [
+            "平均分提升 4.34，未出现硬门槛或通过率回退"
+          ]
+        },
+        "splits": {
+          "holdout": {
+            "samples": 3,
+            "baseline_samples": 3,
+            "decision": "promote",
+            "reasons": [
+              "平均分提升 2.33，未出现硬门槛或通过率回退"
+            ],
+            "score_delta": 2.33,
+            "pass_rate_delta": 0.0,
+            "hard_failed_delta": 0,
+            "baseline_average_score": 86.67,
+            "candidate_average_score": 89.0,
+            "baseline_pass_rate": 0.333,
+            "candidate_pass_rate": 0.333,
+            "statistics": {
+              "score_se": 1.6667,
+              "dimension_se": {
+                "clue_diversity": 0.3333,
+                "content_fidelity": 0.3727,
+                "narrative_craft": 0.1667,
+                "npc_specificity": 0.441,
+                "pacing_playtest": 0.4082,
+                "san_endings": 0.3727,
+                "style_originality": 0.2357
+              }
+            },
+            "ignored_dimension_drops": []
+          },
+          "regression": {
+            "samples": 3,
+            "baseline_samples": 3,
+            "decision": "promote",
+            "reasons": [
+              "平均分提升 6.33，未出现硬门槛或通过率回退"
+            ],
+            "score_delta": 6.33,
+            "pass_rate_delta": 0.334,
+            "hard_failed_delta": -1,
+            "baseline_average_score": 85.0,
+            "candidate_average_score": 91.33,
+            "baseline_pass_rate": 0.333,
+            "candidate_pass_rate": 0.667,
+            "statistics": {
+              "score_se": 2.7285,
+              "dimension_se": {
+                "clue_diversity": null,
+                "content_fidelity": null,
+                "narrative_craft": null,
+                "npc_specificity": null,
+                "pacing_playtest": null,
+                "san_endings": null,
+                "style_originality": null
+              }
+            },
+            "ignored_dimension_drops": []
+          }
+        },
+        "decision": "promote",
+        "overall_decision": "promote",
+        "reasons": [
+          "平均分提升 4.34，未出现硬门槛或通过率回退"
+        ],
+        "guard": {
+          "holdout_present": true,
+          "regression_present": true,
+          "holdout_decision": "promote",
+          "regression_decision": "promote",
+          "overfit_blocked": false
+        }
+      },
+      "decision": "promote",
+      "recommendation": "promote",
+      "reasons": [
+        "平均分提升 4.34，未出现硬门槛或通过率回退"
+      ],
+      "rollout": {
+        "apply": false,
+        "decision": "promote",
+        "experience_ids": [],
+        "updated": 0,
+        "items": []
+      },
+      "timings": {
+        "total_seconds": 2924.24
+      }
+    },
+    "last_error": "",
+    "created_at": "2026-12-24T06:08:30.835129",
+    "started_at": "2026-12-24T06:08:30.848256",
+    "completed_at": "2026-12-24T06:57:15.092217",
+    "updated_at": "2026-12-24T06:57:15.092224"
+  }
+}

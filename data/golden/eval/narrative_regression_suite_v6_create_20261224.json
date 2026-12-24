@@ -1,0 +1,49 @@
+{
+  "suite": {
+    "schema_version": "narrative_platform.v1",
+    "suite_id": 6,
+    "name": "跨故事叙事质量回归集 v6（一致性修复验证）",
+    "description": "用于自动复测 active 脱敏经验约束的跨故事回归集：1 条 regression + 1 条 holdout，均为全新结构设定，不复制既有故事专名与意象。",
+    "version": 1,
+    "cases": [
+      {
+        "case_id": "reg_tide_lantern",
+        "title": "退潮后亮起的浮标灯",
+        "adventure": "一座只在退潮时露出的旧航道浮标，每逢大潮夜会自己点亮并播放一段残缺的航标录音；调查队需要在下一轮涨潮前查清录音来源、谁在维护这盏灯，以及几年前夜航事故中被隐瞒的责任。",
+        "tags": [
+          "ocean",
+          "investigation",
+          "dark",
+          "mystery"
+        ],
+        "duration_min": 30,
+        "ruleset_id": "coc7e",
+        "ruleset_version": "1.0",
+        "difficulty": "standard",
+        "play_mode": "investigation",
+        "split": "regression"
+      },
+      {
+        "case_id": "holdout_clockmaker_floor",
+        "title": "停摆钟表铺的第十三层",
+        "adventure": "老城区钟表铺的楼梯明明只有十二级，却有人在深夜听见第十三次上楼的脚步声；铺主坚持钟表都在正常走动，但每一只钟的指针都停在同一个时刻。调查队要弄清多出来的楼层与那批停摆钟表之间的真相。",
+        "tags": [
+          "urban_legend",
+          "investigation",
+          "dark",
+          "mystery"
+        ],
+        "duration_min": 30,
+        "ruleset_id": "coc7e",
+        "ruleset_version": "1.0",
+        "difficulty": "standard",
+        "play_mode": "investigation",
+        "split": "holdout"
+      }
+    ],
+    "case_count": 2,
+    "created_at": "2026-12-24T08:42:29.906286+00:00",
+    "updated_at": "2026-12-24T08:42:29.906286+00:00",
+    "created": true
+  }
+}

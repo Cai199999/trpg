@@ -1,0 +1,67 @@
+{
+  "attribution": {
+    "schema_version": "narrative_experience_attribution.v1",
+    "platform_schema_version": "narrative_platform.v1",
+    "suite_id": 4,
+    "suite_name": "跨故事叙事质量回归集 v4（多样本）",
+    "reference_run_id": 8,
+    "base_experience_ids": [
+      8,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      41,
+      42,
+      43,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71
+    ],
+    "samples_per_case": 1,
+    "items": [
+      {
+        "experience_id": 8,
+        "dimension": "style_originality",
+        "constraint_text": "限制模板句复现，按当前故事语境生成独立表达",
+        "ablation_run_id": 9,
+        "status": "completed",
+        "decision": "rollback",
+        "score_delta": -4.0,
+        "contribution_score": 4.0,
+        "pass_rate_delta": 0.167,
+        "hard_failed_delta": -3,
+        "dimension_deltas": {
+          "clue_diversity": -0.2,
+          "content_fidelity": -0.6,
+          "narrative_craft": -0.4,
+          "npc_specificity": -0.1,
+          "pacing_playtest": -0.9,
+          "san_endings": 0.8,
+          "style_originality": -0.3
+        },
+        "reasons": [
+          "平均分显著下降超过阈值：-4.0",
+          "维度分显著下降：content_fidelity(-0.6)、pacing_playtest(-0.9)"
+        ],
+        "attribution_id": 1
+      }
+    ],
+    "suggested_retire_ids": [],
+    "prune_threshold": 0.0,
+    "applied_prune": true,
+    "pruned": []
+  }
+}

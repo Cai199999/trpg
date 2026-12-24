@@ -531,11 +531,15 @@ def _outline_known_flags(outline: dict[str, Any], *, available_tools: set[str] |
     flags: set[str] = set()
     for conclusion in outline.get("conclusions") or []:
         if isinstance(conclusion, dict):
-            flags.update(
-                str(item)
-                for item in (conclusion.get("unlocks") or {}).get("flags") or []
-                if str(item)
-            )
+            unlocks = conclusion.get("unlocks")
+            if isinstance(unlocks, dict):
+                flags.update(
+                    str(item)
+                    for item in unlocks.get("flags") or []
+                    if str(item)
+                )
+            elif isinstance(unlocks, list):
+                flags.update(str(item) for item in unlocks if str(item))
     for node in outline.get("key_nodes") or []:
         if not isinstance(node, dict):
             continue
@@ -989,6 +993,39 @@ def _normalize_generated_conclusions(
         if not isinstance(raw, dict):
             continue
         conclusion = copy.deepcopy(raw)
+        # 模型有时用 statement/claim/summary/title 表达结论正文；统一落回 text，
+        # 供运行期结论账本与评测 Markdown 读取，避免渲染出空结论。
+        if not str(conclusion.get("text") or "").strip():
+            for alias in (
+                "summary",
+                "statement",
+                "claim",
+                "description",
+                "content",
+                "title",
+            ):
+                value = conclusion.get(alias)
+                if isinstance(value, str) and value.strip():
+                    conclusion["text"] = value.strip()
+                    break
+        # unlocks 结构在模型输出里可能是 list/str/dict，统一为 {"flags": [...]}，
+        # 避免下游按 dict 读取时崩溃（如 _outline_known_flags / 结论工具）。
+        unlocks = conclusion.get("unlocks")
+        if isinstance(unlocks, list):
+            flags = [str(item).strip() for item in unlocks if str(item).strip()]
+            conclusion["unlocks"] = {"flags": flags}
+        elif isinstance(unlocks, str):
+            text = unlocks.strip()
+            conclusion["unlocks"] = {"flags": [text]} if text else {}
+        elif isinstance(unlocks, dict):
+            raw_flags = unlocks.get("flags")
+            if isinstance(raw_flags, str):
+                unlocks = {**unlocks, "flags": [raw_flags.strip()] if raw_flags.strip() else []}
+            elif not isinstance(raw_flags, list):
+                unlocks = {**unlocks, "flags": []}
+            conclusion["unlocks"] = unlocks
+        else:
+            conclusion["unlocks"] = {}
         if not isinstance(conclusion.get("evidence_groups"), list) or not conclusion.get("evidence_groups"):
             pool = [
                 str(item)
@@ -1014,6 +1051,383 @@ def _normalize_generated_conclusions(
             ]
         conclusions.append(conclusion)
     return conclusions
+
+
+def _first_text_field(item: dict[str, Any], keys: tuple[str, ...]) -> str:
+    for key in keys:
+        value = item.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        if isinstance(value, (list, tuple)):
+            joined = "；".join(str(entry).strip() for entry in value if str(entry).strip())
+            if joined:
+                return joined
+        if isinstance(value, dict):
+            joined = "；".join(
+                str(entry).strip()
+                for entry in value.values()
+                if str(entry).strip()
+            )
+            if joined:
+                return joined
+    return ""
+
+
+def _as_text_list(value: Any) -> list[str]:
+    if value in (None, "", [], {}):
+        return []
+    if isinstance(value, (list, tuple, set)):
+        return [str(entry).strip() for entry in value if str(entry).strip()]
+    if isinstance(value, dict):
+        return [
+            str(entry).strip()
+            for entry in value.values()
+            if str(entry).strip()
+        ]
+    return [str(value).strip()] if str(value).strip() else []
+
+
+def _safe_int(value: Any, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def normalize_generated_san_triggers(
+    outline: dict[str, Any],
+    *,
+    ruleset_id: str = "",
+) -> list[dict[str, Any]]:
+    """归一/补全 SAN 触发，确保触发绑定节点、核心机制与失败后果。"""
+    data = outline if isinstance(outline, dict) else {}
+    facts = data.get("case_facts") if isinstance(data.get("case_facts"), dict) else {}
+    subject = str(facts.get("subject") or "失踪者").strip()
+    place = str(facts.get("place") or "主要现场").strip()
+    item_name = str(facts.get("item") or "现场遗留物").strip()
+    cause = str(facts.get("cause") or "现场痕迹被人为整理过").strip()
+    motive = str(facts.get("motive") or "有人刻意隐瞒真相").strip()
+    nodes = [
+        node
+        for node in (data.get("key_nodes") or [])
+        if isinstance(node, dict) and str(node.get("id") or "").strip()
+    ]
+    node_by_id = {
+        str(node.get("id")).strip(): str(node.get("title") or node.get("id")).strip()
+        for node in nodes
+    }
+    clue_nodes = {
+        str(clue.get("id")).strip(): str(clue.get("node_id") or "").strip()
+        for clue in (data.get("clues") or [])
+        if isinstance(clue, dict) and str(clue.get("id") or "").strip()
+    }
+    valid_clue_ids = set(clue_nodes)
+    valid_conclusion_ids = {
+        str(item.get("id")).strip()
+        for item in (data.get("conclusions") or [])
+        if isinstance(item, dict) and str(item.get("id") or "").strip()
+    }
+    valid_ending_ids = {
+        str(item.get("id")).strip()
+        for item in (data.get("endings") or [])
+        if isinstance(item, dict) and str(item.get("id") or "").strip()
+    }
+    raw = data.get("san_triggers")
+    raw_items = [entry for entry in raw if isinstance(entry, dict)] if isinstance(raw, list) else []
+    resolved_ruleset = str(ruleset_id or "")
+    should_have = resolved_ruleset != "dnd5e_srd"
+    if not raw_items and should_have and nodes:
+        # 非 DnD 规则至少保留一条绑定核心异常的 SAN 触发（rubric 硬要求）。
+        chosen = nodes[len(nodes) // 2]
+        raw_items = [
+            {
+                "id": f"san_{str(chosen.get('id') or '').strip()}",
+                "node_id": str(chosen.get("id") or "").strip(),
+            }
+        ]
+    normalized: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for index, raw_item in enumerate(raw_items):
+        item = copy.deepcopy(raw_item)
+        node_id = str(item.get("node_id") or "").strip()
+        if node_id not in node_by_id:
+            node_id = (
+                str(nodes[min(index, len(nodes) - 1)].get("id") or "").strip()
+                if nodes
+                else node_id
+            )
+        node_title = node_by_id.get(node_id, node_id or "核心节点")
+        trigger = _first_text_field(
+            item,
+            ("trigger", "trigger_scene", "scene", "description", "text"),
+        )
+        if not trigger:
+            trigger = (
+                f"在「{node_title}」直面与{subject}在{place}失踪相关的核心异常：{cause}"
+            )
+        mechanism_ref = _first_text_field(
+            item,
+            ("mechanism_ref", "mechanism", "mechanism_link", "core_mechanism"),
+        )
+        if not mechanism_ref:
+            mechanism_ref = (
+                f"{subject}在{place}失踪的核心异常与「{cause}」相关，背后动因是「{motive}」"
+            )
+        failure_effect = _first_text_field(
+            item,
+            (
+                "failure_effect",
+                "failure_symptom",
+                "failure_consequence",
+                "symptom",
+                "consequence",
+                "effect",
+            ),
+        )
+        if not failure_effect:
+            failure_effect = (
+                f"理智检定失败后出现短期恐惧或强迫行为：反复回避与「{item_name}」"
+                "相关的线索，后续调查行动承受压力，需要核验后才能稳定。"
+            )
+        recovery = _first_text_field(
+            item,
+            (
+                "recovery_condition",
+                "recovery",
+                "ongoing_effect",
+                "lasting_effect",
+                "after_effect",
+            ),
+        )
+        if not recovery:
+            recovery = (
+                "离开异常源并在安全场景与同伴核对证据、完成安抚后恢复；"
+                "否则持续影响后续调查行动与判断。"
+            )
+        linked_clues = list(
+            dict.fromkeys(
+                _as_text_list(item.get("linked_clues"))
+                + _as_text_list(item.get("clue_ids"))
+                + _as_text_list(item.get("clues"))
+            )
+        )
+        linked_conclusions = list(
+            dict.fromkeys(
+                _as_text_list(item.get("linked_conclusions"))
+                + _as_text_list(item.get("conclusion_ids"))
+            )
+        )
+        ending_refs = list(
+            dict.fromkeys(
+                _as_text_list(item.get("ending_refs"))
+                + _as_text_list(item.get("ending_ids"))
+                + _as_text_list(item.get("linked_endings"))
+            )
+        )
+        # 过滤无效引用，避免评测发现悬空线索/结论/结局引用。
+        if valid_clue_ids:
+            linked_clues = [entry for entry in linked_clues if entry in valid_clue_ids]
+        if valid_conclusion_ids:
+            linked_conclusions = [
+                entry for entry in linked_conclusions if entry in valid_conclusion_ids
+            ]
+        if valid_ending_ids:
+            ending_refs = [entry for entry in ending_refs if entry in valid_ending_ids]
+        # 若 SAN 触发关联的线索全部属于另一个节点，则把触发对齐到该节点，
+        # 避免“标注节点与触发内容不符”。
+        mapped_nodes = [
+            clue_nodes.get(clue_id, "")
+            for clue_id in linked_clues
+            if clue_nodes.get(clue_id, "")
+        ]
+        if mapped_nodes and node_id not in set(mapped_nodes):
+            counts: dict[str, int] = {}
+            for mapped in mapped_nodes:
+                counts[mapped] = counts.get(mapped, 0) + 1
+            node_id = max(counts.items(), key=lambda pair: (pair[1], pair[0]))[0]
+            item["node_id"] = node_id
+        elif not linked_clues and node_by_id:
+            matched_titles = [
+                candidate_id
+                for candidate_id, title in node_by_id.items()
+                if len(title) >= 2 and title in trigger
+            ]
+            if len(matched_titles) == 1 and matched_titles[0] != node_id:
+                node_id = matched_titles[0]
+                item["node_id"] = node_id
+        key = (node_id, trigger)
+        if key in seen:
+            continue
+        seen.add(key)
+        item.update(
+            {
+                "id": str(item.get("id") or f"san_{node_id or index + 1}").strip(),
+                "node_id": node_id,
+                "trigger": trigger,
+                "check_kind": str(
+                    item.get("check_kind")
+                    or item.get("skill")
+                    or item.get("check_skill")
+                    or "sanity"
+                ).strip(),
+                "success_loss": max(0, _safe_int(item.get("success_loss"), 0)),
+                "failure_loss": max(1, _safe_int(item.get("failure_loss"), 1)),
+                "failure_effect": failure_effect,
+                "recovery_condition": recovery,
+                "mechanism_ref": mechanism_ref,
+                "linked_clues": linked_clues,
+                "linked_conclusions": linked_conclusions,
+                "ending_refs": ending_refs,
+            }
+        )
+        normalized.append(item)
+    return normalized
+
+
+def _compact_overlap_text(value: Any) -> str:
+    return re.sub(
+        r"[\s，。！？、；：,.!?;:'\"“”‘’（）()《》【】\[\]—\-]+", "", str(value or "")
+    )
+
+
+def _text_bigrams(text: str) -> set[str]:
+    return {text[index : index + 2] for index in range(max(0, len(text) - 1))}
+
+
+def _fact_covered_by_opening(fact: str, opening: str) -> bool:
+    compact_fact = _compact_overlap_text(fact)
+    compact_opening = _compact_overlap_text(opening)
+    if len(compact_fact) < 8 or not compact_opening:
+        return False
+    if compact_fact in compact_opening:
+        return True
+    fact_grams = _text_bigrams(compact_fact)
+    if not fact_grams:
+        return False
+    sentences = [
+        item for item in re.split(r"[。！？!?；;\n]", opening) if item.strip()
+    ]
+    for sentence in sentences:
+        sentence_grams = _text_bigrams(_compact_overlap_text(sentence))
+        if sentence_grams and len(fact_grams & sentence_grams) / len(fact_grams) >= 0.7:
+            return True
+    return False
+
+
+def _repair_opening_node_duplication(story: dict[str, Any]) -> list[dict[str, Any]]:
+    opening = str(story.get("opening") or "").strip()
+    if not opening:
+        return []
+    nodes = [
+        node
+        for node in (story.get("key_nodes") or [])
+        if isinstance(node, dict)
+    ]
+    if not nodes:
+        return []
+    first = nodes[0]
+    facts = [
+        str(item).strip()
+        for item in (first.get("required_facts") or [])
+        if str(item).strip()
+    ]
+    if not facts:
+        return []
+    kept = [fact for fact in facts if not _fact_covered_by_opening(fact, opening)]
+    if len(kept) == len(facts):
+        return []
+    if not kept:
+        title = str(first.get("title") or first.get("id") or "首个节点").strip()
+        kept = [
+            f"在「{title}」完成现场检查，获取开场尚未出现的新信息或可验证线索。"
+        ]
+    first["required_facts"] = kept
+    return [
+        {
+            "field": "key_nodes.required_facts",
+            "action": "trimmed_opening_duplicate",
+            "node_id": str(first.get("id") or ""),
+            "removed_count": len(facts) - len(kept),
+        }
+    ]
+
+
+def repair_story_quality_contract(
+    story: dict[str, Any],
+    *,
+    ruleset_id: str = "",
+) -> dict[str, Any]:
+    """生成后结构修复：补齐 SAN/NPC 契约并记录修复血缘，不改核心事实。"""
+    if not isinstance(story, dict):
+        return story
+    data = copy.deepcopy(story)
+    repairs: list[dict[str, Any]] = []
+    resolved_ruleset = str(
+        ruleset_id
+        or (
+            (data.get("ruleset") or {}).get("id")
+            if isinstance(data.get("ruleset"), dict)
+            else ""
+        )
+        or ""
+    )
+    before_san = data.get("san_triggers")
+    normalized_san = normalize_generated_san_triggers(
+        data, ruleset_id=resolved_ruleset
+    )
+    if normalized_san and normalized_san != before_san:
+        data["san_triggers"] = normalized_san
+        repairs.append(
+            {
+                "field": "san_triggers",
+                "action": "normalized",
+                "count": len(normalized_san),
+            }
+        )
+    from app.domain.story_depth import (
+        enrich_character_profile,
+        normalize_npc_consistency,
+        repair_item_custody_conflicts,
+    )
+
+    facts = (
+        data.get("case_facts")
+        if isinstance(data.get("case_facts"), dict)
+        else {}
+    )
+    raw_npcs = data.get("npcs")
+    if isinstance(raw_npcs, list):
+        enriched_npcs = [
+            enrich_character_profile(npc, facts, index=index)
+            for index, npc in enumerate(raw_npcs)
+            if isinstance(npc, dict)
+        ]
+        if enriched_npcs != raw_npcs:
+            data["npcs"] = enriched_npcs
+            repairs.append({"field": "npcs.profile", "action": "normalized"})
+    if isinstance(data.get("antagonist"), dict) and data["antagonist"]:
+        before_antagonist = copy.deepcopy(data["antagonist"])
+        data["antagonist"] = enrich_character_profile(
+            data["antagonist"], facts, index=3
+        )
+        if data["antagonist"] != before_antagonist:
+            repairs.append(
+                {"field": "antagonist.profile", "action": "normalized"}
+            )
+    repairs.extend(normalize_npc_consistency(data))
+    repairs.extend(repair_item_custody_conflicts(data))
+    repairs.extend(_repair_opening_node_duplication(data))
+    if repairs:
+        existing = list(data.get("quality_repairs") or [])
+        merged: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for entry in [*existing, *repairs]:
+            key = str(sorted(entry.items(), key=lambda pair: pair[0]))
+            if key not in seen:
+                seen.add(key)
+                merged.append(entry)
+        data["quality_repairs"] = merged
+    return data
 
 
 def _normalize_generated_foreshadowing(outline: dict[str, Any]) -> None:
@@ -1137,6 +1551,41 @@ def _normalize_generated_foreshadowing(outline: dict[str, Any]) -> None:
     outline["foreshadowing_plan"] = plan
 
 
+def _normalize_case_facts_aliases(raw: Any) -> dict[str, Any]:
+    """把模型常见 who/when/where/why/how 键名映射到领域规范 case_facts。"""
+    if not isinstance(raw, dict):
+        return {}
+    facts = copy.deepcopy(raw)
+    aliases = (
+        ("subject", ("who", "person", "victim", "missing_person", "核心人物")),
+        ("time_anchor", ("when", "time", "时间")),
+        ("place", ("where", "location", "site", "地点")),
+        ("motive", ("why", "motive_reason", "动机")),
+        ("cause", ("how", "cause_detail", "经过", "原因")),
+        ("item", ("key_item", "object", "artifact", "关键物品")),
+    )
+    for canonical, keys in aliases:
+        current = facts.get(canonical)
+        if isinstance(current, str) and current.strip():
+            continue
+        if current not in (None, "", [], {}):
+            continue
+        for key in keys:
+            value = facts.get(key)
+            if isinstance(value, str) and value.strip():
+                facts[canonical] = value.strip()
+                break
+            if isinstance(value, dict):
+                for nested_key in ("text", "name", "value", "description"):
+                    nested = value.get(nested_key)
+                    if isinstance(nested, str) and nested.strip():
+                        facts[canonical] = nested.strip()
+                        break
+                if facts.get(canonical):
+                    break
+    return facts
+
+
 def normalize_generated_outline(
     outline: dict[str, Any],
     *,
@@ -1147,6 +1596,10 @@ def normalize_generated_outline(
     from app.domain.story_truth import build_gm_truth
 
     result = copy.deepcopy(outline or {})
+    if isinstance(result.get("case_facts"), dict):
+        result["case_facts"] = _normalize_case_facts_aliases(
+            result.get("case_facts")
+        )
     if not str(result.get("gm_truth") or "").strip():
         result["gm_truth"] = build_gm_truth(
             result.get("case_facts") if isinstance(result.get("case_facts"), dict) else None
@@ -1157,6 +1610,10 @@ def normalize_generated_outline(
         result["clues"] = _normalize_generated_clues(result)
     if "conclusions" in result:
         result["conclusions"] = _normalize_generated_conclusions(result)
+    if "san_triggers" in result or ruleset_id != "dnd5e_srd":
+        result["san_triggers"] = normalize_generated_san_triggers(
+            result, ruleset_id=ruleset_id
+        )
     if "endings" in result:
         result["endings"] = normalize_ending_conditions(
             result, available_tools=available_tools

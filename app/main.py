@@ -8,6 +8,7 @@ from app.api.routes import router
 from app.api.ws import router as ws_router
 from app.application.agent_job_service import AgentJobWorker
 from app.application.narrative_job_service import NarrativeQualityJobWorker
+from app.application.narrative_regression_service import NarrativeRegressionWorker
 from app.application.ai_player_service import AIPlayerWorker, TurnTimeoutWorker
 from app.application.world_clock_service import WorldClockWorker
 from app.application.auth_service import verify_token
@@ -35,6 +36,7 @@ def create_app() -> FastAPI:
     timeout_worker = TurnTimeoutWorker()
     world_clock_worker = WorldClockWorker()
     narrative_quality_worker = NarrativeQualityJobWorker()
+    narrative_regression_worker = NarrativeRegressionWorker()
 
     @app.on_event("startup")
     def start_agent_worker() -> None:
@@ -48,6 +50,8 @@ def create_app() -> FastAPI:
             world_clock_worker.start()
         if settings.narrative_quality_worker_enabled:
             narrative_quality_worker.start()
+        if settings.narrative_regression_worker_enabled:
+            narrative_regression_worker.start()
 
     @app.on_event("shutdown")
     def stop_agent_worker() -> None:
@@ -56,6 +60,7 @@ def create_app() -> FastAPI:
         timeout_worker.stop()
         world_clock_worker.stop()
         narrative_quality_worker.stop()
+        narrative_regression_worker.stop()
 
     app.include_router(router)
     app.include_router(ws_router)

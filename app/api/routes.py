@@ -61,9 +61,14 @@ from app.api.schemas import (
     NarrativeEvaluationRequest,
     NarrativeExperienceCreateRequest,
     NarrativeExperienceRolloutRequest,
+    NarrativeExperienceAttributionRequest,
     NarrativeExperienceStatusRequest,
+    NarrativeHoldoutRotateRequest,
     NarrativeJobRequest,
+    NarrativePlaytestRunRequest,
     NarrativeRegressionRequest,
+    NarrativeRegressionRunRequest,
+    NarrativeRegressionSuiteRequest,
     NarrativeRewriteRequest,
     NarrativeRevisionRequest,
 )
@@ -76,6 +81,8 @@ from app.application.lobby_service import LobbyService
 from app.application.map_service import MapService
 from app.application.narrative_experience_service import NarrativeExperienceService
 from app.application.narrative_job_service import NarrativeQualityJobService
+from app.application.narrative_playtest_service import NarrativePlaytestService
+from app.application.narrative_regression_service import NarrativeRegressionService
 from app.application.other_eval_platform import OtherEvaluationPlatform
 from app.application.narrative_platform import NarrativeQualityPlatformService
 from app.application.mode_agent import MODE_AGENT_CONFIGS
@@ -105,6 +112,8 @@ prep_character_service = PrepCharacterService()
 narrative_platform = NarrativeQualityPlatformService()
 narrative_job_service = NarrativeQualityJobService(platform=narrative_platform)
 narrative_experience_service = NarrativeExperienceService()
+narrative_regression_service = NarrativeRegressionService()
+narrative_playtest_service = NarrativePlaytestService()
 other_eval_platform = OtherEvaluationPlatform()
 
 
@@ -1405,8 +1414,10 @@ def quality_platform_subplatforms() -> dict:
 
 @router.get("/quality-platform/summary")
 def quality_platform_summary() -> dict:
-    """数据子中台总览：制品/评测/脱敏经验与复评血缘统计。"""
-    return narrative_platform.summary()
+    """数据子中台总览：制品/评测/脱敏经验、回归与试玩统计。"""
+    payload = narrative_platform.summary()
+    payload["narrative_playtests"] = narrative_playtest_service.summary()
+    return payload
 
 
 @router.post("/quality-platform/evaluations")
@@ -1512,6 +1523,150 @@ def quality_platform_regression(payload: NarrativeRegressionRequest) -> dict:
         payload.baseline_evaluation_ids,
         payload.candidate_evaluation_ids,
     )
+
+
+@router.post("/quality-platform/regression-suites")
+def quality_platform_regression_suite(payload: NarrativeRegressionSuiteRequest) -> dict:
+    """创建或更新跨故事回归集（regression / holdout 用例）。"""
+    return narrative_regression_service.create_or_update_suite(
+        name=payload.name,
+        description=payload.description,
+        cases=[item.model_dump() for item in payload.cases],
+    )
+
+
+@router.get("/quality-platform/regression-suites")
+def quality_platform_regression_suites(
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return narrative_regression_service.list_suites(limit=limit)
+
+
+@router.get("/quality-platform/regression-suites/{suite_id}")
+def quality_platform_regression_suite_detail(suite_id: int) -> dict:
+    return narrative_regression_service.get_suite(suite_id)
+
+
+@router.post("/quality-platform/regression-runs")
+def quality_platform_regression_run_enqueue(
+    payload: NarrativeRegressionRunRequest,
+) -> dict:
+    """入队一次回归长跑运行：按当前/空经验上下文重新生成并配对评测。"""
+    return narrative_regression_service.enqueue_run(
+        payload.suite_id,
+        baseline_run_id=payload.baseline_run_id,
+        experience_mode=payload.experience_mode,
+        use_llm=payload.use_llm,
+        apply_rollout=payload.apply_rollout,
+        experience_ids=payload.experience_ids,
+        samples_per_case=payload.samples_per_case,
+        include_holdout=payload.include_holdout,
+        playtest_turns=payload.playtest_turns,
+    )
+
+
+@router.get("/quality-platform/regression-runs")
+def quality_platform_regression_runs(
+    suite_id: int | None = Query(default=None, gt=0),
+    status: str | None = Query(default=None, max_length=24),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return narrative_regression_service.list_runs(
+        suite_id=suite_id, status=status, limit=limit
+    )
+
+
+@router.get("/quality-platform/regression-runs/{run_id}")
+def quality_platform_regression_run_detail(run_id: int) -> dict:
+    return narrative_regression_service.get_run(run_id)
+
+
+@router.post("/quality-platform/regression-runs/{run_id}/execute")
+def quality_platform_regression_run_execute(run_id: int) -> dict:
+    """同步执行一次 pending 回归运行（真实生成较慢，通常由 worker 执行）。"""
+    return narrative_regression_service.execute_run(run_id)
+
+
+@router.post("/quality-platform/regression-suites/{suite_id}/holdout-rotate")
+def quality_platform_holdout_rotate(
+    suite_id: int, payload: NarrativeHoldoutRotateRequest
+) -> dict:
+    """轮换留出集：封存当前 holdout 并替换为新用例。"""
+    return narrative_regression_service.rotate_holdout(
+        suite_id,
+        holdout_cases=[item.model_dump() for item in payload.cases],
+        reason=payload.reason,
+    )
+
+
+@router.get("/quality-platform/regression-suites/{suite_id}/holdout-archive")
+def quality_platform_holdout_archive(suite_id: int) -> dict:
+    return narrative_regression_service.list_holdout_archive(suite_id)
+
+
+@router.post("/quality-platform/attributions")
+def quality_platform_attribute_experiences(
+    payload: NarrativeExperienceAttributionRequest,
+) -> dict:
+    """经验卡单卡 leave-one-out 归因（同步执行，真实模型下耗时较长）。"""
+    return narrative_regression_service.attribute_experiences(
+        payload.suite_id,
+        reference_run_id=payload.reference_run_id,
+        experience_ids=payload.experience_ids,
+        target_experience_ids=payload.target_experience_ids,
+        samples_per_case=payload.samples_per_case,
+        use_llm=payload.use_llm,
+        max_cards=payload.max_cards,
+        prune_threshold=payload.prune_threshold,
+        apply_prune=payload.apply_prune,
+    )
+
+
+@router.get("/quality-platform/attributions")
+def quality_platform_attributions(
+    suite_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    return narrative_regression_service.list_attributions(
+        suite_id=suite_id, limit=limit
+    )
+
+
+@router.post("/quality-platform/playtests")
+def quality_platform_playtest(payload: NarrativePlaytestRunRequest) -> dict:
+    """生成故事并创建真实房间跑逐回合试玩采集。"""
+    return narrative_playtest_service.run_for_case(
+        {
+            "case_id": payload.case_id,
+            "title": payload.title,
+            "adventure": payload.adventure,
+            "tags": payload.tags,
+            "duration_min": payload.duration_min,
+            "ruleset_id": payload.ruleset_id,
+            "ruleset_version": payload.ruleset_version,
+            "difficulty": payload.difficulty,
+            "play_mode": payload.play_mode,
+        },
+        turns=payload.turns,
+    )
+
+
+@router.get("/quality-platform/playtests")
+def quality_platform_playtests(
+    regression_run_id: int | None = Query(default=None, gt=0),
+    artifact_id: int | None = Query(default=None, gt=0),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return narrative_playtest_service.list_reports(
+        regression_run_id=regression_run_id,
+        artifact_id=artifact_id,
+        limit=limit,
+    )
+
+
+@router.get("/quality-platform/playtests/{playtest_id}")
+def quality_platform_playtest_detail(playtest_id: int) -> dict:
+    return narrative_playtest_service.get_report(playtest_id)
 
 
 @router.get("/quality-platform/other-evaluations")

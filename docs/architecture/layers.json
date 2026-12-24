@@ -615,6 +615,9 @@
         "app/application/narrative_rewrite_platform.py",
         "app/application/narrative_job_service.py",
         "app/application/narrative_experience_service.py",
+        "app/application/narrative_regression_service.py",
+        "app/application/narrative_playtest_service.py",
+        "app/application/story_consistency_service.py",
         "app/application/other_eval_platform.py",
         "app/application/narrative_data_platform.py",
         "app/domain/narrative_quality_platform.py"
@@ -633,6 +636,12 @@
         "POST /api/v1/quality-platform/experiences",
         "POST /api/v1/quality-platform/regressions",
         "POST /api/v1/quality-platform/experiences/rollout",
+        "POST /api/v1/quality-platform/regression-suites",
+        "GET /api/v1/quality-platform/regression-suites",
+        "POST /api/v1/quality-platform/regression-runs",
+        "GET /api/v1/quality-platform/regression-runs",
+        "GET /api/v1/quality-platform/regression-runs/{id}",
+        "POST /api/v1/quality-platform/regression-runs/{id}/execute",
         "GET /api/v1/quality-platform/calibration/export",
         "POST /api/v1/quality-platform/jobs",
         "GET /api/v1/quality-platform/jobs/{id}",
@@ -715,11 +724,12 @@
         "tests/test_judge_calibration.py",
         "tests/test_judge_review_page.py",
         "tests/test_story_gates.py",
-        "tests/test_narrative_quality_platform.py"
+        "tests/test_narrative_quality_platform.py",
+        "tests/test_narrative_regression_longrun.py"
       ],
       "gaps": [
         "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。",
-        "叙事质量中台 Phase 1/2/3 已落评测/数据子中台、自动改写复评、故事 gate、趋势/diff/经验治理与持久化任务队列；界面化与批量校准页在后续阶段。"
+        "叙事质量中台 Phase 1–4 已落评测/数据子中台、自动改写复评、故事 gate、趋势/diff/经验治理、持久化任务队列与跨故事回归长跑（含留出门禁）；人工校准页与界面化回归面板在后续阶段。"
       ]
     },
     {

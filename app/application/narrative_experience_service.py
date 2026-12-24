@@ -29,6 +29,27 @@ class NarrativeExperienceService:
             cards = []
         return build_generation_experience_context(cards, max_entries=limit)
 
+    def generation_context_for_ids(
+        self, experience_ids: list[int], limit: int = 50
+    ) -> dict[str, Any]:
+        """只读取指定 id 的 active 经验卡，用于经验卡消融/归因实验。"""
+        selected_ids = {
+            int(item or 0)
+            for item in (experience_ids or [])
+            if int(item or 0) > 0
+        }
+        try:
+            cards = self.data.list_experiences(status="active", limit=max(limit, 500))
+        except Exception:  # noqa: BLE001
+            cards = []
+        selected = [
+            card
+            for card in cards
+            if int(card.get("experience_id") or card.get("id") or 0) in selected_ids
+        ]
+        # 保持与整体 active 上下文一致的条数上限，避免子集实验口径漂移。
+        return build_generation_experience_context(selected, max_entries=limit)
+
     def _metrics(self, evaluation_ids: list[int]) -> dict[str, Any]:
         unique_ids: list[int] = []
         for raw in evaluation_ids or []:
@@ -64,16 +85,36 @@ class NarrativeExperienceService:
                     key = f"{finding.get('dimension') or 'unknown'}:{finding.get('severity') or 'warning'}"
                     issue_counts[key] = issue_counts.get(key, 0) + 1
         samples = len(unique_ids) - len(missing)
+
+        def _std(values: list[float]) -> float | None:
+            if len(values) < 2:
+                return None
+            mean = sum(values) / len(values)
+            variance = sum((item - mean) ** 2 for item in values) / (len(values) - 1)
+            return round(max(0.0, variance) ** 0.5, 3)
+
         return {
             "evaluation_ids": unique_ids,
             "missing_ids": missing,
             "samples": samples,
             "average_score": round(sum(scores) / len(scores), 2) if scores else None,
+            "score_values": [round(item, 2) for item in scores],
+            "score_std": _std(scores),
             "pass_rate": round(passed_count / samples, 3) if samples else 0.0,
             "passed": passed_count,
             "hard_failed": hard_failed,
             "dimension_scores": {
                 key: round(sum(values) / len(values), 2)
+                for key, values in sorted(dim_values.items())
+                if values
+            },
+            "dimension_values": {
+                key: [round(item, 2) for item in values]
+                for key, values in sorted(dim_values.items())
+                if values
+            },
+            "dimension_stds": {
+                key: _std(values)
                 for key, values in sorted(dim_values.items())
                 if values
             },
@@ -143,18 +184,16 @@ class NarrativeExperienceService:
             unique_titles=unique_titles,
         )
 
-    def regression(
+    def compare_evaluation_sets(
         self,
         baseline_evaluation_ids: list[int],
         candidate_evaluation_ids: list[int],
     ) -> dict[str, Any]:
+        """只聚合两组评测并给出决策，不附带当前 active 经验上下文。"""
         before = self._metrics(baseline_evaluation_ids)
         after = self._metrics(candidate_evaluation_ids)
         decision = decide_narrative_regression(before, after)
-        context = self.generation_context()
         return {
-            "schema_version": "narrative_regression.v1",
-            "platform_schema_version": PLATFORM_SCHEMA_VERSION,
             "baseline": before,
             "candidate": after,
             "delta": {
@@ -162,10 +201,33 @@ class NarrativeExperienceService:
                 "pass_rate_delta": decision.get("pass_rate_delta"),
                 "hard_failed_delta": decision.get("hard_failed_delta"),
                 "dimension_deltas": decision.get("dimension_deltas") or {},
+                "statistics": decision.get("statistics") or {},
+                "ignored_dimension_drops": list(
+                    decision.get("ignored_dimension_drops") or []
+                ),
             },
+            "statistics": decision.get("statistics") or {},
+            "ignored_dimension_drops": list(
+                decision.get("ignored_dimension_drops") or []
+            ),
             "decision": decision.get("decision"),
             "recommendation": decision.get("recommendation"),
             "reasons": list(decision.get("reasons") or []),
+        }
+
+    def regression(
+        self,
+        baseline_evaluation_ids: list[int],
+        candidate_evaluation_ids: list[int],
+    ) -> dict[str, Any]:
+        compared = self.compare_evaluation_sets(
+            baseline_evaluation_ids, candidate_evaluation_ids
+        )
+        context = self.generation_context()
+        return {
+            "schema_version": "narrative_regression.v1",
+            "platform_schema_version": PLATFORM_SCHEMA_VERSION,
+            **compared,
             "active_experience_context": {
                 "count": context.get("count", 0),
                 "fingerprint": context.get("fingerprint", ""),
