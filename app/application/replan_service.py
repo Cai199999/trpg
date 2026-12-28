@@ -384,3 +384,171 @@ def materialize_dynamic_node(
     nodes.append(node)
     run_sheet["key_nodes"] = nodes
     return {"run_sheet": run_sheet, "node": node}
+
+
+def materialize_branch_nodes(
+    run_sheet: dict[str, Any],
+    source_node: dict[str, Any],
+    original_link: dict[str, Any] | None,
+    payload_nodes: list[dict[str, Any]],
+    *,
+    branch_id: str,
+    anchor_node_id: str,
+    return_to: str,
+    turn_id: str = "",
+    max_nodes: int = 3,
+    depth: int = 1,
+) -> dict[str, Any] | None:
+    """把分支 Agent 生成的 1..N 个节点物化为可回放的 dynamic 分支链。
+
+    返回 {run_sheet, nodes, edge_links}：
+    - 节点 id 确定性生成（dynamic__<source>__<n>）；
+    - 节点链按顺序相连，最后一个节点必须回到 return_to；
+    - 不新增线索/道具/核心事实，只复制来源节点的推荐能力与压力。
+    """
+    if not isinstance(run_sheet, dict) or not isinstance(source_node, dict):
+        return None
+    nodes_raw = [
+        item
+        for item in (payload_nodes or [])
+        if isinstance(item, dict)
+        and str(item.get("title") or "").strip()
+        and str(item.get("summary") or "").strip()
+    ][: max(1, int(max_nodes or 1))]
+    if not nodes_raw:
+        return None
+    nodes = list(run_sheet.get("key_nodes") or [])
+    by_id = {
+        str(item.get("id") or ""): item
+        for item in nodes
+        if isinstance(item, dict) and item.get("id")
+    }
+    source_id = str(source_node.get("id") or "")
+    source_current = by_id.get(source_id)
+    if not source_id or source_current is None:
+        return None
+    return_target = str(return_to or "")
+    if not return_target:
+        if isinstance(original_link, dict):
+            return_target = str(original_link.get("to") or "")
+        if not return_target:
+            return_target = source_id
+    if return_target not in by_id:
+        if return_target == source_id:
+            return_target = source_id
+        else:
+            return None
+    existing_dynamic = [
+        item for item in nodes if isinstance(item, dict) and is_dynamic_node(item)
+    ]
+    same_source = [
+        item
+        for item in existing_dynamic
+        if str((item.get("dynamic") or {}).get("source_node_id") or "") == source_id
+    ]
+    index = len(same_source) + 1
+    node_ids: list[str] = []
+    for _ in nodes_raw:
+        node_id = dynamic_node_id(source_id, index)
+        while node_id in by_id:
+            index += 1
+            node_id = dynamic_node_id(source_id, index)
+        node_ids.append(node_id)
+        by_id[node_id] = {"id": node_id}
+        index += 1
+    capabilities = [
+        copy.deepcopy(item)
+        for item in (source_current.get("recommended_capabilities") or [])
+        if isinstance(item, dict)
+    ]
+    created_nodes: list[dict[str, Any]] = []
+    for order, (raw, node_id) in enumerate(zip(nodes_raw, node_ids)):
+        title = str(raw.get("title") or "").strip()[:80]
+        summary = str(raw.get("summary") or "").strip()[:300]
+        guidance = str(raw.get("guidance") or "").strip()[:400] or summary
+        next_id = node_ids[order + 1] if order + 1 < len(node_ids) else return_target
+        next_kind = (
+            DYNAMIC_KIND
+            if order + 1 < len(node_ids)
+            else str((original_link or {}).get("kind") or "return")
+        )
+        bridge = (
+            f"从「{title}」继续深入"
+            if order + 1 < len(node_ids)
+            else "从临时场景回到原本的调查线"
+        )
+        node = {
+            "id": node_id,
+            "title": title,
+            "kind": DYNAMIC_KIND,
+            "scene_id": source_current.get("scene_id"),
+            "summary": summary,
+            "recommended_capabilities": capabilities,
+            "required_facts": [],
+            "links": [
+                {
+                    "to": next_id,
+                    "kind": next_kind,
+                    "bridge": bridge,
+                }
+            ],
+            "beats_required": 1,
+            "pressure": source_current.get("pressure") or "normal",
+            "guidance": {
+                "story": guidance or summary,
+                "standard": summary,
+                "hardcore": "探索这条临时分支会回到原调查线，不改变既有事实。",
+            },
+            "dynamic": {
+                "source_node_id": source_id,
+                "target_node_id": next_id,
+                "proposed_by": "branch_agent" if branch_id else "llm_dynamic_node",
+                "turn_id": turn_id,
+                "branch_id": str(branch_id),
+                "anchor_node_id": str(anchor_node_id or source_id),
+                "return_to": return_target,
+                "branch_depth": max(1, int(depth or 1)),
+                "branch_order": order + 1,
+            },
+        }
+        created_nodes.append(node)
+        by_id[node_id] = node
+    source_link = {
+        "to": node_ids[0],
+        "kind": DYNAMIC_KIND,
+        "bridge": f"临时转入新场景：{created_nodes[0]['title']}",
+    }
+    source_current["links"] = list(source_current.get("links") or []) + [source_link]
+    for node in created_nodes:
+        nodes.append(node)
+    run_sheet["key_nodes"] = nodes
+    edge_links: list[dict[str, Any]] = []
+    prev_id = source_id
+    for node in created_nodes:
+        edge_link = next(
+            (
+                link
+                for link in (by_id.get(prev_id, {}) or {}).get("links", [])
+                if isinstance(link, dict) and str(link.get("to") or "") == node["id"]
+            ),
+            {},
+        )
+        if not edge_link:
+            # 上一节点链接近似构造：用与物化时相同的 bridge 字段兜底。
+            edge_link = {
+                "to": node["id"],
+                "kind": DYNAMIC_KIND,
+                "bridge": f"临时转入新场景：{node['title']}",
+            }
+        edge_links.append({"from": prev_id, "to": node["id"], "link": copy.deepcopy(edge_link)})
+        prev_id = node["id"]
+    # 最后一个节点返回原线/锚点。
+    last_node = created_nodes[-1]
+    return_link = copy.deepcopy((last_node.get("links") or [{}])[0])
+    edge_links.append({"from": last_node["id"], "to": return_target, "link": return_link})
+    return {
+        "run_sheet": run_sheet,
+        "nodes": created_nodes,
+        "edge_links": edge_links,
+        "return_to": return_target,
+    }

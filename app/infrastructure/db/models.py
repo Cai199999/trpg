@@ -1056,3 +1056,37 @@ class NarrativePlaytestReport(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
+
+
+class LlmUsageRecord(Base):
+    """统一 LLM / Embedding 调用用量账本（跨业务、可关联回归运行等来源）。"""
+
+    __tablename__ = "llm_usage_record"
+    __table_args__ = (
+        Index("ix_llm_usage_created_at", "created_at"),
+        Index("ix_llm_usage_purpose_created", "purpose", "created_at"),
+        Index("ix_llm_usage_ref", "ref_type", "ref_id"),
+        Index("ix_llm_usage_room", "room_id"),
+        Index("ix_llm_usage_model_created", "model", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(
+        String(32), default="openai_compatible", nullable=False
+    )
+    purpose: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    room_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    profile_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    ref_type: Mapped[str] = mapped_column(String(48), default="", nullable=False)
+    ref_id: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    reasoning_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )

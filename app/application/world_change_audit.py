@@ -8,10 +8,12 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any, Callable
 
 import httpx
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.llm.base import reasoning_effort_param
 
@@ -95,6 +97,7 @@ class WorldChangeAuditService:
             ],
             **reasoning_effort_param(),
         }
+        started = time.perf_counter()
         with httpx.Client(timeout=20) as client:
             response = client.post(
                 f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
@@ -105,7 +108,15 @@ class WorldChangeAuditService:
                 },
             )
             response.raise_for_status()
-            content = str(response.json()["choices"][0]["message"]["content"])
+            data = response.json()
+            content = str(data["choices"][0]["message"]["content"])
+        record_llm_usage(
+            purpose="world_change_audit",
+            model=model,
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={"node_title": str(node_title or "")[:120]},
+        )
         start = content.find("{")
         end = content.rfind("}")
         if start < 0 or end <= start:

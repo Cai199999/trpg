@@ -13,11 +13,13 @@ from __future__ import annotations
 import copy
 import math
 import threading
+import time
 from collections import OrderedDict
 from typing import Any, Callable
 
 import httpx
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 
 Embedder = Callable[[list[str]], list[list[float]]]
@@ -95,6 +97,7 @@ def default_embedder(texts: list[str]) -> list[list[float]]:
         api_key = str(current_settings.embedding_api_key or "")
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
+        started = time.perf_counter()
         with httpx.Client(
             timeout=float(current_settings.rag_usage_semantic_timeout_seconds or 8.0)
         ) as client:
@@ -105,6 +108,14 @@ def default_embedder(texts: list[str]) -> list[list[float]]:
             )
             response.raise_for_status()
             data = response.json()
+        record_llm_usage(
+            purpose="embedding_rag_usage",
+            provider="embedding",
+            model=model,
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={"inputs": len(missing)},
+        )
         rows = data.get("data")
         if not isinstance(rows, list):
             raise ValueError("embedding 响应缺少 data")

@@ -12,10 +12,12 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.llm.base import reasoning_effort_param
 
@@ -185,6 +187,7 @@ class AIDirectorAgent:
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
         }
+        started = time.perf_counter()
         with httpx.Client(timeout=20) as client:
             response = client.post(
                 f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
@@ -192,7 +195,15 @@ class AIDirectorAgent:
                 headers=headers,
             )
             response.raise_for_status()
-            content = str(response.json()["choices"][0]["message"]["content"])
+            data = response.json()
+            content = str(data["choices"][0]["message"]["content"])
+        record_llm_usage(
+            purpose="ai_director",
+            model=str(payload.get("model") or ""),
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={"stage": stage, "room_title": str(room_title or "")[:120]},
+        )
         start = content.find("{")
         end = content.rfind("}")
         if start < 0 or end <= start:

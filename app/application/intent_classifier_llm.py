@@ -19,6 +19,7 @@ from app.application.intent_classifier import (
     normalize_intent_label,
 )
 from app.application.intent_registry import load_categories
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.llm.openai_compat import _extract_json
 
@@ -87,6 +88,13 @@ class LlmIntentClassifier:
                 )
                 response.raise_for_status()
                 data = response.json()
+            record_llm_usage(
+                purpose="intent_classify",
+                model=str(payload.get("model") or ""),
+                usage=data.get("usage"),
+                latency_ms=(time.perf_counter() - started) * 1000,
+                metadata={"text_chars": len(str(text or ""))},
+            )
             content = str(data["choices"][0]["message"]["content"])
             parsed = _extract_json(content)
         except Exception:

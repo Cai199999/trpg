@@ -14,6 +14,7 @@ from app.application.keeper_policy import (
 )
 from app.application.mode_agent import agent_config_for_ruleset
 from app.application.replan_service import is_recovery_node
+from app.domain.dynamic_branch import branch_context_payload
 from app.application.retrieval_service import RetrievalService
 from app.config import settings
 from app.domain.coc_skills import social_profile
@@ -193,6 +194,7 @@ class ContextService:
             "action_options",
             "replan_log",
             "pending_dynamic_node",
+            "dynamic_branch",
             "session_overlay",
             "npc_trust",
             "preset_character_pool",
@@ -408,9 +410,11 @@ class ContextService:
         hook_events_context = self._triggered_hooks_for_context(
             run_sheet, room_character, state
         )
+        branch_context = branch_context_payload(overlay_state)
         world = {
             "title": room.title,
             "premise": run_sheet.get("premise", ""),
+            "dynamic_branch": branch_context,
             "opening": run_sheet.get("opening", ""),
             "difficulty": room.difficulty,
             "current_node": current_node,
@@ -588,6 +592,7 @@ class ContextService:
             # 只保留 Mock/适配器所需字段，避免把完整 run_sheet 注入每次调用。
             "run_sheet": slim_run_sheet,
             "world": world,
+            "dynamic_branch": branch_context,
             "story_bible": story_bible,
             "state": state,
             "secret": secret_context,
@@ -1229,13 +1234,17 @@ class ContextService:
                         else []
                     ),
                     # 运行期受控扩展能力：提示规划器何时可以提议 dynamic_node/ending。
-                    "dynamic_node_available": bool(node.get("links"))
+                    "dynamic_node_available": (
+                        bool(node.get("links"))
+                        or bool(settings.story_dynamic_branch_enabled)
+                    )
                     and max(
                         0,
                         int(settings.story_dynamic_node_max or 0)
                         - len(state.get("dynamic_nodes_created") or []),
                     )
-                    > 0,
+                    > 0
+                    and not state.get("ending_id"),
                     "dynamic_nodes_remaining": max(
                         0,
                         int(settings.story_dynamic_node_max or 0)

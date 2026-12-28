@@ -10,10 +10,12 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.llm.base import reasoning_effort_param
 
@@ -179,6 +181,7 @@ class ItemAgentService:
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
         }
+        started = time.perf_counter()
         with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
             response = client.post(
                 f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
@@ -188,7 +191,15 @@ class ItemAgentService:
             response.raise_for_status()
             data = response.json()
         content = str(data["choices"][0]["message"]["content"])
-        return _extract_json(content), dict(data.get("usage") or {})
+        usage = dict(data.get("usage") or {})
+        record_llm_usage(
+            purpose="item_agent",
+            model=model,
+            usage=usage,
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={"item_type": item_type, "seed": seed},
+        )
+        return _extract_json(content), usage
 
     def _validate_output(self, output: dict[str, Any], item_type: str) -> None:
         name = str(output.get("name") or "").strip()

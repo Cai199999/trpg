@@ -1420,6 +1420,39 @@ def quality_platform_summary() -> dict:
     return payload
 
 
+@router.get("/quality-platform/llm-usage")
+def quality_platform_llm_usage(
+    ref_type: str = Query(default="", max_length=48),
+    ref_id: str = Query(default="", max_length=80),
+    purpose: str = Query(default="", max_length=80),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict:
+    """统一 LLM 用量账本：按来源（如回归运行）或用途汇总 token 与估算成本。"""
+    from app.application.llm_usage_service import (
+        list_llm_usage_records,
+        summarize_llm_usage,
+    )
+
+    return {
+        "summary": summarize_llm_usage(
+            ref_type=ref_type, ref_id=ref_id, purpose=purpose
+        ),
+        "records": list_llm_usage_records(
+            ref_type=ref_type, ref_id=ref_id, purpose=purpose, limit=limit
+        ),
+    }
+
+
+@router.post("/quality-platform/branch-evaluations")
+def quality_platform_branch_evaluate(payload: dict) -> dict:
+    """动态分支 Agent 评测：确定性硬门槛 + 可选 LLM rubric（payload.use_llm）。"""
+    from app.application.branch_eval_platform import evaluate_branch_bundle
+
+    body = dict(payload or {})
+    use_llm = body.pop("use_llm", None)
+    return evaluate_branch_bundle(body, use_llm=use_llm)
+
+
 @router.post("/quality-platform/evaluations")
 def quality_platform_evaluate(payload: NarrativeEvaluationRequest) -> dict:
     """接收完整故事 .md，在独立评测上下文中产出修改简报与脱敏经验。"""

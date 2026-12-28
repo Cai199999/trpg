@@ -9,6 +9,7 @@ import httpx
 from app.application.intent_classifier import all_intent_labels
 from app.application.intent_registry import active_tool_hints, load_categories
 from app.application.prompt_metrics import context_sections
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.rulesets.states import STATE_LABELS
 from app.domain.narration_pacing import ENDING_INSTRUCTION, pressure_instruction
@@ -776,7 +777,10 @@ def _phase_instruction(context: dict[str, Any]) -> str:
                     "且 world.current_node.dynamic_node_available 为 true 时，"
                     "必须在 resolve_node 参数中附带 dynamic_node: "
                     '{"title":"新场景标题","summary":"新场景摘要","guidance":"如何回到原主线"}；'
-                    "该节点只作为受控中间场景，不新增线索/物品/事实，解决后自动回到原主线。"
+                    "系统会按上下文交给分支 Agent 生成 1–3 个临时分支节点（挂起主线、"
+                    "保证返回原线），只写分支局部见闻，不新增核心线索/物品/永久事实，"
+                    "完成后自动回到原主线；若分支 Agent 不可用则只生成一个临时场景。"
+                    "分支进行中时 world.dynamic_branch.active 会给出剩余回合与返回目标。"
                     "普通调查、正常推进当前节点时不要使用 dynamic_node。",
                     "若 world.current_node.dynamic_ending_available 为 true 且当前节点无后续路径"
                     "（ending_choices 为空），resolve_node 必须附带 dynamic_ending: "
@@ -1312,6 +1316,7 @@ class OpenAICompatibleClient:
         }
         attempt = 0
         while True:
+            started = time.perf_counter()
             try:
                 with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
                     response = client.post(
@@ -1321,9 +1326,21 @@ class OpenAICompatibleClient:
                     )
                     response.raise_for_status()
                     data = response.json()
+                usage = data.get("usage")
+                record_llm_usage(
+                    purpose=f"gm:{phase or 'respond'}",
+                    model=str(payload.get("model") or ""),
+                    usage=usage,
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    metadata={
+                        "phase": phase or "respond",
+                        "stream": False,
+                        "attempt": attempt,
+                    },
+                )
                 return (
                     data["choices"][0]["message"]["content"],
-                    data.get("usage"),
+                    usage,
                 )
             except Exception as exc:
                 # 402 额度不足、401 鉴权失败、JSON 解析失败等都不重试：
@@ -1375,6 +1392,7 @@ class OpenAICompatibleClient:
         text = ""
         emitted = ""
         usage: dict[str, Any] | None = None
+        started = time.perf_counter()
         with httpx.Client(timeout=settings.llm_timeout_seconds) as client:
             with client.stream(
                 "POST",
@@ -1404,6 +1422,16 @@ class OpenAICompatibleClient:
                             emitted = partial
                             if delta:
                                 on_delta(delta)
+        record_llm_usage(
+            purpose=f"gm:{phase or 'stream'}",
+            model=str(payload.get("model") or ""),
+            usage=usage,
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={
+                "phase": phase or "stream",
+                "stream": True,
+            },
+        )
         try:
             parsed = _extract_json(text)
         except ValueError:

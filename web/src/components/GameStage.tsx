@@ -205,10 +205,25 @@ export default function GameStage({
         reason?: string;
       }>)
     : [];
-  const actionOptions = Array.isArray(
-    (room.state?.action_options as { options?: string[] } | undefined)?.options
-  )
-    ? ((room.state?.action_options as { options?: string[] }).options || [])
+  const actionOptionsPayload = (room.state?.action_options || {}) as {
+    options?: string[];
+    option_details?: Array<{ label?: string; kind?: string; target?: string }>;
+    entities?: Array<{ kind?: string; id?: string; name?: string; label?: string; action?: string }>;
+  };
+  const actionOptions = Array.isArray(actionOptionsPayload.options)
+    ? actionOptionsPayload.options || []
+    : [];
+  const actionOptionEntries = actionOptions.map((label, index) => {
+    const detail = actionOptionsPayload.option_details?.[index];
+    return {
+      label,
+      kind: detail?.kind || "other",
+      target: detail?.target || "",
+      index,
+    };
+  });
+  const actionEntities = Array.isArray(actionOptionsPayload.entities)
+    ? actionOptionsPayload.entities.filter((item) => item && item.label && item.action)
     : [];
 
   useRoomSocket(
@@ -289,7 +304,15 @@ export default function GameStage({
     setDiceEvent(null);
   }, [roomId]);
 
-  const submitAction = async (actionText: string, choice: string | null = null) => {
+  const submitAction = async (
+    actionText: string,
+    choice: string | null = null,
+    optionMeta: {
+      inputType?: "free_text" | "option" | "quick_action";
+      selectedOption?: string;
+      selectedIndex?: number;
+    } = {}
+  ) => {
     const content = actionText.trim();
     if (!content || sending || isGmHost) return;
     setSending(true);
@@ -297,10 +320,14 @@ export default function GameStage({
     setStreamingText("");
     const payload = {
       text: content,
-      input_type: "free_text" as const,
+      input_type: optionMeta.inputType || ("free_text" as const),
       client_elapsed_ms: Math.max(0, Date.now() - startedAt),
       edit_count: editCount,
       visibility: "table" as const,
+      ...(optionMeta.selectedOption ? { selected_option: optionMeta.selectedOption } : {}),
+      ...(optionMeta.selectedIndex !== undefined
+        ? { selected_index: optionMeta.selectedIndex }
+        : {}),
       ...(choice ? { choice } : {}),
     };
     try {
@@ -620,20 +647,45 @@ export default function GameStage({
         )}
 
         {tab === "action" &&
-          actionOptions.length > 0 &&
+          actionOptionEntries.length > 0 &&
           !activePrompt &&
           !ended &&
           !isGmHost && (
             <div className="suggestion-row">
               <span className="muted">可以试试</span>
-              {actionOptions.slice(0, 3).map((option) => (
+              {actionOptionEntries.slice(0, 3).map((option) => (
                 <button
-                  key={option}
+                  key={`${option.index}-${option.label}`}
                   type="button"
                   className="ghost-btn tiny"
-                  onClick={() => setText(option)}
+                  disabled={sending}
+                  title="点击直接执行，也可在输入框自由输入"
+                  onClick={() =>
+                    void submitAction(option.label, null, {
+                      inputType: "option",
+                      selectedOption: option.label,
+                      selectedIndex: option.index,
+                    })
+                  }
                 >
-                  {option}
+                  {option.label}
+                </button>
+              ))}
+              {actionEntities.slice(0, 3).map((entity) => (
+                <button
+                  key={`${entity.kind}-${entity.id}-${entity.label}`}
+                  type="button"
+                  className="ghost-btn tiny"
+                  disabled={sending}
+                  title={entity.action}
+                  onClick={() =>
+                    void submitAction(String(entity.action), null, {
+                      inputType: "quick_action",
+                      selectedOption: String(entity.label),
+                    })
+                  }
+                >
+                  {entity.label}
                 </button>
               ))}
             </div>

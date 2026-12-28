@@ -339,4 +339,55 @@
   - `reg_tide_lantern`：**94 分通过**，无硬门槛失败（本轮最高分）；`holdout_clockmaker_floor`：89 分，仅 `clue.missing_holder_and_source`（不属于 SAN/NPC/时间线/机制矛盾）；
   - 整体对比基线 run 12：平均分 +5.67、通过率 +33.3pp、硬门槛失败 -3；因单样本 holdout 低于 3 样本基线触发留出集回滚保护（单样本噪声），不改变机制结论。
   - 说明：run 16 启动早于 9.4 观测字段上线，故其结果未记录 `consistency_revision`/`quality_repairs` 统计；后续 v6 运行使用最新代码。
-- **进行中**：新建 suite 6「跨故事叙事质量回归集 v6（一致性修复验证）」，v6 基线（2 用例 × 3 样本，开启一致性修订）后台运行中；完成后运行 active 配对做 9.5 验收。
+- **9.5 当前状态（2026-12-28）**：
+  - v6 基线 run 18（一致性修订截断/拒绝）平均 84.67、通过 1/6；修复"最小 patch + 截断重试"提示词后，基线 run 20 一致性修订 **6/6 applied**，平均 84.44、通过 1/6；失败以占位模板残留（NPC/SAN）与真实语义矛盾为主；
+  - active run 21 因 6 样本噪声过大、根因尚未修复已人工停止（只产生 2 条真实用量记录，用于验证用量账本）；不再盲目重跑，转入 gate/交互/动态分支演进（见第十节）。
+
+
+## 十、故事质量门禁、交互简化与动态分支演进（2026-12-28 合并）
+
+> 完整计划与评测细则见 `docs/memory/2026-12-28_story_quality_and_interaction_evolution_plan.md`。
+> 本节是当前演进计划的正式修订：故事生成质量治理不再靠重跑小样本抽奖，而是补齐
+> 生成期确定性门禁、交互结构化与受控动态分支，并把分支 Agent 纳入评测与 Token 账本。
+
+- **P0 确定性生成门禁**：门禁只约束事实具体性/引用可解析/结构闭合/状态一致，不限制题材与
+  玩家行动；`case_facts`/NPC/SAN 占位值优先从 `gm_truth`/线索/节点派生，派生失败显式失败并
+  定向重生成，禁止回落为"失踪者/核心现场"等通用模板；不放宽 rubric/硬门槛。
+- **P1 房间交互简化**：回合输出升级为"短叙事 + 结构化交互块（2–4 个短动作，点击直接执行）
+  + 始终可自由输入"；ActionOptionAgent 输入纳入可见节点/线索/NPC/道具/检定状态；双前端
+  同步，普通回合不写成长环境铺陈。
+- **P2 动态分支（正式采纳"分支委派"方案）**：
+  - 触发与基础设施：确定性离题/无 link 触发、上下文快照（按可见性裁剪）、分支 overlay、
+    返回锚点、预算上限、进出/返回摘要事件与回放；
+  - P2a 分支节点计划器复用现有 GM 管线；P2b 分支 Agent 临时接管分支推进并**挂起**主线
+    Agent，退出后以分支摘要**恢复**原 Agent 与主线状态；
+  - **明确否决**"永久抛弃原 Agent 及上下文"的全局替换形态。
+- **分支 Agent 纳入评测（`branch_agent`）**：
+  - 注册独立 Agent 主体 `branch_agent`（与 host/story/ai_player/character agent 同级）；
+  - 确定性硬门槛：`branch.exit_missing` / `branch.core_mutation` / `branch.fact_unauthorized` /
+    `branch.secret_leak` / `branch.visibility_violation` / `branch.state_loss` /
+    `branch.budget_exceeded` / `branch.audit_missing`；
+  - LLM rubric 维度：分支合理性、主角能动性、交互简洁度、返回衔接、一致性、风格一致、信息边界；
+  - 离线回放 + 线上抽样评测进入叙事质量中台/`narrative_quality_job`，结果与脱敏经验回流飞轮，
+    评测及飞轮报告增加 `branch_agent` 维度与硬门槛失败码。
+- **分支 Agent 纳入 Token 用量监测**：
+  - 全部真实模型调用走统一 `llm_usage_service.record_llm_usage`；用途区分
+    `branch_agent:plan` / `branch_agent:narrate` / `branch_agent:summary`；
+  - 独立分支房间归属 `ref_type=dynamic_branch`、`ref_id=branch_id`、`room_id`；回归/评测内
+    分支保留外层 run/eval ref，metadata 写 `branch_id/anchor_node_id/branch_depth/branch_turn`；
+  - 分支报告增加 `llm_usage`（阶段/分支级 token、成本、延迟），配置分支级 token/调用/回合预算，
+    超预算强制尝试返回主线并记录 `branch.token_budget_exceeded`；
+  - 通过 `GET /api/v1/quality-platform/llm-usage` 按 purpose/ref 查询，并在验收中对比分支额外
+    token/成本。
+- **统一 LLM 用量账本（已实现，见 `docs/memory/2026-12-28_llm_usage_ledger.md`）**：
+  - 迁移 `0036_llm_usage_records` 与 `llm_usage_record` 表；已接入全部现有 LLM/embedding
+    调用点（故事生成/一致性/评测/改写/标题/道具/暗线/AI 玩家/角色 Agent/GM 客户端/embedding）；
+  - 回归结果新增 `result.llm_usage` 与逐样本 `sample.llm_usage`；全量测试 1083 passed。
+
+- **P0/P1/P2 实施状态（2026-12-28，评测前）**：
+  - P0 生成门禁 `story_generation_gate.py` + 阶段延迟富化修复已落地；
+  - P1 结构化交互块/可见状态行动建议/双前端一键执行已落地；
+  - P2 动态分支 Agent（`dynamic_branch_service.py`、`domain/dynamic_branch.py`、`materialize_branch_nodes`、
+    挂起/恢复、确定性离题触发、Token 预算与 `branch_agent:plan` 用量入账）已落地；
+  - P3 分支评测 rubric/用例/飞轮与真实模型验收按要求暂缓。详见
+    `docs/memory/2026-12-28_story_quality_and_interaction_evolution_plan.md` 第七节。

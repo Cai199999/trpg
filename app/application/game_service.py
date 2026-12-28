@@ -84,7 +84,10 @@ from app.application.story_gate_service import aggregate_gates
 from app.application.story_pipeline_service import StoryPipelineService
 from app.application.story_service import StoryService
 from app.application.world_change_audit import WorldChangeAuditService
-from app.application.action_option_agent import ActionOptionAgent
+from app.application.action_option_agent import (
+    ActionOptionAgent,
+    build_visible_interaction_context,
+)
 from app.domain.choice_options import build_choice_options, public_options
 from app.domain.coc_intents import INTENTS
 from app.domain.content import ContentPack
@@ -430,7 +433,8 @@ class GameService:
         start_options: dict[str, Any] = {}
         if not llm_error:
             start_options = self.action_option_agent.generate(
-                narration=result.narration or fallback
+                narration=result.narration or fallback,
+                context=build_visible_interaction_context(start_context),
             )
 
         with db_session() as session:
@@ -1107,6 +1111,20 @@ class GameService:
                     "retry_tool_calls": len(retry_plan.tool_calls),
                 }
 
+        # 确定性离题触发：GM 未主动调用 resolve_node/dynamic_node 时，若玩家明确离开
+        # 当前主线去探索剧本外地点，由分支 Agent 进入受控分支并挂起主线。
+        tool_results = self._maybe_enter_offpath_branch(
+            session_id,
+            profile_id,
+            tool_results,
+            text,
+            turn_id=turn_id,
+            visibility=action_visibility,
+            member_id=member_id,
+            state_override=room_state,
+            scene_id=scene_id,
+        )
+
         # 确定性节点兜底必须在叙事之前：否则自动结算出的结局/推进
         # 不会进入本轮叙事上下文，玩家会看到普通回合后突然被宣告结局。
         early_auto = self._auto_resolve_before_narration(
@@ -1201,6 +1219,7 @@ class GameService:
             narrate_context["choice_options"] = public_options(choice_meta)
             # 失败前进的系统代价必须进入本回合叙事，不能只落状态不落故事。
             self.action_turn.apply_resolve_context(narrate_context, tool_results)
+        interaction_context = build_visible_interaction_context(narrate_context)
 
         # 5) LLM 叙事，不占数据库事务；可选流式回调。
         narrate_started = time.perf_counter()
@@ -1239,7 +1258,9 @@ class GameService:
         )
         if not narrate_error and not narrate_context.get("ending"):
             # 候选行动预热：在叙事校验/后果审计期间后台生成，稍后 generate 直接取缓存。
-            self.action_option_agent.prefetch(narration.narration)
+            self.action_option_agent.prefetch(
+                narration.narration, context=interaction_context
+            )
         usage = self._usage_summary(plan, narration)
         plan_prompt_sections = self._prompt_sections(plan, plan_context)
         narrate_prompt_sections = self._prompt_sections(narration, narrate_context)
@@ -1265,6 +1286,7 @@ class GameService:
                 options_future = pool.submit(
                     self.action_option_agent.generate,
                     narration=narration.narration,
+                    context=interaction_context,
                 )
                 world_changes = world_future.result()
                 action_options = options_future.result()
@@ -1278,7 +1300,8 @@ class GameService:
             )
         elif need_action_options:
             action_options = self.action_option_agent.generate(
-                narration=narration.narration
+                narration=narration.narration,
+                context=interaction_context,
             )
         if world_changes:
             world_changes = [
@@ -1664,13 +1687,24 @@ class GameService:
                         "turn_id": turn_id,
                     }
                 elif choice_meta.get("options"):
+                    choice_texts = [
+                        item["text"]
+                        for item in public_options(choice_meta)
+                        if item.get("text")
+                    ][:3]
                     state["action_options"] = {
                         "summary": "",
-                        "options": [
-                            item["text"]
-                            for item in public_options(choice_meta)
-                            if item.get("text")
-                        ][:3],
+                        "prompt": "",
+                        "options": choice_texts,
+                        "option_details": [
+                            {
+                                "label": text_item,
+                                "kind": "move",
+                                "target": "",
+                            }
+                            for text_item in choice_texts
+                        ],
+                        "entities": [],
                         "source": "graph",
                         "turn_id": turn_id,
                     }
@@ -5629,6 +5663,137 @@ class GameService:
         return self.node_resolution.can_resolve_node(
             ctx, node_id, tool_results, action
         )
+
+    def _maybe_enter_offpath_branch(
+        self,
+        session_id: int,
+        profile_id: int | None,
+        tool_results: list[dict],
+        action: str,
+        *,
+        turn_id: str = "",
+        visibility: str = "table",
+        member_id: int | None = None,
+        state_override: dict[str, Any] | None = None,
+        scene_id: str = "main",
+    ) -> list[dict]:
+        """GM 未处理离题行动时的确定性分支入口；失败不阻断普通回合。"""
+        if any(
+            item.get("tool") == "resolve_node" and item.get("ok")
+            for item in tool_results
+        ):
+            return tool_results
+        if not settings.story_dynamic_branch_enabled:
+            return tool_results
+        from app.application.dynamic_branch_service import (
+            DynamicBranchService,
+            is_offpath_action,
+        )
+        from app.domain.dynamic_branch import active_branch, branch_room_count
+        from app.application.replan_service import is_dynamic_node, is_recovery_node
+        from app.domain.session_overlay import effective_run_sheet
+
+        branch_service = DynamicBranchService()
+        if not branch_service.available():
+            return tool_results
+        try:
+            with db_session() as session:
+                room = self._require_room(session, session_id)
+                if room.status != "playing":
+                    return tool_results
+                state = dict(
+                    state_override
+                    if state_override is not None
+                    else (room.state_json or {})
+                )
+                if state.get("ending_id") or active_branch(state):
+                    return tool_results
+                node_id = str(state.get("current_node_id") or "")
+                if not node_id or node_id in (state.get("resolved_nodes") or []):
+                    return tool_results
+                run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
+                node = next(
+                    (
+                        item
+                        for item in (run_sheet.get("key_nodes") or [])
+                        if isinstance(item, dict) and item.get("id") == node_id
+                    ),
+                    None,
+                )
+                if (
+                    not isinstance(node, dict)
+                    or is_recovery_node(node)
+                    or is_dynamic_node(node)
+                ):
+                    return tool_results
+                intent_label = classify_intent(action).label
+                if not is_offpath_action(action, node, intent_label):
+                    return tool_results
+                max_rooms = max(
+                    0, int(settings.story_dynamic_branch_max_rooms or 0)
+                )
+                if branch_room_count(state) >= max_rooms:
+                    return tool_results
+                dynamic_count = len(
+                    [
+                        item
+                        for item in (run_sheet.get("key_nodes") or [])
+                        if isinstance(item, dict) and is_dynamic_node(item)
+                    ]
+                )
+                if int(settings.story_dynamic_node_max or 0) >= 0 and dynamic_count >= int(
+                    settings.story_dynamic_node_max or 0
+                ):
+                    return tool_results
+                member = self._select_action_member(
+                    session, room, profile_id, member_id
+                )
+                room_character = self._member_character(session, room, member)
+                ruleset, pack = self._resolve_room_ruleset(session, room)
+                clean_action = " ".join(str(action or "").split()).strip()
+                proposal = {
+                    "title": (clean_action[:24] or "临时探索").strip("。！？!?"),
+                    "summary": f"玩家暂时离开主线：{clean_action[:100]}",
+                    "guidance": "在临时场景确认情况后回到当前主线。",
+                }
+                ctx = self._tool_context(
+                    session,
+                    room,
+                    member,
+                    ruleset,
+                    pack,
+                    room_character=room_character,
+                    action=action,
+                    turn_id=turn_id,
+                    visibility=visibility,
+                    state_override=state_override,
+                    scene_id=scene_id,
+                )
+                result = self.tools.execute(
+                    ctx,
+                    "resolve_node",
+                    {
+                        "node_id": node_id,
+                        "outcome": "pending",
+                        "branch_only": True,
+                        "dynamic_node": proposal,
+                    },
+                )
+            if result.get("ok"):
+                return [
+                    *tool_results,
+                    {
+                        "tool": "resolve_node",
+                        "ok": True,
+                        "result": result.get("result") or {},
+                        "error": None,
+                        "auto": True,
+                        "branch_only": True,
+                    },
+                ]
+        except Exception:
+            return tool_results
+        return tool_results
 
     def _auto_resolve_before_narration(
         self,

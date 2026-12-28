@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 import httpx
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.llm.base import reasoning_effort_param
 
@@ -144,6 +145,7 @@ class TitleAgentService:
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
         }
+        started = time.perf_counter()
         with httpx.Client(
             timeout=float(settings.title_agent_timeout_seconds or 30.0)
         ) as client:
@@ -154,7 +156,21 @@ class TitleAgentService:
             )
             response.raise_for_status()
             data = response.json()
-        return str(data["choices"][0]["message"]["content"] or "")
+        choice = data["choices"][0]
+        content = str(choice["message"]["content"] or "")
+        record_llm_usage(
+            purpose="title_agent",
+            model=str(payload.get("model") or ""),
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={
+                "finish_reason": str(choice.get("finish_reason") or ""),
+                "outline_keys": sorted(outline.keys())[:20]
+                if isinstance(outline, dict)
+                else [],
+            },
+        )
+        return content
 
     @classmethod
     def generate_title(

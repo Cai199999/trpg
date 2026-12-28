@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import secrets
+import time
 from typing import Any
 
 import httpx
@@ -17,6 +18,7 @@ from sqlalchemy import select
 
 from app.application.agent_job_service import enqueue
 from app.application.analytics_service import AnalyticsService
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.errors import GameError
@@ -564,6 +566,7 @@ class SecretThreadService:
             "当玩家已经做出明确决定时 resolved=true，并给出 choice、"
             "public_safe_summary（不得包含暗线原文，<=120字）、effects、constraints。"
         )
+        started = time.perf_counter()
         data, usage = self._call_llm_json(
             system,
             {
@@ -574,6 +577,17 @@ class SecretThreadService:
                 "suggested": thread.suggested,
                 "history": history,
                 "player_answer": answer,
+            },
+        )
+        record_llm_usage(
+            purpose="secret_thread",
+            model=str(settings.deepseek_model or ""),
+            usage=usage,
+            room_id=thread.room_id,
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={
+                "thread_id": thread.public_id,
+                "member_id": thread.member_id,
             },
         )
         data = dict(data)

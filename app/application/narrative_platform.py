@@ -9,6 +9,10 @@ from __future__ import annotations
 from typing import Any
 
 from app.application import narrative_rewrite_platform
+from app.application.llm_usage_service import (
+    current_llm_usage_context,
+    llm_usage_context,
+)
 from app.application.narrative_data_platform import NarrativeDataPlatform
 from app.application.narrative_eval_platform import (
     LLMCall,
@@ -80,12 +84,23 @@ class NarrativeQualityPlatformService:
         artifact = self.data.store_artifact(
             text, title=resolved_title, source=source, metadata=meta
         )
-        report = evaluate_parsed_story(
-            parsed,
-            metadata=meta,
-            llm_call=llm_call if llm_call is not None else self._llm_call,
-            use_llm=use_llm,
-        )
+        usage_scope: dict[str, Any] = {
+            "metadata": {
+                "artifact_id": int(artifact["artifact_id"]),
+                "source": source,
+                "title": resolved_title,
+            }
+        }
+        if not current_llm_usage_context().get("ref_type"):
+            usage_scope["ref_type"] = "narrative_artifact"
+            usage_scope["ref_id"] = str(artifact["artifact_id"])
+        with llm_usage_context(**usage_scope):
+            report = evaluate_parsed_story(
+                parsed,
+                metadata=meta,
+                llm_call=llm_call if llm_call is not None else self._llm_call,
+                use_llm=use_llm,
+            )
         saved = self.data.save_evaluation(
             int(artifact["artifact_id"]),
             report,
@@ -151,12 +166,22 @@ class NarrativeQualityPlatformService:
                 503,
             )
         caller = explicit_call or narrative_rewrite_platform.default_narrative_rewrite_call
+        rewrite_scope: dict[str, Any] = {
+            "metadata": {
+                "rewritten_from_evaluation_id": int(evaluation_id),
+                "source_artifact_id": int(artifact["artifact_id"]),
+            }
+        }
+        if not current_llm_usage_context().get("ref_type"):
+            rewrite_scope["ref_type"] = "narrative_evaluation"
+            rewrite_scope["ref_id"] = str(evaluation_id)
         try:
-            rewrite = narrative_rewrite_platform.apply_revision(
-                original_parsed,
-                source_eval.get("report") or {},
-                llm_call=caller,
-            )
+            with llm_usage_context(**rewrite_scope):
+                rewrite = narrative_rewrite_platform.apply_revision(
+                    original_parsed,
+                    source_eval.get("report") or {},
+                    llm_call=caller,
+                )
         except Exception as exc:
             raise GameError(
                 "NARRATIVE_REWRITE_FAILED",

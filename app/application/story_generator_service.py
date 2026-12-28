@@ -10,6 +10,7 @@ import json
 import random
 import re
 import secrets
+import time
 from typing import Any
 
 import httpx
@@ -39,6 +40,7 @@ from app.domain.story_depth import ensure_story_depth
 from app.domain.story_planning import ensure_story_planning
 from app.domain.story_truth import build_gm_truth, validate_clues_against_gm_truth
 from app.application.title_agent_service import TITLE_PLACEHOLDER
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.tags import TAG_LOOKUP, tag_labels, tags_by_category
@@ -935,8 +937,22 @@ class StoryGeneratorService:
                 story,
                 ruleset_id=str((story.get("ruleset") or {}).get("id") or ""),
             )
+        from app.domain.story_generation_gate import (
+            StoryGenerationGateError,
+            evaluate_story_generation_gate,
+        )
         from app.domain.story_blueprint import sync_outline_content_from_run_sheet
 
+        gate = evaluate_story_generation_gate(story)
+        story["generation_gate"] = gate
+        if (
+            not gate["passed"]
+            and use_llm
+            and llm_call is None
+            and settings.llm_provider != "mock"
+        ):
+            # 真实模型路径：占位模板/缺具体事实不静默产出，交由上层显式报错/重试。
+            raise StoryGenerationGateError(gate)
         blueprint = sync_outline_content_from_run_sheet(blueprint, story)
         story["blueprint"] = blueprint
         return story
@@ -1048,6 +1064,7 @@ class StoryGeneratorService:
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
         }
+        started_at = time.perf_counter()
         with httpx.Client(timeout=30) as client:
             response = client.post(
                 f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
@@ -1055,7 +1072,19 @@ class StoryGeneratorService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            data = response.json()
+            content = data["choices"][0]["message"]["content"]
+        record_llm_usage(
+            purpose="story_draft",
+            model=str(payload.get("model") or ""),
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started_at) * 1000,
+            metadata={
+                "play_mode": normalized_mode,
+                "duration_min": duration_min,
+                "tags": list(tags or []),
+            },
+        )
         start = content.find("{")
         end = content.rfind("}")
         if start < 0 or end <= start:

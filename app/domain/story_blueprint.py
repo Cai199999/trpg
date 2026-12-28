@@ -338,8 +338,13 @@ def sync_outline_content_from_run_sheet(
             content = {}
         changed = False
         for key in stage_keys:
-            if key in (run_sheet or {}) and content.get(key) != run_sheet[key]:
-                content[key] = copy.deepcopy(run_sheet[key])
+            if key in (run_sheet or {}):
+                if content.get(key) != run_sheet[key]:
+                    content[key] = copy.deepcopy(run_sheet[key])
+                    changed = True
+            elif key in content:
+                # 最终修复可能删除占位条目（如无名反派），同步移除避免假漂移。
+                content.pop(key, None)
                 changed = True
         if not changed:
             continue

@@ -10,12 +10,14 @@
 from __future__ import annotations
 
 import json
+import time
 from collections import Counter
 from typing import Any
 
 import httpx
 
 from app.application.intent_classifier import normalize_intent_label
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.llm.openai_compat import _extract_json
 
@@ -123,6 +125,7 @@ def propose_categories(
         "Content-Type": "application/json",
     }
     try:
+        started = time.perf_counter()
         with httpx.Client(
             timeout=settings.intent_preclassify_timeout_seconds * 3
         ) as client:
@@ -133,6 +136,13 @@ def propose_categories(
             )
             response.raise_for_status()
             data = response.json()
+        record_llm_usage(
+            purpose="intent_cluster",
+            model=str(payload.get("model") or ""),
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={"actions_count": min(len(actions), 80)},
+        )
         content = str(data["choices"][0]["message"]["content"])
     except Exception as exc:
         return {

@@ -1,0 +1,42 @@
+{
+  "model": "deepseek-flash",
+  "branch_id": "branch_smoke_20261228_01",
+  "nodes": [
+    {
+      "title": "礁盘外侧的旧船坞",
+      "summary": "退潮后露出的礁道通向一座半塌的旧船坞：铁皮棚顶挂着盐霜，坞槽里积着黑水，几条锈断的缆绳垂进泥里。棚柱上钉着一块褪色的“维修登记”木牌，箭头指向棚内。海风把远处的浮标灯映成一片湿红的碎影。",
+      "guidance": "可以进棚查看登记木牌指向的地方，或先摸清船坞里还留着什么；潮水回涨前得离开礁道，之后回到浮标灯的灯箱那边继续。"
+    },
+    {
+      "title": "棚内受潮的登记簿",
+      "summary": "棚内木架上堆着成捆的旧纸，最上面一本登记簿被潮气泡得发胀，页边黏成一片。能翻开的几页只写着日常加油、换灯泡之类的琐碎条目，字迹被水洇得模糊；中间有几页整块粘死，揭不开也看不出缺了什么。",
+      "guidance": "到此为止只能知道记录残破不全，带不走更多东西；潮声渐近，该沿礁道返回浮标，回到灯箱旁继续追问亮灯和录音的事。"
+    }
+  ],
+  "materialized_node_ids": [
+    "dynamic__kn_01__1",
+    "dynamic__kn_01__2"
+  ],
+  "return_to": "kn_02",
+  "branch_summary": "起因：去旧船坞查维修记录；经过：礁盘外侧的旧船坞 → 棚内受潮的登记簿；共经历 1 个分支回合后回到主线。",
+  "llm_usage": {
+    "records": 1,
+    "prompt_tokens": 611,
+    "completion_tokens": 461,
+    "total_tokens": 1072,
+    "reasoning_tokens": 148,
+    "cost_usd": 0.000365,
+    "by_purpose": {
+      "branch_agent:plan": {
+        "records": 1,
+        "prompt_tokens": 611,
+        "completion_tokens": 461,
+        "total_tokens": 1072,
+        "reasoning_tokens": 148,
+        "cost_usd": 0.000365,
+        "latency_ms_total": 3642,
+        "avg_latency_ms": 3642.0
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ from app.domain.coc_skills import (
     skill_budget,
     skill_spending,
 )
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.character_readiness import is_pending_character_sheet
 from app.domain.character_theme import ensure_theme_color, shade_hex
@@ -746,6 +747,18 @@ class CharacterAgentService:
         cost_usd = (
             prompt_tokens / 1_000_000 * settings.llm_input_price_per_m_tokens
             + completion_tokens / 1_000_000 * settings.llm_output_price_per_m_tokens
+        )
+        record_llm_usage(
+            purpose="character_agent",
+            model=str(trace.get("model") or settings.deepseek_model or ""),
+            usage=usage,
+            room_id=room_id,
+            profile_id=profile_id,
+            metadata={
+                "slot": slot,
+                "character_id": character_id,
+                "source": str(trace.get("source") or "model"),
+            },
         )
         trace_summary = self._record_trace(
             profile_id,

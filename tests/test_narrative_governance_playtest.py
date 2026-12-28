@@ -1223,3 +1223,444 @@ def test_story_consistency_merges_partial_list_patch_preserving_core_fields() ->
         "key_nodes",
         "npcs",
     }
+
+
+def test_consistency_prompt_requests_minimal_patch_and_retries_truncation(
+    monkeypatch,
+) -> None:
+    import httpx
+
+    from app.application import story_consistency_service as service
+    from app.config import settings
+
+    normal = service.build_consistency_messages({"title": "x"})
+    assert "最小 patch" in normal[1]["content"]
+    assert "禁止回传未修改条目" in normal[1]["content"]
+    assert "上一次输出超过 token 上限被截断" not in normal[1]["content"]
+    retry = service.build_consistency_messages({"title": "x"}, compact_retry=True)
+    assert "上一次输出超过 token 上限被截断" in retry[1]["content"]
+
+    calls: list[str] = []
+
+    class FakeResponse:
+        def __init__(self, content: str, finish_reason: str) -> None:
+            self._content = content
+            self._finish_reason = finish_reason
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {
+                "choices": [
+                    {
+                        "message": {"content": self._content},
+                        "finish_reason": self._finish_reason,
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 5,
+                    "total_tokens": 15,
+                },
+            }
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> None:
+            return None
+
+        def post(self, url, json, headers):
+            calls.append(json["messages"][1]["content"])
+            if len(calls) == 1:
+                return FakeResponse('{"patches": {"gm_truth": "半截', "length")
+            return FakeResponse(
+                '{"issues_found": [], "patches": {"gm_truth": "修订后"}}',
+                "stop",
+            )
+
+    monkeypatch.setattr(httpx, "Client", FakeClient)
+    monkeypatch.setattr(settings, "llm_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    from app.application.llm_usage_service import (
+        llm_usage_context,
+        reset_llm_usage_context,
+        summarize_llm_usage,
+    )
+
+    reset_llm_usage_context()
+    with llm_usage_context(ref_type="test_consistency", ref_id="case-1"):
+        parsed = service.default_consistency_llm_call({"title": "x"})
+    assert parsed["patches"]["gm_truth"] == "修订后"
+    assert len(calls) == 2
+    assert "上一次输出超过 token 上限被截断" in calls[1]
+    usage_summary = summarize_llm_usage(
+        ref_type="test_consistency", ref_id="case-1"
+    )
+    assert usage_summary["records"] == 2
+    assert usage_summary["total_tokens"] == 30
+    assert usage_summary["by_purpose"]["story_consistency"]["records"] == 2
+
+    class AlwaysTruncatedClient(FakeClient):
+        def post(self, url, json, headers):
+            calls.append(json["messages"][1]["content"])
+            return FakeResponse('{"patches": {', "length")
+
+    monkeypatch.setattr(httpx, "Client", AlwaysTruncatedClient)
+    calls.clear()
+    import pytest
+
+    with llm_usage_context(ref_type="test_consistency", ref_id="case-1"):
+        with pytest.raises(ValueError, match="token 上限截断"):
+            service.default_consistency_llm_call({"title": "x"})
+    assert len(calls) == 2
+    # 截断失败的尝试同样消耗了 token，仍需入账（本次共 2 次调用）。
+    assert (
+        summarize_llm_usage(ref_type="test_consistency", ref_id="case-1")[
+            "records"
+        ]
+        == 4
+    )
+
+
+
+def test_llm_usage_ledger_normalizes_context_and_api(client: TestClient) -> None:
+    from app.application.llm_usage_service import (
+        list_llm_usage_records,
+        llm_usage_context,
+        record_llm_usage,
+        reset_llm_usage_context,
+        summarize_llm_usage,
+    )
+
+    reset_llm_usage_context()
+    with llm_usage_context(
+        ref_type="test_usage_ledger",
+        ref_id="case-1",
+        room_id=999,
+        metadata={"sample_index": 1},
+    ):
+        record_llm_usage(
+            purpose="usage_purpose_a",
+            model="deepseek-flash",
+            usage={
+                "prompt_tokens": 100,
+                "completion_tokens": 50,
+                "total_tokens": 150,
+                "completion_tokens_details": {"reasoning_tokens": 10},
+            },
+            latency_ms=250,
+        )
+        record_llm_usage(
+            purpose="usage_purpose_b",
+            model="embedding-model",
+            provider="embedding",
+            usage={"input_tokens": 20, "output_tokens": 0, "total_tokens": 20},
+        )
+        # mock/无 usage 调用不落账。
+        assert record_llm_usage(purpose="usage_purpose_empty", model="m") is None
+
+    summary = summarize_llm_usage(
+        ref_type="test_usage_ledger", ref_id="case-1"
+    )
+    assert summary["records"] == 2
+    assert summary["prompt_tokens"] == 120
+    assert summary["completion_tokens"] == 50
+    assert summary["total_tokens"] == 170
+    assert summary["reasoning_tokens"] == 10
+    assert summary["cost_usd"] > 0
+    assert summary["by_purpose"]["usage_purpose_a"]["records"] == 1
+    assert summary["by_purpose"]["usage_purpose_b"]["records"] == 1
+    assert summary["by_provider"]["embedding"]["total_tokens"] == 20
+    assert summary["by_model"]["deepseek-flash"]["total_tokens"] == 150
+
+    records = list_llm_usage_records(
+        ref_type="test_usage_ledger", ref_id="case-1", limit=10
+    )
+    assert len(records) == 2
+    assert all(item["ref_type"] == "test_usage_ledger" for item in records)
+    assert all(item["room_id"] == 999 for item in records)
+    assert records[0]["metadata"]["sample_index"] == 1
+    assert "raw_usage" in records[0]["metadata"]
+
+    response = client.get(
+        "/api/v1/quality-platform/llm-usage",
+        params={"ref_type": "test_usage_ledger", "ref_id": "case-1"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["summary"]["records"] == 2
+    assert len(payload["records"]) == 2
+
+
+def test_llm_usage_merges_into_open_db_session(
+    client: TestClient,
+) -> None:
+    from app.application.llm_usage_service import (
+        llm_usage_context,
+        record_llm_usage,
+        reset_llm_usage_context,
+        summarize_llm_usage,
+    )
+    from app.infrastructure.db.session import db_session
+
+    reset_llm_usage_context()
+    with llm_usage_context(ref_type="test_usage_session", ref_id="case-2"):
+        with db_session() as session:
+            # 模拟业务会话内发起 LLM 调用：记录暂存，随会话提交一并落库。
+            record_llm_usage(
+                purpose="usage_in_session",
+                model="deepseek-flash",
+                usage={"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10},
+            )
+        summary = summarize_llm_usage(
+            ref_type="test_usage_session", ref_id="case-2"
+        )
+    assert summary["records"] == 1
+    assert summary["total_tokens"] == 10
+
+
+def test_regression_run_records_llm_usage_per_sample(client: TestClient) -> None:
+    from app.application.llm_usage_service import record_llm_usage
+    from app.application.narrative_regression_service import (
+        NarrativeRegressionService,
+    )
+
+    suite = _create_suite(client, ["regression"])
+
+    def usage_generator(case: dict, context: dict) -> dict:
+        record_llm_usage(
+            purpose="fake_story_generation",
+            model="fake-model",
+            usage={"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
+        )
+        return _consistency_story()
+
+    service = NarrativeRegressionService(generator=usage_generator)
+    run = service.execute_run(
+        service.enqueue_run(
+            suite["suite_id"],
+            experience_mode="none",
+            use_llm=False,
+            samples_per_case=1,
+            include_holdout=False,
+        )["run_id"]
+    )
+    assert run["status"] == "completed", run.get("last_error")
+    result = run["result"]
+    assert result["llm_usage"]["records"] == 1
+    assert result["llm_usage"]["total_tokens"] == 18
+    assert result["llm_usage"]["by_purpose"]["fake_story_generation"]["records"] == 1
+    sample = result["cases"][0]["samples"][0]
+    assert sample["llm_usage"]["records"] == 1
+    assert sample["llm_usage"]["total_tokens"] == 18
+
+
+
+def test_story_generation_gate_detects_and_repairs_placeholder_residues() -> None:
+    from app.domain.story_generation_gate import (
+        evaluate_story_generation_gate,
+        repair_story_placeholder_residues,
+    )
+
+    story = _consistency_story()
+    story["npcs"][0].update(
+        {
+            "role": "推动「失踪者」失踪事件并掩盖真相的幕后人物",
+            "desire": "确认「核心现场」的秘密不会牵连到自己。",
+            "hidden_identity": "表面身份之外，还与「核心现场」事件未被公开的一层关系有关。",
+            "knowledge": [
+                "以「推动「失踪者」失踪事件并掩盖真相的幕后人物」的身份知道现场情况并非表面所见。",
+                "只有建立信任或看到可交叉印证的证据，才会说出与「推动「失踪者」失踪事件并掩盖真相的幕后人物」有关的细节。",
+            ],
+        }
+    )
+    story["san_triggers"] = [
+        {
+            "id": "san_1",
+            "node_id": "kn_01",
+            "trigger": "在旧码头直面异常",
+            "mechanism_ref": "失踪者在主要现场失踪的核心异常与「现场痕迹被人为整理过」相关，背后动因是「有人刻意隐瞒真相」",
+            "failure_effect": "理智检定失败后出现短期恐惧或强迫行为：反复回避与「现场遗留物」相关的线索。",
+            "recovery_condition": "离开现场后恢复。",
+        }
+    ]
+    gate_before = evaluate_story_generation_gate(story)
+    assert not gate_before["passed"]
+    codes = {item["code"] for item in gate_before["issues"]}
+    assert "npc.placeholder_text" in codes
+    assert "san.placeholder_text" in codes
+
+    repaired = repair_story_placeholder_residues(story)
+    serialized = str(repaired)
+    assert "推动「失踪者」" not in serialized
+    assert "核心现场" not in serialized
+    assert "现场情况并非表面所见" not in serialized
+    assert "失踪者在主要现场失踪的核心异常" not in serialized
+    assert "反复回避与「现场遗留物」" not in serialized
+    assert repaired["npcs"][0]["knowledge"]
+    assert repaired["san_triggers"][0]["mechanism_ref"]
+    gate_after = evaluate_story_generation_gate(repaired)
+    assert gate_after["passed"], gate_after
+
+
+def test_story_stages_defer_placeholder_enrichment_until_outline_facts_ready() -> None:
+    from app.application.story_stage_llm_service import StoryStageLLM
+    from app.domain.story_generation_gate import evaluate_story_generation_gate
+    from app.domain.story_graph import repair_story_quality_contract
+
+    generic_request = {
+        "ruleset_id": "coc7e",
+        "title": "盐仓测试",
+        "run_sheet": {
+            "case_facts": {
+                "subject": "失踪者",
+                "place": "「盐仓测试」中的主要现场",
+                "item": "一件现场遗留物",
+                "motive": "有人刻意隐瞒真相",
+                "cause": "现场痕迹被人为整理过",
+            }
+        },
+    }
+
+    def fake_call(stage: str, upstream: dict, request: dict) -> dict:
+        if stage == "world":
+            return {
+                "world_facts": [{"id": "wf_1", "text": "潮汐表原本完好。"}],
+                "san_triggers": [{"id": "san_1", "node_id": "kn_01"}],
+            }
+        if stage == "characters":
+            return {
+                "npcs": [
+                    {
+                        "id": "npc_a",
+                        "name": "陈伯",
+                        "secret": "陈伯涂改了潮汐表",
+                    }
+                ]
+            }
+        return {}
+
+    stage_llm = StoryStageLLM(call_llm=fake_call, model="fake")
+    world = stage_llm.generate_stage("world", {}, generic_request, fallback={})
+    characters = stage_llm.generate_stage(
+        "characters", {}, generic_request, fallback={}
+    )
+    for payload in (world, characters):
+        serialized = str(payload)
+        assert "失踪者在主要现场失踪" not in serialized
+        assert "表面身份之外" not in serialized
+        assert "知道现场情况并非表面所见" not in serialized
+
+    story = {
+        **_consistency_story(),
+        "world_facts": world["world_facts"],
+        "san_triggers": world["san_triggers"],
+        "npcs": characters["npcs"],
+    }
+    repaired = repair_story_quality_contract(story, ruleset_id="coc7e")
+    gate = evaluate_story_generation_gate(repaired)
+    assert gate["passed"], gate
+    assert "推动「失踪者」" not in str(repaired)
+
+
+def test_case_facts_list_payload_is_aggregated_and_gate_repairs() -> None:
+    from app.domain.story_generation_gate import evaluate_story_generation_gate
+    from app.domain.story_graph import (
+        normalize_generated_outline,
+        repair_story_quality_contract,
+    )
+
+    outline = {
+        "title": "退潮后亮起的浮标灯",
+        "case_facts": [
+            {
+                "id": "cf_01",
+                "who": "调查队",
+                "when": "17:40登礁，18:00潮窗开启",
+                "where": "浮标礁礁台",
+                "what": "基座检修闸口有新鲜鞋印。",
+                "why": "近期有人从水线方向进入基座。",
+                "evidence": "clue_01",
+            },
+            {
+                "id": "cf_02",
+                "who": "恒顺近海运输公司",
+                "when": "三年前大潮夜",
+                "where": "浮标礁基座暗道",
+                "what": "公司利用低潮窗口夜间转运违规货物。",
+                "why": "潮汐能抹平进出痕迹。",
+                "evidence": "clue_02",
+            },
+            {
+                "id": "cf_03",
+                "who": "周守义（老周）",
+                "when": "维护站破产后至今",
+                "where": "浮标礁棚屋",
+                "what": "老周改接延时播放模块使灯在大潮夜亮起。",
+                "why": "每月换极板钱成为封口费。",
+                "evidence": "clue_03",
+            },
+        ],
+        "gm_truth": "恒顺近海运输公司三年前违规靠泊撞毁灯标，周守义改接延时播放装置。",
+        "key_nodes": [
+            {
+                "id": "kn_01",
+                "title": "退潮窗口与自动亮灯",
+                "summary": "退潮时灯自动亮起。",
+                "required_facts": ["确认灯箱有延时播放装置"],
+                "links": [{"to": "kn_02"}],
+            },
+            {
+                "id": "kn_02",
+                "title": "灯箱内部",
+                "summary": "灯箱内有线路改动。",
+                "required_facts": ["检查灯箱接线"],
+                "links": [],
+            },
+        ],
+        "clues": [
+            {
+                "id": "clue_01",
+                "node_id": "kn_01",
+                "text": "灯座检修闸口有新鲜鞋印。",
+                "source_group": "physical",
+                "truth_status": "true",
+            }
+        ],
+    }
+    normalized = normalize_generated_outline(outline, ruleset_id="coc7e")
+    facts = normalized["case_facts"]
+    assert isinstance(facts, dict)
+    assert facts["subject"] and facts["subject"] not in {"失踪者", "核心人物"}
+    assert facts["place"] == "浮标礁礁台"
+    assert facts["cause"] and facts["motive"] and facts["item"]
+    repaired = repair_story_quality_contract(normalized, ruleset_id="coc7e")
+    gate = evaluate_story_generation_gate(repaired)
+    assert gate["passed"], gate
+
+
+def test_case_facts_dict_motive_and_npc_dict_repr_are_repaired() -> None:
+    from app.domain.story_generation_gate import evaluate_story_generation_gate
+    from app.domain.story_graph import repair_story_quality_contract
+
+    story = _consistency_story()
+    story["case_facts"]["motive"] = {
+        "shop": "老城区周记钟表铺",
+        "lane": "同一条窄巷",
+    }
+    story["npcs"][0]["desire"] = (
+        "确保{'shop': '老城区周记钟表铺', 'lane': '同一条窄巷'}的秘密永远不被公开翻案。"
+    )
+    repaired = repair_story_quality_contract(story, ruleset_id="coc7e")
+    assert isinstance(repaired["case_facts"]["motive"], str)
+    assert "{" not in repaired["case_facts"]["motive"]
+    assert "{" not in repaired["npcs"][0]["desire"]
+    assert repaired["npcs"][0]["desire"]
+    gate = evaluate_story_generation_gate(repaired)
+    assert gate["passed"], gate

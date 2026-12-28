@@ -1,0 +1,88 @@
+{
+  "model": "deepseek-flash",
+  "visible_state_has_secret": false,
+  "interaction": {
+    "summary": "灯箱舱口外有林砚秋在问话，舱内有焊封舱口和卡在17的磁带。",
+    "prompt": "你蹲在灯箱内壁前，继电器上的新鲜复位痕迹还带着潮气。铜哨在你掌心发凉，磁带机的计数器卡在“17”上。林砚秋在舱口外问你：“看出什么了吗？”你下一步怎么做？",
+    "options": [
+      "回身告诉林砚秋继电器被人复位过",
+      "检查卡在17的磁带能否继续播放",
+      "查看焊封舱口的封痕有无破损"
+    ],
+    "option_details": [
+      {
+        "label": "回身告诉林砚秋继电器被人复位过",
+        "kind": "talk",
+        "target": "林砚秋"
+      },
+      {
+        "label": "检查卡在17的磁带能否继续播放",
+        "kind": "inspect",
+        "target": "循环磁带"
+      },
+      {
+        "label": "查看焊封舱口的封痕有无破损",
+        "kind": "investigate",
+        "target": "焊封舱口"
+      }
+    ],
+    "entities": [
+      {
+        "kind": "npc",
+        "id": "npc_lin",
+        "name": "林砚秋",
+        "label": "与林砚秋交谈",
+        "action": "我向林砚秋询问相关情况。"
+      },
+      {
+        "kind": "npc",
+        "id": "npc_hei",
+        "name": "贺崇岳",
+        "label": "与贺崇岳交谈",
+        "action": "我向贺崇岳询问相关情况。"
+      },
+      {
+        "kind": "clue",
+        "id": "clue_1",
+        "name": "磁带里录着四年前的航标播报，",
+        "label": "复查磁带里录着四年前的航标播报，",
+        "action": "我再仔细核对磁带里录着四年前的航标播报，。"
+      },
+      {
+        "kind": "clue",
+        "id": "clue_2",
+        "name": "灯箱继电器上有新鲜的手动复位",
+        "label": "复查灯箱继电器上有新鲜的手动复位",
+        "action": "我再仔细核对灯箱继电器上有新鲜的手动复位。"
+      },
+      {
+        "kind": "item",
+        "id": "item_1",
+        "name": "铜哨",
+        "label": "查看铜哨",
+        "action": "我查看铜哨。"
+      }
+    ],
+    "source": "agent"
+  },
+  "llm_usage": {
+    "records": 1,
+    "prompt_tokens": 487,
+    "completion_tokens": 187,
+    "total_tokens": 674,
+    "reasoning_tokens": 23,
+    "cost_usd": 0.000215,
+    "by_purpose": {
+      "action_option": {
+        "records": 1,
+        "prompt_tokens": 487,
+        "completion_tokens": 187,
+        "total_tokens": 674,
+        "reasoning_tokens": 23,
+        "cost_usd": 0.000215,
+        "latency_ms_total": 1803,
+        "avg_latency_ms": 1803.0
+      }
+    }
+  }
+}

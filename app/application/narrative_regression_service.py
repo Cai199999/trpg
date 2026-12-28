@@ -22,6 +22,10 @@ from typing import Any, Callable
 
 from sqlalchemy import select
 
+from app.application.llm_usage_service import (
+    llm_usage_context,
+    summarize_llm_usage,
+)
 from app.application.narrative_data_platform import NarrativeDataPlatform
 from app.application.narrative_eval_platform import PROMPT_VERSION
 from app.application.narrative_experience_service import NarrativeExperienceService
@@ -525,9 +529,20 @@ class NarrativeRegressionService:
                     "status": "pending",
                 }
                 try:
-                    raw = self._generate_case(
-                        case, context, experience_mode=mode
-                    )
+                    usage_metadata = {
+                        "regression_case_id": case.get("case_id"),
+                        "regression_sample_index": sample_index,
+                        "regression_split": case.get("split"),
+                        "experience_mode": mode,
+                    }
+                    with llm_usage_context(
+                        ref_type="narrative_regression_run",
+                        ref_id=str(run_id),
+                        metadata=usage_metadata,
+                    ):
+                        raw = self._generate_case(
+                            case, context, experience_mode=mode
+                        )
                     if isinstance(raw, str):
                         markdown = raw
                         story_meta: dict[str, Any] = {}
@@ -579,26 +594,31 @@ class NarrativeRegressionService:
                         raise RuntimeError(
                             f"回归生成器返回不支持的类型：{type(raw).__name__}"
                         )
-                    evaluation = self.platform.evaluate_markdown(
-                        markdown,
-                        title=str(case.get("title") or ""),
-                        source="regression_run",
-                        metadata={
-                            "regression_suite": suite_dict["name"],
-                            "regression_suite_version": suite_dict["version"],
-                            "regression_run_id": int(run_id),
-                            "regression_case_id": case.get("case_id"),
-                            "regression_split": case.get("split"),
-                            "regression_sample_index": sample_index,
-                            "regression_samples_per_case": samples_per_case,
-                            "experience_mode": mode,
-                            "active_experience_fingerprint": str(
-                                context.get("fingerprint") or ""
-                            ),
-                            **story_meta,
-                        },
-                        use_llm=payload.get("use_llm"),
-                    )
+                    with llm_usage_context(
+                        ref_type="narrative_regression_run",
+                        ref_id=str(run_id),
+                        metadata=usage_metadata,
+                    ):
+                        evaluation = self.platform.evaluate_markdown(
+                            markdown,
+                            title=str(case.get("title") or ""),
+                            source="regression_run",
+                            metadata={
+                                "regression_suite": suite_dict["name"],
+                                "regression_suite_version": suite_dict["version"],
+                                "regression_run_id": int(run_id),
+                                "regression_case_id": case.get("case_id"),
+                                "regression_split": case.get("split"),
+                                "regression_sample_index": sample_index,
+                                "regression_samples_per_case": samples_per_case,
+                                "experience_mode": mode,
+                                "active_experience_fingerprint": str(
+                                    context.get("fingerprint") or ""
+                                ),
+                                **story_meta,
+                            },
+                            use_llm=payload.get("use_llm"),
+                        )
                     report = (
                         evaluation.get("report")
                         if isinstance(evaluation.get("report"), dict)
@@ -643,6 +663,14 @@ class NarrativeRegressionService:
                             )[:300],
                         }
                     )
+                    sample_entry["llm_usage"] = summarize_llm_usage(
+                        ref_type="narrative_regression_run",
+                        ref_id=str(run_id),
+                        metadata_filter={
+                            "regression_case_id": case.get("case_id"),
+                            "regression_sample_index": sample_index,
+                        },
+                    )
                     case_markdowns.append(markdown)
                     story_inputs.append(
                         {
@@ -666,6 +694,14 @@ class NarrativeRegressionService:
                     )
                     sample_entry["duration_seconds"] = round(
                         time.perf_counter() - sample_started, 2
+                    )
+                    sample_entry["llm_usage"] = summarize_llm_usage(
+                        ref_type="narrative_regression_run",
+                        ref_id=str(run_id),
+                        metadata_filter={
+                            "regression_case_id": case.get("case_id"),
+                            "regression_sample_index": sample_index,
+                        },
                     )
                     sample_results.append(sample_entry)
                     entry.update(
@@ -733,6 +769,10 @@ class NarrativeRegressionService:
                 "error_kind": failure_kind if "failure_kind" in locals() else classify_regression_failure(failure),
                 "decision": "failed",
                 "reasons": [failure],
+                "llm_usage": summarize_llm_usage(
+                    ref_type="narrative_regression_run",
+                    ref_id=str(run_id),
+                ),
             }
             with db_session() as session:
                 row = session.get(NarrativeRegressionRun, int(run_id))
@@ -926,15 +966,23 @@ class NarrativeRegressionService:
             if playtest_service is not None:
                 for story_item in generated_stories:
                     try:
-                        report = playtest_service.run_playtest(
-                            story_item["story"],
-                            title=str(story_item.get("title") or ""),
-                            turns=playtest_turns,
-                            artifact_id=story_item.get("artifact_id"),
-                            evaluation_id=story_item.get("evaluation_id"),
-                            regression_run_id=int(run_id),
-                            case_id=str(story_item.get("case_id") or ""),
-                        )
+                        with llm_usage_context(
+                            ref_type="narrative_regression_run",
+                            ref_id=str(run_id),
+                            metadata={
+                                "regression_case_id": story_item.get("case_id"),
+                                "regression_playtest": True,
+                            },
+                        ):
+                            report = playtest_service.run_playtest(
+                                story_item["story"],
+                                title=str(story_item.get("title") or ""),
+                                turns=playtest_turns,
+                                artifact_id=story_item.get("artifact_id"),
+                                evaluation_id=story_item.get("evaluation_id"),
+                                regression_run_id=int(run_id),
+                                case_id=str(story_item.get("case_id") or ""),
+                            )
                         playtests.append(
                             {
                                 "playtest_id": report.get("playtest_id"),
@@ -1025,6 +1073,10 @@ class NarrativeRegressionService:
             "recommendation": decision,
             "reasons": reasons,
             "rollout": rollout,
+            "llm_usage": summarize_llm_usage(
+                ref_type="narrative_regression_run",
+                ref_id=str(run_id),
+            ),
             "timings": {"total_seconds": total_seconds},
         }
         with db_session() as session:

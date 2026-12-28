@@ -1,0 +1,315 @@
+{
+  "queued": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 22,
+    "suite_id": 6,
+    "status": "pending",
+    "trigger": "cli",
+    "baseline_run_id": null,
+    "experience_mode": "none",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 6,
+      "baseline_run_id": null,
+      "experience_mode": "none",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 1,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {},
+    "last_error": "",
+    "created_at": "2026-12-28T02:57:21.846138+00:00",
+    "started_at": "",
+    "completed_at": "",
+    "updated_at": "2026-12-28T02:57:21.846138+00:00"
+  },
+  "run": {
+    "schema_version": "narrative_platform.v1",
+    "run_id": 22,
+    "suite_id": 6,
+    "status": "failed",
+    "trigger": "cli",
+    "baseline_run_id": null,
+    "experience_mode": "none",
+    "active_experience_fingerprint": "",
+    "payload": {
+      "suite_id": 6,
+      "baseline_run_id": null,
+      "experience_mode": "none",
+      "use_llm": null,
+      "apply_rollout": false,
+      "experience_ids": [],
+      "samples_per_case": 1,
+      "include_holdout": true,
+      "playtest_turns": 0
+    },
+    "result": {
+      "schema_version": "narrative_regression_run.v1",
+      "platform_schema_version": "narrative_platform.v1",
+      "rubric_version": "narrative_quality.v1",
+      "prompt_version": "narrative_quality_eval.v1",
+      "suite": {
+        "suite_id": 6,
+        "name": "跨故事叙事质量回归集 v6（一致性修复验证）",
+        "version": 1,
+        "cases_total": 2
+      },
+      "experience_mode": "none",
+      "active_experience_context": {
+        "count": 0,
+        "fingerprint": "",
+        "experience_ids": []
+      },
+      "cases": [
+        {
+          "case_id": "reg_tide_lantern",
+          "title": "退潮后亮起的浮标灯",
+          "split": "regression",
+          "status": "failed",
+          "error": "故事生成门禁未通过：case_facts.subject（主体）为空；case_facts.place（地点）为空；case_facts.item（关键物品）为空；case_facts.motive（动机）为空；case_facts.cause（原因）为空",
+          "samples": [
+            {
+              "sample_index": 0,
+              "status": "failed",
+              "error": "故事生成门禁未通过：case_facts.subject（主体）为空；case_facts.place（地点）为空；case_facts.item（关键物品）为空；case_facts.motive（动机）为空；case_facts.cause（原因）为空",
+              "failure_kind": "other",
+              "duration_seconds": 332.04,
+              "llm_usage": {
+                "records": 6,
+                "prompt_tokens": 75386,
+                "completion_tokens": 72128,
+                "total_tokens": 147514,
+                "reasoning_tokens": 45763,
+                "cost_usd": 0.051402,
+                "latency_ms_total": 331703,
+                "avg_latency_ms": 55283.8,
+                "by_purpose": {
+                  "story_consistency": {
+                    "records": 1,
+                    "prompt_tokens": 10565,
+                    "completion_tokens": 11867,
+                    "total_tokens": 22432,
+                    "reasoning_tokens": 11302,
+                    "cost_usd": 0.007942,
+                    "latency_ms_total": 57514,
+                    "avg_latency_ms": 57514.0
+                  },
+                  "story_stage:characters": {
+                    "records": 1,
+                    "prompt_tokens": 10572,
+                    "completion_tokens": 15774,
+                    "total_tokens": 26346,
+                    "reasoning_tokens": 10313,
+                    "cost_usd": 0.009585,
+                    "latency_ms_total": 69968,
+                    "avg_latency_ms": 69968.0
+                  },
+                  "story_stage:outline": {
+                    "records": 1,
+                    "prompt_tokens": 12212,
+                    "completion_tokens": 27296,
+                    "total_tokens": 39508,
+                    "reasoning_tokens": 15972,
+                    "cost_usd": 0.014884,
+                    "latency_ms_total": 104816,
+                    "avg_latency_ms": 104816.0
+                  },
+                  "story_stage:scene_cards": {
+                    "records": 1,
+                    "prompt_tokens": 36702,
+                    "completion_tokens": 7181,
+                    "total_tokens": 43883,
+                    "reasoning_tokens": 2555,
+                    "cost_usd": 0.013293,
+                    "latency_ms_total": 52944,
+                    "avg_latency_ms": 52944.0
+                  },
+                  "story_stage:theme": {
+                    "records": 1,
+                    "prompt_tokens": 1481,
+                    "completion_tokens": 1151,
+                    "total_tokens": 2632,
+                    "reasoning_tokens": 488,
+                    "cost_usd": 0.000898,
+                    "latency_ms_total": 7525,
+                    "avg_latency_ms": 7525.0
+                  },
+                  "story_stage:world": {
+                    "records": 1,
+                    "prompt_tokens": 3854,
+                    "completion_tokens": 8859,
+                    "total_tokens": 12713,
+                    "reasoning_tokens": 5133,
+                    "cost_usd": 0.0048,
+                    "latency_ms_total": 38936,
+                    "avg_latency_ms": 38936.0
+                  }
+                },
+                "by_model": {
+                  "deepseek-flash": {
+                    "records": 6,
+                    "prompt_tokens": 75386,
+                    "completion_tokens": 72128,
+                    "total_tokens": 147514,
+                    "reasoning_tokens": 45763,
+                    "cost_usd": 0.051402,
+                    "latency_ms_total": 331703,
+                    "avg_latency_ms": 55283.8
+                  }
+                },
+                "by_provider": {
+                  "openai_compatible": {
+                    "records": 6,
+                    "prompt_tokens": 75386,
+                    "completion_tokens": 72128,
+                    "total_tokens": 147514,
+                    "reasoning_tokens": 45763,
+                    "cost_usd": 0.051402,
+                    "latency_ms_total": 331703,
+                    "avg_latency_ms": 55283.8
+                  }
+                },
+                "by_ref": {
+                  "narrative_regression_run:22": {
+                    "records": 6,
+                    "prompt_tokens": 75386,
+                    "completion_tokens": 72128,
+                    "total_tokens": 147514,
+                    "reasoning_tokens": 45763,
+                    "cost_usd": 0.051402,
+                    "latency_ms_total": 331703,
+                    "avg_latency_ms": 55283.8
+                  }
+                }
+              }
+            }
+          ],
+          "duration_seconds": 332.04
+        }
+      ],
+      "cases_completed": 0,
+      "error": "用例 reg_tide_lantern 第 1 个样本失败[other]：故事生成门禁未通过：case_facts.subject（主体）为空；case_facts.place（地点）为空；case_facts.item（关键物品）为空；case_facts.motive（动机）为空；case_facts.cause（原因）为空",
+      "error_kind": "other",
+      "decision": "failed",
+      "reasons": [
+        "用例 reg_tide_lantern 第 1 个样本失败[other]：故事生成门禁未通过：case_facts.subject（主体）为空；case_facts.place（地点）为空；case_facts.item（关键物品）为空；case_facts.motive（动机）为空；case_facts.cause（原因）为空"
+      ],
+      "llm_usage": {
+        "records": 6,
+        "prompt_tokens": 75386,
+        "completion_tokens": 72128,
+        "total_tokens": 147514,
+        "reasoning_tokens": 45763,
+        "cost_usd": 0.051402,
+        "latency_ms_total": 331703,
+        "avg_latency_ms": 55283.8,
+        "by_purpose": {
+          "story_consistency": {
+            "records": 1,
+            "prompt_tokens": 10565,
+            "completion_tokens": 11867,
+            "total_tokens": 22432,
+            "reasoning_tokens": 11302,
+            "cost_usd": 0.007942,
+            "latency_ms_total": 57514,
+            "avg_latency_ms": 57514.0
+          },
+          "story_stage:characters": {
+            "records": 1,
+            "prompt_tokens": 10572,
+            "completion_tokens": 15774,
+            "total_tokens": 26346,
+            "reasoning_tokens": 10313,
+            "cost_usd": 0.009585,
+            "latency_ms_total": 69968,
+            "avg_latency_ms": 69968.0
+          },
+          "story_stage:outline": {
+            "records": 1,
+            "prompt_tokens": 12212,
+            "completion_tokens": 27296,
+            "total_tokens": 39508,
+            "reasoning_tokens": 15972,
+            "cost_usd": 0.014884,
+            "latency_ms_total": 104816,
+            "avg_latency_ms": 104816.0
+          },
+          "story_stage:scene_cards": {
+            "records": 1,
+            "prompt_tokens": 36702,
+            "completion_tokens": 7181,
+            "total_tokens": 43883,
+            "reasoning_tokens": 2555,
+            "cost_usd": 0.013293,
+            "latency_ms_total": 52944,
+            "avg_latency_ms": 52944.0
+          },
+          "story_stage:theme": {
+            "records": 1,
+            "prompt_tokens": 1481,
+            "completion_tokens": 1151,
+            "total_tokens": 2632,
+            "reasoning_tokens": 488,
+            "cost_usd": 0.000898,
+            "latency_ms_total": 7525,
+            "avg_latency_ms": 7525.0
+          },
+          "story_stage:world": {
+            "records": 1,
+            "prompt_tokens": 3854,
+            "completion_tokens": 8859,
+            "total_tokens": 12713,
+            "reasoning_tokens": 5133,
+            "cost_usd": 0.0048,
+            "latency_ms_total": 38936,
+            "avg_latency_ms": 38936.0
+          }
+        },
+        "by_model": {
+          "deepseek-flash": {
+            "records": 6,
+            "prompt_tokens": 75386,
+            "completion_tokens": 72128,
+            "total_tokens": 147514,
+            "reasoning_tokens": 45763,
+            "cost_usd": 0.051402,
+            "latency_ms_total": 331703,
+            "avg_latency_ms": 55283.8
+          }
+        },
+        "by_provider": {
+          "openai_compatible": {
+            "records": 6,
+            "prompt_tokens": 75386,
+            "completion_tokens": 72128,
+            "total_tokens": 147514,
+            "reasoning_tokens": 45763,
+            "cost_usd": 0.051402,
+            "latency_ms_total": 331703,
+            "avg_latency_ms": 55283.8
+          }
+        },
+        "by_ref": {
+          "narrative_regression_run:22": {
+            "records": 6,
+            "prompt_tokens": 75386,
+            "completion_tokens": 72128,
+            "total_tokens": 147514,
+            "reasoning_tokens": 45763,
+            "cost_usd": 0.051402,
+            "latency_ms_total": 331703,
+            "avg_latency_ms": 55283.8
+          }
+        }
+      }
+    },
+    "last_error": "用例 reg_tide_lantern 第 1 个样本失败[other]：故事生成门禁未通过：case_facts.subject（主体）为空；case_facts.place（地点）为空；case_facts.item（关键物品）为空；case_facts.motive（动机）为空；case_facts.cause（原因）为空",
+    "created_at": "2026-12-28T02:57:21.846138",
+    "started_at": "2026-12-28T02:57:21.892998",
+    "completed_at": "2026-12-28T03:02:53.951910",
+    "updated_at": "2026-12-28T03:02:53.951926"
+  }
+}

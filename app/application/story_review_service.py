@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 from typing import Any, Callable
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.story_depth import (
     ensure_story_depth,
@@ -138,6 +140,7 @@ def default_llm_review_call(payload: dict[str, Any]) -> dict[str, Any]:
         "Authorization": f"Bearer {settings.deepseek_api_key}",
         "Content-Type": "application/json",
     }
+    started = time.perf_counter()
     with httpx.Client(timeout=float(settings.story_review_llm_timeout_seconds or 180.0)) as client:
         response = client.post(
             f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
@@ -145,9 +148,20 @@ def default_llm_review_call(payload: dict[str, Any]) -> dict[str, Any]:
             headers=headers,
         )
         response.raise_for_status()
-        choice = response.json()["choices"][0]
+        raw = response.json()
+        choice = raw["choices"][0]
         content = str(choice["message"].get("content") or "")
         finish_reason = str(choice.get("finish_reason") or "")
+    record_llm_usage(
+        purpose="story_review",
+        model=str(body.get("model") or ""),
+        usage=raw.get("usage"),
+        latency_ms=(time.perf_counter() - started) * 1000,
+        metadata={
+            "finish_reason": finish_reason,
+            "truncated": finish_reason == "length",
+        },
+    )
     if finish_reason == "length":
         raise ValueError("LLM 评审输出被 token 上限截断")
     return parse_llm_review_content(content)

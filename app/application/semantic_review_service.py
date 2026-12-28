@@ -10,10 +10,12 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import httpx
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.llm.base import reasoning_effort_param
 
@@ -79,6 +81,7 @@ class SemanticReviewService:
             "Content-Type": "application/json",
         }
         try:
+            started = time.perf_counter()
             with httpx.Client(
                 timeout=settings.semantic_review_timeout_seconds
             ) as client:
@@ -89,6 +92,16 @@ class SemanticReviewService:
                 )
                 response.raise_for_status()
                 data = response.json()
+            record_llm_usage(
+                purpose="semantic_review",
+                model=str(request.get("model") or ""),
+                usage=data.get("usage"),
+                latency_ms=(time.perf_counter() - started) * 1000,
+                metadata={
+                    "narrative_chars": len(str(narrative or "")),
+                    "facts_count": len(list(facts or [])),
+                },
+            )
             content = str(data["choices"][0]["message"]["content"])
             parsed = _extract_json(content)
             issues = [

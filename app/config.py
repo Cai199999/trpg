@@ -268,6 +268,16 @@ class Settings(BaseSettings):
     recovery_clock_min: int = 5
     # 单个房间最多由 LLM 在局中提议物化的 dynamic 场景节点数。
     story_dynamic_node_max: int = 3
+    # 动态分支（分支 Agent）：在线性节点外申请受控分支，主线挂起、完成后恢复。
+    story_dynamic_branch_enabled: bool = True
+    story_dynamic_branch_max_nodes: int = 3
+    story_dynamic_branch_max_turns: int = 5
+    story_dynamic_branch_max_depth: int = 2
+    story_dynamic_branch_max_rooms: int = 3
+    story_dynamic_branch_token_budget: int = 24000
+    branch_agent_model: str = ""
+    branch_agent_max_tokens: int = 4096
+    branch_agent_timeout_seconds: float = 60.0
     # 生成后深度评审默认只走确定性检查；开启后才调用 LLM 软评审/修订。
     story_review_llm_enabled: bool = False
     # 生成后、评测前的一致性修订（可选；默认关闭，真实模型不可用时记录不可用）

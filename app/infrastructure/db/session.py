@@ -1,3 +1,4 @@
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -76,15 +77,43 @@ def init_db() -> None:
     command.upgrade(config, "head")
 
 
+_SESSION_STATE = threading.local()
+
+
+def db_session_depth() -> int:
+    """当前线程已打开（尚未退出）的 db_session 层数。"""
+    return int(getattr(_SESSION_STATE, "depth", 0) or 0)
+
+
 @contextmanager
 def db_session():
     """一个用例一个事务；异常回滚，正常提交。"""
     session = SessionLocal()
+    _SESSION_STATE.depth = db_session_depth() + 1
     try:
         yield session
+        if db_session_depth() == 1:
+            # 旁路 LLM 用量记录并入当前事务，避免在 SQLite 读事务期间另开写连接。
+            try:
+                from app.application.llm_usage_service import (
+                    attach_pending_llm_usage,
+                )
+
+                attach_pending_llm_usage(session)
+            except Exception:
+                pass
         session.commit()
     except Exception:
         session.rollback()
         raise
     finally:
+        _SESSION_STATE.depth = max(0, db_session_depth() - 1)
         session.close()
+        if db_session_depth() == 0:
+            # 异常回滚时缓冲记录仍在；这里用独立短连接补写，失败也不影响业务。
+            try:
+                from app.application.llm_usage_service import flush_pending_llm_usage
+
+                flush_pending_llm_usage()
+            except Exception:
+                pass

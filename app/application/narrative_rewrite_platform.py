@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any, Callable
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.narrative_quality_platform import parse_story_markdown
 
@@ -102,6 +104,7 @@ def default_narrative_rewrite_call(payload: dict[str, Any]) -> dict[str, Any]:
         "Authorization": f"Bearer {settings.deepseek_api_key}",
         "Content-Type": "application/json",
     }
+    started = time.perf_counter()
     with httpx.Client(
         timeout=float(settings.narrative_rewrite_timeout_seconds or 240.0)
     ) as client:
@@ -116,6 +119,16 @@ def default_narrative_rewrite_call(payload: dict[str, Any]) -> dict[str, Any]:
         content = str(choice["message"].get("content") or "")
         finish_reason = str(choice.get("finish_reason") or "")
         usage = raw.get("usage") or {}
+    record_llm_usage(
+        purpose="narrative_rewrite",
+        model=str(body.get("model") or ""),
+        usage=usage,
+        latency_ms=(time.perf_counter() - started) * 1000,
+        metadata={
+            "finish_reason": finish_reason,
+            "truncated": finish_reason == "length",
+        },
+    )
     if finish_reason == "length":
         raise ValueError("改写模型输出被 token 上限截断")
     data = _extract_json(content)

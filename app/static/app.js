@@ -2614,7 +2614,7 @@ async function swipeLastNarration() {
   }
 }
 
-async function sendAction(text, endingChoice = null) {
+async function sendAction(text, endingChoice = null, optionMeta = {}) {
   if (state.actionSending || !state.sessionId || !text.trim()) return;
   state.actionSending = true;
   state.actionStreamingText = "";
@@ -2623,13 +2623,18 @@ async function sendAction(text, endingChoice = null) {
   const elapsedMs = state.actionStartedAt
     ? Math.max(0, Date.now() - state.actionStartedAt)
     : null;
+  const inputType = optionMeta.inputType || "free_text";
   const payload = {
     text: text.trim(),
-    input_type: "free_text",
+    input_type: inputType,
     client_elapsed_ms: elapsedMs,
     edit_count: state.actionEditCount,
     visibility: state.soloAction ? "solo" : "table",
   };
+  if (optionMeta.selectedOption) payload.selected_option = optionMeta.selectedOption;
+  if (Number.isInteger(optionMeta.selectedIndex)) {
+    payload.selected_index = optionMeta.selectedIndex;
+  }
   if (endingChoice) payload.choice = endingChoice;
   try {
     let view = null;
@@ -4252,13 +4257,16 @@ function renderActionSuggestions(session, status, isGm, isLobby) {
   if (!el.actionSuggestions) return;
   const payload = session.state?.action_options || {};
   const options = Array.isArray(payload.options) ? payload.options : [];
+  const details = Array.isArray(payload.option_details) ? payload.option_details : [];
+  const entities = Array.isArray(payload.entities) ? payload.entities : [];
+  const usableEntities = entities.filter((item) => item && item.label && item.action);
   const blocked =
     status !== "playing" ||
     isGm ||
     isLobby ||
     state.actionSending ||
     Boolean(session.question || session.secret_thread) ||
-    options.length === 0;
+    (options.length === 0 && usableEntities.length === 0);
   if (blocked) {
     el.actionSuggestions.hidden = true;
     el.actionSuggestions.replaceChildren();
@@ -4271,18 +4279,41 @@ function renderActionSuggestions(session, status, isGm, isLobby) {
   label.textContent = "可以试试";
   label.title = payload.summary || "";
   el.actionSuggestions.appendChild(label);
-  options.slice(0, 3).forEach((option) => {
+  options.slice(0, 3).forEach((option, index) => {
     const text = String(option || "").trim();
     if (!text) return;
+    const detail = details[index] || {};
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "suggestion-chip ghost tiny";
     chip.textContent = text;
-    chip.title = "填入输入框，可修改后发送";
+    chip.title = "点击直接执行，也可在输入框自由输入";
+    chip.dataset.kind = String(detail.kind || "other");
     chip.addEventListener("click", () => {
-      el.input.value = text;
-      el.input.focus();
-      el.input.setSelectionRange(text.length, text.length);
+      if (state.actionSending) return;
+      if (el.input) el.input.value = text;
+      sendAction(text, null, {
+        inputType: "option",
+        selectedOption: text,
+        selectedIndex: index,
+      });
+    });
+    el.actionSuggestions.appendChild(chip);
+  });
+  usableEntities.slice(0, 3).forEach((entity) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "suggestion-chip ghost tiny";
+    chip.textContent = String(entity.label);
+    chip.title = String(entity.action);
+    chip.dataset.kind = String(entity.kind || "other");
+    chip.addEventListener("click", () => {
+      if (state.actionSending) return;
+      if (el.input) el.input.value = String(entity.action);
+      sendAction(String(entity.action), null, {
+        inputType: "quick_action",
+        selectedOption: String(entity.label),
+      });
     });
     el.actionSuggestions.appendChild(chip);
   });

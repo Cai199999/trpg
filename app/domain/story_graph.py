@@ -1162,16 +1162,15 @@ def normalize_generated_san_triggers(
             ("trigger", "trigger_scene", "scene", "description", "text"),
         )
         if not trigger:
-            trigger = (
-                f"在「{node_title}」直面与{subject}在{place}失踪相关的核心异常：{cause}"
-            )
+            trigger = f"在「{node_title}」直面异常：{cause[:72]}"
         mechanism_ref = _first_text_field(
             item,
             ("mechanism_ref", "mechanism", "mechanism_link", "core_mechanism"),
         )
         if not mechanism_ref:
             mechanism_ref = (
-                f"{subject}在{place}失踪的核心异常与「{cause}」相关，背后动因是「{motive}」"
+                f"「{node_title}」中的异常与「{cause[:56]}」相关，"
+                f"背后动因是「{motive[:56]}」"
             )
         failure_effect = _first_text_field(
             item,
@@ -1186,8 +1185,8 @@ def normalize_generated_san_triggers(
         )
         if not failure_effect:
             failure_effect = (
-                f"理智检定失败后出现短期恐惧或强迫行为：反复回避与「{item_name}」"
-                "相关的线索，后续调查行动承受压力，需要核验后才能稳定。"
+                f"理智检定失败后对「{node_title}」相关的异常产生强烈回避或强迫复核，"
+                "需同伴核对证据后才能继续调查。"
             )
         recovery = _first_text_field(
             item,
@@ -1371,6 +1370,11 @@ def repair_story_quality_contract(
         )
         or ""
     )
+    from app.domain.story_generation_gate import normalize_case_facts
+
+    data["case_facts"] = normalize_case_facts(
+        data.get("case_facts"), story=data
+    )
     before_san = data.get("san_triggers")
     normalized_san = normalize_generated_san_triggers(
         data, ruleset_id=resolved_ruleset
@@ -1417,6 +1421,9 @@ def repair_story_quality_contract(
     repairs.extend(normalize_npc_consistency(data))
     repairs.extend(repair_item_custody_conflicts(data))
     repairs.extend(_repair_opening_node_duplication(data))
+    from app.domain.story_generation_gate import repair_story_placeholder_residues
+
+    data = repair_story_placeholder_residues(data)
     if repairs:
         existing = list(data.get("quality_repairs") or [])
         merged: list[dict[str, Any]] = []
@@ -1596,10 +1603,11 @@ def normalize_generated_outline(
     from app.domain.story_truth import build_gm_truth
 
     result = copy.deepcopy(outline or {})
-    if isinstance(result.get("case_facts"), dict):
-        result["case_facts"] = _normalize_case_facts_aliases(
-            result.get("case_facts")
-        )
+    from app.domain.story_generation_gate import normalize_case_facts
+
+    result["case_facts"] = normalize_case_facts(
+        result.get("case_facts"), story=result
+    )
     if not str(result.get("gm_truth") or "").strip():
         result["gm_truth"] = build_gm_truth(
             result.get("case_facts") if isinstance(result.get("case_facts"), dict) else None
@@ -1622,6 +1630,10 @@ def normalize_generated_outline(
     from app.domain.story_depth import ensure_story_depth
     from app.domain.story_planning import ensure_story_planning
 
+    # 归一后再从完整大纲事实派生缺失/占位字段（模型可能用别名或空值）。
+    result["case_facts"] = normalize_case_facts(
+        result.get("case_facts"), story=result
+    )
     result = ensure_story_depth(result)
     result = ensure_story_planning(result)
     return result

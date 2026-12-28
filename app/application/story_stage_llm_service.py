@@ -9,12 +9,15 @@ from __future__ import annotations
 import copy
 import json
 import re
+import time
 from typing import Any, Callable
 
 import httpx
 
 from app.application.story_pipeline_service import StageHandler
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
+from app.domain.story_generation_gate import case_facts_is_concrete
 from app.domain.prompt_layers import render_rtco
 from app.domain.play_mode import normalize_play_mode, story_generation_guidance
 from app.domain.story_inputs import (
@@ -150,7 +153,9 @@ STAGE_INSTRUCTIONS: dict[str, str] = {
         "多夜/多时段故事必须生成 timeline_anchors 区分，数字时间与日期不能互相矛盾；"
         "foreshadowing_plan 中 reveal 前必须有同 id 的 plant/advance；"
         "单节点 required_facts + foreshadow_ops 总量遵守档位上限（30 分钟档约 5–6 项）；"
-        "case_facts 使用结构化字段记录 who/when/where/what/why/evidence 与因果链，"
+        "case_facts 必须是单个 JSON 对象（不要返回数组），包含 subject/time_anchor/place/item/motive/cause 规范字段，"
+        "并在 causal_chain 中记录 who/when/where/what/why/evidence 与因果链；"
+        "所有字段必须写本故事的具体人物/地点/物品/原因，禁止空字符串或‘失踪者/主要现场’等占位词；"
         "并生成 gm_truth（只给 GM 的内部完整真相，必须与 case_facts、线索、"
         "NPC 秘密和结局一致，不得在公开叙事中直接点破）；"
         "线索、结论、世界书与 NPC 知识都应从具体事实派生而不是抽象套话；"
@@ -381,6 +386,7 @@ class StoryStageLLM:
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
         }
+        started = time.perf_counter()
         with httpx.Client(timeout=float(settings.story_pipeline_timeout_seconds)) as client:
             response = client.post(
                 f"{settings.deepseek_base_url.rstrip('/')}/chat/completions",
@@ -388,9 +394,22 @@ class StoryStageLLM:
                 headers=headers,
             )
             response.raise_for_status()
-            choice = response.json()["choices"][0]
+            data = response.json()
+            choice = data["choices"][0]
             finish_reason = str(choice.get("finish_reason") or "")
             content = choice["message"]["content"]
+        record_llm_usage(
+            purpose=f"story_stage:{stage}",
+            model=str(body.get("model") or ""),
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={
+                "stage": stage,
+                "play_mode": payload.get("play_mode"),
+                "story_title": payload.get("story_title"),
+                "finish_reason": finish_reason,
+            },
+        )
         if finish_reason == "length":
             raise ValueError("阶段模型输出被 token 上限截断")
         if not content:
@@ -446,43 +465,29 @@ class StoryStageLLM:
             returned_fields.append(key)
             merged[key] = copy.deepcopy(value)
         if stage == "characters":
-            from app.domain.story_depth import ensure_story_depth
-
-            # 只补角色/弧光结构；outline 尚未合并时用空 key_nodes 生成原型兜底。
-            if isinstance(merged.get("npcs"), list):
-                merged = ensure_story_depth(
-                    {
-                        **merged,
-                        "case_facts": (request.get("run_sheet") or {}).get(
-                            "case_facts"
-                        )
-                        or {},
-                    }
-                )
-                for key in (
-                    "npcs",
-                    "character_requirements",
-                    "protagonist_profile",
-                    "character_arcs",
-                ):
-                    if key in merged:
-                        pass
-                # ensure_story_depth 可能补了其他阶段字段；characters 阶段只保留
-                # 白名单字段，避免把 outline 字段提前塞进 characters。
-                merged = {
-                    key: merged[key]
-                    for key in STAGE_ALLOWED_FIELDS["characters"]
-                    if key in merged
-                }
+            # characters 阶段发生在 outline 之前；此时 run_sheet 的 case_facts 往往仍是
+            # 确定性占位兜底。禁止在此阶段用占位事实给 NPC 补写模板文案：
+            # 缺失字段留到 outline 产出具体 case_facts 后，由 repair_story_quality_contract
+            # 统一富化，避免“失踪者/核心现场/幕后人物”等模板污染进入最终故事。
+            merged = {
+                key: merged[key]
+                for key in STAGE_ALLOWED_FIELDS["characters"]
+                if key in merged
+            }
         if stage == "world":
             from app.domain.story_graph import normalize_generated_san_triggers
 
             ruleset_id = str(request.get("ruleset_id") or "")
-            raw_san = merged.get("san_triggers")
-            if isinstance(raw_san, list) or ruleset_id != "dnd5e_srd":
-                merged["san_triggers"] = normalize_generated_san_triggers(
-                    merged, ruleset_id=ruleset_id
-                )
+            # world 同样先于 outline：占位 case_facts 下先不补写 SAN 模板文案，
+            # 等 outline 给出具体事实后在最终修复阶段统一归一。
+            if case_facts_is_concrete(
+                (request.get("run_sheet") or {}).get("case_facts")
+            ):
+                raw_san = merged.get("san_triggers")
+                if isinstance(raw_san, list) or ruleset_id != "dnd5e_srd":
+                    merged["san_triggers"] = normalize_generated_san_triggers(
+                        merged, ruleset_id=ruleset_id
+                    )
             merged = {
                 key: merged[key]
                 for key in STAGE_ALLOWED_FIELDS["world"]

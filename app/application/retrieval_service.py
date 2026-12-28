@@ -10,11 +10,13 @@ MVP 采用“中文 bigram 关键词 + 元数据过滤”，不引入 FTS/Kiwi/�
 from __future__ import annotations
 
 import re
+import time
 from typing import Any, Protocol
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
 from app.infrastructure.db.models import Event, Room, SessionArchive
@@ -337,6 +339,7 @@ class OpenAIEmbeddingVectorRetriever:
             if self.base_url.endswith("/embeddings")
             else f"{self.base_url}/embeddings"
         )
+        started = time.perf_counter()
         with httpx.Client(timeout=self.timeout) as client:
             response = client.post(
                 endpoint,
@@ -345,6 +348,14 @@ class OpenAIEmbeddingVectorRetriever:
             )
             response.raise_for_status()
             data = response.json()
+        record_llm_usage(
+            purpose="embedding_retrieval",
+            provider="embedding",
+            model=self.model,
+            usage=data.get("usage"),
+            latency_ms=(time.perf_counter() - started) * 1000,
+            metadata={"inputs": len(texts)},
+        )
         rows = data.get("data")
         if not isinstance(rows, list):
             raise ValueError("embedding 响应缺少 data")

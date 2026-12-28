@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 from typing import Any, Callable
 
 from app.application.story_stage_llm_service import parse_stage_json
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 
 PROMPT_VERSION = "story_consistency.v1"
@@ -262,7 +264,11 @@ def _compact_story_payload(story: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_consistency_messages(payload: dict[str, Any]) -> list[dict[str, str]]:
+def build_consistency_messages(
+    payload: dict[str, Any],
+    *,
+    compact_retry: bool = False,
+) -> list[dict[str, str]]:
     system = (
         "你是跑团故事一致性修订器。只输出 JSON，不要 Markdown。"
         "检查并修复机制说明、开场、世界书、关键节点、线索、结局、时间线与关键道具之间的语义矛盾："
@@ -270,16 +276,31 @@ def build_consistency_messages(payload: dict[str, Any]) -> list[dict[str, str]]:
         "关键道具持有者/位置一致；默认/触发状态说法一致；开场不得重复首节点现象；"
         "SAN 触发现象必须符合机制说明。不得改变 case_facts、节点/线索/结局 ID 与拓扑、"
         "线索来源分组与真伪属性、NPC 名称与秘密。"
+        "额外重点：线索/证词中的日期与时刻必须与 gm_truth、timeline_anchors、case_facts.time_anchor 一致，"
+        "不得出现同一事件两个时间；开场不得提前写出与首个关键节点相同的触发声响/现象/结果，"
+        "除非明确写成不同来源的前兆；NPC 与结局字段必须是自然语言，禁止花括号键值/dict 串/模板占位句。"
     )
     instruction = (
         "只输出 JSON：{\"issues_found\":[{\"code\":\"...\",\"detail\":\"...\"}],"
         "\"patches\":{\"gm_truth\":\"可选\",\"world_facts\":[..]可选,"
         "\"timeline_anchors\":[..],\"san_triggers\":[..],\"key_nodes\":[..],"
         "\"clues\":[..],\"endings\":[..],\"npcs\":[..]}}。"
-        "patches 只需包含需要修改的顶层字段，未修改字段不要返回；"
-        "数组字段必须保留原有全部 ID 与顺序、节点 links 与线索 node_id/source_group/truth_status、"
-        "结局 id/theme_axis 不变；修改要最小化并保持事实一致。"
+        "输出必须是**最小 patch**："
+        "1) patches 只包含真正需要修改的顶层字段，无需修改的字段必须省略；"
+        "2) 数组字段只返回需要修改的条目，每个条目只写 id 与要改的字段，"
+        "禁止回传未修改条目、未修改字段或整份原数组（合并器会按 id 原位替换并保留其余条目与顺序）；"
+        "3) 受保护字段不得出现在 patch 条目中：节点 links/scene_id/keywords、"
+        "线索 node_id/source_group/truth_status/clue_role、结局 condition/theme_axis/keywords、"
+        "NPC name/secret/role/public_identity；"
+        "4) gm_truth 只有确实需要修订时才返回修订后的完整文本；"
+        "5) issues_found 每条 detail 简明扼要。修改保持最小化并符合事实一致。"
     )
+    if compact_retry:
+        instruction += (
+            "注意：上一次输出超过 token 上限被截断。本次必须极简："
+            "issues_found 最多 5 条且每条 detail 不超过 40 字；"
+            "patches 只保留最关键且少量字段的修订条目，禁止复述或整段回传原故事。"
+        )
     user = json.dumps(
         {
             "prompt_version": PROMPT_VERSION,
@@ -294,13 +315,13 @@ def build_consistency_messages(payload: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
-def default_consistency_llm_call(payload: dict[str, Any]) -> dict[str, Any]:
+def _call_consistency_llm(
+    payload: dict[str, Any],
+    *,
+    compact_retry: bool = False,
+) -> tuple[str, str]:
     import httpx
 
-    if settings.llm_provider == "mock" or not settings.deepseek_api_key:
-        raise RuntimeError(
-            "真实模型未配置（LLM_PROVIDER=mock 或缺少 DEEPSEEK_API_KEY），拒绝静默回退 mock"
-        )
     model = (
         settings.story_consistency_model
         or settings.story_generation_model
@@ -311,12 +332,15 @@ def default_consistency_llm_call(payload: dict[str, Any]) -> dict[str, Any]:
         "model": model,
         "temperature": 0.1,
         "max_tokens": int(settings.story_consistency_max_tokens or 16384),
-        "messages": build_consistency_messages(payload),
+        "messages": build_consistency_messages(
+            payload, compact_retry=compact_retry
+        ),
     }
     headers = {
         "Authorization": f"Bearer {settings.deepseek_api_key}",
         "Content-Type": "application/json",
     }
+    started = time.perf_counter()
     with httpx.Client(
         timeout=float(settings.story_consistency_timeout_seconds or 180.0)
     ) as client:
@@ -326,9 +350,36 @@ def default_consistency_llm_call(payload: dict[str, Any]) -> dict[str, Any]:
             headers=headers,
         )
         response.raise_for_status()
-        choice = response.json()["choices"][0]
+        data = response.json()
+        choice = data["choices"][0]
         content = str(choice["message"].get("content") or "")
         finish_reason = str(choice.get("finish_reason") or "")
+    record_llm_usage(
+        purpose="story_consistency",
+        model=str(body.get("model") or ""),
+        usage=data.get("usage"),
+        latency_ms=(time.perf_counter() - started) * 1000,
+        metadata={
+            "compact_retry": bool(compact_retry),
+            "finish_reason": finish_reason,
+            "truncated": finish_reason == "length",
+            "prompt_version": PROMPT_VERSION,
+        },
+    )
+    return content, finish_reason
+
+
+def default_consistency_llm_call(payload: dict[str, Any]) -> dict[str, Any]:
+    if settings.llm_provider == "mock" or not settings.deepseek_api_key:
+        raise RuntimeError(
+            "真实模型未配置（LLM_PROVIDER=mock 或缺少 DEEPSEEK_API_KEY），拒绝静默回退 mock"
+        )
+    content, finish_reason = _call_consistency_llm(payload)
+    if finish_reason == "length":
+        # 第一次输出被截断时用极简 patch 指令重试一次，避免整份修订直接失效。
+        content, finish_reason = _call_consistency_llm(
+            payload, compact_retry=True
+        )
     if finish_reason == "length":
         raise ValueError("一致性修订输出被 token 上限截断")
     return parse_stage_json(content)

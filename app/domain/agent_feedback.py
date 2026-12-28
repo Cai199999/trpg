@@ -31,13 +31,14 @@ _MAX_TAGS = 8
 # - host_agent：对局主持 Agent（开局后 narration/gm/hint 消息）；
 # - story_agent：故事生成 Agent（筹备助手/生成输出）；
 # - kp_agent：旧版对局主持消息反馈命名，保留为 host_agent 的兼容别名读取；
-# - ai_player_agent / character_agent：独立子飞轮。
+# - ai_player_agent / character_agent / branch_agent：独立子飞轮。
 AGENT_FEEDBACK_TYPES: tuple[str, ...] = (
     "host_agent",
     "story_agent",
     "kp_agent",
     "ai_player_agent",
     "character_agent",
+    "branch_agent",
 )
 AGENT_FEEDBACK_ALIASES: dict[str, str] = {"kp_agent": "host_agent"}
 

@@ -27,6 +27,7 @@ from app.application.trait_service import TraitRejected, TraitService
 from app.domain.story_ledgers import normalize_world_change_zone
 from app.domain.session_overlay import (
     record_generated_ending,
+    record_runtime_link,
     record_runtime_node,
 )
 from app.config import settings
@@ -86,15 +87,26 @@ from app.application.keeper_policy import (
     knowledge_for_trust,
     trust_label,
 )
+from app.application.dynamic_branch_service import DynamicBranchService
 from app.application.replan_service import (
     apply_recovery_cost,
     choose_recovery_link,
     consume_recovery_availability,
     is_dynamic_node,
     is_recovery_node,
+    materialize_branch_nodes,
     materialize_dynamic_node,
     materialize_recovery_node,
     replan_eligible,
+)
+from app.domain.dynamic_branch import (
+    active_branch,
+    allocate_branch_id,
+    branch_room_count,
+    build_branch_summary,
+    finish_branch,
+    record_branch_turn,
+    start_or_extend_branch,
 )
 from app.domain.story_foreshadow import (
     apply_foreshadow_ops,
@@ -4939,6 +4951,305 @@ class ToolRegistry:
             "flags": added_flags,
         }
 
+    def _materialize_dynamic_branch(
+        self,
+        ctx: GameContext,
+        state: dict[str, Any],
+        node: dict[str, Any],
+        node_id: str,
+        action: str,
+        dynamic_proposal: dict[str, Any],
+        original_link: dict[str, Any] | None,
+    ) -> dict[str, Any] | None:
+        """物化一次动态分支（分支 Agent 生成节点序列或单节点兜底），返回首个节点信息。"""
+        result_payload: dict[str, Any] | None = None
+        # 运行期受控动态分支：分支 Agent 按上下文生成 1..N 个临时节点，
+        # 主线主持挂起保留状态；分支结束回到 return_to 后恢复主线。
+        current_active = active_branch(state)
+        source_is_branch = is_dynamic_node(node)
+        source_depth = int(((node.get("dynamic") or {}).get("branch_depth") or 0))
+        branch_depth = (source_depth + 1) if current_active else 1
+        max_depth = max(1, int(settings.story_dynamic_branch_max_depth or 1))
+        existing_dynamic_count = len(
+            [
+                item
+                for item in (ctx.run_sheet.get("key_nodes") or [])
+                if isinstance(item, dict) and is_dynamic_node(item)
+            ]
+        )
+        remaining_total = max(
+            0, int(settings.story_dynamic_node_max or 0) - existing_dynamic_count
+        )
+        max_rooms = max(0, int(settings.story_dynamic_branch_max_rooms or 0))
+        rejection_reason = ""
+        if int(settings.story_dynamic_node_max or 0) >= 0 and remaining_total <= 0:
+            rejection_reason = "invalid_or_limit"
+        elif source_is_branch and current_active and branch_depth > max_depth:
+            rejection_reason = "branch_depth_limit"
+        elif not current_active and branch_room_count(state) >= max_rooms:
+            rejection_reason = "branch_room_limit"
+        elif (
+            current_active
+            and int(settings.story_dynamic_branch_token_budget or 0) > 0
+            and int(current_active.get("tokens_used") or 0)
+            >= int(settings.story_dynamic_branch_token_budget or 0)
+        ):
+            rejection_reason = "branch_token_budget_limit"
+        if not rejection_reason:
+            return_target = str((original_link or {}).get("to") or "") or node_id
+            return_node = next(
+                (
+                    item
+                    for item in (ctx.run_sheet.get("key_nodes") or [])
+                    if isinstance(item, dict)
+                    and str(item.get("id") or "") == return_target
+                ),
+                None,
+            )
+            if return_node is None or is_dynamic_node(return_node):
+                return_target = node_id
+                branch_original_link = None
+            else:
+                branch_original_link = original_link
+            max_plan_nodes = max(
+                1,
+                min(
+                    int(settings.story_dynamic_branch_max_nodes or 1),
+                    int(settings.story_dynamic_branch_max_turns or 1),
+                    remaining_total or 1,
+                ),
+            )
+            branch_id = (
+                str(current_active.get("branch_id"))
+                if current_active
+                else allocate_branch_id(state, node_id)
+            )
+            anchor_node_id = (
+                str(current_active.get("anchor_node_id") or node_id)
+                if current_active
+                else node_id
+            )
+            plan_source = "fallback_single_node"
+            plan_nodes: list[dict[str, Any]] = []
+            plan_tokens = 0
+            if settings.story_dynamic_branch_enabled:
+                try:
+                    plan = DynamicBranchService().plan_branch(
+                        run_sheet=ctx.run_sheet,
+                        state=state,
+                        current_node=node,
+                        player_action=action,
+                        anchor_node_id=anchor_node_id,
+                        return_to=return_target,
+                        branch_id=branch_id,
+                        depth=branch_depth,
+                        max_nodes=max_plan_nodes,
+                        room_id=getattr(ctx.room, "id", None),
+                        room_title=str(getattr(ctx.room, "title", "") or ""),
+                        proposal_hint=dynamic_proposal,
+                    )
+                    plan_nodes = list(plan.get("nodes") or [])[:max_plan_nodes]
+                    if plan_nodes:
+                        plan_source = str(plan.get("source") or "branch_agent")
+                        usage = (
+                            plan.get("usage")
+                            if isinstance(plan.get("usage"), dict)
+                            else {}
+                        )
+                        plan_tokens = int(
+                            usage.get("total_tokens")
+                            or (
+                                int(usage.get("prompt_tokens") or 0)
+                                + int(usage.get("completion_tokens") or 0)
+                            )
+                        )
+                except Exception:
+                    plan_nodes = []
+            if not plan_nodes:
+                fallback_title = str(dynamic_proposal.get("title") or "").strip()[:80]
+                fallback_summary = str(dynamic_proposal.get("summary") or "").strip()[:300]
+                if fallback_title and fallback_summary:
+                    plan_nodes = [
+                        {
+                            "title": fallback_title,
+                            "summary": fallback_summary,
+                            "guidance": str(
+                                dynamic_proposal.get("guidance") or ""
+                            ).strip()[:400]
+                            or fallback_summary,
+                        }
+                    ]
+            dynamic_sheet = copy.deepcopy(ctx.run_sheet)
+            source_node = next(
+                (
+                    item
+                    for item in dynamic_sheet.get("key_nodes", [])
+                    if isinstance(item, dict) and item.get("id") == node_id
+                ),
+                None,
+            )
+            materialized = (
+                materialize_branch_nodes(
+                    dynamic_sheet,
+                    source_node,
+                    branch_original_link,
+                    plan_nodes,
+                    branch_id=branch_id,
+                    anchor_node_id=anchor_node_id,
+                    return_to=return_target,
+                    turn_id=ctx.turn_id,
+                    max_nodes=max_plan_nodes,
+                    depth=branch_depth,
+                )
+                if isinstance(source_node, dict) and plan_nodes
+                else None
+            )
+            if materialized is not None:
+                ctx.run_sheet = dynamic_sheet
+                branch_nodes = list(materialized.get("nodes") or [])
+                dynamic_node = branch_nodes[0]
+                node_by_id = {
+                    str(item.get("id") or ""): item for item in branch_nodes
+                }
+                branch_node_ids = list(node_by_id)
+                last_branch_id = str(branch_nodes[-1].get("id") or "")
+                for edge in materialized.get("edge_links") or []:
+                    target_node = node_by_id.get(str(edge.get("to") or ""))
+                    if target_node is None:
+                        continue
+                    record_runtime_node(
+                        state,
+                        kind="dynamic",
+                        node=target_node,
+                        source_id=str(edge.get("from") or ""),
+                        link=dict(edge.get("link") or {}),
+                    )
+                return_edge = next(
+                    (
+                        edge
+                        for edge in (materialized.get("edge_links") or [])
+                        if str(edge.get("from") or "") == last_branch_id
+                    ),
+                    None,
+                )
+                if return_edge is not None:
+                    record_runtime_link(
+                        state,
+                        last_branch_id,
+                        dict(return_edge.get("link") or {}),
+                    )
+                link = {"to": dynamic_node["id"], "kind": "dynamic"}
+                created = list(state.get("dynamic_nodes_created") or [])
+                created.extend(item.get("id") for item in branch_nodes)
+                state["dynamic_nodes_created"] = created[-10:]
+                start_or_extend_branch(
+                    state,
+                    branch_id=branch_id,
+                    anchor_node_id=anchor_node_id,
+                    return_to=return_target,
+                    source_node_id=node_id,
+                    node_ids=branch_node_ids,
+                    node_titles=[
+                        str(item.get("title") or "") for item in branch_nodes
+                    ],
+                    player_action=action,
+                    depth=branch_depth,
+                    max_nodes=int(settings.story_dynamic_branch_max_nodes or 3),
+                    max_turns=int(settings.story_dynamic_branch_max_turns or 5),
+                    tokens_used=plan_tokens,
+                )
+                result_payload = {
+                    "next": str(dynamic_node.get("id") or ""),
+                    "branch_id": str(branch_id),
+                    "depth": int(branch_depth),
+                    "nodes": branch_nodes,
+                    "source": plan_source,
+                }
+                if not current_active:
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "story.branch.entered",
+                        "dm",
+                        "dm",
+                        "system",
+                        None,
+                        {
+                            "branch_id": branch_id,
+                            "anchor_node_id": anchor_node_id,
+                            "return_to": return_target,
+                            "node_ids": branch_node_ids,
+                            "depth": branch_depth,
+                            "source": plan_source,
+                            "player_action": str(action or "")[:160],
+                            "turn_id": ctx.turn_id,
+                        },
+                        canon=True,
+                    )
+                for order, item in enumerate(branch_nodes, start=1):
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "story.node.generated",
+                        "dm",
+                        "dm",
+                        "system",
+                        None,
+                        {
+                            "node_id": item.get("id"),
+                            "source_node_id": (
+                                node_id
+                                if order == 1
+                                else branch_nodes[order - 2].get("id")
+                            ),
+                            "target_node_id": (
+                                item.get("links") or [{}]
+                            )[0].get("to"),
+                            "title": item.get("title"),
+                            "summary": item.get("summary"),
+                            "branch_id": branch_id,
+                            "branch_order": order,
+                            "branch_depth": branch_depth,
+                            "proposed_by": plan_source,
+                            "turn_id": ctx.turn_id,
+                        },
+                        canon=True,
+                    )
+            else:
+                self.repo.append_event(
+                    ctx.session,
+                    ctx.room,
+                    "story.node.rejected",
+                    "dm",
+                    "dm",
+                    "system",
+                    None,
+                    {
+                        "source_node_id": node_id,
+                        "reason": rejection_reason or "invalid_or_limit",
+                        "turn_id": ctx.turn_id,
+                    },
+                    canon=False,
+                )
+        else:
+            self.repo.append_event(
+                ctx.session,
+                ctx.room,
+                "story.node.rejected",
+                "dm",
+                "dm",
+                "system",
+                None,
+                {
+                    "source_node_id": node_id,
+                    "reason": rejection_reason,
+                    "turn_id": ctx.turn_id,
+                },
+                canon=False,
+            )
+        return result_payload
+
+
     def _handle_resolve_node(self, ctx: GameContext, args: dict) -> dict:
         node_id = str(args.get("node_id", ""))
         state = self._scene_state(ctx)
@@ -4949,6 +5260,32 @@ class ToolRegistry:
         node = next((item for item in nodes if item["id"] == node_id), None)
         if node is None:
             raise ValueError(f"节点不存在：{node_id}")
+        if bool(args.get("branch_only")):
+            branch_proposal = args.get("dynamic_node")
+            if not isinstance(branch_proposal, dict) or not branch_proposal:
+                raise ValueError("branch_only 需要 dynamic_node 提议")
+            state = self._scene_state(ctx)
+            branch_result = self._materialize_dynamic_branch(
+                ctx,
+                state,
+                node,
+                node_id,
+                ctx.action,
+                branch_proposal,
+                select_next_link(node, state, "pending", ctx.action),
+            )
+            if not branch_result or not branch_result.get("next"):
+                raise ValueError("无法进入动态分支")
+            state["current_node_id"] = branch_result["next"]
+            state.pop("pending_hint", None)
+            self._save_scene_state(ctx, state)
+            return {
+                "node_id": node_id,
+                "next": branch_result["next"],
+                "outcome": "pending",
+                "branch_only": True,
+                "branch_id": branch_result.get("branch_id"),
+            }
 
         # 真实检定结果优先；LLM 规划阶段传入的 pending 只作为兜底。
         outcome = resolve_outcome(
@@ -5455,91 +5792,20 @@ class ToolRegistry:
         ) == node_id:
             # 节点最终结算时只消费一次 pending 提议。
             state.pop("pending_dynamic_node", None)
-        if (
-            isinstance(dynamic_proposal, dict)
-            and dynamic_proposal
-            and original_link is not None
-        ):
-            # LLM 局中提议的新中间场景：只允许在仍有既有后续路径时插入，
-            # 不新增线索/物品/事实；限次并把新节点/事件落库。
-            dynamic_sheet = copy.deepcopy(ctx.run_sheet)
-            source_node = next(
-                (
-                    item
-                    for item in dynamic_sheet.get("key_nodes", [])
-                    if isinstance(item, dict) and item.get("id") == node_id
-                ),
-                None,
+        if isinstance(dynamic_proposal, dict) and dynamic_proposal:
+            branch_result = self._materialize_dynamic_branch(
+                ctx,
+                state,
+                node,
+                node_id,
+                action,
+                dynamic_proposal,
+                original_link,
             )
-            materialized = (
-                materialize_dynamic_node(
-                    dynamic_sheet,
-                    source_node,
-                    original_link,
-                    dynamic_proposal,
-                    turn_id=ctx.turn_id,
-                    max_nodes=settings.story_dynamic_node_max,
-                )
-                if isinstance(source_node, dict)
-                else None
-            )
-            if materialized is not None:
-                ctx.run_sheet = dynamic_sheet
-                dynamic_node = materialized["node"]
-                added_link = next(
-                    (
-                        item
-                        for item in (source_node.get("links") or [])
-                        if isinstance(item, dict)
-                        and item.get("to") == dynamic_node.get("id")
-                    ),
-                    {"to": dynamic_node.get("id"), "kind": "dynamic"},
-                )
-                record_runtime_node(
-                    state,
-                    kind="dynamic",
-                    node=dynamic_node,
-                    source_id=str(node_id),
-                    link=added_link,
-                )
-                link = {"to": dynamic_node["id"], "kind": "dynamic"}
-                created = list(state.get("dynamic_nodes_created") or [])
-                created.append(dynamic_node["id"])
-                state["dynamic_nodes_created"] = created[-10:]
-                self.repo.append_event(
-                    ctx.session,
-                    ctx.room,
-                    "story.node.generated",
-                    "dm",
-                    "dm",
-                    "system",
-                    None,
-                    {
-                        "node_id": dynamic_node["id"],
-                        "source_node_id": node_id,
-                        "target_node_id": dynamic_node.get("links", [{}])[0].get("to"),
-                        "title": dynamic_node.get("title"),
-                        "summary": dynamic_node.get("summary"),
-                        "turn_id": ctx.turn_id,
-                    },
-                    canon=True,
-                )
-            else:
-                self.repo.append_event(
-                    ctx.session,
-                    ctx.room,
-                    "story.node.rejected",
-                    "dm",
-                    "dm",
-                    "system",
-                    None,
-                    {
-                        "source_node_id": node_id,
-                        "reason": "invalid_or_limit",
-                        "turn_id": ctx.turn_id,
-                    },
-                    canon=False,
-                )
+            if branch_result and branch_result.get("next"):
+                branch_nodes = list(branch_result.get("nodes") or [])
+                dynamic_node = branch_nodes[0] if branch_nodes else None
+                link = {"to": branch_result["next"], "kind": "dynamic"}
         replan: dict[str, Any] = {}
         if link is None:
             # 正常路径全部不可用：只有“提示耗尽/重复失败”后才恢复。
@@ -5668,6 +5934,38 @@ class ToolRegistry:
                         + [{"node_id": node_id, **replan}]
                     )[-5:]
         next_node = link.get("to") if link else None
+        branch_active = active_branch(state)
+        if branch_active and node_id in set(branch_active.get("node_ids") or []):
+            record_branch_turn(state, node_id, action)
+            branch_active = active_branch(state)
+            branch_ids = set((branch_active or {}).get("node_ids") or [])
+            if branch_active and (not next_node or str(next_node) not in branch_ids):
+                branch_summary = build_branch_summary(branch_active)
+                finished_branch = finish_branch(
+                    state,
+                    reason="returned",
+                    summary=branch_summary,
+                    next_node_id=str(next_node or ""),
+                )
+                if finished_branch:
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "story.branch.exited",
+                        "table",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "branch_id": finished_branch.get("branch_id"),
+                            "anchor_node_id": finished_branch.get("anchor_node_id"),
+                            "next_node_id": str(next_node or ""),
+                            "turns": int(finished_branch.get("turns") or 0),
+                            "summary": finished_branch.get("summary") or "",
+                            "turn_id": ctx.turn_id,
+                        },
+                        canon=True,
+                    )
         ending = None
         if next_node:
             state["current_node_id"] = next_node

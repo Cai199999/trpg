@@ -64,6 +64,28 @@ def record_runtime_node(
     return overlay
 
 
+def record_runtime_link(
+    state: dict[str, Any], source_id: str, link: dict[str, Any]
+) -> dict[str, Any]:
+    """把运行期新增边写入覆盖层（用于分支链末尾返回边等不伴随新节点的边）。"""
+    overlay = ensure_overlay(state)
+    links_map = dict(overlay.get("links") or {})
+    source_links = list(links_map.get(str(source_id)) or [])
+    link_copy = copy.deepcopy(link)
+    if not any(
+        isinstance(item, dict)
+        and str(item.get("to") or "") == str(link_copy.get("to") or "")
+        and str(item.get("kind") or "") == str(link_copy.get("kind") or "")
+        and str(item.get("condition") or "")
+        == str(link_copy.get("condition") or "")
+        for item in source_links
+    ):
+        source_links.append(link_copy)
+    links_map[str(source_id)] = source_links
+    overlay["links"] = links_map
+    return overlay
+
+
 def record_generated_ending(state: dict[str, Any], ending: dict[str, Any]) -> None:
     overlay = ensure_overlay(state)
     overlay["generated_endings"] = _append_unique(

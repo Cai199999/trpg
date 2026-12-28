@@ -313,3 +313,172 @@ def test_dynamic_node_proposal_is_deferred_across_multi_beat_node() -> None:
     with db_session() as session:
         saved = session.get(Room, room_id)
         assert "pending_dynamic_node" not in (saved.state_json or {})
+
+
+def test_dynamic_branch_agent_chain_suspends_and_resumes_mainline(monkeypatch) -> None:
+    from app.application.dynamic_branch_service import DynamicBranchService
+    from app.domain.dynamic_branch import active_branch, branch_context_payload
+
+    room_id, profile = _generated_room()
+    service = GameService(llm=_QuietLLM())
+    service.start(room_id, profile_id=profile["id"])
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        sheet = copy.deepcopy(room.run_sheet_json or {})
+        node = sheet["key_nodes"][0]
+        node_id = node["id"]
+        original_target = node["links"][0]["to"]
+        state = dict(room.state_json or {})
+        state["current_node_id"] = node_id
+        state["node_beats"] = {
+            node_id: max(1, int(node.get("beats_required") or 1))
+        }
+        service.repo.update_state(session, room, state)
+
+    def fake_plan(self, **kwargs):
+        return {
+            "nodes": [
+                {
+                    "title": "灯塔屋顶",
+                    "summary": "屋顶上有刚留下的水渍脚印。",
+                    "guidance": "确认脚印通向后塔窗台后回到原调查线。",
+                },
+                {
+                    "title": "后塔窗台",
+                    "summary": "窗台上的铁锁有新鲜撬痕。",
+                    "guidance": "记下撬痕后回到原调查线。",
+                },
+            ],
+            "source": "branch_agent",
+            "model": "fake-branch",
+            "usage": {},
+        }
+
+    monkeypatch.setattr(DynamicBranchService, "plan_branch", fake_plan)
+    ctx, room, db = _ctx(service, room_id, profile["id"])
+    try:
+        result = service.tools.execute(
+            ctx,
+            "resolve_node",
+            {
+                "node_id": node_id,
+                "outcome": "success",
+                "dynamic_node": {
+                    "title": "屋顶的湿脚印",
+                    "summary": "玩家离开主线去灯塔屋顶查看脚印。",
+                    "guidance": "查完回到原调查线。",
+                },
+            },
+        )
+    finally:
+        db.__exit__(None, None, None)
+    assert result["ok"] is True, result
+    first_id = result["result"]["next"]
+    assert first_id.startswith("dynamic__")
+    state = dict(room.state_json or {})
+    active = active_branch(state)
+    assert active is not None, state.get("dynamic_branch")
+    assert len(active["node_ids"]) == 2
+    assert active["return_to"] == original_target
+    assert state["current_node_id"] == first_id
+    second_id = active["node_ids"][1]
+
+    with db_session() as session:
+        saved = session.get(Room, room_id)
+        overlay = (saved.state_json or {}).get("session_overlay") or {}
+        branch_nodes = [
+            item
+            for item in (overlay.get("dynamic_nodes") or [])
+            if isinstance(item, dict) and (item.get("dynamic") or {}).get("branch_id")
+        ]
+        assert len(branch_nodes) == 2
+
+    ctx2, room2, db2 = _ctx(service, room_id, profile["id"])
+    try:
+        result2 = service.tools.execute(
+            ctx2,
+            "resolve_node",
+            {"node_id": first_id, "outcome": "success"},
+        )
+    finally:
+        db2.__exit__(None, None, None)
+    assert result2["ok"] is True, result2
+    assert result2["result"]["next"] == second_id
+    assert active_branch(dict(room2.state_json or {})) is not None
+
+    ctx3, room3, db3 = _ctx(service, room_id, profile["id"])
+    try:
+        result3 = service.tools.execute(
+            ctx3,
+            "resolve_node",
+            {"node_id": second_id, "outcome": "success"},
+        )
+    finally:
+        db3.__exit__(None, None, None)
+    assert result3["ok"] is True, result3
+    assert result3["result"]["next"] == original_target
+    final_state = dict(room3.state_json or {})
+    assert final_state["current_node_id"] == original_target
+    assert active_branch(final_state) is None
+    branch_ctx = branch_context_payload(final_state)
+    assert branch_ctx["active"] is None
+    assert branch_ctx["recent"]
+    assert "灯塔屋顶" in branch_ctx["recent"][-1]["summary"]
+
+    event_types = [event["type"] for event in service.get_events(room_id)]
+    assert "story.branch.entered" in event_types
+    assert "story.branch.exited" in event_types
+
+
+def test_offpath_action_deterministically_enters_branch_without_resolving_anchor(
+    monkeypatch,
+) -> None:
+    from app.application.dynamic_branch_service import (
+        DynamicBranchService,
+        is_offpath_action,
+    )
+    from app.config import settings
+    from app.domain.dynamic_branch import active_branch
+
+    assert is_offpath_action("我离开这里去外面看看", {"title": "钟楼门厅"}, "move")
+    assert not is_offpath_action("我检查钟楼门厅的壁炉", {"title": "钟楼门厅"}, "investigate")
+
+    room_id, profile = _generated_room()
+    service = GameService(llm=_QuietLLM())
+    service.start(room_id, profile_id=profile["id"])
+    monkeypatch.setattr(settings, "llm_provider", "openai_compatible")
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr(settings, "story_dynamic_branch_enabled", True)
+
+    monkeypatch.setattr(
+        DynamicBranchService,
+        "plan_branch",
+        lambda self, **kwargs: {
+            "nodes": [
+                {
+                    "title": "灯塔外的仓库",
+                    "summary": "仓库门缝里透出微弱灯光。",
+                    "guidance": "查看后回到原主线。",
+                }
+            ],
+            "source": "branch_agent",
+            "model": "fake-branch",
+            "usage": {},
+        },
+    )
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        state = dict(room.state_json or {})
+        anchor_id = str(state.get("current_node_id") or "")
+        assert anchor_id
+
+    service.act(room_id, "我离开这里，去外面仓库看看", profile_id=profile["id"])
+    with db_session() as session:
+        room = session.get(Room, room_id)
+        state = dict(room.state_json or {})
+    active = active_branch(state)
+    assert active is not None, state.get("dynamic_branch")
+    assert active["anchor_node_id"] == anchor_id
+    assert anchor_id not in (state.get("resolved_nodes") or [])
+    assert str(state.get("current_node_id") or "").startswith("dynamic__")
+    assert active["node_titles"] == ["灯塔外的仓库"]

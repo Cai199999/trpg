@@ -139,9 +139,34 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         max_tokens_settings=("action_option_max_tokens",),
         prompt_builder="ActionOptionAgent._generate_with_llm",
         notes=(
-            "只读当前叙事生成最多 3 个行动提示；后台预热并按叙事缓存；"
-            "失败返回空，不影响主回合；暂无独立 trace/usage 落库。"
+            "读取可见节点/线索/NPC/道具/检定状态与当前叙事生成最多 3 个结构化行动提示；"
+            "后台预热并按叙事+可见状态缓存；失败返回空，不影响主回合；"
+            "调用用量写入 llm_usage_record（purpose=action_option）。"
         ),
+    ),
+    AgentSpec(
+        id="branch.agent",
+        name="动态分支 Agent",
+        kind="llm",
+        modes=("coc", "dnd", "custom"),
+        service="app.application.dynamic_branch_service:DynamicBranchService",
+        entrypoints=(
+            "resolve_node(dynamic_node) 触发动态分支",
+            "story.branch.entered / story.node.generated / story.branch.exited",
+        ),
+        debug_endpoints=(
+            "GET /api/v1/rooms/{id}（state.dynamic_branch）",
+            "GET /api/v1/quality-platform/llm-usage?ref_type=dynamic_branch",
+        ),
+        model_setting="branch_agent_model",
+        max_tokens_settings=("branch_agent_max_tokens",),
+        prompt_builder="DynamicBranchService.build_branch_messages",
+        notes=(
+            "进入剧本外分支时由主线挂起后委派，生成 1..N 个临时节点并保证返回主线；"
+            "不新增核心线索/关键道具/永久事实；用量写入 llm_usage_record"
+            "（purpose=branch_agent:plan）。"
+        ),
+        flywheel_scope="branch_agent",
     ),
     AgentSpec(
         id="item.agent",

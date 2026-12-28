@@ -17,6 +17,7 @@ import httpx
 from sqlalchemy import select
 
 from app.application.ai_director_agent import AIDirectorAgent
+from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.db.models import Event, Room
 from app.infrastructure.db.session import db_session
@@ -64,6 +65,20 @@ def public_party_members(session, room_id: int, members) -> list[dict[str, Any]]
             }
         )
     return party
+
+
+def _record_ai_player_usage(
+    payload: dict[str, Any],
+    data: dict[str, Any],
+    action: str,
+    **metadata: Any,
+) -> None:
+    record_llm_usage(
+        purpose="ai_player",
+        model=str(payload.get("model") or ""),
+        usage=(data or {}).get("usage"),
+        metadata={"action": action, **metadata},
+    )
 
 
 class AIPlayerService:
@@ -273,7 +288,11 @@ class AIPlayerService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = str(response.json()["choices"][0]["message"]["content"])
+            data = response.json()
+            _record_ai_player_usage(
+                payload, data, "speaker", room=str(payload.get("room") or "")[:120]
+            )
+            content = str(data["choices"][0]["message"]["content"])
         start = content.find("{")
         end = content.rfind("}")
         if start < 0 or end <= start:
@@ -426,7 +445,11 @@ class AIPlayerService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            data = response.json()
+            _record_ai_player_usage(
+                payload, data, "vote", room=str(payload.get("room") or "")[:120]
+            )
+            content = data["choices"][0]["message"]["content"]
         text = str(content or "").strip()
         start = text.find("{")
         end = text.rfind("}")
@@ -546,7 +569,11 @@ class AIPlayerService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            data = response.json()
+            _record_ai_player_usage(
+                payload, data, "intro", room=str(payload.get("room") or "")[:120]
+            )
+            content = data["choices"][0]["message"]["content"]
         return " ".join(str(content or "").split()).strip()
 
     def reply_to_player(
@@ -650,7 +677,11 @@ class AIPlayerService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            data = response.json()
+            _record_ai_player_usage(
+                payload, data, "reply", room=str(payload.get("room") or "")[:120]
+            )
+            content = data["choices"][0]["message"]["content"]
         return " ".join(str(content or "").split()).strip()
 
     def _generate_simple_action(
@@ -717,7 +748,11 @@ class AIPlayerService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            data = response.json()
+            _record_ai_player_usage(
+                payload, data, "simple_action", room=str(payload.get("room") or "")[:120]
+            )
+            content = data["choices"][0]["message"]["content"]
         return " ".join(str(content or "").split()).strip()[:160]
 
     def _generate_turn(
@@ -794,7 +829,11 @@ class AIPlayerService:
                 headers=headers,
             )
             response.raise_for_status()
-            content = response.json()["choices"][0]["message"]["content"]
+            data = response.json()
+            _record_ai_player_usage(
+                payload, data, "turn", room=str(payload.get("room") or "")[:120]
+            )
+            content = data["choices"][0]["message"]["content"]
         text = str(content or "").strip()
         start = text.find("{")
         end = text.rfind("}")

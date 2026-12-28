@@ -217,6 +217,7 @@ LAYERS: list[dict[str, Any]] = [
             "app/domain/story_briefing.py",
             "app/domain/story_truth.py",
             "app/domain/story_depth.py",
+            "app/domain/story_generation_gate.py",
             "app/domain/story_planning.py",
             "app/domain/story_foreshadow.py",
             "app/domain/prompt_layers.py",
@@ -452,6 +453,8 @@ LAYERS: list[dict[str, Any]] = [
             "app/domain/intent_labels.py",
             "app/application/guide_policy.py",
             "app/application/replan_service.py",
+            "app/application/dynamic_branch_service.py",
+            "app/domain/dynamic_branch.py",
             "app/domain/narration_pacing.py",
             "app/domain/narrative_signals.py",
             "app/domain/choice_options.py",
@@ -461,7 +464,7 @@ LAYERS: list[dict[str, Any]] = [
         "entrypoints": [
             "TurnSnapshot.intent_label / guide_* / replan_mode",
             "事件 hint.offered / guide.exhausted / replan.applied / "
-            "recovery.node.created",
+            "recovery.node.created / story.branch.entered / story.branch.exited",
         ],
         "depends_on": ["L5", "L6"],
         "signals": [
@@ -546,6 +549,8 @@ LAYERS: list[dict[str, Any]] = [
             "app/application/story_consistency_service.py",
             "app/application/other_eval_platform.py",
             "app/application/narrative_data_platform.py",
+            "app/application/llm_usage_service.py",
+            "app/application/branch_eval_platform.py",
             "app/domain/narrative_quality_platform.py",
         ],
         "resources": [],
@@ -557,6 +562,8 @@ LAYERS: list[dict[str, Any]] = [
             "POST /api/v1/quality-platform/evaluations",
             "POST /api/v1/quality-platform/evaluations/{id}/rewrite",
             "GET /api/v1/quality-platform/summary",
+            "GET /api/v1/quality-platform/llm-usage",
+            "POST /api/v1/quality-platform/branch-evaluations",
             "GET /api/v1/quality-platform/other-evaluations",
             "GET /api/v1/quality-platform/experiences/active-context",
             "POST /api/v1/quality-platform/experiences",
