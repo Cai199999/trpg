@@ -1,0 +1,41 @@
+{
+  "generated_at": "2026-12-29T03:11:29.505Z",
+  "base_url": "http://127.0.0.1:8900",
+  "quality_base_url": "http://127.0.0.1:36663",
+  "browser": "/home/admin1/.cache/ms-playwright/chromium-1254/chrome-linux64/chrome",
+  "steps": {
+    "home": {
+      "passed": true,
+      "status": 200,
+      "title": "trpg-agent · CoC / DnD / 自定义",
+      "text_preview": "欢迎来到 TRPG-AGENT\n\n登录 / 注册\n\n登录后进入三条独立档案；也可以先用 demo 账号体验。\n\n登录\n注册\n先用 demo 账号进入"
+    },
+    "quality_platform": {
+      "passed": true,
+      "status": 200,
+      "title": "叙事质量中台 · trpg-agent",
+      "text_preview": "NARRATIVE QUALITY MIDDLE PLATFORM\n\n叙事质量中台\nrubric narrative_quality.v1 · prompt narrative_quality_eval.v1 · 子中台：故事测评中台 / 其他测评中台 / 故事链路测评中台 / 数据子中台\n刷新数据\n返回平台\n0\n故事制品\n0\n评测次数\n0\n通过数\n—\n平均分\n0\n复评关联\n0\n脱敏经验\n提交完整故事 .md\n每次评测使用独立上下文\n使用真实模型评测\n评测后自动改写并复评\n加入评测任务队列\n\n任务队列\n刷新任务\n暂无任务\n故事链路测评中台（基线根链 / 运行期新链）\n评测 0 · 通过 0 ·"
+    },
+    "full_room_flow": {
+      "passed": true,
+      "room_title": "UI 冒烟房间 1798513892731",
+      "story_chain_toggle_visible": true,
+      "story_chain_default_checked": true,
+      "story_chain_toggle_saved": true
+    },
+    "mobile_layout": {
+      "passed": true,
+      "horizontal_overflow_px": 0
+    },
+    "interactive_smoke": {
+      "passed": true,
+      "button_count": 15
+    }
+  },
+  "page_errors": [],
+  "console_errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "passed": true
+}

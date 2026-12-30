@@ -182,6 +182,8 @@ def test_generated_ai_character_is_complete_hidden_and_regeneratable() -> None:
         assert member["character_occupation"]
         assert member["character_summary"]
         assert member["pending_character"] is False
+        assert member["character_preset"] is False
+        assert member["character_regeneratable"] is True
 
     # 房主不能手动调整 AI 玩家角色，只能重新生成。
     with pytest.raises(GameError) as exc:
@@ -446,6 +448,10 @@ def test_frontends_support_session_restore_and_ai_regenerate() -> None:
     assert "重新生成角色" in legacy
     assert "character_summary" in legacy
     assert "character_occupation" in react
+    assert "character_regeneratable" in legacy
+    assert "character_regeneratable" in react
+    assert "character_preset" in legacy
+    assert "character_preset" in react
     assert "重新生成角色" in react
     assert "/regenerate" in lobby_api
     assert "cursor-waiting" in Path("app/static/style.css").read_text(encoding="utf-8")

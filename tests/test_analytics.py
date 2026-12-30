@@ -305,7 +305,11 @@ def test_feedback_is_stored_and_aggregated() -> None:
 
     with db_session() as session:
         rows = list(
-            session.scalars(select(Feedback).where(Feedback.room_id == room_id)).all()
+            session.scalars(
+                select(Feedback)
+                .where(Feedback.room_id == room_id)
+                .order_by(Feedback.id)
+            ).all()
         )
     assert len(rows) == 2
     assert rows[0].profile_id_hash != str(profile["id"])

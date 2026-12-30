@@ -1,0 +1,698 @@
+{
+  "schema_version": "agent_runtime_acceptance.v1",
+  "work_item": "P1-1 Agent Runtime 显式状态机/图编排抽离",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/agent_runtime_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "ai_host_no_start_or_action_error": true,
+    "ai_host_ending_reached": true,
+    "ai_host_checks_resolved": true,
+    "ai_host_clues_gained": true,
+    "ai_host_tool_calls_recorded": true,
+    "ai_host_runtime_runs_completed": true,
+    "ai_host_runtime_full_node_graph": true,
+    "ai_host_runtime_checkpoints": true,
+    "ai_host_runtime_snapshots": true,
+    "ai_host_runtime_replay_ok": true,
+    "ai_host_stale_run_recovered": true,
+    "ai_host_recovery_resume_and_replay": true,
+    "ai_host_control_runtime_disabled_no_run": true,
+    "human_kp_no_start_or_action_error": true,
+    "human_kp_ending_reached": true,
+    "human_kp_checks_resolved": true,
+    "human_kp_clues_gained": true,
+    "human_kp_tool_calls_recorded": true,
+    "human_kp_runtime_runs_completed": true,
+    "human_kp_runtime_full_node_graph": true,
+    "human_kp_runtime_checkpoints": true,
+    "human_kp_runtime_snapshots": true,
+    "human_kp_runtime_replay_ok": true,
+    "human_kp_stale_run_recovered": true,
+    "human_kp_recovery_resume_and_replay": true,
+    "human_kp_gm_assist_real_llm": true,
+    "performance_comparison_recorded": true
+  },
+  "scenarios": {
+    "ai_host": {
+      "label": "ai_host",
+      "room_id": 1,
+      "room_status": "ended",
+      "current_node": "kn_05",
+      "ending_id": "ending_break_lens",
+      "ending_reached": true,
+      "clues": [
+        "clue_01",
+        "clue_03",
+        "clue_04"
+      ],
+      "action_log": [
+        {
+          "turn": 1,
+          "action": "我检查地下室铁门的门锁与抓痕，用力撬开铁门",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 9113.0,
+          "node_before": "kn_01",
+          "node_after": "kn_02",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 1,
+          "runtime_runs": [
+            {
+              "run_id": 2,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 2226.2,
+            "narrate_ms": 2344.8,
+            "total_ms": 9017.3
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 2,
+          "action": "我调查守塔人的日志，寻找红白黑顺序的记录",
+          "choice": null,
+          "runtime_enabled": false,
+          "error": "",
+          "elapsed_ms": 11918.5,
+          "node_before": "kn_02",
+          "node_after": "kn_03",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 1,
+          "runtime_runs": [],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 3112.2,
+            "narrate_ms": 5625.8,
+            "total_ms": 11842.1
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": false
+        },
+        {
+          "turn": 3,
+          "action": "我点亮灯塔控制台，按日志顺序拨动开关",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 15059.9,
+          "node_before": "kn_03",
+          "node_after": "kn_04",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 2,
+          "runtime_runs": [
+            {
+              "run_id": 3,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 2759.7,
+            "narrate_ms": 6098.9,
+            "total_ms": 14972.7
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 4,
+          "action": "我下到海蚀洞查看回声和石壁上的抓痕",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 8743.2,
+          "node_before": "kn_04",
+          "node_after": "kn_05",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 3,
+          "runtime_runs": [
+            {
+              "run_id": 4,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 2798.9,
+            "narrate_ms": 2436.4,
+            "total_ms": 8661.0
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 5,
+          "action": "我熄灭灯塔，放走下面的东西",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 13678.9,
+          "node_before": "kn_05",
+          "node_after": "kn_05",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 3,
+          "runtime_runs": [
+            {
+              "run_id": 5,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 3072.9,
+            "narrate_ms": 4695.1,
+            "total_ms": 13472.4
+          },
+          "snapshot_tool_calls": [],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 6,
+          "action": "我打碎灯芯，结束这一切",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 9757.3,
+          "node_before": "kn_05",
+          "node_after": "kn_05",
+          "ending_id": "ending_break_lens",
+          "room_status": "ended",
+          "clues_count": 3,
+          "runtime_runs": [
+            {
+              "run_id": 6,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 3694.2,
+            "narrate_ms": 2852.5,
+            "total_ms": 9594.1
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        }
+      ],
+      "control_turn": {
+        "turn": 2,
+        "action": "我调查守塔人的日志，寻找红白黑顺序的记录",
+        "choice": null,
+        "runtime_enabled": false,
+        "error": "",
+        "elapsed_ms": 11918.5,
+        "node_before": "kn_02",
+        "node_after": "kn_03",
+        "ending_id": null,
+        "room_status": "playing",
+        "clues_count": 1,
+        "runtime_runs": [],
+        "snapshot_phase_timings_ms": {
+          "plan_ms": 3112.2,
+          "narrate_ms": 5625.8,
+          "total_ms": 11842.1
+        },
+        "snapshot_tool_calls": [
+          "check_skill",
+          "resolve_node"
+        ],
+        "snapshot_has_runtime": false
+      },
+      "recovery": {
+        "stale_run_id": 1,
+        "recovered_status": "interrupted",
+        "recovered_error_code": "AGENT_RUN_STALE",
+        "resume_node": "load_context",
+        "after_load_node": "plan",
+        "final_status": "completed",
+        "final_outcome": "short_circuit",
+        "replay_ok": true,
+        "events": [
+          "run.created",
+          "run.interrupted",
+          "run.resumed",
+          "node.completed",
+          "run.short_circuited"
+        ]
+      },
+      "runtime": {
+        "all_room_runs": 6,
+        "primary_run_ids": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "completed_runs": 5,
+        "full_graph_runs": 5,
+        "replay_ok_runs": 5,
+        "checkpoint_counts": [
+          7,
+          7,
+          7,
+          7,
+          7
+        ],
+        "snapshots": 5,
+        "snapshots_with_runtime": 5,
+        "snapshot_tool_calls": 8,
+        "tool_call_events": 9
+      },
+      "events": {
+        "narrative_completed": 7,
+        "check_resolved": 5,
+        "check_resolved_with_state": 5,
+        "llm_fallback": 0
+      },
+      "error": "",
+      "ai_host": true,
+      "start_error": "",
+      "start_elapsed_ms": 9451.9
+    },
+    "human_kp_assist": {
+      "label": "human_kp_assist",
+      "room_id": 2,
+      "room_status": "ended",
+      "current_node": "kn_05",
+      "ending_id": "ending_break_lens",
+      "ending_reached": true,
+      "clues": [
+        "clue_04",
+        "clue_05"
+      ],
+      "action_log": [
+        {
+          "turn": 1,
+          "action": "我检查地下室铁门的门锁与抓痕，用力撬开铁门",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 13197.5,
+          "node_before": "kn_01",
+          "node_after": "kn_02",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 0,
+          "runtime_runs": [
+            {
+              "run_id": 8,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 3205.1,
+            "narrate_ms": 5138.1,
+            "total_ms": 12993.7
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 2,
+          "action": "我调查守塔人的日志，寻找红白黑顺序的记录",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 11298.4,
+          "node_before": "kn_02",
+          "node_after": "kn_03",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 0,
+          "runtime_runs": [
+            {
+              "run_id": 9,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 3079.1,
+            "narrate_ms": 5157.7,
+            "total_ms": 11197.3
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 3,
+          "action": "我点亮灯塔控制台，按日志顺序拨动开关",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 10840.8,
+          "node_before": "kn_03",
+          "node_after": "kn_04",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 0,
+          "runtime_runs": [
+            {
+              "run_id": 10,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 2711.3,
+            "narrate_ms": 5378.4,
+            "total_ms": 10722.5
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 4,
+          "action": "我下到海蚀洞查看回声和石壁上的抓痕",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 9105.4,
+          "node_before": "kn_04",
+          "node_after": "kn_05",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 1,
+          "runtime_runs": [
+            {
+              "run_id": 11,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 2680.3,
+            "narrate_ms": 3100.9,
+            "total_ms": 8968.2
+          },
+          "snapshot_tool_calls": [
+            "move_token",
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 5,
+          "action": "我熄灭灯塔，放走下面的东西",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 17985.7,
+          "node_before": "kn_05",
+          "node_after": "kn_05",
+          "ending_id": null,
+          "room_status": "playing",
+          "clues_count": 1,
+          "runtime_runs": [
+            {
+              "run_id": 12,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 3507.4,
+            "narrate_ms": 4596.6,
+            "total_ms": 17880.2
+          },
+          "snapshot_tool_calls": [],
+          "snapshot_has_runtime": true
+        },
+        {
+          "turn": 6,
+          "action": "我打碎灯芯，结束这一切",
+          "choice": null,
+          "runtime_enabled": true,
+          "error": "",
+          "elapsed_ms": 13019.0,
+          "node_before": "kn_05",
+          "node_after": "kn_05",
+          "ending_id": "ending_break_lens",
+          "room_status": "ended",
+          "clues_count": 2,
+          "runtime_runs": [
+            {
+              "run_id": 13,
+              "status": "completed",
+              "current_node": "persist",
+              "state_version": 7,
+              "outcome": "completed",
+              "completed_nodes": [
+                "load_context",
+                "plan",
+                "tool_loop",
+                "validate",
+                "narrate",
+                "persist"
+              ],
+              "checkpoint_count": 7
+            }
+          ],
+          "snapshot_phase_timings_ms": {
+            "plan_ms": 2903.3,
+            "narrate_ms": 3096.6,
+            "total_ms": 12910.3
+          },
+          "snapshot_tool_calls": [
+            "check_skill",
+            "resolve_node"
+          ],
+          "snapshot_has_runtime": true
+        }
+      ],
+      "control_turn": null,
+      "recovery": {
+        "stale_run_id": 7,
+        "recovered_status": "interrupted",
+        "recovered_error_code": "AGENT_RUN_STALE",
+        "resume_node": "load_context",
+        "after_load_node": "plan",
+        "final_status": "completed",
+        "final_outcome": "short_circuit",
+        "replay_ok": true,
+        "events": [
+          "run.created",
+          "run.interrupted",
+          "run.resumed",
+          "node.completed",
+          "run.short_circuited"
+        ]
+      },
+      "runtime": {
+        "all_room_runs": 7,
+        "primary_run_ids": [
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "completed_runs": 6,
+        "full_graph_runs": 6,
+        "replay_ok_runs": 6,
+        "checkpoint_counts": [
+          7,
+          7,
+          7,
+          7,
+          7,
+          7
+        ],
+        "snapshots": 6,
+        "snapshots_with_runtime": 6,
+        "snapshot_tool_calls": 11,
+        "tool_call_events": 10
+      },
+      "events": {
+        "narrative_completed": 7,
+        "check_resolved": 5,
+        "check_resolved_with_state": 5,
+        "llm_fallback": 0
+      },
+      "error": "",
+      "dm_mode": true,
+      "player_profile_id": 4,
+      "start_error": "",
+      "start_elapsed_ms": 4493.5,
+      "gm_assist": {
+        "source": "llm_kp_assist",
+        "elapsed_ms": 3344.2,
+        "reply_preview": "玩家已看见来处，调查线索足够，下一步宜把重心从“再查什么”转向“谁承受代价”。可让守塔人在顶层保持滴水、背对众人，只回答与海底深度有关的话，用“水涨到哪一层了”这类主动提问压迫他们，而不是复述抓痕与石板的旧信息。\n\n节奏上建议分两段：先给一个短促的时间压力（湿脚印从后门延伸到顶层、海水漫到第几级石阶），再让守塔人说出半句涉及代价的话，剩下半句由他回避或由众人亲眼看到。若玩家想确认他是否仍可信任，可让他当着面拒绝看灯，或对海蚀洞方向做出身体反应——用动作和延迟回应，而不是直接坦",
+        "event_seq": 80,
+        "adopted": true
+      }
+    }
+  },
+  "performance": {
+    "runtime_on_turns": 5,
+    "runtime_on_mean_elapsed_ms": 11270.5,
+    "runtime_on_total_phase_ms": [
+      9017.3,
+      14972.7,
+      8661.0,
+      13472.4,
+      9594.1
+    ],
+    "runtime_off_control": {
+      "turn": 2,
+      "elapsed_ms": 11918.5,
+      "phase_ms": {
+        "plan_ms": 3112.2,
+        "narrate_ms": 5625.8,
+        "total_ms": 11842.1
+      },
+      "runtime_runs_created": 0
+    },
+    "note": "真实模型延迟受推理 token/网络波动影响；关闭对照回合仅用于给出同一房间内运行时开销/相位耗时的量级参考，不代表严格同题 A/B。"
+  }
+}

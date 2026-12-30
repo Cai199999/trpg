@@ -1,9 +1,8 @@
-"""跨 SQLite / MySQL 的迁移默认值。
+"""MySQL 迁移默认值。
 
-SQLite 接受 `DEFAULT '[]'` / `DEFAULT ''`；
 MySQL 8.0.13+ 的 JSON/TEXT 默认值必须是表达式，例如
-`DEFAULT (JSON_ARRAY())`、`DEFAULT ('')`。迁移里统一通过本模块生成，
-避免为了换库重写历史迁移。
+`DEFAULT (JSON_ARRAY())`、`DEFAULT ('')`。迁移里统一通过本模块生成；
+非 MySQL 方言直接拒绝，禁止项目回退 SQLite。
 """
 
 from __future__ import annotations
@@ -18,10 +17,14 @@ def _dialect_name(bind: Any) -> str:
     return str(getattr(dialect, "name", "") or "")
 
 
+def _require_mysql(bind: Any) -> None:
+    if _dialect_name(bind) != "mysql":
+        raise RuntimeError("数据库迁移只支持 MySQL（禁止使用 SQLite）")
+
+
 def json_default(bind: Any, value: str = "[]") -> Any:
     """JSON 列的 server_default。"""
-    if _dialect_name(bind) != "mysql":
-        return value
+    _require_mysql(bind)
     text = str(value).strip()
     if text == "[]":
         return sa.text("(JSON_ARRAY())")
@@ -32,6 +35,5 @@ def json_default(bind: Any, value: str = "[]") -> Any:
 
 def text_default(bind: Any, value: str = "") -> Any:
     """TEXT 列的 server_default。"""
-    if _dialect_name(bind) != "mysql":
-        return value
+    _require_mysql(bind)
     return sa.text(f"({value!r})")

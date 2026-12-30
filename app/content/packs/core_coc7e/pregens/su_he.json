@@ -1,0 +1,68 @@
+{
+  "id": "su_he",
+  "name": "苏禾",
+  "sheet": {
+    "name": "苏禾",
+    "occupation": "电台录音师",
+    "avatar": "/static/images/avatar-detective.svg",
+    "age": 31,
+    "gender": "女",
+    "luck": 50,
+    "characteristics": {
+      "str": 45,
+      "con": 50,
+      "siz": 50,
+      "dex": 55,
+      "app": 55,
+      "int": 70,
+      "pow": 60,
+      "edu": 65
+    },
+    "skills": {
+      "listen": 70,
+      "spot_hidden": 55,
+      "library_use": 60,
+      "psychology": 50,
+      "fast_talk": 55,
+      "persuade": 45,
+      "occult": 20,
+      "first_aid": 35,
+      "dodge": 30
+    },
+    "combat": {
+      "weapons": [],
+      "armor": 0,
+      "conditions": []
+    },
+    "mythos": {
+      "cthulhu_mythos": 0,
+      "sanity_effects": []
+    },
+    "inventory": [
+      "便携录音机",
+      "备用磁带",
+      "手电",
+      "采访本"
+    ],
+    "background": {
+      "personal_description": "周砚在电台的旧搭档，擅长在杂音里辨认人声。周砚失踪前寄给她一盘没有标签的磁带，她一直没敢把磁带放回观测站的广播机。",
+      "ideology": "声音不会说谎，但剪辑会。"
+    },
+    "secret_line": "我收到过周砚寄来的空白磁带，里面有一段他让我在退潮前放回广播机的话；我没报警，也没告诉陈渡，我怕名单上已经写了我。",
+    "key_connections": "周砚——旧搭档；陈渡——修录音机时认识的渔港师傅",
+    "important_person": "周砚",
+    "meaningful_place": "退潮观测站广播室",
+    "precious_item": "空白磁带",
+    "voice": {
+      "tone": "冷静、习惯先听再说",
+      "sample_lines": [
+        "先别说话，让我听清楚。",
+        "这段杂音里有第二个人声。"
+      ]
+    },
+    "solo_hook": {
+      "trigger": "独自播放空白磁带",
+      "private_clue": "磁带在静音段藏着一句极轻的录音：别让广播念完第五个名字。"
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "schema_version": "roleplay_story_chain_acceptance.v1",
+  "work_item": "14.10 饰演模式新链生成策略与临时分支边界",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/roleplay_story_chain_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "roleplay.policy_disabled_persistent_chain": true,
+    "roleplay.propose_story_chain_blocked": true,
+    "roleplay.temporary_branch_entered_return_mode": true,
+    "roleplay.temporary_return_restores_mainline": true,
+    "roleplay.temp_summary_retained": true,
+    "roleplay.existing_ending_reached": true,
+    "roleplay.secret_line_untouched": true,
+    "roleplay.no_llm_fallback": true,
+    "investigation.propose_queued": true,
+    "investigation.async_chain_processed": true,
+    "investigation.chain_quality_gate_present": true,
+    "investigation.chain_event_recorded": true
+  },
+  "roleplay": {
+    "room_id": 1,
+    "policy": {
+      "story_chain_enabled": false,
+      "story_chain_can_enable": false,
+      "story_chain_disabled_code": "STORY_CHAIN_DISABLED_FOR_PLAY_MODE",
+      "temporary_branch_enabled": true
+    },
+    "propose_blocked": {
+      "ok": false,
+      "error": "STORY_CHAIN_DISABLED_FOR_PLAY_MODE: 饰演模式不启用持久新链/新结局；仅保留临时发散（回到原主线）与既有结局"
+    },
+    "temp_branch": {
+      "entered": true,
+      "mode": "return",
+      "returned": true,
+      "return_target": "kn_02a",
+      "branch_titles": [
+        "岔路：退潮后的旧栈桥",
+        "灯光下的渔具与湿痕",
+        "潮声逼近，回望灯塔"
+      ],
+      "restored_canon_state": true
+    },
+    "ending": {
+      "ending_id": "ending_escape",
+      "existing_ending_ids": [
+        "ending_true",
+        "ending_bond",
+        "ending_ally",
+        "ending_escape",
+        "ending_cost",
+        "ending_doom",
+        "ending_failure"
+      ],
+      "existing_ending_reached": true,
+      "turns_after_return": 4,
+      "error": ""
+    },
+    "secret_line_untouched": true,
+    "fallback_events": 0
+  },
+  "investigation": {
+    "room_id": 2,
+    "triggered": {
+      "ok": true,
+      "result": {
+        "queued": true,
+        "chain_id": "chain__1",
+        "status": "generating",
+        "job_id": 1,
+        "nested": false,
+        "play_mode": "investigation"
+      }
+    },
+    "chain_id": "chain__1",
+    "processed": true,
+    "chain": {
+      "chain_id": "chain__1",
+      "mode": "persistent",
+      "status": "active",
+      "quality_report": {
+        "stage": "generation",
+        "issues": [],
+        "passed": true,
+        "failed_codes": [],
+        "schema_version": "story_chain_quality.v1"
+      },
+      "node_ids": [
+        "dynamic__kn_01__1",
+        "dynamic__kn_01__2",
+        "dynamic__kn_01__3"
+      ]
+    },
+    "events": [
+      "story.chain.ready"
+    ]
+  }
+}

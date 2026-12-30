@@ -1,0 +1,642 @@
+{
+  "schema_version": "1.0",
+  "id": "the_ebbtide_station",
+  "preset_tier": "semi",
+  "title": "退潮电台",
+  "genre": "cosmic_horror",
+  "tone": "潮湿、克制、回声感",
+  "content_rating": "mature",
+  "difficulty": "standard",
+  "ruleset": {
+    "id": "coc7e",
+    "version": "1.0",
+    "character_schema_version": "1.0"
+  },
+  "duration": {
+    "target_min": 60,
+    "hard_max_min": 90,
+    "acts": [
+      {
+        "id": "act1",
+        "budget_min": 15
+      },
+      {
+        "id": "act2",
+        "budget_min": 30
+      },
+      {
+        "id": "act3",
+        "budget_min": 15
+      }
+    ]
+  },
+  "players": {
+    "min": 1,
+    "recommended": 2,
+    "max": 4
+  },
+  "premise": "废弃的退潮观测站每逢退潮会自动播报一段失踪者的最后录音；最近一次播报里，却出现了还活着的人名。调查者要在下一场大潮封路前查清广播来源，以及前任观测员周砚的下落。",
+  "opening": "大潮退去，通往旧观测站的盐道露出海面。站里的广播塔忽然亮起红灯，沙沙声后播出一个还没失踪的男孩的名字。看守潮位的何阿婆说，上一次退潮后，周砚就没有离开过观测站。你们下一步做什么？",
+  "character_requirements": {
+    "minimums": {
+      "str": 40,
+      "con": 40,
+      "siz": 40,
+      "dex": 40,
+      "app": 40,
+      "int": 45,
+      "pow": 45,
+      "edu": 40
+    },
+    "recommended": {
+      "str": 45,
+      "con": 45,
+      "siz": 45,
+      "dex": 45,
+      "app": 42,
+      "int": 55,
+      "pow": 55,
+      "edu": 50
+    },
+    "party": [
+      {
+        "attribute": "int",
+        "min": 50,
+        "at_least": 1
+      },
+      {
+        "attribute": "pow",
+        "min": 50,
+        "at_least": 1
+      }
+    ],
+    "notes": "所有人 INT/POW ≥ 45；队伍中至少 1 人 INT ≥ 50，至少 1 人 POW ≥ 50。"
+  },
+  "npcs": [
+    {
+      "id": "he_apo",
+      "name": "何阿婆",
+      "role": "潮位看守人",
+      "knowledge": [
+        "观测站只在退潮时自动播报，涨潮前必须有人离开盐道",
+        "最近失踪的三名渔民都在广播里念到过名字",
+        "周砚失踪前一直在修地下潮钟室的门锁",
+        "观测站地下有一口不放水的盐井"
+      ],
+      "secret": "她一直保留着潮钟罩的钥匙，也知道名字被刻进铜环的人会被潮水带走；她假装忘记钥匙放在哪里，是怕有人启动潮钟。",
+      "reply": "何阿婆把潮位本压在盐罐下，眯眼看向广播塔：退潮才有声，涨潮前都得走。周砚？他最后总往地下盐井跑，说潮声在录还没发生的事。那孩子的名字……你们最好当没听见。",
+      "goal": "守住潮钟的秘密，避免再有人把名字刻进铜环。",
+      "attitude": "慢条斯理、回避核心问题；被追问钥匙或盐井时用潮位和天气岔开。"
+    },
+    {
+      "id": "chen_du",
+      "name": "陈渡",
+      "role": "渔港修船匠",
+      "knowledge": [
+        "广播里的男孩陈小满是他的儿子，最近总说被退潮声叫醒",
+        "旧观测站地下潮钟室在二十年前曾停过一次潮暴",
+        "周砚失踪前找他修过一台手提录音机"
+      ],
+      "secret": "年轻时他曾把自己的名字借给潮钟一次，换来一场风暴提前结束；他知道代价是名字会一直留在铜环上，所以不敢再靠近观测站。",
+      "reply": "陈渡手里的扳手停了一下：小满只是夜里做梦，跟广播没关系。周砚那台录音机我修过，里面只有潮声。观测站地下的门？老一辈说过，潮钟响的时候不能应声。",
+      "goal": "保住儿子陈小满，不让别人把他带进观测站。",
+      "attitude": "急躁、护短；提到儿子时语气变硬，提到旧船票时沉默。"
+    }
+  ],
+  "key_nodes": [
+    {
+      "id": "kn_01",
+      "title": "观测站铁门",
+      "scene_id": "gate",
+      "required_facts": [
+        "观测站铁门内侧凝着盐粒，门锁没有被撬开的痕迹，像是有人从里面反锁后离开。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "spot_hidden",
+              "gte": 45
+            },
+            {
+              "skill": "listen",
+              "gte": 45
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_02",
+          "kind": "clue",
+          "bridge": "门缝里漏出广播室的电流声",
+          "condition": "kn_01_resolved"
+        },
+        {
+          "to": "kn_02b",
+          "kind": "clue",
+          "bridge": "盐渍脚印通向观测站侧面的潮位井",
+          "condition": "kn_01_resolved",
+          "keywords": [
+            "潮位井",
+            "盐井",
+            "水位",
+            "地下水",
+            "侧面"
+          ]
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "entered_station"
+        ],
+        "critical_success": [
+          "entered_station",
+          "saw_salt_tracks"
+        ]
+      },
+      "guidance": {
+        "story": "铁门内侧凝着盐粒，门缝里传出广播的电流声。",
+        "standard": "需要侦查或聆听确认门后的动静。",
+        "hardcore": "在门口停留太久，广播声会突然叫出你的名字。"
+      }
+    },
+    {
+      "id": "kn_02",
+      "title": "自动播报的广播室",
+      "scene_id": "radio_room",
+      "required_facts": [
+        "广播室的磁带机自动播放着明天的日期和一个还活着的男孩名字。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "library_use",
+              "gte": 45
+            },
+            {
+              "skill": "spot_hidden",
+              "gte": 50
+            }
+          ]
+        }
+      ],
+      "key_items": [
+        {
+          "name": "明日磁带",
+          "description": "磁带标签上写着明天的日期，里面录着一段尚未发生的播报。",
+          "clue_id": "clue_01"
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "磁带机背面的铜线通向地下盐井",
+          "condition": "kn_02_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "saw_broadcast_log"
+        ],
+        "failure": [
+          "saw_broadcast_log",
+          "broadcast_named_you"
+        ]
+      },
+      "guidance": {
+        "story": "广播室里的磁带机自己转动，播报着明天的日期。",
+        "standard": "查阅日志或检查磁带机接线。",
+        "hardcore": "让播报完整念完，它会记下听者的名字。"
+      }
+    },
+    {
+      "id": "kn_02b",
+      "title": "潮位井壁",
+      "scene_id": "tide_well",
+      "required_facts": [
+        "潮位井壁上刻着四个失踪者的名字，旁边第五道刻痕还空着。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "spot_hidden",
+              "gte": 45
+            },
+            {
+              "skill": "occult",
+              "gte": 35
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_03",
+          "kind": "clue",
+          "bridge": "井壁盐霜下露出通往共鸣腔的窄梯",
+          "condition": "kn_02b_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "saw_name_wall"
+        ],
+        "critical_success": [
+          "saw_name_wall",
+          "knows_fifth_blank"
+        ]
+      },
+      "guidance": {
+        "story": "潮位井壁刻着四个名字，第五道刻痕还是空的。",
+        "standard": "需要侦查或神秘学辨认盐霜下的刻字。",
+        "hardcore": "把手指按进空刻痕会被盐霜割伤。"
+      }
+    },
+    {
+      "id": "kn_03",
+      "title": "盐井共鸣腔",
+      "scene_id": "salt_chamber",
+      "combat": false,
+      "required_facts": [
+        "盐井共鸣腔会把潮声放大成尚未说出口的话，里面有周砚留下的录音机。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "listen",
+              "gte": 50
+            },
+            {
+              "skill": "occult",
+              "gte": 40
+            }
+          ]
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_04",
+          "kind": "clue",
+          "bridge": "周砚录音指向潮钟室的铜环",
+          "condition": "kn_03_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "heard_echo",
+          "saw_zhou_recorder"
+        ],
+        "failure": [
+          "heard_echo",
+          "saw_zhou_recorder",
+          "shaken"
+        ]
+      },
+      "failure_effects": {
+        "sanity": -1
+      },
+      "guidance": {
+        "story": "盐井共鸣腔里回响着不属于此刻的声音。",
+        "standard": "需要聆听或神秘学保持冷静。",
+        "hardcore": "听见自己未来的最后一句话会让你失去 1 点理智。"
+      }
+    },
+    {
+      "id": "kn_04",
+      "title": "地下潮钟室",
+      "scene_id": "bell_room",
+      "required_facts": [
+        "潮钟铜环上刻着“以名为闸”，周砚的录音说明他打算用自己的名字替换陈小满。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "occult",
+              "gte": 45
+            },
+            {
+              "skill": "library_use",
+              "gte": 45
+            }
+          ]
+        }
+      ],
+      "key_items": [
+        {
+          "name": "铜环拓片",
+          "description": "从潮钟铜环上拓下的刻字：以名为闸。",
+          "clue_id": "clue_07"
+        }
+      ],
+      "links": [
+        {
+          "to": "kn_05",
+          "kind": "clue",
+          "bridge": "潮钟室的排水闸通向退潮闸口",
+          "condition": "kn_04_resolved"
+        }
+      ],
+      "flags_by_outcome": {
+        "success": [
+          "knows_name_gate",
+          "knows_bell_truth"
+        ],
+        "critical_success": [
+          "knows_name_gate",
+          "knows_bell_truth",
+          "heard_own_voice"
+        ]
+      },
+      "guidance": {
+        "story": "潮钟室中央悬着一只没有钟舌的铜钟，铜环刻满名字。",
+        "standard": "需要神秘学或查阅周砚留下的记录。",
+        "hardcore": "在铜环前念出名字，会让潮钟记住你。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "title": "退潮闸口",
+      "scene_id": "sluice",
+      "required_facts": [
+        "闸口连接潮钟室的排水道，下一次涨潮会淹没所有刻在铜环上的名字。"
+      ],
+      "recommended_capabilities": [
+        {
+          "any_of": [
+            {
+              "skill": "occult",
+              "gte": 45
+            },
+            {
+              "skill": "persuade",
+              "gte": 40
+            },
+            {
+              "skill": "spot_hidden",
+              "gte": 45
+            }
+          ]
+        }
+      ],
+      "links": [],
+      "flags_by_outcome": {
+        "success": [
+          "reached_sluice",
+          "made_choice"
+        ],
+        "failure": [
+          "reached_sluice",
+          "paid_price"
+        ]
+      },
+      "guidance": {
+        "story": "退潮闸口就在眼前，潮钟的铜线沿着闸门延伸进海里。",
+        "standard": "关闭潮钟、替换名字、公开广播，还是趁涨潮前离开？",
+        "hardcore": "最后一次失败会让你的名字留在铜环上。"
+      }
+    }
+  ],
+  "clues": [
+    {
+      "id": "clue_01",
+      "text": "广播室磁带标签写着明天的日期，里面播报着一个还活着的男孩名字。",
+      "node_id": "kn_02"
+    },
+    {
+      "id": "clue_02",
+      "text": "观测日志记录每次广播名单出现后，潮位都会在同一分钟异常回落。",
+      "node_id": "kn_02"
+    },
+    {
+      "id": "clue_03",
+      "text": "广播室墙上的值班表显示周砚最后一次值班后没有交还钥匙。",
+      "node_id": "kn_02"
+    },
+    {
+      "id": "clue_04",
+      "text": "潮位井壁刻着四个失踪者的名字，第五道刻痕还空着。",
+      "node_id": "kn_02b"
+    },
+    {
+      "id": "clue_05",
+      "text": "井底盐结晶呈耳廓形，贴近时能听见尚未发生的低语。",
+      "node_id": "kn_02b"
+    },
+    {
+      "id": "clue_06",
+      "text": "共鸣腔里回响着周砚的声音：我把自己录进去，换那孩子回来。",
+      "node_id": "kn_03"
+    },
+    {
+      "id": "clue_07",
+      "text": "潮钟铜环上刻着“以名为闸”，每个名字都对应一次退潮。",
+      "node_id": "kn_04"
+    },
+    {
+      "id": "clue_08",
+      "text": "周砚的笔记写着：潮钟停转，风暴会回来；名字不补上，海眼会自己挑人。",
+      "node_id": "kn_04"
+    },
+    {
+      "id": "clue_09",
+      "text": "何阿婆的钥匙串里有一把能打开潮钟罩的黄铜钥匙。",
+      "node_id": "kn_05"
+    },
+    {
+      "id": "clue_10",
+      "text": "陈渡的旧船票背面写着“借名一次”，墨迹被海水泡得发白。",
+      "node_id": "kn_05"
+    }
+  ],
+  "endings": [
+    {
+      "id": "ending_lull",
+      "keywords": [
+        "关闭潮钟",
+        "关闸",
+        "停止广播",
+        "让潮钟停",
+        "封住盐井",
+        "关掉广播"
+      ],
+      "summary": "你们关闭潮钟并封住盐井，退潮电台终于停止了播报。",
+      "epilogue": "大潮没有带来风暴。何阿婆把钥匙放回盐罐，陈渡第一次睡到天亮。",
+      "title": "潮声止息",
+      "kind": "preset",
+      "condition": {
+        "all": [
+          "flag:knows_bell_truth",
+          "flag:knows_name_gate"
+        ]
+      },
+      "choice": "close_bell",
+      "choice_label": "关闭潮钟并封住盐井",
+      "choice_narrative": "你们用钥匙打开潮钟罩，把铜环上的名字逐一刮去，退潮电台归于安静。"
+    },
+    {
+      "id": "ending_substitute",
+      "keywords": [
+        "替换",
+        "写下我的名字",
+        "写下自己的名字",
+        "报出我的名字",
+        "代替"
+      ],
+      "summary": "有人把自己的名字刻进铜环，替陈小满留在潮钟里。",
+      "epilogue": "退潮时广播仍在响，只是名单上的名字换成了一个自愿留下的声音。",
+      "title": "以名换名",
+      "kind": "preset",
+      "condition": {
+        "all": [
+          "flag:knows_bell_truth",
+          "flag:heard_own_voice"
+        ]
+      },
+      "choice": "swap_name",
+      "choice_label": "把自己的名字刻进铜环",
+      "choice_narrative": "你把自己的名字刻进第五道空痕；潮声带走了你的名字，也放过了那个男孩。"
+    },
+    {
+      "id": "ending_broadcast",
+      "keywords": [
+        "播报真相",
+        "公开名单",
+        "告诉全镇",
+        "直播",
+        "公开广播"
+      ],
+      "summary": "你们把地下潮钟的真相播给全镇，让所有人知道广播名单的意义。",
+      "epilogue": "港镇的人开始轮班守住盐道；再有人听见退潮广播，会先叫醒邻居。",
+      "title": "公开的潮声",
+      "kind": "preset",
+      "condition": {
+        "all": [
+          "flag:knows_bell_truth"
+        ]
+      }
+    },
+    {
+      "id": "ending_rescue",
+      "keywords": [
+        "救出",
+        "带陈小满",
+        "先找人",
+        "保护",
+        "救人"
+      ],
+      "summary": "你们先找到陈小满，把他带离潮水能到达的地方，再回头面对观测站。",
+      "epilogue": "陈小满后来再也没有听见退潮广播，只是偶尔在海边停下脚步。",
+      "title": "先救出孩子",
+      "kind": "preset"
+    },
+    {
+      "id": "ending_escape",
+      "keywords": [
+        "离开",
+        "逃",
+        "撤",
+        "上船",
+        "放弃"
+      ],
+      "summary": "你们赶在涨潮前离开观测站，把广播声留在身后的海雾里。",
+      "epilogue": "下一次退潮，沙沙声里又多了几个陌生的名字。",
+      "title": "退潮前离开",
+      "kind": "preset",
+      "exclude_keywords": [
+        "关闭潮钟",
+        "关闸",
+        "写名字",
+        "刻进",
+        "播报真相",
+        "公开"
+      ]
+    },
+    {
+      "id": "ending_tide",
+      "condition": "outcome:success",
+      "default": true,
+      "summary": "潮钟暂时安静下来，但海眼仍在等待下一个名字。",
+      "epilogue": "退潮广播停了一夜；盐道尽头，潮位井里又传出很轻的沙沙声。",
+      "title": "未完成的退潮",
+      "kind": "preset"
+    },
+    {
+      "id": "ending_drowned",
+      "condition": "outcome:failure",
+      "guaranteed": true,
+      "summary": "潮水封住盐道，广播里响起了你们自己的名字。",
+      "epilogue": "第二天，退潮电台多播了一段新的最后录音。",
+      "title": "名字留在潮里",
+      "kind": "preset"
+    }
+  ],
+  "scene": {
+    "id": "ebbtide",
+    "name": "退潮观测站",
+    "map_mode": "zone",
+    "zones": [
+      {
+        "id": "gate",
+        "name": "观测站铁门",
+        "kind": "town",
+        "visible": true
+      },
+      {
+        "id": "radio_room",
+        "name": "广播室",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "tide_well",
+        "name": "潮位井",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "salt_chamber",
+        "name": "盐井共鸣腔",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "bell_room",
+        "name": "地下潮钟室",
+        "kind": "event",
+        "visible": false
+      },
+      {
+        "id": "sluice",
+        "name": "退潮闸口",
+        "kind": "event",
+        "visible": false
+      }
+    ],
+    "tokens": [
+      {
+        "id": "player",
+        "name": "你们",
+        "position": "gate",
+        "visible": true
+      },
+      {
+        "id": "he_apo",
+        "name": "何阿婆",
+        "position": "gate",
+        "visible": false
+      },
+      {
+        "id": "chen_du",
+        "name": "陈渡",
+        "position": "gate",
+        "visible": false
+      }
+    ]
+  }
+}

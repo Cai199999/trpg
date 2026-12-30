@@ -2,7 +2,7 @@
 """完整故事生命周期验收：创建房间→保存/使用角色→道具带出—带入→故事测评→经验回流→下一局。
 
 分阶段运行（每阶段可单独重试；状态保存在 data/golden/eval/full_lifecycle_state_20261222.json）：
-  DATABASE_URL=sqlite:///./data/trpg_feature_e2e.db \
+  DATABASE_URL=mysql+pymysql://user:pass@127.0.0.1:3306/trpg_test \
     .venv/bin/python scripts/full_lifecycle_acceptance.py --stage room1_create_start
   ... --stage room1_play_items
   ... --stage eval_room1
@@ -91,7 +91,9 @@ def export_markdown(room_id: int, out: Path) -> str:
     out.parent.mkdir(parents=True, exist_ok=True)
     env = dict(**__import__("os").environ)
     if "DATABASE_URL" not in env:
-        env["DATABASE_URL"] = "sqlite:///./data/trpg_feature_e2e.db"
+        from scripts.acceptance_db import runtime_mysql_url
+
+        env["DATABASE_URL"] = runtime_mysql_url()
     result = subprocess.run(
         [
             sys.executable,

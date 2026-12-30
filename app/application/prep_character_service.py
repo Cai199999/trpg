@@ -148,7 +148,7 @@ class PrepCharacterService:
             "source": source,
         }
         with db_session() as session:
-            room = session.get(Room, room_id_value)
+            room = session.get(Room, room_id_value, with_for_update=True)
             if room is None:
                 raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
             state = dict(room.state_json or {})
@@ -250,7 +250,7 @@ class PrepCharacterService:
             {"source": "inline", "sheet": sheet},
         )
         with db_session() as session:
-            room = session.get(Room, room_id)
+            room = session.get(Room, room_id, with_for_update=True)
             if room is None:
                 return
             state = dict(room.state_json or {})

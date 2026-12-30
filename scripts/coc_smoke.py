@@ -1,4 +1,4 @@
-"""CoC 单模式冒烟：独立 SQLite、只暴露 CoC 档案/规则/内容包。
+"""CoC 单模式冒烟：MySQL 测试库、只暴露 CoC 档案/规则/内容包。
 
 用法：
     .venv/bin/python scripts/coc_smoke.py
@@ -11,19 +11,19 @@ from __future__ import annotations
 import json
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 # 必须在导入 app.config / app.main 之前设置。
-_TMP = tempfile.TemporaryDirectory(prefix="trpg-coc-smoke-")
-os.environ["APP_MODE"] = "coc"
-os.environ["MODE_DATABASE_URL"] = f"sqlite:///{Path(_TMP.name) / 'trpg_coc.db'}"
+from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema  # noqa: E402
+
+configure_mysql_env(mode="coc")
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["AGENT_WORKER_ENABLED"] = "false"
 os.environ["ANALYTICS_ENABLED"] = "false"
+reset_mysql_schema()
 
 from fastapi.testclient import TestClient  # noqa: E402
 

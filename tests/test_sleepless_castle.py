@@ -584,6 +584,8 @@ def test_host_can_change_ai_role_and_capacity_is_enforced(
     assert added.status_code == 200, added.text
     ai_member = next(m for m in added.json()["members"] if m["is_ai"])
     assert ai_member["display_name"] == "艾达·莫罗"
+    assert ai_member["character_preset"] is True
+    assert ai_member["character_regeneratable"] is False
 
     blocked = client.put(
         f"/api/v1/rooms/{room_id}/ai-members/{ai_member['member_id']}/character",
@@ -595,13 +597,24 @@ def test_host_can_change_ai_role_and_capacity_is_enforced(
     assert blocked.status_code == 403
     assert blocked.json()["error"]["code"] == "AI_CHARACTER_MANAGED"
 
+    # AI 正在扮演预设角色时不允许重新生成（也不允许换池中其他预设）。
     regenerated = client.post(
         f"/api/v1/rooms/{room_id}/ai-members/{ai_member['member_id']}/regenerate",
         json={"profile_id": profile["id"]},
     )
-    assert regenerated.status_code == 200, regenerated.text
-    ai_member = next(m for m in regenerated.json()["members"] if m["is_ai"])
-    assert ai_member["display_name"] == "卢卡斯·费恩"
+    assert regenerated.status_code == 409
+    assert regenerated.json()["error"]["code"] == "AI_PRESET_CHARACTER_LOCKED"
+    refreshed = client.get(
+        f"/api/v1/rooms/{room_id}",
+        params={"profile_id": profile["id"]},
+    )
+    assert refreshed.status_code == 200
+    ai_after_reject = next(
+        m for m in refreshed.json()["members"] if m["is_ai"]
+    )
+    assert ai_after_reject["display_name"] == "艾达·莫罗"
+    assert ai_after_reject["character_preset"] is True
+    assert ai_after_reject["character_regeneratable"] is False
 
     # 房间上限 4：已有房主 + 1 AI，还能加 2 个；第 4 个 AI 必须被拒绝。
     for _ in range(2):
@@ -616,7 +629,8 @@ def test_host_can_change_ai_role_and_capacity_is_enforced(
     )
     assert full.status_code == 409
     assert full.json()["error"]["code"] == "ROOM_FULL"
-    assert regenerated.json()["max_players"] == 4
+    assert added.json()["max_players"] == 4
+    assert refreshed.json()["max_players"] == 4
 
 
 def test_host_cannot_take_preset_already_used_by_ai(

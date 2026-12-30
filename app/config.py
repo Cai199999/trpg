@@ -45,7 +45,8 @@ class Settings(BaseSettings):
     """应用配置，全部从环境变量读取，便于后续替换数据库与模型。"""
 
     trpg_env: str = "dev"
-    database_url: str = "sqlite:///./data/trpg.db"
+    # 运行时统一使用 MySQL；为空时由 TRPG_MYSQL_BASE 派生，禁止回退 SQLite。
+    database_url: str = ""
     # MySQL 基础连接串（不含库名），dev_up 会派生 portal/coc/dnd/custom 四库。
     trpg_mysql_base: str = ""
     # 库名前缀与字符集；不把完整库名写死在启动脚本里。
@@ -82,6 +83,11 @@ class Settings(BaseSettings):
     agent_debug_enabled: bool = True
     # 跨进程房间行动租约；超时后允许新行动抢占，避免进程崩溃永久锁房。
     action_lock_ttl_seconds: int = 300
+    # P1-1 Agent Runtime 显式节点图：默认开启；关闭时只保留旧执行路径（对照/回退）。
+    agent_runtime_enabled: bool = True
+    # 单次行动 run 的执行超时（秒）与租约回收阈值（秒）。
+    agent_runtime_timeout_seconds: int = 120
+    agent_runtime_stale_seconds: int = 300
     # 叙事后果审计：从 GM 叙事中提取未落库的持久世界变化。
     world_change_audit_enabled: bool = True
     world_change_audit_model: str = ""
@@ -89,7 +95,7 @@ class Settings(BaseSettings):
     # 辅助行动 Agent：只读当前叙事，给 3 个可尝试的行动选项。
     action_option_agent_enabled: bool = True
     action_option_model: str = ""
-    action_option_max_tokens: int = 240
+    action_option_max_tokens: int = 1024
     action_option_prefetch_enabled: bool = True
     action_option_cache_ttl_seconds: int = 300
     action_option_cache_max_entries: int = 32
@@ -129,6 +135,8 @@ class Settings(BaseSettings):
     story_pipeline_llm_short_story_override: bool = False
     # P2 异步预生成：准备阶段后台生成正式故事，开局只等未完成阶段。
     story_prefetch_enabled: bool = True
+    story_prefetch_wait_timeout_seconds: float = 300.0
+    action_option_task_wait_seconds: float = 5.0
     # 短篇实时故事不需要长文 prose 草稿阶段调用模型；保留阶段记录但
     # 直接复用确定性 fallback，节省一次 reasoning 调用（长文/草稿可显式开启）。
     story_pipeline_prose_llm_enabled: bool = False
@@ -207,6 +215,9 @@ class Settings(BaseSettings):
     world_clock_enabled: bool = False
     world_clock_tick_seconds: float = 60.0
     world_clock_minutes_per_tick: int = 1
+    # 长期无真实玩家活动的历史 playing 房间跳过世界时钟推进（0 表示不跳过）；
+    # 防止遗留测试房间每分钟重写整行 JSON 放大 MySQL row binlog。
+    world_clock_idle_timeout_seconds: float = 86400.0
     # 角色 Agent 多轮历史与暗线私聊历史上限，避免长会话 prompt 线性膨胀。
     llm_character_history_messages: int = 6
     llm_character_history_chars: int = 300
@@ -215,11 +226,17 @@ class Settings(BaseSettings):
     llm_secret_max_tokens: int = 512
     llm_secret_history_messages: int = 6
     llm_secret_history_chars: int = 160
-    # 可选语义一致性审核：独立 check model；未显式配置则关闭。
+    # 可选语义一致性审核：默认关闭；启用时未显式配置 model 则回退 deepseek_model。
     semantic_review_enabled: bool = False
     semantic_review_model: str = ""
     semantic_review_max_tokens: int = 512
     semantic_review_timeout_seconds: float = 20.0
+    # 在线抽样率（0–1，按 room_id+turn_id 稳定哈希，同一回合草稿/修订同判）。
+    semantic_review_sample_rate: float = 1.0
+    # 质量中台语义审核趋势/调优建议阈值。
+    semantic_review_tuning_min_samples: int = 5
+    semantic_review_attention_fail_rate: float = 0.2
+    semantic_review_attention_error_rate: float = 0.2
     # LLM Judge 配对评测：deepseek-flash 会先消耗 reasoning tokens，
     # 800 的小预算容易只产出 reasoning 而没有 JSON 正文。
     story_judge_max_tokens: int = 8192
@@ -275,6 +292,57 @@ class Settings(BaseSettings):
     story_dynamic_branch_max_depth: int = 2
     story_dynamic_branch_max_rooms: int = 3
     story_dynamic_branch_token_budget: int = 24000
+    # P4 新走向（fork/ending）：同一故事世界内的新主线走向，按需续写节点。
+    story_dynamic_branch_fork_max_nodes: int = 12
+    story_dynamic_branch_fork_max_turns: int = 12
+    story_dynamic_branch_fork_token_budget: int = 48000
+    story_dynamic_branch_fork_step_nodes: int = 1
+    # 故事链路层（StoryChain）：链树深度/数量与生成质量审查。
+    story_chain_max_depth: int = 4
+    story_chain_max_chains: int = 24
+    # 饰演模式持久新链实验开关（默认关闭；开启仍需角色钩子一致性门禁）。
+    story_chain_roleplay_experiment_enabled: bool = False
+    # 故事链路收束质量审查默认接入真实模型 rubric；可用环境变量关闭。
+    story_chain_quality_llm_enabled: bool = True
+    # 分支评测 API 未显式传 use_llm 时：真实模型可用则默认启用 rubric。
+    branch_eval_llm_default_enabled: bool = True
+    # 失败评测/负反馈沉淀的经验卡出现次数达到阈值后自动 candidate → validated。
+    experience_auto_validate_min_occurrences: int = 3
+    # 结构化负反馈自动沉淀为 candidate 经验卡（只含维度/原因标签，不含评论原文）。
+    feedback_experience_candidate_enabled: bool = True
+    feedback_experience_low_score: int = 2
+    # 非叙事性能评测告警阈值（LLM 调用 p95 延迟 ms）。
+    non_narrative_p95_latency_warn_ms: int = 60000
+    # 道具 Agent 在线质量门槛：成功率与降级率。
+    item_live_min_success_rate: float = 0.9
+    item_live_max_fallback_rate: float = 0.5
+    # 运行时 A/B 实验：为空表示不启用；房间 settings 可覆盖 experiment_id 与 B 组约束。
+    quality_ab_experiment_id: str = ""
+    quality_ab_variant_b_constraint: str = (
+        "B 组变体：在保持故事事实、线索与角色可见性约束一致的前提下，"
+        "让玩家行动选择带来更明确的后果反馈与代价。"
+    )
+    # 异步故事链路任务：最大尝试次数、超时与 Token 预留。
+    story_chain_job_max_attempts: int = 2
+    story_chain_job_timeout_seconds: int = 600
+    story_chain_job_token_reserve: int = 2000
+    # 评测通过阈值：叙事百分制 LLM 分；分支/链路 0-5 平均分（3.5 = 70 分）。
+    narrative_quality_pass_score: float = 60.0
+    branch_eval_pass_average: float = 3.5
+    # 飞轮发布门禁：故事链路评测样本达到阈值后，通过率低于阈值则阻断。
+    flywheel_story_chain_min_samples: int = 5
+    flywheel_story_chain_min_pass_rate: float = 0.8
+    flywheel_story_chain_window_days: int = 30
+    # 基线时效与最小样本告警。
+    flywheel_baseline_max_age_days: int = 60
+    flywheel_baseline_min_samples: int = 4
+    # 阈值校准建议：建议阈值 = max(当前阈值, sigma_multiplier × 基线房间样本标准差)
+    # （只生成建议，不自动改 STORY_TIERS 配置）。
+    flywheel_calibration_sigma_multiplier: float = 1.5
+    # 统计规则：归因至少样本数与 A/B 每组最小样本。
+    experience_attribution_min_samples: int = 2
+    experience_attribution_min_abs_contribution: float = 0.25
+    quality_ab_min_samples_per_variant: int = 4
     branch_agent_model: str = ""
     branch_agent_max_tokens: int = 4096
     branch_agent_timeout_seconds: float = 60.0
@@ -349,6 +417,9 @@ class Settings(BaseSettings):
     memory_summary_every: int = 8
     secret_threads_per_node_limit: int = 1
     worldbook_context_limit: int = 4
+    # RAG 总开关（A/B 对照用；默认开启，不改变既有行为）与检索调优 profile。
+    retrieval_enabled: bool = True
+    rag_retrieval_profile: str = "baseline"
     retrieval_category_limit: int = 2
     cold_archive_enabled: bool = True
     cold_archive_context_limit: int = 2
@@ -374,6 +445,28 @@ class Settings(BaseSettings):
     rag_usage_semantic_threshold: float = 0.6
     rag_usage_semantic_model: str = ""
     rag_usage_semantic_timeout_seconds: float = 8.0
+    # 14.8B 分层故事记忆：回合层/小阶段/大阶段/全局层；确定性摘要默认启用，
+    # LLM 语义摘要默认关闭（可异步版本化替换确定性摘要）。
+    story_memory_hierarchical_enabled: bool = True
+    story_memory_llm_enabled: bool = False
+    story_memory_llm_model: str = ""
+    story_memory_llm_max_tokens: int = 512
+    story_memory_llm_timeout_seconds: float = 30.0
+    story_memory_llm_prompt_snippets: int = 6
+    story_memory_llm_prompt_event_chars: int = 160
+    story_memory_big_stage_node_span: int = 3
+    story_memory_stage_max_chars: int = 420
+    story_memory_big_max_chars: int = 360
+    story_memory_global_max_chars: int = 400
+    memory_turn_layer_messages: int = 4
+    memory_small_stage_budget: int = 140
+    memory_big_stage_budget: int = 80
+    memory_global_budget: int = 200
+    # RAG 结构化检索日志（14.8A）：观测先行，不改变默认检索/生成行为。
+    rag_log_enabled: bool = True
+    rag_log_max_candidates: int = 50
+    rag_log_retention_days: int = 30
+    rag_log_query_max_chars: int = 1000
     # 可选 OpenAI 兼容 embeddings 服务；配置后启用 HTTP 向量检索，否则用本地哈希向量。
     embedding_api_url: str = ""
     embedding_api_key: str = ""
@@ -406,23 +499,55 @@ class Settings(BaseSettings):
 settings = Settings()
 
 
+def _derive_mysql_database_url(base: str, database: str) -> str:
+    """把 MySQL 基础连接串派生到指定库，保留账号、端口与 charset。"""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    parts = urlsplit(base.strip())
+    if parts.scheme not in {"mysql", "mysql+pymysql"}:
+        raise RuntimeError("TRPG_MYSQL_BASE 必须是 mysql+pymysql:// 连接串")
+    query = dict(parse_qsl(parts.query))
+    query.setdefault("charset", settings.trpg_mysql_charset)
+    return urlunsplit(
+        (parts.scheme, parts.netloc, f"/{database}", urlencode(query), parts.fragment)
+    )
+
+
 def resolve_database_url() -> str:
-    """把相对 SQLite 路径转成绝对路径。
+    """解析运行时数据库连接串，只允许 MySQL。
 
     独立部署模式（APP_MODE=coc/dnd/custom）下优先使用 MODE_DATABASE_URL；
-    未显式指定时落到 data/trpg_<mode>.db，实现三个游戏各自的数据库。
+    未显式指定时由 TRPG_MYSQL_BASE 派生 trpg_<mode>。单进程模式使用
+    DATABASE_URL，未显式指定时由 TRPG_MYSQL_BASE 派生 trpg_portal。
+    SQLite 连接串一律拒绝，避免测试或脚本静默回退到本地文件。
     """
     mode = (settings.app_mode or "").strip().lower()
     if mode:
         if mode not in {"coc", "dnd", "custom"}:
             raise ValueError(f"APP_MODE 必须是 coc/dnd/custom：{settings.app_mode}")
-        if settings.mode_database_url:
-            return settings.mode_database_url
-        return f"sqlite:///{BASE_DIR / 'data' / f'trpg_{mode}.db'}"
-    url = settings.database_url
-    prefix = "sqlite:///"
-    if url.startswith(prefix) and not url.startswith("sqlite:////"):
-        raw = url[len(prefix) :]
-        if raw and raw != ":memory:" and not Path(raw).is_absolute():
-            return prefix + str((BASE_DIR / raw).resolve())
+        url = settings.mode_database_url
+        if not url:
+            base = (settings.trpg_mysql_base or "").strip()
+            if base:
+                url = _derive_mysql_database_url(
+                    base, f"{settings.trpg_mysql_db_prefix}{mode}"
+                )
+            else:
+                raise RuntimeError(
+                    f"APP_MODE={mode} 必须配置 MODE_DATABASE_URL 或 TRPG_MYSQL_BASE（MySQL）"
+                )
+    else:
+        url = (settings.database_url or "").strip()
+        if not url:
+            base = (settings.trpg_mysql_base or "").strip()
+            if base:
+                url = _derive_mysql_database_url(
+                    base, f"{settings.trpg_mysql_db_prefix}portal"
+                )
+            else:
+                raise RuntimeError(
+                    "必须配置 DATABASE_URL 或 TRPG_MYSQL_BASE（MySQL）；禁止使用 SQLite"
+                )
+    if url.lower().startswith("sqlite"):
+        raise RuntimeError("运行时禁止使用 SQLite；请配置 MySQL 连接串")
     return url

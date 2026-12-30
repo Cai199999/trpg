@@ -1,4 +1,4 @@
-"""启动单个模式房子：独立 APP_MODE 与 SQLite。
+"""启动单个模式房子：独立 APP_MODE 与 MySQL 模式库。
 
 用法：
     python scripts/run_house.py --mode coc --port 8901
@@ -30,10 +30,10 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     os.environ["APP_MODE"] = args.mode
-    os.environ.setdefault(
-        "MODE_DATABASE_URL",
-        f"sqlite:///{ROOT / 'data' / f'trpg_{args.mode}.db'}",
-    )
+    if not os.environ.get("MODE_DATABASE_URL"):
+        from app.config import resolve_database_url
+
+        os.environ["MODE_DATABASE_URL"] = resolve_database_url()
     uvicorn.run(
         "app.main:app",
         host=args.host,

@@ -1,0 +1,277 @@
+{
+  "stages": [
+    {
+      "id": "start",
+      "when": {
+        "mode": "start"
+      },
+      "narration": "大潮退去，通往旧观测站的盐道露出海面。站里的广播塔亮起红灯，沙沙声后播出一个还没失踪的男孩的名字。看守潮位的何阿婆说，上一次退潮后，周砚就没有离开过观测站。你们下一步做什么？"
+    },
+    {
+      "id": "kn_01",
+      "when": {
+        "current_node_id": "kn_01",
+        "keywords": [
+          "铁门",
+          "观测站",
+          "广播",
+          "门锁",
+          "盐",
+          "听"
+        ]
+      },
+      "narration": "你贴着铁门听了一会儿。门轴里全是盐粒，门缝里漏出广播室磁带转动的电流声，像是有人刚刚离开。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "spot_hidden",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "radio_room"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_01",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你贴着铁门听了一会儿。门轴里全是盐粒，门缝里漏出广播室磁带转动的电流声，像是有人刚刚离开。",
+        "failure": "海风盖过了门后的声音，但你在门锁上摸到一层未干的盐渍，说明有人刚从里面出来。",
+        "critical_success": "你不仅听见了电流声，还看见门缝下方有一串通向潮位井的湿盐脚印。",
+        "critical_failure": "你靠得太近，广播里忽然念出一个模糊的音节，像在试你的名字。"
+      }
+    },
+    {
+      "id": "kn_02",
+      "when": {
+        "current_node_id": "kn_02",
+        "keywords": [
+          "广播室",
+          "磁带",
+          "播报",
+          "录音",
+          "日志",
+          "名单"
+        ]
+      },
+      "narration": "广播室的磁带机自己转着。标签上写着明天的日期，磁带里播报着陈小满的名字；日志里每次广播后潮位都会在同一分钟回落。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "library_use",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "tide_well"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_02",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "广播室的磁带机自己转着。标签上写着明天的日期，磁带里播报着陈小满的名字；日志里每次广播后潮位都会在同一分钟回落。",
+        "failure": "你只来得及看清磁带的日期，机器的接线却突然断了。你顺着墙根看见通向地下的铜线。",
+        "critical_success": "你发现磁带背面的铜线直通地下盐井，还找到值班表：周砚最后一次值班后没有交还钥匙。",
+        "critical_failure": "播报声完整念完了磁带，最后停顿了一拍，像是在等你回应。"
+      }
+    },
+    {
+      "id": "kn_02b",
+      "when": {
+        "current_node_id": "kn_02b",
+        "keywords": [
+          "潮位井",
+          "盐井",
+          "井壁",
+          "刻字",
+          "水位",
+          "名字"
+        ]
+      },
+      "narration": "潮位井壁上刻着四个名字，第五道刻痕还空着。井底的盐结晶像一只收紧的耳朵，你听见里面有人低声说话。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "spot_hidden",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "salt_chamber"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_02b",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "潮位井壁上刻着四个名字，第五道刻痕还空着。井底的盐结晶像一只收紧的耳朵，你听见里面有人低声说话。",
+        "failure": "井壁太滑，你只摸到几道刻痕。退潮线下方传来一阵低语，引导你走向窄梯。",
+        "critical_success": "你看清了四个名字，也注意到第五道空痕旁刻着极小的“周砚”二字。",
+        "critical_failure": "你的手被盐霜割破，血珠落在空刻痕里，井底的低语忽然清晰了一瞬。"
+      }
+    },
+    {
+      "id": "kn_03",
+      "when": {
+        "current_node_id": "kn_03",
+        "keywords": [
+          "盐井",
+          "共鸣腔",
+          "声音",
+          "录音机",
+          "低语",
+          "听"
+        ]
+      },
+      "narration": "盐井共鸣腔把潮声放大成许多重叠的低语。角落里有周砚留下的录音机，按下播放键，他的声音说：我把自己录进去，换那孩子回来。",
+      "tool_calls": [
+        {
+          "tool": "coc_sanity_check",
+          "args": {
+            "kind": "sanity",
+            "success_loss": 0,
+            "failure_loss": 1
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "bell_room"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_03",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "盐井共鸣腔把潮声放大成许多重叠的低语。角落里有周砚留下的录音机，按下播放键，他的声音说：我把自己录进去，换那孩子回来。",
+        "failure": "低语让你头痛欲裂，你只听见录音机里反复说着“换那孩子回来”。",
+        "critical_success": "你稳住呼吸，听出周砚的录音指向潮钟室的铜环，铜线一直连到退潮闸口。",
+        "critical_failure": "低语盖过了录音，你听见自己的声音在里面回答：“好。”"
+      }
+    },
+    {
+      "id": "kn_04",
+      "when": {
+        "current_node_id": "kn_04",
+        "keywords": [
+          "潮钟室",
+          "铜环",
+          "铜钟",
+          "潮钟",
+          "刻字",
+          "查看"
+        ]
+      },
+      "narration": "地下潮钟室里悬着一只没有钟舌的铜钟。铜环上刻着“以名为闸”，每个名字都对应一次退潮；周砚的笔记说潮钟停转风暴就会回来。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "occult",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "move_token",
+          "args": {
+            "token_id": "player",
+            "to": "sluice"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_04",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "地下潮钟室里悬着一只没有钟舌的铜钟。铜环上刻着“以名为闸”，每个名字都对应一次退潮；周砚的笔记说潮钟停转风暴就会回来。",
+        "failure": "潮钟室太暗，你只认出铜环上的“以名为闸”。笔记的最后一页被盐雾糊住，只能顺着排水道离开。",
+        "critical_success": "你读懂了铜环的规律：名字是闸门，潮钟停转必须有人补上空位或关闭海眼。",
+        "critical_failure": "你念出铜环上的一个名字，潮钟无声地震了一下，铜环上多出一道新鲜的刻痕。"
+      }
+    },
+    {
+      "id": "kn_05",
+      "when": {
+        "current_node_id": "kn_05",
+        "keywords": [
+          "闸口",
+          "退潮",
+          "关闭",
+          "离开",
+          "逃",
+          "播报",
+          "名字",
+          "选择"
+        ]
+      },
+      "narration": "退潮闸口外，潮水开始回涨。潮钟的铜线沿着闸门延伸进海里，你必须决定是关闭潮钟、替换名字、公开真相，还是趁现在离开。",
+      "tool_calls": [
+        {
+          "tool": "coc_check",
+          "args": {
+            "kind": "skill",
+            "skill": "occult",
+            "difficulty": "regular"
+          }
+        },
+        {
+          "tool": "resolve_node",
+          "args": {
+            "node_id": "kn_05",
+            "outcome": "pending"
+          }
+        }
+      ],
+      "narration_by_state": {
+        "success": "你把手按在闸门上，潮钟的震动慢慢停了下来。",
+        "failure": "潮水比预想更快，你只来得及做出一个选择。",
+        "critical_success": "你比任何时候都清楚潮钟的规律，闸门后的海眼发出最后一声低鸣。",
+        "critical_failure": "你失手了，潮水漫过脚踝，铜环上的刻痕亮了起来。"
+      }
+    }
+  ],
+  "fallback": "潮水在盐道下轻轻拍打。你可以检查观测站铁门、广播室、潮位井，或直接去地下潮钟室。"
+}

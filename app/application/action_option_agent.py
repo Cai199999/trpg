@@ -139,7 +139,7 @@ def _interaction_entities(context: dict[str, Any] | None) -> list[dict[str, Any]
 
 class ActionOptionAgent:
     def __init__(self) -> None:
-        self._cache: "OrderedDict[str, tuple[float, Future]]" = OrderedDict()
+        self._results: "OrderedDict[str, tuple[float, dict[str, Any]]]" = OrderedDict()
         self._cache_lock = threading.Lock()
 
     @staticmethod
@@ -200,73 +200,227 @@ class ActionOptionAgent:
             "source": "agent",
         }
 
-    def _get_cached_future(self, key: str) -> Future | None:
+    def _cached_result(self, key: str) -> dict[str, Any] | None:
         now = time.time()
         ttl = max(1, int(settings.action_option_cache_ttl_seconds))
         with self._cache_lock:
-            entry = self._cache.get(key)
+            entry = self._results.get(key)
             if entry is None:
                 return None
-            created, future = entry
+            created, result = entry
             if now - created > ttl:
-                self._cache.pop(key, None)
+                self._results.pop(key, None)
                 return None
-            if future.done() and future.exception() is not None:
-                self._cache.pop(key, None)
-                return None
-            self._cache.move_to_end(key)
-            return future
+            self._results.move_to_end(key)
+            return dict(result)
+
+    def _store_result(self, key: str, result: dict[str, Any]) -> None:
+        if not result:
+            return
+        with self._cache_lock:
+            self._results[key] = (time.time(), dict(result))
+            self._results.move_to_end(key)
+            limit = max(1, int(settings.action_option_cache_max_entries))
+            while len(self._results) > limit:
+                self._results.popitem(last=False)
+
+    @staticmethod
+    def _idempotency_key(cache_key: str) -> str:
+        return f"action_option:{cache_key}"[:128]
+
+    @staticmethod
+    def process_job(payload: dict[str, Any]) -> dict[str, Any]:
+        """AgentJobWorker 执行入口：只读可见状态与叙事生成候选行动。"""
+        agent = ActionOptionAgent()
+        text = str(payload.get("narration") or "").strip()
+        context = (
+            payload.get("context")
+            if isinstance(payload.get("context"), dict)
+            else None
+        )
+        if not text:
+            return {}
+        try:
+            data = (
+                agent._generate_with_llm(text, context)
+                if context
+                else agent._generate_with_llm(text)
+            )
+        except Exception:  # noqa: BLE001 - 生成失败返回空，不阻断主流程
+            return {}
+        return agent._normalize_result(data, context)
 
     def prefetch(
-        self, narration: str, context: dict[str, Any] | None = None
-    ) -> Future | None:
-        """在叙事校验/后续处理期间后台预热候选行动，结果按叙事+可见状态缓存。"""
+        self,
+        narration: str,
+        context: dict[str, Any] | None = None,
+        *,
+        room_id: int | None = None,
+    ) -> dict[str, Any] | None:
+        """预热候选行动：有 room_id 时落持久 AgentJob（幂等），否则受控同步预热。"""
         if not settings.action_option_prefetch_enabled or not self._eligible(narration):
             return None
         text = str(narration or "").strip()
         key = self._cache_key(text, context)
-        existing = self._get_cached_future(key)
-        if existing is not None:
-            return existing
-        future: Future = Future()
-        with self._cache_lock:
-            self._cache[key] = (time.time(), future)
-            self._cache.move_to_end(key)
-            limit = max(1, int(settings.action_option_cache_max_entries))
-            while len(self._cache) > limit:
-                self._cache.popitem(last=False)
+        cached = self._cached_result(key)
+        if cached is not None:
+            return {"cached": True, "cache_key": key, "result": cached}
+        if room_id is not None:
+            from app.application.agent_job_service import enqueue, find_job
+            from app.infrastructure.db.models import AgentJob, utcnow
+            from app.infrastructure.db.session import db_session
+            from sqlalchemy import select
 
-        def _run() -> None:
-            try:
-                data = (
-                    self._generate_with_llm(text, context)
-                    if context
-                    else self._generate_with_llm(text)
+            idem = self._idempotency_key(key)
+            payload = {
+                "cache_key": key,
+                "narration": text[-3000:],
+                "context": context or {},
+            }
+            with db_session() as session:
+                existing = find_job(
+                    session,
+                    int(room_id),
+                    "action_option_generate",
+                    idem,
                 )
-                future.set_result(self._normalize_result(data, context))
-            except Exception:
-                future.set_result({})
+                if existing is not None:
+                    if str(existing.status or "") in {"pending", "processing", "done"}:
+                        return {
+                            "scheduled": False,
+                            "status": str(existing.status or ""),
+                            "job_id": int(existing.id),
+                            "cache_key": key,
+                        }
+                    now = utcnow().replace(microsecond=0)
+                    existing.status = "pending"
+                    existing.attempts = 0
+                    existing.available_at = now
+                    existing.last_error = None
+                    existing.locked_by = None
+                    existing.locked_at = None
+                    existing.cancel_requested = False
+                    existing.payload_json = payload
+                    existing.updated_at = now
+                    job_id = int(existing.id)
+                else:
+                    job = enqueue(
+                        session,
+                        int(room_id),
+                        "action_option_generate",
+                        payload,
+                        idempotency_key=idem,
+                    )
+                    job_id = int(job.id)
+            return {
+                "scheduled": True,
+                "status": "pending",
+                "job_id": job_id,
+                "cache_key": key,
+            }
+        # 无 room_id（单测/独立调用）：受控同步预热并写入进程内缓存。
+        try:
+            data = (
+                self._generate_with_llm(text, context)
+                if context
+                else self._generate_with_llm(text)
+            )
+        except Exception:  # noqa: BLE001
+            return {"cached": True, "cache_key": key, "result": {}}
+        result = self._normalize_result(data, context)
+        self._store_result(key, result)
+        return {"cached": True, "cache_key": key, "result": result}
 
-        threading.Thread(
-            target=_run, name="action-option-prefetch", daemon=True
-        ).start()
-        return future
+    def _result_from_job(
+        self, job_id: int, *, wait_seconds: float | None = None
+    ) -> dict[str, Any] | None:
+        from app.infrastructure.db.models import AgentJob
+        from app.infrastructure.db.session import db_session
+
+        deadline = time.time() + max(
+            0.0,
+            float(
+                wait_seconds
+                if wait_seconds is not None
+                else getattr(settings, "action_option_task_wait_seconds", 5.0)
+                or 5.0
+            ),
+        )
+        while True:
+            with db_session() as session:
+                job = session.get(AgentJob, int(job_id))
+                if job is None:
+                    return None
+                status = str(job.status or "")
+                result = job.result_json if isinstance(job.result_json, dict) else None
+            if status == "done":
+                return result if isinstance(result, dict) and result else None
+            if status in {"failed", "cancelled"}:
+                return None
+            if time.time() >= deadline:
+                return None
+            time.sleep(0.05)
+
+    def _generate_via_job(
+        self,
+        room_id: int,
+        key: str,
+        text: str,
+        context: dict[str, Any] | None,
+    ) -> dict[str, Any] | None:
+        from app.application.agent_job_service import AgentJobWorker, enqueue, find_job
+        from app.infrastructure.db.models import AgentJob
+        from app.infrastructure.db.session import db_session
+
+        idem = self._idempotency_key(key)
+        payload = {
+            "cache_key": key,
+            "narration": text[-3000:],
+            "context": context or {},
+        }
+        with db_session() as session:
+            job = find_job(session, int(room_id), "action_option_generate", idem)
+            if job is None:
+                job = enqueue(
+                    session,
+                    int(room_id),
+                    "action_option_generate",
+                    payload,
+                    idempotency_key=idem,
+                )
+            job_id = int(job.id)
+            status = str(job.status or "")
+        if status == "pending":
+            worker = AgentJobWorker()
+            result = worker.run_job_by_id(job_id)
+            if isinstance(result, dict) and result:
+                return result
+            # 可能被其他 worker 抢先领取：短暂等待其完成结果。
+            return self._result_from_job(job_id)
+        if status in {"processing", "done"}:
+            return self._result_from_job(job_id)
+        return None
 
     def generate(
-        self, *, narration: str, context: dict[str, Any] | None = None
+        self,
+        *,
+        narration: str,
+        context: dict[str, Any] | None = None,
+        room_id: int | None = None,
     ) -> dict[str, Any]:
         if not self._eligible(narration):
             return {}
         text = str(narration or "").strip()
         key = self._cache_key(text, context)
-        future = self._get_cached_future(key)
-        if future is not None:
-            try:
-                result = future.result(timeout=20.0)
-            except Exception:
-                result = {}
+        cached = self._cached_result(key)
+        if cached is not None:
+            return cached
+        if room_id is not None:
+            result = self._generate_via_job(room_id, key, text, context)
             if result:
+                self._store_result(key, result)
                 return dict(result)
+        # 受控同步兜底路径：持久任务不可用时直接调用模型，不阻断主回合。
         try:
             data = (
                 self._generate_with_llm(text, context)
@@ -275,7 +429,10 @@ class ActionOptionAgent:
             )
         except Exception:
             return {}
-        return self._normalize_result(data, context)
+        result = self._normalize_result(data, context)
+        if result:
+            self._store_result(key, result)
+        return result
 
     def _generate_with_llm(
         self, narration: str, context: dict[str, Any] | None = None
@@ -321,7 +478,20 @@ class ActionOptionAgent:
             )
             response.raise_for_status()
             data = response.json()
-            content = str(data["choices"][0]["message"]["content"])
+            choice = data["choices"][0]
+            content = str(choice["message"]["content"])
+            if str(choice.get("finish_reason") or "") == "length":
+                record_llm_usage(
+                    purpose="action_option",
+                    model=model,
+                    usage=data.get("usage"),
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    metadata={
+                        "narration_chars": len(str(narration or "")),
+                        "truncated": True,
+                    },
+                )
+                raise ValueError("行动选项模型输出被截断（finish_reason=length）")
         record_llm_usage(
             purpose="action_option",
             model=model,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """真实 E2E 评测入口。
 
-每次运行使用独立 SQLite 库，不会污染 `data/trpg.db`；报告写入 `data/eval/`。
+每次运行重建 MySQL 测试库结构（MYSQL_TEST_URL）；报告写入 `data/eval/`。
 
 用法：
     python scripts/eval_e2e.py --mock
@@ -59,13 +59,15 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    db_path = ROOT / "data" / "eval" / f"eval_{timestamp}.db"
-    os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env()
     os.environ.setdefault("TEST_ROOM_LIMIT", "50")
     if args.mock:
         os.environ["LLM_PROVIDER"] = "mock"
     elif args.provider:
         os.environ["LLM_PROVIDER"] = args.provider
+    reset_mysql_schema()
 
     # 必须在设置环境变量后再导入应用模块，保证 settings 指向评测库与指定 provider。
     from app.application.eval_service import (  # noqa: E402
@@ -88,7 +90,7 @@ def main() -> int:
     )
     print(
         f"[eval] provider={settings.llm_provider} model={settings.deepseek_model} "
-        f"db={db_path} scenarios={[s.key for s in selected]} "
+        f"db=mysql:trpg_test scenarios={[s.key for s in selected]} "
         f"repeats={args.repeats}",
         flush=True,
     )

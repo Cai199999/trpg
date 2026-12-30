@@ -9,6 +9,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -26,6 +28,7 @@ from app.application.secret_thread_service import SecretThreadService
 from app.application.trait_service import TraitRejected, TraitService
 from app.domain.story_ledgers import normalize_world_change_zone
 from app.domain.session_overlay import (
+    ensure_overlay,
     record_generated_ending,
     record_runtime_link,
     record_runtime_node,
@@ -78,6 +81,10 @@ from app.domain.story_graph import (
     select_next_link,
 )
 from app.application.analytics_service import AnalyticsService
+from app.tools.plugins.branching import BranchingToolPlugin
+from app.tools.plugins.combat import CombatToolPlugin
+from app.tools.plugins.items import ItemClueToolPlugin
+from app.tools.policy import HOST_AGENT, ToolPolicyGuard
 from app.application.keeper_policy import (
     all_behavior_flag_names,
     apply_failure_forward,
@@ -88,6 +95,10 @@ from app.application.keeper_policy import (
     trust_label,
 )
 from app.application.dynamic_branch_service import DynamicBranchService
+from app.application.story_chain_quality_service import (
+    build_chain_quality_report,
+    evaluate_chain_generation_candidate,
+)
 from app.application.replan_service import (
     apply_recovery_cost,
     choose_recovery_link,
@@ -100,13 +111,46 @@ from app.application.replan_service import (
     replan_eligible,
 )
 from app.domain.dynamic_branch import (
+    BRANCH_MODE_ENDING,
+    BRANCH_MODE_FORK,
+    BRANCH_MODE_RETURN,
+    NEW_MAINLINE_MODES,
     active_branch,
     allocate_branch_id,
+    archive_mainline_path,
+    authorize_branch_facts,
+    branch_role_for_mode,
     branch_room_count,
     build_branch_summary,
+    extend_branch_nodes,
     finish_branch,
+    mark_branch_fact_discovered,
+    normalize_branch_mode,
+    record_branch_fact,
     record_branch_turn,
+    restore_temp_branch_state,
+    set_branch_ending,
+    snapshot_pre_fork_state,
+    snapshot_temp_branch_state,
     start_or_extend_branch,
+    suspend_active_branch,
+)
+from app.domain.play_mode import (
+    character_hidden_terms,
+    character_visibility_policy,
+    room_play_mode,
+)
+from app.domain.story_chain import (
+    CHAIN_MODE_PERSISTENT,
+    CHAIN_MODE_TEMP,
+    append_chain_nodes,
+    create_child_chain,
+    finish_chain,
+    get_chain,
+    story_chain_enabled,
+    story_chain_policy,
+    temporary_branch_enabled,
+    update_chain,
 )
 from app.domain.story_foreshadow import (
     apply_foreshadow_ops,
@@ -147,10 +191,20 @@ class GameContext:
     choice: str = ""
     # 本轮已经执行过的工具结果摘要，用于线索来源/角色同意校验。
     turn_tools: list[dict[str, Any]] = field(default_factory=list)
+    # P1-2 统一 Policy Guard 身份/阶段/确认与幂等缓存（引擎内部上下文默认受信）。
+    agent_id: str = HOST_AGENT
+    phase: str = "tool_loop"
+    confirmation_confirmed: bool = False
+    idempotency_cache: dict[str, dict[str, Any]] = field(default_factory=dict)
+    trace_id: str = ""
 
 
-class ToolRegistry:
-    """所有地图、角色、节点变更的唯一入口；agent 只能调用这里的工具。"""
+class ToolRegistry(CombatToolPlugin, ItemClueToolPlugin, BranchingToolPlugin):
+    """所有地图、角色、节点变更的唯一入口；agent 只能调用这里的工具。
+
+    核心基础工具与网关留在本模块；战斗/物品线索/分支链路处理器由
+    `app/tools/plugins` 的 Mixin 插件挂载，执行前统一经 Policy Guard。
+    """
 
     def __init__(
         self,
@@ -163,6 +217,14 @@ class ToolRegistry:
         self.effects = EffectService(repo)
         self.traits = TraitService(repo)
         self.madness = MadnessService(repo)
+        self.policy_guard = ToolPolicyGuard()
+
+    @staticmethod
+    def tool_plugins() -> list[dict[str, object]]:
+        """返回已挂载的工具插件摘要（调试/质量中台可见）。"""
+        from app.tools.plugins import tool_plugin_summary
+
+        return tool_plugin_summary()
 
     @staticmethod
     def _scene_state(ctx: GameContext) -> dict[str, Any]:
@@ -278,25 +340,81 @@ class ToolRegistry:
         self.repo.update_state(ctx.session, ctx.room, state)
         ctx.state = state
 
+    @staticmethod
+    def _idempotency_key(tool: str, args: dict[str, Any]) -> str:
+        explicit = args.get("idempotency_key") or args.get("_idempotency_key")
+        if explicit:
+            return f"{tool}:k:{str(explicit)[:120]}"
+        canonical = json.dumps(
+            args,
+            ensure_ascii=False,
+            sort_keys=True,
+            default=str,
+        )
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+        return f"{tool}:a:{digest}"
+
     def execute(
         self, ctx: GameContext, tool: str, args: dict[str, Any]
     ) -> dict[str, Any]:
-        specs = {spec.name: spec for spec in ctx.ruleset.tool_specs(pack=ctx.pack)}
+        spec_list = list(ctx.ruleset.tool_specs(pack=ctx.pack))
+        specs = {spec.name: spec for spec in spec_list}
         spec = specs.get(tool)
         if spec is None:
             return {"ok": False, "error": f"当前规则不允许工具：{tool}"}
+        # 统一 Policy Guard：元数据白名单、可见性/Agent、阶段与确认检查。
+        decision = self.policy_guard.evaluate(ctx, spec, args)
+        if not decision.allowed:
+            return {
+                "ok": False,
+                "error": decision.message,
+                "code": decision.code,
+                "policy": decision.to_dict(),
+            }
         try:
             validate(instance=args, schema=spec.parameters)
         except ValidationError as exc:
-            return {"ok": False, "error": f"工具参数非法：{exc.message}"}
+            return {
+                "ok": False,
+                "error": f"工具参数非法：{exc.message}",
+                "code": "TOOL_ARGS_INVALID",
+                "policy": decision.to_dict(),
+            }
+
+        metadata = decision.metadata
+        cache_key = ""
+        if metadata is not None and metadata.idempotent:
+            cache_key = self._idempotency_key(tool, args)
+            cached = ctx.idempotency_cache.get(cache_key)
+            if isinstance(cached, dict):
+                replayed = copy.deepcopy(cached)
+                replayed["idempotent_replay"] = True
+                return replayed
 
         handler = getattr(self, f"_handle_{spec.handler_key}", None)
         if handler is None:
-            return {"ok": False, "error": f"未实现工具处理器：{spec.handler_key}"}
+            return {
+                "ok": False,
+                "error": f"未实现工具处理器：{spec.handler_key}",
+                "code": "TOOL_HANDLER_MISSING",
+                "policy": decision.to_dict(),
+            }
         try:
-            return {"ok": True, "result": handler(ctx, args)}
+            result = {
+                "ok": True,
+                "result": handler(ctx, args),
+                "policy": decision.to_dict(),
+            }
         except Exception as exc:  # 工具失败返回结构化错误，不改状态
-            return {"ok": False, "error": str(exc)}
+            return {
+                "ok": False,
+                "error": str(exc),
+                "code": "TOOL_EXECUTION_FAILED",
+                "policy": decision.to_dict(),
+            }
+        if cache_key:
+            ctx.idempotency_cache[cache_key] = copy.deepcopy(result)
+        return result
 
     # ---- 通用工具 ----
 
@@ -1704,6 +1822,11 @@ class ToolRegistry:
         self, ctx: GameContext, node_id: str, state: dict
     ) -> list[dict]:
         """节点结算时让角色背景钩子进入剧情（数据驱动，不写死具体故事）。"""
+        injection = str(getattr(ctx.room_character, "story_injection", "") or "story_agent")
+        if character_visibility_policy(room_play_mode(ctx.room), injection) != "visible":
+            # 调查模式或策略隐藏时，角色钩子原文不可进入工具/事件/提示，也
+            # 不应按隐藏字段触发 character.hook 事件。
+            return []
         sheet = active_sheet(ctx.room_character)
         fired = {str(item) for item in (state.get("hook_events_fired") or [])}
         triggered: list[dict] = []
@@ -1998,2289 +2121,40 @@ class ToolRegistry:
 
     # ---- 简化回合制战斗与重伤/濒死链（CoC 适配） ----
 
-    def _coc_combat_state(
-        self, ctx: GameContext
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        state = self._scene_state(ctx)
-        combat = state.get("combat")
-        if not isinstance(combat, dict) or not combat.get("active"):
-            raise ValueError("当前没有进行中的战斗")
-        return state, combat
 
-    def _coc_room_character_for_combatant(
-        self, ctx: GameContext, combatant: dict[str, Any]
-    ) -> Any | None:
-        if combatant.get("kind") != "pc":
-            return None
-        try:
-            member_id = int(combatant.get("member_id") or 0)
-        except (TypeError, ValueError):
-            member_id = 0
-        if not member_id:
-            return None
-        return self.repo.get_room_character_for_member(
-            ctx.session, ctx.room.id, member_id
-        )
 
-    def _coc_validate_party_turn(
-        self,
-        ctx: GameContext,
-        combat: dict[str, Any],
-        actor_key: Any,
-    ) -> tuple[dict[str, Any], dict[str, Any]]:
-        current = combat_rules.current_combatant(combat)
-        if current is None:
-            raise ValueError("战斗已结束或没有可行动角色")
-        raw = str(actor_key or "").strip()
-        actor = combat_rules.find_combatant(combat, raw) if raw else current
-        if actor is None:
-            raise ValueError(f"找不到行动角色：{raw}")
-        if actor.get("id") != current.get("id"):
-            raise ValueError(
-                f"现在不是 {actor.get('name')} 的回合，当前行动者是 {current.get('name')}"
-            )
-        if actor.get("side") != "party":
-            raise ValueError("敌方回合由引擎自动结算，玩家只需行动自己的角色")
-        if actor.get("defeated") or int(actor.get("hp") or 0) <= 0:
-            raise ValueError(f"{actor.get('name')} 无法行动")
-        room_character = self._coc_room_character_for_combatant(ctx, actor)
-        if room_character is not None:
-            sheet = active_sheet(room_character)
-            conditions = set(sheet.get("conditions") or [])
-            if conditions & {"死亡", "濒死", "昏迷"} or str(
-                sheet.get("lifecycle_status") or ""
-            ) in {"dead", "dying", "unconscious", "permanent_madness"}:
-                raise ValueError(f"{actor.get('name')} 无法行动")
-        return actor, current
 
-    def _coc_pick_enemy_target(
-        self, combat: dict[str, Any], target_key: Any
-    ) -> dict[str, Any]:
-        targets = combat_rules.alive_combatants(combat, side="foe")
-        if not targets:
-            raise ValueError("没有可攻击的敌人")
-        raw = str(target_key or "").strip()
-        if not raw:
-            if len(targets) == 1:
-                return targets[0]
-            raise ValueError("有多个敌人，请用 target 指定目标")
-        target = combat_rules.find_combatant(combat, raw)
-        if target is None:
-            raise ValueError(f"找不到目标：{raw}")
-        if target.get("side") != "foe":
-            raise ValueError("不能攻击友方目标")
-        if target.get("defeated") or int(target.get("hp") or 0) <= 0:
-            raise ValueError("目标已经倒下")
-        return target
 
-    def _coc_record_combat_end(
-        self, ctx: GameContext, state: dict[str, Any]
-    ) -> None:
-        combat = state.get("combat")
-        if not isinstance(combat, dict) or combat.get("active"):
-            return
-        if combat.get("end_recorded"):
-            return
-        combat["end_recorded"] = True
-        summary = combat_rules.combat_summary(combat)
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "combat.ended",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            {
-                "outcome": summary.get("outcome"),
-                "ended_reason": summary.get("ended_reason"),
-                "round": summary.get("round"),
-                "combatants": summary.get("combatants"),
-            },
-        )
 
-    def _coc_combat_round_tick(
-        self, ctx: GameContext, state: dict[str, Any]
-    ) -> list[dict[str, Any]]:
-        """新回合开始：未稳定的濒死角色累计濒死损失，达到上限死亡。"""
-        combat = state.get("combat")
-        if not isinstance(combat, dict) or not combat.get("active"):
-            return []
-        loss_per_round = int(COMBAT_RULES.get("dying_loss_per_round") or 1)
-        results: list[dict[str, Any]] = []
-        for combatant in (combat.get("combatants") or {}).values():
-            if not isinstance(combatant, dict) or combatant.get("kind") != "pc":
-                continue
-            room_character = self._coc_room_character_for_combatant(ctx, combatant)
-            if room_character is None:
-                continue
-            sheet = active_sheet(room_character)
-            conditions = list(sheet.get("conditions") or [])
-            lifecycle = str(sheet.get("lifecycle_status") or "")
-            if (
-                "濒死" not in conditions
-                or "稳定" in conditions
-                or "死亡" in conditions
-                or lifecycle in {"dead", "permanent_madness"}
-            ):
-                continue
-            combat_block = dict(sheet.get("combat") or {})
-            loss_total = int(combat_block.get("dying_loss") or 0) + loss_per_round
-            max_hp = int(
-                (sheet.get("derived") or {}).get("max_hp")
-                or combatant.get("max_hp")
-                or 1
-            )
-            died = loss_total >= max_hp
-            if died:
-                if "死亡" not in conditions:
-                    conditions.append("死亡")
-                sheet["lifecycle_status"] = "dead"
-                combat_block["dying"] = False
-                combat_block["unconscious"] = True
-            combat_block["dying_loss"] = loss_total
-            combat_block["conditions"] = list(conditions)
-            sheet["conditions"] = conditions
-            sheet["combat"] = combat_block
-            self.repo.update_character(ctx.session, room_character, sheet)
-            if died:
-                combat_rules.mark_defeated(combatant, reason="dead")
-            else:
-                self._coc_sync_combatant_from_sheet(combatant, sheet)
-            payload = {
-                "combatant_id": combatant.get("id"),
-                "name": combatant.get("name"),
-                "round": int(combat.get("round") or 1),
-                "dying_loss": loss_total,
-                "max_hp": max_hp,
-                "died": died,
-                "conditions": list(conditions),
-            }
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                "combat.died" if died else "combat.dying_tick",
-                "table",
-                ctx.visibility or "table",
-                "system",
-                None,
-                payload,
-            )
-            results.append(payload)
-        return results
 
-    def _coc_auto_enemy_attack(
-        self,
-        ctx: GameContext,
-        state: dict[str, Any],
-        enemy: dict[str, Any],
-        target: dict[str, Any],
-    ) -> dict[str, Any]:
-        combat = state.get("combat") or {}
-        target_rc = self._coc_room_character_for_combatant(ctx, target)
-        target_sheet = active_sheet(target_rc) if target_rc is not None else {}
-        derived = target_sheet.get("derived") or {}
-        defender_target = int(
-            skill_base(target_sheet, "dodge")
-            or derived.get("dodge")
-            or 25
-        )
-        defending = bool(target.get("defending"))
-        if defending:
-            target["defending"] = False
-        data = dict(enemy.get("data") or {})
-        attack_skill = int(
-            data.get("attack_skill")
-            or DEFAULT_ENEMY_PROFILE["attack_skill"]
-        )
-        damage_expr = str(
-            data.get("damage") or DEFAULT_ENEMY_PROFILE["damage"]
-        )
-        outcome = resolve_opposed_attack(
-            attacker_target=attack_skill,
-            defender_target=defender_target,
-            attacker_damage=damage_expr,
-            attacker_bonus_damage="0",
-            defender_bonus_dice=1 if defending else 0,
-            attacker_label=f"{enemy.get('name')}攻击",
-            defender_label=f"{target.get('name')}闪避",
-            rng=DiceRng(settings.dice_seed),
-        )
-        hp_before = int(target.get("hp") or 0)
-        damage_detail: dict[str, Any] = {}
-        if outcome["hit"]:
-            damage_detail = self._coc_apply_damage_to_combatant(
-                ctx, state, target, int(outcome["damage"])
-            )
-        payload = {
-            "kind": "attack",
-            "skill": str(data.get("skill") or DEFAULT_ENEMY_PROFILE["skill"]),
-            "roll": outcome["attacker_roll"],
-            "target": outcome["attacker_target"],
-            "degree": outcome["degree"],
-            "success": outcome["success"],
-            "state": outcome["state"],
-            "detail": outcome["detail"],
-            "attack_degree": outcome["attacker_degree"],
-            "attack_success": outcome["attacker_success"],
-            "defense_roll": outcome["defender_roll"],
-            "defense_target": outcome["defender_target"],
-            "defense_degree": outcome["defender_degree"],
-            "defense_success": outcome["defender_success"],
-            "opposed_winner": outcome["opposed_winner"],
-            "hit": outcome["hit"],
-            "damage": int(outcome["damage"]) if outcome["hit"] else 0,
-            "damage_detail": damage_detail,
-            "target_hp_before": hp_before,
-            "target_hp_after": damage_detail.get("after", hp_before),
-            "target_conditions": damage_detail.get("conditions")
-            or list(target.get("conditions") or []),
-            "major_wound_checks": damage_detail.get("major_wound_checks") or [],
-            "auto": True,
-            "actor": {"id": enemy.get("id"), "name": enemy.get("name")},
-            "target_id": target.get("id"),
-            "target_name": target.get("name"),
-            "defending_bonus_die": defending,
-            "combat_round": int(combat.get("round") or 1),
-            "turn_id": ctx.turn_id,
-        }
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "combat.attack",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            payload,
-        )
-        return payload
 
-    def _coc_run_enemy_turns(
-        self, ctx: GameContext, state: dict[str, Any]
-    ) -> dict[str, Any]:
-        combat = state.get("combat")
-        if not isinstance(combat, dict):
-            return {"auto_actions": [], "round_ticks": []}
-        auto_actions: list[dict[str, Any]] = []
-        round_ticks: list[dict[str, Any]] = []
-        guard = 0
-        while combat.get("active") and guard < 50:
-            current = combat_rules.current_combatant(combat)
-            if current is None or current.get("side") != "foe":
-                break
-            targets = combat_rules.alive_combatants(combat, side="party")
-            if not targets:
-                combat_rules.refresh_outcome(combat)
-                break
-            auto_actions.append(
-                self._coc_auto_enemy_attack(ctx, state, current, targets[0])
-            )
-            combat_rules.refresh_outcome(combat)
-            if not combat.get("active"):
-                break
-            advance = combat_rules.advance_turn(combat)
-            if advance.get("round_advanced"):
-                round_ticks.extend(self._coc_combat_round_tick(ctx, state))
-                combat_rules.refresh_outcome(combat)
-            guard += 1
-        if not combat.get("active"):
-            self._coc_record_combat_end(ctx, state)
-        return {"auto_actions": auto_actions, "round_ticks": round_ticks}
 
-    def _coc_advance_and_run(
-        self, ctx: GameContext, state: dict[str, Any]
-    ) -> dict[str, Any]:
-        combat = state.get("combat")
-        if not isinstance(combat, dict):
-            return {"auto_actions": [], "round_ticks": []}
-        round_ticks: list[dict[str, Any]] = []
-        combat_rules.refresh_outcome(combat)
-        if combat.get("active"):
-            advance = combat_rules.advance_turn(combat)
-            if advance.get("round_advanced"):
-                round_ticks.extend(self._coc_combat_round_tick(ctx, state))
-            combat_rules.refresh_outcome(combat)
-        enemy_result = self._coc_run_enemy_turns(ctx, state)
-        round_ticks.extend(enemy_result.get("round_ticks") or [])
-        if not combat.get("active"):
-            self._coc_record_combat_end(ctx, state)
-        return {
-            "auto_actions": enemy_result.get("auto_actions") or [],
-            "round_ticks": round_ticks,
-        }
 
-    def _coc_apply_damage_to_combatant(
-        self,
-        ctx: GameContext,
-        state: dict[str, Any],
-        target: dict[str, Any],
-        damage: int,
-    ) -> dict[str, Any]:
-        damage = max(0, int(damage or 0))
-        if target.get("kind") == "pc":
-            room_character = self._coc_room_character_for_combatant(ctx, target)
-            if room_character is None:
-                raise ValueError(f"找不到角色卡：{target.get('name')}")
-            sheet_before = active_sheet(room_character)
-            hp_before = int((sheet_before.get("derived") or {}).get("hp", 0) or 0)
-            proposal = EffectProposal(
-                proposal_id=new_proposal_id(),
-                changes=(
-                    EffectChange(
-                        path="hp",
-                        op="add",
-                        value=-damage,
-                        reason="combat_damage",
-                    ),
-                ),
-                source_type="combat",
-                source_id=str(target.get("id") or ""),
-                turn_id=ctx.turn_id,
-            )
-            effect = self.effects.propose_and_apply(
-                ctx.session, ctx.room, room_character, proposal, ctx.ruleset
-            )
-            if effect.get("rejected"):
-                first = effect["rejected"][0]
-                raise ValueError(first.get("reason", "伤害被拒绝"))
-            conditions_info = self._apply_combat_conditions(
-                ctx,
-                effect.get("applied") or [],
-                room_character=room_character,
-                state=state,
-            )
-            sheet_after = active_sheet(room_character)
-            hp_after = int((sheet_after.get("derived") or {}).get("hp", 0) or 0)
-            self._coc_sync_combatant_from_sheet(target, sheet_after)
-            return {
-                "kind": "pc",
-                "before": hp_before,
-                "after": hp_after,
-                "damage": damage,
-                "conditions": list(sheet_after.get("conditions") or []),
-                "major_wound_checks": conditions_info.get("major_wound_checks")
-                or [],
-                "dying": bool(conditions_info.get("dying")),
-                "unconscious": bool(conditions_info.get("unconscious")),
-                "stabilized": bool(conditions_info.get("stabilized")),
-            }
-        before = int(target.get("hp") or 0)
-        after = max(0, before - damage)
-        combat_rules.set_hp(target, after)
-        conditions = list(target.get("conditions") or [])
-        if after <= 0:
-            if "倒地" not in conditions:
-                conditions.append("倒地")
-            target["conditions"] = conditions
-            combat_rules.mark_defeated(target, reason="defeated", hp=0)
-        return {
-            "kind": "enemy",
-            "before": before,
-            "after": after,
-            "damage": damage,
-            "conditions": conditions,
-        }
 
-    def _handle_coc_combat_start(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
-            raise ValueError("只有 CoC 规则支持该战斗工具")
-        state = self._scene_state(ctx)
-        existing = state.get("combat")
-        if isinstance(existing, dict) and existing.get("active"):
-            raise ValueError("已有进行中的战斗，不能重复开始")
-        enemy_specs = args.get("enemies")
-        if not isinstance(enemy_specs, list) or not enemy_specs:
-            raise ValueError("至少需要一名敌人")
-        combatants: list[dict[str, Any]] = []
-        seen_ids: set[str] = set()
-        for index, spec in enumerate(enemy_specs):
-            if not isinstance(spec, dict):
-                continue
-            name = str(spec.get("name") or "").strip()
-            if not name:
-                raise ValueError("敌人缺少名称")
-            raw_id = str(spec.get("id") or f"enemy_{index + 1}").strip().lower()
-            if not raw_id:
-                raw_id = f"enemy_{index + 1}"
-            cid = f"enemy:{raw_id}"
-            if cid in seen_ids:
-                raise ValueError(f"敌人 id 重复：{raw_id}")
-            seen_ids.add(cid)
-            hp = max(1, int(spec.get("hp") or DEFAULT_ENEMY_PROFILE["hp"]))
-            dex = max(
-                0,
-                min(100, int(spec.get("dex") or DEFAULT_ENEMY_PROFILE["dex"])),
-            )
-            attack_skill = max(
-                1,
-                min(
-                    100,
-                    int(
-                        spec.get("attack_skill")
-                        or DEFAULT_ENEMY_PROFILE["attack_skill"]
-                    ),
-                ),
-            )
-            dodge = max(
-                1,
-                min(
-                    100,
-                    int(spec.get("dodge") or DEFAULT_ENEMY_PROFILE["dodge"]),
-                ),
-            )
-            damage = str(spec.get("damage") or DEFAULT_ENEMY_PROFILE["damage"])
-            skill = str(spec.get("skill") or DEFAULT_ENEMY_PROFILE["skill"])
-            combatants.append(
-                {
-                    "id": cid,
-                    "kind": "enemy",
-                    "side": "foe",
-                    "name": name,
-                    "initiative": dex,
-                    "hp": hp,
-                    "max_hp": hp,
-                    "conditions": [],
-                    "defeated": False,
-                    "defeated_reason": "",
-                    "defending": False,
-                    "data": {
-                        "attack_skill": attack_skill,
-                        "dodge": dodge,
-                        "damage": damage,
-                        "skill": skill,
-                    },
-                }
-            )
-        if not combatants:
-            raise ValueError("至少需要一名合法敌人")
 
-        members = self.repo.list_members(ctx.session, ctx.room.id)
-        if ctx.scene_id and ctx.scene_id != "main":
-            members = [item for item in members if item.id == ctx.member.id]
-        party: list[dict[str, Any]] = []
-        for member in members:
-            room_character = self.repo.get_room_character_for_member(
-                ctx.session, ctx.room.id, member.id
-            )
-            if room_character is None:
-                continue
-            sheet = active_sheet(room_character)
-            lifecycle = str(sheet.get("lifecycle_status") or "")
-            if lifecycle in {"dead", "permanent_madness"}:
-                continue
-            derived = sheet.get("derived") or {}
-            hp = int(derived.get("hp", 0) or 0)
-            max_hp = int(derived.get("max_hp", hp) or hp)
-            dex = int((sheet.get("characteristics") or {}).get("dex", 50) or 0)
-            combatant = {
-                "id": f"pc:{member.id}",
-                "kind": "pc",
-                "side": "party",
-                "name": str(sheet.get("name") or f"玩家{member.id}"),
-                "member_id": member.id,
-                "profile_id": member.profile_id,
-                "initiative": dex,
-                "hp": hp,
-                "max_hp": max_hp,
-                "conditions": list(sheet.get("conditions") or []),
-                "defeated": False,
-                "defeated_reason": "",
-                "defending": False,
-                "data": {},
-            }
-            self._coc_sync_combatant_from_sheet(combatant, sheet)
-            party.append(combatant)
-        if not party:
-            raise ValueError("队伍没有可参战角色")
-        encounter_id = (
-            f"combat:{ctx.room.id}:{ctx.turn_id or secrets.token_hex(4)}"
-        )
-        combat = combat_rules.start_encounter(
-            party + combatants, encounter_id=encounter_id
-        )
-        state["combat"] = combat
-        reason = str(args.get("reason") or "").strip()
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "combat.started",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            {"reason": reason, **combat_rules.combat_summary(combat)},
-        )
-        advanced = self._coc_run_enemy_turns(ctx, state)
-        self._save_scene_state(ctx, state)
-        return {
-            "started": True,
-            "reason": reason,
-            **combat_rules.combat_summary(combat),
-            "combat": combat_rules.combat_summary(combat),
-            "auto_actions": advanced.get("auto_actions") or [],
-            "round_ticks": advanced.get("round_ticks") or [],
-        }
 
-    def _handle_coc_attack(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
-            return self._run_check(
-                ctx, {**args, "kind": "attack"}, hidden=False
-            )
-        state = self._scene_state(ctx)
-        combat = state.get("combat")
-        if not isinstance(combat, dict) or not combat.get("active"):
-            # 未进入战斗时保留旧行为：单次攻击检定。
-            return self._run_check(
-                ctx, {**args, "kind": "attack"}, hidden=False
-            )
-        actor, _current = self._coc_validate_party_turn(
-            ctx, combat, args.get("actor")
-        )
-        # 主动攻击会解除之前的防御姿态。
-        actor["defending"] = False
-        actor_rc = self._coc_room_character_for_combatant(ctx, actor)
-        if actor_rc is None:
-            raise ValueError(f"找不到角色卡：{actor.get('name')}")
-        actor_sheet = active_sheet(actor_rc)
-        target = self._coc_pick_enemy_target(combat, args.get("target"))
-        weapon_key = str(args.get("weapon") or "").strip()
-        skill = str(args.get("skill") or "").strip()
-        damage_expr = str(args.get("damage") or "").strip()
-        weapon_name = ""
-        if weapon_key:
-            weapons = list((actor_sheet.get("combat") or {}).get("weapons") or [])
-            weapon = next(
-                (
-                    item
-                    for item in weapons
-                    if isinstance(item, dict)
-                    and weapon_key.casefold()
-                    in {
-                        str(item.get("id") or "").casefold(),
-                        str(item.get("name") or "").casefold(),
-                    }
-                ),
-                None,
-            )
-            if weapon is None:
-                # 模型可能把“拳头/徒手”等战斗描述填进 weapon；角色卡没有该
-                # 武器时按给定 skill/damage 或默认徒手结算，不把语义差异升级成失败。
-                weapon_name = weapon_key
-            else:
-                weapon_name = str(weapon.get("name") or weapon_key)
-                skill = skill or str(weapon.get("skill") or "fighting_brawl")
-                damage_expr = damage_expr or str(weapon.get("damage") or "1d6")
-        if not skill:
-            skill = "fighting_brawl"
-        if not damage_expr:
-            damage_expr = "1d6"
-        attacker_target = skill_base(actor_sheet, skill)
-        if attacker_target <= 0:
-            raise ValueError(f"攻击技能无法使用：{skill}")
-        derived = actor_sheet.get("derived") or {}
-        damage_bonus = str(derived.get("damage_bonus") or "0")
-        if skill.startswith("firearms"):
-            damage_bonus = "0"
-        enemy_data = dict(target.get("data") or {})
-        defender_target = int(
-            enemy_data.get("dodge") or DEFAULT_ENEMY_PROFILE["dodge"]
-        )
-        outcome = resolve_opposed_attack(
-            attacker_target=attacker_target,
-            defender_target=defender_target,
-            attacker_damage=damage_expr,
-            attacker_bonus_damage=damage_bonus,
-            defender_bonus_dice=0,
-            attacker_label=str(actor.get("name") or "攻击者"),
-            defender_label=str(target.get("name") or "目标"),
-            rng=DiceRng(settings.dice_seed),
-        )
-        hp_before = int(target.get("hp") or 0)
-        damage_detail: dict[str, Any] = {}
-        if outcome["hit"]:
-            damage_detail = self._coc_apply_damage_to_combatant(
-                ctx, state, target, int(outcome["damage"])
-            )
-        payload = {
-            "kind": "attack",
-            "skill": skill,
-            "weapon": weapon_name,
-            "roll": outcome["attacker_roll"],
-            "target": outcome["attacker_target"],
-            "degree": outcome["degree"],
-            "success": outcome["success"],
-            "state": outcome["state"],
-            "detail": outcome["detail"],
-            "attack_degree": outcome["attacker_degree"],
-            "attack_success": outcome["attacker_success"],
-            "defense_roll": outcome["defender_roll"],
-            "defense_target": outcome["defender_target"],
-            "defense_degree": outcome["defender_degree"],
-            "defense_success": outcome["defender_success"],
-            "opposed_winner": outcome["opposed_winner"],
-            "hit": outcome["hit"],
-            "damage": int(outcome["damage"]) if outcome["hit"] else 0,
-            "damage_detail": damage_detail,
-            "target_id": target.get("id"),
-            "target_name": target.get("name"),
-            "target_hp_before": hp_before,
-            "target_hp_after": damage_detail.get("after", hp_before),
-            "target_conditions": damage_detail.get("conditions")
-            or list(target.get("conditions") or []),
-            "major_wound_checks": damage_detail.get("major_wound_checks")
-            or [],
-            "actor": {"id": actor.get("id"), "name": actor.get("name")},
-            "combat_round": int(combat.get("round") or 1),
-            "turn_id": ctx.turn_id,
-        }
-        if int(actor.get("member_id") or 0) == int(ctx.member.id):
-            ctx.check_states.append(str(payload.get("state") or ""))
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "combat.attack",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            payload,
-        )
-        advanced = self._coc_advance_and_run(ctx, state)
-        self._save_scene_state(ctx, state)
-        return {
-            **payload,
-            "auto_actions": advanced.get("auto_actions") or [],
-            "round_ticks": advanced.get("round_ticks") or [],
-            "combat": combat_rules.combat_summary(state.get("combat") or {}),
-        }
 
-    def _handle_coc_combat_end_turn(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
-            raise ValueError("只有 CoC 规则支持该战斗工具")
-        state, combat = self._coc_combat_state(ctx)
-        actor, _current = self._coc_validate_party_turn(
-            ctx, combat, args.get("actor")
-        )
-        defend = bool(args.get("defend"))
-        actor["defending"] = defend
-        payload = {
-            "kind": "combat_turn",
-            "actor": {"id": actor.get("id"), "name": actor.get("name")},
-            "defend": defend,
-            "defending": bool(actor.get("defending")),
-            "description": str(args.get("description") or ""),
-            "round": int(combat.get("round") or 1),
-            "turn_id": ctx.turn_id,
-        }
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "combat.turn",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            payload,
-        )
-        advanced = self._coc_advance_and_run(ctx, state)
-        self._save_scene_state(ctx, state)
-        return {
-            **payload,
-            "auto_actions": advanced.get("auto_actions") or [],
-            "round_ticks": advanced.get("round_ticks") or [],
-            "combat": combat_rules.combat_summary(state.get("combat") or {}),
-        }
 
-    def _handle_coc_combat_end(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
-            raise ValueError("只有 CoC 规则支持该战斗工具")
-        state = self._scene_state(ctx)
-        combat = state.get("combat")
-        if not isinstance(combat, dict) or not combat.get("active"):
-            raise ValueError("当前没有进行中的战斗")
-        outcome = str(args.get("outcome") or "fled")
-        if outcome not in {"fled", "resolved"}:
-            raise ValueError("outcome 必须是 fled 或 resolved")
-        reason = str(args.get("reason") or "").strip()
-        combat_rules.end_encounter(combat, outcome=outcome, reason=reason)
-        self._coc_record_combat_end(ctx, state)
-        self._save_scene_state(ctx, state)
-        return {
-            **combat_rules.combat_summary(combat),
-            "ended": True,
-            "combat": combat_rules.combat_summary(combat),
-        }
 
-    def _handle_coc_psychoanalysis(self, ctx: GameContext, args: dict) -> dict:
-        """精神分析治疗：每日一次，成功可恢复长期疯狂并回复少量 SAN。"""
-        if ctx.ruleset.descriptor.id != "coc7e":
-            raise ValueError("只有 CoC 规则支持精神分析")
-        actor_key = str(args.get("actor") or "").strip()
-        if actor_key.startswith("pc:"):
-            actor_key = actor_key.split(":", 1)[1]
-        actor_rc, actor_sheet, actor_name = self._resolve_check_actor(
-            ctx, actor_key
-        )
-        target_key = str(args.get("target") or "").strip()
-        if target_key.startswith("pc:"):
-            target_key = target_key.split(":", 1)[1]
-        if target_key:
-            target_rc, target_sheet, target_name = self._resolve_check_actor(
-                ctx, target_key
-            )
-        else:
-            target_rc, target_sheet, target_name = (
-                actor_rc,
-                actor_sheet,
-                actor_name,
-            )
-        conditions = list(target_sheet.get("conditions") or [])
-        madness = dict(target_sheet.get("madness") or {})
-        if (
-            madness.get("permanent")
-            or "永久疯狂" in conditions
-            or str(target_sheet.get("lifecycle_status") or "")
-            in {"dead", "permanent_madness"}
-            or "死亡" in conditions
-        ):
-            raise ValueError("永久疯狂或死亡无法通过精神分析恢复")
-        derived = target_sheet.get("derived") or {}
-        san_before = int(derived.get("san", target_sheet.get("sanity", 0)) or 0)
-        max_san = int(derived.get("max_san", san_before) or san_before)
-        long_term = (
-            madness.get("indefinite")
-            if isinstance(madness.get("indefinite"), dict)
-            else None
-        )
-        if not long_term and san_before >= max_san:
-            raise ValueError("目标没有长期疯狂或理智损失，不需要精神分析")
 
-        state = self._scene_state(ctx)
-        clock = MadnessService.current_world_clock(
-            {
-                **state,
-                "world_clock_min": (
-                    state.get("world_clock_min")
-                    if state.get("world_clock_min") is not None
-                    else (ctx.shared_state or {}).get("world_clock_min", 0)
-                ),
-            }
-        )
-        interval = int(RECOVERY_RULES.get("therapy_interval_min") or 1440)
-        last_clock = madness.get("therapy_last_world_clock_min")
-        if last_clock is not None and clock - int(last_clock) < interval:
-            raise ValueError(
-                f"精神分析需要间隔 {interval} 世界分钟"
-                f"（上次在第 {int(last_clock)} 分钟）"
-            )
-        outcome = CheckService(ctx.ruleset, ctx.pack, settings.dice_seed).resolve(
-            actor_sheet, {"kind": "skill", "skill": "psychoanalysis"}
-        )
-        check_payload = outcome.to_payload()
-        success = str(check_payload.get("state") or "") in {
-            "success",
-            "critical_success",
-        } or bool(check_payload.get("success"))
-        madness["therapy_last_world_clock_min"] = clock
-        recovered_long_term = False
-        long_term_info = dict(long_term) if long_term else {}
-        san_after = san_before
-        san_gain = 0
-        if success:
-            if long_term_info:
-                conditions = [
-                    item
-                    for item in conditions
-                    if not str(item).startswith("长期疯狂")
-                ]
-                madness.pop("indefinite", None)
-                history = list(madness.get("history") or [])
-                history.append(
-                    {
-                        "kind": "indefinite",
-                        "id": long_term_info.get("id"),
-                        "name": long_term_info.get("name"),
-                        "recovered_world_clock_min": clock,
-                    }
-                )
-                madness["history"] = history[-20:]
-                recovered_long_term = True
-            san_expr = str(RECOVERY_RULES.get("san_recovery") or "1d3")
-            recovery_roll = DiceRng(settings.dice_seed).roll(san_expr)
-            san_after = min(max_san, san_before + max(0, int(recovery_roll.total)))
-            san_gain = max(0, san_after - san_before)
-            if san_gain:
-                derived = dict(target_sheet.get("derived") or {})
-                derived["san"] = san_after
-                target_sheet["derived"] = derived
-                if "sanity" in target_sheet:
-                    target_sheet["sanity"] = san_after
-        target_sheet["madness"] = madness
-        target_sheet["conditions"] = conditions
-        if isinstance(target_sheet.get("combat"), dict):
-            target_sheet["combat"]["conditions"] = list(conditions)
-        self.repo.update_character(ctx.session, target_rc, target_sheet)
-        if self.madness.sync_state_flags(ctx.session, ctx.room, state):
-            self._save_scene_state(ctx, state)
-        payload = {
-            "actor": {"name": actor_name},
-            "target": {"name": target_name},
-            "success": success,
-            "check": check_payload,
-            "recovered_long_term": recovered_long_term,
-            "long_term": long_term_info,
-            "san_before": san_before,
-            "san_after": san_after,
-            "san_gain": san_gain,
-            "conditions": list(conditions),
-            "world_clock_min": clock,
-            "next_therapy_world_clock_min": clock + interval,
-        }
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "sanity.therapy",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            payload,
-        )
-        if san_gain:
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                "state.changed",
-                "table",
-                ctx.visibility or "table",
-                "system",
-                None,
-                {
-                    "field": "sanity",
-                    "before": san_before,
-                    "after": san_after,
-                    "reason": "psychoanalysis",
-                },
-            )
-        return payload
 
-    def _handle_coc_death_save(self, ctx: GameContext, args: dict) -> dict:
-        sheet = active_sheet(ctx.room_character)
-        conditions = list(sheet.get("conditions") or [])
-        if "濒死" not in conditions:
-            raise ValueError("角色当前没有濒死")
-        check = self._handle_check(
-            ctx,
-            {
-                "kind": "characteristic",
-                "target_key": "con",
-                "difficulty": str(args.get("difficulty") or "regular"),
-            },
-        )
-        success = str(check.get("state") or "") in {
-            "success",
-            "critical_success",
-        }
-        combat_block = dict(sheet.get("combat") or {})
-        if success:
-            conditions = [item for item in conditions if item != "濒死"]
-            if "稳定" not in conditions:
-                conditions.append("稳定")
-            if "昏迷" not in conditions:
-                conditions.append("昏迷")
-            sheet["lifecycle_status"] = "stable"
-            combat_block["dying"] = False
-            combat_block["unconscious"] = True
-            combat_block["dying_loss"] = 0
-        else:
-            if "死亡" not in conditions:
-                conditions.append("死亡")
-            sheet["lifecycle_status"] = "dead"
-            combat_block["dying"] = False
-            combat_block["unconscious"] = True
-        combat_block["conditions"] = list(conditions)
-        sheet["conditions"] = conditions
-        sheet["combat"] = combat_block
-        self.repo.update_character(ctx.session, ctx.room_character, sheet)
-        state = self._scene_state(ctx)
-        combat = state.get("combat")
-        if isinstance(combat, dict) and combat.get("active"):
-            for combatant in (combat.get("combatants") or {}).values():
-                if (
-                    isinstance(combatant, dict)
-                    and combatant.get("kind") == "pc"
-                    and int(combatant.get("member_id") or 0)
-                    == int(ctx.member.id)
-                ):
-                    self._coc_sync_combatant_from_sheet(combatant, sheet)
-            combat_rules.refresh_outcome(combat)
-            if not combat.get("active"):
-                self._coc_record_combat_end(ctx, state)
-            self._save_scene_state(ctx, state)
-        payload = {
-            "success": success,
-            "check": check,
-            "conditions": conditions,
-            "lifecycle_status": sheet["lifecycle_status"],
-            "dying": bool(combat_block.get("dying")),
-            "stabilized": success,
-        }
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "combat.death_save",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            payload,
-        )
-        return payload
 
-    def _handle_coc_first_aid(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
-            raise ValueError("只有 CoC 规则支持急救")
-        actor_key = str(args.get("actor") or "").strip()
-        if actor_key.startswith("pc:"):
-            actor_key = actor_key.split(":", 1)[1]
-        actor_rc, actor_sheet, actor_name = self._resolve_check_actor(
-            ctx, actor_key
-        )
-        target_key = str(args.get("target") or "").strip()
-        if target_key.startswith("pc:"):
-            target_key = target_key.split(":", 1)[1]
-        if target_key:
-            target_rc, target_sheet, target_name = self._resolve_check_actor(
-                ctx, target_key
-            )
-        else:
-            target_rc, target_sheet, target_name = (
-                actor_rc,
-                actor_sheet,
-                actor_name,
-            )
-        state = self._scene_state(ctx)
-        combat = state.get("combat")
-        in_combat = isinstance(combat, dict) and combat.get("active")
-        if in_combat:
-            actor_combatant = next(
-                (
-                    item
-                    for item in (combat.get("combatants") or {}).values()
-                    if isinstance(item, dict)
-                    and item.get("kind") == "pc"
-                    and int(item.get("member_id") or 0) == int(actor_rc.member_id)
-                ),
-                None,
-            )
-            if actor_combatant is None:
-                raise ValueError("行动角色不在当前战斗中")
-            current = combat_rules.current_combatant(combat)
-            if current is None or current.get("id") != actor_combatant.get("id"):
-                raise ValueError(
-                    f"现在不是 {actor_name} 的回合，当前行动者是 "
-                    f"{(current or {}).get('name', '无')}"
-                )
-            actor_conditions = set(actor_sheet.get("conditions") or [])
-            if actor_conditions & {"死亡", "濒死", "昏迷"}:
-                raise ValueError(f"{actor_name} 无法行动")
-            actor_combatant["defending"] = False
 
-        target_lifecycle = str(target_sheet.get("lifecycle_status") or "")
-        if (
-            target_lifecycle in {"dead", "permanent_madness"}
-            or "死亡" in (target_sheet.get("conditions") or [])
-        ):
-            raise ValueError("目标已经死亡或永久疯狂，急救无效")
-        conditions = list(target_sheet.get("conditions") or [])
-        target_combat = dict(target_sheet.get("combat") or {})
-        if target_combat.get("first_aid_used"):
-            raise ValueError("本次伤势已经急救过，不能重复尝试")
-        dying = "濒死" in conditions and "稳定" not in conditions
-        if dying and actor_rc.id == target_rc.id:
-            raise ValueError("濒死角色无法自行急救，需要队友或进行死亡豁免")
-        derived = target_sheet.get("derived") or {}
-        hp = int(derived.get("hp", 0) or 0)
-        max_hp = int(derived.get("max_hp", hp) or hp)
-        if not dying and hp >= max_hp:
-            raise ValueError("目标生命值已满，不需要急救")
 
-        healed = 0
-        stabilized = False
-        check_payload: dict[str, Any] = {}
-        if dying:
-            outcome = CheckService(
-                ctx.ruleset, ctx.pack, settings.dice_seed
-            ).resolve(actor_sheet, {"kind": "skill", "skill": "first_aid"})
-            check_payload = outcome.to_payload()
-            check_success = str(check_payload.get("state") or "") in {
-                "success",
-                "critical_success",
-            } or bool(check_payload.get("success"))
-            target_combat["first_aid_used"] = True
-            if check_success:
-                conditions = [item for item in conditions if item != "濒死"]
-                if "稳定" not in conditions:
-                    conditions.append("稳定")
-                if "昏迷" not in conditions:
-                    conditions.append("昏迷")
-                target_sheet["lifecycle_status"] = "stable"
-                target_combat["dying"] = False
-                target_combat["unconscious"] = True
-                target_combat["dying_loss"] = 0
-                stabilized = True
-            target_combat["conditions"] = list(conditions)
-            target_sheet["conditions"] = conditions
-            target_sheet["combat"] = target_combat
-            self.repo.update_character(ctx.session, target_rc, target_sheet)
-        else:
-            heal = int(COMBAT_RULES.get("first_aid_heal") or 1)
-            proposal = EffectProposal(
-                proposal_id=new_proposal_id(),
-                changes=(
-                    EffectChange(
-                        path="hp",
-                        op="add",
-                        value=heal,
-                        reason="first_aid",
-                    ),
-                ),
-                source_type="coc_first_aid",
-                source_id=str(target_rc.member_id or target_name),
-                turn_id=ctx.turn_id,
-            )
-            effect = self.effects.propose_and_apply(
-                ctx.session, ctx.room, target_rc, proposal, ctx.ruleset
-            )
-            if effect.get("rejected"):
-                first = effect["rejected"][0]
-                raise ValueError(first.get("reason", "急救被拒绝"))
-            applied = effect.get("applied") or []
-            healed = int(applied[0].get("after", hp) if applied else hp + heal) - hp
-            target_sheet = active_sheet(target_rc)
-            target_combat = dict(target_sheet.get("combat") or {})
-            target_combat["first_aid_used"] = True
-            conditions = list(target_sheet.get("conditions") or [])
-            new_hp = int((target_sheet.get("derived") or {}).get("hp", 0) or 0)
-            if hp <= 0 and new_hp > 0:
-                conditions = [
-                    item
-                    for item in conditions
-                    if item not in {"濒死", "稳定", "昏迷"}
-                ]
-                target_sheet["lifecycle_status"] = "active"
-                target_combat["dying"] = False
-                target_combat["unconscious"] = False
-                target_combat["dying_loss"] = 0
-            target_combat["conditions"] = list(conditions)
-            target_sheet["conditions"] = conditions
-            target_sheet["combat"] = target_combat
-            self.repo.update_character(ctx.session, target_rc, target_sheet)
-        target_sheet = active_sheet(target_rc)
-        if in_combat:
-            for combatant in (combat.get("combatants") or {}).values():
-                if (
-                    isinstance(combatant, dict)
-                    and combatant.get("kind") == "pc"
-                    and int(combatant.get("member_id") or 0)
-                    == int(target_rc.member_id)
-                ):
-                    self._coc_sync_combatant_from_sheet(combatant, target_sheet)
-        payload = {
-            "actor": {"name": actor_name},
-            "target": {"name": target_name},
-            "dying": dying,
-            "stabilized": stabilized,
-            "healed": healed,
-            "check": check_payload,
-            "conditions": list(target_sheet.get("conditions") or []),
-            "lifecycle_status": target_sheet.get("lifecycle_status", ""),
-            "hp": int(
-                (target_sheet.get("derived") or {}).get("hp", 0) or 0
-            ),
-        }
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "combat.first_aid",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            payload,
-        )
-        if in_combat:
-            advanced = self._coc_advance_and_run(ctx, state)
-            self._save_scene_state(ctx, state)
-            payload["auto_actions"] = advanced.get("auto_actions") or []
-            payload["round_ticks"] = advanced.get("round_ticks") or []
-            payload["combat"] = combat_rules.combat_summary(
-                state.get("combat") or {}
-            )
-        return payload
 
-    def _handle_coc_mythos_gain(self, ctx: GameContext, args: dict) -> dict:
-        amount = int(args.get("amount") or 0)
-        if amount <= 0:
-            raise ValueError("神话知识增量必须大于 0")
-        sheet = active_sheet(ctx.room_character)
-        mythos = dict(sheet.get("mythos") or {})
-        before = int(mythos.get("cthulhu_mythos", 0) or 0)
-        after = min(99, before + amount)
-        mythos["cthulhu_mythos"] = after
-        sheet["mythos"] = mythos
-        derived = dict(sheet.get("derived") or {})
-        max_san = max(0, 99 - after)
-        derived["max_san"] = max_san
-        if int(derived.get("san", sheet.get("sanity", 0)) or 0) > max_san:
-            derived["san"] = max_san
-            sheet["sanity"] = max_san
-        sheet["derived"] = derived
-        self.repo.update_character(ctx.session, ctx.room_character, sheet)
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "mythos.gained",
-            "table",
-            ctx.visibility or "table",
-            "system",
-            None,
-            {
-                "before": before,
-                "after": after,
-                "amount": after - before,
-                "max_san": max_san,
-                "source": str(args.get("source") or ""),
-            },
-        )
-        state = self._scene_state(ctx)
-        state["mythos"] = after
-        self._save_scene_state(ctx, state)
-        return {
-            "before": before,
-            "after": after,
-            "max_san": max_san,
-        }
 
-    def _player_has_item(self, ctx: GameContext, item_name: str) -> bool:
-        """确定性检查：当前玩家能否实际拿出指定物品（个人持有或公共可见）。"""
-        state = self._scene_state(ctx)
-        profile_id = ctx.member.profile_id
-        items = self.repo.list_items(
-            ctx.session,
-            ctx.room.id,
-            profile_id=profile_id,
-            include_public=True,
-        )
-        for item in items:
-            if item.status != "active" or item.name != item_name:
-                continue
-            if item.container == "personal":
-                if profile_id is not None and item.owner_profile_id == profile_id:
-                    return True
-                continue
-            if item.container == "public":
-                if item.visibility.startswith("player:") and item.visibility != f"player:{profile_id}":
-                    continue
-                if public_item_visible(state, item.node_id, profile_id, item.clue_id):
-                    return True
-        return False
 
-    def _member_with_pregen(
-        self, ctx: GameContext, pregen_id: str
-    ) -> tuple[Any, str, list[str]] | None:
-        """按预设角色 id 找房间内正在扮演该角色的成员与可称呼别名。"""
-        target = str(pregen_id or "").strip()
-        if not target:
-            return None
-        for member in self.repo.list_members(ctx.session, ctx.room.id):
-            room_character = self.repo.get_room_character_for_member(
-                ctx.session, ctx.room.id, member.id
-            )
-            if room_character is None:
-                continue
-            sheet = active_sheet(room_character)
-            candidate_ids = {
-                str(sheet.get("_pregen_id") or "").strip(),
-            }
-            if target not in candidate_ids:
-                continue
-            name = str(sheet.get("name") or "角色")
-            aliases = {
-                target,
-                name,
-                name.split("·", 1)[0].strip(),
-                str(sheet.get("occupation") or "").strip(),
-            }
-            aliases.discard("")
-            return member, name, sorted(aliases)
-        return None
 
-    def _clue_source_ready(
-        self,
-        ctx: GameContext,
-        clue: dict[str, Any],
-        state: dict[str, Any],
-        outcome: str,
-    ) -> tuple[bool, str]:
-        """线索来源与当前场景/在场角色/检定结果匹配校验。"""
-        requires_item = str(clue.get("requires_item") or "").strip()
-        if requires_item and not self._player_has_item(ctx, requires_item):
-            return False, f"缺少线索对应的物品：{requires_item}"
-        action_text = str(ctx.action or "")
-        source_keywords = [
-            str(item).strip()
-            for item in (clue.get("source_keywords") or [])
-            if str(item).strip()
-        ]
-        if source_keywords and not any(
-            keyword in action_text for keyword in source_keywords
-        ):
-            return (
-                False,
-                "线索来源与当前行动不匹配（需要涉及："
-                + "、".join(source_keywords[:4])
-                + "）",
-            )
-        source_npc = str(clue.get("source_npc") or "").strip()
-        if source_npc:
-            npc = next(
-                (
-                    item
-                    for item in (ctx.run_sheet.get("npcs") or [])
-                    if str(item.get("id")) == source_npc
-                ),
-                None,
-            )
-            if npc is None:
-                return False, f"线索来源 NPC 不存在：{source_npc}"
-            npc_name = str(npc.get("name") or "")
-            talked = False
-            for item in ctx.turn_tools:
-                if item.get("tool") != "npc_talk" or not item.get("ok"):
-                    continue
-                result = item.get("result") if isinstance(item.get("result"), dict) else {}
-                if str(result.get("npc_id") or "") != source_npc:
-                    continue
-                check = result.get("check") if isinstance(result.get("check"), dict) else result
-                if str(check.get("state") or "") in {"success", "critical_success"}:
-                    talked = True
-                    break
-            name_mentioned = bool(
-                npc_name
-                and (
-                    npc_name in action_text
-                    or npc_name.split("太太", 1)[0] in action_text
-                )
-            )
-            if not talked and not (name_mentioned and is_success(outcome)):
-                return False, f"需要先与「{npc_name or source_npc}」成功交涉才能获得该证词"
-        source_character = str(clue.get("source_character") or "").strip()
-        if source_character:
-            found = self._member_with_pregen(ctx, source_character)
-            if found is None:
-                return False, "该证词涉及的角色当前不在队伍中，无法获得"
-            source_member, source_name, aliases = found
-            if not source_member.is_ai and source_member.id != ctx.member.id:
-                return False, f"不能替其他真人角色「{source_name}」发言或作证"
-            if source_member.id != ctx.member.id and not any(
-                alias and alias in action_text for alias in aliases
-            ):
-                return False, f"需要先向「{source_name}」询问并成功检定"
-            if not is_success(outcome):
-                return False, "检定失败，不能获得该证词"
-        return True, ""
 
-    def _grant_clue(
-        self,
-        ctx: GameContext,
-        state: dict[str, Any],
-        clue: dict[str, Any],
-        *,
-        outcome: str,
-        source: str,
-    ) -> dict[str, Any]:
-        clue_id = str(clue.get("id") or "")
-        known = set(state.get("clues") or [])
-        known.add(clue_id)
-        state["clues"] = sorted(known)
-        record_clue_participant(state, clue_id, ctx.member.profile_id)
-        quality = "critical" if outcome == "critical_success" else "standard"
-        bonus_detail = (
-            str(clue.get("critical_detail") or "").strip()
-            if quality == "critical"
-            else ""
-        )
-        meta = dict(state.get("clue_meta") or {})
-        meta[clue_id] = {
-            "outcome": outcome,
-            "quality": quality,
-            "bonus_detail": bonus_detail,
-        }
-        state["clue_meta"] = meta
-        # 公开事件只带玩家可读线索字段，不泄露内部 node_id / 结论映射。
-        public_clue = {
-            key: value
-            for key, value in clue.items()
-            if key
-            not in {
-                "node_id",
-                "conclusion_ids",
-                "source_npc",
-                "source_character",
-                "source_note",
-            }
-        }
-        payload: dict[str, Any] = {
-            "clue": public_clue,
-            "source": source,
-            "outcome": outcome,
-            "quality": quality,
-        }
-        if bonus_detail:
-            payload["bonus_detail"] = bonus_detail
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "clue.discovered",
-            "table",
-            ctx.visibility or "table",
-            "ai",
-            None,
-            payload,
-        )
-        return {"clue": clue, "quality": quality, "bonus_detail": bonus_detail}
 
-    def _reveal_node_clues(
-        self,
-        ctx: GameContext,
-        node: dict[str, Any],
-        node_id: str,
-        state: dict[str, Any],
-        outcome: str,
-        *,
-        source: str = "node_beat",
-    ) -> list[dict[str, Any]]:
-        """按检定结果发放节点线索：成功给核心线索，大成功可多给/带额外细节。
 
-        奖励线索默认需玩家主动发现；但若玩家行动命中该线索的
-        trigger_keywords，或大成功且线索无额外门槛，则随成功自动揭示。
-        """
-        if not is_success(outcome):
-            return []
-        known = set(state.get("clues") or [])
-        action_text = str(ctx.action or "")
-        core_eligible: list[dict[str, Any]] = []
-        reward_eligible: list[dict[str, Any]] = []
-        for clue in ctx.run_sheet.get("clues") or []:
-            if str(clue.get("node_id") or "") != node_id:
-                continue
-            clue_id = str(clue.get("id") or "")
-            if not clue_id or clue_id in known:
-                continue
-            tier = str(clue.get("tier") or "core")
-            ok, reason = self._clue_source_ready(ctx, clue, state, outcome)
-            if not ok:
-                if clue.get("source_keywords"):
-                    self.repo.append_event(
-                        ctx.session,
-                        ctx.room,
-                        "clue.source_rejected",
-                        "dm",
-                        "dm",
-                        "system",
-                        None,
-                        {
-                            "clue_id": clue_id,
-                            "reason": reason,
-                            "action": str(ctx.action or "")[:160],
-                            "source": "auto_reveal",
-                            "turn_id": ctx.turn_id,
-                        },
-                        canon=False,
-                    )
-                continue
-            if tier == "core":
-                core_eligible.append(clue)
-                continue
-            trigger_keywords = [
-                str(item).strip()
-                for item in (clue.get("trigger_keywords") or [])
-                if str(item).strip()
-            ]
-            matched = (
-                any(keyword in action_text for keyword in trigger_keywords)
-                if trigger_keywords
-                else outcome == "critical_success"
-            )
-            if matched:
-                reward_eligible.append(clue)
-        eligible = core_eligible + reward_eligible
-        if not eligible:
-            return []
-        limit = 2 if outcome == "critical_success" else 1
-        discovered: list[dict[str, Any]] = []
-        for clue in eligible[:limit]:
-            known.add(str(clue.get("id") or ""))
-            state["clues"] = sorted(known)
-            discovered.append(
-                self._grant_clue(
-                    ctx,
-                    state,
-                    clue,
-                    outcome=outcome,
-                    source=source,
-                )
-            )
-        return discovered
 
-    def _handle_discover_clue(self, ctx: GameContext, args: dict) -> dict:
-        clue_id = str(args.get("clue_id") or "").strip()
-        if not clue_id:
-            raise ValueError("缺少 clue_id")
-        state = self._scene_state(ctx)
-        clue = next(
-            (
-                item
-                for item in (ctx.run_sheet.get("clues") or [])
-                if str(item.get("id")) == clue_id
-            ),
-            None,
-        )
-        if clue is None:
-            raise ValueError(f"线索不存在：{clue_id}")
-        known = set(state.get("clues") or [])
-        if clue_id in known:
-            return {"clue": clue, "already_known": True}
-        current = str(state.get("current_node_id") or "")
-        resolved = set(state.get("resolved_nodes") or [])
-        node_id = str(clue.get("node_id") or "")
-        if node_id and node_id != current and node_id not in resolved:
-            raise ValueError("当前场景还没有这条线索")
-        outcome = resolve_outcome(requested=None, check_states=ctx.check_states)
-        if is_failure(outcome):
-            raise ValueError("检定失败，本轮不能获得新线索")
-        ready, reason = self._clue_source_ready(ctx, clue, state, outcome)
-        if not ready:
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                "clue.source_rejected",
-                "dm",
-                "dm",
-                "system",
-                None,
-                {
-                    "clue_id": clue_id,
-                    "reason": reason,
-                    "action": str(ctx.action or "")[:160],
-                    "source": str(args.get("source") or ""),
-                    "turn_id": ctx.turn_id,
-                },
-                canon=False,
-            )
-            raise ValueError(reason)
-        granted = self._grant_clue(
-            ctx,
-            state,
-            clue,
-            outcome=outcome,
-            source=str(args.get("source") or ""),
-        )
-        self._save_scene_state(ctx, state)
-        return {
-            "clue": clue,
-            "already_known": False,
-            "outcome": outcome,
-            "quality": granted["quality"],
-            "bonus_detail": granted["bonus_detail"],
-        }
 
-    def _handle_hook_action(self, ctx: GameContext, args: dict) -> dict:
-        """玩家明确处理某个背景钩子：救援、保护、放弃或调查。
 
-        这是结局判定依据，不能只靠故事 Agent 在叙事里“说救过了”。
-        """
-        event_id = str(args.get("event_id") or "").strip()
-        approach = str(args.get("approach") or "").strip()
-        allowed = {
-            "rescue": "rescued",
-            "protect": "protected",
-            "abandon": "abandoned",
-            "investigate": "investigated",
-        }
-        if approach not in allowed:
-            raise ValueError(f"不支持的钩子处理方式：{approach}")
-        event = next(
-            (
-                item
-                for item in (ctx.run_sheet.get("hook_events") or [])
-                if str(item.get("id")) == event_id
-            ),
-            None,
-        )
-        if event is None:
-            raise ValueError(f"钩子不存在：{event_id}")
-        field = str(event.get("field") or "")
-        sheet = active_sheet(ctx.room_character)
-        value = str(sheet.get(field) or "").strip()
-        if not field or not value:
-            raise ValueError("该角色没有配置对应的背景钩子")
 
-        state = self._scene_state(ctx)
-        status = allowed[approach]
-        resolutions = dict(state.get("hook_resolutions") or {})
-        resolutions[event_id] = {
-            "status": status,
-            "approach": approach,
-            "field": field,
-            "value": value,
-            "profile_id": ctx.member.profile_id,
-            "member_id": ctx.member.id,
-            "turn_count": int(state.get("turn_count", 0) or 0),
-        }
-        state["hook_resolutions"] = resolutions
-        hook_status = dict(state.get("hook_status") or {})
-        hook_status[event_id] = status
-        state["hook_status"] = hook_status
 
-        flags = set(state.get("flags") or [])
-        if approach in {"rescue", "protect"}:
-            flags.add(f"hook_rescued:{field}")
-            flags.add(f"hook_rescued:{event_id}")
-            flags.discard(f"hook_abandoned:{field}")
-        elif approach == "abandon":
-            flags.add(f"hook_abandoned:{field}")
-            flags.add(f"hook_abandoned:{event_id}")
-            npc_id = str(event.get("npc_id") or "")
-            trust_policy = (
-                ctx.run_sheet.get("npc_trust_policy")
-                if isinstance(ctx.run_sheet.get("npc_trust_policy"), dict)
-                else {}
-            )
-            betrayal_policy = (
-                trust_policy.get("betrayal")
-                if isinstance(trust_policy.get("betrayal"), dict)
-                else {}
-            )
-            if npc_id and betrayal_policy.get("on_abandon_hook", True):
-                # 放弃与某个 NPC 相关的钩子会直接背叛这段关系；
-                # 修复要走 npc_talk 的信任回升，而不是自动恢复。
-                flags.add(f"npc_betrayed:{npc_id}")
-                self._write_npc_trust(
-                    ctx,
-                    npc_id,
-                    0,
-                    reason="hook_abandon",
-                    flags_add=[f"npc_betrayed:{npc_id}"],
-                    scene_state=state,
-                )
-                self.repo.append_event(
-                    ctx.session,
-                    ctx.room,
-                    "npc.betrayed",
-                    "dm",
-                    "dm",
-                    "system",
-                    None,
-                    {"npc_id": npc_id, "hook_event_id": event_id},
-                )
-        else:
-            flags.add(f"hook_investigated:{field}")
-        state["flags"] = sorted(flags)
 
-        if approach in {"rescue", "protect"}:
-            # 已经处理过的钩子不再触发“人失踪/物损毁”的延迟后果。
-            state["hook_pending"] = [
-                item
-                for item in (state.get("hook_pending") or [])
-                if not (
-                    isinstance(item, dict) and str(item.get("event_id")) == event_id
-                )
-            ]
-        foreshadow_events = mark_foreshadow_paid_for_hook(
-            ctx.run_sheet, state, event_id
-        )
-        for item in foreshadow_events:
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                str(item.get("type") or "foreshadow.paid_off"),
-                "dm",
-                "dm",
-                "system",
-                None,
-                {**item.get("payload", {}), "turn_id": ctx.turn_id},
-                canon=True,
-            )
-        self._save_scene_state(ctx, state)
-        payload = {
-            "event_id": event_id,
-            "field": field,
-            "value": value,
-            "approach": approach,
-            "status": status,
-        }
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "character.hook.resolved",
-            "dm",
-            "dm",
-            "system",
-            None,
-            payload,
-        )
-        return payload
 
-    def _handle_form_conclusion(self, ctx: GameContext, args: dict) -> dict:
-        conclusion_id = str(args.get("conclusion_id") or "").strip()
-        state = self._scene_state(ctx)
-        conclusion = next(
-            (
-                item
-                for item in (ctx.run_sheet.get("conclusions") or [])
-                if str(item.get("id")) == conclusion_id
-            ),
-            None,
-        )
-        if conclusion is None:
-            raise ValueError(f"结论不存在：{conclusion_id}")
-        formed = dict(state.get("conclusions") or {})
-        if conclusion_id in formed:
-            return {"status": "already", "conclusion": conclusion}
-        known = set(state.get("clues") or [])
-        evidence = list(
-            dict.fromkeys(str(item) for item in args.get("evidence_clue_ids") or [])
-        )
-
-        def reject(reason: str, **extra: Any) -> dict:
-            payload = {"status": "insufficient", "reason": reason, **extra}
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                "conclusion.rejected",
-                "dm",
-                "dm",
-                "system",
-                None,
-                {
-                    "conclusion_id": conclusion_id,
-                    "reason": reason,
-                    "evidence": evidence,
-                    **extra,
-                },
-            )
-            return payload
-
-        missing_known = [item for item in evidence if item not in known]
-        if missing_known:
-            return reject("有些证据还没有获得", missing_clues=missing_known)
-        pool = set(conclusion.get("evidence_pool") or conclusion.get("clue_ids") or [])
-        if pool:
-            invalid = [item for item in evidence if item not in pool]
-            if invalid:
-                return reject("这些证据不能支撑该结论", invalid_clues=invalid)
-        min_evidence = max(1, int(conclusion.get("min_evidence") or 2))
-        if len(evidence) < min_evidence:
-            return reject("证据数量不足", need=min_evidence - len(evidence))
-        evidence_groups = conclusion.get("evidence_groups")
-        if isinstance(evidence_groups, list) and evidence_groups:
-            group_by_clue: dict[str, str] = {}
-            for group in evidence_groups:
-                if not isinstance(group, dict):
-                    continue
-                group_id = str(
-                    group.get("id")
-                    or ",".join(str(item) for item in (group.get("source_groups") or []))
-                    or "group"
-                )
-                for clue_id in group.get("clue_ids") or []:
-                    group_by_clue[str(clue_id)] = group_id
-            groups = {
-                group_by_clue.get(clue_id, f"source:{clue_id}")
-                for clue_id in evidence
-            }
-        else:
-            groups = {
-                str((item or {}).get("source_group") or "unknown")
-                for item in (ctx.run_sheet.get("clues") or [])
-                if str(item.get("id")) in evidence
-            }
-        need_groups = max(1, int(conclusion.get("independent_groups") or 2))
-        if len(groups) < need_groups:
-            return reject(
-                "证据来源过于单一",
-                need_groups=need_groups - len(groups),
-                groups=sorted(groups),
-            )
-        formed[conclusion_id] = {
-            "status": "inferred",
-            "evidence": evidence,
-            "reasoning": str(args.get("reasoning") or "")[:500],
-            "at": utcnow().isoformat(),
-        }
-        state["conclusions"] = formed
-        unlocks = conclusion.get("unlocks")
-        flags = set(state.get("flags") or [])
-        if isinstance(unlocks, dict):
-            for flag in unlocks.get("flags") or []:
-                flags.add(str(flag))
-        elif isinstance(unlocks, list):
-            for flag in unlocks:
-                flags.add(str(flag))
-        state["flags"] = sorted(flags)
-        foreshadow_events = mark_foreshadow_paid_for_conclusions(
-            ctx.run_sheet, state, conclusion_id
-        )
-        for item in foreshadow_events:
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                str(item.get("type") or "foreshadow.paid_off"),
-                "dm",
-                "dm",
-                "system",
-                None,
-                {**item.get("payload", {}), "turn_id": ctx.turn_id},
-                canon=True,
-            )
-        self._save_scene_state(ctx, state)
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "conclusion.formed",
-            "table",
-            ctx.visibility or "table",
-            "player",
-            ctx.member.id,
-            {
-                "conclusion_id": conclusion_id,
-                "text": conclusion.get("text", ""),
-                "evidence": evidence,
-                "reasoning": str(args.get("reasoning") or "")[:500],
-            },
-        )
-        return {"status": "formed", "conclusion": conclusion}
-
-    @staticmethod
-    def _item_record_visibility(
-        ctx: GameContext,
-        *,
-        container: str,
-        owner_profile_id: int | None,
-        owner_member_id: int | None = None,
-        item_type: str,
-        agent_visibility: str = "",
-    ) -> str:
-        """道具记录上的可见性必须由容器决定，不能直接沿用 Agent 输出。
-
-        公共容器统一全队可见；个人容器只对获得者可见；AI 同伴的个人道具
-        使用 member:<member_id>，不会进入其他玩家的可见事件或背包列表。
-        """
-        if ctx.visibility and ctx.visibility != "table":
-            return ctx.visibility
-        if container == "public":
-            return "table"
-        if owner_profile_id:
-            return f"player:{owner_profile_id}"
-        if owner_member_id:
-            return f"member:{owner_member_id}"
-        # 关键道具没有获得者时也不能落成 personal，否则公共列表会为空。
-        return (
-            "table" if item_type == "key_item" else str(agent_visibility or "personal")
-        )
-
-    def _resolve_personal_owner(
-        self, ctx: GameContext, args: dict[str, Any]
-    ) -> tuple[int | None, int | None]:
-        """确定个人道具归属：支持真人 profile 或 AI 同伴 member。"""
-        recipient_member_id = args.get("recipient_member_id")
-        if recipient_member_id is not None:
-            member = ctx.session.get(RoomMember, int(recipient_member_id))
-            if member is None or member.room_id != ctx.room.id:
-                raise ValueError("道具获得者不在这个房间")
-            if member.is_ai:
-                return None, member.id
-            if member.profile_id is None:
-                raise ValueError("道具获得者没有档案")
-            return member.profile_id, None
-        recipient_profile_id = args.get("recipient_profile_id")
-        if recipient_profile_id is not None:
-            pid = int(recipient_profile_id)
-            if not any(
-                item.profile_id == pid
-                for item in self.repo.list_members(ctx.session, ctx.room.id)
-            ):
-                raise ValueError("道具获得者不在这个房间")
-            return pid, None
-        if ctx.member.is_ai or not ctx.member.profile_id:
-            return None, ctx.member.id
-        return ctx.member.profile_id, None
-
-    @staticmethod
-    def _item_event_visibility(
-        container: str,
-        *,
-        owner_profile_id: int | None,
-        owner_member_id: int | None,
-        ctx_visibility: str = "table",
-    ) -> str:
-        if ctx_visibility and ctx_visibility != "table":
-            return ctx_visibility
-        if container == "public":
-            return "table"
-        if owner_profile_id:
-            return f"player:{owner_profile_id}"
-        if owner_member_id:
-            return f"member:{owner_member_id}"
-        return "personal"
-
-    def _handle_item_agent_create(self, ctx: GameContext, args: dict) -> dict:
-        """故事 Agent 调用道具 Agent 创建道具，并写入个人/公共背包。"""
-        raw_type = str(args.get("item_type") or "session_item")
-        item_type = "key_item" if raw_type in {"key_item", "key"} else "session_item"
-        container = str(
-            args.get("target_container")
-            or ("public" if item_type == "key_item" else "personal")
-        )
-        if item_type == "key_item" and container != "public":
-            raise ValueError("关键道具只能进公共背包")
-        if item_type == "session_item" and container != "personal":
-            raise ValueError("普通道具只能进个人背包")
-
-        owner_profile_id: int | None = None
-        owner_member_id: int | None = None
-        if container == "personal":
-            owner_profile_id, owner_member_id = self._resolve_personal_owner(ctx, args)
-            if not owner_profile_id and not owner_member_id:
-                raise ValueError("个人道具缺少获得者")
-            self._ensure_personal_capacity(
-                ctx, owner_profile_id=owner_profile_id, owner_member_id=owner_member_id
-            )
-
-        scene = str(args.get("scene") or (ctx.scene.name if ctx.scene else "") or "")
-        payload = {
-            "item_type": item_type,
-            "scene": scene,
-            "name": str(args.get("name") or ""),
-            "description": str(args.get("description") or ""),
-            "uses": args.get("uses"),
-            "node_id": str(args.get("node_id") or ""),
-            "clue_id": str(args.get("clue_id") or ""),
-        }
-        seed = int(args["seed"]) if args.get("seed") is not None else settings.dice_seed
-        request_id = f"item:{ctx.turn_id or 'na'}:{secrets.token_hex(4)}"
-        identity = {
-            "trace_id": f"room:{ctx.room.id}:{request_id}",
-            "request_id": request_id,
-            "from_agent": "story",
-            "to_agent": "item",
-            "task": "story.item.create",
-        }
-        started = time.perf_counter()
-        self._append_item_a2a(ctx, "a2a.requested", {**identity, "input": payload})
-        response = ItemAgentService().create(payload, seed=seed)
-        latency_ms = round((time.perf_counter() - started) * 1000, 2)
-        status = str(response.get("status") or "failed")
-        if status != "ok":
-            error_code = str(response.get("error_code") or status)
-            message = str(response.get("error_message") or "道具生成失败")
-            self._append_item_a2a(
-                ctx,
-                "a2a.responded",
-                {
-                    **identity,
-                    "status": status,
-                    "error_code": error_code,
-                    "error_message": message,
-                    "latency_ms": latency_ms,
-                    "usage": response.get("usage") or {},
-                },
-            )
-            self._append_item_a2a(
-                ctx,
-                "a2a.feedback",
-                {
-                    **identity,
-                    "verdict": "reject" if status == "rejected" else "revise",
-                    "reason_code": error_code,
-                    "reason_text": message,
-                    "suggested_fix": "",
-                    "source": "system",
-                },
-            )
-            raise ValueError(f"{error_code}: {message}")
-
-        output = dict(response.get("output") or {})
-        uses_remaining = (
-            None
-            if item_type == "key_item"
-            else int(output.get("uses_remaining") or args.get("uses") or 1)
-        )
-        item = self.repo.create_item(
-            ctx.session,
-            ctx.room,
-            owner_profile_id=owner_profile_id,
-            owner_member_id=owner_member_id,
-            container=container,
-            item_type=item_type,
-            name=str(output.get("name") or "未命名道具")[:80],
-            description=str(output.get("description") or "")[:300],
-            uses_remaining=uses_remaining,
-            effects=list(output.get("effects") or []),
-            visibility=self._item_record_visibility(
-                ctx,
-                container=container,
-                owner_profile_id=owner_profile_id,
-                owner_member_id=owner_member_id,
-                item_type=item_type,
-                agent_visibility=str(output.get("visibility") or ""),
-            ),
-            node_id=str(output.get("node_id") or args.get("node_id") or "") or None,
-            clue_id=str(output.get("clue_id") or args.get("clue_id") or "") or None,
-            source_type=str(args.get("source_type") or "story_event"),
-            source_id=str(args.get("source_id") or ""),
-        )
-        item_dict = self.repo.item_to_dict(item)
-        visibility = self._item_event_visibility(
-            container,
-            owner_profile_id=owner_profile_id,
-            owner_member_id=owner_member_id,
-            ctx_visibility=ctx.visibility or "table",
-        )
-        channel = "table"
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "item.created",
-            channel,
-            visibility,
-            "ai",
-            None,
-            {"item": item_dict, "turn_id": ctx.turn_id},
-            canon=True,
-        )
-        self._append_item_a2a(
-            ctx,
-            "a2a.responded",
-            {
-                **identity,
-                "status": "ok",
-                "latency_ms": latency_ms,
-                "usage": response.get("usage") or {},
-                "validator": response.get("validator") or {"ok": True},
-                "used_fallback": bool(
-                    (response.get("meta") or {}).get("used_fallback")
-                ),
-                "meta": response.get("meta") or {},
-            },
-        )
-        a2a = {
-            **identity,
-            "status": "ok",
-            "latency_ms": latency_ms,
-            "usage": response.get("usage") or {},
-            "output": output,
-            "meta": response.get("meta") or {},
-        }
-        return {"item": item_dict, "a2a": a2a}
-
-    def _ensure_personal_capacity(
-        self,
-        ctx: GameContext,
-        owner_profile_id: int | None = None,
-        owner_member_id: int | None = None,
-    ) -> None:
-        items = self.repo.list_items(
-            ctx.session,
-            ctx.room.id,
-            profile_id=owner_profile_id,
-            member_id=owner_member_id,
-            include_public=False,
-            container="personal",
-            status="active",
-        )
-        limit = item_capacity(
-            ctx.pack, "personal_capacity", settings.item_personal_capacity
-        )
-        if len(items) >= limit:
-            raise ValueError(f"个人背包已满（上限 {limit}）")
-
-    def _handle_grant_item(self, ctx: GameContext, args: dict) -> dict:
-        """直接发放道具（奖励/事件），不经过生成模型。"""
-        raw_type = str(args.get("item_type") or "session_item")
-        item_type = "key_item" if raw_type in {"key_item", "key"} else "session_item"
-        name = str(args.get("name") or "").strip()
-        if not name:
-            raise ValueError("缺少道具名")
-        container = str(
-            args.get("target_container")
-            or ("public" if item_type == "key_item" else "personal")
-        )
-        if item_type == "key_item" and container != "public":
-            raise ValueError("关键道具只能进公共背包")
-        if item_type == "session_item" and container != "personal":
-            raise ValueError("普通道具只能进个人背包")
-
-        owner_profile_id: int | None = None
-        owner_member_id: int | None = None
-        if container == "personal":
-            owner_profile_id, owner_member_id = self._resolve_personal_owner(ctx, args)
-            if not owner_profile_id and not owner_member_id:
-                raise ValueError("个人道具缺少获得者")
-            self._ensure_personal_capacity(
-                ctx, owner_profile_id=owner_profile_id, owner_member_id=owner_member_id
-            )
-
-        node_id = str(args.get("node_id") or "").strip() or None
-        clue_id = str(args.get("clue_id") or "").strip() or None
-        if item_type == "key_item" and not (node_id or clue_id):
-            raise ValueError("关键道具必须绑定节点或线索")
-
-        effects = args.get("effects") or []
-        if not isinstance(effects, list):
-            raise ValueError("effects 必须是数组")
-        for effect in effects:
-            if not isinstance(effect, dict):
-                raise ValueError("effects 必须是结构化对象")
-            if not effect.get("path") or not effect.get("op"):
-                raise ValueError("effect 缺少 path/op")
-            if "value" not in effect and "value_expr" not in effect:
-                raise ValueError("effect 缺少 value/value_expr")
-        if item_type == "key_item" and effects:
-            raise ValueError("关键道具不能带属性")
-
-        uses_remaining = None if item_type == "key_item" else int(args.get("uses") or 1)
-        if uses_remaining is not None and uses_remaining < 1:
-            raise ValueError("uses 必须 >= 1")
-
-        item = self.repo.create_item(
-            ctx.session,
-            ctx.room,
-            owner_profile_id=owner_profile_id,
-            owner_member_id=owner_member_id,
-            container=container,
-            item_type=item_type,
-            name=name[:80],
-            description=str(args.get("description") or "")[:300],
-            uses_remaining=uses_remaining,
-            effects=effects,
-            visibility=self._item_record_visibility(
-                ctx,
-                container=container,
-                owner_profile_id=owner_profile_id,
-                owner_member_id=owner_member_id,
-                item_type=item_type,
-            ),
-            node_id=node_id,
-            clue_id=clue_id,
-            source_type=str(args.get("source_type") or "grant"),
-            source_id=str(args.get("source_id") or ""),
-        )
-        item_dict = self.repo.item_to_dict(item)
-        visibility = self._item_event_visibility(
-            container,
-            owner_profile_id=owner_profile_id,
-            owner_member_id=owner_member_id,
-            ctx_visibility=ctx.visibility or "table",
-        )
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "item.created",
-            "table",
-            visibility,
-            "system" if args.get("source_type") == "engine" else "ai",
-            None,
-            {"item": item_dict, "source": "grant", "turn_id": ctx.turn_id},
-            canon=True,
-        )
-        return {"item": item_dict}
-
-    def _handle_use_item(self, ctx: GameContext, args: dict) -> dict:
-        """双击使用道具：校验归属/次数 → 应用效果 → 扣次数 → 写事件。"""
-        item_id = int(args.get("item_id") or 0)
-        item = self.repo.get_item(ctx.session, ctx.room.id, item_id)
-        if item is None or item.status != "active":
-            raise ValueError("道具不存在或已失效")
-
-        profile_id = ctx.member.profile_id
-        if item.container == "personal":
-            owned_by_profile = (
-                profile_id is not None
-                and item.owner_profile_id is not None
-                and item.owner_profile_id == profile_id
-            )
-            owned_by_member = (
-                item.owner_member_id is not None
-                and item.owner_member_id == ctx.member.id
-            )
-            if not (owned_by_profile or owned_by_member):
-                raise ValueError("这不是你的道具")
-        elif item.container != "public":
-            raise ValueError(f"未知道具容器：{item.container}")
-        else:
-            if (
-                str(item.visibility or "").startswith("player:")
-                and item.visibility != f"player:{profile_id}"
-            ):
-                raise ValueError("你还没有发现这件公共道具")
-            if str(item.visibility or "").startswith("scene:"):
-                membership = dict(
-                    ((ctx.room.state_json or {}).get("scene_membership") or {})
-                )
-                own_scene = membership.get(str(profile_id))
-                if not own_scene or item.visibility != f"scene:{own_scene}":
-                    raise ValueError("你还没有发现这件公共道具")
-            state = self._scene_state(ctx)
-            if not public_item_visible(state, item.node_id, profile_id, item.clue_id):
-                raise ValueError("你还没有发现这件公共道具")
-
-        if item.uses_remaining is not None and int(item.uses_remaining) <= 0:
-            raise ValueError("道具已用完")
-
-        effects = list(item.effects_json or [])
-        effect_result: dict | None = None
-        if effects:
-            proposal = proposal_from_payload(
-                {
-                    "source_type": "item_use",
-                    "source_id": f"item:{item.id}",
-                    "target_type": "character",
-                    "target_id": str(profile_id or ""),
-                    "changes": effects,
-                },
-                proposal_id=new_proposal_id(),
-                turn_id=ctx.turn_id,
-            )
-            effect_result = self.effects.propose_and_apply(
-                ctx.session,
-                ctx.room,
-                ctx.room_character,
-                proposal,
-                ctx.ruleset,
-            )
-            if effect_result.get("rejected"):
-                first = effect_result["rejected"][0]
-                raise ValueError(first.get("reason", "道具效果被拒绝"))
-
-        uses_before = item.uses_remaining
-        uses_after = None if uses_before is None else max(0, int(uses_before) - 1)
-        status = "consumed" if uses_after == 0 else item.status
-        item = self.repo.update_item(
-            ctx.session,
-            item,
-            uses_remaining=uses_after,
-            status=status,
-        )
-        item_dict = self.repo.item_to_dict(item)
-        visibility = (
-            "table"
-            if item.container == "public"
-            else (
-                f"player:{item.owner_profile_id}"
-                if item.owner_profile_id
-                else f"member:{item.owner_member_id}"
-            )
-        )
-        payload = {
-            "item_id": item.id,
-            "item_name": item.name,
-            "container": item.container,
-            "used_by_profile_id": profile_id,
-            "uses_before": uses_before,
-            "uses_after": uses_after,
-            "effects": effects,
-            "effect_applied": (effect_result or {}).get("applied") or [],
-        }
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "item.used",
-            "table",
-            visibility,
-            "player" if profile_id else "system",
-            None,
-            payload,
-            canon=True,
-        )
-        if uses_after == 0:
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                "item.consumed",
-                "table",
-                visibility,
-                "player" if profile_id else "system",
-                None,
-                {"item_id": item.id, "item_name": item.name},
-                canon=True,
-            )
-        return {"item": item_dict, "effect": effect_result}
-
-    def _handle_share_item(self, ctx: GameContext, args: dict) -> dict:
-        """把个人道具公开到公共背包：同一实体只改标签，不复制。"""
-        item_id = int(args.get("item_id") or 0)
-        item = self.repo.get_item(ctx.session, ctx.room.id, item_id)
-        if item is None or item.status != "active":
-            raise ValueError("道具不存在或已失效")
-        if item.container == "public":
-            return {"status": "already", "item": self.repo.item_to_dict(item)}
-        if item.container != "personal":
-            raise ValueError(f"未知道具容器：{item.container}")
-        profile_id = ctx.member.profile_id
-        owned_by_profile = (
-            profile_id is not None
-            and item.owner_profile_id is not None
-            and item.owner_profile_id == profile_id
-        )
-        owned_by_member = (
-            item.owner_member_id is not None and item.owner_member_id == ctx.member.id
-        )
-        if not (owned_by_profile or owned_by_member):
-            raise ValueError("这不是你的道具")
-        item = self.repo.update_item(
-            ctx.session,
-            item,
-            container="public",
-            owner_profile_id=None,
-            owner_member_id=None,
-            visibility="table",
-        )
-        item_dict = self.repo.item_to_dict(item)
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            "item.shared",
-            "table",
-            "table",
-            "player",
-            ctx.member.id,
-            {
-                "item": item_dict,
-                "from_container": "personal",
-                "to_container": "public",
-            },
-            canon=True,
-        )
-        return {"status": "shared", "item": item_dict}
-
-    def _append_item_a2a(
-        self, ctx: GameContext, event_type: str, payload: dict
-    ) -> None:
-        self.repo.append_event(
-            ctx.session,
-            ctx.room,
-            event_type,
-            "system",
-            "dm",
-            "system",
-            None,
-            payload,
-            canon=False,
-        )
 
     def _handle_condition(self, ctx: GameContext, args: dict) -> dict:
         condition = str(args.get("condition", "")).strip()
@@ -4951,303 +2825,12 @@ class ToolRegistry:
             "flags": added_flags,
         }
 
-    def _materialize_dynamic_branch(
-        self,
-        ctx: GameContext,
-        state: dict[str, Any],
-        node: dict[str, Any],
-        node_id: str,
-        action: str,
-        dynamic_proposal: dict[str, Any],
-        original_link: dict[str, Any] | None,
-    ) -> dict[str, Any] | None:
-        """物化一次动态分支（分支 Agent 生成节点序列或单节点兜底），返回首个节点信息。"""
-        result_payload: dict[str, Any] | None = None
-        # 运行期受控动态分支：分支 Agent 按上下文生成 1..N 个临时节点，
-        # 主线主持挂起保留状态；分支结束回到 return_to 后恢复主线。
-        current_active = active_branch(state)
-        source_is_branch = is_dynamic_node(node)
-        source_depth = int(((node.get("dynamic") or {}).get("branch_depth") or 0))
-        branch_depth = (source_depth + 1) if current_active else 1
-        max_depth = max(1, int(settings.story_dynamic_branch_max_depth or 1))
-        existing_dynamic_count = len(
-            [
-                item
-                for item in (ctx.run_sheet.get("key_nodes") or [])
-                if isinstance(item, dict) and is_dynamic_node(item)
-            ]
-        )
-        remaining_total = max(
-            0, int(settings.story_dynamic_node_max or 0) - existing_dynamic_count
-        )
-        max_rooms = max(0, int(settings.story_dynamic_branch_max_rooms or 0))
-        rejection_reason = ""
-        if int(settings.story_dynamic_node_max or 0) >= 0 and remaining_total <= 0:
-            rejection_reason = "invalid_or_limit"
-        elif source_is_branch and current_active and branch_depth > max_depth:
-            rejection_reason = "branch_depth_limit"
-        elif not current_active and branch_room_count(state) >= max_rooms:
-            rejection_reason = "branch_room_limit"
-        elif (
-            current_active
-            and int(settings.story_dynamic_branch_token_budget or 0) > 0
-            and int(current_active.get("tokens_used") or 0)
-            >= int(settings.story_dynamic_branch_token_budget or 0)
-        ):
-            rejection_reason = "branch_token_budget_limit"
-        if not rejection_reason:
-            return_target = str((original_link or {}).get("to") or "") or node_id
-            return_node = next(
-                (
-                    item
-                    for item in (ctx.run_sheet.get("key_nodes") or [])
-                    if isinstance(item, dict)
-                    and str(item.get("id") or "") == return_target
-                ),
-                None,
-            )
-            if return_node is None or is_dynamic_node(return_node):
-                return_target = node_id
-                branch_original_link = None
-            else:
-                branch_original_link = original_link
-            max_plan_nodes = max(
-                1,
-                min(
-                    int(settings.story_dynamic_branch_max_nodes or 1),
-                    int(settings.story_dynamic_branch_max_turns or 1),
-                    remaining_total or 1,
-                ),
-            )
-            branch_id = (
-                str(current_active.get("branch_id"))
-                if current_active
-                else allocate_branch_id(state, node_id)
-            )
-            anchor_node_id = (
-                str(current_active.get("anchor_node_id") or node_id)
-                if current_active
-                else node_id
-            )
-            plan_source = "fallback_single_node"
-            plan_nodes: list[dict[str, Any]] = []
-            plan_tokens = 0
-            if settings.story_dynamic_branch_enabled:
-                try:
-                    plan = DynamicBranchService().plan_branch(
-                        run_sheet=ctx.run_sheet,
-                        state=state,
-                        current_node=node,
-                        player_action=action,
-                        anchor_node_id=anchor_node_id,
-                        return_to=return_target,
-                        branch_id=branch_id,
-                        depth=branch_depth,
-                        max_nodes=max_plan_nodes,
-                        room_id=getattr(ctx.room, "id", None),
-                        room_title=str(getattr(ctx.room, "title", "") or ""),
-                        proposal_hint=dynamic_proposal,
-                    )
-                    plan_nodes = list(plan.get("nodes") or [])[:max_plan_nodes]
-                    if plan_nodes:
-                        plan_source = str(plan.get("source") or "branch_agent")
-                        usage = (
-                            plan.get("usage")
-                            if isinstance(plan.get("usage"), dict)
-                            else {}
-                        )
-                        plan_tokens = int(
-                            usage.get("total_tokens")
-                            or (
-                                int(usage.get("prompt_tokens") or 0)
-                                + int(usage.get("completion_tokens") or 0)
-                            )
-                        )
-                except Exception:
-                    plan_nodes = []
-            if not plan_nodes:
-                fallback_title = str(dynamic_proposal.get("title") or "").strip()[:80]
-                fallback_summary = str(dynamic_proposal.get("summary") or "").strip()[:300]
-                if fallback_title and fallback_summary:
-                    plan_nodes = [
-                        {
-                            "title": fallback_title,
-                            "summary": fallback_summary,
-                            "guidance": str(
-                                dynamic_proposal.get("guidance") or ""
-                            ).strip()[:400]
-                            or fallback_summary,
-                        }
-                    ]
-            dynamic_sheet = copy.deepcopy(ctx.run_sheet)
-            source_node = next(
-                (
-                    item
-                    for item in dynamic_sheet.get("key_nodes", [])
-                    if isinstance(item, dict) and item.get("id") == node_id
-                ),
-                None,
-            )
-            materialized = (
-                materialize_branch_nodes(
-                    dynamic_sheet,
-                    source_node,
-                    branch_original_link,
-                    plan_nodes,
-                    branch_id=branch_id,
-                    anchor_node_id=anchor_node_id,
-                    return_to=return_target,
-                    turn_id=ctx.turn_id,
-                    max_nodes=max_plan_nodes,
-                    depth=branch_depth,
-                )
-                if isinstance(source_node, dict) and plan_nodes
-                else None
-            )
-            if materialized is not None:
-                ctx.run_sheet = dynamic_sheet
-                branch_nodes = list(materialized.get("nodes") or [])
-                dynamic_node = branch_nodes[0]
-                node_by_id = {
-                    str(item.get("id") or ""): item for item in branch_nodes
-                }
-                branch_node_ids = list(node_by_id)
-                last_branch_id = str(branch_nodes[-1].get("id") or "")
-                for edge in materialized.get("edge_links") or []:
-                    target_node = node_by_id.get(str(edge.get("to") or ""))
-                    if target_node is None:
-                        continue
-                    record_runtime_node(
-                        state,
-                        kind="dynamic",
-                        node=target_node,
-                        source_id=str(edge.get("from") or ""),
-                        link=dict(edge.get("link") or {}),
-                    )
-                return_edge = next(
-                    (
-                        edge
-                        for edge in (materialized.get("edge_links") or [])
-                        if str(edge.get("from") or "") == last_branch_id
-                    ),
-                    None,
-                )
-                if return_edge is not None:
-                    record_runtime_link(
-                        state,
-                        last_branch_id,
-                        dict(return_edge.get("link") or {}),
-                    )
-                link = {"to": dynamic_node["id"], "kind": "dynamic"}
-                created = list(state.get("dynamic_nodes_created") or [])
-                created.extend(item.get("id") for item in branch_nodes)
-                state["dynamic_nodes_created"] = created[-10:]
-                start_or_extend_branch(
-                    state,
-                    branch_id=branch_id,
-                    anchor_node_id=anchor_node_id,
-                    return_to=return_target,
-                    source_node_id=node_id,
-                    node_ids=branch_node_ids,
-                    node_titles=[
-                        str(item.get("title") or "") for item in branch_nodes
-                    ],
-                    player_action=action,
-                    depth=branch_depth,
-                    max_nodes=int(settings.story_dynamic_branch_max_nodes or 3),
-                    max_turns=int(settings.story_dynamic_branch_max_turns or 5),
-                    tokens_used=plan_tokens,
-                )
-                result_payload = {
-                    "next": str(dynamic_node.get("id") or ""),
-                    "branch_id": str(branch_id),
-                    "depth": int(branch_depth),
-                    "nodes": branch_nodes,
-                    "source": plan_source,
-                }
-                if not current_active:
-                    self.repo.append_event(
-                        ctx.session,
-                        ctx.room,
-                        "story.branch.entered",
-                        "dm",
-                        "dm",
-                        "system",
-                        None,
-                        {
-                            "branch_id": branch_id,
-                            "anchor_node_id": anchor_node_id,
-                            "return_to": return_target,
-                            "node_ids": branch_node_ids,
-                            "depth": branch_depth,
-                            "source": plan_source,
-                            "player_action": str(action or "")[:160],
-                            "turn_id": ctx.turn_id,
-                        },
-                        canon=True,
-                    )
-                for order, item in enumerate(branch_nodes, start=1):
-                    self.repo.append_event(
-                        ctx.session,
-                        ctx.room,
-                        "story.node.generated",
-                        "dm",
-                        "dm",
-                        "system",
-                        None,
-                        {
-                            "node_id": item.get("id"),
-                            "source_node_id": (
-                                node_id
-                                if order == 1
-                                else branch_nodes[order - 2].get("id")
-                            ),
-                            "target_node_id": (
-                                item.get("links") or [{}]
-                            )[0].get("to"),
-                            "title": item.get("title"),
-                            "summary": item.get("summary"),
-                            "branch_id": branch_id,
-                            "branch_order": order,
-                            "branch_depth": branch_depth,
-                            "proposed_by": plan_source,
-                            "turn_id": ctx.turn_id,
-                        },
-                        canon=True,
-                    )
-            else:
-                self.repo.append_event(
-                    ctx.session,
-                    ctx.room,
-                    "story.node.rejected",
-                    "dm",
-                    "dm",
-                    "system",
-                    None,
-                    {
-                        "source_node_id": node_id,
-                        "reason": rejection_reason or "invalid_or_limit",
-                        "turn_id": ctx.turn_id,
-                    },
-                    canon=False,
-                )
-        else:
-            self.repo.append_event(
-                ctx.session,
-                ctx.room,
-                "story.node.rejected",
-                "dm",
-                "dm",
-                "system",
-                None,
-                {
-                    "source_node_id": node_id,
-                    "reason": rejection_reason,
-                    "turn_id": ctx.turn_id,
-                },
-                canon=False,
-            )
-        return result_payload
+
+
+
+
+
+
 
 
     def _handle_resolve_node(self, ctx: GameContext, args: dict) -> dict:
@@ -5260,6 +2843,19 @@ class ToolRegistry:
         node = next((item for item in nodes if item["id"] == node_id), None)
         if node is None:
             raise ValueError(f"节点不存在：{node_id}")
+        temp_snapshot_override: dict[str, Any] | None = None
+        if not bool(args.get("branch_only")) and active_branch(state) is None:
+            raw_dynamic = args.get("dynamic_node")
+            pending_dynamic_pre = state.get("pending_dynamic_node")
+            has_pending = bool(
+                isinstance(pending_dynamic_pre, dict)
+                and str(pending_dynamic_pre.get("source_node_id") or "")
+                == node_id
+            )
+            if (isinstance(raw_dynamic, dict) and raw_dynamic) or has_pending:
+                # 临时分支入口在节点结算副作用/钩子触发前先拍正史快照，
+                # 返回主线时恢复（不保留分支期间或入口产生的临时变更）。
+                temp_snapshot_override = snapshot_temp_branch_state(state)
         if bool(args.get("branch_only")):
             branch_proposal = args.get("dynamic_node")
             if not isinstance(branch_proposal, dict) or not branch_proposal:
@@ -5273,6 +2869,9 @@ class ToolRegistry:
                 ctx.action,
                 branch_proposal,
                 select_next_link(node, state, "pending", ctx.action),
+                branch_mode=str(args.get("branch_mode") or BRANCH_MODE_RETURN),
+                force_new_branch=bool(args.get("force_new_branch")),
+                existing_chain_id=str(args.get("existing_chain_id") or ""),
             )
             if not branch_result or not branch_result.get("next"):
                 raise ValueError("无法进入动态分支")
@@ -5285,6 +2884,10 @@ class ToolRegistry:
                 "outcome": "pending",
                 "branch_only": True,
                 "branch_id": branch_result.get("branch_id"),
+                "chain_id": branch_result.get("chain_id") or "",
+                "parent_chain_id": branch_result.get("parent_chain_id") or "",
+                "branch_mode": branch_result.get("mode") or BRANCH_MODE_RETURN,
+                "archived_count": int(branch_result.get("archived_count") or 0),
             }
 
         # 真实检定结果优先；LLM 规划阶段传入的 pending 只作为兜底。
@@ -5293,9 +2896,15 @@ class ToolRegistry:
         )
         # 终局节点：玩家显式选择（界面/API/规划器）优先；文本推断只在无歧义时生效。
         action = ctx.action
+        _early_branch = active_branch(state)
+        _early_new_mainline_node = bool(
+            _early_branch
+            and normalize_branch_mode(_early_branch.get("mode")) in NEW_MAINLINE_MODES
+            and node_id in set(_early_branch.get("node_ids") or [])
+        )
         terminal_choices = (
             available_ending_choices(ctx.run_sheet, state)
-            if not node.get("links")
+            if not node.get("links") and not _early_new_mainline_node
             else []
         )
         requested_choice = str(ctx.choice or args.get("choice") or "").strip()
@@ -5792,7 +3401,22 @@ class ToolRegistry:
         ) == node_id:
             # 节点最终结算时只消费一次 pending 提议。
             state.pop("pending_dynamic_node", None)
-        if isinstance(dynamic_proposal, dict) and dynamic_proposal:
+        active_direction = active_branch(state)
+        active_direction_mode = (
+            normalize_branch_mode(active_direction.get("mode"))
+            if active_direction
+            else BRANCH_MODE_RETURN
+        )
+        on_new_mainline_node = bool(
+            active_direction
+            and active_direction_mode in NEW_MAINLINE_MODES
+            and node_id in set(active_direction.get("node_ids") or [])
+        )
+        if (
+            isinstance(dynamic_proposal, dict)
+            and dynamic_proposal
+            and not on_new_mainline_node
+        ):
             branch_result = self._materialize_dynamic_branch(
                 ctx,
                 state,
@@ -5801,11 +3425,34 @@ class ToolRegistry:
                 action,
                 dynamic_proposal,
                 original_link,
+                temp_state_snapshot_override=temp_snapshot_override,
             )
             if branch_result and branch_result.get("next"):
                 branch_nodes = list(branch_result.get("nodes") or [])
                 dynamic_node = branch_nodes[0] if branch_nodes else None
                 link = {"to": branch_result["next"], "kind": "dynamic"}
+        # P4 新走向：当前节点没有预生成下一节点时，由动态分支 Agent 按需续写，
+        # 或按玩家收束入口生成新的 generated 结局；不强制返回原主线。
+        if link is None and on_new_mainline_node:
+            fork_end_requested = str(args.get("fork_action") or "") == "end"
+            fork_step = self._continue_fork_direction(
+                ctx,
+                state,
+                node,
+                node_id,
+                action,
+                active_direction or {},
+                force_ending=fork_end_requested,
+            )
+            if fork_step.get("next"):
+                link = {"to": fork_step["next"], "kind": "dynamic"}
+            elif isinstance(fork_step.get("ending"), dict):
+                args = {
+                    **args,
+                    "dynamic_ending": dict(fork_step["ending"]),
+                }
+            else:
+                raise ValueError("新走向未能生成下一段或收束结局，请稍后重试")
         replan: dict[str, Any] = {}
         if link is None:
             # 正常路径全部不可用：只有“提示耗尽/重复失败”后才恢复。
@@ -5939,12 +3586,86 @@ class ToolRegistry:
             record_branch_turn(state, node_id, action)
             branch_active = active_branch(state)
             branch_ids = set((branch_active or {}).get("node_ids") or [])
-            if branch_active and (not next_node or str(next_node) not in branch_ids):
+            branch_mode_now = normalize_branch_mode((branch_active or {}).get("mode"))
+            if (
+                branch_active
+                and branch_mode_now == BRANCH_MODE_RETURN
+                and (not next_node or str(next_node) not in branch_ids)
+            ):
                 branch_summary = build_branch_summary(branch_active)
                 finished_branch = finish_branch(
                     state,
                     reason="returned",
                     summary=branch_summary,
+                    next_node_id=str(next_node or ""),
+                )
+                if finished_branch:
+                    restore_temp_branch_state(
+                        state,
+                        finished_branch.get("temp_state_snapshot")
+                        if isinstance(
+                            finished_branch.get("temp_state_snapshot"), dict
+                        )
+                        else {},
+                        branch_id=str(finished_branch.get("branch_id") or ""),
+                    )
+                    self.repo.append_event(
+                        ctx.session,
+                        ctx.room,
+                        "story.branch.exited",
+                        "table",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "branch_id": finished_branch.get("branch_id"),
+                            "mode": branch_mode_now,
+                            "role": str(finished_branch.get("role") or ""),
+                            "anchor_node_id": finished_branch.get("anchor_node_id"),
+                            "next_node_id": str(next_node or ""),
+                            "turns": int(finished_branch.get("turns") or 0),
+                            "chain_id": str(finished_branch.get("chain_id") or ""),
+                            "summary": finished_branch.get("summary") or "",
+                            "turn_id": ctx.turn_id,
+                        },
+                        canon=True,
+                    )
+                    temp_chain_id = str(finished_branch.get("chain_id") or "")
+                    if temp_chain_id:
+                        finish_chain(
+                            state,
+                            temp_chain_id,
+                            status="ended",
+                            summary=str(finished_branch.get("summary") or ""),
+                        )
+                        self.repo.append_event(
+                            ctx.session,
+                            ctx.room,
+                            "story.chain.completed",
+                            "table",
+                            "table",
+                            "system",
+                            None,
+                            {
+                                "chain_id": temp_chain_id,
+                                "mode": CHAIN_MODE_TEMP,
+                                "status": "ended",
+                                "summary": finished_branch.get("summary") or "",
+                            },
+                            canon=True,
+                        )
+            elif (
+                branch_active
+                and branch_mode_now in NEW_MAINLINE_MODES
+                and next_node
+                and str(next_node) not in branch_ids
+            ):
+                # 新走向节点跳出了走向外（例如被主线回退边接走）：按退出记录，
+                # 新走向未收束为结局。
+                finished_branch = finish_branch(
+                    state,
+                    reason="forked",
+                    summary=build_branch_summary(branch_active),
                     next_node_id=str(next_node or ""),
                 )
                 if finished_branch:
@@ -5958,14 +3679,28 @@ class ToolRegistry:
                         None,
                         {
                             "branch_id": finished_branch.get("branch_id"),
+                            "mode": branch_mode_now,
+                            "role": str(finished_branch.get("role") or ""),
                             "anchor_node_id": finished_branch.get("anchor_node_id"),
                             "next_node_id": str(next_node or ""),
                             "turns": int(finished_branch.get("turns") or 0),
+                            "archived_count": len(
+                                finished_branch.get("archived_path") or []
+                            ),
+                            "chain_id": str(finished_branch.get("chain_id") or ""),
                             "summary": finished_branch.get("summary") or "",
                             "turn_id": ctx.turn_id,
                         },
                         canon=True,
                     )
+                    forked_chain_id = str(finished_branch.get("chain_id") or "")
+                    if forked_chain_id:
+                        finish_chain(
+                            state,
+                            forked_chain_id,
+                            status="archived",
+                            summary=str(finished_branch.get("summary") or ""),
+                        )
         ending = None
         if next_node:
             state["current_node_id"] = next_node
@@ -5983,13 +3718,17 @@ class ToolRegistry:
                     "blocked_finale": True,
                     "note": "单独行动已走到本线尽头；需要归队后与队伍一起进入终局。",
                 }
-            ending = select_ending(
-                ctx.run_sheet,
-                state,
-                outcome,
-                "" if auto_default else action,
-                choice=choice,
-            )
+            if on_new_mainline_node:
+                # 新走向收束：使用动态分支 Agent 生成的结局内容，而不是既有预设结局。
+                ending = None
+            else:
+                ending = select_ending(
+                    ctx.run_sheet,
+                    state,
+                    outcome,
+                    "" if auto_default else action,
+                    choice=choice,
+                )
             if ending is None:
                 # 故事无法落入任何既有结局时的兜底：运行时生成结局（kind=generated），
                 # 优先采用 LLM 在 resolve_node 中提议的 dynamic_ending 文本，其次
@@ -6013,26 +3752,270 @@ class ToolRegistry:
                     str(proposal.get("epilogue") or "").strip()[:400]
                     or str(template.get("epilogue") or "").strip()
                 )
+                branch_for_ending = active_branch(state) if on_new_mainline_node else None
                 ending = {
-                    "id": "ending_generated",
+                    "id": (
+                        f"ending_branch__{str((branch_for_ending or {}).get('branch_id') or 'branch')}"
+                        if on_new_mainline_node
+                        else "ending_generated"
+                    ),
                     "kind": "generated",
                     "source": (
-                        "llm_proposed"
-                        if proposal.get("title") or proposal.get("summary")
-                        else "runtime_template"
+                        "branch_agent"
+                        if on_new_mainline_node
+                        else (
+                            "llm_proposed"
+                            if proposal.get("title") or proposal.get("summary")
+                            else "runtime_template"
+                        )
                     ),
                     "title": ending_title_text,
                     "summary": ending_summary_text,
                     "epilogue": ending_epilogue_text,
                     "keywords": [],
                 }
+                if on_new_mainline_node and branch_for_ending:
+                    ending["origin"] = "branch"
+                    ending["branch_id"] = str(
+                        branch_for_ending.get("branch_id") or ""
+                    )
                 if proposal.get("theme_axis"):
                     ending["theme_axis"] = str(proposal.get("theme_axis"))[:40]
                 if proposal.get("value_tradeoff"):
                     ending["value_tradeoff"] = str(
                         proposal.get("value_tradeoff")
                     )[:200]
+            if ending and on_new_mainline_node:
+                self._prevalidate_new_mainline_ending(ctx, state, ending)
             if ending:
+                if on_new_mainline_node:
+                    active_now = active_branch(state)
+                    if active_now is not None:
+                        set_branch_ending(state, str(ending.get("id") or ""))
+                        finished_branch = finish_branch(
+                            state,
+                            reason="ended",
+                            summary=str(ending.get("summary") or "")
+                            or build_branch_summary(active_now),
+                            next_node_id="",
+                        )
+                        if finished_branch:
+                            self.repo.append_event(
+                                ctx.session,
+                                ctx.room,
+                                "story.branch.exited",
+                                "table",
+                                "table",
+                                "system",
+                                None,
+                                {
+                                    "branch_id": finished_branch.get("branch_id"),
+                                    "mode": normalize_branch_mode(
+                                        finished_branch.get("mode")
+                                    ),
+                                    "role": str(finished_branch.get("role") or ""),
+                                    "anchor_node_id": finished_branch.get(
+                                        "anchor_node_id"
+                                    ),
+                                    "next_node_id": "",
+                                    "ending_id": str(ending.get("id") or ""),
+                                    "turns": int(
+                                        finished_branch.get("turns") or 0
+                                    ),
+                                    "archived_count": len(
+                                        finished_branch.get("archived_path") or []
+                                    ),
+                                    "chain_id": str(
+                                        finished_branch.get("chain_id") or ""
+                                    ),
+                                    "summary": finished_branch.get("summary")
+                                    or "",
+                                    "turn_id": ctx.turn_id,
+                                },
+                                canon=True,
+                            )
+                            chain_id = str(
+                                finished_branch.get("chain_id") or ""
+                            )
+                            if chain_id:
+                                from app.domain.session_overlay import (
+                                    effective_run_sheet,
+                                )
+
+                                if str(ending.get("kind") or "") == "generated":
+                                    record_generated_ending(state, ending)
+                                effective_after = effective_run_sheet(
+                                    ctx.room.run_sheet_json or {}, state
+                                )
+                                chain_node_ids = set(
+                                    str(item)
+                                    for item in (
+                                        finished_branch.get("node_ids") or []
+                                    )
+                                )
+                                chain_nodes = [
+                                    item
+                                    for item in (
+                                        effective_after.get("key_nodes") or []
+                                    )
+                                    if isinstance(item, dict)
+                                    and str(item.get("id") or "")
+                                    in chain_node_ids
+                                ]
+                                pre_state = (
+                                    finished_branch.get("pre_fork_state")
+                                    if isinstance(
+                                        finished_branch.get("pre_fork_state"),
+                                        dict,
+                                    )
+                                    else {}
+                                )
+                                pre_values = (
+                                    pre_state.get("values")
+                                    if isinstance(pre_state.get("values"), dict)
+                                    else {}
+                                )
+                                repo_events = self.repo.list_events(
+                                    ctx.session, ctx.room.id
+                                )
+                                quality_report = build_chain_quality_report(
+                                    mode=normalize_branch_mode(
+                                        finished_branch.get("mode")
+                                    ),
+                                    play_mode=room_play_mode(ctx.room),
+                                    base_sheet=ctx.room.run_sheet_json or {},
+                                    after_sheet=effective_after,
+                                    before_state={
+                                        "clues": pre_values.get("clues") or [],
+                                        "resolved_nodes": pre_values.get(
+                                            "resolved_nodes"
+                                        )
+                                        or [],
+                                        "ending_id": pre_values.get("ending_id")
+                                        or "",
+                                        "current_node_id": pre_values.get(
+                                            "current_node_id"
+                                        )
+                                        or "",
+                                    },
+                                    after_state={
+                                        "clues": list(state.get("clues") or []),
+                                        "resolved_nodes": list(
+                                            state.get("resolved_nodes") or []
+                                        ),
+                                        "ending_id": str(ending.get("id") or ""),
+                                        "current_node_id": str(
+                                            state.get("current_node_id") or ""
+                                        ),
+                                    },
+                                    branch_record=finished_branch,
+                                    nodes=chain_nodes,
+                                    events=repo_events,
+                                    branch_facts=finished_branch.get(
+                                        "branch_facts"
+                                    )
+                                    or [],
+                                    hidden_character_terms=self._hidden_character_terms(
+                                        ctx, state
+                                    ),
+                                    experiment=(
+                                        state.get("quality_experiment")
+                                        if isinstance(
+                                            state.get("quality_experiment"), dict
+                                        )
+                                        else None
+                                    ),
+                                )
+                                finish_chain(
+                                    state,
+                                    chain_id,
+                                    status="ended",
+                                    summary=str(ending.get("summary") or ""),
+                                    ending_id=str(ending.get("id") or ""),
+                                    quality_report=quality_report,
+                                )
+                                try:
+                                    from app.application.story_chain_eval_platform import (
+                                        record_evaluation,
+                                    )
+
+                                    chain_for_eval = get_chain(state, chain_id) or {}
+                                    record_evaluation(
+                                        ctx.session,
+                                        room_id=getattr(ctx.room, "id", None),
+                                        chain_id=chain_id,
+                                        report=quality_report,
+                                        parent_chain_id=str(
+                                            chain_for_eval.get("parent_chain_id")
+                                            or ""
+                                        ),
+                                        depth=int(
+                                            chain_for_eval.get("depth") or 0
+                                        ),
+                                        mode=normalize_branch_mode(
+                                            finished_branch.get("mode")
+                                        ),
+                                        play_mode=room_play_mode(ctx.room),
+                                        role_visibility_policy=str(
+                                            chain_for_eval.get(
+                                                "role_visibility_policy"
+                                            )
+                                            or ""
+                                        ),
+                                        source="runtime",
+                                    )
+                                except Exception:  # noqa: BLE001 - 中台入库失败不阻断结算
+                                    pass
+                                self.repo.append_event(
+                                    ctx.session,
+                                    ctx.room,
+                                    "story.chain.completed",
+                                    "table",
+                                    "table",
+                                    "system",
+                                    None,
+                                    {
+                                        "chain_id": chain_id,
+                                        "mode": normalize_branch_mode(
+                                            finished_branch.get("mode")
+                                        ),
+                                        "status": "ended",
+                                        "ending_id": str(
+                                            ending.get("id") or ""
+                                        ),
+                                        "quality_passed": bool(
+                                            quality_report.get("passed")
+                                        ),
+                                        "failed_codes": list(
+                                            quality_report.get(
+                                                "hard_gate_failed", []
+                                            )
+                                        ),
+                                        "turn_id": ctx.turn_id,
+                                    },
+                                    canon=True,
+                                )
+                                if not quality_report.get("passed"):
+                                    self.repo.append_event(
+                                        ctx.session,
+                                        ctx.room,
+                                        "story.chain.quality_failed",
+                                        "dm",
+                                        "dm",
+                                        "system",
+                                        None,
+                                        {
+                                            "chain_id": chain_id,
+                                            "stage": "completion",
+                                            "failed_codes": list(
+                                                quality_report.get(
+                                                    "hard_gate_failed", []
+                                                )
+                                            ),
+                                            "turn_id": ctx.turn_id,
+                                        },
+                                        canon=False,
+                                    )
                 if str(ending.get("kind") or "") == "generated":
                     record_generated_ending(state, ending)
                 state["ending"] = ending.get("summary", "")

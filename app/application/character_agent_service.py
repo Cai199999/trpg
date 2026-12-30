@@ -525,7 +525,7 @@ class CharacterAgentService:
     ) -> None:
         try:
             with db_session() as session:
-                room = session.get(Room, room_id)
+                room = session.get(Room, room_id, with_for_update=True)
                 if room is None:
                     return
                 state = dict(room.state_json or {})

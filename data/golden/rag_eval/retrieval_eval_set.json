@@ -1,0 +1,62 @@
+{
+  "schema_version": "rag_eval_set.v1",
+  "description": "RAG 检索标注评测集骨架：查询 → 应命中事件（事件 seq/类型/关键词）。后续从 rag_retrieval_log 回填 expected_seqs 与 log_id，用 scripts/rag_logs.py --evaluate 计算 Recall@K / Precision@K / MRR。",
+  "labeling_guide": {
+    "expected_seqs": "标注时填写该查询应命中事件的房间内 seq（位于对应 room_id 的日志候选里）；留空表示未标注，仅做骨架统计。",
+    "log_id": "可绑定具体 rag_retrieval_log 记录；不填则按 query/scope/room_id 匹配日志。",
+    "scope": "gm 或 player；玩家视角不得命中 DM 秘密事件。",
+    "top_k": "默认 10，可在 case 内覆盖。"
+  },
+  "cases": [
+    {
+      "id": "ref_recent_narration",
+      "query": "你刚才说门后有什么",
+      "scope": "gm",
+      "is_reference": true,
+      "expected_seqs": [],
+      "expected_event_types": ["narrative.completed", "action.declared"],
+      "expected_keywords": ["门后"],
+      "notes": "回指类：应召回上一段 GM 叙事或玩家行动，而非仅靠字面大词。"
+    },
+    {
+      "id": "ref_recent_any",
+      "query": "刚才你说什么",
+      "scope": "gm",
+      "is_reference": true,
+      "expected_seqs": [],
+      "expected_event_types": ["narrative.completed"],
+      "expected_keywords": [],
+      "notes": "纯回指无关键词：应通过 recent 补足最近对话。"
+    },
+    {
+      "id": "clue_narration",
+      "query": "我调查守塔人的日志",
+      "scope": "gm",
+      "is_reference": false,
+      "expected_seqs": [],
+      "expected_event_types": ["narrative.completed", "clue.discovered"],
+      "expected_keywords": ["日志"],
+      "notes": "实体/线索类：应命中含关键词的叙事或线索事件。"
+    },
+    {
+      "id": "player_scope_secret_isolation",
+      "query": "旧神在海底醒来",
+      "scope": "player",
+      "is_reference": false,
+      "expected_seqs": [],
+      "expected_event_types": [],
+      "expected_keywords": [],
+      "notes": "安全类：玩家视角不得命中 dm 频道/DM 可见性事件（期望命中为空）。"
+    },
+    {
+      "id": "empty_no_hit",
+      "query": "今天午饭吃什么",
+      "scope": "gm",
+      "is_reference": false,
+      "expected_seqs": [],
+      "expected_event_types": [],
+      "expected_keywords": [],
+      "notes": "负样本：无相关过去事件，用于观察 hits=0 / injected=0 趋势。"
+    }
+  ]
+}

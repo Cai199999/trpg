@@ -1,0 +1,452 @@
+{
+  "schema_version": "tool_policy_acceptance.v1",
+  "work_item": "P1-2 工具注册插件化与统一权限元数据",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/tool_policy_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "room_started": true,
+    "actions_completed": true,
+    "tool_calls_recorded": true,
+    "all_trace_tool_calls_policy_allowed": true,
+    "snapshot_tool_calls_policy_complete": true,
+    "runtime_checkpoint_tool_calls_policy_complete": true,
+    "denied_invisible_tool": true,
+    "denied_wrong_phase": true,
+    "denied_confirmation_required": true,
+    "idempotent_retry_replay": true,
+    "plugins_mounted": true
+  },
+  "room": {
+    "room_id": 1,
+    "ruleset_id": "custom_d100",
+    "module_id": "lighthouse_30",
+    "start_elapsed_ms": 8130.5,
+    "current_node_id": "kn_02",
+    "clues": []
+  },
+  "actions": [
+    {
+      "action": "我检查地下室铁门的门锁与抓痕，用力撬开铁门",
+      "elapsed_ms": 10463.8,
+      "error": "",
+      "new_tool_calls": 2
+    }
+  ],
+  "tool_trace": [
+    {
+      "tool": "check_skill",
+      "args": {
+        "dc": 55,
+        "skill": "athletics"
+      },
+      "ok": true,
+      "error": null,
+      "code": null,
+      "idempotent_replay": false,
+      "policy": {
+        "code": "",
+        "tool": "check_skill",
+        "agent": "host_agent",
+        "phase": "tool_loop",
+        "access": "write",
+        "allowed": true,
+        "message": "",
+        "confirmed": true,
+        "idempotent": true,
+        "risk_level": "medium",
+        "visibility": "public",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "ai_player",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "start",
+          "direct",
+          "gm_assist"
+        ],
+        "requires_confirmation": false
+      }
+    },
+    {
+      "tool": "resolve_node",
+      "args": {
+        "node_id": "kn_01",
+        "outcome": "pending"
+      },
+      "ok": true,
+      "error": null,
+      "code": null,
+      "idempotent_replay": false,
+      "policy": {
+        "code": "",
+        "tool": "resolve_node",
+        "agent": "host_agent",
+        "phase": "tool_loop",
+        "access": "write",
+        "allowed": true,
+        "message": "",
+        "confirmed": true,
+        "idempotent": false,
+        "risk_level": "high",
+        "visibility": "gm_only",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "direct"
+        ],
+        "requires_confirmation": true
+      }
+    }
+  ],
+  "snapshot_tool_calls": [
+    {
+      "tool": "check_skill",
+      "ok": true,
+      "error": null,
+      "code": null,
+      "policy": {
+        "code": "",
+        "tool": "check_skill",
+        "agent": "host_agent",
+        "phase": "tool_loop",
+        "access": "write",
+        "allowed": true,
+        "message": "",
+        "confirmed": true,
+        "idempotent": true,
+        "risk_level": "medium",
+        "visibility": "public",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "ai_player",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "start",
+          "direct",
+          "gm_assist"
+        ],
+        "requires_confirmation": false
+      }
+    },
+    {
+      "tool": "resolve_node",
+      "ok": true,
+      "error": null,
+      "code": null,
+      "policy": {
+        "code": "",
+        "tool": "resolve_node",
+        "agent": "host_agent",
+        "phase": "tool_loop",
+        "access": "write",
+        "allowed": true,
+        "message": "",
+        "confirmed": true,
+        "idempotent": false,
+        "risk_level": "high",
+        "visibility": "gm_only",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "direct"
+        ],
+        "requires_confirmation": true
+      }
+    }
+  ],
+  "runtime_checkpoint_tool_calls": [
+    {
+      "tool": "check_skill",
+      "ok": true,
+      "error": null,
+      "code": null,
+      "idempotent_replay": false,
+      "policy": {
+        "code": "",
+        "tool": "check_skill",
+        "agent": "host_agent",
+        "phase": "tool_loop",
+        "access": "write",
+        "allowed": true,
+        "message": "",
+        "confirmed": true,
+        "idempotent": true,
+        "risk_level": "medium",
+        "visibility": "public",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "ai_player",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "start",
+          "direct",
+          "gm_assist"
+        ],
+        "requires_confirmation": false
+      }
+    },
+    {
+      "tool": "resolve_node",
+      "ok": true,
+      "error": null,
+      "code": null,
+      "idempotent_replay": false,
+      "policy": {
+        "code": "",
+        "tool": "resolve_node",
+        "agent": "host_agent",
+        "phase": "tool_loop",
+        "access": "write",
+        "allowed": true,
+        "message": "",
+        "confirmed": true,
+        "idempotent": false,
+        "risk_level": "high",
+        "visibility": "gm_only",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "direct"
+        ],
+        "requires_confirmation": true
+      }
+    }
+  ],
+  "policy_negative_checks": {
+    "invisible_tool": {
+      "ok": false,
+      "code": "TOOL_NOT_VISIBLE",
+      "policy": {
+        "allowed": false,
+        "code": "TOOL_NOT_VISIBLE",
+        "message": "工具对当前 Agent 不可见：send_gm_note",
+        "agent": "ai_player",
+        "phase": "tool_loop",
+        "confirmed": true,
+        "tool": "send_gm_note",
+        "access": "write",
+        "idempotent": false,
+        "risk_level": "low",
+        "visibility": "gm_only",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "gm_assist",
+          "start"
+        ],
+        "requires_confirmation": false
+      }
+    },
+    "wrong_phase": {
+      "ok": false,
+      "code": "TOOL_PHASE_NOT_ALLOWED",
+      "policy": {
+        "allowed": false,
+        "code": "TOOL_PHASE_NOT_ALLOWED",
+        "message": "当前阶段（narrate）不允许调用工具：resolve_node",
+        "agent": "host_agent",
+        "phase": "narrate",
+        "confirmed": true,
+        "tool": "resolve_node",
+        "access": "write",
+        "idempotent": false,
+        "risk_level": "high",
+        "visibility": "gm_only",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "direct"
+        ],
+        "requires_confirmation": true
+      }
+    },
+    "confirmation_required": {
+      "ok": false,
+      "code": "TOOL_CONFIRMATION_REQUIRED",
+      "policy": {
+        "allowed": false,
+        "code": "TOOL_CONFIRMATION_REQUIRED",
+        "message": "工具需要确认后才能执行：resolve_node",
+        "agent": "host_agent",
+        "phase": "tool_loop",
+        "confirmed": false,
+        "tool": "resolve_node",
+        "access": "write",
+        "idempotent": false,
+        "risk_level": "high",
+        "visibility": "gm_only",
+        "allowed_agents": [
+          "host_agent",
+          "human_gm",
+          "kp_assist",
+          "system"
+        ],
+        "allowed_phases": [
+          "tool_loop",
+          "validate",
+          "auto",
+          "direct"
+        ],
+        "requires_confirmation": true
+      }
+    },
+    "idempotent_retry": {
+      "first_ok": true,
+      "first_result": {
+        "expr": "1d100",
+        "rolls": [
+          55
+        ],
+        "modifier": 0,
+        "total": 55
+      },
+      "second_ok": true,
+      "second_result": {
+        "expr": "1d100",
+        "rolls": [
+          55
+        ],
+        "modifier": 0,
+        "total": 55
+      },
+      "second_replay": true,
+      "first_policy_allowed": true,
+      "idempotent_meta": true
+    }
+  },
+  "plugins": [
+    {
+      "plugin_id": "combat",
+      "handler_keys": [
+        "coc_combat_start",
+        "coc_attack",
+        "coc_combat_end_turn",
+        "coc_combat_end",
+        "coc_psychoanalysis",
+        "coc_death_save",
+        "coc_first_aid",
+        "coc_mythos_gain"
+      ],
+      "handler_methods": [
+        "_coc_combat_state",
+        "_coc_room_character_for_combatant",
+        "_coc_validate_party_turn",
+        "_coc_pick_enemy_target",
+        "_coc_record_combat_end",
+        "_coc_combat_round_tick",
+        "_coc_auto_enemy_attack",
+        "_coc_run_enemy_turns",
+        "_coc_advance_and_run",
+        "_coc_apply_damage_to_combatant",
+        "_handle_coc_combat_start",
+        "_handle_coc_attack",
+        "_handle_coc_combat_end_turn",
+        "_handle_coc_combat_end",
+        "_handle_coc_psychoanalysis",
+        "_handle_coc_death_save",
+        "_handle_coc_first_aid",
+        "_handle_coc_mythos_gain"
+      ]
+    },
+    {
+      "plugin_id": "items",
+      "handler_keys": [
+        "discover_clue",
+        "hook_action",
+        "form_conclusion",
+        "item_agent_create",
+        "grant_item",
+        "use_item",
+        "share_item"
+      ],
+      "handler_methods": [
+        "_player_has_item",
+        "_member_with_pregen",
+        "_clue_source_ready",
+        "_grant_clue",
+        "_reveal_node_clues",
+        "_handle_discover_clue",
+        "_handle_hook_action",
+        "_handle_form_conclusion",
+        "_item_record_visibility",
+        "_resolve_personal_owner",
+        "_item_event_visibility",
+        "_handle_item_agent_create",
+        "_ensure_personal_capacity",
+        "_handle_grant_item",
+        "_handle_use_item",
+        "_handle_share_item",
+        "_append_item_a2a"
+      ]
+    },
+    {
+      "plugin_id": "branching",
+      "handler_keys": [
+        "propose_story_chain"
+      ],
+      "handler_methods": [
+        "_hidden_character_terms",
+        "_validate_chain_candidate",
+        "_prevalidate_new_mainline_ending",
+        "_apply_branch_facts",
+        "_continue_fork_direction",
+        "_materialize_dynamic_branch",
+        "_handle_propose_story_chain"
+      ]
+    }
+  ]
+}

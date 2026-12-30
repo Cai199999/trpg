@@ -1,0 +1,370 @@
+{
+  "schema_version": "rag_tuning_labeled_set.v1",
+  "description": "RAG 召回调优固定标注集种子：logs 为脱敏检索日志快照，eval_set 为 查询→应命中事件 seq 标注。",
+  "logs": [
+    {
+      "id": 1,
+      "payload": {
+        "schema_version": "rag_log.v1",
+        "room_id": 101,
+        "turn_id": "t1",
+        "node_id": "",
+        "chain_id": "",
+        "branch_id": "",
+        "trace_id": "",
+        "phase": "action",
+        "scope": "gm",
+        "query": "你刚才说门后有什么",
+        "query_normalized": "你刚才说门后有什么",
+        "query_hash": "2ec4b78e49433a17a74623d633840ddf",
+        "reference": {
+          "is_reference": true,
+          "phrases": [
+            "你刚才说"
+          ],
+          "terms": [
+            "刚才",
+            "门后"
+          ]
+        },
+        "entities": [
+          "刚才",
+          "门后"
+        ],
+        "filters": {
+          "scope": "gm",
+          "event_types": [
+            "narrative.completed",
+            "clue.discovered",
+            "npc.response",
+            "action.declared",
+            "system.message",
+            "check.resolved"
+          ],
+          "visibility": "gm_all",
+          "exclude_seq": null,
+          "seq_before": null,
+          "time_range": "all",
+          "node_id": "",
+          "chain_id": "",
+          "branch_id": ""
+        },
+        "candidates": [
+          {
+            "event_id": 10,
+            "seq": 1,
+            "type": "action.declared",
+            "category": "action",
+            "score": 10.0,
+            "source": "keyword",
+            "rank": 1,
+            "text_hash": "h1",
+            "redacted": false
+          },
+          {
+            "event_id": 20,
+            "seq": 2,
+            "type": "narrative.completed",
+            "category": "narrative",
+            "score": 9.0,
+            "source": "keyword",
+            "rank": 2,
+            "text_hash": "h2",
+            "redacted": false
+          },
+          {
+            "event_id": 30,
+            "seq": 3,
+            "type": "clue.discovered",
+            "category": "action",
+            "score": 8.0,
+            "source": "keyword",
+            "rank": 3,
+            "text_hash": "h3",
+            "redacted": false
+          }
+        ],
+        "candidate_total": 3,
+        "dedupe": {
+          "count": 0,
+          "removed": [],
+          "recent_messages": 0
+        },
+        "injection": {
+          "prompt_section": "retrieval",
+          "count": 3,
+          "seqs": [
+            1,
+            2,
+            3
+          ],
+          "event_ids": [
+            10,
+            20,
+            30
+          ],
+          "text_hashes": [
+            "h1",
+            "h2",
+            "h3"
+          ],
+          "chars": 18,
+          "char_budget": 700,
+          "top_k": 3,
+          "fallback": false,
+          "sources": {}
+        },
+        "usage": {
+          "status": "used",
+          "used_count": 1,
+          "lexical_count": 1,
+          "semantic_count": 0,
+          "used_seqs": [
+            1
+          ],
+          "lexical_used_seqs": [
+            1
+          ],
+          "semantic_used_seqs": [],
+          "unused_seqs": [
+            2,
+            3
+          ],
+          "match_types": [
+            {
+              "seq": 1,
+              "match_type": "lexical",
+              "score": null
+            }
+          ],
+          "semantic_status": "disabled",
+          "semantic_pending": false,
+          "semantic_pending_count": 0,
+          "semantic_threshold": null,
+          "semantic_error": "",
+          "injected_outside_used": []
+        },
+        "latency_ms": 0.0,
+        "embedding": {
+          "enabled": false,
+          "used": false,
+          "tokens": 0,
+          "fallback": false,
+          "model": "",
+          "error": ""
+        },
+        "error": "",
+        "redaction": {
+          "private_terms_count": 0,
+          "query_redacted_count": 0,
+          "injected_redacted_count": 0,
+          "candidate_redacted_count": 0,
+          "total_count": 0
+        },
+        "counts": {
+          "candidates": 3,
+          "deduped": 0,
+          "injected": 3,
+          "used": 1,
+          "lexical_used": 1,
+          "semantic_used": 0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "payload": {
+        "schema_version": "rag_log.v1",
+        "room_id": 102,
+        "turn_id": "t2",
+        "node_id": "",
+        "chain_id": "",
+        "branch_id": "",
+        "trace_id": "",
+        "phase": "action",
+        "scope": "gm",
+        "query": "你刚才说发生了什么",
+        "query_normalized": "你刚才说发生了什么",
+        "query_hash": "c46ff983ef30b47a8120b1125c368a19",
+        "reference": {
+          "is_reference": true,
+          "phrases": [
+            "你刚才说"
+          ],
+          "terms": [
+            "刚才",
+            "门后"
+          ]
+        },
+        "entities": [
+          "刚才",
+          "门后"
+        ],
+        "filters": {
+          "scope": "gm",
+          "event_types": [
+            "narrative.completed",
+            "clue.discovered",
+            "npc.response",
+            "action.declared",
+            "system.message",
+            "check.resolved"
+          ],
+          "visibility": "gm_all",
+          "exclude_seq": null,
+          "seq_before": null,
+          "time_range": "all",
+          "node_id": "",
+          "chain_id": "",
+          "branch_id": ""
+        },
+        "candidates": [
+          {
+            "event_id": 40,
+            "seq": 4,
+            "type": "action.declared",
+            "category": "action",
+            "score": 10.0,
+            "source": "keyword",
+            "rank": 1,
+            "text_hash": "h4",
+            "redacted": false
+          },
+          {
+            "event_id": 50,
+            "seq": 5,
+            "type": "narrative.completed",
+            "category": "narrative",
+            "score": 9.5,
+            "source": "keyword",
+            "rank": 2,
+            "text_hash": "h5",
+            "redacted": false
+          },
+          {
+            "event_id": 60,
+            "seq": 6,
+            "type": "npc.response",
+            "category": "action",
+            "score": 9.0,
+            "source": "keyword",
+            "rank": 3,
+            "text_hash": "h6",
+            "redacted": false
+          }
+        ],
+        "candidate_total": 3,
+        "dedupe": {
+          "count": 0,
+          "removed": [],
+          "recent_messages": 0
+        },
+        "injection": {
+          "prompt_section": "retrieval",
+          "count": 3,
+          "seqs": [
+            4,
+            5,
+            6
+          ],
+          "event_ids": [
+            40,
+            50,
+            60
+          ],
+          "text_hashes": [
+            "h4",
+            "h5",
+            "h6"
+          ],
+          "chars": 18,
+          "char_budget": 700,
+          "top_k": 3,
+          "fallback": false,
+          "sources": {}
+        },
+        "usage": {
+          "status": "used",
+          "used_count": 1,
+          "lexical_count": 1,
+          "semantic_count": 0,
+          "used_seqs": [
+            4
+          ],
+          "lexical_used_seqs": [
+            4
+          ],
+          "semantic_used_seqs": [],
+          "unused_seqs": [
+            5,
+            6
+          ],
+          "match_types": [
+            {
+              "seq": 4,
+              "match_type": "lexical",
+              "score": null
+            }
+          ],
+          "semantic_status": "disabled",
+          "semantic_pending": false,
+          "semantic_pending_count": 0,
+          "semantic_threshold": null,
+          "semantic_error": "",
+          "injected_outside_used": []
+        },
+        "latency_ms": 0.0,
+        "embedding": {
+          "enabled": false,
+          "used": false,
+          "tokens": 0,
+          "fallback": false,
+          "model": "",
+          "error": ""
+        },
+        "error": "",
+        "redaction": {
+          "private_terms_count": 0,
+          "query_redacted_count": 0,
+          "injected_redacted_count": 0,
+          "candidate_redacted_count": 0,
+          "total_count": 0
+        },
+        "counts": {
+          "candidates": 3,
+          "deduped": 0,
+          "injected": 3,
+          "used": 1,
+          "lexical_used": 1,
+          "semantic_used": 0
+        }
+      }
+    }
+  ],
+  "eval_set": {
+    "schema_version": "rag_eval_set.v1",
+    "description": "14.8C 固定标注检索评测种子（查询→应命中事件 seq）：用于离线比较检索 profile 的 Recall@K/Precision/MRR，可继续追加真实房间标注用例。",
+    "cases": [
+      {
+        "id": "seed_ref_door",
+        "log_id": 1,
+        "query": "你刚才说门后有什么",
+        "scope": "gm",
+        "expected_seqs": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "seed_ref_what_happened",
+        "log_id": 2,
+        "query": "你刚才说发生了什么",
+        "scope": "gm",
+        "expected_seqs": [
+          5,
+          6
+        ]
+      }
+    ]
+  }
+}

@@ -312,6 +312,20 @@ def test_kp_ooc_chat_is_read_only_public_and_no_tools() -> None:
     assert chat_messages[1].payload.get("state_unchanged") is True
     view_state = dict(view.state)
     public_pool = view_state.pop("preset_character_pool", [])
+    # 视图计算字段不影响只读快照一致性。
+    for computed_key in (
+        "story_chain_enabled",
+        "story_chain_allowed",
+        "story_chain_can_enable",
+        "story_chain_disabled_code",
+        "story_chain_disabled_reason",
+        "roleplay_experiment_enabled",
+        "roleplay_experiment_warning",
+        "temporary_branch_enabled",
+        "temporary_branch_allowed",
+        "temporary_branch_disabled_reason",
+    ):
+        view_state.pop(computed_key, None)
     assert all("sheet" not in item for item in public_pool)
     assert view_state == {
         key: value

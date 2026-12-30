@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import re
 import secrets
 import time
@@ -34,13 +35,37 @@ from app.application.guide_policy import pick_guidance_npc
 from app.application.intent_classifier import IntentResult, classify_intent
 from app.application.intent_classifier_llm import LlmIntentClassifier
 from app.config import settings
+from app.domain.agent_runtime import (
+    LOAD_CONTEXT,
+    NARRATE,
+    PERSIST,
+    PLAN,
+    TOOL_LOOP,
+    VALIDATE,
+    AgentRuntimeAborted,
+)
 from app.domain.mode_labels import master_label_for_ruleset
+from app.domain.trace import (
+    current_trace_id,
+    new_trace_id,
+    normalize_trace_id,
+    current_trace_context,
+    run_with_trace_snapshot,
+    trace_scope,
+    update_trace_context,
+)
 from app.application.adventure_settlement_service import AdventureSettlementService
 from app.application.ai_director_agent import AIDirectorAgent
 from app.application.ai_player_service import AIPlayerService
+from app.application.agent_runtime_service import (
+    ActionRuntimeHandle,
+    AgentRuntimeService,
+    begin_action_runtime,
+)
 from app.application.item_settlement_service import ItemSettlementService
 from app.application.madness_service import MadnessService
 from app.application.memory_service import MemoryService
+from app.application.story_memory_service import StoryMemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
 from app.application.narration_guard import NarrationGuard
 from app.application.narration_validator import NarrationValidator
@@ -169,6 +194,7 @@ class GameService:
         tools: ToolRegistry | None = None,
         context_service: ContextService | None = None,
         memory_service: MemoryService | None = None,
+        story_memory_service: StoryMemoryService | None = None,
         retrieval_service: RetrievalService | None = None,
         ruleset_registry: RuleSetRegistry | None = None,
         content_loader: ContentPackLoader | None = None,
@@ -192,6 +218,9 @@ class GameService:
             self.repo, retrieval_service=self.retrieval_service
         )
         self.memory_service = memory_service or MemoryService(self.repo)
+        self.story_memory_service = story_memory_service or StoryMemoryService(
+            self.repo
+        )
         self.madness = MadnessService(self.repo)
         self.host_plan = HostPlanService(self.repo)
         self.turn_settlement = TurnSettlementService(self.repo)
@@ -220,6 +249,7 @@ class GameService:
         self.ai_players = AIPlayerService()
         self.ruleset_registry = ruleset_registry or default_registry()
         self.content_loader = content_loader or ContentPackLoader()
+        self.agent_runtime = AgentRuntimeService(self.repo)
         self.node_resolution = NodeResolutionService(
             self.repo,
             self.tools,
@@ -252,10 +282,129 @@ class GameService:
             self._maybe_offer_hint(session, room)
             return self._build_view(session, room, profile_id=profile_id)
 
-    def start(self, session_id: int, profile_id: int | None = None) -> SessionView:
+    def _validate_start_conditions(
+        self,
+        session: Session,
+        room: Room,
+        profile_id: int | None,
+        *,
+        mark_host_ready: bool = True,
+    ) -> list[RoomMember]:
+        """校验开局条件并返回玩家成员列表（不调用 LLM，可重复执行）。"""
+        self._require_host(room, profile_id)
+        members = self.repo.list_members(session, room.id)
+        players = (
+            [member for member in members if member.role != "gm"]
+            if room.dm_mode
+            else members
+        )
+        if len(players) < room.min_players:
+            raise GameError(
+                "MIN_PLAYERS",
+                f"至少需要 {room.min_players} 名玩家才能开局",
+                409,
+            )
+        # 开始游戏前强制校验所有玩家角色已完成（含 AI 待添加占位与未创建角色的人类玩家）。
+        incomplete_labels: list[str] = []
+        for member in players:
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room.id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if is_character_incomplete(room_character):
+                if member.is_ai:
+                    label = f"AI 同伴 {member.seat_no}"
+                else:
+                    profile = (
+                        self.repo.get_profile(session, member.profile_id)
+                        if member.profile_id
+                        else None
+                    )
+                    label = (
+                        profile.display_name
+                        if profile is not None
+                        else f"玩家 {member.seat_no}"
+                    )
+                incomplete_labels.append(label)
+        if incomplete_labels:
+            raise GameError(
+                "CHARACTER_INCOMPLETE",
+                "请完善角色：" + "、".join(incomplete_labels),
+                409,
+            )
+        # 房主点击“开始游戏”视为房主自己的准备确认；其他玩家仍需准备。
+        host_member = None
+        if not room.dm_mode:
+            host_member = next(
+                (member for member in players if member.role == "host"),
+                None,
+            )
+            if (
+                host_member is not None
+                and not host_member.ready
+                and mark_host_ready
+            ):
+                host_member.ready = True
+        if any(
+            not member.ready
+            and not (
+                not mark_host_ready and host_member is not None and member is host_member
+            )
+            for member in players
+        ):
+            raise GameError(
+                "READY_REQUIRED",
+                "还有玩家未准备",
+                409,
+            )
+        if room.dm_mode:
+            for member in players:
+                room_character = session.scalar(
+                    select(RoomCharacter).where(
+                        RoomCharacter.room_id == room.id,
+                        RoomCharacter.member_id == member.id,
+                    )
+                )
+                if (
+                    room_character is None
+                    or room_character.approval_status != "approved"
+                ):
+                    raise GameError(
+                        "APPROVAL_REQUIRED",
+                        "还有玩家的角色卡未批准",
+                        409,
+                    )
+        return players
+
+    def start(
+        self,
+        session_id: int,
+        profile_id: int | None = None,
+        *,
+        trace_id: str = "",
+    ) -> SessionView:
+        """开局用例门面：建立 Trace 上下文后委托 _start_impl。"""
+        resolved = normalize_trace_id(trace_id, prefix="start")
+        with trace_scope(
+            trace_id=resolved,
+            request_id=resolved,
+            room_id=int(session_id),
+            profile_id=profile_id,
+            source="start",
+        ):
+            return self._start_impl(session_id, profile_id)
+
+    def _start_impl(self, session_id: int, profile_id: int | None = None) -> SessionView:
         fallback = "你们下一步做什么？"
         start_turn = secrets.token_hex(6)
-        # 短事务：只做状态切换与事件，LLM 调用不占数据库锁。
+        update_trace_context(
+            room_id=int(session_id),
+            turn_id=start_turn,
+            profile_id=profile_id,
+        )
+        # 1) 短事务：校验开局条件并收集正式故事生成请求，不调用 LLM、不持有长事务。
         with db_session() as session:
             room = self._require_room(session, session_id)
             if room.status == "ended":
@@ -268,81 +417,40 @@ class GameService:
                     f"房间当前状态为 {room.status}，不能开局",
                     409,
                 )
-            self._require_host(room, profile_id)
-            members = self.repo.list_members(session, room.id)
-            players = (
-                [member for member in members if member.role != "gm"]
-                if room.dm_mode
-                else members
+            players = self._validate_start_conditions(
+                session, room, profile_id, mark_host_ready=False
             )
-            if len(players) < room.min_players:
+            story_prep = self._prepare_generated_story(session, room, players)
+        # 2) 事务外：等待预生成或调用故事生成模型，长耗时 LLM 不占数据库事务/行锁。
+        generated_story = (
+            self._generate_formal_story(story_prep)
+            if story_prep is not None
+            else None
+        )
+        # 3) 短事务：行锁读取最新房间，写入正式故事并完成开局状态切换与上下文组装。
+        with db_session() as session:
+            room = self.repo.lock_room(session, session_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            if room.status == "ended":
+                raise GameError("ROOM_ENDED", "这局已经结束", 409)
+            if room.status == "playing":
+                return self._build_view(session, room, profile_id=profile_id)
+            if room.status not in {"lobby", "voting", "starting"}:
                 raise GameError(
-                    "MIN_PLAYERS",
-                    f"至少需要 {room.min_players} 名玩家才能开局",
+                    "ROOM_STATE_INVALID",
+                    f"房间当前状态为 {room.status}，不能开局",
                     409,
                 )
-            # 开始游戏前强制校验所有玩家角色已完成（含 AI 待添加占位与未创建角色的人类玩家）。
-            incomplete_labels: list[str] = []
-            for member in players:
-                room_character = session.scalar(
-                    select(RoomCharacter).where(
-                        RoomCharacter.room_id == room.id,
-                        RoomCharacter.member_id == member.id,
-                    )
+            players = self._validate_start_conditions(session, room, profile_id)
+            if (
+                story_prep is not None
+                and generated_story is not None
+                and (room.state_json or {}).get("story_stage") == "draft"
+            ):
+                self._apply_generated_story(
+                    session, room, story_prep, generated_story
                 )
-                if is_character_incomplete(room_character):
-                    if member.is_ai:
-                        label = f"AI 同伴 {member.seat_no}"
-                    else:
-                        profile = (
-                            self.repo.get_profile(session, member.profile_id)
-                            if member.profile_id
-                            else None
-                        )
-                        label = (
-                            profile.display_name
-                            if profile is not None
-                            else f"玩家 {member.seat_no}"
-                        )
-                    incomplete_labels.append(label)
-            if incomplete_labels:
-                raise GameError(
-                    "CHARACTER_INCOMPLETE",
-                    "请完善角色：" + "、".join(incomplete_labels),
-                    409,
-                )
-            # 房主点击“开始游戏”视为房主自己的准备确认；其他玩家仍需准备。
-            if not room.dm_mode:
-                host_member = next(
-                    (member for member in players if member.role == "host"),
-                    None,
-                )
-                if host_member is not None and not host_member.ready:
-                    host_member.ready = True
-            if any(not member.ready for member in players):
-                raise GameError(
-                    "READY_REQUIRED",
-                    "还有玩家未准备",
-                    409,
-                )
-            if room.dm_mode:
-                for member in players:
-                    room_character = session.scalar(
-                        select(RoomCharacter).where(
-                            RoomCharacter.room_id == room.id,
-                            RoomCharacter.member_id == member.id,
-                        )
-                    )
-                    if (
-                        room_character is None
-                        or room_character.approval_status != "approved"
-                    ):
-                        raise GameError(
-                            "APPROVAL_REQUIRED",
-                            "还有玩家的角色卡未批准",
-                            409,
-                        )
-            self._finalize_generated_story(session, room, players)
             party_warnings = self._party_warnings(session, room, players)
             assert_transition(room.status, "playing")
             if room.dm_mode:
@@ -356,10 +464,35 @@ class GameService:
                 )
             else:
                 actor = self._select_member(session, room, profile_id)
-            actor_character = self._member_character(session, room, actor)
+            actor_member_id = int(actor.id)
+            actor_profile_id = actor.profile_id
             room.status = "playing"
             room.started_at = utcnow()
             state = dict(room.state_json or {})
+            from app.application.quality_experiment_service import (
+                assignment_for_room as _assign_quality_experiment,
+            )
+
+            _experiment = _assign_quality_experiment(room.id, state)
+            if _experiment.get("enabled"):
+                if state.get("quality_experiment") != _experiment:
+                    state["quality_experiment"] = _experiment
+                    self.repo.update_state(session, room, state)
+                self.repo.append_event(
+                    session,
+                    room,
+                    "quality.experiment.assigned",
+                    "system",
+                    "dm",
+                    "system",
+                    None,
+                    {
+                        "experiment_id": _experiment.get("experiment_id"),
+                        "variant": _experiment.get("variant"),
+                        "room_id": room.id,
+                    },
+                    canon=False,
+                )
             # AI 同伴只提议不执行行动，不占主场景行动轮次；严格轮转仅约束真人与 GM 席位。
             order = [int(member.id) for member in players if not member.is_ai]
             if order:
@@ -406,8 +539,22 @@ class GameService:
                     input_type="node_enter",
                     node_id=initial_node,
                 )
-            ruleset, pack = self._resolve_room_ruleset(session, room)
             fallback = (room.run_sheet_json or {}).get("opening") or fallback
+            self.story_memory_service.update_room_memory(
+                session, room, turn_id=start_turn
+            )
+
+        # 3b) 短读事务：行锁释放后再组装开场上下文（检索/投影不占用房间写锁）。
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            actor_member = session.get(RoomMember, actor_member_id)
+            if actor_member is None:
+                raise GameError("MEMBER_NOT_FOUND", "行动成员不存在", 404)
+            actor_character = self._member_character(session, room, actor_member)
+            actor_secret_line = str(
+                active_sheet(actor_character).get("secret_line") or ""
+            )
+            ruleset, pack = self._resolve_room_ruleset(session, room)
             start_context = self.context_service.build(
                 session,
                 room,
@@ -417,8 +564,9 @@ class GameService:
                 pack=pack,
                 phase="start",
                 actor_character=actor_character,
-                viewer_profile_id=actor.profile_id,
+                viewer_profile_id=actor_profile_id,
                 visibility="table",
+                turn_id=start_turn,
             )
             if room.dm_mode and not should_skip_story_prep(
                 room.story_source, bool(room.dm_mode)
@@ -435,19 +583,20 @@ class GameService:
             start_options = self.action_option_agent.generate(
                 narration=result.narration or fallback,
                 context=build_visible_interaction_context(start_context),
+                room_id=session_id,
             )
 
         with db_session() as session:
-            room = self._require_room(session, session_id)
+            room = self.repo.lock_room(session, session_id)
+            if room is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
             # LLM 不可用时不要用错误文案当开场白：改用模组自带的固定开场，
             # 另发一条系统消息说明降级原因。
             opening_text = fallback if llm_error else (result.narration or fallback)
             guard = self.narration_guard.inspect(
                 opening_text,
                 room.run_sheet_json,
-                private_terms=[
-                    str(active_sheet(actor_character).get("secret_line") or "")
-                ],
+                private_terms=[actor_secret_line],
             )
             opening_text = self._normalize_known_phrases(
                 guard.text.strip(), room.run_sheet_json
@@ -508,7 +657,7 @@ class GameService:
             self.analytics.record_interaction(
                 session,
                 room,
-                profile_id=actor.profile_id,
+                profile_id=actor_profile_id,
                 input_type="session_start",
                 node_id=str((room.state_json or {}).get("current_node_id") or ""),
                 narration_seq=start_event.seq,
@@ -541,7 +690,7 @@ class GameService:
                 run_sheet=room.run_sheet_json or {},
                 state=dict(room.state_json or {}),
                 narrative=opening_text or fallback,
-                viewer_profile_id=actor.profile_id,
+                viewer_profile_id=actor_profile_id,
                 ending=False,
             )
             self.debug_snapshots.record(
@@ -621,6 +770,53 @@ class GameService:
         on_delta=None,
         skip_gm_approval: bool = False,
         choice: str | None = None,
+        trace_id: str = "",
+    ) -> SessionView:
+        """行动回合用例门面：并发锁 + Trace 上下文在此收口，具体节点委托 _act_impl。"""
+        resolved = normalize_trace_id(trace_id, prefix="act")
+        with trace_scope(
+            trace_id=resolved,
+            request_id=resolved,
+            room_id=int(session_id),
+            profile_id=profile_id,
+            source="action",
+        ):
+            return self._act_impl(
+                session_id,
+                text,
+                profile_id,
+                input_type=input_type,
+                selected_option=selected_option,
+                selected_index=selected_index,
+                client_elapsed_ms=client_elapsed_ms,
+                edit_count=edit_count,
+                visibility=visibility,
+                member_id=member_id,
+                scene_id=scene_id,
+                on_delta=on_delta,
+                skip_gm_approval=skip_gm_approval,
+                choice=choice,
+                trace_id=resolved,
+            )
+
+    def _act_impl(
+        self,
+        session_id: int,
+        text: str,
+        profile_id: int | None = None,
+        *,
+        input_type: str = "free_text",
+        selected_option: str | None = None,
+        selected_index: int | None = None,
+        client_elapsed_ms: int | None = None,
+        edit_count: int = 0,
+        visibility: str = "table",
+        member_id: int | None = None,
+        scene_id: str | None = None,
+        on_delta=None,
+        skip_gm_approval: bool = False,
+        choice: str | None = None,
+        trace_id: str = "",
     ) -> SessionView:
         text = text.strip()
         if not text:
@@ -628,6 +824,13 @@ class GameService:
         started_perf = time.perf_counter()
         phase_timings: dict[str, float] = {}
         turn_id = secrets.token_hex(6)
+        if not trace_id:
+            trace_id = current_trace_id() or new_trace_id("act")
+        update_trace_context(
+            room_id=int(session_id),
+            turn_id=turn_id,
+            profile_id=profile_id,
+        )
         normalized_input = (
             input_type
             if input_type
@@ -818,6 +1021,34 @@ class GameService:
             repeated_narration = self._previous_attempt(
                 room_state, previous_node_id, text
             )
+            # P1-1：每个行动回合进入显式 Agent Runtime 节点图；先回收本房间
+            # 超时/崩溃遗留的 running run（置 interrupted，可恢复/重试）。
+            self.agent_runtime.recover_stale_runs(
+                room_id=room.id, session=session
+            )
+            runtime = begin_action_runtime(
+                self.agent_runtime,
+                session,
+                room_id=room.id,
+                turn_id=turn_id,
+                input_payload={
+                    "session_id": int(session_id),
+                    "profile_id": profile_id,
+                    "member_id": int(member.id),
+                    "text": text,
+                    "input_type": normalized_input,
+                    "selected_option": selected_option,
+                    "selected_index": selected_index,
+                    "visibility": action_visibility,
+                    "scene_id": scene_id,
+                    "previous_node_id": previous_node_id,
+                    "client_elapsed_ms": client_elapsed_ms,
+                    "edit_count": int(edit_count or 0),
+                    "choice": choice,
+                    "trace_id": trace_id,
+                },
+                lock_owner=_action_lock_owner(),
+            )
             self.repo.append_event(
                 session,
                 room,
@@ -862,6 +1093,16 @@ class GameService:
                     },
                 )
             if is_explicit_refusal(text):
+                runtime.short_circuit(
+                    LOAD_CONTEXT,
+                    reason="explicit_refusal",
+                    artifact={
+                        "short_circuit": "explicit_refusal",
+                        "visibility": action_visibility,
+                        "previous_node_id": previous_node_id,
+                    },
+                    session=session,
+                )
                 return self._handle_explicit_refusal(
                     session,
                     room,
@@ -879,6 +1120,16 @@ class GameService:
                     visibility=action_visibility,
                 )
             if is_meta_probe(text):
+                runtime.short_circuit(
+                    LOAD_CONTEXT,
+                    reason="meta_probe",
+                    artifact={
+                        "short_circuit": "meta_probe",
+                        "visibility": action_visibility,
+                        "previous_node_id": previous_node_id,
+                    },
+                    session=session,
+                )
                 return self._soft_refuse(
                     session,
                     room,
@@ -897,6 +1148,16 @@ class GameService:
                 )
             if repeated_narration:
                 # 同一节点用相同/相似理由重复尝试：不再掷骰，复述上一次表达。
+                runtime.short_circuit(
+                    LOAD_CONTEXT,
+                    reason="repeated_action",
+                    artifact={
+                        "short_circuit": "repeated_action",
+                        "visibility": action_visibility,
+                        "previous_node_id": previous_node_id,
+                    },
+                    session=session,
+                )
                 self.repo.append_event(
                     session,
                     room,
@@ -999,7 +1260,11 @@ class GameService:
                     ending_reachability=graph_snapshot(
                         room.run_sheet_json, previous_node_id, state
                     ),
-                    extra={"repeated": True, "guide": guide_fields["extra"]},
+                    extra={
+                        "repeated": True,
+                        "guide": guide_fields["extra"],
+                        "agent_runtime": runtime.summary(),
+                    },
                 )
                 return self._build_view(session, room, profile_id=profile_id)
             ruleset, pack = self._resolve_room_ruleset(session, room)
@@ -1015,10 +1280,37 @@ class GameService:
                 viewer_profile_id=member.profile_id,
                 state_override=room_state,
                 visibility=action_visibility,
+                turn_id=turn_id,
             )
             # 规划前先按玩家原文做一次确定性意图判断，仅用于裁剪工具描述；
             # 回合结束后仍会用实际工具结果重算一次，写入快照供诊断。
             rule_plan_intent = classify_intent(text, input_type=normalized_input)
+            runtime.complete(
+                LOAD_CONTEXT,
+                artifact={
+                    "scene_id": scene_id,
+                    "visibility": action_visibility,
+                    "previous_node_id": previous_node_id,
+                    "room_state_version": int(room.state_version or 0),
+                    "hook_followups": len(hook_followups),
+                    "ruleset_id": str(ruleset.descriptor.id),
+                    "input_type": normalized_input,
+                    "context_items": len(plan_context.get("messages") or []),
+                },
+                session=session,
+            )
+
+        aborted = self._runtime_guard_or_abort(
+            runtime,
+            PLAN,
+            session_id=session_id,
+            profile_id=profile_id,
+            turn_snapshot=turn_snapshot,
+            turn_id=turn_id,
+            visibility=action_visibility,
+        )
+        if aborted is not None:
+            return aborted
 
         # LLM 预分类不占数据库事务；未启用时直接使用规则结果。
         plan_intent, intent_pre = self._preclassify_intent(text, rule_plan_intent)
@@ -1042,6 +1334,12 @@ class GameService:
                 (plan.meta or {}).get("error_kind")
                 or self._llm_error_kind(plan_error)
             )
+            runtime.fail(
+                PLAN,
+                message=str(plan_error or ""),
+                error_kind=error_kind,
+                code="AGENT_RUN_PLAN_FAILED",
+            )
             return self._invalid_turn_response(
                 session_id,
                 profile_id,
@@ -1051,6 +1349,32 @@ class GameService:
                 error=plan_error,
                 error_kind=error_kind,
             )
+
+        runtime.complete(
+            PLAN,
+            artifact={
+                "intent": plan_intent.get("label"),
+                "intent_source": intent_pre.get("source") or intent_cache.get("source"),
+                "tool_calls": [
+                    str((call or {}).get("tool") or "")
+                    for call in (plan.tool_calls or [])
+                    if isinstance(call, dict)
+                ],
+                "narration_chars": len(str(plan.narration or "")),
+                "usage": dict((plan.meta or {}).get("usage") or {}),
+            },
+        )
+        aborted = self._runtime_guard_or_abort(
+            runtime,
+            TOOL_LOOP,
+            session_id=session_id,
+            profile_id=profile_id,
+            turn_snapshot=turn_snapshot,
+            turn_id=turn_id,
+            visibility=action_visibility,
+        )
+        if aborted is not None:
+            return aborted
 
         # 3) 短事务：执行工具并落事件。
         # 第一次全部失败且可重试时回滚，避免把失败提示写进玩家时间线。
@@ -1144,12 +1468,58 @@ class GameService:
                     "tool": "resolve_node",
                     "ok": True,
                     "result": early_auto.get("result") or {},
-                    "error": None,
+                    "error": early_auto.get("error"),
+                    "code": early_auto.get("code"),
+                    "policy": early_auto.get("policy"),
                     "auto": True,
                 }
             )
 
         check_state, check_detail = self._extract_check_state(tool_results)
+        runtime.complete(
+            TOOL_LOOP,
+            artifact={
+                "tool_calls": [
+                    {
+                        "tool": str((item or {}).get("tool") or ""),
+                        "ok": bool((item or {}).get("ok")),
+                        "error": str((item or {}).get("error") or "")[:200] or None,
+                        "code": (item or {}).get("code"),
+                        "policy": (item or {}).get("policy"),
+                        "idempotent_replay": bool(
+                            (item or {}).get("idempotent_replay")
+                        ),
+                        "result_keys": sorted(
+                            (item.get("result") or {}).keys()
+                        )
+                        if isinstance((item or {}).get("result"), dict)
+                        else [],
+                    }
+                    for item in tool_results
+                    if isinstance(item, dict)
+                ],
+                "tool_count": len(tool_results),
+                "check_state": check_state,
+                "plan_retry": plan_retry,
+                "auto_resolve": bool(early_auto and early_auto.get("ok")),
+            },
+            metrics={
+                "tool_count": len(tool_results),
+                "check_state": check_state or "",
+            },
+        )
+        aborted = self._runtime_guard_or_abort(
+            runtime,
+            VALIDATE,
+            session_id=session_id,
+            profile_id=profile_id,
+            turn_snapshot=turn_snapshot,
+            turn_id=turn_id,
+            visibility=action_visibility,
+        )
+        if aborted is not None:
+            return aborted
+
         choice_meta: dict[str, Any] = {
             "options": [],
             "count": 0,
@@ -1183,6 +1553,7 @@ class GameService:
                 viewer_profile_id=member.profile_id,
                 state_override=room_state,
                 visibility=action_visibility,
+                turn_id=turn_id,
             )
             narrate_context["tool_results"] = tool_results
             narrate_context["check_state"] = check_state
@@ -1219,7 +1590,44 @@ class GameService:
             narrate_context["choice_options"] = public_options(choice_meta)
             # 失败前进的系统代价必须进入本回合叙事，不能只落状态不落故事。
             self.action_turn.apply_resolve_context(narrate_context, tool_results)
+            runtime.complete(
+                VALIDATE,
+                artifact={
+                    "check_state": check_state,
+                    "check_detail": str(check_detail or "")[:200],
+                    "choice_count": len(choice_meta.get("options") or []),
+                    "choice_illusion": bool(choice_meta.get("illusion")),
+                    "ending_id": (
+                        (narrate_context.get("ending") or {}).get("id")
+                        if isinstance(narrate_context.get("ending"), dict)
+                        else None
+                    ),
+                    "phase": narrate_context.get("phase"),
+                    "required_facts_missing": list(
+                        (narrate_context.get("context_meta") or {}).get(
+                            "required_facts_missing", []
+                        )
+                        or []
+                    ),
+                    "context_messages": len(
+                        narrate_context.get("messages") or []
+                    ),
+                },
+                session=session,
+            )
         interaction_context = build_visible_interaction_context(narrate_context)
+
+        aborted = self._runtime_guard_or_abort(
+            runtime,
+            NARRATE,
+            session_id=session_id,
+            profile_id=profile_id,
+            turn_snapshot=turn_snapshot,
+            turn_id=turn_id,
+            visibility=action_visibility,
+        )
+        if aborted is not None:
+            return aborted
 
         # 5) LLM 叙事，不占数据库事务；可选流式回调。
         narrate_started = time.perf_counter()
@@ -1259,7 +1667,9 @@ class GameService:
         if not narrate_error and not narrate_context.get("ending"):
             # 候选行动预热：在叙事校验/后果审计期间后台生成，稍后 generate 直接取缓存。
             self.action_option_agent.prefetch(
-                narration.narration, context=interaction_context
+                narration.narration,
+                context=interaction_context,
+                room_id=session_id,
             )
         usage = self._usage_summary(plan, narration)
         plan_prompt_sections = self._prompt_sections(plan, plan_context)
@@ -1275,7 +1685,10 @@ class GameService:
         need_action_options = not narrate_error and not narrate_context.get("ending")
         if need_world_audit and need_action_options:
             with ThreadPoolExecutor(max_workers=2) as pool:
+                trace_snapshot = current_trace_context()
                 world_future = pool.submit(
+                    run_with_trace_snapshot,
+                    trace_snapshot,
                     self.world_change_audit.extract,
                     action=text,
                     narration=narration.narration,
@@ -1284,9 +1697,12 @@ class GameService:
                     ),
                 )
                 options_future = pool.submit(
+                    run_with_trace_snapshot,
+                    trace_snapshot,
                     self.action_option_agent.generate,
                     narration=narration.narration,
                     context=interaction_context,
+                    room_id=session_id,
                 )
                 world_changes = world_future.result()
                 action_options = options_future.result()
@@ -1302,6 +1718,7 @@ class GameService:
             action_options = self.action_option_agent.generate(
                 narration=narration.narration,
                 context=interaction_context,
+                room_id=session_id,
             )
         if world_changes:
             world_changes = [
@@ -1329,6 +1746,36 @@ class GameService:
                 if bool((resolve_result.get("result") or {}).get("auto"))
                 else "llm"
             )
+
+        if not narrate_error:
+            runtime.complete(
+                NARRATE,
+                artifact={
+                    "narration_chars": len(str(narration.narration or "")),
+                    "narration_sha256": hashlib.sha256(
+                        str(narration.narration or "").encode("utf-8")
+                    ).hexdigest()[:16],
+                    "ending": bool(narrate_context.get("ending")),
+                    "world_changes": len(world_changes),
+                    "action_options": len(action_options.get("options") or []),
+                    "usage": usage,
+                },
+                metrics={
+                    "narrate_ms": float(phase_timings.get("narrate_ms") or 0.0),
+                    "total_tokens": int(usage.get("total_tokens") or 0),
+                },
+            )
+            aborted = self._runtime_guard_or_abort(
+                runtime,
+                PERSIST,
+                session_id=session_id,
+                profile_id=profile_id,
+                turn_snapshot=turn_snapshot,
+                turn_id=turn_id,
+                visibility=action_visibility,
+            )
+            if aborted is not None:
+                return aborted
 
         # 6) 短事务：写叙事、时钟与记忆摘要。
         with db_session() as session:
@@ -1403,6 +1850,13 @@ class GameService:
             if narrate_failed:
                 # 无效回合完整回滚：不保留行动/工具/检定/道具/时钟变化，
                 # 不增加剧情时间与回合计数，只留下系统提示和无效回合审计。
+                runtime.fail(
+                    NARRATE,
+                    message=str(narrate_error or ""),
+                    error_kind=str(narrate_error_kind or "unavailable"),
+                    code="AGENT_RUN_NARRATE_FAILED",
+                    session=session,
+                )
                 self._restore_turn_snapshot(session, room, turn_snapshot)
                 self._append_invalid_turn_records(
                     session,
@@ -1475,9 +1929,23 @@ class GameService:
                     for item in (narrate_context.get("required_facts") or [])
                     if isinstance(item, dict)
                 ]
-                semantic = self.semantic_reviewer.review(
-                    narration_text, facts=facts, state=state
+                semantic_selected = self._semantic_review_selected(
+                    session_id, turn_id
                 )
+                if semantic_selected:
+                    semantic = self.semantic_reviewer.review(
+                        narration_text, facts=facts, state=state
+                    )
+                else:
+                    semantic = {
+                        "status": "skipped",
+                        "ok": True,
+                        "issues": [],
+                        "usage": {},
+                        "reason": "sampled_out",
+                        "model": "",
+                        "latency_ms": 0,
+                    }
                 semantic_issues = (
                     list(semantic.get("issues") or [])
                     if semantic.get("status") == "ok"
@@ -1548,9 +2016,20 @@ class GameService:
                             revised_validation.issues.append(
                                 self._clue_leak_issue(revised_leak_ids)
                             )
-                        revised_semantic = self.semantic_reviewer.review(
-                            revised_text, facts=facts, state=state
-                        )
+                        if semantic_selected:
+                            revised_semantic = self.semantic_reviewer.review(
+                                revised_text, facts=facts, state=state
+                            )
+                        else:
+                            revised_semantic = {
+                                "status": "skipped",
+                                "ok": True,
+                                "issues": [],
+                                "usage": {},
+                                "reason": "sampled_out",
+                                "model": "",
+                                "latency_ms": 0,
+                            }
                         revised_semantic_issues = (
                             list(revised_semantic.get("issues") or [])
                             if revised_semantic.get("status") == "ok"
@@ -1624,6 +2103,18 @@ class GameService:
                     "revision": revision_meta,
                     "blocked": hard,
                 }
+                from app.application.semantic_review_platform import (
+                    record_semantic_review,
+                )
+
+                record_semantic_review(
+                    session,
+                    room_id=room.id,
+                    turn_id=turn_id,
+                    semantic=semantic,
+                    blocked=bool(hard),
+                    revision_applied=bool(revision_meta.get("applied")),
+                )
                 before_clock = int(state.get("clock_min", 0) or 0)
                 state["clock_min"] = before_clock + 1
                 self.repo.append_event(
@@ -1895,6 +2386,72 @@ class GameService:
                 viewer_profile_id=member.profile_id,
                 ending=bool(ending_meta),
             )
+            plan_retrieval = (
+                plan_context.get("retrieval")
+                if isinstance(plan_context.get("retrieval"), dict)
+                else {}
+            )
+            narrate_retrieval = (
+                narrate_context.get("retrieval")
+                if isinstance(narrate_context.get("retrieval"), dict)
+                else {}
+            )
+            plan_log_id = int(plan_retrieval.get("log_id") or 0)
+            narrate_log_id = int(narrate_retrieval.get("log_id") or 0)
+            if narrate_log_id and narrate_log_id != plan_log_id:
+                try:
+                    from app.application.rag_log_service import (
+                        update_usage as _update_rag_usage,
+                    )
+                    from app.application.rag_usage_service import (
+                        evaluate_rag_usage as _evaluate_rag_usage,
+                    )
+
+                    narrate_items = [
+                        item
+                        for item in (narrate_retrieval.get("items") or [])
+                        if isinstance(item, dict)
+                    ]
+                    narrate_usage = _evaluate_rag_usage(
+                        narrate_items,
+                        narration_text,
+                        text,
+                        defer_semantic=bool(settings.rag_usage_semantic_deferred),
+                    )
+                    _update_rag_usage(
+                        session,
+                        narrate_log_id,
+                        usage=narrate_usage,
+                        items=narrate_items,
+                    )
+                except Exception:  # noqa: BLE001 - 观测回写不阻断回合
+                    pass
+            runtime.complete(
+                PERSIST,
+                artifact={
+                    "narrative_event_seq": int(narrative_event.seq or 0),
+                    "check_state": check_state,
+                    "ending_id": state.get("ending_id"),
+                    "clock_min": int(state.get("clock_min", 0) or 0),
+                    "guard_issues": list(guard_issues),
+                    "fallback": bool(plan_error or narrate_error),
+                    "usage": usage,
+                    "phase_timings_ms": {
+                        **phase_timings,
+                        "total_ms": round(
+                            (time.perf_counter() - started_perf) * 1000, 1
+                        ),
+                    },
+                },
+                metrics={
+                    "plan_ms": float(phase_timings.get("plan_ms") or 0.0),
+                    "narrate_ms": float(phase_timings.get("narrate_ms") or 0.0),
+                    "total_ms": round(
+                        (time.perf_counter() - started_perf) * 1000, 1
+                    ),
+                },
+                session=session,
+            )
             self.debug_snapshots.record(
                 session,
                 room,
@@ -1999,6 +2556,12 @@ class GameService:
                         "plan": plan_prompt_sections,
                         "narrate": narrate_prompt_sections,
                     },
+                    "rag_log_ids": [
+                        log_id
+                        for log_id in (plan_log_id, narrate_log_id)
+                        if log_id
+                    ],
+                    "agent_runtime": runtime.summary(),
                 },
             )
             if guard_issues:
@@ -2035,6 +2598,9 @@ class GameService:
                 )
             if scene_id == "main":
                 self.memory_service.maybe_summarize(session, room)
+                self.story_memory_service.update_room_memory(
+                    session, room, turn_id=turn_id
+                )
             if room.status == "ended":
                 if room.ended_at is None:
                     room.ended_at = utcnow()
@@ -2103,7 +2669,31 @@ class GameService:
             raise GameError("EMPTY_QUERY", "检索内容不能为空", 422)
         with db_session() as session:
             room = self._require_room(session, session_id)
-            return self.retrieval_service.retrieve(session, room, query, scope="player")
+            retrieval = self.retrieval_service.retrieve(
+                session, room, query, scope="player"
+            )
+            private_terms = self.context_service._private_terms(session, room)
+            retrieval = self.context_service._redact_retrieval(
+                retrieval, private_terms
+            )
+            try:
+                from app.application.rag_log_service import record_rag_log
+
+                log_id = record_rag_log(
+                    session,
+                    room=room,
+                    phase="recall",
+                    scope="player",
+                    query=query,
+                    retrieval=retrieval,
+                    private_terms=private_terms,
+                    prompt_section="player_recall",
+                )
+                if log_id is not None:
+                    retrieval = {**retrieval, "log_id": log_id}
+            except Exception:  # noqa: BLE001 - 观测日志失败不影响玩家检索
+                pass
+            return retrieval
 
     @_serialized_room_action
     def answer_question(
@@ -2267,7 +2857,7 @@ class GameService:
                     "FEEDBACK_UNAVAILABLE", "对局尚未开始或已取消，不能反馈", 409
                 )
             self._select_member(session, room, profile_id)
-            row = self.analytics.submit_feedback(
+            row, candidates = self.analytics.submit_feedback(
                 session,
                 room,
                 profile_id=profile_id,
@@ -2285,6 +2875,7 @@ class GameService:
                 "target_id": row.target_id,
                 "dimension": row.dimension,
                 "score": row.score,
+                "experience_candidates": candidates,
                 "recorded": True,
             }
 
@@ -2317,7 +2908,7 @@ class GameService:
                     )
                 self._select_member(session, room, int(profile_id))
                 room_ref_id = room.id
-            row = self.analytics.submit_agent_feedback(
+            row, candidates = self.analytics.submit_agent_feedback(
                 session,
                 profile_id=int(profile_id),
                 room_id=room_ref_id,
@@ -2342,6 +2933,7 @@ class GameService:
                 "comment": row.comment,
                 "note": decoded["note"],
                 "reason_tags": decoded["reason_tags"],
+                "experience_candidates": candidates,
                 "recorded": True,
             }
 
@@ -2971,9 +3563,26 @@ class GameService:
             if self.repo.get_member_by_profile(session, room.id, profile_id) is None:
                 raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
             settings = dict((room.state_json or {}).get("settings") or {})
+            from app.domain.story_chain import story_chain_policy
+
+            policy = story_chain_policy(room)
             return {
                 "ai_auto_proposal": settings.get("ai_auto_proposal", True) is not False,
                 "gm_approval_enabled": settings.get("gm_approval_enabled", False) is True,
+                "story_chain_enabled": policy["story_chain_enabled"],
+                "story_chain_allowed": policy["story_chain_allowed"],
+                "story_chain_can_enable": policy["story_chain_can_enable"],
+                "story_chain_disabled_code": policy["story_chain_disabled_code"],
+                "story_chain_disabled_reason": policy["story_chain_disabled_reason"],
+                "roleplay_experiment_enabled": policy["roleplay_experiment_enabled"],
+                "roleplay_experiment_warning": policy["roleplay_experiment_warning"],
+                "temporary_branch_enabled": policy["temporary_branch_enabled"],
+                "temporary_branch_allowed": policy["temporary_branch_allowed"],
+                "temporary_branch_disabled_reason": policy[
+                    "temporary_branch_disabled_reason"
+                ],
+                "play_mode": policy["play_mode"],
+                "story_source": policy["story_source"],
             }
 
     def update_room_settings(
@@ -2988,11 +3597,62 @@ class GameService:
                 settings["ai_auto_proposal"] = bool(values["ai_auto_proposal"])
             if "gm_approval_enabled" in values:
                 settings["gm_approval_enabled"] = bool(values["gm_approval_enabled"])
+            source = str(
+                state.get("story_source")
+                or getattr(room, "story_source", "")
+                or "preset"
+            )
+            if "story_chain_enabled" in values:
+                desired = bool(values["story_chain_enabled"])
+                from app.domain.story_chain import (
+                    STORY_CHAIN_DISABLED_FOR_PLAY_MODE_CODE,
+                    ROLEPLAY_NEW_CHAIN_DISABLED_MESSAGE,
+                    story_chain_policy,
+                )
+
+                base_state = {
+                    **state,
+                    "story_source": source,
+                    "settings": {**settings},
+                }
+                can_enable = bool(
+                    story_chain_policy(base_state).get("story_chain_can_enable")
+                )
+                if desired and not can_enable:
+                    raise GameError(
+                        STORY_CHAIN_DISABLED_FOR_PLAY_MODE_CODE,
+                        ROLEPLAY_NEW_CHAIN_DISABLED_MESSAGE,
+                        409,
+                    )
+                settings["story_chain_enabled"] = desired
+            if "temporary_branch_enabled" in values:
+                settings["temporary_branch_enabled"] = bool(
+                    values["temporary_branch_enabled"]
+                )
             state["settings"] = settings
             self.repo.update_state(session, room, state)
+            from app.domain.story_chain import story_chain_policy
+
+            policy = story_chain_policy(
+                {**state, "story_source": source}
+            )
             return {
                 "ai_auto_proposal": settings.get("ai_auto_proposal", True) is not False,
                 "gm_approval_enabled": settings.get("gm_approval_enabled", False) is True,
+                "story_chain_enabled": policy["story_chain_enabled"],
+                "story_chain_allowed": policy["story_chain_allowed"],
+                "story_chain_can_enable": policy["story_chain_can_enable"],
+                "story_chain_disabled_code": policy["story_chain_disabled_code"],
+                "story_chain_disabled_reason": policy["story_chain_disabled_reason"],
+                "roleplay_experiment_enabled": policy["roleplay_experiment_enabled"],
+                "roleplay_experiment_warning": policy["roleplay_experiment_warning"],
+                "temporary_branch_enabled": policy["temporary_branch_enabled"],
+                "temporary_branch_allowed": policy["temporary_branch_allowed"],
+                "temporary_branch_disabled_reason": policy[
+                    "temporary_branch_disabled_reason"
+                ],
+                "play_mode": policy["play_mode"],
+                "story_source": policy["story_source"],
             }
 
     def list_gm_approvals(self, session_id: int, profile_id: int) -> list[dict[str, Any]]:
@@ -3178,6 +3838,7 @@ class GameService:
                 phase="narrate",
                 actor_character=room_character,
                 viewer_profile_id=profile_id,
+                turn_id=str(payload.get("turn_id") or ""),
             )
             swipe_context["narration_swipe"] = {
                 "base": base_text,
@@ -3435,8 +4096,16 @@ class GameService:
                         pass
                 else:
                     setattr(room, field, None)
-            room.state_json = copy.deepcopy(snapshot.get("state_json") or {})
-            room.run_sheet_json = copy.deepcopy(snapshot.get("run_sheet_json") or {})
+            self.repo.update_run_sheet(
+                session,
+                room,
+                snapshot.get("run_sheet_json") or {},
+            )
+            self.repo.update_state(
+                session,
+                room,
+                snapshot.get("state_json") or {},
+            )
             room.updated_at = utcnow()
             scene = self.repo.get_scene(session, room.id)
             scene_json = copy.deepcopy(snapshot.get("scene_json") or {})
@@ -4587,6 +5256,9 @@ class GameService:
                 "args": args,
                 "ok": bool(result.get("ok")),
                 "error": result.get("error"),
+                "code": result.get("code"),
+                "policy": result.get("policy"),
+                "idempotent_replay": bool(result.get("idempotent_replay")),
                 "result": result.get("result"),
                 "turn_id": turn_id,
             },
@@ -5109,6 +5781,22 @@ class GameService:
             blocked_terms=blocked_terms,
         )
 
+    @staticmethod
+    def _semantic_review_selected(room_id: int, turn_id: str) -> bool:
+        """按 room_id+turn_id 稳定采样语义审核；关闭时保留注入 reviewer 的测试入口。"""
+        if not bool(getattr(settings, "semantic_review_enabled", False)):
+            return True
+        rate = float(getattr(settings, "semantic_review_sample_rate", 1.0) or 0.0)
+        if rate >= 1.0:
+            return True
+        if rate <= 0.0:
+            return False
+        digest = hashlib.sha256(
+            f"{int(room_id)}:{str(turn_id or '')}".encode("utf-8")
+        ).digest()
+        bucket = int.from_bytes(digest[:8], "big") / float(1 << 64)
+        return bucket < rate
+
     def _capture_turn_snapshot(
         self, session: Session, room: Room
     ) -> dict[str, Any]:
@@ -5137,6 +5825,90 @@ class GameService:
             error_kind=error_kind,
             visibility=visibility,
         )
+    def _runtime_guard_or_abort(
+        self,
+        runtime: ActionRuntimeHandle,
+        node: str,
+        *,
+        session_id: int,
+        profile_id: int | None,
+        turn_snapshot: dict[str, Any] | None,
+        turn_id: str,
+        visibility: str = "table",
+    ) -> SessionView | None:
+        """节点边界检查取消/超时；命中时回滚本回合未完成副作用并返回视图。"""
+        try:
+            runtime.guard(node)
+        except AgentRuntimeAborted as exc:
+            return self._runtime_aborted_response(
+                session_id,
+                profile_id,
+                turn_snapshot,
+                turn_id=turn_id,
+                phase=node,
+                exc=exc,
+                visibility=visibility,
+            )
+        return None
+
+    def _runtime_aborted_response(
+        self,
+        session_id: int,
+        profile_id: int | None,
+        snapshot: dict[str, Any] | None,
+        *,
+        turn_id: str,
+        phase: str,
+        exc: AgentRuntimeAborted,
+        visibility: str = "table",
+    ) -> SessionView:
+        """run 被取消/超时：恢复回合快照并记录审计，不推进房间剧情。"""
+        error_kind = f"runtime_{exc.kind}"
+        text_out = (
+            "本回合处理超时，状态已恢复，请重试。"
+            if exc.kind == "timeout"
+            else "本回合已取消，状态已恢复。"
+        )
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            self._restore_turn_snapshot(session, room, snapshot)
+            self.repo.append_event(
+                session,
+                room,
+                "system.message",
+                "system",
+                visibility,
+                "system",
+                None,
+                {
+                    "text": text_out,
+                    "error_kind": error_kind,
+                    "turn_id": turn_id,
+                    "runtime_aborted": True,
+                    "runtime_run_id": exc.run_id,
+                    "runtime_node": exc.node or phase,
+                },
+            )
+            self.repo.append_event(
+                session,
+                room,
+                "turn.invalid",
+                "dm",
+                "dm",
+                "system",
+                None,
+                {
+                    "phase": phase,
+                    "error_kind": error_kind,
+                    "reason": str(exc.message or "")[:300],
+                    "turn_id": turn_id,
+                    "runtime_run_id": exc.run_id,
+                    "runtime_node": exc.node or phase,
+                },
+                canon=False,
+            )
+            return self._build_view(session, room, profile_id=profile_id)
+
     def _invalid_turn_response(
         self,
         session_id: int,
@@ -5664,6 +6436,642 @@ class GameService:
             ctx, node_id, tool_results, action
         )
 
+    def _fork_actor_context(
+        self,
+        session: Session,
+        room: Room,
+        profile_id: int | None,
+        action: str,
+        state: dict[str, Any],
+        *,
+        turn_id: str = "",
+    ) -> GameContext:
+        member = self._select_action_member(session, room, profile_id)
+        room_character = self._member_character(session, room, member)
+        ruleset, pack = self._resolve_room_ruleset(session, room)
+        return self._tool_context(
+            session,
+            room,
+            member,
+            ruleset,
+            pack,
+            room_character=room_character,
+            action=" ".join(str(action or "").split()).strip(),
+            turn_id=turn_id,
+            visibility="table",
+            state_override=state,
+            scene_id="main",
+        )
+
+    def start_fork_branch(
+        self,
+        session_id: int,
+        action: str,
+        profile_id: int | None = None,
+    ) -> SessionView:
+        """玩家确认开启新走向（fork）：同一故事世界内生成新的主线方向并归档原主线。"""
+        from app.application.dynamic_branch_service import DynamicBranchService
+        from app.application.replan_service import is_dynamic_node, is_recovery_node
+        from app.domain.dynamic_branch import (
+            BRANCH_MODE_FORK,
+            NEW_MAINLINE_MODES,
+            active_branch,
+            branch_room_count,
+            normalize_branch_mode,
+        )
+
+        clean_action = " ".join(str(action or "").split()).strip()
+        if not clean_action:
+            raise GameError("BRANCH_ACTION_REQUIRED", "请描述新走向的方向", 400)
+        if not settings.story_dynamic_branch_enabled:
+            raise GameError("BRANCH_DISABLED", "动态分支能力未启用", 409)
+        if not DynamicBranchService().available():
+            raise GameError(
+                "BRANCH_AGENT_UNAVAILABLE",
+                "未配置真实分支模型，无法开启新走向",
+                409,
+            )
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if room.status != "playing":
+                raise GameError("ROOM_STATE_INVALID", "只有对局进行中才能开启新走向", 409)
+            state = copy.deepcopy(room.state_json or {})
+            from app.domain.story_chain import story_chain_policy
+
+            policy = story_chain_policy(
+                {
+                    **state,
+                    "story_source": state.get("story_source")
+                    or getattr(room, "story_source", ""),
+                }
+            )
+            if not policy.get("story_chain_allowed"):
+                raise GameError(
+                    str(
+                        policy.get("story_chain_disabled_code")
+                        or "STORY_CHAIN_DISABLED"
+                    ),
+                    str(
+                        policy.get("story_chain_disabled_reason")
+                        or "当前房间设置未开启新故事链路生成，可在房间设置中开启"
+                    ),
+                    409,
+                )
+            if state.get("ending_id"):
+                raise GameError("ROOM_ENDED", "本局已经结束", 409)
+            node_id = str(state.get("current_node_id") or "")
+            if not node_id or node_id in (state.get("resolved_nodes") or []):
+                raise GameError(
+                    "BRANCH_NODE_INVALID", "当前没有可开启新走向的场景节点", 409
+                )
+            active = active_branch(state)
+            nested_allowed = bool(
+                active
+                and normalize_branch_mode(active.get("mode")) in NEW_MAINLINE_MODES
+                and node_id in set(active.get("node_ids") or [])
+            )
+            if active and not nested_allowed:
+                raise GameError(
+                    "BRANCH_ACTIVE", "已有进行中的动态分支或新走向", 409
+                )
+            max_rooms = max(0, int(settings.story_dynamic_branch_max_rooms or 0))
+            if branch_room_count(state) >= max_rooms:
+                raise GameError("BRANCH_LIMIT", "本局动态分支次数已达上限", 409)
+            run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
+            node = next(
+                (
+                    item
+                    for item in (run_sheet.get("key_nodes") or [])
+                    if isinstance(item, dict) and item.get("id") == node_id
+                ),
+                None,
+            )
+            if (
+                not isinstance(node, dict)
+                or is_recovery_node(node)
+                or (is_dynamic_node(node) and not nested_allowed)
+            ):
+                raise GameError(
+                    "BRANCH_NODE_INVALID", "当前节点不支持开启新走向", 409
+                )
+            turn_id = f"branch-{secrets.token_hex(4)}"
+            ctx = self._fork_actor_context(
+                session,
+                room,
+                profile_id,
+                clean_action,
+                state,
+                turn_id=turn_id,
+            )
+            proposal = {
+                "title": (clean_action[:24] or "新的走向").strip("。！？!?"),
+                "summary": f"玩家开启新的主线走向：{clean_action[:100]}",
+                "guidance": "沿新走向继续调查，直到收束为新结局。",
+            }
+            result = self.tools.execute(
+                ctx,
+                "resolve_node",
+                {
+                    "node_id": node_id,
+                    "outcome": "pending",
+                    "branch_only": True,
+                    "branch_mode": BRANCH_MODE_FORK,
+                    "force_new_branch": nested_allowed,
+                    "dynamic_node": proposal,
+                },
+            )
+            payload = result.get("result") if isinstance(result, dict) else None
+            fork_error = ""
+            if not result.get("ok") or not str(
+                (payload or {}).get("next") or ""
+            ):
+                fork_error = str(result.get("error") or "无法开启新走向")
+        if fork_error:
+            raise GameError("BRANCH_FORK_FAILED", fork_error, 409)
+        return self.get_session(session_id, profile_id=profile_id)
+
+    def generate_story_chain_job(
+        self,
+        room_id: int,
+        chain_id: str,
+        action: str,
+        profile_id: int | None = None,
+        *,
+        nested: bool = False,
+        turn_id: str = "",
+    ) -> dict:
+        """异步任务执行：按主持触发的待生成链记录直接生成新故事链路。"""
+        from app.application.dynamic_branch_service import DynamicBranchService
+        from app.application.replan_service import is_recovery_node
+        from app.domain.dynamic_branch import (
+            BRANCH_MODE_FORK,
+            NEW_MAINLINE_MODES,
+            active_branch,
+            normalize_branch_mode,
+        )
+        from app.domain.story_chain import get_chain, update_chain
+
+        clean_action = " ".join(str(action or "").split()).strip()
+        if not clean_action:
+            raise GameError("BRANCH_ACTION_REQUIRED", "缺少新故事链路方向", 400)
+        if not DynamicBranchService().available():
+            raise GameError(
+                "BRANCH_AGENT_UNAVAILABLE",
+                "未配置真实分支模型，无法生成新故事链路",
+                409,
+            )
+        with db_session() as session:
+            room = self._require_room(session, room_id)
+            if room.status != "playing":
+                raise GameError("ROOM_STATE_INVALID", "只有对局进行中才能生成故事链路", 409)
+            state = copy.deepcopy(room.state_json or {})
+            from app.domain.story_chain import story_chain_policy
+
+            policy = story_chain_policy(
+                {
+                    **state,
+                    "story_source": state.get("story_source")
+                    or getattr(room, "story_source", ""),
+                }
+            )
+            if not policy.get("story_chain_allowed"):
+                raise GameError(
+                    str(
+                        policy.get("story_chain_disabled_code")
+                        or "STORY_CHAIN_DISABLED"
+                    ),
+                    str(
+                        policy.get("story_chain_disabled_reason")
+                        or "当前房间设置未开启新故事链路生成"
+                    ),
+                    409,
+                )
+            chain = get_chain(state, chain_id)
+            if chain is None:
+                raise GameError("CHAIN_NOT_FOUND", "待生成的故事链路不存在", 404)
+            if str(chain.get("status") or "") not in {"generating", "failed"}:
+                return {
+                    "chain_id": chain_id,
+                    "skipped": True,
+                    "status": str(chain.get("status") or ""),
+                }
+            if str(chain.get("status") or "") == "failed":
+                update_chain(state, chain_id, status="generating")
+            node_id = str(state.get("current_node_id") or "")
+            if not node_id:
+                raise GameError("BRANCH_NODE_INVALID", "当前没有可开启链路的节点", 409)
+            active = active_branch(state)
+            if active:
+                if not (
+                    nested
+                    and normalize_branch_mode(active.get("mode")) in NEW_MAINLINE_MODES
+                    and node_id in set(active.get("node_ids") or [])
+                ):
+                    raise GameError(
+                        "BRANCH_ACTIVE", "已有进行中的动态分支，无法生成新故事链路", 409
+                    )
+            elif nested:
+                nested = False
+            run_sheet = effective_run_sheet(room.run_sheet_json or {}, state)
+            node = next(
+                (
+                    item
+                    for item in (run_sheet.get("key_nodes") or [])
+                    if isinstance(item, dict) and item.get("id") == node_id
+                ),
+                None,
+            )
+            if not isinstance(node, dict) or is_recovery_node(node):
+                raise GameError("BRANCH_NODE_INVALID", "当前节点不支持生成故事链路", 409)
+            target_profile = profile_id
+            if target_profile is None:
+                host_member = next(
+                    (
+                        member
+                        for member in self.repo.list_members(session, room.id)
+                        if member.profile_id is not None
+                        and str(member.role or "") in {"host", "gm", "player"}
+                    ),
+                    None,
+                )
+                target_profile = getattr(host_member, "profile_id", None)
+            turn = turn_id or f"chain-{secrets.token_hex(4)}"
+            ctx = self._fork_actor_context(
+                session,
+                room,
+                target_profile,
+                clean_action,
+                state,
+                turn_id=turn,
+            )
+            proposal = {
+                "title": (clean_action[:24] or "新的走向").strip("。！？!?"),
+                "summary": f"主持判定触发新的故事链路：{clean_action[:100]}",
+                "guidance": "沿新故事链路继续推进，直到收束为新结局。",
+            }
+            result = self.tools.execute(
+                ctx,
+                "resolve_node",
+                {
+                    "node_id": node_id,
+                    "outcome": "pending",
+                    "branch_only": True,
+                    "branch_mode": BRANCH_MODE_FORK,
+                    "force_new_branch": bool(nested),
+                    "existing_chain_id": chain_id,
+                    "dynamic_node": proposal,
+                },
+            )
+            payload = result.get("result") if isinstance(result, dict) else None
+            if not result.get("ok") or not str((payload or {}).get("next") or ""):
+                raise GameError(
+                    "BRANCH_FORK_FAILED",
+                    str(result.get("error") or "无法生成新故事链路"),
+                    409,
+                )
+            self.repo.append_event(
+                session,
+                room,
+                "story.chain.ready",
+                "table",
+                "table",
+                "system",
+                None,
+                {
+                    "chain_id": chain_id,
+                    "parent_chain_id": str(
+                        (payload or {}).get("parent_chain_id") or ""
+                    ),
+                    "branch_id": str((payload or {}).get("branch_id") or ""),
+                    "mode": "persistent",
+                    "nested": bool(nested),
+                    "play_mode": room_play_mode(room),
+                    "quality_passed": True,
+                    "turn_id": turn,
+                },
+                canon=True,
+            )
+            # 确保待生成链记录写入最新状态（工具已保存场景状态）。
+            latest_state = copy.deepcopy(room.state_json or {})
+            if not get_chain(latest_state, chain_id):
+                self.repo.update_state(session, room, state)
+        return {
+            "chain_id": chain_id,
+            "branch_id": str((payload or {}).get("branch_id") or ""),
+            "next": str((payload or {}).get("next") or ""),
+            "nested": bool(nested),
+        }
+
+    def end_fork_branch(
+        self,
+        session_id: int,
+        action: str = "",
+        profile_id: int | None = None,
+    ) -> SessionView:
+        """收束当前新走向：由动态分支 Agent 生成新的 generated 结局并结束本局。"""
+        from app.application.dynamic_branch_service import DynamicBranchService
+        from app.domain.dynamic_branch import (
+            NEW_MAINLINE_MODES,
+            active_branch,
+            normalize_branch_mode,
+        )
+
+        clean_action = (
+            " ".join(str(action or "").split()).strip()
+            or "结束新走向，收束这一条新方向。"
+        )
+        if not settings.story_dynamic_branch_enabled:
+            raise GameError("BRANCH_DISABLED", "动态分支能力未启用", 409)
+        if not DynamicBranchService().available():
+            raise GameError(
+                "BRANCH_AGENT_UNAVAILABLE",
+                "未配置真实分支模型，无法生成新走向结局",
+                409,
+            )
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if room.status != "playing":
+                raise GameError("ROOM_STATE_INVALID", "只有对局进行中才能收束新走向", 409)
+            state = copy.deepcopy(room.state_json or {})
+            from app.domain.story_chain import story_chain_policy
+
+            policy = story_chain_policy(
+                {
+                    **state,
+                    "story_source": state.get("story_source")
+                    or getattr(room, "story_source", ""),
+                }
+            )
+            if not policy.get("story_chain_allowed"):
+                raise GameError(
+                    str(
+                        policy.get("story_chain_disabled_code")
+                        or "STORY_CHAIN_DISABLED"
+                    ),
+                    str(
+                        policy.get("story_chain_disabled_reason")
+                        or "当前房间设置未开启新故事链路生成"
+                    ),
+                    409,
+                )
+            active = active_branch(state)
+            if (
+                active is None
+                or normalize_branch_mode(active.get("mode"))
+                not in NEW_MAINLINE_MODES
+            ):
+                raise GameError("BRANCH_NOT_FORK", "当前没有可收束的新走向", 409)
+            node_id = str(state.get("current_node_id") or "")
+            if node_id not in set(active.get("node_ids") or []):
+                raise GameError(
+                    "BRANCH_NODE_INVALID", "当前不在新走向节点上", 409
+                )
+            turn_id = f"branch-{secrets.token_hex(4)}"
+            ctx = self._fork_actor_context(
+                session,
+                room,
+                profile_id,
+                clean_action,
+                state,
+                turn_id=turn_id,
+            )
+            result = self.tools.execute(
+                ctx,
+                "resolve_node",
+                {
+                    "node_id": node_id,
+                    "outcome": "pending",
+                    "fork_action": "end",
+                },
+            )
+            ending_error = ""
+            if not result.get("ok"):
+                ending_error = str(result.get("error") or "新走向收束失败")
+        if ending_error:
+            raise GameError("BRANCH_ENDING_FAILED", ending_error, 409)
+        return self.get_session(session_id, profile_id=profile_id)
+
+    def cancel_pending_story_chain(
+        self,
+        session_id: int,
+        profile_id: int | None = None,
+    ) -> SessionView:
+        """取消房间中尚未完成的异步故事链路生成任务。"""
+        from sqlalchemy import select
+        from app.domain.dynamic_branch import normalize_branch_mode
+        from app.domain.story_chain import (
+            CHAIN_MODE_PERSISTENT,
+            finish_chain,
+            list_chains,
+        )
+        from app.infrastructure.db.models import AgentJob
+
+        cancelled_ids: list[str] = []
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            state = copy.deepcopy(room.state_json or {})
+            for chain in list_chains(state):
+                if (
+                    str(chain.get("status") or "") == "generating"
+                    and str(chain.get("mode") or "") == CHAIN_MODE_PERSISTENT
+                ):
+                    chain_id = str(chain.get("chain_id") or "")
+                    if not chain_id:
+                        continue
+                    finish_chain(
+                        state,
+                        chain_id,
+                        status="cancelled",
+                        summary="玩家取消了待生成的故事链路",
+                    )
+                    cancelled_ids.append(chain_id)
+            if cancelled_ids:
+                jobs = list(
+                    session.scalars(
+                        select(AgentJob).where(
+                            AgentJob.room_id == room.id,
+                            AgentJob.kind == "story_chain_generate",
+                            AgentJob.status.in_(["pending", "processing"]),
+                        )
+                    ).all()
+                )
+                for job in jobs:
+                    payload = job.payload_json or {}
+                    if str(payload.get("chain_id") or "") in cancelled_ids:
+                        job.status = "cancelled"
+                        job.last_error = "cancelled by player"
+                turn_token = f"branch-{secrets.token_hex(4)}"
+                for chain_id in cancelled_ids:
+                    self.repo.append_event(
+                        session,
+                        room,
+                        "story.chain.cancelled",
+                        "table",
+                        "table",
+                        "system",
+                        None,
+                        {
+                            "chain_id": chain_id,
+                            "reason": "cancelled_by_player",
+                            "turn_id": turn_token,
+                        },
+                        canon=True,
+                    )
+                self.repo.update_state(session, room, state)
+        return self.get_session(session_id, profile_id=profile_id)
+
+    def rollback_fork_branch(
+        self,
+        session_id: int,
+        profile_id: int | None = None,
+    ) -> SessionView:
+        """有限回滚新走向：仅在未获得分支线索/证据、未收束时恢复原主线方向。"""
+        from app.domain.dynamic_branch import (
+            active_branch,
+            fork_rollback_status,
+            normalize_branch_mode,
+            rollback_branch,
+        )
+
+        with db_session() as session:
+            room = self._require_room(session, session_id)
+            if room.status != "playing":
+                raise GameError("ROOM_STATE_INVALID", "只有对局进行中才能回滚", 409)
+            state = copy.deepcopy(room.state_json or {})
+            allowed, reason = fork_rollback_status(state)
+            if not allowed:
+                raise GameError(
+                    "BRANCH_ROLLBACK_BLOCKED", reason or "当前无法回滚", 409
+                )
+            finished = rollback_branch(
+                state, reason="玩家在产生不可逆结果前回滚新走向，恢复原主线方向。"
+            )
+            if finished is None:
+                raise GameError("BRANCH_NOT_FORK", "当前没有可回滚的动态分支", 409)
+            from app.domain.story_chain import finish_chain
+
+            rollback_chain_id = str(finished.get("chain_id") or "")
+            if rollback_chain_id:
+                finish_chain(
+                    state,
+                    rollback_chain_id,
+                    status="rolled_back",
+                    summary=str(finished.get("summary") or ""),
+                )
+            turn_token = f"branch-{secrets.token_hex(4)}"
+            self.repo.append_event(
+                session,
+                room,
+                "story.branch.exited",
+                "table",
+                "table",
+                "system",
+                None,
+                {
+                    "branch_id": finished.get("branch_id"),
+                    "mode": normalize_branch_mode(finished.get("mode")),
+                    "role": str(finished.get("role") or ""),
+                    "status": "rolled_back",
+                    "anchor_node_id": finished.get("anchor_node_id"),
+                    "next_node_id": str(state.get("current_node_id") or ""),
+                    "turns": int(finished.get("turns") or 0),
+                    "chain_id": rollback_chain_id,
+                    "rolled_back_to_branch_id": str(
+                        finished.get("rolled_back_to_branch_id") or ""
+                    ),
+                    "summary": finished.get("summary") or "",
+                    "turn_id": turn_token,
+                },
+                canon=True,
+            )
+            if rollback_chain_id:
+                self.repo.append_event(
+                    session,
+                    room,
+                    "story.chain.completed",
+                    "table",
+                    "table",
+                    "system",
+                    None,
+                    {
+                        "chain_id": rollback_chain_id,
+                        "status": "rolled_back",
+                        "summary": finished.get("summary") or "",
+                        "turn_id": turn_token,
+                    },
+                    canon=True,
+                )
+                try:
+                    from app.application.story_chain_eval_platform import (
+                        record_evaluation,
+                    )
+                    from app.domain.play_mode import (
+                        room_play_mode as _resolve_play_mode,
+                    )
+                    from app.domain.story_chain import get_chain
+
+                    rollback_chain = get_chain(state, rollback_chain_id) or {}
+                    rollback_play_mode = _resolve_play_mode(
+                        {
+                            "play_mode": state.get("play_mode"),
+                            "story_source": state.get("story_source")
+                            or getattr(room, "story_source", ""),
+                        }
+                    )
+                    discovered = [
+                        item
+                        for item in (finished.get("branch_facts") or [])
+                        if isinstance(item, dict) and item.get("discovered")
+                    ]
+                    record_evaluation(
+                        session,
+                        room_id=room.id,
+                        chain_id=rollback_chain_id,
+                        report={
+                            "schema_version": "story_chain_evaluation.v1",
+                            "stage": "rollback",
+                            "mode": "rolled_back",
+                            "play_mode": rollback_play_mode,
+                            "role_visibility_policy": str(
+                                rollback_chain.get("role_visibility_policy")
+                                or ""
+                            ),
+                            "passed": not discovered,
+                            "score": None,
+                            "hard_gate_failed": (
+                                ["story_chain.rollback_after_irreversible"]
+                                if discovered
+                                else []
+                            ),
+                            "issues": [],
+                            "llm": {},
+                            "rollback_checks": {
+                                "no_discovered_branch_facts": not discovered,
+                                "overlay_cleaned": True,
+                                "parent_chain_restored": bool(
+                                    finished.get("rolled_back_to_branch_id")
+                                ),
+                                "nested": bool(
+                                    finished.get("rolled_back_to_branch_id")
+                                ),
+                            },
+                        },
+                        parent_chain_id=str(
+                            rollback_chain.get("parent_chain_id") or ""
+                        ),
+                        depth=int(rollback_chain.get("depth") or 0),
+                        mode="rolled_back",
+                        play_mode=rollback_play_mode,
+                        role_visibility_policy=str(
+                            rollback_chain.get("role_visibility_policy") or ""
+                        ),
+                        source="runtime_rollback",
+                    )
+                except Exception:  # noqa: BLE001 - 评测入库失败不阻断回滚
+                    pass
+            self.repo.update_state(session, room, state)
+        return self.get_session(session_id, profile_id=profile_id)
+
     def _maybe_enter_offpath_branch(
         self,
         session_id: int,
@@ -5707,6 +7115,16 @@ class GameService:
                     else (room.state_json or {})
                 )
                 if state.get("ending_id") or active_branch(state):
+                    return tool_results
+                from app.domain.story_chain import temporary_branch_enabled
+
+                if not temporary_branch_enabled(
+                    {
+                        **state,
+                        "story_source": state.get("story_source")
+                        or getattr(room, "story_source", ""),
+                    }
+                ):
                     return tool_results
                 node_id = str(state.get("current_node_id") or "")
                 if not node_id or node_id in (state.get("resolved_nodes") or []):
@@ -5786,7 +7204,9 @@ class GameService:
                         "tool": "resolve_node",
                         "ok": True,
                         "result": result.get("result") or {},
-                        "error": None,
+                        "error": result.get("error"),
+                        "code": result.get("code"),
+                        "policy": result.get("policy"),
                         "auto": True,
                         "branch_only": True,
                     },
@@ -5889,6 +7309,10 @@ class GameService:
         visibility: str = "table",
         state_override: dict[str, Any] | None = None,
         scene_id: str = "main",
+        phase: str = "tool_loop",
+        agent_id: str = "host_agent",
+        confirmation_confirmed: bool = True,
+        trace_id: str = "",
     ) -> GameContext:
         room_character = room_character or self._member_character(session, room, member)
         scene = self.repo.get_scene(session, room.id)
@@ -5915,6 +7339,10 @@ class GameService:
             state=state_override,
             scene_id=scene_id,
             shared_state=dict(room.state_json or {}),
+            agent_id=agent_id,
+            phase=phase,
+            confirmation_confirmed=confirmation_confirmed,
+            trace_id=trace_id or current_trace_id(),
         )
 
     @staticmethod
@@ -6844,17 +8272,27 @@ class GameService:
             or "1.0"
         )
         party_sheets: list[dict[str, Any]] = []
+        play_mode = room_play_mode(room)
+        from app.domain.play_mode import character_for_llm
+
         for member in players:
             room_character = self._member_character(session, room, member)
             sheet = active_sheet(room_character)
             if not isinstance(sheet, dict) or not sheet:
                 continue
-            member_sheet = dict(sheet)
+            visible_sheet = character_for_llm(
+                sheet,
+                play_mode=play_mode,
+                story_injection=str(
+                    getattr(room_character, "story_injection", "")
+                    or "story_agent"
+                ),
+            )
+            member_sheet = dict(visible_sheet)
             member_sheet["_profile_id"] = member.profile_id
             member_sheet["_member_id"] = member.id
             party_sheets.append(member_sheet)
         primary_character = party_sheets[0] if party_sheets else None
-        play_mode = room_play_mode(room)
         if play_mode == "investigation":
             # 调查模式：正式故事生成同样剥离玩家角色及其背景/钩子。
             party_sheets = []
@@ -6955,41 +8393,61 @@ class GameService:
             signature = str(request["signature"])
             room_id = room.id
 
-        def factory() -> dict[str, Any]:
-            return StoryGeneratorService().generate_layered_story(
-                instantiate=True,
-                blueprint_version=blueprint_version,
-                force_layered=True,
-                **generate_kwargs,
-            )
+        return StoryPrefetchService.schedule(
+            room_id,
+            signature,
+            generate_kwargs=generate_kwargs,
+            blueprint_version=blueprint_version,
+        )
 
-        return StoryPrefetchService.schedule(room_id, signature, factory)
-
-    def _finalize_generated_story(
+    def _prepare_generated_story(
         self, session: Session, room: Room, players: list[RoomMember]
-    ) -> None:
-        """开始游戏时把 draft 注入角色与 GM 确认稿，生成并锁定正式故事。"""
+    ) -> dict[str, Any] | None:
+        """短事务内组装正式故事生成请求；不调用 LLM。"""
         state = dict(room.state_json or {})
         if state.get("story_stage") != "draft":
-            return
+            return None
         request = self._generated_story_request(session, room, players)
-        state = request["state"]
-        generate_kwargs = request["generate_kwargs"]
+        state = copy.deepcopy(request["state"])
+        generate_kwargs = copy.deepcopy(request["generate_kwargs"])
         blueprint_version = int(request["blueprint_version"])
         use_layered_llm = bool(request["use_layered_llm"])
+        from app.application.quality_experiment_service import (
+            assignment_for_room,
+        )
+
+        quality_experiment = assignment_for_room(room.id, state)
+        if quality_experiment.get("enabled") and use_layered_llm:
+            generate_kwargs["quality_experiment"] = quality_experiment
+        return {
+            "room_id": room.id,
+            "state": state,
+            "generate_kwargs": generate_kwargs,
+            "blueprint_version": blueprint_version,
+            "use_layered_llm": use_layered_llm,
+            "signature": str(request["signature"]),
+            "quality_experiment": quality_experiment,
+        }
+
+    def _generate_formal_story(self, prep: dict[str, Any]) -> dict[str, Any]:
+        """事务外执行正式故事生成或等待预生成结果，不持有数据库事务/行锁。"""
+        room_id = int(prep["room_id"])
+        use_layered_llm = bool(prep["use_layered_llm"])
+        generate_kwargs = copy.deepcopy(prep["generate_kwargs"])
+        blueprint_version = int(prep["blueprint_version"])
         prefetch_hit = False
         prefetch_status = "disabled"
         if use_layered_llm:
             prefetched = None
             if bool(settings.story_prefetch_enabled):
                 prefetched = StoryPrefetchService.wait(
-                    room.id, str(request["signature"])
+                    room_id, str(prep["signature"])
                 )
                 if prefetched is not None:
                     prefetch_hit = True
                     prefetch_status = "hit"
                 else:
-                    current_status = StoryPrefetchService.status(room.id).get(
+                    current_status = StoryPrefetchService.status(room_id).get(
                         "status"
                     )
                     prefetch_status = (
@@ -7015,6 +8473,26 @@ class GameService:
                 status="approved",
                 version=blueprint_version,
             )
+        return {
+            "story_data": story_data,
+            "prefetch_hit": prefetch_hit,
+            "prefetch_status": prefetch_status,
+        }
+
+    def _apply_generated_story(
+        self,
+        session: Session,
+        room: Room,
+        prep: dict[str, Any],
+        generated: dict[str, Any],
+    ) -> None:
+        """在行锁保护的最新房间状态上应用正式故事；只保留受控字段。"""
+        story_data = generated["story_data"]
+        prefetch_hit = bool(generated.get("prefetch_hit"))
+        prefetch_status = str(generated.get("prefetch_status") or "disabled")
+        blueprint_version = int(prep["blueprint_version"])
+        quality_experiment = prep.get("quality_experiment") or {}
+        state = dict(room.state_json or {})
         ruleset, _pack = self._resolve_room_ruleset(session, room)
         new_state = ruleset.initial_state(story_data)
         for key in (
@@ -7036,18 +8514,28 @@ class GameService:
             "title_error",
             "title_generated_at",
             "title_agent_model",
+            "settings",
         ):
             if key in state:
-                new_state[key] = state[key]
+                new_state[key] = copy.deepcopy(state[key])
+        # 标题 Agent 可能已在故事生成期间完成；保留其标题与状态，不被故事稿覆盖。
+        if (
+            str(state.get("title_source") or "")
+            in {"title_agent", "title_agent_fallback"}
+            and str(state.get("title_status") or "") not in {"", "pending"}
+            and str(room.title or "").strip()
+        ):
+            story_data["title"] = str(room.title)
         new_state["story_stage"] = "final"
         new_state["story_instance_id"] = story_data["instance"]["id"]
+        if quality_experiment.get("enabled"):
+            new_state["quality_experiment"] = quality_experiment
         # 保留房间已初始化/后台已推进的世界时钟，避免 finalize 把时钟重置为 0。
         new_state["world_clock_min"] = int(state.get("world_clock_min", 0) or 0)
         if state.get("world_clock_last_tick_at") is not None:
             new_state["world_clock_last_tick_at"] = state.get(
                 "world_clock_last_tick_at"
             )
-        room.run_sheet_json = story_data
         room.module_id = story_data.get("id") or room.module_id
         # 异步标题 Agent 负责的标题不被故事稿覆盖；其余标题沿用原逻辑。
         if state.get("title_source") not in {
@@ -7068,10 +8556,91 @@ class GameService:
                 "warning_codes": [
                     str(item.get("code") or "")
                     for item in (narrative_quality.get("findings") or [])
-                    if isinstance(item, dict) and item.get("severity") == "warning"
+                    if isinstance(item, dict)
+                    and item.get("severity") == "warning"
                 ][:20],
                 "generated_at": narrative_quality.get("generated_at") or "",
             }
+        story_source = str(
+            getattr(room, "story_source", None)
+            or state.get("story_source")
+            or "preset"
+        )
+        from app.domain.story_chain import story_chain_enabled
+
+        if story_chain_enabled({**new_state, "story_source": story_source}):
+            from app.domain.story_chain import (
+                ROOT_CHAIN_ID,
+                register_baseline_chain,
+                update_chain,
+            )
+
+            narrative_gate = new_state.get("narrative_quality_gate") or {}
+            generation_gate = story_data.get("generation_gate") or {}
+            chain_quality = {
+                "passed": bool(narrative_gate.get("passed", True))
+                and bool(generation_gate.get("passed", True)),
+                "narrative_quality_gate": narrative_gate,
+                "generation_gate": generation_gate,
+            }
+            nodes = [
+                item
+                for item in (story_data.get("key_nodes") or [])
+                if isinstance(item, dict) and item.get("id")
+            ]
+            baseline_chain = register_baseline_chain(
+                new_state,
+                play_mode=room_play_mode(room),
+                story_injection_policy="",
+                story_instance_id=str(
+                    (story_data.get("instance") or {}).get("id")
+                    or new_state.get("story_instance_id")
+                    or ""
+                ),
+                blueprint_version=int(blueprint_version or 1),
+                title=room.title,
+                premise=str(story_data.get("premise") or ""),
+                summary=str(story_data.get("premise") or "")[:800],
+                node_ids=[str(item.get("id")) for item in nodes],
+                ending_ids=[
+                    str(item.get("id"))
+                    for item in (story_data.get("endings") or [])
+                    if isinstance(item, dict) and item.get("id")
+                ],
+                quality_report=chain_quality,
+            )
+            update_chain(
+                new_state,
+                ROOT_CHAIN_ID,
+                node_titles=[str(item.get("title") or "") for item in nodes],
+            )
+            try:
+                from app.application.story_chain_eval_platform import (
+                    _baseline_report,
+                    record_evaluation,
+                )
+
+                record_evaluation(
+                    session,
+                    room_id=room.id,
+                    chain_id=ROOT_CHAIN_ID,
+                    report=_baseline_report(
+                        baseline_chain,
+                        room_play_mode(room),
+                        experiment=quality_experiment,
+                    ),
+                    parent_chain_id="",
+                    depth=0,
+                    mode="baseline",
+                    play_mode=room_play_mode(room),
+                    role_visibility_policy=str(
+                        baseline_chain.get("role_visibility_policy") or ""
+                    ),
+                    source="runtime",
+                )
+            except Exception:  # noqa: BLE001 - 中台入库失败不阻断开局
+                pass
+        self.repo.update_run_sheet(session, room, story_data)
         self.repo.update_state(session, room, new_state)
         scene = session.scalar(
             select(Scene).where(Scene.room_id == room.id).order_by(Scene.id)
@@ -7084,7 +8653,9 @@ class GameService:
             scene.scene_json = scene_json
             scene.version = int(scene.version or 1) + 1
         story_brief_state = (
-            state.get("story_brief") if isinstance(state.get("story_brief"), dict) else {}
+            state.get("story_brief")
+            if isinstance(state.get("story_brief"), dict)
+            else {}
         )
         story_brief_applied = bool(
             str(story_brief_state.get("synopsis") or "").strip()
@@ -7108,6 +8679,16 @@ class GameService:
                 "narrative_quality": new_state.get("narrative_quality_gate") or {},
             },
         )
+
+    def _finalize_generated_story(
+        self, session: Session, room: Room, players: list[RoomMember]
+    ) -> None:
+        """兼容入口：在同一会话内完成生成与写入（开局路径已拆分为短事务）。"""
+        prep = self._prepare_generated_story(session, room, players)
+        if prep is None:
+            return
+        generated = self._generate_formal_story(prep)
+        self._apply_generated_story(session, room, prep, generated)
 
     def _narrative_quality_preflight(
         self,
@@ -7258,6 +8839,16 @@ class GameService:
                 if room_character
                 else {}
             )
+            character_preset = bool(
+                member.is_ai
+                and story_source == "preset"
+                and str(character_sheet.get("_pregen_id") or "").strip()
+            )
+            character_regeneratable = bool(
+                member.is_ai
+                and room.status == "lobby"
+                and not character_preset
+            )
             character_occupation = ""
             character_summary = ""
             character_theme_color = str(
@@ -7328,6 +8919,8 @@ class GameService:
                     "pending_character_label": (
                         PENDING_CHARACTER_LABEL if pending_character else ""
                     ),
+                    "character_preset": character_preset,
+                    "character_regeneratable": character_regeneratable,
                 }
             )
         return views
@@ -7397,9 +8990,55 @@ class GameService:
         state.pop("terminal_wait_state", None)
         state.pop("replan_log", None)
         state.pop("replan_count", None)
+        from app.domain.story_chain import story_chain_policy as _chain_policy
+
+        _policy = _chain_policy(
+            {**state, "story_source": state.get("story_source") or getattr(room, "story_source", "")}
+        )
+        resolved_chain_enabled = bool(_policy["story_chain_enabled"])
+        # 动态分支/新走向：前端只拿精简视图（隐藏原线归档细节与未发现事实全文）。
+        if isinstance(state.get("dynamic_branch"), dict):
+            from app.domain.dynamic_branch import branch_view_payload
+
+            state["dynamic_branch"] = branch_view_payload(state)
+        if isinstance(state.get("story_chains"), dict):
+            from app.domain.story_chain import chain_view_payload
+
+            state["story_chains"] = chain_view_payload(state)
         # 玩法模式与筹备候选角色：旧房间缺省按饰演；候选角色按查看者投影，
         # 未授权的暗线与完整角色卡不下发到前端（含 WebSocket 推送视图）。
         state["play_mode"] = room_play_mode(room)
+        state["story_chain_enabled"] = resolved_chain_enabled
+        state["story_chain_allowed"] = bool(_policy["story_chain_allowed"])
+        state["story_chain_can_enable"] = bool(_policy["story_chain_can_enable"])
+        state["story_chain_disabled_code"] = str(
+            _policy["story_chain_disabled_code"] or ""
+        )
+        state["story_chain_disabled_reason"] = str(
+            _policy["story_chain_disabled_reason"] or ""
+        )
+        state["roleplay_experiment_enabled"] = bool(
+            _policy["roleplay_experiment_enabled"]
+        )
+        state["roleplay_experiment_warning"] = str(
+            _policy["roleplay_experiment_warning"] or ""
+        )
+        state["temporary_branch_enabled"] = bool(
+            _policy["temporary_branch_enabled"]
+        )
+        state["temporary_branch_allowed"] = bool(
+            _policy["temporary_branch_allowed"]
+        )
+        state["temporary_branch_disabled_reason"] = str(
+            _policy["temporary_branch_disabled_reason"] or ""
+        )
+        if isinstance(state.get("quality_experiment"), dict):
+            _experiment_view = state["quality_experiment"]
+            state["quality_experiment"] = {
+                key: _experiment_view.get(key)
+                for key in ("experiment_id", "variant", "enabled")
+                if key in _experiment_view
+            }
         from app.domain.preset_pool import build_preset_pool, public_preset_pool
 
         raw_preset_pool = state.get("preset_character_pool")
@@ -7435,7 +9074,27 @@ class GameService:
                 ),
                 None,
             )
-            if current_node is not None and not current_node.get("links"):
+            branch_view_for_choices = (
+                state.get("dynamic_branch")
+                if isinstance(state.get("dynamic_branch"), dict)
+                else {}
+            )
+            branch_active_view = (
+                branch_view_for_choices.get("active")
+                if isinstance(branch_view_for_choices.get("active"), dict)
+                else None
+            )
+            on_new_direction_node = bool(
+                branch_active_view
+                and branch_active_view.get("mode") in {"fork", "ending"}
+                and current_node_id
+                in set(branch_active_view.get("node_ids") or [])
+            )
+            if (
+                current_node is not None
+                and not current_node.get("links")
+                and not on_new_direction_node
+            ):
                 ending_choices = ending_choice_options(run_sheet, state)
         panel = ruleset.build_panel(sheet, state=state, viewer="player")
         module_id = room.module_id or run_sheet.get("id")
@@ -7519,6 +9178,6 @@ def refresh_room_content_views() -> int:
                 npcs.append(npc)
             if changed:
                 run_sheet["npcs"] = npcs
-                room.run_sheet_json = run_sheet
+                GameRepository().update_run_sheet(session, room, run_sheet)
                 updated += 1
     return updated

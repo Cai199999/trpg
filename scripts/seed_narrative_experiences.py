@@ -2,7 +2,7 @@
 """沉淀并激活一组合成式故事质量经验（脱敏、无具体故事专名/意象）。
 
 用法：
-  DATABASE_URL=sqlite:///./data/trpg_feature_e2e.db \
+  DATABASE_URL=mysql+pymysql://user:pass@127.0.0.1:3306/trpg_test \
     .venv/bin/python scripts/seed_narrative_experiences.py [--candidate-only]
 """
 
@@ -14,6 +14,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from scripts.acceptance_db import configure_mysql_env
+
+configure_mysql_env()
 
 # 全部为跨故事结构约束：不包含具体人名、地点、机构、物件、事故或固定意象。
 CURATED_EXPERIENCES: list[dict[str, str]] = [

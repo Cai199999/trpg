@@ -110,6 +110,78 @@ export async function sendAction(
   });
 }
 
+export interface RoomSettingsView {
+  ai_auto_proposal?: boolean;
+  gm_approval_enabled?: boolean;
+  story_chain_enabled?: boolean;
+  story_chain_can_enable?: boolean;
+  story_chain_disabled_reason?: string;
+  temporary_branch_enabled?: boolean;
+  temporary_branch_allowed?: boolean;
+  temporary_branch_disabled_reason?: string;
+}
+
+export async function getRoomSettings(
+  roomId: number,
+  profileId: number
+): Promise<RoomSettingsView> {
+  return request<RoomSettingsView>(
+    `/api/v1/rooms/${roomId}/settings?profile_id=${profileId}`
+  );
+}
+
+export async function updateRoomSettings(
+  roomId: number,
+  profileId: number,
+  values: Partial<RoomSettingsView>
+): Promise<RoomSettingsView> {
+  return request<RoomSettingsView>(`/api/v1/rooms/${roomId}/settings`, {
+    method: "PUT",
+    body: JSON.stringify({ profile_id: profileId, ...values }),
+  });
+}
+
+export async function forkBranch(
+  roomId: number,
+  profileId: number,
+  action: string
+): Promise<RoomView> {
+  return request<RoomView>(
+    `/api/v1/rooms/${roomId}/branches/fork?profile_id=${profileId}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }
+  );
+}
+
+export async function endForkBranch(
+  roomId: number,
+  profileId: number,
+  action = ""
+): Promise<RoomView> {
+  return request<RoomView>(
+    `/api/v1/rooms/${roomId}/branches/end?profile_id=${profileId}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }
+  );
+}
+
+export async function rollbackForkBranch(
+  roomId: number,
+  profileId: number
+): Promise<RoomView> {
+  return request<RoomView>(
+    `/api/v1/rooms/${roomId}/branches/rollback?profile_id=${profileId}`,
+    {
+      method: "POST",
+      body: JSON.stringify({}),
+    }
+  );
+}
+
 export async function answerQuestion(
   roomId: number,
   profileId: number,

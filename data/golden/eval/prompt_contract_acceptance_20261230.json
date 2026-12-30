@@ -1,0 +1,454 @@
+{
+  "schema_version": "prompt_contract_acceptance.v1",
+  "work_item": "P1-3 Prompt/Context 统一版本与契约测试",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/prompt_contract_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "prompt_registry_versions_hashes": true,
+    "investigation_story_real_and_clean": true,
+    "investigation_hidden_not_in_prompt": true,
+    "investigation_visible_info_present": true,
+    "investigation_game_prompt_metadata": true,
+    "investigation_visibility_hidden": true,
+    "roleplay_story_real_and_clean": true,
+    "roleplay_hidden_not_in_prompt": true,
+    "roleplay_visible_info_present": true,
+    "roleplay_game_prompt_metadata": true,
+    "roleplay_visibility_hidden": true,
+    "prompt_usage_attribution": true
+  },
+  "scenarios": {
+    "investigation": {
+      "room_id": 1,
+      "player_profile_id": 3,
+      "play_mode": "investigation",
+      "draft_source": "llm",
+      "draft_model": "deepseek-flash",
+      "story_generated_real": true,
+      "story_hidden_leaks": [],
+      "hidden_leaks": [],
+      "visible_info_present": true,
+      "visibility_hidden": true,
+      "host_calls": 3,
+      "host_call_phases": [
+        "start",
+        "plan",
+        "narrate"
+      ],
+      "host_prompt_meta_complete": true,
+      "story_prompt_meta_complete": true,
+      "host_prompt_records": [
+        {
+          "purpose": "gm:narrate",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "a2acebaffefa5fcd641e3f1594374a7e296cb2315429b9080987cfbd275df5a4",
+          "agent": "host_agent",
+          "phase": "narrate",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13632
+          },
+          "total_tokens": 13278
+        },
+        {
+          "purpose": "gm:narrate",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "64afefab5eb4c50593f219468843476cbf994feb8b1734b05e410184145e502b",
+          "agent": "host_agent",
+          "phase": "narrate",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13632
+          },
+          "total_tokens": 13127
+        },
+        {
+          "purpose": "gm:plan",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "a7dfc6bf89c547f53eecf23dfe85f44711656f805a20f7d662d8ff424d368b0f",
+          "agent": "host_agent",
+          "phase": "plan",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 2048,
+            "estimated_prompt_tokens": 14935
+          },
+          "total_tokens": 14538
+        },
+        {
+          "purpose": "gm:start",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "138961975b722e2ff685e48f5db9a4da9071237a13b77fc7058b0f5f24ed2ebc",
+          "agent": "host_agent",
+          "phase": "start",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 12507
+          },
+          "total_tokens": 12077
+        }
+      ],
+      "story_prompt_records": [
+        {
+          "purpose": "story_draft",
+          "template_id": "story_generation.draft",
+          "template_version": "v1",
+          "template_hash": "41af3139ea97179c5bd5b9872f1f4bd2520511b437159ecdf2e4e157d8f251ca",
+          "prompt_hash": "60bfd20f229509bbd6ebb4437637460137eefaec73bad5bfe7611ead801e5cd8",
+          "agent": "story_generation_agent",
+          "phase": "story_draft",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 2048,
+            "estimated_prompt_tokens": 394
+          },
+          "total_tokens": 1237
+        }
+      ],
+      "current_node_id": "kn_01",
+      "clues": []
+    },
+    "roleplay": {
+      "room_id": 2,
+      "player_profile_id": 4,
+      "play_mode": "roleplay",
+      "draft_source": "llm",
+      "draft_model": "deepseek-flash",
+      "story_generated_real": true,
+      "story_hidden_leaks": [],
+      "hidden_leaks": [],
+      "visible_info_present": true,
+      "visibility_hidden": true,
+      "host_calls": 4,
+      "host_call_phases": [
+        "story_prep",
+        "start",
+        "plan",
+        "narrate"
+      ],
+      "host_prompt_meta_complete": true,
+      "story_prompt_meta_complete": true,
+      "host_prompt_records": [
+        {
+          "purpose": "gm:narrate",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "7bf836f8130431883de242ffe6f52e73ed75567fcb206080269f6fbdec414d13",
+          "agent": "host_agent",
+          "phase": "narrate",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13884
+          },
+          "total_tokens": 13329
+        },
+        {
+          "purpose": "gm:plan",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "3720045030dad383e1c313544125dea237a97e3a2f6dd24884ea1046483d42a0",
+          "agent": "host_agent",
+          "phase": "plan",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 2048,
+            "estimated_prompt_tokens": 15394
+          },
+          "total_tokens": 14451
+        },
+        {
+          "purpose": "gm:start",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "a2160cc8ccca9324c8f80d38e9ad77bd4f9ad686edebff4d79acdf6da13e399e",
+          "agent": "host_agent",
+          "phase": "start",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13397
+          },
+          "total_tokens": 12831
+        }
+      ],
+      "story_prompt_records": [
+        {
+          "purpose": "story_draft",
+          "template_id": "story_generation.draft",
+          "template_version": "v1",
+          "template_hash": "41af3139ea97179c5bd5b9872f1f4bd2520511b437159ecdf2e4e157d8f251ca",
+          "prompt_hash": "8b470f926146cc345e1a2317d57ccbbad96016659a591375483357cd08a31826",
+          "agent": "story_generation_agent",
+          "phase": "story_draft",
+          "model": "deepseek-flash",
+          "budget": {
+            "max_tokens": 2048,
+            "estimated_prompt_tokens": 406
+          },
+          "total_tokens": 836
+        }
+      ],
+      "current_node_id": "kn_01",
+      "clues": []
+    }
+  },
+  "prompt_registry": [
+    {
+      "template_id": "host_agent.system",
+      "version": "v1",
+      "hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+      "chars": 1609
+    },
+    {
+      "template_id": "host_agent.kp_ooc",
+      "version": "v1",
+      "hash": "5d8b19c6e911df3cee42ebddedd8a23b84b7497bac34481cf8b75a9e119fbd45",
+      "chars": 301
+    },
+    {
+      "template_id": "host_agent.story_prep",
+      "version": "v1",
+      "hash": "f88bda1bbe9b0267e9e3861387d963373662ed5787989d04f27343e64dc02291",
+      "chars": 213
+    },
+    {
+      "template_id": "story_generation.draft",
+      "version": "v1",
+      "hash": "41af3139ea97179c5bd5b9872f1f4bd2520511b437159ecdf2e4e157d8f251ca",
+      "chars": 245
+    },
+    {
+      "template_id": "story_generation.stage.system",
+      "version": "v1",
+      "hash": "63859cfc55df25c941952dd1ae8dc26a6091f9d70f2dcfc8f191245ff2fc2704",
+      "chars": 36
+    }
+  ],
+  "prompt_usage": {
+    "investigation": {
+      "records": 4,
+      "prompt_tokens": 51607,
+      "completion_tokens": 1413,
+      "total_tokens": 53020,
+      "cost_usd": 0.015043,
+      "avg_latency_ms": 5633.2,
+      "unique_prompt_hashes": 4
+    },
+    "roleplay": {
+      "records": 3,
+      "prompt_tokens": 39799,
+      "completion_tokens": 812,
+      "total_tokens": 40611,
+      "cost_usd": 0.011485,
+      "avg_latency_ms": 4297.0,
+      "unique_prompt_hashes": 3
+    },
+    "story_draft": {
+      "records": 2,
+      "prompt_tokens": 707,
+      "completion_tokens": 1366,
+      "total_tokens": 2073,
+      "cost_usd": 0.000772,
+      "avg_latency_ms": 10355.5,
+      "unique_prompt_hashes": 2
+    },
+    "by_template": {
+      "inv:host_agent.system@v1#174263e049b2": {
+        "records": 4,
+        "prompt_tokens": 51607,
+        "completion_tokens": 1413,
+        "total_tokens": 53020,
+        "cost_usd": 0.015043,
+        "avg_latency_ms": 5633.2,
+        "unique_prompt_hashes": 4
+      },
+      "rp:host_agent.system@v1#174263e049b2": {
+        "records": 3,
+        "prompt_tokens": 39799,
+        "completion_tokens": 812,
+        "total_tokens": 40611,
+        "cost_usd": 0.011485,
+        "avg_latency_ms": 4297.0,
+        "unique_prompt_hashes": 3
+      }
+    },
+    "sample_records": {
+      "investigation": [
+        {
+          "id": 5,
+          "purpose": "gm:narrate",
+          "model": "deepseek-flash",
+          "room_id": 1,
+          "agent": "host_agent",
+          "phase": "narrate",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "a2acebaffefa5fcd641e3f1594374a7e296cb2315429b9080987cfbd275df5a4",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13632
+          },
+          "prompt_tokens": 13127,
+          "completion_tokens": 151,
+          "total_tokens": 13278,
+          "cost_usd": 0.003739,
+          "latency_ms": 2954,
+          "created_at": "2026-12-30T08:14:03"
+        },
+        {
+          "id": 4,
+          "purpose": "gm:narrate",
+          "model": "deepseek-flash",
+          "room_id": 1,
+          "agent": "host_agent",
+          "phase": "narrate",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "64afefab5eb4c50593f219468843476cbf994feb8b1734b05e410184145e502b",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13632
+          },
+          "prompt_tokens": 12960,
+          "completion_tokens": 167,
+          "total_tokens": 13127,
+          "cost_usd": 0.003699,
+          "latency_ms": 4158,
+          "created_at": "2026-12-30T08:14:00"
+        },
+        {
+          "id": 3,
+          "purpose": "gm:plan",
+          "model": "deepseek-flash",
+          "room_id": 1,
+          "agent": "host_agent",
+          "phase": "plan",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "a7dfc6bf89c547f53eecf23dfe85f44711656f805a20f7d662d8ff424d368b0f",
+          "budget": {
+            "max_tokens": 2048,
+            "estimated_prompt_tokens": 14935
+          },
+          "prompt_tokens": 13770,
+          "completion_tokens": 768,
+          "total_tokens": 14538,
+          "cost_usd": 0.004178,
+          "latency_ms": 9731,
+          "created_at": "2026-12-30T08:13:55"
+        },
+        {
+          "id": 2,
+          "purpose": "gm:start",
+          "model": "deepseek-flash",
+          "room_id": 1,
+          "agent": "host_agent",
+          "phase": "start",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "138961975b722e2ff685e48f5db9a4da9071237a13b77fc7058b0f5f24ed2ebc",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 12507
+          },
+          "prompt_tokens": 11750,
+          "completion_tokens": 327,
+          "total_tokens": 12077,
+          "cost_usd": 0.003427,
+          "latency_ms": 5690,
+          "created_at": "2026-12-30T08:13:45"
+        }
+      ],
+      "roleplay": [
+        {
+          "id": 11,
+          "purpose": "gm:narrate",
+          "model": "deepseek-flash",
+          "room_id": 2,
+          "agent": "host_agent",
+          "phase": "narrate",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "7bf836f8130431883de242ffe6f52e73ed75567fcb206080269f6fbdec414d13",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13884
+          },
+          "prompt_tokens": 13119,
+          "completion_tokens": 210,
+          "total_tokens": 13329,
+          "cost_usd": 0.003762,
+          "latency_ms": 4299,
+          "created_at": "2026-12-30T08:14:48"
+        },
+        {
+          "id": 10,
+          "purpose": "gm:plan",
+          "model": "deepseek-flash",
+          "room_id": 2,
+          "agent": "host_agent",
+          "phase": "plan",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "3720045030dad383e1c313544125dea237a97e3a2f6dd24884ea1046483d42a0",
+          "budget": {
+            "max_tokens": 2048,
+            "estimated_prompt_tokens": 15394
+          },
+          "prompt_tokens": 14158,
+          "completion_tokens": 293,
+          "total_tokens": 14451,
+          "cost_usd": 0.004087,
+          "latency_ms": 4609,
+          "created_at": "2026-12-30T08:14:43"
+        },
+        {
+          "id": 9,
+          "purpose": "gm:start",
+          "model": "deepseek-flash",
+          "room_id": 2,
+          "agent": "host_agent",
+          "phase": "start",
+          "template_id": "host_agent.system",
+          "template_version": "v1",
+          "template_hash": "174263e049b237f893945ec427625a41a4075a82325dee731a34180c818bb8d6",
+          "prompt_hash": "a2160cc8ccca9324c8f80d38e9ad77bd4f9ad686edebff4d79acdf6da13e399e",
+          "budget": {
+            "max_tokens": 4096,
+            "estimated_prompt_tokens": 13397
+          },
+          "prompt_tokens": 12522,
+          "completion_tokens": 309,
+          "total_tokens": 12831,
+          "cost_usd": 0.003636,
+          "latency_ms": 3983,
+          "created_at": "2026-12-30T08:14:38"
+        }
+      ]
+    }
+  }
+}

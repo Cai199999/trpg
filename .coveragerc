@@ -1,0 +1,14 @@
+[run]
+source = app
+omit =
+    app/static/*
+    app/content/*
+
+[report]
+exclude_lines =
+    pragma: no cover
+    if TYPE_CHECKING:
+    raise NotImplementedError
+precision = 1
+show_missing = True
+skip_covered = True

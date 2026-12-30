@@ -6,7 +6,7 @@
   模型、房间或回归运行汇总 token 与估算成本；
 - 记录是“尽力而为”的旁路观测：写库失败不能影响业务调用本身；
 - 若当前线程已有打开的 ``db_session``，记录先进入线程本地缓冲，在会话提交前
-  并入同一事务，避免 SQLite 读事务与额外写连接互相锁死；无会话时直接落库；
+  并入同一事务，减少额外写连接开销；无会话时直接落库；
 - 上下文（如回归运行/用例/样本）用 ContextVar 传递，供深层调用自动携带。
 """
 
@@ -176,11 +176,20 @@ def record_llm_usage(
     ):
         return None
     context = current_llm_usage_context()
+    from app.domain.trace import current_trace_context
+
+    trace = current_trace_context()
     merged_metadata = dict(context.get("metadata") or {})
+    if trace is not None and trace.trace_id:
+        merged_metadata.setdefault("trace_id", trace.trace_id)
+        if trace.turn_id:
+            merged_metadata.setdefault("turn_id", trace.turn_id)
     if metadata:
         merged_metadata.update(
             {key: value for key, value in metadata.items() if value is not None}
         )
+    if trace is not None and trace.turn_id:
+        merged_metadata.setdefault("turn_id", trace.turn_id)
     if isinstance(usage, dict) and usage:
         merged_metadata["raw_usage"] = {
             key: value
@@ -193,14 +202,26 @@ def record_llm_usage(
     resolved_ref_id = (
         str(ref_id) if ref_id is not None else str(context.get("ref_id") or "")
     )
+    resolved_room_id = (
+        room_id
+        if room_id is not None
+        else context.get("room_id")
+        if context.get("room_id") is not None
+        else (trace.room_id if trace is not None else None)
+    )
+    resolved_profile_id = (
+        profile_id
+        if profile_id is not None
+        else context.get("profile_id")
+        if context.get("profile_id") is not None
+        else (trace.profile_id if trace is not None else None)
+    )
     record = {
         "provider": str(provider or "openai_compatible")[:32],
         "purpose": str(purpose or "")[:80],
         "model": str(model or "")[:120],
-        "room_id": room_id if room_id is not None else context.get("room_id"),
-        "profile_id": (
-            profile_id if profile_id is not None else context.get("profile_id")
-        ),
+        "room_id": resolved_room_id,
+        "profile_id": resolved_profile_id,
         "ref_type": resolved_ref_type[:48],
         "ref_id": resolved_ref_id[:80],
         "prompt_tokens": normalized["prompt_tokens"],
@@ -429,3 +450,144 @@ def list_llm_usage_records(
         }
         for row in rows
     ]
+
+
+def prompt_usage_summary(
+    *,
+    room_id: int | None = None,
+    purpose: str = "",
+    agent: str = "",
+    template_id: str = "",
+    limit: int = 5000,
+) -> dict[str, Any]:
+    """P1-3：按 prompt 模板/版本/hash/agent/phase/model/budget 汇总用量归因。
+
+    数据来自 llm_usage_record.metadata_json 中的 Prompt 审计元数据（真实模型调用
+    由 OpenAI 兼容客户端与故事生成调用统一写入）。
+    """
+    from sqlalchemy import select
+
+    from app.infrastructure.db.models import LlmUsageRecord
+    from app.infrastructure.db.session import db_session
+
+    flush_pending_llm_usage()
+    with db_session() as session:
+        query = select(LlmUsageRecord).order_by(LlmUsageRecord.id.desc())
+        if room_id is not None:
+            query = query.where(LlmUsageRecord.room_id == int(room_id))
+        if purpose:
+            query = query.where(LlmUsageRecord.purpose == str(purpose)[:80])
+        rows = list(session.scalars(query.limit(max(1, min(int(limit), 10000)))).all())
+
+    def _bucket() -> dict[str, Any]:
+        return {
+            "records": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "cost_usd": 0.0,
+            "latency_ms_total": 0,
+            "prompt_hashes": set(),
+        }
+
+    def _add(bucket: dict[str, Any], row: Any, meta: dict[str, Any]) -> None:
+        bucket["records"] += 1
+        bucket["prompt_tokens"] += int(row.prompt_tokens or 0)
+        bucket["completion_tokens"] += int(row.completion_tokens or 0)
+        bucket["total_tokens"] += int(row.total_tokens or 0)
+        bucket["cost_usd"] = round(
+            float(bucket["cost_usd"]) + float(row.cost_usd or 0.0), 6
+        )
+        bucket["latency_ms_total"] += int(row.latency_ms or 0)
+        prompt_hash = str(meta.get("prompt_hash") or "")
+        if prompt_hash:
+            bucket["prompt_hashes"].add(prompt_hash)
+
+    def _finalize(bucket: dict[str, Any]) -> dict[str, Any]:
+        records = int(bucket["records"] or 0)
+        return {
+            "records": records,
+            "prompt_tokens": int(bucket["prompt_tokens"]),
+            "completion_tokens": int(bucket["completion_tokens"]),
+            "total_tokens": int(bucket["total_tokens"]),
+            "cost_usd": round(float(bucket["cost_usd"]), 6),
+            "avg_latency_ms": (
+                round(float(bucket["latency_ms_total"]) / records, 1)
+                if records
+                else 0.0
+            ),
+            "unique_prompt_hashes": len(bucket["prompt_hashes"]),
+        }
+
+    totals = _bucket()
+    by_agent_phase: dict[str, dict[str, Any]] = {}
+    by_template: dict[str, dict[str, Any]] = {}
+    by_model: dict[str, dict[str, Any]] = {}
+    records_out: list[dict[str, Any]] = []
+    for row in rows:
+        meta = row.metadata_json if isinstance(row.metadata_json, dict) else {}
+        if not (meta.get("template_id") or meta.get("prompt_hash")):
+            continue
+        row_agent = str(meta.get("agent") or "")
+        row_phase = str(meta.get("phase") or "")
+        row_template = str(meta.get("template_id") or "")
+        if agent and row_agent != agent:
+            continue
+        if template_id and row_template != template_id:
+            continue
+        _add(totals, row, meta)
+        agent_phase_key = f"{row_agent or 'unknown'}:{row_phase or 'unknown'}"
+        _add(
+            by_agent_phase.setdefault(agent_phase_key, _bucket()),
+            row,
+            meta,
+        )
+        template_key = (
+            f"{row_template or 'unknown'}@"
+            f"{str(meta.get('template_version') or '')}#"
+            f"{str(meta.get('template_hash') or '')[:12]}"
+        )
+        _add(by_template.setdefault(template_key, _bucket()), row, meta)
+        _add(by_model.setdefault(str(row.model or "unknown"), _bucket()), row, meta)
+        if len(records_out) < 100:
+            records_out.append(
+                {
+                    "id": int(row.id),
+                    "purpose": row.purpose,
+                    "model": row.model,
+                    "room_id": row.room_id,
+                    "agent": row_agent,
+                    "phase": row_phase,
+                    "template_id": row_template,
+                    "template_version": str(meta.get("template_version") or ""),
+                    "template_hash": str(meta.get("template_hash") or ""),
+                    "prompt_hash": str(meta.get("prompt_hash") or ""),
+                    "budget": dict(meta.get("budget") or {}),
+                    "prompt_tokens": int(row.prompt_tokens or 0),
+                    "completion_tokens": int(row.completion_tokens or 0),
+                    "total_tokens": int(row.total_tokens or 0),
+                    "cost_usd": round(float(row.cost_usd or 0.0), 6),
+                    "latency_ms": int(row.latency_ms or 0),
+                    "created_at": (
+                        row.created_at.isoformat() if row.created_at else ""
+                    ),
+                }
+            )
+    return {
+        "schema_version": "prompt_usage.v1",
+        "filters": {
+            "room_id": room_id,
+            "purpose": purpose,
+            "agent": agent,
+            "template_id": template_id,
+        },
+        "summary": _finalize(totals),
+        "by_agent_phase": {
+            key: _finalize(value) for key, value in sorted(by_agent_phase.items())
+        },
+        "by_template": {
+            key: _finalize(value) for key, value in sorted(by_template.items())
+        },
+        "by_model": {key: _finalize(value) for key, value in sorted(by_model.items())},
+        "records": records_out,
+    }

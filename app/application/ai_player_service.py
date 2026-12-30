@@ -20,6 +20,7 @@ from app.application.ai_director_agent import AIDirectorAgent
 from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.infrastructure.db.models import Event, Room
+from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import reasoning_effort_param
 
@@ -1009,7 +1010,7 @@ class TurnTimeoutWorker:
                     state["scene_states"] = scenes
                     changed = True
                 if changed:
-                    room.state_json = state
+                    GameRepository().update_state(session, room, state)
         return skipped
 
     @staticmethod
@@ -1189,13 +1190,17 @@ class AIPlayerWorker:
                 spoken_members = {int(item) for item in (spoken.get("members") or [])}
                 spoken_members |= proposed_ids
                 if spoken.get("closed") or len(spoken_members) >= max_speakers:
-                    state["ai_autoplay_last_at"] = now
-                    state["ai_autoplay_spoken"] = {
-                        **spoken,
-                        "members": sorted(spoken_members),
-                        "closed": True,
-                    }
-                    room.state_json = state
+                    # 已 closed 的同一叙事轮次不再回写整行房间 JSON；否则每个
+                    # autoplay interval 都会产生无意义 UPDATE（row binlog 含完整
+                    # run_sheet/state 行镜像），长期空转放大 binlog。
+                    if not spoken.get("closed"):
+                        state["ai_autoplay_last_at"] = now
+                        state["ai_autoplay_spoken"] = {
+                            **spoken,
+                            "members": sorted(spoken_members),
+                            "closed": True,
+                        }
+                        GameRepository().update_state(session, room, state)
                     continue
                 party = self._speaker_party(session, room.id, members)
                 node = self._current_node(room, state)
@@ -1222,7 +1227,7 @@ class AIPlayerWorker:
                     "max_speakers": max_speakers,
                 }
                 state["ai_autoplay_last_at"] = now
-                room.state_json = state
+                GameRepository().update_state(session, room, state)
                 break
         if intro_room_id is not None:
             from app.application.game_service import GameService
@@ -1235,7 +1240,7 @@ class AIPlayerWorker:
         if candidate is None:
             return None
         # 调度 Agent 只接收公开叙事/讨论和公开角色档案；必须在数据库事务外执行，
-        # 避免 SQLite 读锁/MySQL 长事务拖住其他写请求。
+        # 避免长事务拖住其他写请求。
         plan = AIDirectorAgent().choose_speakers(
             stage="opinion",
             room_title=candidate["title"],
@@ -1259,13 +1264,16 @@ class AIPlayerWorker:
             candidate["max_speakers"]
         )
         with db_session() as session:
-            room = session.get(Room, candidate["room_id"])
+            room = GameRepository().patch_state(
+                session,
+                int(candidate["room_id"]),
+                {
+                    "ai_autoplay_spoken": spoken,
+                    "ai_autoplay_last_at": now,
+                },
+            )
             if room is None:
                 return None
-            state = dict(room.state_json or {})
-            state["ai_autoplay_spoken"] = spoken
-            state["ai_autoplay_last_at"] = now
-            room.state_json = state
         if speaker_id is None:
             return None
         from app.application.game_service import GameService

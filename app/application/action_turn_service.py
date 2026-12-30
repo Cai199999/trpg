@@ -160,6 +160,22 @@ class ActionTurnService:
         self.dedupe_check_calls = dedupe_check_calls
         self.can_resolve_node = can_resolve_node
 
+    @staticmethod
+    def _tool_summary(tool: str, tool_result: dict[str, Any]) -> dict[str, Any]:
+        summary: dict[str, Any] = {
+            "tool": tool,
+            "ok": bool(tool_result.get("ok")),
+            "result": tool_result.get("result"),
+            "error": tool_result.get("error"),
+        }
+        if isinstance(tool_result.get("policy"), dict):
+            summary["policy"] = tool_result["policy"]
+        if tool_result.get("code"):
+            summary["code"] = tool_result["code"]
+        if tool_result.get("idempotent_replay"):
+            summary["idempotent_replay"] = True
+        return summary
+
     def execute_planned_tools(
         self,
         session_id: int,
@@ -202,9 +218,12 @@ class ActionTurnService:
             ctx.choice = str(choice or "")
             deferred_resolves: list[dict] = []
             deferred_clues: list[tuple[str, dict]] = []
-            allowed_tools = {
-                spec.name for spec in ruleset.tool_specs(pack=pack)
-            }
+            from app.tools.policy import visible_tool_names
+
+            allowed_tools = visible_tool_names(
+                list(ruleset.tool_specs(pack=pack)),
+                agent_id=str(getattr(ctx, "agent_id", "host_agent")),
+            )
             tool_calls = self.dedupe_check_calls(plan.tool_calls, ctx)
             filtered_calls: list[dict[str, Any]] = []
             for call in tool_calls:
@@ -242,12 +261,7 @@ class ActionTurnService:
                     deferred_clues.append((tool, args))
                     continue
                 tool_result = self.tools.execute(ctx, tool, args)
-                summary = {
-                    "tool": tool,
-                    "ok": bool(tool_result.get("ok")),
-                    "result": tool_result.get("result"),
-                    "error": tool_result.get("error"),
-                }
+                summary = self._tool_summary(tool, tool_result)
                 tool_results.append(summary)
                 ctx.turn_tools.append(summary)
                 self.trace_tool_call(
@@ -277,12 +291,7 @@ class ActionTurnService:
                     )
             for tool, args in deferred_clues:
                 tool_result = self.tools.execute(ctx, tool, args)
-                summary = {
-                    "tool": tool,
-                    "ok": bool(tool_result.get("ok")),
-                    "result": tool_result.get("result"),
-                    "error": tool_result.get("error"),
-                }
+                summary = self._tool_summary(tool, tool_result)
                 tool_results.append(summary)
                 ctx.turn_tools.append(summary)
                 self.trace_tool_call(
@@ -316,12 +325,7 @@ class ActionTurnService:
                 if not self.can_resolve_node(ctx, node_id, tool_results, text):
                     continue
                 tool_result = self.tools.execute(ctx, "resolve_node", args)
-                summary = {
-                    "tool": "resolve_node",
-                    "ok": bool(tool_result.get("ok")),
-                    "result": tool_result.get("result"),
-                    "error": tool_result.get("error"),
-                }
+                summary = self._tool_summary("resolve_node", tool_result)
                 tool_results.append(summary)
                 ctx.turn_tools.append(summary)
                 self.trace_tool_call(

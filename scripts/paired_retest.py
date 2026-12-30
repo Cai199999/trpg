@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sqlite3
 import sys
 import time
 from collections import Counter
@@ -69,6 +68,18 @@ def choose_action(sheet: dict, state: dict, turn_index: int) -> tuple[str, str |
     return ACTION_TEMPLATES[turn_index % len(ACTION_TEMPLATES)].format(title=title), None
 
 
+def _inline_character_spec() -> dict[str, Any]:
+    """生成式故事不能选预设角色池；用预设卡内容作为内联角色卡。"""
+    import copy as _copy
+
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    sheet = _copy.deepcopy(
+        ContentPackLoader().get("custom_lighthouse").pregen("reporter").sheet
+    )
+    return {"source": "inline", "sheet": sheet}
+
+
 def settle_pending(service, room_id: int, profile: dict, view):
     try:
         if getattr(view, "question", None):
@@ -93,13 +104,15 @@ def main() -> int:
     parser.add_argument("--story-seed", type=int, required=True)
     parser.add_argument("--dice-seed", type=int, default=7)
     parser.add_argument("--fixed-dc", type=int, default=55)
-    parser.add_argument("--db", required=True)
+    parser.add_argument("--db", default="", help=argparse.SUPPRESS)
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
     app_root = Path(args.app_root).resolve()
     sys.path.insert(0, str(app_root))
-    os.environ["DATABASE_URL"] = f"sqlite:///{Path(args.db).resolve()}"
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env()
     os.environ["DICE_SEED"] = str(args.dice_seed)
     os.environ["AGENT_WORKER_ENABLED"] = "false"
     os.environ["AI_AUTOPLAY_ENABLED"] = "false"
@@ -107,7 +120,7 @@ def main() -> int:
     os.environ["WORLD_CLOCK_ENABLED"] = "false"
     os.environ["ANALYTICS_ENABLED"] = "false"
     os.environ["TEST_ROOM_LIMIT"] = "50"
-    Path(args.db).unlink(missing_ok=True)
+    reset_mysql_schema()
 
     import secrets
 
@@ -159,7 +172,7 @@ def main() -> int:
             difficulty="standard",
             time_target_min={"story_30": 30, "story_45": 45, "story_60": 60, "story_long": 90}[args.tier],
             adventure=TIER_PREMISES[args.tier],
-            character={"source": "pregen", "id": "reporter"},
+            character=_inline_character_spec(),
         )
     )
     service = GameService()
@@ -199,16 +212,24 @@ def main() -> int:
         if error or after_state.get("ending_id") or status == "ended":
             break
 
-    con = sqlite3.connect(args.db)
-    con.row_factory = sqlite3.Row
-    room_row = con.execute("select * from room order by id limit 1").fetchone()
-    state = json.loads(room_row["state_json"] or "{}")
-    sheet = json.loads(room_row["run_sheet_json"] or "{}")
-    events = [
-        (row["type"], json.loads(row["payload_json"] or "{}"))
-        for row in con.execute("select type,payload_json from event order by seq").fetchall()
-    ]
-    con.close()
+    from sqlalchemy import select
+
+    from app.infrastructure.db.models import Event, Room
+    from app.infrastructure.db.session import db_session
+
+    with db_session() as session:
+        room_row = session.scalars(select(Room).order_by(Room.id)).first()
+        if room_row is None:
+            raise RuntimeError("房间未创建成功")
+        state = dict(room_row.state_json or {})
+        sheet = dict(room_row.run_sheet_json or {})
+        events = [
+            (row.type, dict(row.payload_json or {}))
+            for row in session.scalars(
+                select(Event).where(Event.room_id == room_row.id).order_by(Event.seq)
+            ).all()
+        ]
+        room_title = room_row.title
     core = [
         c
         for c in sheet.get("clues") or []
@@ -228,7 +249,7 @@ def main() -> int:
         "provider": settings.llm_provider,
         "mock": settings.llm_provider == "mock",
         "room_id": room_id,
-        "title": room_row["title"],
+        "title": room_title,
         "error": error,
         "elapsed_seconds": round(time.perf_counter() - started, 1),
         "turns": len(action_log),

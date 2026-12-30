@@ -77,6 +77,7 @@ def test_panel_and_tools_are_present() -> None:
         "use_item",
         "share_item",
         "resolve_node",
+        "propose_story_chain",
         "ask_player",
         "send_gm_message",
         "send_gm_note",

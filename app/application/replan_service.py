@@ -16,6 +16,13 @@ from typing import Any
 
 from app.domain.story_graph import condition_matches
 
+from app.domain.dynamic_branch import (
+    BRANCH_MODE_RETURN,
+    NEW_MAINLINE_MODES,
+    branch_role_for_mode,
+    normalize_branch_mode,
+)
+
 RECOVERY_KIND = "recovery"
 RECOVERY_FLAG = "recovery_used"
 
@@ -394,20 +401,26 @@ def materialize_branch_nodes(
     *,
     branch_id: str,
     anchor_node_id: str,
-    return_to: str,
+    return_to: str = "",
     turn_id: str = "",
     max_nodes: int = 3,
     depth: int = 1,
+    branch_mode: str = BRANCH_MODE_RETURN,
+    continuation_index: int = 0,
 ) -> dict[str, Any] | None:
     """把分支 Agent 生成的 1..N 个节点物化为可回放的 dynamic 分支链。
 
     返回 {run_sheet, nodes, edge_links}：
     - 节点 id 确定性生成（dynamic__<source>__<n>）；
-    - 节点链按顺序相连，最后一个节点必须回到 return_to；
-    - 不新增线索/道具/核心事实，只复制来源节点的推荐能力与压力。
+    - ``branch_mode="return"``：节点链按顺序相连，最后一个节点必须回到 return_to；
+    - ``branch_mode="fork"/"ending"``：新主线走向，最后一个节点不强制返回，
+      后续节点或收束结局由动态分支 Agent 按需续写；
+    - 不修改既有核心事实/线索/结局/道具，只复制来源节点的推荐能力与压力。
     """
     if not isinstance(run_sheet, dict) or not isinstance(source_node, dict):
         return None
+    mode = normalize_branch_mode(branch_mode)
+    is_new_mainline = mode in NEW_MAINLINE_MODES
     nodes_raw = [
         item
         for item in (payload_nodes or [])
@@ -428,16 +441,17 @@ def materialize_branch_nodes(
     if not source_id or source_current is None:
         return None
     return_target = str(return_to or "")
-    if not return_target:
-        if isinstance(original_link, dict):
-            return_target = str(original_link.get("to") or "")
+    if not is_new_mainline:
         if not return_target:
-            return_target = source_id
-    if return_target not in by_id:
-        if return_target == source_id:
-            return_target = source_id
-        else:
-            return None
+            if isinstance(original_link, dict):
+                return_target = str(original_link.get("to") or "")
+            if not return_target:
+                return_target = source_id
+        if return_target not in by_id:
+            if return_target == source_id:
+                return_target = source_id
+            else:
+                return None
     existing_dynamic = [
         item for item in nodes if isinstance(item, dict) and is_dynamic_node(item)
     ]
@@ -462,20 +476,28 @@ def materialize_branch_nodes(
         if isinstance(item, dict)
     ]
     created_nodes: list[dict[str, Any]] = []
+    base_order = max(0, int(continuation_index or 0))
     for order, (raw, node_id) in enumerate(zip(nodes_raw, node_ids)):
         title = str(raw.get("title") or "").strip()[:80]
         summary = str(raw.get("summary") or "").strip()[:300]
         guidance = str(raw.get("guidance") or "").strip()[:400] or summary
-        next_id = node_ids[order + 1] if order + 1 < len(node_ids) else return_target
-        next_kind = (
-            DYNAMIC_KIND
-            if order + 1 < len(node_ids)
-            else str((original_link or {}).get("kind") or "return")
-        )
-        bridge = (
-            f"从「{title}」继续深入"
-            if order + 1 < len(node_ids)
-            else "从临时场景回到原本的调查线"
+        has_next = order + 1 < len(node_ids)
+        if has_next:
+            next_id = node_ids[order + 1]
+            next_kind = DYNAMIC_KIND
+            bridge = f"从「{title}」继续深入"
+        elif is_new_mainline:
+            next_id = ""
+            next_kind = ""
+            bridge = ""
+        else:
+            next_id = return_target
+            next_kind = str((original_link or {}).get("kind") or "return")
+            bridge = "从临时场景回到原本的调查线"
+        node_links = (
+            [{"to": next_id, "kind": next_kind, "bridge": bridge}]
+            if next_id
+            else []
         )
         node = {
             "id": node_id,
@@ -485,19 +507,17 @@ def materialize_branch_nodes(
             "summary": summary,
             "recommended_capabilities": capabilities,
             "required_facts": [],
-            "links": [
-                {
-                    "to": next_id,
-                    "kind": next_kind,
-                    "bridge": bridge,
-                }
-            ],
+            "links": node_links,
             "beats_required": 1,
             "pressure": source_current.get("pressure") or "normal",
             "guidance": {
                 "story": guidance or summary,
                 "standard": summary,
-                "hardcore": "探索这条临时分支会回到原调查线，不改变既有事实。",
+                "hardcore": (
+                    "这条新走向推进主线方向，不改变既有核心事实。"
+                    if is_new_mainline
+                    else "探索这条临时分支会回到原调查线，不改变既有事实。"
+                ),
             },
             "dynamic": {
                 "source_node_id": source_id,
@@ -505,10 +525,12 @@ def materialize_branch_nodes(
                 "proposed_by": "branch_agent" if branch_id else "llm_dynamic_node",
                 "turn_id": turn_id,
                 "branch_id": str(branch_id),
+                "branch_mode": mode,
+                "role": branch_role_for_mode(mode),
                 "anchor_node_id": str(anchor_node_id or source_id),
                 "return_to": return_target,
                 "branch_depth": max(1, int(depth or 1)),
-                "branch_order": order + 1,
+                "branch_order": base_order + order + 1,
             },
         }
         created_nodes.append(node)
@@ -516,7 +538,11 @@ def materialize_branch_nodes(
     source_link = {
         "to": node_ids[0],
         "kind": DYNAMIC_KIND,
-        "bridge": f"临时转入新场景：{created_nodes[0]['title']}",
+        "bridge": (
+            f"开启新走向：{created_nodes[0]['title']}"
+            if is_new_mainline
+            else f"临时转入新场景：{created_nodes[0]['title']}"
+        ),
     }
     source_current["links"] = list(source_current.get("links") or []) + [source_link]
     for node in created_nodes:
@@ -538,17 +564,23 @@ def materialize_branch_nodes(
             edge_link = {
                 "to": node["id"],
                 "kind": DYNAMIC_KIND,
-                "bridge": f"临时转入新场景：{node['title']}",
+                "bridge": (
+                    f"开启新走向：{node['title']}"
+                    if is_new_mainline
+                    else f"临时转入新场景：{node['title']}"
+                ),
             }
         edge_links.append({"from": prev_id, "to": node["id"], "link": copy.deepcopy(edge_link)})
         prev_id = node["id"]
-    # 最后一个节点返回原线/锚点。
-    last_node = created_nodes[-1]
-    return_link = copy.deepcopy((last_node.get("links") or [{}])[0])
-    edge_links.append({"from": last_node["id"], "to": return_target, "link": return_link})
+    if not is_new_mainline:
+        # 最后一个节点返回原线/锚点。
+        last_node = created_nodes[-1]
+        return_link = copy.deepcopy((last_node.get("links") or [{}])[0])
+        edge_links.append({"from": last_node["id"], "to": return_target, "link": return_link})
     return {
         "run_sheet": run_sheet,
         "nodes": created_nodes,
         "edge_links": edge_links,
         "return_to": return_target,
+        "mode": mode,
     }

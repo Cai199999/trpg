@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   answerQuestion,
+  endForkBranch,
+  forkBranch,
+  getRoomSettings,
   replySecretThread,
+  rollbackForkBranch,
   sendAction,
   sendActionStream,
   sendDiscussion,
   sendKpOocChat,
   swipeLastNarration,
+  updateRoomSettings,
 } from "../api/game";
 import type { RoomMessage, RoomView } from "../api/types";
 import { useAppStore } from "../stores/appStore";
@@ -168,6 +173,14 @@ export default function GameStage({
   const [feedbackScores, setFeedbackScores] = useState<Record<string, number>>({});
   const [feedbackComment, setFeedbackComment] = useState("");
   const [feedbackSent, setFeedbackSent] = useState(false);
+  const [forkConfirmOpen, setForkConfirmOpen] = useState(false);
+  const [forkDirection, setForkDirection] = useState("");
+  const [storyChainEnabled, setStoryChainEnabled] = useState<boolean | null>(null);
+  const [storyChainCanEnable, setStoryChainCanEnable] = useState<boolean>(true);
+  const [storyChainDisabledReason, setStoryChainDisabledReason] = useState<string>("");
+  const [temporaryBranchEnabled, setTemporaryBranchEnabled] = useState<boolean>(true);
+  const [temporaryBranchAllowed, setTemporaryBranchAllowed] = useState<boolean>(true);
+  const [savingSettings, setSavingSettings] = useState(false);
   const messagesRef = useRef<HTMLDivElement | null>(null);
   const seenDiceRef = useRef<Set<number> | null>(null);
   const notebook = useNotebook(
@@ -178,6 +191,20 @@ export default function GameStage({
     (item) => item.member_id === room.current_member_id
   );
   const isGmHost = Boolean(room.dm_mode && currentMember?.role === "gm");
+  const isRoomHost = Boolean(
+    currentMember && (currentMember.role === "host" || currentMember.role === "gm")
+  );
+  const storyChainAllowed =
+    storyChainEnabled === null
+      ? room.state?.story_chain_enabled === true
+      : storyChainEnabled;
+  const effectiveStoryChainDisabledReason =
+    storyChainDisabledReason ||
+    String(
+      (room.state as Record<string, unknown> | undefined)
+        ?.story_chain_disabled_reason || ""
+    ) ||
+    "当前房间设置未开启新故事链路生成，可在房间设置中开启";
   const masterLabel = gmLabel(room.ruleset?.id);
   const messages = room.messages || [];
   const visibleMessages = useMemo(
@@ -225,6 +252,71 @@ export default function GameStage({
   const actionEntities = Array.isArray(actionOptionsPayload.entities)
     ? actionOptionsPayload.entities.filter((item) => item && item.label && item.action)
     : [];
+
+  useEffect(() => {
+    if (!isRoomHost) return;
+    let cancelled = false;
+    getRoomSettings(roomId, profileId)
+      .then((data) => {
+        if (!cancelled) {
+          setStoryChainEnabled(Boolean(data.story_chain_enabled));
+          setStoryChainCanEnable(data.story_chain_can_enable !== false);
+          setStoryChainDisabledReason(
+            String(data.story_chain_disabled_reason || "")
+          );
+          setTemporaryBranchEnabled(data.temporary_branch_enabled !== false);
+          setTemporaryBranchAllowed(data.temporary_branch_allowed !== false);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId, profileId, isRoomHost, room.last_seq]);
+
+  const toggleStoryChainSetting = async (checked: boolean) => {
+    if (!isRoomHost || savingSettings) return;
+    setSavingSettings(true);
+    setStoryChainEnabled(checked);
+    setError("");
+    try {
+      const data = await updateRoomSettings(roomId, profileId, {
+        story_chain_enabled: checked,
+      });
+      setStoryChainEnabled(Boolean(data.story_chain_enabled));
+      setStoryChainCanEnable(data.story_chain_can_enable !== false);
+      setStoryChainDisabledReason(
+        String(data.story_chain_disabled_reason || "")
+      );
+    } catch (err) {
+      setStoryChainEnabled(!checked);
+      setError(err instanceof Error ? err.message : "保存房间设置失败");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const toggleTemporaryBranchSetting = async (checked: boolean) => {
+    if (!isRoomHost || savingSettings) return;
+    setSavingSettings(true);
+    setTemporaryBranchEnabled(checked);
+    setError("");
+    try {
+      const data = await updateRoomSettings(roomId, profileId, {
+        temporary_branch_enabled: checked,
+      });
+      setTemporaryBranchEnabled(data.temporary_branch_enabled !== false);
+      setTemporaryBranchAllowed(data.temporary_branch_allowed !== false);
+      setStoryChainDisabledReason(
+        String(data.story_chain_disabled_reason || storyChainDisabledReason)
+      );
+    } catch (err) {
+      setTemporaryBranchEnabled(!checked);
+      setError(err instanceof Error ? err.message : "保存房间设置失败");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   useRoomSocket(
     roomId,
@@ -359,6 +451,107 @@ export default function GameStage({
   const submitComposer = async (event: FormEvent) => {
     event.preventDefault();
     await submitAction(text);
+  };
+
+  const branchView = (room.state?.dynamic_branch || {}) as {
+    active?: {
+      branch_id?: string;
+      mode?: string;
+      role?: string;
+      status?: string;
+      node_titles?: string[];
+      turns?: number;
+      turns_remaining?: number;
+      continuations?: number;
+      archived_count?: number;
+      can_rollback?: boolean;
+      rollback_blocked_reason?: string;
+      branch_facts?: Array<{
+        id?: string;
+        kind?: string;
+        title?: string;
+        text?: string;
+      }>;
+    } | null;
+    recent?: Array<{
+      branch_id?: string;
+      mode?: string;
+      status?: string;
+      summary?: string;
+    }>;
+  };
+  const activeBranch = branchView.active || null;
+  const isNewDirection =
+    Boolean(activeBranch) &&
+    (activeBranch?.mode === "fork" || activeBranch?.mode === "ending");
+  const chainViewState = (room.state?.story_chains || {}) as {
+    chains?: Array<{
+      chain_id?: string;
+      status?: string;
+      summary?: string;
+      play_mode?: string;
+    }>;
+  };
+  const pendingChains = (chainViewState.chains || []).filter(
+    (item) => item?.status === "generating"
+  );
+
+  const confirmForkBranch = async () => {
+    const direction = (forkDirection || text).trim();
+    if (!direction || sending || !storyChainAllowed) return;
+    setSending(true);
+    setError("");
+    try {
+      const view = await forkBranch(roomId, profileId, direction);
+      onRoomUpdate(view);
+      setForkConfirmOpen(false);
+      setForkDirection("");
+      setText("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "开启新走向失败");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const confirmEndFork = async () => {
+    if (sending) return;
+    if (
+      !window.confirm(
+        "确认收束新走向？系统会生成本次新走向的结局并结束本局，此操作不可撤销。"
+      )
+    ) {
+      return;
+    }
+    setSending(true);
+    setError("");
+    try {
+      const view = await endForkBranch(roomId, profileId, text.trim());
+      onRoomUpdate(view);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "收束新走向失败");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const confirmRollbackFork = async () => {
+    if (sending || !activeBranch?.can_rollback) return;
+    if (
+      !window.confirm("确认回滚新走向？将丢弃本次新走向并恢复原主线方向。")
+    ) {
+      return;
+    }
+    setSending(true);
+    setError("");
+    try {
+      const view = await rollbackForkBranch(roomId, profileId);
+      onRoomUpdate(view);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "回滚新走向失败");
+    } finally {
+      setSending(false);
+    }
   };
 
   const submitDiscussion = async (event: FormEvent) => {
@@ -598,6 +791,134 @@ export default function GameStage({
                 提交
               </button>
             </form>
+          </section>
+        )}
+
+        {tab === "action" && !ended && !isGmHost && pendingChains.length > 0 && (
+          <section className="prompt-banner branch-banner">
+            <div className="prompt-title">新故事链路异步生成中</div>
+            <div className="muted branch-meta">
+              {pendingChains
+                .map((item) => item.summary || "新的方向")
+                .join("、")}
+              。生成期间可继续当前行动，完成后通过事件接入。
+            </div>
+          </section>
+        )}
+
+        {tab === "action" && !ended && !isGmHost && activeBranch && (
+          <section className="prompt-banner branch-banner">
+            <div className="prompt-title">
+              {isNewDirection
+                ? "新走向进行中（同一故事世界，不必回到原主线）"
+                : "临时分支进行中（结束后返回原主线）"}
+            </div>
+            <div className="muted branch-meta">
+              {(activeBranch.node_titles || []).join(" → ") || "生成中"} · 已行动{" "}
+              {activeBranch.turns || 0} 回合 · 剩余{" "}
+              {activeBranch.turns_remaining ?? "?"} 回合
+              {isNewDirection
+                ? ` · 续写 ${activeBranch.continuations || 0} 次 · 原主线归档 ${
+                    activeBranch.archived_count || 0
+                  } 节点`
+                : ""}
+            </div>
+            {isNewDirection &&
+              (activeBranch.branch_facts || []).length > 0 && (
+                <ul className="branch-facts">
+                  {(activeBranch.branch_facts || []).map((fact) => (
+                    <li key={fact.id || fact.text}>
+                      【{fact.kind || "clue"}】{fact.title || ""}：{fact.text || ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            {isNewDirection && (
+              <div className="prompt-options">
+                <button
+                  type="button"
+                  className="ghost-btn tiny"
+                  disabled={sending}
+                  title="由动态分支 Agent 生成本次新走向的结局并结束本局"
+                  onClick={() => void confirmEndFork()}
+                >
+                  收束为新结局
+                </button>
+                <button
+                  type="button"
+                  className="ghost-btn tiny"
+                  disabled={sending || !activeBranch.can_rollback}
+                  title={
+                    activeBranch.rollback_blocked_reason ||
+                    "恢复原主线方向（仅未产生不可逆结果前可用）"
+                  }
+                  onClick={() => void confirmRollbackFork()}
+                >
+                  回滚原主线
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "action" && !ended && !isGmHost && !activeBranch && (
+          <section className="prompt-banner branch-banner">
+            {!forkConfirmOpen ? (
+              <div className="prompt-options">
+                <button
+                  type="button"
+                  className="ghost-btn tiny"
+                  disabled={sending || !storyChainAllowed}
+                  title={
+                    storyChainAllowed
+                      ? "在同一故事世界与状态下开启新的主线方向；原主线未走完节点归档"
+                      : effectiveStoryChainDisabledReason
+                  }
+                  onClick={() => {
+                    if (!storyChainAllowed) return;
+                    setForkDirection(text);
+                    setForkConfirmOpen(true);
+                  }}
+                >
+                  开启新走向
+                </button>
+                <span className="muted">
+                  新走向沿用当前故事世界与状态，不必回到原主线
+                </span>
+              </div>
+            ) : (
+              <div className="fork-confirm">
+                <div className="prompt-title">
+                  开启新走向：离开当前主线方向，原主线未走完的节点将归档
+                </div>
+                <textarea
+                  className="fork-direction-input"
+                  value={forkDirection}
+                  onChange={(event) => setForkDirection(event.target.value)}
+                  placeholder="描述你想开启的新方向，例如：不再追查灯塔主线，转而深入港口走私线…"
+                  rows={2}
+                  disabled={sending}
+                />
+                <div className="prompt-options">
+                  <button
+                    type="button"
+                    className="primary-btn small"
+                    disabled={sending || !forkDirection.trim()}
+                    onClick={() => void confirmForkBranch()}
+                  >
+                    确认开启新走向
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost-btn tiny"
+                    disabled={sending}
+                    onClick={() => setForkConfirmOpen(false)}
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
@@ -841,6 +1162,46 @@ export default function GameStage({
             onRoomUpdate={onRoomUpdate}
             refreshKey={room.last_seq}
           />
+        )}
+        {isRoomHost && (
+          <section className="panel side-card">
+            <h3>房间设置</h3>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={storyChainAllowed}
+                disabled={savingSettings || ended || !storyChainCanEnable}
+                title={
+                  storyChainCanEnable
+                    ? ""
+                    : effectiveStoryChainDisabledReason
+                }
+                onChange={(event) =>
+                  void toggleStoryChainSetting(event.target.checked)
+                }
+              />
+              开启持久新故事链路 / 新结局
+            </label>
+            <p className="muted">
+              {storyChainCanEnable
+                ? "生成式调查默认开启；饰演模式策略关闭（仅保留临时发散与既有结局）；预设默认关闭。"
+                : effectiveStoryChainDisabledReason}
+            </p>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={temporaryBranchEnabled}
+                disabled={savingSettings || ended || !temporaryBranchAllowed}
+                onChange={(event) =>
+                  void toggleTemporaryBranchSetting(event.target.checked)
+                }
+              />
+              允许临时发散分支
+            </label>
+            <p className="muted">
+              临时分支不改正史与角色钩子，返回原主线与既有结局。
+            </p>
+          </section>
         )}
         <ItemsPanel
           roomId={roomId}

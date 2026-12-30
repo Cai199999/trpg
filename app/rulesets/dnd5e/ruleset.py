@@ -923,6 +923,37 @@ class DnD5eRuleSet:
                 handler_key="resolve_node",
             ),
             ToolSpec(
+                name="propose_story_chain",
+                description=(
+                    "主持 Agent 判定玩家交互触发故事链路事件时使用：请求异步生成一条新的故事链路"
+                    "（同一故事世界与状态，不分段直接生成；继承玩法模式与角色信息可见性）。"
+                    "只传 action 新方向、reason 触发理由与 evidence 玩家行动/状态证据；"
+                    "系统立即返回 queued 并在后台生成，成功/失败通过事件与链状态广播；"
+                    "临时侧场景继续用 dynamic_node，不要用本工具。"
+                ),
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "action": {
+                            "type": "string",
+                            "description": "新故事链路方向（玩家可见描述，不超过 200 字）",
+                        },
+                        "reason": {
+                            "type": "string",
+                            "description": "主持判定触发的理由（例如玩家明确转向新目标）",
+                        },
+                        "evidence": {
+                            "type": "string",
+                            "description": "触发证据：玩家原话/刚发生的事件或状态变化",
+                        },
+                    },
+                    "required": ["action"],
+                    "additionalProperties": True,
+                },
+                handler_key="propose_story_chain",
+            ),
+
+            ToolSpec(
                 name="ask_player",
                 description=(
                     "当不确定玩家意图、或需要玩家做一个明确决定时，"

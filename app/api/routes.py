@@ -18,6 +18,8 @@ from app.api.schemas import (
     AnswerQuestionRequest,
     AuthLoginRequest,
     AuthRegisterRequest,
+    BranchEndRequest,
+    BranchForkRequest,
     CharacterChatRequest,
     CharacterFavoriteRequest,
     GMMessageRequest,
@@ -158,7 +160,7 @@ def start_session(session_id: int) -> dict:
 
 @router.post("/sessions/{session_id}/actions")
 def submit_action(session_id: int, payload: ActionRequest) -> dict:
-    return asdict(service.act(session_id, payload.text))
+    return asdict(service.act(session_id, payload.text, trace_id=payload.trace_id))
 
 
 @router.get("/sessions/{session_id}")
@@ -1044,7 +1046,58 @@ def room_action(
             visibility=payload.visibility,
             scene_id=payload.scene_id,
             choice=payload.choice,
+            trace_id=payload.trace_id,
         )
+    )
+
+
+@router.post("/rooms/{room_id}/branches/fork")
+def room_branch_fork(
+    room_id: int,
+    payload: BranchForkRequest,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    """玩家确认开启新走向：同一故事世界与状态下生成新的主线方向，原线归档。"""
+    return asdict(
+        service.start_fork_branch(
+            room_id, payload.action, profile_id=profile_id
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/branches/end")
+def room_branch_end(
+    room_id: int,
+    payload: BranchEndRequest,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    """收束当前新走向：动态分支 Agent 生成新的 generated 结局。"""
+    return asdict(
+        service.end_fork_branch(
+            room_id, payload.action, profile_id=profile_id
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/branches/rollback")
+def room_branch_rollback(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    """有限回滚新走向：仅在未产生不可逆结果前恢复原主线方向。"""
+    return asdict(
+        service.rollback_fork_branch(room_id, profile_id=profile_id)
+    )
+
+
+@router.post("/rooms/{room_id}/branches/pending/cancel")
+def room_branch_pending_cancel(
+    room_id: int,
+    profile_id: int | None = Query(default=None),
+) -> dict:
+    """取消尚未完成的异步故事链路生成任务。"""
+    return asdict(
+        service.cancel_pending_story_chain(room_id, profile_id=profile_id)
     )
 
 
@@ -1077,6 +1130,7 @@ def room_action_stream(
                     scene_id=payload.scene_id,
                     on_delta=lambda text: events.put(("delta", {"text": text})),
                     choice=payload.choice,
+                    trace_id=payload.trace_id,
                 )
                 events.put(("done", {"view": asdict(view)}))
             except GameError as exc:
@@ -1414,10 +1468,376 @@ def quality_platform_subplatforms() -> dict:
 
 @router.get("/quality-platform/summary")
 def quality_platform_summary() -> dict:
-    """数据子中台总览：制品/评测/脱敏经验、回归与试玩统计。"""
+    """数据子中台总览：制品/评测/脱敏经验、回归、试玩与故事链路评测统计。"""
+    from app.application import story_chain_eval_platform
+
     payload = narrative_platform.summary()
     payload["narrative_playtests"] = narrative_playtest_service.summary()
+    payload["story_chain_evaluations"] = story_chain_eval_platform.summary()
+    from app.application.non_narrative_eval_platform import (
+        NonNarrativeEvaluationPlatform,
+    )
+
+    payload["non_narrative"] = NonNarrativeEvaluationPlatform().summary()
+    from app.application import semantic_review_platform
+
+    payload["semantic_review"] = semantic_review_platform.summary()
+    from app.application import rag_log_service
+
+    payload["rag_logs"] = rag_log_service.summary()
+    from app.application.flywheel_calibration_service import calibrate_baselines
+
+    payload["baseline_calibration"] = calibrate_baselines()["summary"]
     return payload
+
+
+@router.get("/quality-platform/baselines/calibration")
+def quality_platform_baseline_calibration() -> dict:
+    """飞轮基线新鲜度/样本量与阈值校准建议（只读报告）。"""
+    from app.application.flywheel_calibration_service import calibrate_baselines
+
+    return calibrate_baselines()
+
+
+@router.get("/quality-platform/semantic-reviews")
+def quality_platform_semantic_reviews(
+    room_id: int | None = Query(default=None, gt=0),
+    status: str = Query(default="", max_length=16),
+    window_days: int = Query(default=30, ge=0, le=365),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict:
+    """运行期语义一致性审核记录：汇总、按日趋势与最近样本。"""
+    from app.application import semantic_review_platform
+
+    return {
+        "schema_version": semantic_review_platform.SCHEMA_VERSION,
+        "summary": semantic_review_platform.summary(
+            window_days=window_days if window_days > 0 else None
+        ),
+        "items": semantic_review_platform.list_records(
+            room_id=room_id, status=status, limit=limit
+        ),
+    }
+
+
+@router.get("/quality-platform/rag-logs")
+def quality_platform_rag_logs(
+    room_id: int | None = Query(default=None, gt=0),
+    turn_id: str = Query(default="", max_length=32),
+    phase: str = Query(default="", max_length=24),
+    scope: str = Query(default="", max_length=16),
+    node_id: str = Query(default="", max_length=64),
+    chain_id: str = Query(default="", max_length=64),
+    status: str = Query(default="", max_length=16),
+    window_days: int = Query(default=30, ge=0, le=365),
+    limit: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> dict:
+    """RAG 检索结构化日志：趋势汇总与最近记录（脱敏查询/事件 ID/各阶段计数）。"""
+    from app.application import rag_log_service
+    from app.config import settings
+
+    effective_window = window_days if window_days > 0 else None
+    return {
+        "schema_version": rag_log_service.SCHEMA_VERSION,
+        "retention_days": int(settings.rag_log_retention_days),
+        "summary": rag_log_service.summary(
+            window_days=effective_window, room_id=room_id
+        ),
+        "items": rag_log_service.list_logs(
+            room_id=room_id,
+            turn_id=turn_id,
+            phase=phase,
+            scope=scope,
+            node_id=node_id,
+            chain_id=chain_id,
+            status=status,
+            window_days=effective_window,
+            limit=limit,
+            offset=offset,
+        ),
+    }
+
+
+@router.get("/quality-platform/rag-logs/{log_id}")
+def quality_platform_rag_log_detail(log_id: int) -> dict:
+    from app.application import rag_log_service
+
+    log = rag_log_service.get_log(log_id)
+    if log is None:
+        raise GameError("RAG_LOG_NOT_FOUND", "检索日志不存在", 404)
+    return {"schema_version": rag_log_service.SCHEMA_VERSION, "log": log}
+
+
+@router.post("/quality-platform/rag-logs/{log_id}/replay")
+def quality_platform_rag_log_replay(
+    log_id: int, payload: dict | None = None
+) -> dict:
+    """基于已存储日志离线回放 hit/dedupe/inject/use 各环节（幂等，不重跑检索）。"""
+    from app.application import rag_log_service
+
+    body = dict(payload or {})
+    expected_raw = body.get("expected_seqs") or []
+    expected = [
+        int(item)
+        for item in expected_raw
+        if str(item).strip().lstrip("-").isdigit()
+    ]
+    top_k = body.get("top_k")
+    return rag_log_service.replay_log(
+        log_id,
+        expected_seqs=expected,
+        top_k=int(top_k) if top_k is not None else None,
+    )
+
+
+@router.get("/quality-platform/agent-jobs")
+def quality_platform_agent_jobs(
+    room_id: int | None = Query(default=None, gt=0),
+    kind: str = Query(default="", max_length=32),
+    status: str = Query(default="", max_length=16),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict:
+    """持久 Agent 任务 outbox 观测：状态/优先级/重试/结果。"""
+    from app.application.agent_job_service import list_jobs
+
+    return {
+        "schema_version": "agent_jobs.v1",
+        "items": list_jobs(
+            room_id=room_id, kind=kind, status=status, limit=limit
+        ),
+    }
+
+
+@router.post("/quality-platform/agent-jobs/{job_id}/cancel")
+def quality_platform_agent_job_cancel(job_id: int) -> dict:
+    """取消持久 Agent 任务：pending 直接 cancelled；processing 置取消标记。"""
+    from app.application.agent_job_service import cancel_job
+
+    job = cancel_job(job_id)
+    if job is None:
+        raise GameError("AGENT_JOB_NOT_FOUND", "Agent 任务不存在", 404)
+    return {"schema_version": "agent_jobs.v1", "job": job}
+
+
+@router.get("/quality-platform/agent-runs")
+def quality_platform_agent_runs(
+    room_id: int | None = Query(default=None, gt=0),
+    status: str = Query(default="", max_length=16),
+    kind: str = Query(default="", max_length=32),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict:
+    """P1-1 Agent Runtime 运行观测：状态机节点/版本/耗时/错误。"""
+    from app.application.agent_runtime_service import AgentRuntimeService
+
+    return {
+        "schema_version": "agent_runs.v1",
+        "items": AgentRuntimeService().list_runs(
+            room_id=room_id, status=status, kind=kind, limit=limit
+        ),
+    }
+
+
+@router.get("/quality-platform/agent-runs/{run_id}")
+def quality_platform_agent_run_detail(run_id: int) -> dict:
+    """单次 run 的类型化状态、节点产物与 checkpoint 时间线。"""
+    from app.application.agent_runtime_service import AgentRuntimeService
+
+    detail = AgentRuntimeService().get_run_detail(run_id)
+    if detail is None:
+        raise GameError("AGENT_RUN_NOT_FOUND", "Agent 运行不存在", 404)
+    return detail
+
+
+@router.get("/quality-platform/agent-runs/{run_id}/replay")
+def quality_platform_agent_run_replay(run_id: int) -> dict:
+    """只读重放：按 checkpoint 还原节点时间线并校验状态版本一致性。"""
+    from app.application.agent_runtime_service import AgentRuntimeService
+
+    replay = AgentRuntimeService().replay_run(run_id)
+    if replay is None:
+        raise GameError("AGENT_RUN_NOT_FOUND", "Agent 运行不存在", 404)
+    return replay
+
+
+@router.post("/quality-platform/agent-runs/{run_id}/cancel")
+def quality_platform_agent_run_cancel(run_id: int) -> dict:
+    """取消运行中的 Agent run（协作式取消，下一个节点边界回滚并置 cancelled）。"""
+    from app.application.agent_runtime_service import AgentRuntimeService
+
+    runtime_service = AgentRuntimeService()
+    run = runtime_service.request_cancel(run_id)
+    if run is None:
+        raise GameError("AGENT_RUN_NOT_FOUND", "Agent 运行不存在", 404)
+    return {"schema_version": "agent_runs.v1", "run": run}
+
+
+@router.post("/quality-platform/agent-runs/{run_id}/retry")
+def quality_platform_agent_run_retry(run_id: int) -> dict:
+    """重试失败/中断的 run：从失败节点（或指定 from_node）重置并进入 running。"""
+    from app.application.agent_runtime_service import AgentRuntimeService
+
+    run = AgentRuntimeService().retry_run(run_id)
+    if run is None:
+        raise GameError("AGENT_RUN_NOT_FOUND", "Agent 运行不存在", 404)
+    return {
+        "schema_version": "agent_runs.v1",
+        "run": {key: value for key, value in run.items() if key != "state"},
+        "resume_node": run.get("current_node"),
+    }
+
+
+@router.post("/quality-platform/agent-runs/{run_id}/resume")
+def quality_platform_agent_run_resume(run_id: int) -> dict:
+    """恢复被中断的 run：从当前被中断节点继续。"""
+    from app.application.agent_runtime_service import AgentRuntimeService
+
+    run = AgentRuntimeService().resume_run(run_id)
+    if run is None:
+        raise GameError("AGENT_RUN_NOT_FOUND", "Agent 运行不存在", 404)
+    return {
+        "schema_version": "agent_runs.v1",
+        "run": {key: value for key, value in run.items() if key != "state"},
+        "resume_node": run.get("current_node"),
+    }
+
+
+@router.post("/quality-platform/agent-runs/recover")
+def quality_platform_agent_runs_recover(
+    room_id: int | None = Query(default=None, gt=0),
+) -> dict:
+    """回收超时/崩溃遗留的 running run（置 interrupted/cancelled，可重试/恢复）。"""
+    from app.application.agent_runtime_service import AgentRuntimeService
+
+    recovered = AgentRuntimeService().recover_stale_runs(room_id=room_id)
+    return {
+        "schema_version": "agent_runs.v1",
+        "recovered": recovered,
+        "count": len(recovered),
+    }
+
+
+@router.get("/quality-platform/tool-policy")
+def quality_platform_tool_policy() -> dict:
+    """P1-2 工具权限元数据与处理器插件观测（只读数据表）。"""
+    from app.tools.plugins import tool_plugin_summary
+    from app.tools.policy import TOOL_METADATA
+
+    return {
+        "schema_version": "tool_policy.v1",
+        "tools": [
+            metadata.to_dict()
+            for metadata in sorted(
+                TOOL_METADATA.values(), key=lambda item: item.name
+            )
+        ],
+        "plugins": tool_plugin_summary(),
+    }
+
+
+@router.get("/quality-platform/prompts")
+def quality_platform_prompts() -> dict:
+    """P1-3 Prompt 模板注册表：template_id / version / hash。"""
+    from app.config import settings
+    from app.domain.prompt_registry import list_prompt_templates
+
+    return {
+        "schema_version": "prompt_registry.v1",
+        "templates": list_prompt_templates(),
+        "configured_versions": {
+            "host_agent": settings.host_agent_prompt_version,
+            "story_generation": settings.story_generation_prompt_version,
+        },
+    }
+
+
+@router.get("/quality-platform/prompt-usage")
+def quality_platform_prompt_usage(
+    room_id: int | None = Query(default=None, gt=0),
+    purpose: str = Query(default="", max_length=80),
+    agent: str = Query(default="", max_length=80),
+    template_id: str = Query(default="", max_length=120),
+    limit: int = Query(default=5000, ge=1, le=10000),
+) -> dict:
+    """P1-3 Prompt 用量归因：模板版本/hash、agent/phase/model/budget 与 token 汇总。"""
+    from app.application.llm_usage_service import prompt_usage_summary
+
+    return prompt_usage_summary(
+        room_id=room_id,
+        purpose=purpose,
+        agent=agent,
+        template_id=template_id,
+        limit=limit,
+    )
+
+
+@router.get("/quality-platform/budget-policies")
+def quality_platform_budget_policies(
+    enabled_only: bool = Query(default=False),
+    scope_type: str = Query(default="", max_length=16),
+) -> dict:
+    """P1-4 LLM 预算策略列表。"""
+    from app.application.budget_service import BudgetService
+
+    return {
+        "schema_version": "budget_policies.v1",
+        "items": BudgetService().list_policies(
+            enabled_only=enabled_only, scope_type=scope_type
+        ),
+    }
+
+
+@router.post("/quality-platform/budget-policies")
+def quality_platform_budget_policy_upsert(payload: dict) -> dict:
+    """新增/更新预算策略：scope_type/scope_id/window/max_tokens/max_cost_usd/
+    enforcement(warn|degrade|reject)/degrade_max_tokens/enabled/note。"""
+    from app.application.budget_service import BudgetService
+
+    body = dict(payload or {})
+    policy = BudgetService().upsert_policy(
+        scope_type=str(body.get("scope_type") or ""),
+        scope_id=str(body.get("scope_id") or ""),
+        window=str(body.get("window") or "hour"),
+        max_tokens=int(body.get("max_tokens") or 0),
+        max_cost_usd=float(body.get("max_cost_usd") or 0.0),
+        enforcement=str(body.get("enforcement") or "warn"),
+        degrade_max_tokens=int(body.get("degrade_max_tokens") or 256),
+        enabled=bool(body.get("enabled", True)),
+        note=str(body.get("note") or ""),
+    )
+    return {"schema_version": "budget_policies.v1", "policy": policy}
+
+
+@router.delete("/quality-platform/budget-policies/{policy_id}")
+def quality_platform_budget_policy_delete(policy_id: int) -> dict:
+    from app.application.budget_service import BudgetService
+
+    if not BudgetService().delete_policy(policy_id):
+        raise GameError("BUDGET_POLICY_NOT_FOUND", "预算策略不存在", 404)
+    return {"schema_version": "budget_policies.v1", "deleted": int(policy_id)}
+
+
+@router.get("/quality-platform/cost-budget")
+def quality_platform_cost_budget(
+    days: int = Query(default=7, ge=1, le=90),
+    room_id: int | None = Query(default=None, gt=0),
+) -> dict:
+    """P1-4 质量中台成本/预算趋势：按日 token/cost、预算告警与命中。"""
+    from app.application.budget_service import budget_cost_trends
+
+    return budget_cost_trends(days=days, room_id=room_id)
+
+
+@router.get("/quality-platform/traces")
+def quality_platform_traces(
+    room_id: int | None = Query(default=None, gt=0),
+    trace_id: str = Query(default="", max_length=80),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    """P1-4 统一 Trace 查询：事件/用量/快照/Runtime/RAG/任务/A2A/预算告警。"""
+    from app.application.trace_service import trace_summary
+
+    return trace_summary(room_id=room_id, trace_id=trace_id, limit=limit)
 
 
 @router.get("/quality-platform/llm-usage")
@@ -1451,6 +1871,73 @@ def quality_platform_branch_evaluate(payload: dict) -> dict:
     body = dict(payload or {})
     use_llm = body.pop("use_llm", None)
     return evaluate_branch_bundle(body, use_llm=use_llm)
+
+
+@router.post("/quality-platform/story-chain-evaluations")
+def quality_platform_story_chain_evaluate(payload: dict) -> dict:
+    """故事链路测评：链级质量门禁 + 可选 LLM rubric，并写入测试中台。"""
+    from app.application.story_chain_eval_platform import evaluate_bundle
+
+    body = dict(payload or {})
+    use_llm = body.pop("use_llm", None)
+    persist = body.pop("persist", True)
+    room_id = body.pop("room_id", None)
+    return evaluate_bundle(
+        body,
+        use_llm=use_llm,
+        persist=bool(persist),
+        room_id=room_id,
+    )
+
+
+@router.get("/quality-platform/story-chain-evaluations")
+def quality_platform_story_chain_evaluations(
+    room_id: int | None = Query(default=None, gt=0),
+    chain_id: str = Query(default="", max_length=80),
+    mode: str = Query(default="", max_length=24),
+    play_mode: str = Query(default="", max_length=24),
+    limit: int = Query(default=50, ge=1, le=500),
+) -> dict:
+    """故事链路测试中台：链评测汇总与最近记录。"""
+    from app.application import story_chain_eval_platform
+
+    return {
+        "schema_version": story_chain_eval_platform.SCHEMA_VERSION,
+        "summary": story_chain_eval_platform.summary(),
+        "items": story_chain_eval_platform.list_evaluations(
+            room_id=room_id,
+            chain_id=chain_id,
+            mode=mode,
+            play_mode=play_mode,
+            limit=limit,
+        ),
+    }
+
+
+@router.post("/quality-platform/story-chain-evaluations/rooms/{room_id}")
+def quality_platform_story_chain_evaluate_room(
+    room_id: int, payload: dict | None = None
+) -> dict:
+    """对实际房间的基线根链或运行期新链执行链级评测并入库。"""
+    from app.application.story_chain_eval_platform import evaluate_room_chain
+
+    body = dict(payload or {})
+    use_llm = body.pop("use_llm", None)
+    chain_id = str(body.pop("chain_id", "") or "")
+    persist = body.pop("persist", True)
+    return evaluate_room_chain(
+        room_id,
+        chain_id,
+        use_llm=use_llm,
+        persist=bool(persist),
+    )
+
+
+@router.get("/quality-platform/story-chain-evaluations/{evaluation_id}")
+def quality_platform_story_chain_evaluation_detail(evaluation_id: int) -> dict:
+    from app.application.story_chain_eval_platform import get_evaluation
+
+    return get_evaluation(evaluation_id)
 
 
 @router.post("/quality-platform/evaluations")
@@ -1700,6 +2187,109 @@ def quality_platform_playtests(
 @router.get("/quality-platform/playtests/{playtest_id}")
 def quality_platform_playtest_detail(playtest_id: int) -> dict:
     return narrative_playtest_service.get_report(playtest_id)
+
+
+@router.post("/quality-platform/experiences/auto-promote")
+def quality_platform_experiences_auto_promote(
+    payload: dict | None = None,
+) -> dict:
+    """按出现次数自动将 candidate 经验卡推进为 validated。"""
+    from app.application.narrative_experience_service import (
+        NarrativeExperienceService,
+    )
+
+    body = dict(payload or {})
+    return NarrativeExperienceService().auto_promote_candidates(
+        min_occurrences=body.get("min_occurrences")
+    )
+
+
+@router.post("/quality-platform/experiences/backfill-feedback")
+def quality_platform_experiences_backfill_feedback(
+    payload: dict | None = None,
+) -> dict:
+    """把历史反馈记录幂等回填为候选经验卡（可用 dry_run 预览）。"""
+    from app.application.feedback_experience_service import (
+        backfill_existing_feedback,
+    )
+
+    body = dict(payload or {})
+    return backfill_existing_feedback(dry_run=bool(body.get("dry_run")))
+
+
+@router.get("/quality-platform/experiments/assignment")
+def quality_platform_experiment_assignment(
+    experiment_id: str = Query(..., min_length=1, max_length=80),
+    room_id: int = Query(..., gt=0),
+) -> dict:
+    """A/B 实验稳定分桶：同一实验同一房间始终落到同一变体。"""
+    from app.application.quality_experiment_service import assign_variant
+
+    return assign_variant(experiment_id, room_id)
+
+
+@router.post("/quality-platform/experiments/ab-compare")
+def quality_platform_experiment_ab_compare(payload: dict) -> dict:
+    """比较 A/B 两组评测集合，返回 winner 与回归决策建议。"""
+    from app.application.quality_experiment_service import compare_variants
+
+    body = dict(payload or {})
+    return compare_variants(
+        str(body.get("experiment_id") or ""),
+        [int(item) for item in (body.get("variant_a_evaluation_ids") or [])],
+        [int(item) for item in (body.get("variant_b_evaluation_ids") or [])],
+    )
+
+
+@router.post("/quality-platform/e2e/run")
+def quality_platform_e2e_run(payload: dict | None = None) -> dict:
+    """自动运行 UI/端到端验收脚本（默认 mock，独立临时库）并返回报告摘要。"""
+    from app.application.ui_e2e_service import run_ui_e2e
+
+    body = dict(payload or {})
+    return run_ui_e2e(
+        mock=bool(body.get("mock", True)),
+        scenario=str(body.get("scenario") or "custom"),
+        timeout_seconds=int(body.get("timeout_seconds") or 300),
+    )
+
+
+@router.post("/quality-platform/e2e/browser-smoke")
+def quality_platform_e2e_browser_smoke(payload: dict | None = None) -> dict:
+    """真实浏览器 UI 冒烟（playwright-core + 本地 Chromium），默认访问本地 Portal。"""
+    from app.application.ui_e2e_service import run_browser_smoke
+
+    body = dict(payload or {})
+    return run_browser_smoke(
+        base_url=str(body.get("base_url") or "http://127.0.0.1:8900"),
+        timeout_seconds=int(body.get("timeout_seconds") or 120),
+    )
+
+
+@router.post("/quality-platform/tuning/analyze")
+def quality_platform_tuning_analyze() -> dict:
+    """质量自动调优分析：输出经验/提示词/平台维度调优建议。"""
+    from app.application.quality_tuning_service import analyze
+
+    return analyze()
+
+
+@router.post("/quality-platform/tuning/apply")
+def quality_platform_tuning_apply() -> dict:
+    """应用安全自动调优动作：经验卡验证/激活/退役，不改提示词或模型。"""
+    from app.application.quality_tuning_service import apply_safe
+
+    return apply_safe()
+
+
+@router.get("/quality-platform/non-narrative-evaluations")
+def quality_platform_non_narrative_evaluations() -> dict:
+    """非叙事维度测试中台：规则正确性、多人协作、UI E2E 与性能观测。"""
+    from app.application.non_narrative_eval_platform import (
+        NonNarrativeEvaluationPlatform,
+    )
+
+    return NonNarrativeEvaluationPlatform().summary()
 
 
 @router.get("/quality-platform/other-evaluations")

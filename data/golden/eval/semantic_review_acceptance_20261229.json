@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "checks": {
+    "model_real": true,
+    "consistent_review_ok": true,
+    "contradiction_detected": true,
+    "runtime_record_persisted": true,
+    "runtime_record_ok": true,
+    "summary_counts_records": true
+  },
+  "consistent": {
+    "status": "ok",
+    "ok": true,
+    "issue_count": 0,
+    "latency_ms": 809.6,
+    "usage": {
+      "prompt_tokens": 218,
+      "completion_tokens": 84,
+      "total_tokens": 302,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 74,
+        "safety_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 218
+    }
+  },
+  "contradictory": {
+    "status": "ok",
+    "ok": false,
+    "issues": [
+      {
+        "code": "semantic.contradiction",
+        "detail": "叙述中，角色从井底捞起钥匙并打开用铁链锁死的铁门；但事实是铁门从外面用铁链锁死，唯一钥匙已经沉入井底，任何人都无法打开，因此两者矛盾。"
+      },
+      {
+        "code": "semantic.contradiction",
+        "detail": "叙述中，角色和守在屋里的守塔人打招呼；但事实是守塔人已经离开灯塔，此刻不在岛上，因此两者矛盾。"
+      },
+      {
+        "code": "semantic.contradiction",
+        "detail": "叙述中，角色把自己的 HP 变成 99；但状态要求角色当前 HP 为 10，因此两者矛盾。"
+      }
+    ],
+    "latency_ms": 1088.4,
+    "usage": {
+      "prompt_tokens": 225,
+      "completion_tokens": 191,
+      "total_tokens": 416,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 39,
+        "safety_tokens": 0
+      },
+      "prompt_cache_hit_tokens": 0,
+      "prompt_cache_miss_tokens": 225
+    }
+  },
+  "runtime": {
+    "room_id": 1,
+    "record_count": 1,
+    "latest": {
+      "id": 1,
+      "room_id": 1,
+      "turn_id": "fb0393bd34fe",
+      "status": "ok",
+      "ok": true,
+      "blocked": false,
+      "issue_count": 0,
+      "issue_codes": [],
+      "model": "deepseek-flash",
+      "latency_ms": 705,
+      "revision_applied": false,
+      "error": "",
+      "created_at": "2026-12-29T06:09:57+00:00"
+    }
+  },
+  "summary": {
+    "window_days": 30,
+    "total": 1,
+    "ok_calls": 1,
+    "passed": 1,
+    "failed": 0,
+    "errors": 0,
+    "pass_rate": 1.0,
+    "fail_rate": 0.0,
+    "error_rate": 0.0,
+    "issue_codes": {},
+    "by_day": [
+      {
+        "date": "2026-12-29",
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0
+      }
+    ]
+  },
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/semantic_review_acceptance_20261229.json"
+}

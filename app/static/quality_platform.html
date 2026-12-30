@@ -122,6 +122,61 @@
 
       <section class="card">
         <div class="row">
+          <h2>故事链路测评中台（基线根链 / 运行期新链）</h2>
+          <span class="spacer"></span>
+          <span class="muted" id="story-chain-meta"></span>
+          <button class="ghost small" id="refresh-story-chain-btn" type="button">刷新故事链路</button>
+        </div>
+        <div id="story-chain-list" class="scroll"></div>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>飞轮基线校准（新鲜度 / 样本量 / 阈值建议）</h2>
+          <span class="spacer"></span>
+          <span class="muted" id="baseline-calibration-meta"></span>
+          <button class="ghost small" id="refresh-calibration-btn" type="button">刷新基线校准</button>
+        </div>
+        <div id="baseline-calibration-list" class="scroll"></div>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>语义一致性在线审核（运行期趋势）</h2>
+          <span class="spacer"></span>
+          <span class="muted" id="semantic-meta"></span>
+          <button class="ghost small" id="refresh-semantic-btn" type="button">刷新语义审核</button>
+        </div>
+        <div id="semantic-list" class="scroll"></div>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>RAG 检索日志（hit / 注入 / 使用回放）</h2>
+          <span class="spacer"></span>
+          <span class="muted" id="rag-log-meta"></span>
+          <button class="ghost small" id="refresh-rag-log-btn" type="button">刷新 RAG 日志</button>
+        </div>
+        <div id="rag-log-list" class="scroll"></div>
+        <div id="rag-log-replay" class="muted"></div>
+      </section>
+
+      <section class="card">
+        <div class="row">
+          <h2>非叙事维度测试（规则 / 多人 / UI E2E / 性能）</h2>
+          <span class="spacer"></span>
+          <span class="muted" id="non-narrative-meta"></span>
+          <button class="ghost small" id="run-e2e-btn" type="button">运行 UI E2E（mock）</button>
+          <button class="ghost small" id="run-browser-smoke-btn" type="button">浏览器 UI 冒烟</button>
+          <button class="ghost small" id="tuning-analyze-btn" type="button">调优分析</button>
+          <button class="ghost small" id="tuning-apply-btn" type="button">应用安全调优</button>
+          <button class="ghost small" id="refresh-non-narrative-btn" type="button">刷新非叙事维度</button>
+        </div>
+        <div id="non-narrative-list" class="scroll"></div>
+      </section>
+
+      <section class="card">
+        <div class="row">
           <h2>其他测评中台（非完整故事类）</h2>
           <span class="spacer"></span>
           <span class="muted" id="other-eval-meta"></span>
@@ -164,6 +219,8 @@
           <span class="muted" id="active-context-meta">生效经验上下文加载中…</span>
           <label class="check"><input type="checkbox" id="only-candidate" /> 只看 candidate</label>
           <button class="ghost small" id="refresh-exp-btn" type="button">刷新经验卡</button>
+          <button class="ghost small" id="auto-promote-exp-btn" type="button">自动验证高频候选</button>
+          <button class="ghost small" id="backfill-feedback-exp-btn" type="button">回填历史反馈</button>
         </div>
         <div id="experiences-table" class="scroll"></div>
       </section>
@@ -292,14 +349,141 @@
         const status = $("only-candidate").checked ? "candidate" : "";
         const data = await api(`/experiences?limit=100${status ? `&status=${status}` : ""}`);
         const items = data.items || [];
-        $("experiences-table").innerHTML = items.length ? `<table><thead><tr><th>ID</th><th>维度</th><th>结构问题 / 原则</th><th>状态</th><th>出现</th><th>操作</th></tr></thead><tbody>${items.map((item) => {
+        $("experiences-table").innerHTML = items.length ? `<table><thead><tr><th>ID</th><th>来源</th><th>维度</th><th>结构问题 / 原则</th><th>状态</th><th>出现</th><th>操作</th></tr></thead><tbody>${items.map((item) => {
           const actions = [];
           if (item.status === "candidate") actions.push(["validated", "验证通过"], ["retired", "退役"]);
           if (item.status === "validated") actions.push(["active", "生效"], ["candidate", "退回"], ["retired", "退役"]);
           if (item.status === "active") actions.push(["retired", "退役"]);
           if (item.status === "retired") actions.push(["candidate", "重新候选"]);
-          return `<tr><td>#${esc(item.experience_id)}</td><td>${esc(item.dimension)}</td><td>${esc(item.pattern)}<div class="muted">${esc(item.principle)}</div></td><td><span class="pill">${esc(item.status)}</span></td><td>${esc(item.occurrences)}</td><td>${actions.map(([to, label]) => `<button class="small ghost" data-exp="${esc(item.experience_id)}" data-to="${esc(to)}" type="button">${esc(label)}</button>`).join(" ")}</td></tr>`;
+          return `<tr><td>#${esc(item.experience_id)}</td><td>${esc(item.source || "—")}</td><td>${esc(item.dimension)}</td><td>${esc(item.pattern)}<div class="muted">${esc(item.principle)}</div></td><td><span class="pill">${esc(item.status)}</span></td><td>${esc(item.occurrences)}</td><td>${actions.map(([to, label]) => `<button class="small ghost" data-exp="${esc(item.experience_id)}" data-to="${esc(to)}" type="button">${esc(label)}</button>`).join(" ")}</td></tr>`;
         }).join("")}</tbody></table>` : `<div class="empty">暂无经验卡</div>`;
+      }
+      async function loadStoryChainEvaluations() {
+        try {
+          const data = await api("/story-chain-evaluations?limit=30");
+          const summary = data.summary || {};
+          const items = data.items || [];
+          $("story-chain-meta").textContent = `评测 ${summary.total ?? 0} · 通过 ${summary.passed ?? 0} · 通过率 ${summary.pass_rate ?? 0} · 平均分 ${summary.average_score ?? "—"} · 玩法分布 ${JSON.stringify(summary.by_play_mode || {})}`;
+          $("story-chain-list").innerHTML = items.length ? `<table><thead><tr><th>ID</th><th>房间</th><th>链路</th><th>模式</th><th>玩法 / 可见性</th><th>状态</th><th>分数</th><th>硬门槛失败</th><th>来源</th></tr></thead><tbody>${items.map((item) => {
+            const report = item.report || {};
+            return `<tr><td>#${esc(item.evaluation_id)}</td><td>${esc(item.room_id ?? "—")}</td><td>${esc(item.chain_id || "—")}</td><td>${esc(item.mode || "—")}</td><td>${esc(item.play_mode || "—")} / ${esc(item.role_visibility_policy || "—")}</td><td><span class="pill ${item.passed ? "ok" : "warning"}">${item.passed ? "通过" : "未通过"}</span></td><td>${esc(item.score ?? "—")}</td><td>${esc((item.hard_gate_failed || []).join("、") || "—")}</td><td>${esc(item.source || report.source || "—")}</td></tr>`;
+          }).join("")}</tbody></table>` : `<div class="empty">暂无故事链路评测记录；对局收束或开局后会自动入库，也可调用 POST /quality-platform/story-chain-evaluations/rooms/{id} 评测。</div>`;
+        } catch (err) {
+          $("story-chain-meta").textContent = `读取失败：${err.message}`;
+        }
+      }
+      async function loadBaselineCalibration() {
+        try {
+          const data = await api("/baselines/calibration");
+          const summary = data.summary || {};
+          const rows = data.baselines || [];
+          $("baseline-calibration-meta").textContent = `基线 ${summary.total ?? 0} · 已加载 ${summary.loaded ?? 0} · 新鲜 ${summary.fresh ?? 0} · 过期 ${summary.stale ?? 0} · 样本不足 ${summary.below_min_samples ?? 0} · 阈值复核 ${summary.threshold_review_count ?? 0}`;
+          $("baseline-calibration-list").innerHTML = rows.length ? `<table><thead><tr><th>基线</th><th>类型 / 档位</th><th>模型</th><th>生成时间</th><th>样本</th><th>新鲜度</th><th>硬门槛</th><th>阈值复核建议</th></tr></thead><tbody>${rows.map((item) => {
+            const reviews = Object.entries(item.thresholds || {}).filter(([, entry]) => entry.review_recommended).map(([key, entry]) => `${key}: ${entry.current_threshold}→${entry.suggested_threshold}`).join("；");
+            return `<tr><td>${esc(item.name)}</td><td>${esc(item.kind || "—")} / ${esc(item.tier || "—")}</td><td>${esc(item.model || "—")}</td><td>${esc(item.generated_at || "—")}</td><td>${esc(item.samples)}</td><td><span class="pill ${item.freshness === "fresh" ? "ok" : item.freshness === "stale" ? "warning" : ""}">${esc(item.freshness)}</span> ${item.sample_status === "below_min" ? '<span class="pill warning">样本不足</span>' : ""}</td><td>${item.hard_pass === null ? "—" : item.hard_pass ? "通过" : '<span class="pill error">失败</span>'}</td><td>${esc(reviews || "—")}</td></tr>`;
+          }).join("")}</tbody></table>` : `<div class="empty">暂无基线文件。</div>`;
+        } catch (err) {
+          $("baseline-calibration-meta").textContent = `读取失败：${err.message}`;
+        }
+      }
+      async function loadSemanticReviews() {
+        try {
+          const data = await api("/semantic-reviews?window_days=30&limit=30");
+          const summary = data.summary || {};
+          const items = data.items || [];
+          $("semantic-meta").textContent = `样本 ${summary.total ?? 0} · 通过 ${summary.passed ?? 0} · 矛盾 ${summary.failed ?? 0} · 模型错误 ${summary.errors ?? 0} · 通过率 ${summary.pass_rate ?? 0} · 平均延迟 ${summary.average_latency_ms ?? "—"}ms`;
+          $("semantic-list").innerHTML = items.length ? `<table><thead><tr><th>ID</th><th>房间</th><th>回合</th><th>状态</th><th>结果</th><th>问题码</th><th>模型</th><th>延迟</th><th>修订</th><th>时间</th></tr></thead><tbody>${items.map((item) => {
+            const result = item.status === "error" ? "模型错误" : (item.ok ? "一致" : "发现矛盾");
+            const codes = (item.issue_codes || []).join("、") || (item.error || "—");
+            return `<tr><td>#${esc(item.id)}</td><td>${esc(item.room_id ?? "—")}</td><td>${esc(item.turn_id || "—")}</td><td><span class="pill ${item.status === "error" ? "error" : (item.ok ? "ok" : "warning")}">${esc(item.status)}</span></td><td>${esc(result)}</td><td>${esc(codes)}</td><td>${esc(item.model || "—")}</td><td>${esc(item.latency_ms)}ms</td><td>${item.revision_applied ? "已修订" : "—"}</td><td>${esc(item.created_at || "—")}</td></tr>`;
+          }).join("")}</tbody></table>` : `<div class="empty">暂无运行期语义审核记录；启用 SEMANTIC_REVIEW_ENABLED 后对局行动会自动记录。</div>`;
+        } catch (err) {
+          $("semantic-meta").textContent = `读取失败：${err.message}`;
+        }
+      }
+      async function replayRagLog(logId) {
+        try {
+          const data = await api(`/rag-logs/${logId}/replay`, { method: "POST", body: JSON.stringify({}) });
+          $("rag-log-replay").textContent = `回放 #${data.log_id}：hit=${(data.stages?.hit?.count ?? 0)} · dedupe=${(data.stages?.dedupe?.count ?? 0)} · inject=${(data.stages?.injected?.count ?? 0)} · use=${(data.stages?.used?.count ?? 0)} · consistent=${data.consistent} · signature=${data.replay_signature}`;
+        } catch (err) { $("rag-log-replay").textContent = `回放失败：${err.message}`; }
+      }
+      async function loadRagLogs() {
+        try {
+          const data = await api("/rag-logs?window_days=30&limit=30");
+          const summary = data.summary || {};
+          const items = data.items || [];
+          $("rag-log-meta").textContent = `日志 ${summary.total ?? 0} · 命中 ${summary.hit_logs ?? 0} · 注入 ${summary.injected_logs ?? 0} · 使用 ${summary.used_logs ?? 0} · 使用/注入 ${summary.used_to_injected_rate ?? 0} · 平均延迟 ${summary.average_latency_ms ?? "—"}ms · 保留 ${data.retention_days ?? summary.retention_days ?? "—"} 天`;
+          $("rag-log-list").innerHTML = items.length ? `<table><thead><tr><th>ID</th><th>房间</th><th>回合</th><th>阶段 / 范围</th><th>指代</th><th>查询</th><th>候选 / 去重 / 注入 / 使用</th><th>延迟</th><th>时间</th><th>回放</th></tr></thead><tbody>${items.map((item) => {
+            return `<tr><td>#${esc(item.id)}</td><td>${esc(item.room_id ?? "—")}</td><td>${esc(item.turn_id || "—")}</td><td>${esc(item.phase || "—")} / ${esc(item.scope || "—")}</td><td>${item.is_reference ? "是" : "否"}</td><td>${esc(item.query || "—")}</td><td>${esc(item.candidate_count)} / ${esc(item.deduped_count)} / ${esc(item.injected_count)} / ${esc(item.used_count)}</td><td>${esc(item.latency_ms)}ms</td><td>${esc(item.created_at || "—")}</td><td><button class="small ghost" data-rag-log="${esc(item.id)}" type="button">回放</button></td></tr>`;
+          }).join("")}</tbody></table>` : `<div class="empty">暂无 RAG 检索日志；开启 RAG_LOG_ENABLED（默认开启）后对局检索会自动记录。</div>`;
+        } catch (err) {
+          $("rag-log-meta").textContent = `读取失败：${err.message}`;
+        }
+      }
+      async function loadNonNarrativeEvaluations() {
+        try {
+          const data = await api("/non-narrative-evaluations");
+          const items = data.items || [];
+          $("non-narrative-meta").textContent = `可用 ${data.available_evaluators}/${data.total_evaluators} · 需关注 ${data.attention_count ?? 0}`;
+          $("non-narrative-list").innerHTML = items.length ? `<table><thead><tr><th>维度</th><th>状态</th><th>来源</th><th>指标</th></tr></thead><tbody>${items.map((item) => {
+            const metrics = Object.entries(item.metrics || {}).filter(([, value]) => value !== null && value !== undefined && value !== "").slice(0, 8).map(([key, value]) => `${key}=${typeof value === "object" ? JSON.stringify(value) : value}`).join(" · ");
+            return `<tr><td><strong>${esc(item.id)}</strong></td><td><span class="pill ${item.status === "pass" ? "ok" : item.status === "no_artifact" ? "" : "warning"}">${esc(item.status)}</span></td><td>${esc(item.source || "—")}</td><td>${esc(metrics || "—")}</td></tr>`;
+          }).join("")}</tbody></table>` : `<div class="empty">暂无数据</div>`;
+        } catch (err) {
+          $("non-narrative-meta").textContent = `读取失败：${err.message}`;
+        }
+      }
+      async function backfillFeedbackExperiences() {
+        try {
+          const data = await api("/experiences/backfill-feedback", { method: "POST", body: JSON.stringify({ dry_run: false }) });
+          toast(`历史反馈回填完成：扫描 ${data.scanned_feedback} · 匹配 ${data.matched_feedback} · 新建 ${data.created} · 更新 ${data.updated} · 验证 ${data.validated}`);
+          await loadExperiences();
+          await loadSummary();
+        } catch (err) { toast(err.message); }
+      }
+      async function autoPromoteExperiences() {
+        try {
+          const data = await api("/experiences/auto-promote", { method: "POST", body: JSON.stringify({}) });
+          toast(`自动验证完成：扫描 ${data.scanned} · 推进 ${data.promoted_count}（阈值 ${data.min_occurrences}）`);
+          await loadExperiences();
+          await loadSummary();
+        } catch (err) { toast(err.message); }
+      }
+      async function runE2ECheck() {
+        const btn = $("run-e2e-btn");
+        if (btn) btn.disabled = true;
+        try {
+          const data = await api("/e2e/run", { method: "POST", body: JSON.stringify({ mock: true, scenario: "custom" }) });
+          toast(`E2E 完成：${data.passed ? "通过" : "未通过"} · runs ${data.report?.runs ?? 0}`);
+          await loadNonNarrativeEvaluations();
+          await loadSummary();
+        } catch (err) { toast(err.message); }
+        finally { if (btn) btn.disabled = false; }
+      }
+      async function runBrowserSmoke() {
+        const btn = $("run-browser-smoke-btn");
+        if (btn) btn.disabled = true;
+        try {
+          const data = await api("/e2e/browser-smoke", { method: "POST", body: JSON.stringify({}) });
+          toast(`浏览器冒烟：${data.passed ? "通过" : "未通过"} · ${data.report_path || ""}`);
+          await loadNonNarrativeEvaluations();
+        } catch (err) { toast(err.message); }
+        finally { if (btn) btn.disabled = false; }
+      }
+      async function runTuningAnalyze() {
+        try {
+          const data = await api("/tuning/analyze", { method: "POST", body: JSON.stringify({}) });
+          toast(`调优建议 ${ (data.proposals || []).length } 条 · 可自动 ${data.auto_applicable_count ?? 0} 条`);
+          await loadNonNarrativeEvaluations();
+        } catch (err) { toast(err.message); }
+      }
+      async function runTuningApply() {
+        try {
+          const data = await api("/tuning/apply", { method: "POST", body: JSON.stringify({}) });
+          toast(`安全调优完成：激活 ${(data.activated || []).length} · 退役 ${(data.retired || []).length}`);
+          await loadExperiences();
+          await loadSummary();
+        } catch (err) { toast(err.message); }
       }
       async function loadOtherEvaluations() {
         try {
@@ -419,6 +603,21 @@
         $("refresh-trends-btn").addEventListener("click", loadTrends);
         $("refresh-exp-btn").addEventListener("click", () => { void loadExperiences(); void loadActiveContext(); });
         $("refresh-other-btn").addEventListener("click", loadOtherEvaluations);
+        $("refresh-story-chain-btn").addEventListener("click", loadStoryChainEvaluations);
+        $("refresh-non-narrative-btn").addEventListener("click", loadNonNarrativeEvaluations);
+        $("refresh-semantic-btn").addEventListener("click", loadSemanticReviews);
+        $("refresh-rag-log-btn").addEventListener("click", loadRagLogs);
+        $("rag-log-list").addEventListener("click", (event) => {
+          const btn = event.target.closest("button[data-rag-log]");
+          if (btn) void replayRagLog(Number(btn.dataset.ragLog));
+        });
+        $("refresh-calibration-btn").addEventListener("click", loadBaselineCalibration);
+        $("run-e2e-btn").addEventListener("click", runE2ECheck);
+        $("run-browser-smoke-btn").addEventListener("click", runBrowserSmoke);
+        $("tuning-analyze-btn").addEventListener("click", runTuningAnalyze);
+        $("tuning-apply-btn").addEventListener("click", runTuningApply);
+        $("auto-promote-exp-btn").addEventListener("click", autoPromoteExperiences);
+        $("backfill-feedback-exp-btn").addEventListener("click", backfillFeedbackExperiences);
         bindExperienceActions();
       }
       async function refreshAll() {
@@ -428,9 +627,14 @@
           await loadEvaluations(state.currentEval?.evaluation_id);
           await loadJobs();
           await loadTrends();
+          await loadBaselineCalibration();
+          await loadSemanticReviews();
+          await loadRagLogs();
           await loadExperiences();
           await loadActiveContext();
           await loadOtherEvaluations();
+          await loadStoryChainEvaluations();
+          await loadNonNarrativeEvaluations();
         } catch (err) { toast(err.message); }
       }
       bindEvents();

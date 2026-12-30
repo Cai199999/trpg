@@ -43,8 +43,10 @@ def main() -> int:
     if not args.real:
         os.environ["LLM_PROVIDER"] = "mock"
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    db_path = ROOT / "data" / "eval" / f"world_probe_{stamp}.db"
-    os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env()
+    reset_mysql_schema()
 
     from app.application.game_service import GameService
     from app.application.profile_service import ProfileService

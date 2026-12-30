@@ -76,7 +76,7 @@ class NarrativeQualityJobService:
                 )
             self.platform.get_evaluation(int(evaluation_id))
             payload["evaluation_id"] = int(evaluation_id)
-        now = utcnow()
+        now = utcnow().replace(microsecond=0)
         with db_session() as session:
             job = NarrativeQualityJob(
                 kind=normalized_kind,

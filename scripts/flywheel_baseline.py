@@ -93,9 +93,9 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    db_dir = ROOT / "data" / "eval"
-    db_dir.mkdir(parents=True, exist_ok=True)
-    os.environ["DATABASE_URL"] = f"sqlite:///{db_dir / f'flywheel_{timestamp}.db'}"
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env()
     if args.real:
         # 真实模型：保留 .env 的 provider/key；命令行可再覆盖模型与努力级别。
         if args.provider:
@@ -110,6 +110,7 @@ def main() -> int:
     os.environ["AGENT_WORKER_ENABLED"] = "false"
     os.environ["ANALYTICS_ENABLED"] = "false"
     os.environ.setdefault("TEST_ROOM_LIMIT", "50")
+    reset_mysql_schema()
 
     from sqlalchemy import select  # noqa: E402
 

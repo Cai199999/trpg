@@ -1,0 +1,178 @@
+{
+  "schema_version": "p0_1_story45_acceptance.v1",
+  "generated_at": "2026-12-30T01:46:10+00:00",
+  "work_item": "P0-1 运行期并发与事务边界收口",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "mock": false,
+  "scenario": "story_45 4 间 deepseek-flash 真实模型新房间刷新；按房间数归一化计数指标后重判晋升门禁",
+  "source_run_report": "data/golden/eval/flywheel_refresh_story45_20261230.json",
+  "source_run_returncode": 1,
+  "rejudge_source": "data/golden/flywheel/v4_story_45_rejected.json",
+  "baseline": "data/golden/flywheel/v4_story_45.json",
+  "calibration": "data/golden/flywheel/calibration_20261230.json",
+  "baseline_generated_at": "2026-12-30T09:40:31",
+  "baseline_rejudged_at": "2026-12-30T09:45:44",
+  "checks": {
+    "rooms_expected": 4,
+    "rooms_completed": 4,
+    "all_rooms_ok": true,
+    "story_planning_consistency_ok": true,
+    "no_draft_or_generated_fallback": true,
+    "hard_flywheel_passed": true,
+    "promotion_decision": "promote",
+    "promotion_hard_pass": true,
+    "comparison_regression": false,
+    "threshold_review_count": 0,
+    "below_min_samples": 3
+  },
+  "rooms": [
+    {
+      "room_index": 1,
+      "ok": true,
+      "turns": 18,
+      "story_planning_consistency_ok": true,
+      "story_planning_rolling_waves": 5,
+      "story_planning_consistency_errors": 0,
+      "nodes": [
+        "kn_01",
+        "kn_02a",
+        "kn_03a",
+        "kn_04",
+        "kn_05",
+        "kn_06",
+        "kn_07",
+        "kn_08",
+        "kn_09"
+      ],
+      "endings": [
+        "ending_escape"
+      ],
+      "kn_draft_or_ending_generated_fallback": false,
+      "errors": 0,
+      "llm_errors": 0,
+      "llm_fallbacks": 0
+    },
+    {
+      "room_index": 2,
+      "ok": true,
+      "turns": 16,
+      "story_planning_consistency_ok": true,
+      "story_planning_rolling_waves": 4,
+      "story_planning_consistency_errors": 0,
+      "nodes": [
+        "kn_01",
+        "kn_02a",
+        "kn_03a",
+        "kn_04",
+        "kn_05",
+        "kn_06",
+        "kn_07",
+        "kn_08"
+      ],
+      "endings": [
+        "ending_escape"
+      ],
+      "kn_draft_or_ending_generated_fallback": false,
+      "errors": 0,
+      "llm_errors": 0,
+      "llm_fallbacks": 0
+    },
+    {
+      "room_index": 3,
+      "ok": true,
+      "turns": 18,
+      "story_planning_consistency_ok": true,
+      "story_planning_rolling_waves": 5,
+      "story_planning_consistency_errors": 0,
+      "nodes": [
+        "kn_01",
+        "kn_02a",
+        "kn_03a",
+        "kn_04",
+        "kn_05",
+        "kn_06",
+        "kn_07",
+        "kn_08",
+        "kn_09"
+      ],
+      "endings": [
+        "ending_escape"
+      ],
+      "kn_draft_or_ending_generated_fallback": false,
+      "errors": 0,
+      "llm_errors": 0,
+      "llm_fallbacks": 0
+    },
+    {
+      "room_index": 4,
+      "ok": true,
+      "turns": 16,
+      "story_planning_consistency_ok": true,
+      "story_planning_rolling_waves": 4,
+      "story_planning_consistency_errors": 0,
+      "nodes": [
+        "kn_01",
+        "kn_02a",
+        "kn_03a",
+        "kn_04",
+        "kn_05",
+        "kn_06",
+        "kn_07",
+        "kn_08"
+      ],
+      "endings": [
+        "ending_escape"
+      ],
+      "kn_draft_or_ending_generated_fallback": false,
+      "errors": 0,
+      "llm_errors": 0,
+      "llm_fallbacks": 0
+    }
+  ],
+  "promotion": {
+    "decision": "promote",
+    "recommendation": "promote",
+    "rollback_recommended": false,
+    "hard_pass": true,
+    "regression": false,
+    "reasons": [
+      "硬门槛通过且未回归"
+    ],
+    "score": 1.0,
+    "baseline_score": 1.0
+  },
+  "comparison": {
+    "regression": false,
+    "reasons": [],
+    "deltas": {
+      "completion_rate": 0.0,
+      "required_fact_recall_avg": 0.0,
+      "anchor_hit_rate": 0.0,
+      "contradictions": -0.5,
+      "tool_failures": 0.0,
+      "guide_stuck_turns": 0.0,
+      "clue_source_visibility_avg": 0.0,
+      "story_depth_profile_complete_rate": 0.0,
+      "foreshadowing_overdue": 0.0,
+      "story_review_warning_count": 0.0
+    }
+  },
+  "calibration_summary": {
+    "total": 8,
+    "loaded": 8,
+    "missing": 0,
+    "invalid": 0,
+    "fresh": 8,
+    "stale": 0,
+    "below_min_samples": 3,
+    "mock": 0,
+    "hard_gate_failed": 0,
+    "threshold_review_count": 0
+  },
+  "passed": true,
+  "notes": [
+    "首次刷新因 trpg_test 与并发测试 DDL 冲突失败后，单独重跑 4 间真实 deepseek-flash 房间；4 间均生成正式故事节点且 story_planning_consistency_ok=true。",
+    "重判原因：晋升对比把跨房间求和计数（伏笔超期/矛盾等）与不同房间数的旧基线直接比较（旧基线 2 间、本次 4 间），样本数翻倍导致总计数翻倍被误判回归；已改为按房间数归一化比较，并用 --rejudge 对同一批真实模型明细重判，未改动房间指标。"
+  ]
+}

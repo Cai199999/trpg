@@ -231,6 +231,19 @@ def backfill_pending_rag_semantics(
         )
         row.payload_json = new_payload
         session.add(row)
+        rag_log_id = payload.get("rag_log_id")
+        if rag_log_id:
+            try:
+                from app.application.rag_log_service import update_usage
+
+                update_usage(
+                    session,
+                    int(rag_log_id),
+                    usage=usage,
+                    items=items,
+                )
+            except Exception:  # noqa: BLE001 - 观测回写失败不阻断补齐流程
+                pass
         updated += 1
         status = str(usage.get("semantic_status") or "")
         status_counts[status] += 1
@@ -322,9 +335,30 @@ class DebugSnapshotService:
             defer_semantic=bool(settings.rag_usage_semantic_deferred),
         )
         rag_used = rag_usage["used"]
+        rag_log_id = (
+            int(rag_retrieval.get("log_id") or 0)
+            if isinstance(rag_retrieval, dict)
+            else 0
+        )
+        if rag_log_id:
+            try:
+                from app.application.rag_log_service import update_usage
+
+                update_usage(
+                    session,
+                    rag_log_id,
+                    usage=rag_usage,
+                    items=rag_items,
+                )
+            except Exception:  # noqa: BLE001 - 观测回写失败不阻断快照
+                pass
+        from app.domain.trace import current_trace_id
+
         payload = {
             "schema_version": 4,
+            "rag_log_id": rag_log_id or None,
             "turn_id": turn_id,
+            "trace_id": current_trace_id(),
             "entry_kind": entry_kind,
             "player_input": _clip(player_input, 2000),
             "intent_label": intent_label,

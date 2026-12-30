@@ -1,9 +1,8 @@
 """对局推进评测：从评测库读取回合快照，汇总“有没有推进、卡在哪”。
 
 用法：
-    python scripts/eval_progress.py --db data/e2e/modes_xxx.db
-    python scripts/eval_progress.py --db a.db --db b.db --ruleset coc7e
-    python scripts/eval_progress.py --db a.db --json
+    python scripts/eval_progress.py --database-url mysql+pymysql://user:pass@host/trpg_test
+    python scripts/eval_progress.py --ruleset coc7e --json
 
 口径：
 - 结构性推进：进度状态为 node / ending；
@@ -16,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 import sys
 from collections import Counter
 from pathlib import Path
@@ -42,44 +40,62 @@ _PROGRESS_ORDER = (
 )
 
 
-def load_rooms(db_path: str, *, ruleset: str = "") -> list[dict[str, Any]]:
-    """读取一个 SQLite 评测库里的房间、状态与回合快照。"""
-    conn = sqlite3.connect(db_path)
+def _json_dict(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return dict(raw)
     try:
-        query = (
-            "select id, title, ruleset_id, status, dm_mode, state_json "
-            "from room order by id"
-        )
-        rooms: list[dict[str, Any]] = []
-        for room_id, title, ruleset_id, status, dm_mode, state_raw in conn.execute(
-            query
-        ):
-            if ruleset and ruleset_id != ruleset:
-                continue
-            payloads: list[dict[str, Any]] = []
-            for turn_id, snapshot_mode, payload_raw in conn.execute(
-                "select turn_id, mode, payload_json from turn_snapshot "
-                "where room_id=? order by id",
-                (room_id,),
-            ):
-                payload = json.loads(payload_raw)
-                payload["turn_id"] = payload.get("turn_id") or turn_id
-                payload["mode"] = payload.get("mode") or snapshot_mode
-                payloads.append({"payload": payload})
-            rooms.append(
-                {
-                    "room_id": room_id,
-                    "title": title,
-                    "ruleset_id": ruleset_id,
-                    "status": status,
-                    "mode": "host_gm" if dm_mode else "ai_gm",
-                    "state": json.loads(state_raw or "{}"),
-                    "payloads": payloads,
-                }
+        value = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def load_rooms(database_url: str, *, ruleset: str = "") -> list[dict[str, Any]]:
+    """读取一个 MySQL 评测库里的房间、状态与回合快照。"""
+    from sqlalchemy import create_engine, text
+
+    if not str(database_url).startswith("mysql"):
+        raise RuntimeError("eval_progress 只支持 MySQL（禁止 SQLite）")
+    engine = create_engine(database_url, future=True)
+    try:
+        with engine.connect() as conn:
+            query = text(
+                "select id, title, ruleset_id, status, dm_mode, state_json "
+                "from room order by id"
             )
-        return rooms
+            rooms: list[dict[str, Any]] = []
+            for room_id, title, ruleset_id, status, dm_mode, state_raw in conn.execute(
+                query
+            ):
+                if ruleset and ruleset_id != ruleset:
+                    continue
+                payloads: list[dict[str, Any]] = []
+                snapshot_rows = conn.execute(
+                    text(
+                        "select turn_id, mode, payload_json from turn_snapshot "
+                        "where room_id=:room_id order by id"
+                    ),
+                    {"room_id": room_id},
+                )
+                for turn_id, snapshot_mode, payload_raw in snapshot_rows:
+                    payload = _json_dict(payload_raw)
+                    payload["turn_id"] = payload.get("turn_id") or turn_id
+                    payload["mode"] = payload.get("mode") or snapshot_mode
+                    payloads.append({"payload": payload})
+                rooms.append(
+                    {
+                        "room_id": room_id,
+                        "title": title,
+                        "ruleset_id": ruleset_id,
+                        "status": status,
+                        "mode": "host_gm" if dm_mode else "ai_gm",
+                        "state": _json_dict(state_raw),
+                        "payloads": payloads,
+                    }
+                )
+            return rooms
     finally:
-        conn.close()
+        engine.dispose()
 
 
 def _rate(value: int, total: int) -> float:
@@ -252,8 +268,12 @@ def render_markdown(rows: list[dict[str, Any]], summary: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="CoC/TRPG 对局推进评测")
     parser.add_argument(
-        "--db", action="append", required=True, help="评测库路径，可重复"
+        "--database-url",
+        action="append",
+        default=[],
+        help="MySQL 评测库连接串，可重复；默认取 DATABASE_URL",
     )
+    parser.add_argument("--db", action="append", default=[], help=argparse.SUPPRESS)
     parser.add_argument("--ruleset", default="", help="只统计指定规则集，如 coc7e")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument(
@@ -263,13 +283,23 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    if args.db:
+        print("已禁用 SQLite/本地库文件读取；请改用 --database-url 指定 MySQL 连接串。")
+        return 2
+    if args.database_url:
+        urls = list(args.database_url)
+    else:
+        from scripts.acceptance_db import runtime_mysql_url
+
+        urls = [runtime_mysql_url()]
     rows: list[dict[str, Any]] = []
-    for db_path in args.db:
-        if not Path(db_path).exists():
-            print(f"找不到数据库：{db_path}")
+    for database_url in urls:
+        if not str(database_url).startswith("mysql"):
+            print("只支持 MySQL 连接串（禁止 SQLite）。")
             return 2
         rows.extend(
-            summarize_room(room) for room in load_rooms(db_path, ruleset=args.ruleset)
+            summarize_room(room)
+            for room in load_rooms(database_url, ruleset=args.ruleset)
         )
     if not rows:
         print("没有匹配的房间。")

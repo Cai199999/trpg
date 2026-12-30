@@ -25,7 +25,6 @@ HARD_CASES = ROOT / "data" / "golden" / "kp_assist" / "hard_cases.json"
 ADVERSARIAL_CASES = ROOT / "data" / "golden" / "kp_assist" / "adversarial_cases.json"
 DEFAULT_REPORT = ROOT / "data" / "golden" / "eval" / "kp_assist_hard_20261222.json"
 LIVE_REPORT = ROOT / "data" / "golden" / "eval" / "kp_assist_live_20261222.json"
-LIVE_DB = ROOT / "data" / "trpg_kp_assist_quality.db"
 
 LIVE_CASES: list[dict[str, Any]] = [
     {
@@ -112,14 +111,16 @@ def run_adversarial_check(cases_path: Path) -> int:
 
 
 def run_live_assist(out_path: Path | None) -> int:
-    # 独立验收库，避免污染主服务数据库；必须在导入 app 配置前设置。
-    os.environ["DATABASE_URL"] = f"sqlite:///./{LIVE_DB.relative_to(ROOT)}"
+    # 验收统一使用 MySQL 测试库；必须在导入 app 配置前设置。
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env()
     os.environ["AGENT_WORKER_ENABLED"] = "false"
     os.environ["AI_AUTOPLAY_ENABLED"] = "false"
     os.environ["ANALYTICS_ENABLED"] = "true"
     os.environ["TURN_TIMEOUT_ENABLED"] = "false"
     os.environ["WORLD_CLOCK_ENABLED"] = "false"
-    LIVE_DB.unlink(missing_ok=True)
+    reset_mysql_schema()
 
     from app.application.game_service import GameService
     from app.application.kp_assist_quality_service import (

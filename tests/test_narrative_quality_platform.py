@@ -262,6 +262,9 @@ def test_llm_failure_is_explicit_and_never_fakes_success() -> None:
     report = evaluate_parsed_story(parsed, llm_call=broken, use_llm=True)
     assert report["llm"]["status"] == "failed"
     assert report["llm"]["used"] is False
+    assert report["llm"]["required"] is True
+    assert report["llm"]["failed_closed"] is True
+    assert report["overall"]["passed"] is False
     assert "模型额度不足" in report["llm"]["error"]
     assert report["deidentified_experiences"]
 
@@ -272,7 +275,7 @@ def test_quality_platform_api_closes_evaluation_revision_and_data_loop(
     subplatforms = client.get("/api/v1/quality-platform/subplatforms")
     assert subplatforms.status_code == 200
     payload = subplatforms.json()
-    assert {item["id"] for item in payload["items"]} == {"story_evaluation", "other_evaluation", "data"}
+    assert {item["id"] for item in payload["items"]} == {"story_evaluation", "other_evaluation", "story_chain_evaluation", "data"}
     assert payload["rubric_version"] == "narrative_quality.v1"
     assert payload["rubric"] and all(
         item.get("criteria") for item in payload["rubric"]
@@ -336,7 +339,7 @@ def test_platform_service_is_extensible_and_exposes_rubric_metadata() -> None:
     assert info["schema_version"] == "narrative_platform.v1"
     assert info["rubric_version"] == "narrative_quality.v1"
     capability_ids = {item["id"] for item in info["items"]}
-    assert {"story_evaluation", "other_evaluation", "data"} <= capability_ids
+    assert {"story_evaluation", "other_evaluation", "story_chain_evaluation", "data"} <= capability_ids
 
 
 REWRITTEN_MD = (
@@ -602,13 +605,29 @@ def test_quality_platform_summary_api_and_batch_file_collection(tmp_path) -> Non
 
 
 def test_quality_platform_summary_endpoint(client: TestClient) -> None:
+    created_eval = client.post(
+        "/api/v1/quality-platform/evaluations",
+        json={"markdown": SAMPLE_MD, "title": "摘要自测故事", "use_llm": False},
+    )
+    assert created_eval.status_code == 200, created_eval.text
+    created_exp = client.post(
+        "/api/v1/quality-platform/experiences",
+        json={
+            "dimension": "content_fidelity",
+            "pattern": "摘要自测经验模式",
+            "principle": "摘要自测原则",
+            "constraint_text": "摘要自测约束",
+            "check_hint": "检查摘要自测经验",
+        },
+    )
+    assert created_exp.status_code == 200, created_exp.text
     response = client.get("/api/v1/quality-platform/summary")
     assert response.status_code == 200
     payload = response.json()
     assert payload["rubric_version"] == "narrative_quality.v1"
     assert payload["prompt_version"] == "narrative_quality_eval.v1"
     assert payload["rewrite_prompt_version"] == "narrative_rewrite.v1"
-    assert payload["subplatforms"] == ["story_evaluation", "other_evaluation", "data"]
+    assert payload["subplatforms"] == ["story_evaluation", "other_evaluation", "story_chain_evaluation", "data"]
     assert payload["evaluations"] >= 1
     assert payload["experiences"] >= 1
     assert payload["latest_evaluation"]
@@ -750,6 +769,12 @@ def test_narrative_quality_job_queue_evaluate_and_failure_retry(client: TestClie
     )
     assert failed_job.status_code == 200, failed_job.text
     failed_id = failed_job.json()["job_id"]
+    from app.infrastructure.db.models import NarrativeQualityJob as _NQJ
+
+    with db_session() as session:
+        pending_row = session.get(_NQJ, failed_id)
+        assert pending_row is not None
+        pending_row.available_at = pending_row.created_at
     retry = worker.run_once(worker_id="test-worker")
     assert retry is not None and retry["job_id"] == failed_id
     assert retry["status"] == "pending"
@@ -826,20 +851,31 @@ def test_active_experience_context_flows_into_generation_prompts(client: TestCli
     from app.infrastructure.db.models import NarrativeExperience
     from app.infrastructure.db.session import db_session
 
+    from app.application.narrative_platform import NarrativeQualityPlatformService
+
+    created_ctx_exp = NarrativeQualityPlatformService().create_experience(
+        dimension="narrative_craft",
+        pattern="ACTIVE_CTX_TEST 经验模式",
+        principle="ACTIVE_CTX_TEST 经验原则",
+        constraint_text="ACTIVE_CTX_TEST 经验约束",
+        check_hint="ACTIVE_CTX_TEST 检查",
+        status="candidate",
+        source="test",
+    )
+    exp_id = int(created_ctx_exp["experience_id"])
     with db_session() as session:
         from sqlalchemy import select
 
         rows = list(
             session.scalars(
                 select(NarrativeExperience).where(
-                    NarrativeExperience.status == "candidate"
+                    NarrativeExperience.id == exp_id
                 )
             ).all()
         )
         assert rows
         row = rows[0]
         row.status = "active"
-        exp_id = row.id
     try:
         ctx = NarrativeExperienceService().generation_context()
         assert ctx["count"] >= 1
@@ -995,6 +1031,11 @@ def test_experience_rollout_promotes_and_rolls_back_with_audit(
 def test_calibration_export_includes_unique_story_samples(
     client: TestClient,
 ) -> None:
+    created = client.post(
+        "/api/v1/quality-platform/evaluations",
+        json={"markdown": SAMPLE_MD, "title": "校准导出故事", "use_llm": False},
+    )
+    assert created.status_code == 200, created.text
     exported = client.get(
         "/api/v1/quality-platform/calibration/export",
         params={"limit": 20, "include_markdown": False, "unique_titles": True},

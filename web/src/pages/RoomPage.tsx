@@ -730,7 +730,10 @@ function MemberRow({
             {member.ready ? "已准备" : "未准备"}
           </span>
         )}
-        {isHost && member.is_ai && (
+        {isHost &&
+          member.is_ai &&
+          member.character_regeneratable !== false &&
+          !member.character_preset && (
           <button
             className="ghost-btn tiny"
             type="button"

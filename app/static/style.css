@@ -1700,3 +1700,36 @@ body.cursor-waiting * { cursor: progress !important; }
   background: var(--panel-2);
 }
 .link-pill:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---- P4 动态分支 / 新走向面板 ---- */
+.branch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(96, 174, 214, 0.5);
+  border-radius: 10px;
+  background: rgba(16, 32, 42, 0.72);
+}
+.branch-panel-title {
+  color: #9fd7f0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.branch-panel-meta {
+  color: #b9c7cf;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.branch-panel-facts {
+  margin: 0;
+  padding-left: 18px;
+  color: #d7e6ee;
+  font-size: 12px;
+}
+.branch-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

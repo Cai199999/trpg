@@ -59,6 +59,49 @@ def evaluate_baseline(
     is_agent = bool(data.get("agent_type"))
     hard = data.get("hard_pass") if is_agent else data.get("hard_flywheel")
     hard_pass = bool((hard or {}).get("passed", not is_agent and False))
+    # 基线时效与样本量检查。
+    warnings: list[str] = []
+    try:
+        from app.config import settings as _baseline_settings
+
+        max_age_days = int(
+            getattr(_baseline_settings, "flywheel_baseline_max_age_days", 60)
+            or 60
+        )
+        min_samples = int(
+            getattr(_baseline_settings, "flywheel_baseline_min_samples", 4)
+            or 4
+        )
+    except Exception:  # noqa: BLE001
+        max_age_days, min_samples = 60, 4
+    baseline_age_days: float | None = None
+    generated_at = str(data.get("generated_at") or "")
+    if generated_at:
+        try:
+            from datetime import datetime as _dt, timezone as _tz
+
+            parsed_time = _dt.fromisoformat(generated_at)
+            if parsed_time.tzinfo is None:
+                parsed_time = parsed_time.replace(tzinfo=_tz.utc)
+            baseline_age_days = round(
+                (_dt.now(_tz.utc) - parsed_time).total_seconds() / 86400.0,
+                1,
+            )
+            if baseline_age_days > max_age_days:
+                issues.append(
+                    f"基线已过期：{baseline_age_days} 天 > {max_age_days} 天"
+                )
+        except ValueError:
+            warnings.append("基线 generated_at 格式无法解析")
+    else:
+        warnings.append("基线缺少 generated_at")
+    sample_count = int(
+        data.get("samples") or data.get("rooms_completed") or 0
+    )
+    if sample_count and sample_count < min_samples:
+        warnings.append(
+            f"基线样本数 {sample_count} 低于建议最小值 {min_samples}"
+        )
     if not hard_pass:
         issues.extend(
             [str(item) for item in (hard or {}).get("reasons") or []]
@@ -113,6 +156,9 @@ def evaluate_baseline(
         "baseline_experiment": baseline_experiment,
         "experiment_drift": drift,
         "issues": issues,
+        "warnings": warnings,
+        "baseline_age_days": baseline_age_days,
+        "sample_count": sample_count,
         "status": status,
     }
 
@@ -132,6 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     from app.application.flywheel_service import (
         assist_quality_metrics,
         code_revision_info,
+        story_chain_quality_metrics,
     )
 
     paths = (
@@ -171,6 +218,30 @@ def main(argv: list[str] | None = None) -> int:
         "quality_gate_passed"
     ):
         failed = [*failed, "assist_quality"]
+    story_chain_quality = story_chain_quality_metrics()
+    try:
+        from app.config import settings as _settings
+
+        min_samples = int(
+            getattr(_settings, "flywheel_story_chain_min_samples", 5) or 5
+        )
+        min_pass_rate = float(
+            getattr(_settings, "flywheel_story_chain_min_pass_rate", 0.8) or 0.8
+        )
+    except Exception:  # noqa: BLE001
+        min_samples, min_pass_rate = 5, 0.8
+    release_evaluations = (
+        int(story_chain_quality.get("release_evaluations"))
+        if "release_evaluations" in story_chain_quality
+        else int(story_chain_quality.get("evaluations") or 0)
+    )
+    release_pass_rate = (
+        float(story_chain_quality.get("release_pass_rate") or 0.0)
+        if "release_pass_rate" in story_chain_quality
+        else float(story_chain_quality.get("pass_rate") or 0.0)
+    )
+    if release_evaluations >= min_samples and release_pass_rate < min_pass_rate:
+        failed = [*failed, "story_chain_quality"]
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "code_revision": current,
@@ -182,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         "failed_baselines": failed,
         "split_flywheels": split_flywheels,
         "assist_quality": assist_quality,
+        "story_chain_quality": story_chain_quality,
         "baselines": rows,
     }
     text = json.dumps(report, ensure_ascii=False, indent=2)

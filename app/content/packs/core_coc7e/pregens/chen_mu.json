@@ -1,0 +1,75 @@
+{
+  "id": "chen_mu",
+  "name": "陈木",
+  "sheet": {
+    "name": "陈木",
+    "occupation": "渔港修船匠",
+    "avatar": "/static/images/avatar-housekeeper.svg",
+    "age": 46,
+    "gender": "男",
+    "luck": 45,
+    "characteristics": {
+      "str": 60,
+      "con": 60,
+      "siz": 60,
+      "dex": 50,
+      "app": 40,
+      "int": 55,
+      "pow": 55,
+      "edu": 50
+    },
+    "skills": {
+      "spot_hidden": 55,
+      "listen": 50,
+      "persuade": 45,
+      "fast_talk": 35,
+      "fighting_brawl": 60,
+      "dodge": 30,
+      "first_aid": 40,
+      "occult": 15,
+      "library_use": 35
+    },
+    "combat": {
+      "weapons": [
+        {
+          "id": "wrench",
+          "name": "扳手",
+          "skill": "fighting_brawl",
+          "damage": "1d4+2"
+        }
+      ],
+      "armor": 0,
+      "conditions": []
+    },
+    "mythos": {
+      "cthulhu_mythos": 0,
+      "sanity_effects": []
+    },
+    "inventory": [
+      "扳手",
+      "防水手电",
+      "旧船票",
+      "麻绳"
+    ],
+    "background": {
+      "personal_description": "渔港修船匠，儿子陈小满最近总说退潮广播在叫他。年轻时他曾借名字给潮钟换回一场提前结束的风暴，从此不愿靠近观测站。",
+      "ideology": "海上的债总要还，但不能拿孩子去还。"
+    },
+    "secret_line": "小满听见广播不是梦。我年轻时把名字借给潮钟换过风暴停止，那张旧船票背面写着“借名一次”，所以我一直不敢回去。",
+    "key_connections": "陈小满——儿子；周砚——曾找他修录音机",
+    "important_person": "陈小满",
+    "meaningful_place": "老渡口",
+    "precious_item": "旧船票",
+    "voice": {
+      "tone": "粗声、护短，说到海上的旧规矩会压低声音",
+      "sample_lines": [
+        "别碰那广播，听见没？",
+        "我欠海的，我自己还，别扯上小满。"
+      ]
+    },
+    "solo_hook": {
+      "trigger": "独自翻看旧船票",
+      "private_clue": "旧船票背面的“借名一次”墨迹下有半行被刮掉的小字：名字可换一次。"
+    }
+  }
+}

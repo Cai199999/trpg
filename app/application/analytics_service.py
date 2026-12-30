@@ -254,7 +254,7 @@ class AnalyticsService:
         dimension: str,
         score: int,
         comment: str = "",
-    ) -> Feedback:
+    ) -> tuple[Feedback, list[dict[str, Any]]]:
         if not self.enabled:
             raise GameError("ANALYTICS_DISABLED", "分析埋点已关闭，暂不能提交反馈", 409)
         if target_type not in FEEDBACK_TARGETS:
@@ -278,6 +278,9 @@ class AnalyticsService:
                 Feedback.dimension == dimension,
             )
         )
+        was_existing_low = row is not None and int(row.score or 0) <= int(
+            getattr(settings, "feedback_experience_low_score", 2) or 2
+        )
         if row is None:
             row = Feedback(
                 room_id=room.id,
@@ -292,7 +295,19 @@ class AnalyticsService:
         else:
             row.score = int(score)
             row.comment = text
-        return row
+        session.flush()
+        from app.application.feedback_experience_service import (
+            record_player_feedback_candidates,
+        )
+
+        candidates = record_player_feedback_candidates(
+            session,
+            feedback_id=row.id,
+            dimension=dimension,
+            score=int(score),
+            increment_existing=not was_existing_low,
+        )
+        return row, candidates
 
     def submit_agent_feedback(
         self,
@@ -305,7 +320,7 @@ class AnalyticsService:
         rating: str,
         comment: str = "",
         reason_tags: list[str] | None = None,
-    ) -> Feedback:
+    ) -> tuple[Feedback, list[dict[str, Any]]]:
         """记录单条 Agent 输出反馈（赞/踩），供 Agent 飞轮分别归因。
 
         - target_type=message，dimension=helpful；
@@ -354,6 +369,7 @@ class AnalyticsService:
                 Feedback.dimension == "helpful",
             )
         )
+        was_existing_down = row is not None and int(row.score or 0) == 1
         if row is None:
             row = Feedback(
                 room_id=int(room_id or 0),
@@ -369,7 +385,19 @@ class AnalyticsService:
             row.score = score
             row.comment = encoded_comment
         session.flush()
-        return row
+        from app.application.feedback_experience_service import (
+            record_agent_feedback_candidates,
+        )
+
+        candidates = record_agent_feedback_candidates(
+            session,
+            feedback_id=row.id,
+            agent_type=agent_type,
+            rating=rating,
+            reason_tags=tags,
+            increment_existing=not was_existing_down,
+        )
+        return row, candidates
 
     def list_feedback(self, session: Session, room: Room) -> list[dict[str, Any]]:
         rows = session.scalars(

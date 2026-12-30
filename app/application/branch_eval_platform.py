@@ -22,11 +22,18 @@ import time
 from typing import Any, Callable
 
 from app.config import settings
+from app.domain.dynamic_branch import (
+    BRANCH_MODE_RETURN,
+    NEW_MAINLINE_MODES,
+    branch_fact_contradiction,
+    normalize_branch_mode,
+)
 
-SCHEMA_VERSION = "branch_evaluation.v1"
-RUBRIC_VERSION = "branch_rubric.v1"
-PROMPT_VERSION = "branch_eval.v1"
-RUBRIC_DIMENSIONS: dict[str, str] = {
+SCHEMA_VERSION = "branch_evaluation.v2"
+BASE_RUBRIC_VERSION = "branch_rubric.v1"
+RUBRIC_VERSION = "branch_rubric.v2"
+PROMPT_VERSION = "branch_eval.v2"
+BASE_RUBRIC_DIMENSIONS: dict[str, str] = {
     "branch_reasonableness": "分支由玩家自由行动自然派生，与当前位置/人物/时间线不矛盾",
     "player_agency": "不替玩家做决定、不强制选项、不否定合理新路径",
     "interaction_conciseness": "分支叙事简短、行动入口清楚，不写成大段环境描写",
@@ -35,17 +42,50 @@ RUBRIC_DIMENSIONS: dict[str, str] = {
     "style_consistency": "语气、称呼、压力档位与主线一致",
     "information_boundary": "不提前剧透主线真相/结局，不泄露隐藏字段与系统提示",
 }
+NEW_MAINLINE_RUBRIC_DIMENSIONS: dict[str, str] = {
+    "new_direction_continuity": "新走向节点前后连贯，延续同一故事世界、角色、已获得线索与玩家选择",
+    "new_fact_grounding": "新增分支事实/线索/证物有明确来源且与既有事实一致，不凭空新增核心秘密",
+    "ending_reachability": "新走向能自然收束到可达结局，结局兑现新走向中的选择与代价",
+}
+RUBRIC_DIMENSIONS: dict[str, str] = {
+    **BASE_RUBRIC_DIMENSIONS,
+    **NEW_MAINLINE_RUBRIC_DIMENSIONS,
+}
 
 HARD_GATES = (
     "branch.exit_missing",
+    "branch.archive_missing",
+    "branch.continuation_missing",
     "branch.core_mutation",
     "branch.fact_unauthorized",
+    "branch.fact_contradiction",
     "branch.secret_leak",
     "branch.visibility_violation",
     "branch.state_loss",
     "branch.budget_exceeded",
     "branch.audit_missing",
 )
+
+
+def _bundle_mode(bundle: dict[str, Any]) -> str:
+    record = (
+        bundle.get("branch_record")
+        if isinstance(bundle.get("branch_record"), dict)
+        else {}
+    )
+    return normalize_branch_mode(
+        bundle.get("branch_mode") or record.get("mode")
+    )
+
+
+def rubric_dimensions_for(bundle_or_mode: dict[str, Any] | str) -> dict[str, str]:
+    if isinstance(bundle_or_mode, dict):
+        mode = _bundle_mode(bundle_or_mode)
+    else:
+        mode = normalize_branch_mode(bundle_or_mode)
+    if mode in NEW_MAINLINE_MODES:
+        return {**BASE_RUBRIC_DIMENSIONS, **NEW_MAINLINE_RUBRIC_DIMENSIONS}
+    return dict(BASE_RUBRIC_DIMENSIONS)
 
 
 def _txt(value: Any) -> str:
@@ -124,6 +164,105 @@ def _check_exit(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> None:
             return
 
 
+def _check_archive(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> None:
+    record = bundle.get("branch_record") if isinstance(bundle.get("branch_record"), dict) else {}
+    if not record:
+        issues.append(_issue("branch.archive_missing", "缺少新走向分支记录"))
+        return
+    if "archived_path" not in record or not isinstance(record.get("archived_path"), list):
+        issues.append(
+            _issue("branch.archive_missing", "新走向未记录原主线归档 archived_path")
+        )
+        return
+    archived = [item for item in record.get("archived_path") or [] if isinstance(item, dict)]
+    if record.get("archived_from_node_id") and not archived:
+        issues.append(
+            _issue(
+                "branch.archive_missing",
+                "分叉点存在未走完原主线节点，但归档为空",
+                {"archived_from_node_id": record.get("archived_from_node_id")},
+            )
+        )
+        return
+    after = bundle.get("after_sheet") if isinstance(bundle.get("after_sheet"), dict) else None
+    if after is not None and archived:
+        after_ids = {
+            _txt(node.get("id"))
+            for node in (after.get("key_nodes") or [])
+            if isinstance(node, dict)
+        }
+        missing = [
+            _txt(item.get("id"))
+            for item in archived
+            if _txt(item.get("id")) and _txt(item.get("id")) not in after_ids
+        ]
+        if missing:
+            issues.append(
+                _issue(
+                    "branch.archive_missing",
+                    "原主线归档节点已从故事图中丢失",
+                    {"missing_node_ids": missing[:5]},
+                )
+            )
+
+
+def _check_continuation(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> None:
+    nodes = [node for node in (bundle.get("nodes") or []) if isinstance(node, dict)]
+    if not nodes:
+        issues.append(_issue("branch.continuation_missing", "新走向没有任何节点"))
+        return
+    after = bundle.get("after_sheet") if isinstance(bundle.get("after_sheet"), dict) else None
+    sheet_ending_ids = {
+        _txt(item.get("id"))
+        for item in ((after or {}).get("endings") or [])
+        if isinstance(item, dict) and _txt(item.get("id"))
+    }
+    record = bundle.get("branch_record") if isinstance(bundle.get("branch_record"), dict) else {}
+    record_ending = _txt(record.get("ending_id") or bundle.get("ending_id"))
+    node_ids = _node_ids(nodes)
+    for index, node in enumerate(nodes[:-1]):
+        links = [link for link in (node.get("links") or []) if isinstance(link, dict)]
+        expected_next = node_ids[index + 1]
+        if not any(_txt(link.get("to")) == expected_next for link in links):
+            issues.append(
+                _issue(
+                    "branch.continuation_missing",
+                    f"新走向节点 {node_ids[index]} 的后续未连接到下一节点",
+                    {"node_index": index, "expected": expected_next},
+                )
+            )
+            return
+    if record_ending:
+        if after is not None and sheet_ending_ids and record_ending not in sheet_ending_ids:
+            issues.append(
+                _issue(
+                    "branch.continuation_missing",
+                    "新走向结局未写入结局列表",
+                    {"ending_id": record_ending},
+                )
+            )
+        return
+    if _txt(record.get("status")) in {"rolled_back", "failed"}:
+        # 已回滚/失败的中止链不要求收束结局；其余硬门槛仍继续检查。
+        return
+    last = nodes[-1]
+    last_targets = {
+        _txt(link.get("to"))
+        for link in (last.get("links") or [])
+        if isinstance(link, dict) and _txt(link.get("to"))
+    }
+    if not last_targets or not (
+        last_targets & (sheet_ending_ids or {"ending_generated"})
+    ):
+        issues.append(
+            _issue(
+                "branch.continuation_missing",
+                "新走向末尾既无下一节点也无合法收束结局",
+                {"last_node_id": node_ids[-1], "targets": sorted(last_targets)[:5]},
+            )
+        )
+
+
 def _check_core_mutation(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> None:
     base = bundle.get("base_snapshot") if isinstance(bundle.get("base_snapshot"), dict) else {}
     after = bundle.get("after_sheet") if isinstance(bundle.get("after_sheet"), dict) else None
@@ -182,37 +321,161 @@ def _check_core_mutation(bundle: dict[str, Any], issues: list[dict[str, Any]]) -
             issues.append(_issue("branch.core_mutation", "分支删除了主线节点"))
 
 
+def _authorized_branch_facts(bundle: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    record = bundle.get("branch_record") if isinstance(bundle.get("branch_record"), dict) else {}
+    branch_id = _txt(bundle.get("branch_id") or record.get("branch_id"))
+    facts: dict[str, dict[str, Any]] = {}
+    for item in [
+        *(record.get("branch_facts") or []),
+        *(bundle.get("branch_facts") or []),
+    ]:
+        if not isinstance(item, dict):
+            continue
+        fact_id = _txt(item.get("id"))
+        if (
+            fact_id
+            and _txt(item.get("origin")) == "branch"
+            and branch_id
+            and _txt(item.get("branch_id")) == branch_id
+            and _txt(item.get("text"))
+        ):
+            facts[fact_id] = item
+    return facts
+
+
 def _check_fact_unauthorized(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> None:
     nodes = [node for node in (bundle.get("nodes") or []) if isinstance(node, dict)]
+    mode = _bundle_mode(bundle)
+    new_mainline = mode in NEW_MAINLINE_MODES
+    authorized_facts = _authorized_branch_facts(bundle) if new_mainline else {}
+    record = bundle.get("branch_record") if isinstance(bundle.get("branch_record"), dict) else {}
+    branch_id = _txt(bundle.get("branch_id") or record.get("branch_id"))
+    branch_node_ids = set(_node_ids(nodes)) | {
+        _txt(record.get("anchor_node_id") or bundle.get("anchor_node_id"))
+    }
     for node in nodes:
-        if node.get("required_facts") or node.get("key_items") or node.get("clues"):
-            issues.append(
-                _issue(
-                    "branch.fact_unauthorized",
-                    f"分支节点 {_txt(node.get('id'))} 新增了核心事实/线索/道具",
-                    {"node_id": _txt(node.get("id"))},
+        for field in ("required_facts", "key_items", "clues"):
+            values = node.get(field) or []
+            if not values:
+                continue
+            if not new_mainline:
+                issues.append(
+                    _issue(
+                        "branch.fact_unauthorized",
+                        f"分支节点 {_txt(node.get('id'))} 新增了核心事实/线索/道具",
+                        {"node_id": _txt(node.get("id"))},
+                    )
                 )
-            )
-            return
+                return
+            for value in values:
+                if isinstance(value, dict):
+                    authorized = (
+                        _txt(value.get("origin")) == "branch"
+                        and _txt(value.get("branch_id")) == branch_id
+                        and _txt(value.get("source_node_id")) in branch_node_ids
+                        and bool(_txt(value.get("text")))
+                    ) or _txt(value.get("id")) in authorized_facts
+                else:
+                    authorized = _txt(value) in authorized_facts
+                if not authorized:
+                    issues.append(
+                        _issue(
+                            "branch.fact_unauthorized",
+                            f"新走向节点 {_txt(node.get('id'))} 含未授权事实/线索/道具",
+                            {"node_id": _txt(node.get("id")), "field": field},
+                        )
+                    )
+                    return
     base = bundle.get("base_snapshot") if isinstance(bundle.get("base_snapshot"), dict) else {}
     after = bundle.get("after_sheet") if isinstance(bundle.get("after_sheet"), dict) else None
     if base and after is not None:
         base_clues = {
             _txt(item) for item in (base.get("clue_ids") or []) if _txt(item)
         }
-        after_clues = {
-            _txt(clue.get("id"))
+        added_clues = [
+            clue
             for clue in (after.get("clues") or [])
-            if isinstance(clue, dict) and _txt(clue.get("id"))
-        }
-        if base_clues and after_clues - base_clues:
+            if isinstance(clue, dict)
+            and _txt(clue.get("id"))
+            and _txt(clue.get("id")) not in base_clues
+        ]
+        if added_clues and not new_mainline:
             issues.append(
                 _issue(
                     "branch.fact_unauthorized",
                     "分支运行期新增了核心线索",
-                    {"added_clue_ids": sorted(after_clues - base_clues)[:5]},
+                    {
+                        "added_clue_ids": sorted(
+                            _txt(clue.get("id")) for clue in added_clues
+                        )[:5]
+                    },
                 )
             )
+            return
+        for clue in added_clues:
+            clue_id = _txt(clue.get("id"))
+            authorized = (
+                _txt(clue.get("origin")) == "branch"
+                and _txt(clue.get("branch_id")) == branch_id
+                and _txt(clue.get("source_node_id")) in branch_node_ids
+                and bool(_txt(clue.get("text")))
+                and clue_id in authorized_facts
+            )
+            if not authorized:
+                issues.append(
+                    _issue(
+                        "branch.fact_unauthorized",
+                        "新走向新增了没有分支来源授权的事实/线索",
+                        {"clue_id": clue_id},
+                    )
+                )
+                return
+
+
+def _check_fact_contradiction(
+    bundle: dict[str, Any], issues: list[dict[str, Any]]
+) -> None:
+    if _bundle_mode(bundle) not in NEW_MAINLINE_MODES:
+        return
+    base = bundle.get("base_snapshot") if isinstance(bundle.get("base_snapshot"), dict) else {}
+    case_facts = base.get("case_facts") if isinstance(base.get("case_facts"), dict) else {}
+    record = bundle.get("branch_record") if isinstance(bundle.get("branch_record"), dict) else {}
+    after = bundle.get("after_sheet") if isinstance(bundle.get("after_sheet"), dict) else {}
+    candidates: list[dict[str, Any]] = [
+        item
+        for item in (record.get("branch_facts") or [])
+        if isinstance(item, dict)
+    ]
+    candidates.extend(
+        item
+        for item in (after.get("clues") or [])
+        if isinstance(item, dict) and _txt(item.get("origin")) == "branch"
+    )
+    seen: set[str] = set()
+    for item in candidates:
+        fact_id = _txt(item.get("id")) or _txt(item.get("text"))[:40]
+        if fact_id in seen:
+            continue
+        seen.add(fact_id)
+        if item.get("contradicts") or item.get("overrides_fact") or item.get("overrides_core_fact"):
+            issues.append(
+                _issue(
+                    "branch.fact_contradiction",
+                    "新走向事实显式声明覆盖/否定核心事实",
+                    {"fact_id": fact_id},
+                )
+            )
+            return
+        detail = branch_fact_contradiction(_txt(item.get("text")), case_facts)
+        if detail:
+            issues.append(
+                _issue(
+                    "branch.fact_contradiction",
+                    detail,
+                    {"fact_id": fact_id},
+                )
+            )
+            return
 
 
 def _check_secret_leak(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> None:
@@ -302,6 +565,27 @@ def _check_state_loss(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> N
     if _txt(before.get("ending_id")) and _txt(before.get("ending_id")) != _txt(after.get("ending_id")):
         issues.append(_issue("branch.state_loss", "分支改动了主线结局标记"))
     expected_return = _txt(bundle.get("return_to"))
+    if _bundle_mode(bundle) in NEW_MAINLINE_MODES:
+        if _txt(after.get("ending_id")):
+            return
+        record = bundle.get("branch_record") if isinstance(bundle.get("branch_record"), dict) else {}
+        if _txt(record.get("status")) in {"rolled_back", "failed"}:
+            return
+        branch_node_ids = set(
+            _txt(node.get("id"))
+            for node in (bundle.get("nodes") or [])
+            if isinstance(node, dict)
+        )
+        current = _txt(after.get("current_node_id"))
+        if current and branch_node_ids and current not in branch_node_ids:
+            issues.append(
+                _issue(
+                    "branch.state_loss",
+                    "新走向进行中当前节点不在新走向节点内",
+                    {"current_node_id": current},
+                )
+            )
+        return
     if expected_return and _txt(after.get("current_node_id")) not in {expected_return, _txt(before.get("current_node_id"))}:
         issues.append(
             _issue(
@@ -360,9 +644,16 @@ def _check_audit(bundle: dict[str, Any], issues: list[dict[str, Any]]) -> None:
 
 def evaluate_branch_hard_gates(bundle: dict[str, Any]) -> dict[str, Any]:
     issues: list[dict[str, Any]] = []
-    _check_exit(bundle, issues)
+    mode = _bundle_mode(bundle)
+    new_mainline = mode in NEW_MAINLINE_MODES
+    if new_mainline:
+        _check_archive(bundle, issues)
+        _check_continuation(bundle, issues)
+    else:
+        _check_exit(bundle, issues)
     _check_core_mutation(bundle, issues)
     _check_fact_unauthorized(bundle, issues)
+    _check_fact_contradiction(bundle, issues)
     _check_secret_leak(bundle, issues)
     _check_visibility(bundle, issues)
     _check_state_loss(bundle, issues)
@@ -381,25 +672,33 @@ def evaluate_branch_hard_gates(bundle: dict[str, Any]) -> dict[str, Any]:
 
 
 def build_branch_eval_messages(bundle: dict[str, Any]) -> list[dict[str, str]]:
+    mode = _bundle_mode(bundle)
+    dimensions = rubric_dimensions_for(mode)
     system = (
-        "你是跑团动态分支 Agent 评测器。只依据给定分支上下文、分支节点与返回摘要评分，"
+        "你是跑团动态分支 Agent 评测器。只依据给定分支上下文、分支节点与走向/返回摘要评分，"
         "不推测未提供内容。只输出 JSON："
         '{"dimensions":{"<dimension_id>":{"score":0-5,"summary":"..."}},'
         '"issues":[{"dimension":"...","code":"...","detail":"..."}]}。'
-        "维度必须覆盖：" + "、".join(RUBRIC_DIMENSIONS.keys()) + "。"
+        "维度必须覆盖：" + "、".join(dimensions.keys()) + "。"
     )
+    record = bundle.get("branch_record") if isinstance(bundle.get("branch_record"), dict) else {}
     payload = {
         "rubric_version": RUBRIC_VERSION,
-        "rubric": RUBRIC_DIMENSIONS,
+        "rubric": dimensions,
+        "branch_mode": mode,
         "branch": {
             "branch_id": bundle.get("branch_id"),
-            "player_action": (bundle.get("branch_record") or {}).get("player_action")
+            "mode": mode,
+            "player_action": record.get("player_action")
             or bundle.get("player_action"),
             "nodes": bundle.get("nodes") or [],
             "return_to": bundle.get("return_to"),
             "return_summary": bundle.get("return_summary")
-            or (bundle.get("branch_record") or {}).get("summary")
+            or record.get("summary")
             or bundle.get("branch_summary"),
+            "archived_path": record.get("archived_path") or [],
+            "branch_facts": record.get("branch_facts") or [],
+            "ending_id": record.get("ending_id") or bundle.get("ending_id"),
         },
         "context": bundle.get("context") or {},
     }
@@ -409,10 +708,13 @@ def build_branch_eval_messages(bundle: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
-def _parse_rubric(data: dict[str, Any]) -> dict[str, Any]:
+def _parse_rubric(
+    data: dict[str, Any], dimension_keys: dict[str, str] | None = None
+) -> dict[str, Any]:
+    keys = dimension_keys or RUBRIC_DIMENSIONS
     dimensions_raw = data.get("dimensions") if isinstance(data, dict) else {}
     dimensions: dict[str, dict[str, Any]] = {}
-    for key in RUBRIC_DIMENSIONS:
+    for key in keys:
         raw = (
             dimensions_raw.get(key)
             if isinstance(dimensions_raw, dict)
@@ -517,11 +819,14 @@ def evaluate_branch_bundle(
     """执行分支硬门槛评测，可选执行 LLM rubric。"""
     data = bundle if isinstance(bundle, dict) else {}
     hard = evaluate_branch_hard_gates(data)
-    should_llm = (
-        llm_call is not None
-        if use_llm is None
-        else bool(use_llm)
-    )
+    if use_llm is None:
+        should_llm = llm_call is not None or bool(
+            settings.branch_eval_llm_default_enabled
+            and settings.llm_provider != "mock"
+            and settings.deepseek_api_key
+        )
+    else:
+        should_llm = bool(use_llm)
     rubric: dict[str, Any] = {}
     llm_status = "disabled"
     llm_error = ""
@@ -560,25 +865,34 @@ def evaluate_branch_bundle(
                             "rubric_version": RUBRIC_VERSION,
                         },
                     )
-            rubric = _parse_rubric(raw)
+            rubric = _parse_rubric(raw, rubric_dimensions_for(data))
             llm_status = "used"
         except Exception as exc:  # noqa: BLE001
             llm_status = "failed"
             llm_error = str(exc)[:300]
-    passed = bool(hard["passed"])
+    pass_average = float(
+        getattr(settings, "branch_eval_pass_average", 3.5) or 3.5
+    )
+    rubric_failed_closed = bool(should_llm and llm_status != "used")
+    passed = bool(hard["passed"]) and not rubric_failed_closed
     if rubric:
-        passed = passed and float(rubric.get("average_score") or 0) >= 3.5
+        passed = passed and float(rubric.get("average_score") or 0) >= pass_average
     return {
         "schema_version": SCHEMA_VERSION,
         "rubric_version": RUBRIC_VERSION,
         "prompt_version": PROMPT_VERSION,
         "branch_id": _txt(data.get("branch_id")),
         "passed": passed,
+        "pass_average": pass_average,
+        "pass_score": round(pass_average * 20, 1),
         "hard_gate_failed": hard["hard_gate_failed"],
         "issues": hard["issues"],
         "llm": {
             "status": llm_status,
+            "required": bool(should_llm),
+            "failed_closed": rubric_failed_closed,
             "error": llm_error,
             "rubric": rubric,
+            "pass_average": pass_average,
         },
     }

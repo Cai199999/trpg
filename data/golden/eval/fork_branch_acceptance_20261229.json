@@ -1,0 +1,1467 @@
+{
+  "schema_version": "fork_branch_acceptance.v1",
+  "generated_at": "2026-12-29T05:02:12+00:00",
+  "model": "deepseek-flash",
+  "llm_provider": "openai_compatible",
+  "total_turns": 8,
+  "new_directions": 3,
+  "checks": {
+    "model_real": true,
+    "two_rooms_new_direction": true,
+    "total_turns_ge_8": true,
+    "room1_ended_with_generated_ending": true,
+    "room2_ended_with_generated_ending": true,
+    "rollback_ok": true,
+    "case_facts_unchanged": true,
+    "base_clues_count_unchanged": true,
+    "branch_usage_recorded": true,
+    "eval_hard_gates_room1": true,
+    "eval_hard_gates_room2": true,
+    "branch_events_audited": true
+  },
+  "passed": true,
+  "rooms": {
+    "room1": {
+      "room_id": 1,
+      "history": [
+        {
+          "branch_id": "branch__kn_01__1",
+          "mode": "ending",
+          "status": "ended",
+          "node_count": 5,
+          "turns": 5,
+          "continuations": 2,
+          "archived_count": 3,
+          "branch_facts": 9,
+          "discovered_facts": [
+            "branch_clue__branch__kn_01__1__2",
+            "branch_evidence__branch__kn_01__1__1"
+          ],
+          "ending_id": "ending_branch__branch__kn_01__1",
+          "summary": "退潮时，记者循青黑潮泥与木牌背面的灯塔刻痕，摸到灯塔基座下被潮水吞没的暗道口。账页简写、撕去一角的签名栏、空钩上的新磨痕与潮汐表上的铅笔圈，全都落在同一个时刻：满潮前半小时，灯油沿暗道装船，守塔人因撞见这笔生意被带下去，潮水替他抹平了脚印。联络人被堵在暗道里，把整箱账册连缺角那页一起掀进水里；守塔人只剩一件沾泥的衣物碎片被潮水吐回礁滩。代价是：真相见了报，码头上再没人肯对记者开口。"
+        }
+      ],
+      "current_status": "ended",
+      "ending_id": "ending_branch__branch__kn_01__1",
+      "ending_title": "退潮线以下：灯油、暗道与守塔人的下落",
+      "ending_summary": "退潮时，记者循青黑潮泥与木牌背面的灯塔刻痕，摸到灯塔基座下被潮水吞没的暗道口。账页简写、撕去一角的签名栏、空钩上的新磨痕与潮汐表上的铅笔圈，全都落在同一个时刻：满潮前半小时，灯油沿暗道装船，守塔人因撞见这笔生意被带下去，潮水替他抹平了脚印。联络人被堵在暗道里，把整箱账册连缺角那页一起掀进水里；守塔人只剩一件沾泥的衣物碎片被潮水吐回礁滩。代价是：真相见了报，码头上再没人肯对记者开口。",
+      "case_facts_unchanged": true,
+      "base_clues_count_unchanged": true,
+      "branch_events": [
+        {
+          "seq": 7,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:01",
+          "payload": {
+            "kind": "clue",
+            "title": "桶底的退潮潮泥",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__1__1",
+            "turn_id": "branch-7fc534b4",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 8,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:01",
+          "payload": {
+            "kind": "evidence",
+            "title": "满潮前的出货记号",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__1__2",
+            "turn_id": "branch-7fc534b4",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 9,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:01",
+          "payload": {
+            "kind": "clue",
+            "title": "栈桥的熄灯暗号",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__1__3",
+            "turn_id": "branch-7fc534b4",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 11,
+          "type": "story.branch.entered",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:01",
+          "payload": {
+            "mode": "fork",
+            "role": "new_mainline",
+            "depth": 1,
+            "source": "branch_agent",
+            "turn_id": "branch-7fc534b4",
+            "node_ids": [
+              "dynamic__kn_01__1",
+              "dynamic__kn_01__2",
+              "dynamic__kn_01__3"
+            ],
+            "branch_id": "branch__kn_01__1",
+            "return_to": "kn_01",
+            "player_action": "我不再继续追查灯塔主线，转去深入调查码头走私灯油的暗线。",
+            "anchor_node_id": "kn_01",
+            "archived_count": 3,
+            "archived_from_node_id": "kn_01"
+          }
+        },
+        {
+          "seq": 12,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:01",
+          "payload": {
+            "role": "new_mainline",
+            "title": "改道：码头灯油",
+            "node_id": "dynamic__kn_01__1",
+            "summary": "你暂离灯塔，沿石阶走进旧码头。仓棚里堆着成排灯油桶，桶底沾着退潮才露出的青黑潮泥；账房废纸上反复出现“满潮前半小时”的出货记号，码头工见你翻看便噤声。",
+            "turn_id": "branch-7fc534b4",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 1,
+            "source_node_id": "kn_01",
+            "target_node_id": "dynamic__kn_01__2"
+          }
+        },
+        {
+          "seq": 13,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:01",
+          "payload": {
+            "role": "new_mainline",
+            "title": "夜潮：熄灯的栈桥",
+            "node_id": "dynamic__kn_01__2",
+            "summary": "夜色压着旧栈桥，平日通宵留着的引路灯却早早灭了。退潮后的礁滩窄路上有拖拽油桶的湿痕，一名搬运工远远看见你便转身避开，嘴里嘟囔“今晚不该有人来”。",
+            "turn_id": "branch-7fc534b4",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 2,
+            "source_node_id": "dynamic__kn_01__1",
+            "target_node_id": "dynamic__kn_01__3"
+          }
+        },
+        {
+          "seq": 14,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:01",
+          "payload": {
+            "role": "new_mainline",
+            "title": "对账：灯油的黑账",
+            "node_id": "dynamic__kn_01__3",
+            "summary": "账房的灯油领用单与仓库存量对不上：多出的灯油多于岛上灯塔所需，出货时间全挤在满潮前半小时，且反复出现同一个简写记号。知情者扫了一眼账页，脸色微变。",
+            "turn_id": "branch-7fc534b4",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 3,
+            "source_node_id": "dynamic__kn_01__2",
+            "target_node_id": ""
+          }
+        },
+        {
+          "seq": 36,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:25",
+          "payload": {
+            "kind": "clue",
+            "title": "简写只落在满潮前提货",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__1__2",
+            "turn_id": "c8392a3bd1af",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__dynamic__kn_01__3__1"
+          }
+        },
+        {
+          "seq": 37,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:25",
+          "payload": {
+            "kind": "evidence",
+            "title": "空挂钩与旧钥匙木牌",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__1__3",
+            "turn_id": "c8392a3bd1af",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__dynamic__kn_01__3__1"
+          }
+        },
+        {
+          "seq": 38,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:25",
+          "payload": {
+            "kind": "clue",
+            "title": "账册缺角的撕痕",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__1__4",
+            "turn_id": "c8392a3bd1af",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__dynamic__kn_01__3__1"
+          }
+        },
+        {
+          "seq": 39,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:26",
+          "payload": {
+            "role": "new_mainline",
+            "title": "账页简写：缺钥匙的挂钩",
+            "node_id": "dynamic__dynamic__kn_01__3__1",
+            "summary": "你把账页上的简写与仓棚木牌逐一比对，发现它只出现在满潮前半小时的提货记录上。账房后墙的钥匙挂钩空着一枚，木牌刻着同一简写；知情者低声说那钥匙不该留在岛上，随即闭口。",
+            "turn_id": "c8392a3bd1af",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_order": 4,
+            "source_node_id": "dynamic__kn_01__3",
+            "target_node_id": ""
+          }
+        },
+        {
+          "seq": 48,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:46",
+          "payload": {
+            "kind": "evidence",
+            "title": "空钩上的新磨痕",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__1__1",
+            "turn_id": "8e6a3db712ef",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          }
+        },
+        {
+          "seq": 49,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:46",
+          "payload": {
+            "kind": "clue",
+            "title": "潮汐表上的铅笔圈",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__1__5",
+            "turn_id": "8e6a3db712ef",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          }
+        },
+        {
+          "seq": 50,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:46",
+          "payload": {
+            "kind": "evidence",
+            "title": "木牌背面的灯塔刻痕",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__1__6",
+            "turn_id": "8e6a3db712ef",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          }
+        },
+        {
+          "seq": 51,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:46",
+          "payload": {
+            "role": "new_mainline",
+            "title": "空钩：磨痕与潮汐圈",
+            "node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1",
+            "summary": "你凑近空挂钩：钩身一侧磨得发亮，弧痕像长期挂着一枚沉甸甸的旧式钥匙，断口很新。墙上潮汐表在满潮前半小时处被铅笔圈过，旁边写着同样的简写。知情者瞥见木牌背面，脸色发白，只丢下一句“退潮才看得见的东西，别去碰”，便匆匆走开。",
+            "turn_id": "8e6a3db712ef",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_order": 5,
+            "source_node_id": "dynamic__dynamic__kn_01__3__1",
+            "target_node_id": ""
+          }
+        },
+        {
+          "seq": 59,
+          "type": "story.branch.exited",
+          "channel": "table",
+          "visibility": "table",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T04:59:57",
+          "payload": {
+            "mode": "ending",
+            "role": "new_mainline",
+            "turns": 5,
+            "summary": "退潮时，记者循青黑潮泥与木牌背面的灯塔刻痕，摸到灯塔基座下被潮水吞没的暗道口。账页简写、撕去一角的签名栏、空钩上的新磨痕与潮汐表上的铅笔圈，全都落在同一个时刻：满潮前半小时，灯油沿暗道装船，守塔人因撞见这笔生意被带下去，潮水替他抹平了脚印。联络人被堵在暗道里，把整箱账册连缺角那页一起掀进水里；守塔人只剩一件沾泥的衣物碎片被潮水吐回礁滩。代价是：真相见了报，码头上再没人肯对记者开口。",
+            "turn_id": "branch-3f35b14a",
+            "chain_id": "chain__1",
+            "branch_id": "branch__kn_01__1",
+            "ending_id": "ending_branch__branch__kn_01__1",
+            "next_node_id": "",
+            "anchor_node_id": "kn_01",
+            "archived_count": 3
+          }
+        }
+      ],
+      "event_types": [
+        "action.declared",
+        "agent.tool_call",
+        "check.resolved",
+        "clue.discovered",
+        "ending.reached",
+        "foreshadow.overdue",
+        "narrative.completed",
+        "node.resolved",
+        "room.chat",
+        "room.created",
+        "room.title.generated",
+        "session.started",
+        "state.changed",
+        "story.branch.entered",
+        "story.branch.exited",
+        "story.branch.fact.authorized",
+        "story.chain.completed",
+        "story.chain.created",
+        "story.finalized",
+        "story.node.generated",
+        "world.change"
+      ],
+      "usage_by_purpose": {
+        "branch_agent:continue": {
+          "records": 2,
+          "prompt_tokens": 8790,
+          "completion_tokens": 4476,
+          "total_tokens": 13266,
+          "reasoning_tokens": 3721,
+          "cost_usd": 0.004341,
+          "latency_ms_total": 21022,
+          "avg_latency_ms": 10511.0
+        },
+        "branch_agent:ending": {
+          "records": 1,
+          "prompt_tokens": 4803,
+          "completion_tokens": 1020,
+          "total_tokens": 5823,
+          "reasoning_tokens": 553,
+          "cost_usd": 0.001773,
+          "latency_ms_total": 6061,
+          "avg_latency_ms": 6061.0
+        },
+        "branch_agent:plan": {
+          "records": 1,
+          "prompt_tokens": 3539,
+          "completion_tokens": 3204,
+          "total_tokens": 6743,
+          "reasoning_tokens": 2609,
+          "cost_usd": 0.002337,
+          "latency_ms_total": 15417,
+          "avg_latency_ms": 15417.0
+        }
+      },
+      "eval": {
+        "passed": true,
+        "hard_gate_failed": [],
+        "issues": [],
+        "bundle_summary": {
+          "branch_id": "branch__kn_01__1",
+          "mode": "ending",
+          "nodes": 5,
+          "archived_count": 3,
+          "branch_facts": 9,
+          "ending_id": "ending_branch__branch__kn_01__1"
+        }
+      },
+      "fork_entry": {
+        "branch_id": "branch__kn_01__1",
+        "mode": "fork",
+        "role": "new_mainline",
+        "archived_count": 3,
+        "archived_titles": [
+          "追查线：调查",
+          "人物线：知情者",
+          "终局：海洋的抉择"
+        ],
+        "node_titles": [
+          "改道：码头灯油",
+          "夜潮：熄灯的栈桥",
+          "对账：灯油的黑账"
+        ]
+      },
+      "turns": [
+        {
+          "attempt": 1,
+          "action": "我沿新走向继续调查「改道：码头灯油」：你暂离灯塔，沿石阶走进旧码头。仓棚里堆着成排灯油桶，桶底沾着退潮才露出的青黑潮泥；账房废纸上反复出现“满潮前半小时”的出货记号，码头工见你翻看便噤声。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "改道：码头灯油",
+          "node_after_id": "dynamic__kn_01__2",
+          "node_after_title": "夜潮：熄灯的栈桥",
+          "new_nodes": [],
+          "branch_turns_before": 0,
+          "branch_turns_after": 1,
+          "continued": false,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 25,
+              "text": "你们试着把废纸上的记号与桶身上的刻痕对上，但纸页被海风吹得翻卷，几处关键字迹又被人撕去了边角，忙乱间只落得满手灯油味，没能拼出个所以然。身后传来沉重的脚步声，有人把仓门只推开一条缝，盯着你们手里的东西不放。\n\n棚里一个上了年纪的码头工压低嗓子，说潮水就要动了，这里不留外客；他胳膊一横，把靠门的那排桶挡了回去，眼神却往栈桥方向闪了一下。\n\n接下来，你们准备怎么做？"
+            }
+          ],
+          "branch_fact_count": 3
+        },
+        {
+          "attempt": 2,
+          "action": "我沿新走向继续调查「夜潮：熄灯的栈桥」：夜色压着旧栈桥，平日通宵留着的引路灯却早早灭了。退潮后的礁滩窄路上有拖拽油桶的湿痕，一名搬运工远远看见你便转身避开，嘴里嘟囔“今晚不该有人来”。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "夜潮：熄灯的栈桥",
+          "node_after_id": "dynamic__kn_01__3",
+          "node_after_title": "对账：灯油的黑账",
+          "new_nodes": [],
+          "branch_turns_before": 1,
+          "branch_turns_after": 2,
+          "continued": false,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 32,
+              "text": "你们蹲下身，指节抵着礁滩上的拖痕量了量宽度：油渍还浮在水膜表面没散，说明这条迹是潮水退下不久才留下的，磨过礁石的槽口干净，不像旧痕。再往窄路尽头看，水线正一寸寸舔回来，把可落脚的地方越挤越窄。\n\n栈桥那盏早熄的引路灯没有重亮的迹象。远处小湾的暗处没有光，只有一截被油浸黑的缆绳绕在礁石上，末端被人解开了。那盏灯为什么灭得这么早，你们想从哪一头查起？"
+            }
+          ],
+          "branch_fact_count": 3
+        },
+        {
+          "attempt": 3,
+          "action": "我沿新走向继续调查「对账：灯油的黑账」：账房的灯油领用单与仓库存量对不上：多出的灯油多于岛上灯塔所需，出货时间全挤在满潮前半小时，且反复出现同一个简写记号。知情者扫了一眼账页，脸色微变。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "对账：灯油的黑账",
+          "node_after_id": "dynamic__dynamic__kn_01__3__1",
+          "node_after_title": "账页简写：缺钥匙的挂钩",
+          "new_nodes": [
+            "dynamic__dynamic__kn_01__3__1"
+          ],
+          "branch_turns_before": 2,
+          "branch_turns_after": 3,
+          "continued": true,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 43,
+              "text": "你们把领用单按日期摊平，再与灯塔每夜的灯油配额逐笔相扣：多出的那几批全压在满潮前半小时出货，且每一笔都落着同一个简写记号——它不是任何一处库房该用的。知情者扫到那个记号时，喉头动了一下，随即把话岔向别处。\n\n他很清楚这个记号的分量，却只肯说：写这行字的人不在码头的名册上。你们打算先逼他点出这个名字，还是顺着下一批要出仓的桶追下去？"
+            }
+          ],
+          "branch_fact_count": 6
+        },
+        {
+          "attempt": 4,
+          "action": "我沿新走向继续调查「账页简写：缺钥匙的挂钩」：你把账页上的简写与仓棚木牌逐一比对，发现它只出现在满潮前半小时的提货记录上。账房后墙的钥匙挂钩空着一枚，木牌刻着同一简写；知情者低声说那钥匙不该留在岛上，随即闭口。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "账页简写：缺钥匙的挂钩",
+          "node_after_id": "dynamic__dynamic__dynamic__kn_01__3__1__1",
+          "node_after_title": "空钩：磨痕与潮汐圈",
+          "new_nodes": [
+            "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          ],
+          "branch_turns_before": 3,
+          "branch_turns_after": 4,
+          "continued": true,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 55,
+              "text": "账房后墙那排挂钩里独独空着一枚，钉上留着一小圈磨亮的铁丝印。知情者别过脸，喉间只漏出半句\"那东西不该留在岛上\"，便不肯再续。\n\n你们再看桌上那页账，缺了一角，撕口新净，断处的纸纤维还翘着——缺的正是签名栏。知情者却已经往门外挪了半步，背影绷得很紧。\n\n接下来，你们准备怎么做？"
+            }
+          ],
+          "branch_fact_count": 9
+        }
+      ],
+      "end_error": "",
+      "ended_via": "end_fork_branch"
+    },
+    "room2": {
+      "room_id": 2,
+      "history": [
+        {
+          "branch_id": "branch__kn_01__1",
+          "mode": "fork",
+          "status": "rolled_back",
+          "node_count": 3,
+          "turns": 0,
+          "continuations": 0,
+          "archived_count": 3,
+          "branch_facts": 3,
+          "discovered_facts": [],
+          "ending_id": "",
+          "summary": "玩家在产生不可逆结果前回滚新走向，恢复原主线方向。"
+        },
+        {
+          "branch_id": "branch__kn_01__2",
+          "mode": "ending",
+          "status": "ended",
+          "node_count": 5,
+          "turns": 5,
+          "continuations": 2,
+          "archived_count": 3,
+          "branch_facts": 9,
+          "discovered_facts": [
+            "branch_evidence__branch__kn_01__2__1",
+            "branch_evidence__branch__kn_01__2__3",
+            "branch_evidence__branch__kn_01__2__5"
+          ],
+          "ending_id": "ending_branch__branch__kn_01__2",
+          "summary": "你沿着灯油单、旧钥匙与绳痕把线索拼到退潮线，却在潮水回涨前被迫收手：钥匙刻痕与潮汐表相合，撕角单据与湿布同源，足以证明夜里有一批灯油被偷偷运往岸边、空桶返航，却拼不出完整的签收人与去向。你把抄录和物证封进采访笔记本，托人送往岛外，自己留在雾港等待下一次退潮；代价是见证人始终不肯开口，守塔人仍下落不明，暗线已察觉被查而转入更深的潮沟。"
+        }
+      ],
+      "current_status": "ended",
+      "ending_id": "ending_branch__branch__kn_01__2",
+      "ending_title": "潮线封证：灯油暗线的断口",
+      "ending_summary": "你沿着灯油单、旧钥匙与绳痕把线索拼到退潮线，却在潮水回涨前被迫收手：钥匙刻痕与潮汐表相合，撕角单据与湿布同源，足以证明夜里有一批灯油被偷偷运往岸边、空桶返航，却拼不出完整的签收人与去向。你把抄录和物证封进采访笔记本，托人送往岛外，自己留在雾港等待下一次退潮；代价是见证人始终不肯开口，守塔人仍下落不明，暗线已察觉被查而转入更深的潮沟。",
+      "case_facts_unchanged": true,
+      "base_clues_count_unchanged": true,
+      "branch_events": [
+        {
+          "seq": 7,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:45",
+          "payload": {
+            "kind": "clue",
+            "title": "被反复描改的灯油领用记录",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__1__1",
+            "turn_id": "branch-38878cfa",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 8,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:45",
+          "payload": {
+            "kind": "evidence",
+            "title": "多出的两桶无标记灯油",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__1__2",
+            "turn_id": "branch-38878cfa",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 9,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:45",
+          "payload": {
+            "kind": "fact",
+            "title": "满潮前后的无登记转运",
+            "origin": "branch",
+            "fact_id": "branch_fact__branch__kn_01__1__3",
+            "turn_id": "branch-38878cfa",
+            "branch_id": "branch__kn_01__1",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 11,
+          "type": "story.branch.entered",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:45",
+          "payload": {
+            "mode": "fork",
+            "role": "new_mainline",
+            "depth": 1,
+            "source": "branch_agent",
+            "turn_id": "branch-38878cfa",
+            "node_ids": [
+              "dynamic__kn_01__1",
+              "dynamic__kn_01__2",
+              "dynamic__kn_01__3"
+            ],
+            "branch_id": "branch__kn_01__1",
+            "return_to": "kn_01",
+            "player_action": "我放弃继续在灯塔里找线索，改去港口码头追查可疑货运。",
+            "anchor_node_id": "kn_01",
+            "archived_count": 3,
+            "archived_from_node_id": "kn_01"
+          }
+        },
+        {
+          "seq": 12,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:45",
+          "payload": {
+            "role": "new_mainline",
+            "title": "改道：雾港码头",
+            "node_id": "dynamic__kn_01__1",
+            "summary": "你离开旧灯塔，沿湿滑栈桥走进雾港码头。退潮后的泊位弥漫煤油与海藻的腥气，最里侧停着三只没有标记的油桶，绳索把桶身在桩上绕了三道。货栈窗内，值班簿的纸角有撕痕，一名码头工看见你便低头进阴影。",
+            "turn_id": "branch-38878cfa",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 1,
+            "source_node_id": "kn_01",
+            "target_node_id": "dynamic__kn_01__2"
+          }
+        },
+        {
+          "seq": 13,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:45",
+          "payload": {
+            "role": "new_mainline",
+            "title": "货栈账册：被描改的领用单",
+            "node_id": "dynamic__kn_01__2",
+            "summary": "货栈值班簿上，几笔灯油领用记录的日期与签名被反复描改，墨迹新旧不一。油桶上的批次戳记与灯塔供给单上的编号对得上，但数量比登记多出两桶。栈桥边有人新刷了潮水刻度。",
+            "turn_id": "branch-38878cfa",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 2,
+            "source_node_id": "dynamic__kn_01__1",
+            "target_node_id": "dynamic__kn_01__3"
+          }
+        },
+        {
+          "seq": 14,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:45",
+          "payload": {
+            "role": "new_mainline",
+            "title": "栈桥尽头：沉默的见证人",
+            "node_id": "dynamic__kn_01__3",
+            "summary": "栈桥尽头，沉默的见证人缩在雨衣里，口上说没看见什么，却低声提醒：“潮水一涨，船就不该停在这儿。”远处水面有一艘没点灯的货艇，正等着潮。",
+            "turn_id": "branch-38878cfa",
+            "branch_id": "branch__kn_01__1",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 3,
+            "source_node_id": "dynamic__kn_01__2",
+            "target_node_id": ""
+          }
+        },
+        {
+          "seq": 15,
+          "type": "story.branch.exited",
+          "channel": "table",
+          "visibility": "table",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:46",
+          "payload": {
+            "mode": "fork",
+            "role": "new_mainline",
+            "turns": 0,
+            "status": "rolled_back",
+            "summary": "玩家在产生不可逆结果前回滚新走向，恢复原主线方向。",
+            "turn_id": "branch-0eb4c1dc",
+            "chain_id": "chain__1",
+            "branch_id": "branch__kn_01__1",
+            "next_node_id": "kn_01",
+            "anchor_node_id": "kn_01",
+            "rolled_back_to_branch_id": ""
+          }
+        },
+        {
+          "seq": 17,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:57",
+          "payload": {
+            "kind": "evidence",
+            "title": "无船名的夜间领油单",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__2__1",
+            "turn_id": "branch-b12e25f4",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 18,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:57",
+          "payload": {
+            "kind": "evidence",
+            "title": "被撕去一角的运单存根",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__2__2",
+            "turn_id": "branch-b12e25f4",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 19,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:57",
+          "payload": {
+            "kind": "clue",
+            "title": "空桶与岸边夜路",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__2__3",
+            "turn_id": "branch-b12e25f4",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__kn_01__1"
+          }
+        },
+        {
+          "seq": 21,
+          "type": "story.branch.entered",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:57",
+          "payload": {
+            "mode": "fork",
+            "role": "new_mainline",
+            "depth": 1,
+            "source": "branch_agent",
+            "turn_id": "branch-b12e25f4",
+            "node_ids": [
+              "dynamic__kn_01__1",
+              "dynamic__kn_01__2",
+              "dynamic__kn_01__3"
+            ],
+            "branch_id": "branch__kn_01__2",
+            "return_to": "kn_01",
+            "player_action": "我不再按原路线查灯塔，转而沿着港口货运单追查灯油交易的新走向。",
+            "anchor_node_id": "kn_01",
+            "archived_count": 3,
+            "archived_from_node_id": "kn_01"
+          }
+        },
+        {
+          "seq": 22,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:57",
+          "payload": {
+            "role": "new_mainline",
+            "title": "改道：雾港货栈的领油簿",
+            "node_id": "dynamic__kn_01__1",
+            "summary": "你把灯塔方向暂搁身后，沿雾港内码头的货栈查起灯油的来路。潮乎乎的领油簿摊在柜台上，管事说夜里的运油从不登记船名；门边几只油桶还沾着未干的泥。",
+            "turn_id": "branch-b12e25f4",
+            "branch_id": "branch__kn_01__2",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 1,
+            "source_node_id": "kn_01",
+            "target_node_id": "dynamic__kn_01__2"
+          }
+        },
+        {
+          "seq": 23,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:57",
+          "payload": {
+            "role": "new_mainline",
+            "title": "两本账：灯油与潮汐表",
+            "node_id": "dynamic__kn_01__2",
+            "summary": "货栈存根与墙上的潮汐表并排摊开：几笔夜运都卡在退潮之后、潮水将满之前。其中一页存根被撕去一角，剩下的日期与签名被反复描改，墨迹叠得发亮。",
+            "turn_id": "branch-b12e25f4",
+            "branch_id": "branch__kn_01__2",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 2,
+            "source_node_id": "dynamic__kn_01__1",
+            "target_node_id": "dynamic__kn_01__3"
+          }
+        },
+        {
+          "seq": 24,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:00:57",
+          "payload": {
+            "role": "new_mainline",
+            "title": "栈桥尽头：不肯作证的人",
+            "node_id": "dynamic__kn_01__3",
+            "summary": "栈桥尽头，一个总在夜里收网的人看见你手里的抄录便转过身去。他不肯作证，只朝潮线方向抬了抬下巴，说那夜有辆油车顺着岸边往灯塔那头去，回来时桶是空的。",
+            "turn_id": "branch-b12e25f4",
+            "branch_id": "branch__kn_01__2",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_depth": 1,
+            "branch_order": 3,
+            "source_node_id": "dynamic__kn_01__2",
+            "target_node_id": ""
+          }
+        },
+        {
+          "seq": 47,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:24",
+          "payload": {
+            "kind": "evidence",
+            "title": "桩脚缝里的湿布片",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__2__3",
+            "turn_id": "eb7f0892fcf8",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__dynamic__kn_01__3__1"
+          }
+        },
+        {
+          "seq": 48,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:24",
+          "payload": {
+            "kind": "evidence",
+            "title": "不该在栈桥的旧钥匙",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__2__4",
+            "turn_id": "eb7f0892fcf8",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__dynamic__kn_01__3__1"
+          }
+        },
+        {
+          "seq": 49,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:24",
+          "payload": {
+            "kind": "clue",
+            "title": "半页撕角的灯油单",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__2__5",
+            "turn_id": "eb7f0892fcf8",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__dynamic__kn_01__3__1"
+          }
+        },
+        {
+          "seq": 50,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:24",
+          "payload": {
+            "role": "new_mainline",
+            "title": "栈桥桩脚：退潮后的泥与铁",
+            "node_id": "dynamic__dynamic__kn_01__3__1",
+            "summary": "收网人转身离去后，你蹲到栈桥外侧，趁退潮翻看桩脚。泥水里卡着一角撕破的湿布，再往下半埋着一把旧钥匙；滩涂上留着半道车辙，印子到潮线处被水抹平。",
+            "turn_id": "eb7f0892fcf8",
+            "branch_id": "branch__kn_01__2",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_order": 4,
+            "source_node_id": "dynamic__kn_01__3",
+            "target_node_id": ""
+          }
+        },
+        {
+          "seq": 59,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:42",
+          "payload": {
+            "kind": "evidence",
+            "title": "钥匙柄上的潮位刻痕",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__2__5",
+            "turn_id": "85a0f86aa85a",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          }
+        },
+        {
+          "seq": 60,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:42",
+          "payload": {
+            "kind": "clue",
+            "title": "桩内侧的新鲜锚绳痕",
+            "origin": "branch",
+            "fact_id": "branch_clue__branch__kn_01__2__6",
+            "turn_id": "85a0f86aa85a",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          }
+        },
+        {
+          "seq": 61,
+          "type": "story.branch.fact.authorized",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:42",
+          "payload": {
+            "kind": "evidence",
+            "title": "同色油渍的布片与纸角",
+            "origin": "branch",
+            "fact_id": "branch_evidence__branch__kn_01__2__7",
+            "turn_id": "85a0f86aa85a",
+            "branch_id": "branch__kn_01__2",
+            "source_node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          }
+        },
+        {
+          "seq": 62,
+          "type": "story.node.generated",
+          "channel": "dm",
+          "visibility": "dm",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:42",
+          "payload": {
+            "role": "new_mainline",
+            "title": "退潮线下的钥匙与绳痕",
+            "node_id": "dynamic__dynamic__dynamic__kn_01__3__1__1",
+            "summary": "你把旧钥匙翻过来，齿口旁的柄端有一排细刻痕，像潮位表上被圈过的数字。泥里的布片与半页撕角纸在光下泛着同色的暗褐油渍。栈桥内侧的木桩上还有新鲜的锚绳磨痕，绳屑未湿透。远处潮水已开始回涨。",
+            "turn_id": "85a0f86aa85a",
+            "branch_id": "branch__kn_01__2",
+            "branch_mode": "fork",
+            "proposed_by": "branch_agent",
+            "branch_order": 5,
+            "source_node_id": "dynamic__dynamic__kn_01__3__1",
+            "target_node_id": ""
+          }
+        },
+        {
+          "seq": 69,
+          "type": "story.branch.exited",
+          "channel": "table",
+          "visibility": "table",
+          "author_type": "system",
+          "canon": true,
+          "ruleset_id": "custom_d100",
+          "ruleset_version": "2.0",
+          "created_at": "2026-12-29T05:01:54",
+          "payload": {
+            "mode": "ending",
+            "role": "new_mainline",
+            "turns": 5,
+            "summary": "你沿着灯油单、旧钥匙与绳痕把线索拼到退潮线，却在潮水回涨前被迫收手：钥匙刻痕与潮汐表相合，撕角单据与湿布同源，足以证明夜里有一批灯油被偷偷运往岸边、空桶返航，却拼不出完整的签收人与去向。你把抄录和物证封进采访笔记本，托人送往岛外，自己留在雾港等待下一次退潮；代价是见证人始终不肯开口，守塔人仍下落不明，暗线已察觉被查而转入更深的潮沟。",
+            "turn_id": "branch-59af9085",
+            "chain_id": "chain__2",
+            "branch_id": "branch__kn_01__2",
+            "ending_id": "ending_branch__branch__kn_01__2",
+            "next_node_id": "",
+            "anchor_node_id": "kn_01",
+            "archived_count": 3
+          }
+        }
+      ],
+      "event_types": [
+        "action.declared",
+        "agent.tool_call",
+        "check.resolved",
+        "clue.discovered",
+        "ending.reached",
+        "foreshadow.overdue",
+        "narrative.completed",
+        "node.resolved",
+        "room.chat",
+        "room.created",
+        "room.title.generated",
+        "session.started",
+        "state.changed",
+        "story.branch.entered",
+        "story.branch.exited",
+        "story.branch.fact.authorized",
+        "story.chain.completed",
+        "story.chain.created",
+        "story.finalized",
+        "story.node.generated",
+        "world.change"
+      ],
+      "usage_by_purpose": {
+        "branch_agent:continue": {
+          "records": 2,
+          "prompt_tokens": 8863,
+          "completion_tokens": 3236,
+          "total_tokens": 12099,
+          "reasoning_tokens": 2432,
+          "cost_usd": 0.003841,
+          "latency_ms_total": 17767,
+          "avg_latency_ms": 8883.5
+        },
+        "branch_agent:ending": {
+          "records": 1,
+          "prompt_tokens": 4837,
+          "completion_tokens": 1117,
+          "total_tokens": 5954,
+          "reasoning_tokens": 807,
+          "cost_usd": 0.001824,
+          "latency_ms_total": 6669,
+          "avg_latency_ms": 6669.0
+        },
+        "branch_agent:plan": {
+          "records": 2,
+          "prompt_tokens": 7128,
+          "completion_tokens": 4039,
+          "total_tokens": 11167,
+          "reasoning_tokens": 2885,
+          "cost_usd": 0.003692,
+          "latency_ms_total": 22574,
+          "avg_latency_ms": 11287.0
+        }
+      },
+      "eval": {
+        "passed": true,
+        "hard_gate_failed": [],
+        "issues": [],
+        "bundle_summary": {
+          "branch_id": "branch__kn_01__2",
+          "mode": "ending",
+          "nodes": 5,
+          "archived_count": 3,
+          "branch_facts": 9,
+          "ending_id": "ending_branch__branch__kn_01__2"
+        }
+      },
+      "fork_entry": {
+        "branch_id": "branch__kn_01__2",
+        "mode": "fork",
+        "role": "new_mainline",
+        "archived_count": 3,
+        "archived_titles": [
+          "追查线：调查",
+          "人物线：知情者",
+          "终局：海洋的抉择"
+        ],
+        "node_titles": [
+          "改道：雾港货栈的领油簿",
+          "两本账：灯油与潮汐表",
+          "栈桥尽头：不肯作证的人"
+        ]
+      },
+      "turns": [
+        {
+          "attempt": 1,
+          "action": "我沿新走向继续调查「改道：雾港货栈的领油簿」：你把灯塔方向暂搁身后，沿雾港内码头的货栈查起灯油的来路。潮乎乎的领油簿摊在柜台上，管事说夜里的运油从不登记船名；门边几只油桶还沾着未干的泥。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "改道：雾港货栈的领油簿",
+          "node_after_id": "dynamic__kn_01__2",
+          "node_after_title": "两本账：灯油与潮汐表",
+          "new_nodes": [],
+          "branch_turns_before": 0,
+          "branch_turns_after": 1,
+          "continued": false,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 36,
+              "text": "领油簿摊开的那一页，字迹被反复描改过：夜间的灯油领用，既没有船名，也没有签收人，日期被人反复描过。管事别过脸，说“夜里的油从不登记”，可那几个描改的笔画比这番话更响。\n\n门边未干的泥桶让管事忽然局促起来，他压低声音，说这季另有一本记录潮汐的册子。那本册子和领油簿摆在一起时，两边的时刻对不上。你们打算怎么让这页账开口？"
+            }
+          ],
+          "branch_fact_count": 3
+        },
+        {
+          "attempt": 2,
+          "action": "我沿新走向继续调查「两本账：灯油与潮汐表」：货栈存根与墙上的潮汐表并排摊开：几笔夜运都卡在退潮之后、潮水将满之前。其中一页存根被撕去一角，剩下的日期与签名被反复描改，墨迹叠得发亮。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "两本账：灯油与潮汐表",
+          "node_after_id": "dynamic__kn_01__3",
+          "node_after_title": "栈桥尽头：不肯作证的人",
+          "new_nodes": [],
+          "branch_turns_before": 1,
+          "branch_turns_after": 2,
+          "continued": false,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 43,
+              "text": "两本记录并排摊开，几笔夜运的时辰都卡在退潮之后、潮水将满之前；那页存根的缺角处，残存的编号像被谁刻意留下。管事的手指在反复描改的签名上停了半秒，忽然说改签存根得有两个人的印，而其中一枚印他这季从没见过。\n\n柜台后的暗格里另压着一张抄录，日期与潮汐表差着整整一夜。你们要顺着这处错位去问那枚印的下落，还是先核对抄录与潮汐表的时刻？"
+            }
+          ],
+          "branch_fact_count": 3
+        },
+        {
+          "attempt": 3,
+          "action": "我沿新走向继续调查「栈桥尽头：不肯作证的人」：栈桥尽头，一个总在夜里收网的人看见你手里的抄录便转过身去。他不肯作证，只朝潮线方向抬了抬下巴，说那夜有辆油车顺着岸边往灯塔那头去，回来时桶是空的。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "栈桥尽头：不肯作证的人",
+          "node_after_id": "dynamic__dynamic__kn_01__3__1",
+          "node_after_title": "栈桥桩脚：退潮后的泥与铁",
+          "new_nodes": [
+            "dynamic__dynamic__kn_01__3__1"
+          ],
+          "branch_turns_before": 2,
+          "branch_turns_after": 3,
+          "continued": true,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 54,
+              "text": "那收网人瞥见抄录上的字迹，脸就沉了，把网绳往桩上一缠：“夜里雾大，谁赶的车我看不清。”你们再问，他只顾收网，说再问下去连他都得被叫去问话。潮线方向的石岸湿滑，涨上来的水把那道车辙抹成一片浑泥，手电照上去也辨不出新旧。\n\n他收好网，回头丢下一句：赶车的从不露脸，回程总在灯灭之后。他还藏着别的什么，只是不愿在这个地方说——你们要怎么让他开口？"
+            }
+          ],
+          "branch_fact_count": 6
+        },
+        {
+          "attempt": 4,
+          "action": "我沿新走向继续调查「栈桥桩脚：退潮后的泥与铁」：收网人转身离去后，你蹲到栈桥外侧，趁退潮翻看桩脚。泥水里卡着一角撕破的湿布，再往下半埋着一把旧钥匙；滩涂上留着半道车辙，印子到潮线处被水抹平。。仔细检查现场线索并推进这一步。",
+          "node_before_title": "栈桥桩脚：退潮后的泥与铁",
+          "node_after_id": "dynamic__dynamic__dynamic__kn_01__3__1__1",
+          "node_after_title": "退潮线下的钥匙与绳痕",
+          "new_nodes": [
+            "dynamic__dynamic__dynamic__kn_01__3__1__1"
+          ],
+          "branch_turns_before": 3,
+          "branch_turns_after": 4,
+          "continued": true,
+          "ended": false,
+          "ending_id": "",
+          "narrations": [
+            {
+              "seq": 66,
+              "text": "你们趁退潮蹲到栈桥外侧，指尖在桩脚缝里抠出那角湿透的布片。边缘是撕裂状，不是磨破的，捻开来，纤维里嵌着灯油与细沙——和货栈里那几笔夜里出栈的灯油气味对得上。泥更深处仍半埋着什么，冷硬发暗，一时探不出来。\n\n潮水还没回头，滩涂上那半道车辙却已到潮线便糊成一片，退潮后也看不出它究竟通向哪一侧。你们是顺着这道印子往暗处走，还是把布片收好，先找个认得这料子的人问问？"
+            }
+          ],
+          "branch_fact_count": 9
+        }
+      ],
+      "rollback": {
+        "ok": true,
+        "error": "",
+        "current_node_id": "kn_01",
+        "active_after": null,
+        "history_tail": [
+          {
+            "mode": "fork",
+            "role": "new_mainline",
+            "depth": 1,
+            "turns": 0,
+            "status": "rolled_back",
+            "summary": "玩家在产生不可逆结果前回滚新走向，恢复原主线方向。",
+            "chain_id": "chain__1",
+            "node_ids": [
+              "dynamic__kn_01__1",
+              "dynamic__kn_01__2",
+              "dynamic__kn_01__3"
+            ],
+            "branch_id": "branch__kn_01__1",
+            "ending_id": "",
+            "max_nodes": 12,
+            "max_turns": 12,
+            "return_to": "kn_01",
+            "started_at": "2026-12-29T05:00:45+00:00",
+            "updated_at": "2026-12-29T05:00:45+00:00",
+            "finished_at": "2026-12-29T05:00:45+00:00",
+            "node_titles": [
+              "改道：雾港码头",
+              "货栈账册：被描改的领用单",
+              "栈桥尽头：沉默的见证人"
+            ],
+            "returned_to": "kn_01",
+            "tokens_used": 5377,
+            "branch_facts": [
+              {
+                "id": "branch_clue__branch__kn_01__1__1",
+                "kind": "clue",
+                "text": "货栈值班簿上数笔灯油领用记录的日期与签名被反复描改，墨色新旧不一，撕角处缺了一页存根。",
+                "title": "被反复描改的灯油领用记录",
+                "origin": "branch",
+                "source": "雾港码头货栈值班簿",
+                "branch_id": "branch__kn_01__1",
+                "discovered": false,
+                "visibility": "public",
+                "source_node_id": "dynamic__kn_01__1"
+              },
+              {
+                "id": "branch_evidence__branch__kn_01__1__2",
+                "kind": "evidence",
+                "text": "最里侧泊位有三只无标记油桶，桶身批次戳记与灯塔供给单上的编号一致，但数量比登记多出两桶。",
+                "title": "多出的两桶无标记灯油",
+                "origin": "branch",
+                "source": "码头泊位油桶与灯塔供给单比对",
+                "branch_id": "branch__kn_01__1",
+                "discovered": false,
+                "visibility": "public",
+                "source_node_id": "dynamic__kn_01__1"
+              },
+              {
+                "id": "branch_fact__branch__kn_01__1__3",
+                "kind": "fact",
+                "text": "码头工含糊提到，不登记的灯油转运只赶在潮水涨满前后进行，货艇惯例不点灯。",
+                "title": "满潮前后的无登记转运",
+                "origin": "branch",
+                "source": "码头工的回避说辞",
+                "branch_id": "branch__kn_01__1",
+                "discovered": false,
+                "visibility": "public",
+                "source_node_id": "dynamic__kn_01__1"
+              }
+            ],
+            "archived_path": [
+              {
+                "id": "kn_02a",
+                "kind": "mainline",
+                "links": [
+                  "kn_03"
+                ],
+                "title": "追查线：调查",
+                "summary": ""
+              },
+              {
+                "id": "kn_02b",
+                "kind": "mainline",
+                "links": [
+                  "kn_03"
+                ],
+                "title": "人物线：知情者",
+                "summary": ""
+              },
+              {
+                "id": "kn_03",
+                "kind": "mainline",
+                "links": [],
+                "title": "终局：海洋的抉择",
+                "summary": ""
+              }
+            ],
+            "continuations": 0,
+            "player_action": "我放弃继续在灯塔里找线索，改去港口码头追查可疑货运。",
+            "anchor_node_id": "kn_01",
+            "pre_fork_state": {
+              "values": {
+                "clues": [],
+                "ending": null,
+                "clock_min": 0,
+                "resolved_nodes": [],
+                "current_node_id": "kn_01"
+              },
+              "present": [
+                "current_node_id",
+                "clues",
+                "resolved_nodes",
+                "clock_min",
+                "ending"
+              ],
+              "captured_at": "2026-12-29T05:00:45+00:00"
+            },
+            "return_summary": "",
+            "schema_version": "dynamic_branch.v2",
+            "source_node_id": "kn_01",
+            "parent_branch_id": "",
+            "archived_from_node_id": "kn_01"
+          }
+        ]
+      },
+      "end_error": ""
+    }
+  }
+}

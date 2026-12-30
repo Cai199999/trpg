@@ -440,7 +440,7 @@ class NarrativePlaytestService:
             new_state["play_mode"] = play_mode
             new_state.setdefault("world_clock_min", 0)
             new_state.setdefault("turn_count", 0)
-            room.run_sheet_json = copy.deepcopy(story)
+            self.game.repo.update_run_sheet(session, room, story)
             room.module_id = str(story.get("id") or room.module_id or "")[:64] or None
             room.title = str(story.get("title") or room.title or "")[:80]
             self.game.repo.update_state(session, room, new_state)

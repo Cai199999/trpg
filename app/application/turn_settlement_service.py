@@ -37,6 +37,8 @@ class TurnSettlementService:
         """把上游错误归纳成可展示的类别，不把 API 细节直接给玩家。"""
         text = str(error or "")
         lowered = text.lower()
+        if "llm_budget_exceeded" in lowered or "预算已超限" in text:
+            return "budget"
         if (
             "402" in text
             or "payment required" in lowered
@@ -64,6 +66,7 @@ class TurnSettlementService:
             "auth": "模型鉴权失败，请检查 API Key",
             "timeout": "模型响应超时（已自动重试）",
             "rate_limit": "模型请求过于频繁（429，已自动重试）",
+            "budget": "模型调用预算已超限（已拒绝本次调用）",
             "unavailable": "模型服务暂时不可用",
         }.get(kind, "模型服务暂时不可用")
         if used_preset:
@@ -139,7 +142,7 @@ class TurnSettlementService:
             )
         )
         room.last_event_seq = event_seq
-        room.state_json = copy.deepcopy(snapshot.get("state_json") or {})
+        self.repo.update_state(session, room, snapshot.get("state_json") or {})
         room.status = str(snapshot.get("status") or room.status)
         room.started_at = snapshot.get("started_at")
         room.ended_at = snapshot.get("ended_at")

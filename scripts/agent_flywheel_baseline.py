@@ -244,8 +244,20 @@ def _settle_pending(service: Any, room_id: int, profile: dict[str, Any], view: A
     return view
 
 
+def _inline_character_spec() -> dict[str, Any]:
+    """生成式故事不能选预设角色池；用预设卡内容作为内联角色卡。"""
+    import copy as _copy
+
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    sheet = _copy.deepcopy(
+        ContentPackLoader().get("core_coc7e").pregen("william_harper").sheet
+    )
+    return {"source": "inline", "sheet": sheet}
+
+
 def run_ai_worker(config_path: str) -> int:
-    """子进程：在独立新库运行一局含 AI 同伴提议的房间。"""
+    """子进程：在重建后的 MySQL 测试库运行一局含 AI 同伴提议的房间。"""
     cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
     os.environ["AGENT_WORKER_ENABLED"] = "false"
     os.environ["AI_AUTOPLAY_ENABLED"] = "false"
@@ -253,6 +265,10 @@ def run_ai_worker(config_path: str) -> int:
     os.environ["WORLD_CLOCK_ENABLED"] = "false"
     os.environ["ANALYTICS_ENABLED"] = "false"
     os.environ["TEST_ROOM_LIMIT"] = "50"
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env()
+    reset_mysql_schema()
 
     from sqlalchemy import select
 
@@ -304,14 +320,10 @@ def run_ai_worker(config_path: str) -> int:
                     cfg.get("premise")
                     or "雨夜古堡连续出现家具移位、湿脚印与午夜钟声，调查者必须在天亮前查明真相"
                 ),
-                character={"source": "pregen", "id": "william_harper"},
+                character=_inline_character_spec(),
             )
         )
-        ai_id = RoomService().add_ai_member(
-            room_id,
-            profile["id"],
-            character={"source": "pregen", "id": "ada_morrow"},
-        )
+        ai_id = RoomService().add_ai_member(room_id, profile["id"])
         service.start(room_id, profile_id=profile["id"])
         event_cursor = len(service.get_events(room_id))
         start_failure = action_failure_from_events(
@@ -596,6 +608,9 @@ def main() -> int:
     if not args.agent:
         print("[FAIL] 必须指定 --agent kp_agent|ai_player_agent")
         return 2
+    from scripts.acceptance_db import configure_mysql_env
+
+    configure_mysql_env()
     from app.config import settings
 
     if not args.allow_mock and (
@@ -665,8 +680,6 @@ def main() -> int:
         eval_dir = ROOT / "data" / "eval"
         eval_dir.mkdir(parents=True, exist_ok=True)
         for index in range(max(1, args.rooms)):
-            db_path = eval_dir / f"agent_ai_player_{timestamp}_r{index + 1}.db"
-            db_path.unlink(missing_ok=True)
             cfg_path = eval_dir / f"agent_ai_player_{timestamp}_r{index + 1}.json"
             worker_out = eval_dir / f"agent_ai_player_{timestamp}_r{index + 1}_out.json"
             worker_out.unlink(missing_ok=True)
@@ -683,7 +696,6 @@ def main() -> int:
                 encoding="utf-8",
             )
             env = dict(os.environ)
-            env["DATABASE_URL"] = f"sqlite:///{db_path}"
             print(
                 f"[agent_flywheel_baseline] ai_player_agent room {index + 1}/{max(1, args.rooms)} ...",
                 flush=True,
@@ -717,7 +729,7 @@ def main() -> int:
                 "ok": bool(payload.get("ok")),
                 "error": str(payload.get("error") or ""),
                 "room": payload.get("room_meta") or {},
-                "database_url": payload.get("database_url") or f"sqlite:///{db_path}",
+                "database_url": payload.get("database_url") or "mysql:trpg_test",
                 "action_log": payload.get("action_log") or [],
                 "metrics": metrics,
             }

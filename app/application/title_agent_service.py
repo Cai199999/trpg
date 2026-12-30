@@ -260,7 +260,9 @@ class TitleAgentService:
             title = str(result["title"])
             model = str(result.get("model") or "")
             with db_session() as session:
-                room = session.get(Room, int(room_id))
+                # 与开局 finalize 并发时行锁读取最新 room，避免用生成标题期间
+                # 读到的 draft run_sheet/state 覆盖已提交的正式故事。
+                room = session.get(Room, int(room_id), with_for_update=True)
                 if room is None:
                     return title
                 state = dict(room.state_json or {})
@@ -271,17 +273,18 @@ class TitleAgentService:
                 room.title = title
                 run_sheet = dict(room.run_sheet_json or {})
                 run_sheet["title"] = title
-                room.run_sheet_json = run_sheet
                 state["title_status"] = "generated"
                 state["title_source"] = "title_agent"
                 state["title_generated_at"] = utcnow().isoformat()
                 state["title_agent_model"] = model
                 state.pop("title_error", None)
-                room.state_json = state
-                cls._sync_prep_synopsis(session, room, title)
-                # 事件只记录标题生成结果，不展示到公开消息流。
                 from app.infrastructure.db.repository import GameRepository
 
+                repo = GameRepository()
+                repo.update_run_sheet(session, room, run_sheet)
+                repo.update_state(session, room, state)
+                cls._sync_prep_synopsis(session, room, title)
+                # 事件只记录标题生成结果，不展示到公开消息流。
                 GameRepository().append_event(
                     session,
                     room,
@@ -297,7 +300,7 @@ class TitleAgentService:
         except Exception as exc:  # noqa: BLE001 - 显式失败并回退
             error = str(exc)[:300]
             with db_session() as session:
-                room = session.get(Room, int(room_id))
+                room = session.get(Room, int(room_id), with_for_update=True)
                 if room is None:
                     cls._mark(room_id, "failed", error=error)
                     return fallback_title
@@ -307,10 +310,11 @@ class TitleAgentService:
                     state["title_status"] = "failed"
                     state["title_source"] = "title_agent_fallback"
                     state["title_error"] = error
-                    room.state_json = state
-                    cls._sync_prep_synopsis(session, room, fallback_title)
                     from app.infrastructure.db.repository import GameRepository
 
+                    repo = GameRepository()
+                    repo.update_state(session, room, state)
+                    cls._sync_prep_synopsis(session, room, fallback_title)
                     GameRepository().append_event(
                         session,
                         room,
@@ -338,54 +342,160 @@ class TitleAgentService:
                 )
 
     @classmethod
-    def schedule(cls, room_id: int) -> dict[str, Any]:
-        with cls._lock:
-            existing = cls._entries.get(int(room_id))
-            if existing is not None and existing.get("status") in {"running", "done"}:
-                return {"scheduled": False, "status": existing.get("status")}
-            entry = {
-                "status": "running",
-                "title": "",
-                "error": "",
-                "started_at": time.perf_counter(),
-                "elapsed_seconds": None,
+    def process_job(cls, room_id: int) -> dict[str, Any]:
+        """AgentJobWorker 执行入口：读取大纲→调用模型→版本化写回标题。"""
+        title = cls._run(int(room_id))
+        from app.infrastructure.db.models import Room
+        from app.infrastructure.db.session import db_session
+
+        status = "generated"
+        error = ""
+        with db_session() as session:
+            room = session.get(Room, int(room_id))
+            if room is not None:
+                state = room.state_json or {}
+                status = str(state.get("title_status") or "generated")
+                error = str(state.get("title_error") or "")
+        return {
+            "title": str(title or ""),
+            "title_status": status,
+            "error": error,
+            "model": settings.title_agent_model
+            or settings.story_draft_model
+            or settings.deepseek_model,
+        }
+
+    @staticmethod
+    def _job_idempotency_key(room_id: int) -> str:
+        return f"title:{int(room_id)}"[:128]
+
+    @staticmethod
+    def _map_job_status(status: str) -> str:
+        return {
+            "pending": "running",
+            "processing": "running",
+            "done": "done",
+            "failed": "failed",
+            "cancelled": "failed",
+        }.get(str(status or ""), "none")
+
+    @classmethod
+    def _job_snapshot(cls, room_id: int) -> dict[str, Any] | None:
+        from app.application.agent_job_service import find_job
+        from app.infrastructure.db.session import db_session
+
+        with db_session() as session:
+            job = find_job(
+                session,
+                int(room_id),
+                "title_generate",
+                cls._job_idempotency_key(room_id),
+            )
+            if job is None:
+                return None
+            result = job.result_json if isinstance(job.result_json, dict) else {}
+            return {
+                "job_id": int(job.id),
+                "raw_status": str(job.status or ""),
+                "status": cls._map_job_status(job.status),
+                "title": str(result.get("title") or ""),
+                "error": str(job.last_error or result.get("error") or ""),
+                "updated_at": job.updated_at,
             }
-            cls._entries[int(room_id)] = entry
-            future = cls._get_executor().submit(cls._run, int(room_id))
-            entry["future"] = future
-        return {"scheduled": True, "status": "running"}
+
+    @classmethod
+    def schedule(cls, room_id: int) -> dict[str, Any]:
+        """持久化入队标题命名任务（幂等键 title:<room>；由 AgentJobWorker 执行）。"""
+        from sqlalchemy import select
+
+        from app.application.agent_job_service import enqueue
+        from app.infrastructure.db.models import AgentJob, utcnow
+        from app.infrastructure.db.session import db_session
+
+        key = cls._job_idempotency_key(room_id)
+        with db_session() as session:
+            existing = session.scalar(
+                select(AgentJob).where(
+                    AgentJob.room_id == int(room_id),
+                    AgentJob.kind == "title_generate",
+                    AgentJob.idempotency_key == key,
+                )
+            )
+            if existing is not None:
+                if str(existing.status or "") in {"pending", "processing", "done"}:
+                    return {
+                        "scheduled": False,
+                        "status": cls._map_job_status(existing.status),
+                        "job_id": int(existing.id),
+                    }
+                now = utcnow().replace(microsecond=0)
+                existing.status = "pending"
+                existing.attempts = 0
+                existing.available_at = now
+                existing.last_error = None
+                existing.locked_by = None
+                existing.locked_at = None
+                existing.cancel_requested = False
+                existing.updated_at = now
+                job_id = int(existing.id)
+            else:
+                job = enqueue(
+                    session,
+                    int(room_id),
+                    "title_generate",
+                    {"room_id": int(room_id)},
+                    idempotency_key=key,
+                )
+                job_id = int(job.id)
+        return {"scheduled": True, "status": "running", "job_id": job_id}
 
     @classmethod
     def wait(cls, room_id: int, *, timeout: float | None = None) -> dict[str, Any] | None:
-        with cls._lock:
-            entry = cls._entries.get(int(room_id))
-            if entry is None:
-                return None
-            future = entry.get("future")
-            status = entry.get("status")
-        future_error = ""
-        if status == "running" and future is not None:
-            try:
-                future.result(timeout=timeout)
-            except Exception as exc:  # noqa: BLE001
-                future_error = str(exc)[:300]
-        with cls._lock:
-            entry = cls._entries.get(int(room_id))
-            if entry is None:
-                return None
-            if future_error and entry.get("status") == "running":
-                entry["status"] = "failed"
-                entry["error"] = entry.get("error") or future_error
-            return {
-                "status": entry.get("status"),
-                "title": entry.get("title", ""),
-                "error": entry.get("error", ""),
-                "elapsed_seconds": entry.get("elapsed_seconds"),
-            }
+        """等待持久任务终态；无任务时回退旧的进程内容器状态。"""
+        deadline = (
+            time.perf_counter() + float(timeout)
+            if timeout is not None
+            else None
+        )
+        snapshot = cls._job_snapshot(int(room_id))
+        if snapshot is None:
+            with cls._lock:
+                entry = cls._entries.get(int(room_id))
+                if entry is None:
+                    return None
+                return {
+                    "status": entry.get("status"),
+                    "title": entry.get("title", ""),
+                    "error": entry.get("error", ""),
+                    "elapsed_seconds": entry.get("elapsed_seconds"),
+                }
+        while snapshot is not None and snapshot["status"] == "running":
+            if deadline is not None and time.perf_counter() >= deadline:
+                break
+            time.sleep(0.05)
+            snapshot = cls._job_snapshot(int(room_id))
+        if snapshot is None:
+            return None
+        title = snapshot["title"]
+        if snapshot["status"] == "done" and not title:
+            from app.infrastructure.db.models import Room
+            from app.infrastructure.db.session import db_session
+
+            with db_session() as session:
+                room = session.get(Room, int(room_id))
+                if room is not None:
+                    title = str(room.title or "")
+        return {
+            "status": snapshot["status"],
+            "title": title,
+            "error": snapshot["error"],
+            "job_id": snapshot["job_id"],
+            "elapsed_seconds": None,
+        }
 
     @classmethod
     def status(cls, room_id: int) -> dict[str, Any]:
-        return cls.wait(room_id, timeout=0) or {
+        return cls.wait(int(room_id), timeout=0) or {
             "status": "none",
             "title": "",
             "error": "",
@@ -397,8 +507,15 @@ class TitleAgentService:
         with cls._lock:
             if room_id is None:
                 cls._entries.clear()
-                return
-            entry = cls._entries.pop(int(room_id), None)
-            future = (entry or {}).get("future")
-            if future is not None and not future.done():
-                future.cancel()
+            else:
+                entry = cls._entries.pop(int(room_id), None)
+                future = (entry or {}).get("future")
+                if future is not None and not future.done():
+                    future.cancel()
+        try:
+            from app.application.agent_job_service import cancel_room_jobs
+
+            if room_id is not None:
+                cancel_room_jobs(int(room_id), kind="title_generate")
+        except Exception:  # noqa: BLE001 - 清理失败不影响测试/调用
+            pass

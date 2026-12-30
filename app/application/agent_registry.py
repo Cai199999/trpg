@@ -151,8 +151,10 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         modes=("coc", "dnd", "custom"),
         service="app.application.dynamic_branch_service:DynamicBranchService",
         entrypoints=(
-            "resolve_node(dynamic_node) 触发动态分支",
-            "story.branch.entered / story.node.generated / story.branch.exited",
+            "resolve_node(dynamic_node) 触发动态分支（mode=return）",
+            "POST /api/v1/rooms/{id}/branches/fork|end|rollback（新走向 fork/ending）",
+            "propose_story_chain（主持触发，异步 AgentJob story_chain_generate）",
+            "story.branch.entered / story.node.generated / story.branch.fact.authorized / story.branch.exited / story.chain.*",
         ),
         debug_endpoints=(
             "GET /api/v1/rooms/{id}（state.dynamic_branch）",
@@ -162,9 +164,15 @@ AGENT_REGISTRY: tuple[AgentSpec, ...] = (
         max_tokens_settings=("branch_agent_max_tokens",),
         prompt_builder="DynamicBranchService.build_branch_messages",
         notes=(
-            "进入剧本外分支时由主线挂起后委派，生成 1..N 个临时节点并保证返回主线；"
-            "不新增核心线索/关键道具/永久事实；用量写入 llm_usage_record"
-            "（purpose=branch_agent:plan）。"
+            "同一 DynamicBranchService 按运行模式工作：return 生成临时侧场景并回到主线；"
+            "fork/ending 作为故事链路层（StoryChain）的新链直接生成（不分段）："
+            "记录链树 parent/depth，按需续写节点与受控分支事实/线索，可收束为新的 generated 结局，"
+            "原主线未走节点归档为 archived_path，支持新走向上嵌套子链与回滚恢复父链；"
+            "玩法模式（调查/饰演）决定角色信息可见性，不可见时对所有 LLM 全程不注入；"
+            "生成/收束自动经过故事链路质量审查（占位/泄密/分支事实授权/branch_eval 硬门槛与 rubric）；"
+            "主持触发走 propose_story_chain 异步任务，不阻塞当前回合；"
+            "不修改 case_facts/既有线索/结局/NPC 秘密；用量写入 llm_usage_record"
+            "（purpose=branch_agent:plan|continue|ending|summary）。"
         ),
         flywheel_scope="branch_agent",
     ),

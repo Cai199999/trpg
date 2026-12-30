@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.application.madness_service import MadnessService
 from app.config import settings
-from app.infrastructure.db.models import Room, RoomActionLock, utcnow
+from app.infrastructure.db.models import Event, Room, RoomActionLock, utcnow
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
+
+
+logger = logging.getLogger(__name__)
 
 
 class WorldClockWorker:
@@ -54,7 +59,11 @@ class WorldClockWorker:
 
     def _loop(self) -> None:
         while not self._stop.wait(self.tick_seconds):
-            self.run_once()
+            try:
+                self.run_once()
+            except Exception:
+                # 单轮锁等待/数据库错误不能让世界时钟线程永久退出；记录后继续下一轮。
+                logger.exception("world clock tick failed")
 
     def run_once(self) -> int:
         """推进所有进行中房间的世界时钟；返回触发的世界事件数。"""
@@ -68,6 +77,10 @@ class WorldClockWorker:
                 ).all()
             )
             now_utc = utcnow()
+            idle_seconds = max(
+                0.0, float(settings.world_clock_idle_timeout_seconds or 0.0)
+            )
+            idle_cutoff = now_utc - timedelta(seconds=idle_seconds)
             for room_id in room_ids:
                 # 行动进行中（持有数据库租约）不推进世界时钟；无效回合也不会
                 # 因后台 tick 而被记入世界时间。
@@ -75,8 +88,6 @@ class WorldClockWorker:
                 if lock is not None and lock.expires_at is not None:
                     expires = lock.expires_at
                     if expires.tzinfo is None:
-                        from datetime import timezone
-
                         expires = expires.replace(tzinfo=timezone.utc)
                     if expires > now_utc:
                         continue
@@ -85,6 +96,25 @@ class WorldClockWorker:
                 )
                 if room is None:
                     continue
+                # 长期无玩家活动（非世界时钟自身事件）的历史 playing 房间不再空转
+                # 写整行 JSON/事件，避免遗留测试房间持续放大 binlog；阈值可配，
+                # 默认 24h，活跃中的对局仍按原节奏推进。
+                if idle_seconds > 0:
+                    last_activity = session.scalar(
+                        select(func.max(Event.created_at)).where(
+                            Event.room_id == int(room.id),
+                            Event.type != "state.changed",
+                        )
+                    )
+                    if last_activity is None:
+                        last_activity = room.started_at or room.created_at
+                    if last_activity is not None:
+                        if last_activity.tzinfo is None:
+                            last_activity = last_activity.replace(
+                                tzinfo=timezone.utc
+                            )
+                        if last_activity < idle_cutoff:
+                            continue
                 state = dict(room.state_json or {})
                 last_tick = state.get("world_clock_last_tick_at")
                 if last_tick is None:

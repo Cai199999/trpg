@@ -1,8 +1,8 @@
 """未分类行动聚类与候选意图类别提议。
 
 用法：
-    python scripts/intent_clusters.py --dir data/eval --limit 100
-    python scripts/intent_clusters.py --db data/eval/xxx.db --no-llm
+    python scripts/intent_clusters.py --limit 100
+    python scripts/intent_clusters.py --database-url mysql+pymysql://user:pass@host/trpg_test --no-llm
 
 只读分析，不自动注册类别；结果供人工确认。
 """
@@ -10,9 +10,7 @@
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -29,12 +27,14 @@ from app.application.intent_cluster_service import (  # noqa: E402
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="未分类意图聚类")
-    parser.add_argument("--dir", default=str(ROOT / "data" / "eval"))
-    parser.add_argument("--db", action="append", default=[])
-    parser.add_argument("--limit", type=int, default=100)
     parser.add_argument(
-        "--max-dbs", type=int, default=0, help="只取最近 N 个库；0 表示全部"
+        "--database-url",
+        action="append",
+        default=[],
+        help="MySQL 数据库连接串，可重复；默认取 DATABASE_URL",
     )
+    parser.add_argument("--db", action="append", default=[], help=argparse.SUPPRESS)
+    parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--no-llm", action="store_true")
     parser.add_argument(
         "--out", default=str(ROOT / "data" / "eval" / "intent_clusters.json")
@@ -42,38 +42,51 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _db_paths(args: argparse.Namespace) -> list[Path]:
-    if args.db:
-        return [Path(item) for item in args.db]
-    paths = [Path(item) for item in sorted(glob.glob(f"{args.dir}/*.db"))]
-    return paths[-args.max_dbs :] if args.max_dbs else paths
+def _load_payloads(urls: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import SQLAlchemyError
 
-
-def _load_payloads(paths: list[Path]) -> tuple[list[dict[str, Any]], list[str]]:
     payloads: list[dict[str, Any]] = []
     loaded: list[str] = []
-    for path in paths:
-        if not path.exists():
-            continue
+    for url in urls:
+        if not str(url).startswith("mysql"):
+            raise RuntimeError("intent_clusters 只支持 MySQL（禁止 SQLite）")
+        engine = create_engine(url, future=True)
         try:
-            con = sqlite3.connect(path)
-            con.row_factory = sqlite3.Row
-            rows = con.execute("select payload_json from turn_snapshot").fetchall()
-            for row in rows:
-                try:
-                    payloads.append(json.loads(row["payload_json"] or "{}"))
-                except json.JSONDecodeError:
+            with engine.connect() as connection:
+                rows = connection.execute(
+                    text("select payload_json from turn_snapshot")
+                ).fetchall()
+            for (raw,) in rows:
+                if isinstance(raw, dict):
+                    payloads.append(raw)
                     continue
-            loaded.append(str(path))
-        except sqlite3.Error:
+                try:
+                    parsed = json.loads(raw or "{}")
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                if isinstance(parsed, dict):
+                    payloads.append(parsed)
+            loaded.append(url)
+        except SQLAlchemyError:
             continue
+        finally:
+            engine.dispose()
     return payloads, loaded
 
 
 def main() -> int:
     args = parse_args()
-    paths = _db_paths(args)
-    payloads, loaded = _load_payloads(paths)
+    if args.db:
+        print("已禁用 SQLite 读取；请改用 --database-url 指定 MySQL 连接串。")
+        return 2
+    if args.database_url:
+        urls = list(args.database_url)
+    else:
+        from scripts.acceptance_db import runtime_mysql_url
+
+        urls = [runtime_mysql_url()]
+    payloads, loaded = _load_payloads(urls)
     actions = extract_unclassified_actions(payloads, limit=args.limit)
     proposal = (
         {"status": "skipped", "candidates": [], "usage": {}}

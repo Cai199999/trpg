@@ -2,7 +2,7 @@
 """用已生效脱敏经验生成一篇新故事，并用叙事质量中台真实模型评测。
 
 用法：
-  DATABASE_URL=sqlite:///./data/trpg_feature_e2e.db \
+  DATABASE_URL=mysql+pymysql://user:pass@127.0.0.1:3306/trpg_test \
     .venv/bin/python scripts/narrative_quality_new_story_acceptance.py \
       --title "雾港的逆潮钟" --adventure "..." --out-md docs/stories/new_story_雾港的逆潮钟.md \
       --out-report data/golden/eval/narrative_quality_new_story_20261222.json
@@ -21,6 +21,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+configure_mysql_env()
 
 
 def _build_markdown(story: dict[str, Any], title: str) -> str:
@@ -216,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline-evaluation-id", type=int, default=1)
     args = parser.parse_args(argv)
     try:
+        reset_mysql_schema()
         run(
             title=args.title,
             adventure=args.adventure,

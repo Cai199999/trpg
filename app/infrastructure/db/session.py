@@ -11,21 +11,14 @@ from app.config import resolve_database_url, settings
 
 DATABASE_URL = resolve_database_url()
 
-_engine_kwargs: dict = {"echo": settings.db_echo}
-if DATABASE_URL.startswith("sqlite"):
-    _engine_kwargs["connect_args"] = {"check_same_thread": False}
-    if ":///" in DATABASE_URL:
-        db_path = DATABASE_URL.split(":///", 1)[1]
-        if db_path and db_path != ":memory:":
-            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-else:
-    # MySQL 等网络数据库：避免连接失效与连接数无限增长。
-    _engine_kwargs.update(
-        pool_pre_ping=settings.db_pool_pre_ping,
-        pool_recycle=settings.db_pool_recycle,
-        pool_size=settings.db_pool_size,
-        max_overflow=settings.db_max_overflow,
-    )
+# 运行时固定为 MySQL：避免连接失效与连接数无限增长。
+_engine_kwargs: dict = {
+    "echo": settings.db_echo,
+    "pool_pre_ping": settings.db_pool_pre_ping,
+    "pool_recycle": settings.db_pool_recycle,
+    "pool_size": settings.db_pool_size,
+    "max_overflow": settings.db_max_overflow,
+}
 
 engine = create_engine(DATABASE_URL, future=True, **_engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False, class_=Session)
@@ -45,8 +38,7 @@ def _alembic_config() -> Config:
 def _ensure_version_table() -> None:
     """MySQL 的 alembic_version 默认 VARCHAR(32)，装不下长 revision id。
 
-    在空库首次升级前先建一张 VARCHAR(255) 的版本表，Alembic 会直接复用；
-    SQLite 不受长度限制，保持原行为。
+    在空库首次升级前先建一张 VARCHAR(255) 的版本表，Alembic 会直接复用。
     """
     if engine.dialect.name != "mysql":
         return
@@ -80,6 +72,12 @@ def init_db() -> None:
 _SESSION_STATE = threading.local()
 
 
+def register_post_commit(session: Session, callback) -> None:
+    """注册仅在本事务成功提交后执行的回调（如后台异步摘要调度）。"""
+    callbacks = session.info.setdefault("post_commit_callbacks", [])
+    callbacks.append(callback)
+
+
 def db_session_depth() -> int:
     """当前线程已打开（尚未退出）的 db_session 层数。"""
     return int(getattr(_SESSION_STATE, "depth", 0) or 0)
@@ -103,8 +101,16 @@ def db_session():
             except Exception:
                 pass
         session.commit()
+        if db_session_depth() == 1:
+            callbacks = session.info.pop("post_commit_callbacks", [])
+            for callback in callbacks:
+                try:
+                    callback()
+                except Exception:
+                    pass
     except Exception:
         session.rollback()
+        session.info.pop("post_commit_callbacks", None)
         raise
     finally:
         _SESSION_STATE.depth = max(0, db_session_depth() - 1)

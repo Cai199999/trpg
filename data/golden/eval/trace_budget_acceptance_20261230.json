@@ -1,0 +1,244 @@
+{
+  "schema_version": "trace_budget_acceptance.v1",
+  "work_item": "P1-4 统一 Trace 与成本/预算硬控制",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/trace_budget_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "trace_event_action_narrative_tool": true,
+    "trace_snapshot_runtime_usage_rag_linked": true,
+    "room_action_runtime_trace": true,
+    "usage_trace_and_prompt_attribution": true,
+    "budget_warn_real_action": true,
+    "budget_reject_hard_gate": true,
+    "budget_alerts_have_trace_and_turn": true,
+    "cost_budget_trends_and_policies": true
+  },
+  "room": {
+    "room_id": 1,
+    "current_node_id": "kn_02",
+    "clues": []
+  },
+  "trace_ok": {
+    "trace_id": "accept-trace-ok",
+    "event_count": 9,
+    "llm_call_count": 3,
+    "agent_run_count": 1,
+    "snapshot_count": 1,
+    "rag_log_count": 2,
+    "budget_alert_count": 1,
+    "events_preview": [
+      {
+        "type": "narrative.completed",
+        "seq": 13
+      },
+      {
+        "type": "state.changed",
+        "seq": 12
+      },
+      {
+        "type": "llm.budget_alert",
+        "seq": 11
+      },
+      {
+        "type": "agent.tool_call",
+        "seq": 10
+      },
+      {
+        "type": "memory.highlight",
+        "seq": 9
+      },
+      {
+        "type": "node.resolved",
+        "seq": 8
+      },
+      {
+        "type": "agent.tool_call",
+        "seq": 7
+      },
+      {
+        "type": "check.resolved",
+        "seq": 6
+      },
+      {
+        "type": "action.declared",
+        "seq": 5
+      }
+    ],
+    "llm_calls_preview": [
+      {
+        "purpose": "gm:narrate",
+        "agent": "host_agent",
+        "phase": "narrate",
+        "template_id": "host_agent.system",
+        "prompt_hash": "37136afb63846c64f8d95501716f14294646cd3361062f38eb88bae965e85736",
+        "budget_action": "warn",
+        "total_tokens": 6920
+      },
+      {
+        "purpose": "gm:narrate",
+        "agent": "host_agent",
+        "phase": "narrate",
+        "template_id": "host_agent.system",
+        "prompt_hash": "7a433c43cd0bc5ade4628d17f8cb64c39e8d744700401839b6cdd5e7379c53fb",
+        "budget_action": "warn",
+        "total_tokens": 6835
+      },
+      {
+        "purpose": "gm:plan",
+        "agent": "host_agent",
+        "phase": "plan",
+        "template_id": "host_agent.system",
+        "prompt_hash": "d26c5dbec8efe9f24eb22d517abf292a29346e0941706e6b3862c0bee8b7eb25",
+        "budget_action": "",
+        "total_tokens": 7737
+      }
+    ],
+    "budget_alerts": [
+      {
+        "action": "warn",
+        "hit": {
+          "window": "turn",
+          "scope_id": "1",
+          "policy_id": 1,
+          "max_tokens": 1,
+          "scope_type": "room",
+          "enforcement": "warn",
+          "max_cost_usd": 0.0,
+          "spent_tokens": 7737,
+          "spent_cost_usd": 0.002193
+        }
+      }
+    ]
+  },
+  "trace_reject": {
+    "trace_id": "accept-trace-reject",
+    "error": "",
+    "usage_before": 4,
+    "usage_after": 4,
+    "event_types": [
+      "llm.fallback",
+      "turn.invalid",
+      "system.message"
+    ],
+    "agent_runs": [
+      {
+        "id": 2,
+        "turn_id": "d0e375deacd6",
+        "status": "failed",
+        "current_node": "plan",
+        "state_version": 3,
+        "trace_id": "accept-trace-reject"
+      }
+    ],
+    "budget_alerts": [
+      {
+        "alert_id": 2,
+        "policy_id": 2,
+        "action": "reject",
+        "enforcement": "reject",
+        "agent": "host_agent",
+        "phase": "plan",
+        "model": "deepseek-flash",
+        "spent_tokens": 27059,
+        "spent_cost_usd": 0.007662,
+        "max_tokens": 1,
+        "max_cost_usd": 0.0,
+        "trace_id": "accept-trace-reject",
+        "turn_id": "d0e375deacd6",
+        "hits": [
+          {
+            "window": "day",
+            "scope_id": "1",
+            "policy_id": 2,
+            "max_tokens": 1,
+            "scope_type": "room",
+            "enforcement": "reject",
+            "max_cost_usd": 0.0,
+            "spent_tokens": 27059,
+            "spent_cost_usd": 0.007662
+          }
+        ]
+      }
+    ],
+    "reject_alert": {
+      "alert_id": 2,
+      "policy_id": 2,
+      "action": "reject",
+      "enforcement": "reject",
+      "agent": "host_agent",
+      "phase": "plan",
+      "model": "deepseek-flash",
+      "spent_tokens": 27059,
+      "spent_cost_usd": 0.007662,
+      "max_tokens": 1,
+      "max_cost_usd": 0.0,
+      "trace_id": "accept-trace-reject",
+      "turn_id": "d0e375deacd6",
+      "hits": [
+        {
+          "window": "day",
+          "scope_id": "1",
+          "policy_id": 2,
+          "max_tokens": 1,
+          "scope_type": "room",
+          "enforcement": "reject",
+          "max_cost_usd": 0.0,
+          "spent_tokens": 27059,
+          "spent_cost_usd": 0.007662
+        }
+      ]
+    }
+  },
+  "cost_budget": {
+    "daily": [
+      {
+        "date": "2026-12-30",
+        "records": 4,
+        "prompt_tokens": 26442,
+        "completion_tokens": 617,
+        "total_tokens": 27059,
+        "cost_usd": 0.007662,
+        "budget_alerts": 2,
+        "budget_warn": 1,
+        "budget_degrade": 0,
+        "budget_reject": 1
+      }
+    ],
+    "by_agent": {
+      "host_agent": {
+        "records": 4,
+        "total_tokens": 27059,
+        "cost_usd": 0.007662
+      }
+    },
+    "by_model": {
+      "deepseek-flash": {
+        "records": 4,
+        "total_tokens": 27059,
+        "cost_usd": 0.007662
+      }
+    },
+    "alerts_count": 2,
+    "policies": [
+      {
+        "id": 2,
+        "scope_type": "room",
+        "scope_id": "1",
+        "window": "day",
+        "max_tokens": 1,
+        "max_cost_usd": 0.0,
+        "enforcement": "reject",
+        "degrade_max_tokens": 256,
+        "enabled": true,
+        "note": "acceptance hard reject",
+        "created_at": "2026-12-30T08:44:10",
+        "updated_at": "2026-12-30T08:44:10"
+      }
+    ]
+  },
+  "usage_records": 4,
+  "prompt_trace_records": 3
+}

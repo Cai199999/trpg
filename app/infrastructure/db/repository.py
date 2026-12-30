@@ -7,10 +7,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.config import settings
+from app.domain.errors import GameError, StaleRoomStateError
 from app.domain.mode_labels import master_label_for_ruleset
 from app.domain.combat import combat_summary
 from app.domain.auth_context import current_user_id
@@ -304,18 +306,17 @@ class GameRepository:
     ) -> list[int]:
         """测试阶段房间上限：保留最新 keep 个，删除其余旧房间及其子数据。"""
         keep = max(0, int(keep))
-        rooms = list(
+        room_ids_all = list(
             session.scalars(
-                select(Room)
+                select(Room.id)
                 .where(Room.host_profile_id == profile_id)
                 .order_by(Room.created_at.asc())
             ).all()
         )
-        doomed = rooms[: max(0, len(rooms) - keep)]
-        if not doomed:
+        room_ids = room_ids_all[: max(0, len(room_ids_all) - keep)]
+        if not room_ids:
             return []
-        room_ids = [room.id for room in doomed]
-        # 先删子表，再删房间，避免 SQLite 外键失败。
+        # 先删子表，再删房间，避免外键约束失败。
         session.execute(delete(Event).where(Event.room_id.in_(room_ids)))
         session.execute(
             delete(InteractionEvent).where(InteractionEvent.room_id.in_(room_ids))
@@ -874,9 +875,20 @@ class GameRepository:
         payload: dict[str, Any],
         canon: bool = True,
     ) -> Event:
+        # P1-4：在 Trace 上下文内写入的事件自动携带 trace_id/turn_id，
+        # 不覆盖调用方已显式传入的值。
+        if isinstance(payload, dict):
+            from app.domain.trace import current_trace_context
+
+            trace = current_trace_context()
+            if trace is not None and trace.trace_id:
+                payload = dict(payload)
+                payload.setdefault("trace_id", trace.trace_id)
+                if trace.turn_id:
+                    payload.setdefault("turn_id", trace.turn_id)
         bind = session.get_bind()
         dialect = getattr(bind, "dialect", None)
-        if dialect is not None and dialect.name != "sqlite":
+        if dialect is not None and dialect.name == "mysql":
             # MySQL 多实例：锁房间行后再分配事件序号，避免两个进程
             # 同时读到旧值而生成重复 seq。
             current = session.execute(
@@ -1330,15 +1342,209 @@ class GameRepository:
             for event in reversed(events)
         ]
 
-    def update_state(self, session: Session, room: Room, state: dict) -> None:
-        room.state_json = copy.deepcopy(state)
+    def lock_room(self, session: Session, room_id: int) -> Room | None:
+        """行锁读取最新已提交房间行，供短事务内的受控写入使用。"""
+        return session.execute(
+            select(Room)
+            .where(Room.id == int(room_id))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one_or_none()
 
-    def update_run_sheet(self, session: Session, room: Room, run_sheet: dict) -> None:
+    @staticmethod
+    def _merge_stale_json(
+        base: dict,
+        new: dict,
+        latest: dict,
+        *,
+        room_id: int,
+        expected: int,
+        current: int,
+    ) -> dict:
+        """乐观并发冲突时按顶层字段做受控 patch，禁止旧快照整行覆盖新状态。
+
+        只合并本写入相对 base 发生变化的字段；若同一字段同时被其他写入修改且
+        值不同，或本写入删除的字段已被并发修改，则显式报冲突，不做静默覆盖。
+        """
+        changed = {
+            key: value
+            for key, value in new.items()
+            if key not in base or base.get(key) != value
+        }
+        removed = [key for key in base if key not in new]
+        conflicts: list[str] = []
+        missing = object()
+        for key, value in changed.items():
+            base_value = base.get(key, missing)
+            latest_value = latest.get(key, missing)
+            if latest_value != base_value and latest_value != value:
+                conflicts.append(key)
+        for key in removed:
+            base_value = base.get(key, missing)
+            latest_value = latest.get(key, missing)
+            if latest_value != base_value:
+                conflicts.append(key)
+        if conflicts:
+            raise StaleRoomStateError(
+                room_id, expected=expected, current=current, keys=conflicts
+            )
+        merged = copy.deepcopy(latest)
+        for key in removed:
+            merged.pop(key, None)
+        for key, value in changed.items():
+            merged[key] = copy.deepcopy(value)
+        return merged
+
+    def _write_room_json(
+        self,
+        session: Session,
+        room: Room,
+        *,
+        state: dict | None = None,
+        run_sheet: dict | None = None,
+        expected_version: int | None = None,
+    ) -> None:
+        is_state = state is not None
+        attr = "state_json" if is_state else "run_sheet_json"
+        payload = state if is_state else run_sheet
+        base_version = int(room.state_version or 0)
+        if expected_version is not None and int(expected_version) != base_version:
+            raise StaleRoomStateError(
+                room.id,
+                expected=int(expected_version),
+                current=base_version,
+            )
+        base_payload = copy.deepcopy(getattr(room, attr) or {})
+        new_payload = copy.deepcopy(payload or {})
+        now_ts = utcnow()
+        result = session.execute(
+            update(Room)
+            .where(Room.id == room.id, Room.state_version == base_version)
+            .values(
+                **{
+                    attr: new_payload,
+                    "state_version": base_version + 1,
+                    "updated_at": now_ts,
+                }
+            )
+            .execution_options(synchronize_session=False)
+        )
+        final_payload = new_payload
+        final_version = base_version + 1
+        if result.rowcount == 0:
+            latest = self.lock_room(session, room.id)
+            if latest is None:
+                raise GameError("ROOM_NOT_FOUND", "房间不存在", 404)
+            latest_payload = copy.deepcopy(getattr(latest, attr) or {})
+            latest_version = int(latest.state_version or 0)
+            merged = self._merge_stale_json(
+                base_payload,
+                new_payload,
+                latest_payload,
+                room_id=room.id,
+                expected=base_version,
+                current=latest_version,
+            )
+            now_ts = utcnow()
+            session.execute(
+                update(Room)
+                .where(
+                    Room.id == latest.id,
+                    Room.state_version == latest_version,
+                )
+                .values(
+                    **{
+                        attr: merged,
+                        "state_version": latest_version + 1,
+                        "updated_at": now_ts,
+                    }
+                )
+                .execution_options(synchronize_session=False)
+            )
+            final_payload = merged
+            final_version = latest_version + 1
+        # 保持当前会话对象与数据库新值一致，避免 expire 后对象在会话关闭后失联。
+        set_committed_value(room, attr, final_payload)
+        set_committed_value(room, "state_version", final_version)
+        set_committed_value(room, "updated_at", now_ts)
+
+    def update_state(
+        self,
+        session: Session,
+        room: Room,
+        state: dict,
+        *,
+        expected_version: int | None = None,
+    ) -> None:
+        """带乐观并发的 state_json 写入。
+
+        条件更新要求版本未变化；版本冲突时按顶层字段做受控 patch 合并，
+        只在同字段冲突时抛 StaleRoomStateError，避免旧快照覆盖新状态。
+        """
+        self._write_room_json(
+            session, room, state=state, expected_version=expected_version
+        )
+
+    def update_run_sheet(
+        self,
+        session: Session,
+        room: Room,
+        run_sheet: dict,
+        *,
+        expected_version: int | None = None,
+    ) -> None:
         """剧情图结构变更（如物化 recovery 节点）时整体深拷贝回写。
 
         SQLAlchemy 的 JSON 列不会感知原地修改，必须重新赋值才能落库。
         """
-        room.run_sheet_json = copy.deepcopy(run_sheet)
+        self._write_room_json(
+            session,
+            room,
+            run_sheet=run_sheet,
+            expected_version=expected_version,
+        )
+
+    def patch_state(
+        self,
+        session: Session,
+        room_id: int,
+        patch: dict | None = None,
+        *,
+        drop_keys: tuple[str, ...] = (),
+        mutator: Any = None,
+    ) -> Room | None:
+        """行锁读取最新状态后按字段 patch，供后台/异步写者避免旧快照覆盖。"""
+        room = self.lock_room(session, room_id)
+        if room is None:
+            return None
+        state = copy.deepcopy(room.state_json or {})
+        if patch:
+            state.update(copy.deepcopy(patch))
+        for key in drop_keys:
+            state.pop(key, None)
+        if mutator is not None:
+            mutated = mutator(state)
+            if isinstance(mutated, dict):
+                state = mutated
+        self.update_state(session, room, state)
+        return room
+
+    def patch_run_sheet(
+        self,
+        session: Session,
+        room_id: int,
+        mutator: Any,
+    ) -> Room | None:
+        """行锁读取最新剧情图后做受控修改并回写。"""
+        room = self.lock_room(session, room_id)
+        if room is None:
+            return None
+        run_sheet = copy.deepcopy(room.run_sheet_json or {})
+        mutated = mutator(run_sheet)
+        if isinstance(mutated, dict):
+            run_sheet = mutated
+        self.update_run_sheet(session, room, run_sheet)
+        return room
 
     def update_scene(self, session: Session, scene: Scene, scene_json: dict) -> None:
         scene.scene_json = copy.deepcopy(scene_json)

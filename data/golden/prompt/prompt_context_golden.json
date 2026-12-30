@@ -1,0 +1,73 @@
+{
+  "expected": {
+    "character": {
+      "hp": 12,
+      "name": "林默",
+      "occupation": "调查员"
+    },
+    "memory": {
+      "summaries": [
+        {
+          "kind": "small",
+          "text": "摘要"
+        },
+        {
+          "kind": "big",
+          "text": "大摘要"
+        }
+      ]
+    },
+    "messages": [
+      {
+        "role": "assistant",
+        "text": "你们来到灯塔。"
+      }
+    ],
+    "mode": "action",
+    "module": {
+      "id": "m1",
+      "title": "灯塔"
+    },
+    "party": [
+      {
+        "name": "林默",
+        "occupation": "调查员"
+      }
+    ],
+    "phase": "plan",
+    "required_facts": [
+      {
+        "recalled": false,
+        "text": "待查"
+      }
+    ],
+    "ruleset": {
+      "id": "custom_d100"
+    },
+    "state": {
+      "clues": [
+        "clue_01"
+      ],
+      "play_mode": "investigation"
+    },
+    "story_bible": {
+      "premise": "灯塔失踪案",
+      "remaining_beats": [
+        "日志"
+      ]
+    },
+    "title": "潮汐钟楼",
+    "world": {
+      "current_node": {
+        "id": "kn_01",
+        "title": "铁门"
+      }
+    }
+  },
+  "input_hidden_terms": [
+    "我曾在灯塔下埋了一个人",
+    "秘密背景文本"
+  ],
+  "play_mode": "investigation",
+  "schema_version": "prompt_context_golden.v1"
+}

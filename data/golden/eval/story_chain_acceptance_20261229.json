@@ -1,0 +1,153 @@
+{
+  "schema_version": "story_chain_acceptance.v1",
+  "generated_at": "2026-12-29T04:58:09+00:00",
+  "model": "deepseek-flash",
+  "llm_provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "investigation_baseline_chain_registered": true,
+    "investigation_hides_character_hook": true,
+    "roleplay_baseline_chain_registered": true,
+    "host_trigger_queued_async": true,
+    "worker_generated_new_chain": true,
+    "new_chain_progressed_turns": true,
+    "nested_chain_created_and_rolled_back": true,
+    "new_chain_ended_with_generated_ending": true,
+    "chain_quality_review_passed": true,
+    "case_facts_and_base_clues_unchanged": true,
+    "usage_recorded": true
+  },
+  "investigation": {
+    "room_id": 1,
+    "baseline_chain": {
+      "chain_id": "chain_root",
+      "mode": "baseline",
+      "play_mode": "investigation",
+      "role_visibility_policy": "hidden"
+    },
+    "character_hook_in_sheet_or_premise": false
+  },
+  "baseline": {
+    "chain_id": "chain_root",
+    "mode": "baseline",
+    "play_mode": "roleplay",
+    "role_visibility_policy": "visible",
+    "quality_passed": true
+  },
+  "async_trigger": {
+    "triggered_ok": true,
+    "chain_id": "chain__1",
+    "pending_status": "generating",
+    "job_id": 1,
+    "triggered_event": true
+  },
+  "new_chain_generation": {
+    "worker_processed": true,
+    "status": "active",
+    "title": "码头：涨潮前的灯油味",
+    "summary": "旧码头在退潮里发黑，栈桥木板缝渗出煤油味。几条收网的小船赶在涨潮前离岸，船腹压得异常低。知情者靠在缆桩旁打量你，只字不提灯塔。",
+    "nodes": [
+      "dynamic__kn_01__1",
+      "dynamic__kn_01__2",
+      "dynamic__kn_01__3"
+    ],
+    "node_titles": [
+      "码头：涨潮前的灯油味",
+      "仓房：多出来的七桶",
+      "栈桥下：油黑的暗道口"
+    ],
+    "facts": 3,
+    "parent_chain_id": "chain_root",
+    "depth": 1,
+    "play_mode": "roleplay",
+    "role_visibility_policy": "visible",
+    "ready_event": true,
+    "quality_generation_passed": true
+  },
+  "turns": [
+    {
+      "action": "我继续调查「码头：涨潮前的灯油味」，查看这里的线索并推进这一走向。",
+      "current_node_id": "dynamic__kn_01__2",
+      "chain_nodes": [
+        "dynamic__kn_01__1",
+        "dynamic__kn_01__2",
+        "dynamic__kn_01__3"
+      ],
+      "chain_status": "active",
+      "narrative_tail": "你们沿着栈桥下去，想细看缆桩上的油痕与压低水线的船腹，可潮水已在往石阶上爬。手一伸，油渍被水晕开，只能看到浮光；刚想喊住离岸的小船，桨声已经远了，问不出涨潮的时刻。\n\n知情者看着你们湿了半截的袖口，没催也没答，只把脚边一截缆绳往回收了收，像是不愿让它多露一会儿。沉默的见证人早已退到石阶上头，背影对着海，像在等你们先开口。\n\n接下来，你们准备怎么做？"
+    },
+    {
+      "action": "我继续调查「仓房：多出来的七桶」，查看这里的线索并推进这一走向。",
+      "current_node_id": "dynamic__kn_01__3",
+      "chain_nodes": [
+        "dynamic__kn_01__1",
+        "dynamic__kn_01__2",
+        "dynamic__kn_01__3"
+      ],
+      "chain_status": "active",
+      "narrative_tail": "仓房里油桶堆得歪斜，你们翻到出货账那一页，指尖刚压上被涂改的收货方，纸边就被渗出的潮气泡得发软，墨迹糊成一团；再想比对灯室配额，账页却粘在一起，撕不开也辨不清。\n\n门口剥网的见证人把网一收，低声说了句风要变了，转身就走，脚步比刚才快得多。知情者在门外喊了一声名字，那道背影没停。你们打算先追上去问清楚，还是留下把其余几桶点完？"
+    }
+  ],
+  "nesting_and_rollback": {
+    "nested_started": true,
+    "nested_error": "",
+    "nested_chain_id": "chain__2",
+    "nested_depth": 2,
+    "nested_parent_chain_id": "chain__1",
+    "nested_status_after_rollback": "rolled_back",
+    "rollback_ok": true,
+    "rollback_error": "",
+    "parent_chain_status": "active",
+    "active_branch_chain_id": "chain__1",
+    "expected_parent_chain_id": "chain__1",
+    "active_before_nest": "chain__1"
+  },
+  "completion": {
+    "end_error": "",
+    "status": "ended",
+    "ending_id": "ending_branch__branch__kn_01__1",
+    "ending_title": "终局：灯油账上的七桶空额",
+    "ending_summary": "记者乙把账册上多出的七桶灯油、撕缺一角的账页、暗口铁环上的泥布与那枚不属于码头人的旧钥匙一并摊在知情者和见证人面前。灯油暗线被拦下：配额对不上，仓房当夜被查，收货方栏的涂改抄进了笔录。代价是，涨潮把栈桥下的暗口重新淹回水下，撕去的一角和旧钥匙对应的锁孔再无人认领；哥哥的信物一直攥在掌心，却没能换来一句确证。",
+    "quality_passed": true,
+    "quality_failed_codes": [],
+    "quality_rubric_version": "branch_rubric.v2",
+    "chain_nodes": [
+      "dynamic__kn_01__1",
+      "dynamic__kn_01__2",
+      "dynamic__kn_01__3"
+    ],
+    "archived_count": 2,
+    "events": {
+      "story.chain.triggered": true,
+      "story.chain.ready": true,
+      "story.chain.created": true,
+      "story.chain.completed": true,
+      "story.chain.quality_failed": false,
+      "story.branch.entered": true,
+      "story.branch.exited": true
+    },
+    "usage_by_purpose": {
+      "branch_agent:ending": {
+        "records": 1,
+        "prompt_tokens": 3694,
+        "completion_tokens": 1869,
+        "total_tokens": 5563,
+        "reasoning_tokens": 1400,
+        "cost_usd": 0.001819,
+        "latency_ms_total": 9944,
+        "avg_latency_ms": 9944.0
+      },
+      "branch_agent:plan": {
+        "records": 2,
+        "prompt_tokens": 6980,
+        "completion_tokens": 3330,
+        "total_tokens": 10310,
+        "reasoning_tokens": 2218,
+        "cost_usd": 0.003353,
+        "latency_ms_total": 19112,
+        "avg_latency_ms": 9556.0
+      }
+    }
+  }
+}

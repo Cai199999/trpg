@@ -96,18 +96,15 @@ def start(portal_port: int, mock: bool) -> None:
         return
     base_env = _base_env(mock)
     mysql_base = (settings.trpg_mysql_base or "").strip()
+    if not mysql_base:
+        raise RuntimeError("必须配置 TRPG_MYSQL_BASE（MySQL），不再提供 SQLite 回退")
     pids: dict[str, int] = {}
     service_urls: dict[str, str] = {}
     try:
         for mode in MODES:
             env = base_env.copy()
             env["APP_MODE"] = mode
-            if mysql_base:
-                env["MODE_DATABASE_URL"] = _database_url(mysql_base, mode)
-            else:
-                env["MODE_DATABASE_URL"] = (
-                    f"sqlite:///{ROOT / 'data' / f'trpg_{mode}.db'}"
-                )
+            env["MODE_DATABASE_URL"] = _database_url(mysql_base, mode)
             env.pop("DATABASE_URL", None)
             port = _free_port()
             log_path = RUNTIME / f"{mode}.log"
@@ -133,11 +130,7 @@ def start(portal_port: int, mock: bool) -> None:
             print(f"[dev_up] {mode} -> {service_urls[mode]} (pid {proc.pid})")
 
         portal_env = base_env.copy()
-        portal_env["DATABASE_URL"] = (
-            _database_url(mysql_base, "portal")
-            if mysql_base
-            else f"sqlite:///{ROOT / 'data' / 'portal.db'}"
-        )
+        portal_env["DATABASE_URL"] = _database_url(mysql_base, "portal")
         portal_env.pop("APP_MODE", None)
         portal_env.pop("MODE_DATABASE_URL", None)
         portal_env["COC_SERVICE_URL"] = service_urls["coc"]

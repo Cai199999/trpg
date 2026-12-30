@@ -30,6 +30,20 @@ class ActionRequest(BaseModel):
     scene_id: str | None = Field(default=None, max_length=64)
     # 终局节点的显式选择；__auto__ 表示不自行选择、按默认局势收束。
     choice: str | None = Field(default=None, max_length=64)
+    # P1-4 可选传入外部 trace_id；为空时服务端生成并贯穿整条调用链。
+    trace_id: str = Field(default="", max_length=80)
+
+
+class BranchForkRequest(BaseModel):
+    """开启新走向：同一故事世界内的新主线方向，原主线归档。"""
+
+    action: str = Field(min_length=1, max_length=2000)
+
+
+class BranchEndRequest(BaseModel):
+    """收束新走向：由分支 Agent 生成新的 generated 结局。"""
+
+    action: str = Field(default="", max_length=2000)
 
 
 class ProfileUpdate(BaseModel):
@@ -250,6 +264,8 @@ class RoomSettingsRequest(BaseModel):
     profile_id: int = Field(gt=0)
     ai_auto_proposal: bool | None = None
     gm_approval_enabled: bool | None = None
+    # 新故事链路生成开关：预设故事默认关闭，生成式故事默认开启。
+    story_chain_enabled: bool | None = None
 
 
 class NarrationSwipeRequest(BaseModel):

@@ -1,0 +1,269 @@
+{
+  "schema_version": "rag_log_acceptance.v1",
+  "work_item": "14.8A RAG 结构化日志/回放/召回评测",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/rag_log_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "no_llm_fallback": true,
+    "narratives_completed": true,
+    "logs_persisted": true,
+    "phases_recorded": true,
+    "reference_logged": true,
+    "hit_locatable": true,
+    "injection_locatable": true,
+    "usage_stage_locatable": true,
+    "replay_consistent_and_idempotent": true,
+    "summary_aggregates": true,
+    "redaction_no_secret_leak": true,
+    "recall_default_behavior_unchanged": true
+  },
+  "actions": [
+    "我检查控制室里的无线电设备，寻找最近的记录。",
+    "你刚才说无线电里有什么声音？请再复述一下。",
+    "我调查刚才提到的潮汐记录，核对时间和异常。"
+  ],
+  "recall_query": "你刚才说无线电里有什么声音",
+  "room": {
+    "id": 1,
+    "title": "退潮电台",
+    "module_id": "the_ebbtide_station"
+  },
+  "log_count": 8,
+  "phases": [
+    "narrate",
+    "plan",
+    "recall",
+    "start"
+  ],
+  "reference_log_count": 5,
+  "hit_log_count": 7,
+  "injected_log_count": 2,
+  "used_log_count": 1,
+  "fallback_event_count": 0,
+  "summary": {
+    "total": 8,
+    "hit_logs": 7,
+    "injected_logs": 2,
+    "used_logs": 1,
+    "hit_rate": 0.875,
+    "injection_rate": 0.25,
+    "usage_rate": 0.125,
+    "used_to_injected_rate": 0.2,
+    "deduped_total": 14,
+    "redacted_total": 0,
+    "average_latency_ms": 3.4,
+    "by_phase": {
+      "recall": {
+        "total": 1,
+        "hit": 1,
+        "injected": 1,
+        "used": 0
+      },
+      "narrate": {
+        "total": 3,
+        "hit": 3,
+        "injected": 1,
+        "used": 1
+      },
+      "plan": {
+        "total": 3,
+        "hit": 3,
+        "injected": 0,
+        "used": 0
+      },
+      "start": {
+        "total": 1,
+        "hit": 0,
+        "injected": 0,
+        "used": 0
+      }
+    },
+    "by_day": [
+      {
+        "date": "2026-12-30",
+        "total": 8,
+        "hit": 7,
+        "injected": 2,
+        "used": 1,
+        "errors": 0
+      }
+    ],
+    "retention_days": 30
+  },
+  "replay_sample": {
+    "schema_version": "rag_replay.v1",
+    "room_id": 1,
+    "turn_id": "",
+    "phase": "recall",
+    "scope": "player",
+    "query_hash": "a641ee62fd3fc99ff2bb094743332cad",
+    "query_normalized": "你刚才说无线电里有什么声音",
+    "stages": {
+      "hit": {
+        "count": 4,
+        "seqs": [
+          13,
+          5,
+          33,
+          20
+        ],
+        "sources": {
+          "recent": 2,
+          "keyword": 2
+        }
+      },
+      "dedupe": {
+        "count": 0,
+        "removed_seqs": [],
+        "reasons": []
+      },
+      "injected": {
+        "count": 4,
+        "seqs": [
+          5,
+          13,
+          20,
+          33
+        ],
+        "chars": 251,
+        "char_budget": 700,
+        "prompt_section": "player_recall"
+      },
+      "used": {
+        "count": 0,
+        "seqs": [],
+        "status": "pending",
+        "lexical_seqs": [],
+        "semantic_seqs": [],
+        "semantic_status": "",
+        "semantic_threshold": null
+      }
+    },
+    "checks": {
+      "injected_subset_of_candidates": true,
+      "dedupe_subset_of_candidates": true,
+      "used_subset_of_injected": true
+    },
+    "consistent": true,
+    "expected_seqs": [],
+    "metrics": null,
+    "replay_signature": "094612f1f082d620fbd29d5b5e1dcd77",
+    "log_id": 8
+  },
+  "sample_logs": [
+    {
+      "id": 8,
+      "phase": "recall",
+      "scope": "player",
+      "is_reference": true,
+      "query": "你刚才说无线电里有什么声音",
+      "candidate_count": 4,
+      "injected_count": 4,
+      "deduped_count": 0,
+      "used_count": 0,
+      "latency_ms": 3
+    },
+    {
+      "id": 7,
+      "phase": "narrate",
+      "scope": "gm",
+      "is_reference": true,
+      "query": "我调查刚才提到的潮汐记录，核对时间和异常。",
+      "candidate_count": 4,
+      "injected_count": 1,
+      "deduped_count": 3,
+      "used_count": 1,
+      "latency_ms": 4
+    },
+    {
+      "id": 6,
+      "phase": "plan",
+      "scope": "gm",
+      "is_reference": true,
+      "query": "我调查刚才提到的潮汐记录，核对时间和异常。",
+      "candidate_count": 2,
+      "injected_count": 0,
+      "deduped_count": 2,
+      "used_count": 0,
+      "latency_ms": 3
+    },
+    {
+      "id": 5,
+      "phase": "narrate",
+      "scope": "gm",
+      "is_reference": true,
+      "query": "你刚才说无线电里有什么声音？请再复述一下。",
+      "candidate_count": 4,
+      "injected_count": 0,
+      "deduped_count": 4,
+      "used_count": 0,
+      "latency_ms": 2
+    },
+    {
+      "id": 4,
+      "phase": "plan",
+      "scope": "gm",
+      "is_reference": true,
+      "query": "你刚才说无线电里有什么声音？请再复述一下。",
+      "candidate_count": 3,
+      "injected_count": 0,
+      "deduped_count": 3,
+      "used_count": 0,
+      "latency_ms": 5
+    },
+    {
+      "id": 3,
+      "phase": "narrate",
+      "scope": "gm",
+      "is_reference": false,
+      "query": "我检查控制室里的无线电设备，寻找最近的记录。",
+      "candidate_count": 1,
+      "injected_count": 0,
+      "deduped_count": 1,
+      "used_count": 0,
+      "latency_ms": 4
+    },
+    {
+      "id": 2,
+      "phase": "plan",
+      "scope": "gm",
+      "is_reference": false,
+      "query": "我检查控制室里的无线电设备，寻找最近的记录。",
+      "candidate_count": 1,
+      "injected_count": 0,
+      "deduped_count": 1,
+      "used_count": 0,
+      "latency_ms": 3
+    },
+    {
+      "id": 1,
+      "phase": "start",
+      "scope": "gm",
+      "is_reference": false,
+      "query": "",
+      "candidate_count": 0,
+      "injected_count": 0,
+      "deduped_count": 0,
+      "used_count": 0,
+      "latency_ms": 0
+    }
+  ],
+  "recall_check": {
+    "recall_seqs": [
+      5,
+      13,
+      20,
+      33
+    ],
+    "direct_seqs": [
+      5,
+      13,
+      20,
+      33
+    ],
+    "recall_has_log_id": true
+  }
+}

@@ -1294,13 +1294,11 @@ def main() -> int:
         print("当前场景没有带暗线的预制角色。")
         return 2
     prefix = f"house_{args.app_mode}" if args.app_mode else "modes"
-    db_path = out_dir / f"{prefix}_{timestamp}.db"
-    if args.app_mode:
-        # 独立部署：APP_MODE 决定数据库隔离；MODE_DATABASE_URL 保证每次评测独立。
-        os.environ["APP_MODE"] = args.app_mode
-        os.environ["MODE_DATABASE_URL"] = f"sqlite:///{db_path}"
-    else:
-        os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env(mode=args.app_mode or "")
+    reset_mysql_schema()
+    db_path = ""
     os.environ["AGENT_WORKER_ENABLED"] = "false"
     os.environ.setdefault("TEST_ROOM_LIMIT", "50")
     if args.mock:
@@ -1358,7 +1356,7 @@ def main() -> int:
         "scenario": args.scenario,
         "app_mode": settings.app_mode,
         "secret_character": bool(args.secret_character),
-        "database": str(db_path),
+        "database": "mysql:trpg_test",
         "runs": runs,
         "aggregates": {
             key: aggregate([run for run in runs if aggregate_key(run) == key])

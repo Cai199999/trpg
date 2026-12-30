@@ -19,6 +19,70 @@ PLAY_MODE_LABELS: dict[str, str] = {
 }
 VALID_STORY_INJECTIONS = ("none", "story_agent", "kp")
 
+# 角色背景、钩子与暗线字段：可见性由玩法模式与注入策略统一决定，
+# 不可见时对所有 LLM 调用（故事生成、主持、临时分支、新链、审查）全程不可见。
+STORY_PRIVATE_CHARACTER_FIELDS = (
+    "background",
+    "secret_line",
+    "story",
+    "solo_hook",
+    "key_connections",
+    "important_person",
+    "meaningful_place",
+    "precious_item",
+)
+CHARACTER_INFO_VISIBLE = "visible"
+CHARACTER_INFO_HIDDEN = "hidden"
+
+
+def character_visibility_policy(
+    play_mode: Any, story_injection: Any = ""
+) -> str:
+    """角色信息对 LLM 的可见性策略：调查模式强制不可见；饰演模式按注入策略。"""
+    if normalize_play_mode(play_mode) == "investigation":
+        return CHARACTER_INFO_HIDDEN
+    mode = str(story_injection or "").strip().lower() or "story_agent"
+    return CHARACTER_INFO_VISIBLE if mode == "story_agent" else CHARACTER_INFO_HIDDEN
+
+
+def character_private_fields(sheet: dict[str, Any] | None) -> list[str]:
+    source = sheet if isinstance(sheet, dict) else {}
+    return [
+        str(source.get(field) or "").strip()
+        for field in STORY_PRIVATE_CHARACTER_FIELDS
+        if str(source.get(field) or "").strip()
+    ]
+
+
+def character_for_llm(
+    sheet: dict[str, Any] | None,
+    *,
+    play_mode: Any,
+    story_injection: Any = "",
+) -> dict[str, Any]:
+    """统一角色信息可见性投影：不可见时移除背景/钩子/暗线字段。"""
+    import copy
+
+    source = sheet if isinstance(sheet, dict) else {}
+    if character_visibility_policy(play_mode, story_injection) == CHARACTER_INFO_VISIBLE:
+        return copy.deepcopy(source)
+    cleaned = copy.deepcopy(source)
+    for field in STORY_PRIVATE_CHARACTER_FIELDS:
+        cleaned.pop(field, None)
+    return cleaned
+
+
+def character_hidden_terms(
+    sheet: dict[str, Any] | None,
+    *,
+    play_mode: Any,
+    story_injection: Any = "",
+) -> list[str]:
+    """返回不可见角色信息原文片段，用于泄漏检查（长度过短的忽略）。"""
+    if character_visibility_policy(play_mode, story_injection) == CHARACTER_INFO_VISIBLE:
+        return []
+    return [field for field in character_private_fields(sheet) if len(field) >= 4]
+
 
 def normalize_play_mode(value: Any) -> str:
     text = str(value or "").strip().lower()

@@ -1,0 +1,108 @@
+{
+  "schema_version": "agent_job_acceptance.v1",
+  "work_item": "P0-2 异步任务统一到持久任务边界",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/agent_job_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "title_job_crash_recovered_and_done": true,
+    "story_prefetch_job_done_and_reused": true,
+    "action_option_job_done": true,
+    "idempotent_no_duplicate_tasks": true,
+    "llm_usage_recorded": true
+  },
+  "title": {
+    "room_id": 1,
+    "job": {
+      "id": 1,
+      "idempotency_key": "title:1",
+      "status": "done",
+      "attempts": 2,
+      "last_error": "租约过期，重新排队",
+      "result_keys": [
+        "error",
+        "model",
+        "title",
+        "title_status"
+      ]
+    },
+    "title": "退潮前的灯塔",
+    "title_status": "generated",
+    "generated_event_count": 1,
+    "duplicate_schedule": {
+      "scheduled": false,
+      "status": "running",
+      "job_id": 1
+    }
+  },
+  "story_prefetch": {
+    "room_id": 2,
+    "job": {
+      "id": 2,
+      "status": "done",
+      "attempts": 1,
+      "last_error": "",
+      "result_keys": [
+        "signature",
+        "story_data"
+      ]
+    },
+    "duplicate_schedule": {
+      "scheduled": false,
+      "status": "running",
+      "signature": "16dedb6a216b7814e57c1216",
+      "job_id": 2
+    },
+    "status": {
+      "status": "done",
+      "signature": "16dedb6a216b7814e57c1216",
+      "elapsed_seconds": null,
+      "error": "",
+      "job_id": 2
+    },
+    "prefetch_hit": true,
+    "story_stage": "final",
+    "job_count": 1
+  },
+  "action_option": {
+    "room_id": 3,
+    "jobs": [
+      {
+        "id": 5,
+        "status": "done",
+        "attempts": 1,
+        "has_options": true,
+        "result_source": "agent"
+      },
+      {
+        "id": 4,
+        "status": "done",
+        "attempts": 1,
+        "has_options": true,
+        "result_source": "agent"
+      }
+    ],
+    "state_has_options": true
+  },
+  "usage": {
+    "records": 17,
+    "total_tokens": 210318,
+    "by_purpose": {
+      "action_option": 3,
+      "gm:narrate": 1,
+      "gm:plan": 1,
+      "gm:start": 2,
+      "story_draft": 3,
+      "story_stage:characters": 1,
+      "story_stage:outline": 1,
+      "story_stage:scene_cards": 1,
+      "story_stage:theme": 1,
+      "story_stage:world": 1,
+      "title_agent": 1,
+      "world_change_audit": 1
+    }
+  },
+  "jobs_total": 5
+}

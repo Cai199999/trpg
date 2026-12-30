@@ -371,7 +371,16 @@ def evaluate_parsed_story(
     else:
         overall_score = int(round(0.5 * llm_score + 0.5 * deterministic_score))
     hard_gate_failed = [item for item in all_findings if item.get("severity") == "error"]
-    passed = not hard_gate_failed and (llm_score is None or llm_score >= 60.0)
+    pass_threshold = float(
+        getattr(settings, "narrative_quality_pass_score", 60.0) or 60.0
+    )
+    rubric_required = bool(use_llm is True or (use_llm is None and should_llm))
+    rubric_failed_closed = rubric_required and llm_status != "used"
+    passed = (
+        not hard_gate_failed
+        and not rubric_failed_closed
+        and (llm_score is None or llm_score >= pass_threshold)
+    )
 
     revision_brief = _deterministic_revision_brief(deterministic_findings)
     seen_brief: set[tuple[str, str]] = {
@@ -437,11 +446,14 @@ def evaluate_parsed_story(
         "llm": {
             "status": llm_status,
             "used": llm_status == "used",
+            "required": rubric_required,
+            "failed_closed": rubric_failed_closed,
             "model": model_name if llm_status == "used" else "",
             "error": llm_error,
             "usage": llm_usage,
             "dimensions": llm_dimensions,
             "score": llm_score,
+            "pass_threshold": pass_threshold,
             "issues": llm_issues,
             "rewrite_guidance": rewrite_guidance,
         },
@@ -455,6 +467,9 @@ def evaluate_parsed_story(
         "overall": {
             "score": overall_score,
             "passed": passed,
+            "pass_threshold": pass_threshold,
+            "rubric_required": rubric_required,
+            "rubric_failed_closed": rubric_failed_closed,
             "hard_gate_failed": [item.get("code") for item in hard_gate_failed],
             "counts": counts,
         },

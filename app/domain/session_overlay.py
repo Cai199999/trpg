@@ -131,6 +131,32 @@ def effective_run_sheet(
                 copied = copy.deepcopy(node)
                 nodes.append(copied)
                 by_id[node_id] = copied
+    # P4 新走向：运行期授权写入的分支线索/事实/证物合并进运行期视图。
+    overlay_clues = [
+        item
+        for item in (overlay.get("clues") or [])
+        if isinstance(item, dict) and item.get("id")
+    ]
+    if overlay_clues:
+        clues = list(base.get("clues") or [])
+        have_clue_ids = {
+            str(item.get("id") or "")
+            for item in clues
+            if isinstance(item, dict) and item.get("id")
+        }
+        for clue in overlay_clues:
+            clue_id = str(clue.get("id") or "")
+            if clue_id and clue_id not in have_clue_ids:
+                clues.append(copy.deepcopy(clue))
+                have_clue_ids.add(clue_id)
+        base["clues"] = clues
+    overlay_facts = [
+        item
+        for item in (overlay.get("branch_facts") or [])
+        if isinstance(item, dict) and item.get("id")
+    ]
+    if overlay_facts:
+        base["branch_facts"] = copy.deepcopy(overlay_facts)
     links_map = overlay.get("links")
     if isinstance(links_map, dict):
         for source_id, links in links_map.items():

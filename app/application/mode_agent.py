@@ -45,13 +45,11 @@ class ModeAgentConfig:
         """返回可 JSON 化的 Agent 配置；tool_catalog 来自当前规则引擎。"""
         tools: list[dict[str, str]] = []
         if ruleset is not None:
-            for spec in ruleset.tool_specs(pack=pack):
-                tools.append(
-                    {
-                        "name": spec.name,
-                        "description": spec.description,
-                    }
-                )
+            from app.tools.policy import build_tool_catalog
+
+            tools = build_tool_catalog(
+                ruleset.tool_specs(pack=pack), agent_id="host_agent"
+            )
         return {
             "mode": self.mode,
             "label": self.label,

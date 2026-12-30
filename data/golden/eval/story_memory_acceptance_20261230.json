@@ -1,0 +1,250 @@
+{
+  "schema_version": "story_memory_acceptance.v1",
+  "work_item": "14.8B 分层语义记忆 / 阶段语义截断",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/story_memory_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "no_llm_fallback": true,
+    "long_room_turns_completed": true,
+    "deterministic_summaries_persisted": true,
+    "context_hierarchy_present": true,
+    "history_chars_reduced": true,
+    "history_tokens_estimated_reduced": true,
+    "authoritative_state_unchanged": true,
+    "required_fact_recall_ok": true,
+    "no_contradictions_or_keyframe_violations": true,
+    "ending_constraints_preserved": true,
+    "summary_redaction_no_secret_leak": true,
+    "llm_semantic_summary_real_model": true
+  },
+  "room": {
+    "id": 1,
+    "title": "",
+    "module_id": "the_ebbtide_station",
+    "duration_min": 60
+  },
+  "actions": [
+    "我检查控制室里的无线电设备，寻找最近的记录。",
+    "我向苏禾询问刚才无线电里听到的声音。",
+    "我调查潮汐记录，核对时间与异常。",
+    "我前往码头查看退潮留下的痕迹。",
+    "我整理目前发现的线索，判断下一步去哪里。"
+  ],
+  "turns": 6,
+  "narratives": 6,
+  "fallback_events": 0,
+  "summary_rows": {
+    "active": 6,
+    "levels": [
+      "big",
+      "global",
+      "small"
+    ],
+    "deterministic_active": 6,
+    "sample": [
+      {
+        "level": "small",
+        "stage_id": "small:kn_03",
+        "version": 3,
+        "source": "deterministic",
+        "text": "【小阶段】盐井共鸣腔（当前）\n目标：盐井共鸣腔里回响着不属于此刻的声音。\n经过：潮汐记录纸带卡在走纸轮上，扯出来一段受潮的纸，墨迹晕开，刻度对不上你们手里的时间——你们在机器前反复倒回比对，仍没理出个…；退潮把码头底整个露了出来：木桩上垂着一层发白的盐壳，湿泥里只有几道斜斜的冲刷痕，没有脚印，也没有停靠过的船。何阿婆站在石…；你们把已知的线索在脑子里过了一遍：磁带上的明日日期、纸带上对不上的潮位刻",
+        "evidence": {
+          "node_id": "kn_03",
+          "turn_to": 5,
+          "clue_ids": [],
+          "stage_id": "small:kn_03",
+          "turn_ids": [
+            "8b039f927d5e",
+            "a5ce133edbf2",
+            "0ae61755eee3"
+          ],
+          "event_ids": [
+            35,
+            38,
+            43
+          ],
+          "turn_from": null,
+          "event_seqs": [
+            35,
+            38,
+            43
+          ]
+        }
+      },
+      {
+        "level": "big",
+        "stage_id": "big:act2",
+        "version": 2,
+        "source": "deterministic",
+        "text": "【大阶段】act2（当前）\n- 盐井共鸣腔: 目标：盐井共鸣腔里回响着不属于此刻的声音。；经过：潮汐记录纸带卡在走纸轮上，扯出来一段受潮的纸，墨迹晕开，刻度对不上你们手里的时间——你们在机器前反复倒回比对，仍没理出个…；退潮把码头底整个露了出来：木桩上垂着一层发白的",
+        "evidence": {
+          "clue_ids": [],
+          "node_ids": [
+            "kn_03"
+          ],
+          "turn_ids": [
+            "8b039f927d5e",
+            "a5ce133edbf2"
+          ],
+          "event_ids": [
+            35,
+            38
+          ],
+          "stage_ids": [
+            "small:kn_03"
+          ]
+        }
+      },
+      {
+        "level": "global",
+        "stage_id": "global",
+        "version": 3,
+        "source": "deterministic",
+        "text": "当前目标：盐井共鸣腔：盐井共鸣腔里回响着不属于此刻的声音。\n故事主线：废弃的退潮观测站每逢退潮会自动播报一段失踪者的最后录音；最近一次播报里，却出现了还活着的人名。调查者要在下一场大潮封路前查清广播来源，以及前任观测员周砚的下落。\n已推进：观测站铁门、自动播报的广播室\n待推进：潮位井壁、盐井共鸣腔、地下潮钟室、退潮闸口\n关键关系：何阿婆(潮位看守人)、陈渡(渔港修船匠)\n结局约束：ending_l",
+        "evidence": {
+          "turn_to": 3,
+          "clue_ids": [],
+          "node_ids": [
+            "kn_01",
+            "kn_02",
+            "kn_03"
+          ],
+          "turn_from": null,
+          "ending_ids": [
+            "ending_lull",
+            "ending_substitute",
+            "ending_broadcast",
+            "ending_rescue",
+            "ending_escape",
+            "ending_tide",
+            "ending_drowned"
+          ],
+          "foreshadow_ids": []
+        }
+      },
+      {
+        "level": "big",
+        "stage_id": "big:act1",
+        "version": 4,
+        "source": "deterministic",
+        "text": "【大阶段】act1（已完成）\n- 观测站铁门: 目标：铁门内侧凝着盐粒，门缝里传出广播的电流声。；经过：大潮退尽，盐道从海雾里露出来，一直铺到观测站铁门前。何阿婆提着灯站在门边，慢吞吞地说，上一次退潮后，周砚就没有离开过这院…\n- 自动播报的广播室: 目标：广播室里的磁带机自己转动，播报着明天的日期。；经过：你们贴近门缝，那声音在耳边一次比一次清楚：不是电流杂音，是磁带空转的底噪，里面压着半句人声",
+        "evidence": {
+          "clue_ids": [],
+          "node_ids": [
+            "kn_01",
+            "kn_02"
+          ],
+          "turn_ids": [
+            "92a64502504b",
+            "9b1b6bd1904e"
+          ],
+          "event_ids": [
+            4,
+            12,
+            17
+          ],
+          "stage_ids": [
+            "small:kn_01",
+            "small:kn_02"
+          ]
+        }
+      }
+    ]
+  },
+  "history_comparison": {
+    "legacy_chars": 1304,
+    "hierarchical_chars": 1078,
+    "chars_reduction": 0.173,
+    "legacy_tokens_est": 814,
+    "hierarchical_tokens_est": 800,
+    "legacy_sections": {
+      "world": 1156,
+      "story_bible": 176,
+      "state": 585,
+      "secret": 1,
+      "character": 506,
+      "scene": 206,
+      "messages": 807,
+      "ruleset": 1978,
+      "module": 47,
+      "retrieval": 468,
+      "memory": 167,
+      "other": 4738
+    },
+    "hierarchical_sections": {
+      "world": 1156,
+      "story_bible": 176,
+      "state": 585,
+      "secret": 1,
+      "character": 506,
+      "scene": 206,
+      "messages": 405,
+      "ruleset": 1978,
+      "module": 47,
+      "retrieval": 468,
+      "memory": 2063,
+      "other": 4852
+    },
+    "legacy_messages": 12,
+    "hierarchical_messages": 4
+  },
+  "quality": {
+    "keyframe_warnings": 6,
+    "required_fact_recall_avg": 1.0,
+    "contradiction_count": 0,
+    "keyframe_violations": 0,
+    "clues_found": 0,
+    "ending_id": null,
+    "ending_reached": false
+  },
+  "llm_summary": {
+    "scheduled": {
+      "scheduled": true,
+      "status": "running"
+    },
+    "status": "done",
+    "result": {
+      "ok": true,
+      "version": 4,
+      "source": "llm",
+      "model": "deepseek-flash",
+      "fallback": "",
+      "reasons": null,
+      "error": null,
+      "latency_ms": 2519.6
+    },
+    "active_versions": [
+      {
+        "version": 4,
+        "source": "llm",
+        "status": "active",
+        "model": "deepseek-flash",
+        "llm_error": ""
+      },
+      {
+        "version": 3,
+        "source": "deterministic",
+        "status": "superseded",
+        "model": "",
+        "llm_error": ""
+      },
+      {
+        "version": 2,
+        "source": "deterministic",
+        "status": "superseded",
+        "model": "",
+        "llm_error": ""
+      },
+      {
+        "version": 1,
+        "source": "deterministic",
+        "status": "superseded",
+        "model": "",
+        "llm_error": ""
+      }
+    ]
+  }
+}

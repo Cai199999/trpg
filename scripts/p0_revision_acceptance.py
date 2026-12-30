@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """P0 修订真实模型验收：recovery 节点触发 + ending_generated 兜底完整收束。
 
-必须使用全新 SQLite 库，例如：
-    DATABASE_URL=sqlite:///./data/gen_eval_20261216_p0_revision.db \
+使用 MySQL 测试库（脚本会重建 trpg_test 结构），例如：
+    MYSQL_TEST_URL=mysql+pymysql://user:pass@127.0.0.1:3306/trpg_test?charset=utf8mb4 \
       .venv/bin/python scripts/p0_revision_acceptance.py
 
 脚本只做两类“验收夹具”：
@@ -23,6 +23,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+
+from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+configure_mysql_env()
 
 
 def _sync_blueprint_fixture(sheet: dict[str, Any]) -> None:
@@ -248,6 +252,7 @@ def main() -> int:
     if settings.llm_provider == "mock" or not settings.deepseek_api_key:
         print("必须使用真实模型（非 mock）且配置 DEEPSEEK_API_KEY")
         return 2
+    reset_mysql_schema()
     init_db()
     recovery = run_recovery_room()
     ending = run_ending_fallback_room()

@@ -542,3 +542,127 @@ def test_narrative_quality_metrics_reads_platform_evaluations(tmp_path) -> None:
     assert metrics["hard_gate_failure_counts"]["fidelity.title_truth_missing_anchors"] == 1
     assert metrics["revision_linked_samples"] == 1
     assert metrics["sources"][0]["experiences"] == 2
+
+
+def test_compare_to_baseline_normalizes_additive_counts_by_rooms() -> None:
+    """不同房间数的基线对比按每房间均值比较，避免样本数放大误判回归。"""
+    shared = {
+        "completion_rate": 1.0,
+        "required_fact_recall_avg": 1.0,
+        "anchor_hit_rate": 1.0,
+        "tool_failures": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_planning_consistency_ok": True,
+        "story_event_graph_orphans": 0,
+        "story_review_error_count": 0,
+        "story_review_ok": True,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "errors": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+        "replay_consistent": True,
+    }
+    baseline = {
+        **shared,
+        "rooms": 2,
+        "contradictions": 1,
+        "foreshadowing_overdue": 2,
+        "story_review_warning_count": 0,
+    }
+    # 当前 4 个房间：矛盾总数 2、超期总数 4，与基线每房间均值相同。
+    current = {
+        **shared,
+        "rooms": 4,
+        "contradictions": 2,
+        "foreshadowing_overdue": 4,
+        "story_review_warning_count": 0,
+    }
+    result = compare_to_baseline(current, baseline, tier="story_45")
+    assert result["regression"] is False
+    assert result["deltas"]["foreshadowing_overdue"] == 0.0
+    assert result["deltas"]["contradictions"] == 0.0
+
+    # 每房间超期数从 1.0 升到 2.25（+1.25 > 阈值 1）才判定回归。
+    degraded = {**current, "foreshadowing_overdue": 9}
+    result = compare_to_baseline(degraded, baseline, tier="story_45")
+    assert result["regression"] is True
+    assert any("伏笔超期" in reason for reason in result["reasons"])
+
+
+def test_rejudge_report_recomputes_promotion_without_llm(tmp_path) -> None:
+    """门禁规则修复后可按最新规则重判已有真实模型报告并晋升基线。"""
+    from scripts.story_tier_baseline import rejudge_report
+
+    baseline_summary = {
+        "rooms": 2,
+        "completion_rate": 1.0,
+        "ending_rate": 1.0,
+        "validation_blocked": 0,
+        "guide_stuck_turns": 0,
+        "replan_turns": 0,
+        "required_fact_recall_avg": 1.0,
+        "anchor_hit_rate": 1.0,
+        "contradictions": 1,
+        "tool_failures": 0,
+        "clue_source_visibility_avg": 1.0,
+        "story_depth_profile_complete_rate": 1.0,
+        "story_planning_consistency_ok": True,
+        "story_event_graph_orphans": 0,
+        "story_review_ok": True,
+        "story_review_error_count": 0,
+        "story_review_warning_count": 0,
+        "foreshadowing_overdue": 2,
+        "secret_leaks": 0,
+        "secret_line_leaks": 0,
+        "node_leaks": 0,
+        "ending_leaks": 0,
+        "dm_leaks": 0,
+        "errors": 0,
+        "checks_missing_state": 0,
+        "unlinked_effects": 0,
+    }
+    out_path = tmp_path / "v4_story_45.json"
+    out_path.write_text(
+        json.dumps({"tier": "story_45", "summary": baseline_summary}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    current_summary = {
+        **baseline_summary,
+        "rooms": 4,
+        "contradictions": 0,
+        "foreshadowing_overdue": 4,
+        "replay_samples": 4,
+        "replay_consistent": False,
+    }
+    source = tmp_path / "v4_story_45_rejected.json"
+    source.write_text(
+        json.dumps(
+            {
+                "tier": "story_45",
+                "model": "deepseek-flash",
+                "mock": False,
+                "rooms_expected": 4,
+                "rooms_completed": 4,
+                "effort": "",
+                "leaks": 0,
+                "summary": current_summary,
+                "details": [{"ok": True} for _ in range(4)],
+                "hard_flywheel": {"passed": True, "reasons": []},
+                "promotion": {"decision": "reject", "hard_pass": True},
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    assert rejudge_report(source, str(out_path)) == 0
+    saved = json.loads(out_path.read_text(encoding="utf-8"))
+    assert saved["promotion"]["decision"] == "promote"
+    assert saved["comparison"]["regression"] is False
+    assert saved["rejudged_at"]
+    assert saved["rejudge_source"] == str(source)
+    assert out_path.with_suffix(".md").exists()

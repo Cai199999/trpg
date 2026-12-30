@@ -132,6 +132,8 @@ def test_ai_member_uses_available_pregen_then_placeholder() -> None:
     fixed = next(item for item in view.members if item["member_id"] == third_ai)
     assert fixed["pending_character"] is False
     assert fixed["character_name"] == "托马斯·格雷"
+    assert fixed["character_preset"] is True
+    assert fixed["character_regeneratable"] is False
     started = service.start(room_id, profile_id=coc["id"])
     assert started.status == "playing"
 
@@ -261,6 +263,9 @@ def test_blank_title_schedules_async_title_agent_and_keeps_user_title(monkeypatc
             assert "梗概：" in synopsis_text
             assert "草稿标题" not in synopsis_text
         gate.set()
+        from app.application.agent_job_service import AgentJobWorker
+
+        assert AgentJobWorker().run_once() is True
         done = TitleAgentService.wait(room_id, timeout=5)
         assert done is not None and done["status"] == "done"
         with db_session() as session:

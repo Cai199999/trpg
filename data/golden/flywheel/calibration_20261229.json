@@ -1,0 +1,1164 @@
+{
+  "schema_version": "flywheel_calibration.v1",
+  "generated_at": "2026-12-29T07:03:41+00:00",
+  "baseline_dir": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel",
+  "settings": {
+    "max_age_days": 60,
+    "min_samples": 4,
+    "sigma_multiplier": 1.5
+  },
+  "summary": {
+    "total": 8,
+    "loaded": 8,
+    "missing": 0,
+    "invalid": 0,
+    "fresh": 8,
+    "stale": 0,
+    "below_min_samples": 4,
+    "mock": 0,
+    "hard_gate_failed": 0,
+    "threshold_review_count": 1
+  },
+  "baselines": [
+    {
+      "name": "v4_story_30",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_30.json",
+      "exists": true,
+      "kind": "story",
+      "tier": "story_30",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-29T15:03:33",
+      "age_days": -0.3,
+      "freshness": "fresh",
+      "samples": 4,
+      "min_samples": 4,
+      "sample_status": "ok",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [],
+      "thresholds": {
+        "max_completion_drop": {
+          "metric": "completion_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "max_recall_drop": {
+          "metric": "required_fact_recall_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "max_anchor_drop": {
+          "metric": "anchor_hit_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "max_contradiction_increase": {
+          "metric": "contradictions",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "max_tool_failure_increase": {
+          "metric": "tool_failures",
+          "direction": "increase",
+          "current_threshold": 0,
+          "suggested_threshold": 0,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "max_clue_visibility_drop": {
+          "metric": "clue_source_visibility_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "max_story_depth_drop": {
+          "metric": "story_depth_profile_complete_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "max_foreshadowing_overdue_increase": {
+          "metric": "foreshadowing_overdue",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 4,
+          "sample_source": "details",
+          "sample_count": 4,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "experiment": true
+    },
+    {
+      "name": "v4_story_45",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_45.json",
+      "exists": true,
+      "kind": "story",
+      "tier": "story_45",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-17T09:19:15",
+      "age_days": 11.9,
+      "freshness": "fresh",
+      "samples": 2,
+      "min_samples": 4,
+      "sample_status": "below_min",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [
+        "below_min_samples:2<4"
+      ],
+      "thresholds": {
+        "max_completion_drop": {
+          "metric": "completion_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_recall_drop": {
+          "metric": "required_fact_recall_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_anchor_drop": {
+          "metric": "anchor_hit_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_contradiction_increase": {
+          "metric": "contradictions",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 2,
+          "review_recommended": true,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 1,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 0.5,
+          "std": 0.707,
+          "min": 0.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            0.0
+          ]
+        },
+        "max_tool_failure_increase": {
+          "metric": "tool_failures",
+          "direction": "increase",
+          "current_threshold": 0,
+          "suggested_threshold": 0,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0,
+            0.0
+          ]
+        },
+        "max_clue_visibility_drop": {
+          "metric": "clue_source_visibility_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_story_depth_drop": {
+          "metric": "story_depth_profile_complete_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_foreshadowing_overdue_increase": {
+          "metric": "foreshadowing_overdue",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 2,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "experiment": false
+    },
+    {
+      "name": "v4_story_60",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_60.json",
+      "exists": true,
+      "kind": "story",
+      "tier": "story_60",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-17T09:28:19",
+      "age_days": 11.9,
+      "freshness": "fresh",
+      "samples": 2,
+      "min_samples": 4,
+      "sample_status": "below_min",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [
+        "below_min_samples:2<4"
+      ],
+      "thresholds": {
+        "max_completion_drop": {
+          "metric": "completion_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_recall_drop": {
+          "metric": "required_fact_recall_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_anchor_drop": {
+          "metric": "anchor_hit_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_contradiction_increase": {
+          "metric": "contradictions",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0,
+            0.0
+          ]
+        },
+        "max_tool_failure_increase": {
+          "metric": "tool_failures",
+          "direction": "increase",
+          "current_threshold": 0,
+          "suggested_threshold": 0,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0,
+            0.0
+          ]
+        },
+        "max_clue_visibility_drop": {
+          "metric": "clue_source_visibility_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_story_depth_drop": {
+          "metric": "story_depth_profile_complete_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        },
+        "max_foreshadowing_overdue_increase": {
+          "metric": "foreshadowing_overdue",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 2,
+          "sample_source": "details",
+          "sample_count": 2,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "experiment": false
+    },
+    {
+      "name": "v4_story_long",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_long.json",
+      "exists": true,
+      "kind": "story",
+      "tier": "story_long",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-17T09:32:39",
+      "age_days": 11.9,
+      "freshness": "fresh",
+      "samples": 1,
+      "min_samples": 4,
+      "sample_status": "below_min",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [
+        "below_min_samples:1<4"
+      ],
+      "thresholds": {
+        "max_completion_drop": {
+          "metric": "completion_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "max_recall_drop": {
+          "metric": "required_fact_recall_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "max_anchor_drop": {
+          "metric": "anchor_hit_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "max_contradiction_increase": {
+          "metric": "contradictions",
+          "direction": "increase",
+          "current_threshold": 2,
+          "suggested_threshold": 2,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0
+          ]
+        },
+        "max_tool_failure_increase": {
+          "metric": "tool_failures",
+          "direction": "increase",
+          "current_threshold": 0,
+          "suggested_threshold": 0,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0
+          ]
+        },
+        "max_clue_visibility_drop": {
+          "metric": "clue_source_visibility_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "max_story_depth_drop": {
+          "metric": "story_depth_profile_complete_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "max_foreshadowing_overdue_increase": {
+          "metric": "foreshadowing_overdue",
+          "direction": "increase",
+          "current_threshold": 2,
+          "suggested_threshold": 2,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 1,
+          "sample_source": "details",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        }
+      },
+      "experiment": false
+    },
+    {
+      "name": "agent_story",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_story.json",
+      "exists": true,
+      "kind": "agent",
+      "tier": "story_agent",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-21T01:16:07+00:00",
+      "age_days": 8.2,
+      "freshness": "fresh",
+      "samples": 8,
+      "min_samples": 4,
+      "sample_status": "ok",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [],
+      "thresholds": {
+        "story_depth_profile_complete_rate": {
+          "metric": "story_depth_profile_complete_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "story_review_warning_count": {
+          "metric": "story_review_warning_count",
+          "direction": "increase",
+          "current_threshold": 2,
+          "suggested_threshold": 2,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 1,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "foreshadowing_overdue": {
+          "metric": "foreshadowing_overdue",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 8,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 8.0,
+          "std": 0.0,
+          "min": 8.0,
+          "max": 8.0,
+          "values": [
+            8.0
+          ]
+        }
+      },
+      "experiment": true
+    },
+    {
+      "name": "agent_host",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_host.json",
+      "exists": true,
+      "kind": "agent",
+      "tier": "host_agent",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-17T08:47:24+00:00",
+      "age_days": 11.9,
+      "freshness": "fresh",
+      "samples": 8,
+      "min_samples": 4,
+      "sample_status": "ok",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [],
+      "thresholds": {
+        "completion_rate": {
+          "metric": "completion_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "required_fact_recall_avg": {
+          "metric": "required_fact_recall_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "clue_source_visibility_avg": {
+          "metric": "clue_source_visibility_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "core_clue_acquisition_rate": {
+          "metric": "core_clue_acquisition_rate",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 0.724,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 0.724,
+          "std": 0.0,
+          "min": 0.724,
+          "max": 0.724,
+          "values": [
+            0.724
+          ]
+        },
+        "ending_rate": {
+          "metric": "ending_rate",
+          "direction": "drop",
+          "current_threshold": 0.1,
+          "suggested_threshold": 0.1,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "contradictions": {
+          "metric": "contradictions",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 1,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "tool_failures": {
+          "metric": "tool_failures",
+          "direction": "increase",
+          "current_threshold": 0,
+          "suggested_threshold": 0,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0
+          ]
+        },
+        "guide_stuck_turns": {
+          "metric": "guide_stuck_turns",
+          "direction": "increase",
+          "current_threshold": 1,
+          "suggested_threshold": 1,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0
+          ]
+        },
+        "replan_turns": {
+          "metric": "replan_turns",
+          "direction": "increase",
+          "current_threshold": 2,
+          "suggested_threshold": 2,
+          "review_recommended": false,
+          "basis": "max(current, ceil(1.5 × 房间样本 std))",
+          "baseline_summary_value": 0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "values": [
+            0.0
+          ]
+        }
+      },
+      "experiment": true
+    },
+    {
+      "name": "agent_kp",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_kp.json",
+      "exists": true,
+      "kind": "agent",
+      "tier": "kp_agent",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-17T09:32:45",
+      "age_days": 11.9,
+      "freshness": "fresh",
+      "samples": 8,
+      "min_samples": 4,
+      "sample_status": "ok",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [],
+      "thresholds": {
+        "required_fact_recall_avg": {
+          "metric": "required_fact_recall_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "clue_source_visibility_avg": {
+          "metric": "clue_source_visibility_avg",
+          "direction": "drop",
+          "current_threshold": 0.05,
+          "suggested_threshold": 0.05,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "gm_assist_adoption_rate": {
+          "metric": "gm_assist_adoption_rate",
+          "direction": "drop",
+          "current_threshold": 0.1,
+          "suggested_threshold": 0.1,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": null,
+          "sample_source": "none",
+          "sample_count": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "max": null,
+          "values": []
+        },
+        "helpful_rate": {
+          "metric": "helpful_rate",
+          "direction": "drop",
+          "current_threshold": 0.1,
+          "suggested_threshold": 0.1,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": null,
+          "sample_source": "none",
+          "sample_count": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "max": null,
+          "values": []
+        }
+      },
+      "experiment": false
+    },
+    {
+      "name": "agent_ai_player",
+      "path": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/agent_ai_player.json",
+      "exists": true,
+      "kind": "agent",
+      "tier": "ai_player_agent",
+      "model": "deepseek-flash",
+      "provider": "openai_compatible",
+      "generated_at": "2026-12-17T09:11:45",
+      "age_days": 11.9,
+      "freshness": "fresh",
+      "samples": 1,
+      "min_samples": 4,
+      "sample_status": "below_min",
+      "mock": false,
+      "hard_pass": true,
+      "issues": [
+        "below_min_samples:1<4"
+      ],
+      "thresholds": {
+        "acceptance_rate": {
+          "metric": "acceptance_rate",
+          "direction": "drop",
+          "current_threshold": 0.1,
+          "suggested_threshold": 0.1,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 0.6,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 0.6,
+          "std": 0.0,
+          "min": 0.6,
+          "max": 0.6,
+          "values": [
+            0.6
+          ]
+        },
+        "resolution_rate": {
+          "metric": "resolution_rate",
+          "direction": "drop",
+          "current_threshold": 0.1,
+          "suggested_threshold": 0.1,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": 1.0,
+          "sample_source": "summary",
+          "sample_count": 1,
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0,
+          "values": [
+            1.0
+          ]
+        },
+        "helpful_rate": {
+          "metric": "helpful_rate",
+          "direction": "drop",
+          "current_threshold": 0.1,
+          "suggested_threshold": 0.1,
+          "review_recommended": false,
+          "basis": "max(current, 1.5 × 房间样本 std)",
+          "baseline_summary_value": null,
+          "sample_source": "none",
+          "sample_count": 0,
+          "mean": null,
+          "std": null,
+          "min": null,
+          "max": null,
+          "values": []
+        }
+      },
+      "experiment": false
+    }
+  ],
+  "threshold_reviews": [
+    {
+      "baseline": "v4_story_45",
+      "tier": "story_45",
+      "threshold_key": "max_contradiction_increase",
+      "metric": "contradictions",
+      "current_threshold": 1,
+      "suggested_threshold": 2,
+      "std": 0.707,
+      "sample_count": 2
+    }
+  ]
+}

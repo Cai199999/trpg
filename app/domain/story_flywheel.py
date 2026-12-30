@@ -94,6 +94,51 @@ STORY_TIERS: dict[str, dict[str, Any]] = {
     },
 }
 
+# 各 Agent 子飞轮相对基线的比较规则数据（供 compare 与阈值校准共用）。
+AGENT_COMPARE_RULES: dict[str, dict[str, dict[str, tuple[float, str]]]] = {
+    "kp_agent": {
+        "drop": {
+            "required_fact_recall_avg": (0.05, "事实召回率下降超过阈值"),
+            "clue_source_visibility_avg": (0.05, "线索可见性下降超过阈值"),
+            "gm_assist_adoption_rate": (0.10, "GM 辅助采纳率下降超过阈值"),
+            "helpful_rate": (0.10, "KP 有帮助反馈率下降超过阈值"),
+        },
+        "increase": {},
+    },
+    "ai_player_agent": {
+        "drop": {
+            "acceptance_rate": (0.10, "AI 提议接受率下降超过阈值"),
+            "resolution_rate": (0.10, "AI 提议处理率下降超过阈值"),
+            "helpful_rate": (0.10, "AI 玩家有帮助反馈率下降超过阈值"),
+        },
+        "increase": {},
+    },
+    "story_agent": {
+        "drop": {
+            "story_depth_profile_complete_rate": (0.05, "生成结构深度完整率下降超过阈值"),
+        },
+        "increase": {
+            "story_review_warning_count": (2, "生成审查 warning 增加超过阈值"),
+            "foreshadowing_overdue": (1, "生成伏笔超期数增加超过阈值"),
+        },
+    },
+    "host_agent": {
+        "drop": {
+            "completion_rate": (0.05, "完成率下降超过阈值"),
+            "required_fact_recall_avg": (0.05, "必需事实召回率下降超过阈值"),
+            "clue_source_visibility_avg": (0.05, "线索可见性下降超过阈值"),
+            "core_clue_acquisition_rate": (0.05, "核心线索获取率下降超过阈值"),
+            "ending_rate": (0.10, "结局率下降超过阈值"),
+        },
+        "increase": {
+            "contradictions": (1, "矛盾检出数增加超过阈值"),
+            "tool_failures": (0, "工具失败数增加超过阈值"),
+            "guide_stuck_turns": (1, "引导耗尽回合增加超过阈值"),
+            "replan_turns": (2, "重规划回合增加超过阈值"),
+        },
+    },
+}
+
 AGENT_FLYWHEEL_TYPES = {
     "kp_agent": {
         "label": "AI 辅助 KP Agent",
@@ -1179,23 +1224,17 @@ def compare_story_agent_to_baseline(
     reasons = list(cur_report["hard_pass"]["reasons"])
     cur_metrics = cur_report["metrics"]
     base_metrics = base_report["metrics"]
-    if (
-        isinstance(cur_metrics.get("story_depth_profile_complete_rate"), (int, float))
-        and isinstance(base_metrics.get("story_depth_profile_complete_rate"), (int, float))
-        and float(cur_metrics["story_depth_profile_complete_rate"])
-        < float(base_metrics["story_depth_profile_complete_rate"]) - 0.05
-    ):
-        reasons.append("生成结构深度完整率下降超过阈值")
-    if "story_review_warning_count" in cur_metrics and "story_review_warning_count" in base_metrics:
-        if int(cur_metrics.get("story_review_warning_count") or 0) > int(
-            base_metrics.get("story_review_warning_count") or 0
-        ) + 2:
-            reasons.append("生成审查 warning 增加超过阈值")
-    if "foreshadowing_overdue" in cur_metrics and "foreshadowing_overdue" in base_metrics:
-        if int(cur_metrics.get("foreshadowing_overdue") or 0) > int(
-            base_metrics.get("foreshadowing_overdue") or 0
-        ) + 1:
-            reasons.append("生成伏笔超期数增加超过阈值")
+    rules = AGENT_COMPARE_RULES["story_agent"]
+    for key, (threshold, reason) in rules["drop"].items():
+        cur_value = _metric_number(cur_metrics.get(key))
+        base_value = _metric_number(base_metrics.get(key))
+        if cur_value is not None and base_value is not None and cur_value < base_value - threshold:
+            reasons.append(reason)
+    for key, (threshold, reason) in rules["increase"].items():
+        if key not in cur_metrics or key not in base_metrics:
+            continue
+        if int(cur_metrics.get(key) or 0) > int(base_metrics.get(key) or 0) + int(threshold):
+            reasons.append(reason)
     return {
         "agent_type": "story_agent",
         "scope": "story_generation",
@@ -1231,15 +1270,9 @@ def compare_host_agent_to_baseline(
     reasons = list(cur_report["hard_pass"]["reasons"])
     cur_metrics = cur_report["metrics"]
     base_metrics = base_report["metrics"]
-    pairs = (
-        ("completion_rate", 0.05, "完成率下降超过阈值"),
-        ("required_fact_recall_avg", 0.05, "必需事实召回率下降超过阈值"),
-        ("clue_source_visibility_avg", 0.05, "线索可见性下降超过阈值"),
-        ("core_clue_acquisition_rate", 0.05, "核心线索获取率下降超过阈值"),
-        ("ending_rate", 0.10, "结局率下降超过阈值"),
-    )
+    rules = AGENT_COMPARE_RULES["host_agent"]
     deltas: dict[str, float] = {}
-    for key, threshold, reason in pairs:
+    for key, (threshold, reason) in rules["drop"].items():
         cur_value = _metric_number(cur_metrics.get(key))
         base_value = _metric_number(base_metrics.get(key))
         if cur_value is None or base_value is None:
@@ -1247,13 +1280,7 @@ def compare_host_agent_to_baseline(
         deltas[key] = round(cur_value - base_value, 3)
         if cur_value < base_value - threshold:
             reasons.append(reason)
-    increase_pairs = (
-        ("contradictions", 1, "矛盾检出数增加超过阈值"),
-        ("tool_failures", 0, "工具失败数增加超过阈值"),
-        ("guide_stuck_turns", 1, "引导耗尽回合增加超过阈值"),
-        ("replan_turns", 2, "重规划回合增加超过阈值"),
-    )
-    for key, threshold, reason in increase_pairs:
+    for key, (threshold, reason) in rules["increase"].items():
         if key not in cur_metrics or key not in base_metrics:
             continue
         cur_value = int(cur_metrics.get(key) or 0)
@@ -1619,19 +1646,17 @@ def compare_agent_to_baseline(
     reasons: list[str] = []
     hard_pass, hard_reasons = agent_hard_passed(cur, agent_type)
     reasons.extend(hard_reasons)
-    if agent_type == "kp_agent":
-        pairs = (
-            ("required_fact_recall_avg", 0.05, "事实召回率下降超过阈值"),
-            ("clue_source_visibility_avg", 0.05, "线索可见性下降超过阈值"),
-            ("gm_assist_adoption_rate", 0.10, "GM 辅助采纳率下降超过阈值"),
-            ("helpful_rate", 0.10, "KP 有帮助反馈率下降超过阈值"),
-        )
-    else:
-        pairs = (
+    rules = AGENT_COMPARE_RULES.get(agent_type, {})
+    pairs = [
+        (key, threshold, reason)
+        for key, (threshold, reason) in (rules.get("drop") or {}).items()
+    ]
+    if agent_type not in {"kp_agent", "ai_player_agent"}:
+        pairs = [
             ("acceptance_rate", 0.10, "AI 提议接受率下降超过阈值"),
             ("resolution_rate", 0.10, "AI 提议处理率下降超过阈值"),
             ("helpful_rate", 0.10, "AI 玩家有帮助反馈率下降超过阈值"),
-        )
+        ]
     deltas: dict[str, float] = {}
     for key, threshold, reason in pairs:
         cur_value = cur.get(key)

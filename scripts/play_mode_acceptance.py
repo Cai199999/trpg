@@ -12,15 +12,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-ACCEPT_DB = ROOT / "data" / "trpg_play_mode_acceptance.db"
 OUTPUT = ROOT / "data" / "golden" / "eval" / "play_mode_acceptance_20261222.json"
-os.environ["DATABASE_URL"] = f"sqlite:///./{ACCEPT_DB.relative_to(ROOT)}"
+from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+configure_mysql_env()
+os.environ["DATABASE_URL"] = os.environ["MYSQL_TEST_URL"]
 os.environ["AGENT_WORKER_ENABLED"] = "false"
 os.environ["AI_AUTOPLAY_ENABLED"] = "false"
 os.environ["ANALYTICS_ENABLED"] = "false"
 os.environ["TURN_TIMEOUT_ENABLED"] = "false"
 os.environ["WORLD_CLOCK_ENABLED"] = "false"
-ACCEPT_DB.unlink(missing_ok=True)
+reset_mysql_schema()
 
 
 def main() -> int:

@@ -312,6 +312,101 @@ def _narrative_playtest_metrics() -> dict[str, Any]:
         }
 
 
+def story_chain_quality_metrics() -> dict[str, Any]:
+    """汇总故事链路与分支评测：测试中台记录 + branch_agent/branch_eval 用量。"""
+    chain_summary: dict[str, Any] = {}
+    try:
+        from app.application.story_chain_eval_platform import (
+            summary as chain_eval_summary,
+        )
+
+        window_days = int(
+            getattr(settings, "flywheel_story_chain_window_days", 30) or 30
+        )
+        chain_summary = chain_eval_summary(window_days=window_days)
+    except Exception:  # noqa: BLE001 - 表未初始化时不阻断飞轮聚合
+        chain_summary = {}
+    usage_buckets: dict[str, Any] = {
+        "branch_agent": {},
+        "branch_eval": {},
+        "total_tokens": 0,
+        "total_cost_usd": 0.0,
+    }
+    try:
+        from app.application.llm_usage_service import summarize_llm_usage
+
+        usage = summarize_llm_usage(limit=5000)
+        buckets = usage.get("by_purpose") if isinstance(usage.get("by_purpose"), dict) else {}
+        agent_purposes = {
+            str(key): dict(value)
+            for key, value in buckets.items()
+            if str(key).startswith("branch_agent")
+        }
+        branch_eval_bucket = (
+            dict(buckets.get("branch_eval") or {})
+            if isinstance(buckets.get("branch_eval"), dict)
+            else {}
+        )
+
+        def _aggregate(items: list[dict[str, Any]]) -> dict[str, Any]:
+            result = {
+                "records": 0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                "reasoning_tokens": 0,
+                "cost_usd": 0.0,
+            }
+            for item in items:
+                for key in result:
+                    result[key] += item.get(key, 0) or 0
+            result["cost_usd"] = round(float(result["cost_usd"]), 6)
+            return result
+
+        agent_agg = _aggregate(list(agent_purposes.values()))
+        eval_agg = _aggregate([branch_eval_bucket] if branch_eval_bucket else [])
+        usage_buckets = {
+            "branch_agent": {**agent_agg, "purposes": agent_purposes},
+            "branch_eval": eval_agg,
+            "total_tokens": int(agent_agg["total_tokens"])
+            + int(eval_agg["total_tokens"]),
+            "total_cost_usd": round(
+                float(agent_agg["cost_usd"]) + float(eval_agg["cost_usd"]), 6
+            ),
+        }
+    except Exception:  # noqa: BLE001
+        pass
+    return {
+        "schema_version": str(
+            chain_summary.get("schema_version")
+            or "story_chain_eval_platform.v1"
+        ),
+        "evaluations": int(chain_summary.get("total") or 0),
+        "passed": int(chain_summary.get("passed") or 0),
+        "failed": int(chain_summary.get("failed") or 0),
+        "pass_rate": chain_summary.get("pass_rate") or 0.0,
+        "window_days": chain_summary.get("window_days"),
+        "release_evaluations": int(
+            chain_summary.get("release_evaluations") or 0
+        ),
+        "release_passed": int(chain_summary.get("release_passed") or 0),
+        "release_pass_rate": chain_summary.get("release_pass_rate") or 0.0,
+        "average_score": chain_summary.get("average_score"),
+        "by_mode": chain_summary.get("by_mode") or {},
+        "by_play_mode": chain_summary.get("by_play_mode") or {},
+        "by_stage": chain_summary.get("by_stage") or {},
+        "by_experiment": chain_summary.get("by_experiment") or {},
+        "hard_gate_failure_counts": chain_summary.get(
+            "hard_gate_failed_counts"
+        )
+        or {},
+        "llm_rubric_records": int(
+            (usage_buckets.get("branch_eval") or {}).get("records") or 0
+        ),
+        "usage": usage_buckets,
+    }
+
+
 def narrative_quality_metrics(eval_dir: Path | None = None) -> dict[str, Any]:
     """读取叙事质量中台对完整故事 `.md` 的评测产物，汇入飞轮软指标。
 
@@ -1290,6 +1385,7 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
         "agent_flywheels": agent_flywheels_summary,
         "assist_quality": assist_quality_metrics(),
         "narrative_quality": narrative_quality_metrics(),
+        "story_chain_quality": story_chain_quality_metrics(),
         "narrative_playtests": _narrative_playtest_metrics(),
         "helpful_rate": agent_feedback_agg.get("helpful_rate"),
         "replay_consistent": len(signatures) <= 1,
@@ -1348,6 +1444,21 @@ def compare_to_baseline(
         max_foreshadowing_overdue_increase = int(
             th.get("max_foreshadowing_overdue_increase", max_foreshadowing_overdue_increase)
         )
+    def _room_count(data: dict[str, Any], fallback: int = 1) -> int:
+        raw = data.get("rooms")
+        if raw is None:
+            return max(1, int(fallback or 1))
+        try:
+            return max(1, int(raw))
+        except (TypeError, ValueError):
+            return max(1, int(fallback or 1))
+
+    current_rooms = _room_count(current)
+    baseline_rooms = _room_count(baseline, current_rooms)
+
+    def _per_room(data: dict[str, Any], rooms: int, key: str) -> float:
+        return float(data.get(key) or 0) / rooms
+
     for key in (
         "secret_leaks",
         "secret_line_leaks",
@@ -1381,14 +1492,18 @@ def compare_to_baseline(
         < float(baseline.get("anchor_hit_rate") or 0) - max_anchor_drop
     ):
         reasons.append("锚点命中率下降超过阈值")
+    # 计数量是跨房间求和；样本房间数不同时按每房间平均值比较，避免样本变多
+    # 导致同类问题总数同步放大而被误判为回归。
     if (
-        int(current.get("contradictions") or 0)
-        > int(baseline.get("contradictions") or 0) + max_contradiction_increase
+        _per_room(current, current_rooms, "contradictions")
+        > _per_room(baseline, baseline_rooms, "contradictions")
+        + max_contradiction_increase
     ):
         reasons.append("矛盾检出数增加超过阈值")
     if (
-        int(current.get("tool_failures") or 0)
-        > int(baseline.get("tool_failures") or 0) + max_tool_failure_increase
+        _per_room(current, current_rooms, "tool_failures")
+        > _per_room(baseline, baseline_rooms, "tool_failures")
+        + max_tool_failure_increase
     ):
         reasons.append("工具失败数增加超过阈值")
     # v4 故事深度/规划/审查/伏笔与协同回归规则（字段不存在时不误报）。
@@ -1401,9 +1516,9 @@ def compare_to_baseline(
     if current.get("story_review_ok") is False:
         reasons.append("story_review ok=false")
     if "story_review_warning_count" in current and "story_review_warning_count" in baseline:
-        if int(current.get("story_review_warning_count") or 0) > int(
-            baseline.get("story_review_warning_count") or 0
-        ) + 2:
+        if _per_room(
+            current, current_rooms, "story_review_warning_count"
+        ) > _per_room(baseline, baseline_rooms, "story_review_warning_count") + 2:
             reasons.append("故事审查 warning 增加超过阈值")
     if "clue_source_visibility_avg" in current and "clue_source_visibility_avg" in baseline:
         if isinstance(current.get("clue_source_visibility_avg"), (int, float)) and isinstance(
@@ -1422,28 +1537,41 @@ def compare_to_baseline(
             ) - max_story_depth_drop:
                 reasons.append("角色档案深度完整率下降超过阈值")
     if "foreshadowing_overdue" in current and "foreshadowing_overdue" in baseline:
-        if int(current.get("foreshadowing_overdue") or 0) > int(
-            baseline.get("foreshadowing_overdue") or 0
-        ) + max_foreshadowing_overdue_increase:
+        if _per_room(
+            current, current_rooms, "foreshadowing_overdue"
+        ) > _per_room(baseline, baseline_rooms, "foreshadowing_overdue") + max_foreshadowing_overdue_increase:
             reasons.append("伏笔超期数增加超过阈值")
+    additive_delta_keys = {
+        "contradictions",
+        "tool_failures",
+        "guide_stuck_turns",
+        "foreshadowing_overdue",
+        "story_review_warning_count",
+    }
+    deltas: dict[str, float] = {}
+    for key in (
+        "completion_rate",
+        "required_fact_recall_avg",
+        "anchor_hit_rate",
+        "contradictions",
+        "tool_failures",
+        "guide_stuck_turns",
+        "clue_source_visibility_avg",
+        "story_depth_profile_complete_rate",
+        "foreshadowing_overdue",
+        "story_review_warning_count",
+    ):
+        if key in additive_delta_keys:
+            delta = _per_room(current, current_rooms, key) - _per_room(
+                baseline, baseline_rooms, key
+            )
+        else:
+            delta = float(current.get(key) or 0) - float(baseline.get(key) or 0)
+        deltas[key] = round(delta, 3)
     return {
         "regression": bool(reasons),
         "reasons": reasons,
-        "deltas": {
-            key: round(float(current.get(key) or 0) - float(baseline.get(key) or 0), 3)
-            for key in (
-                "completion_rate",
-                "required_fact_recall_avg",
-                "anchor_hit_rate",
-                "contradictions",
-                "tool_failures",
-                "guide_stuck_turns",
-                "clue_source_visibility_avg",
-                "story_depth_profile_complete_rate",
-                "foreshadowing_overdue",
-                "story_review_warning_count",
-            )
-        },
+        "deltas": deltas,
     }
 
 
@@ -1529,6 +1657,25 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"{(summary.get('narrative_quality') or {}).get('models')} |",
         f"| 硬门槛失败分布 | {(summary.get('narrative_quality') or {}).get('hard_gate_failure_counts')} |",
         f"| 自动改写复评关联 | {(summary.get('narrative_quality') or {}).get('revision_linked_samples', 0)} |",
+        "",
+        "### 故事链路与分支评测（测试中台）",
+        "",
+        "| 指标 | 值 |",
+        "| --- | --- |",
+        f"| 评测样本 / 通过 | {(summary.get('story_chain_quality') or {}).get('evaluations', 0)} / "
+        f"{(summary.get('story_chain_quality') or {}).get('passed', 0)} |",
+        f"| 通过率 / 平均分 | {(summary.get('story_chain_quality') or {}).get('pass_rate')} / "
+        f"{(summary.get('story_chain_quality') or {}).get('average_score')} |",
+        f"| 按模式分布 | {(summary.get('story_chain_quality') or {}).get('by_mode')} |",
+        f"| 按玩法分布 | {(summary.get('story_chain_quality') or {}).get('by_play_mode')} |",
+        f"| 硬门槛失败分布 | {(summary.get('story_chain_quality') or {}).get('hard_gate_failure_counts')} |",
+        f"| 分支 Agent 用量（tokens / cost） | "
+        f"{((summary.get('story_chain_quality') or {}).get('usage') or {}).get('branch_agent', {}).get('total_tokens', 0)} / "
+        f"{((summary.get('story_chain_quality') or {}).get('usage') or {}).get('branch_agent', {}).get('cost_usd', 0.0)} |",
+        f"| 分支评测用量（records / tokens / cost） | "
+        f"{((summary.get('story_chain_quality') or {}).get('usage') or {}).get('branch_eval', {}).get('records', 0)} / "
+        f"{((summary.get('story_chain_quality') or {}).get('usage') or {}).get('branch_eval', {}).get('total_tokens', 0)} / "
+        f"{((summary.get('story_chain_quality') or {}).get('usage') or {}).get('branch_eval', {}).get('cost_usd', 0.0)} |",
         "",
         "### 对局试玩采集（真实房间逐回合）",
         "",

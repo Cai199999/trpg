@@ -293,6 +293,7 @@
               <button id="feedback-submit" class="primary" type="button">提交反馈</button>
             </section>
             <p id="composer-note" class="composer-note" hidden></p>
+            <div id="branch-panel" class="branch-panel" hidden></div>
             <div id="ending-choices" class="ending-choices" hidden></div>
             <div id="action-suggestions" class="action-suggestions" hidden></div>
             <form id="composer" class="composer">
@@ -530,6 +531,20 @@
             <input id="setting-ai-auto-proposal" type="checkbox" checked />
             AI 同伴在每次故事输出后自动提议
           </label>
+        </div>
+        <div class="check-row">
+          <label>
+            <input id="setting-story-chain" type="checkbox" />
+            开启持久新故事链路 / 新结局（生成式调查默认开启；饰演模式关闭，仅保留临时发散）
+          </label>
+          <div id="setting-story-chain-note" class="muted"></div>
+        </div>
+        <div class="check-row">
+          <label>
+            <input id="setting-temporary-branch" type="checkbox" checked />
+            允许临时发散分支（不改正史，返回原主线与既有结局）
+          </label>
+          <div id="setting-temporary-branch-note" class="muted"></div>
         </div>
         <div class="modal-actions">
           <button class="primary" data-drawer="room-settings-modal">完成</button>

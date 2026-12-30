@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.application.narrative_data_platform import NarrativeDataPlatform
+from app.config import settings
 from app.domain.narrative_quality_platform import (
     PLATFORM_SCHEMA_VERSION,
     build_generation_experience_context,
@@ -169,6 +170,54 @@ class NarrativeExperienceService:
                 "experience_ids": selected_ids,
                 **applied,
             },
+        }
+
+    def auto_promote_candidates(
+        self, *, min_occurrences: int | None = None
+    ) -> dict[str, Any]:
+        """按出现次数将高频 candidate 经验卡自动推进为 validated（active 仍需回归/rollout）。"""
+        threshold = max(
+            1,
+            int(
+                min_occurrences
+                if min_occurrences is not None
+                else getattr(settings, "experience_auto_validate_min_occurrences", 3)
+                or 3
+            ),
+        )
+        items = self.data.list_experiences(status="candidate", limit=500)
+        promoted: list[dict[str, Any]] = []
+        skipped: list[dict[str, Any]] = []
+        for item in items:
+            experience_id = int(
+                item.get("experience_id") or item.get("id") or 0
+            )
+            if experience_id <= 0:
+                continue
+            occurrences = int(item.get("occurrences") or 0)
+            if occurrences < threshold:
+                skipped.append(
+                    {
+                        "experience_id": experience_id,
+                        "occurrences": occurrences,
+                        "reason": "below_threshold",
+                    }
+                )
+                continue
+            updated = self.data.update_experience_status(
+                experience_id,
+                "validated",
+                f"auto validate: occurrences={occurrences} >= {threshold}",
+            )
+            if isinstance(updated, dict) and not updated.get("error"):
+                promoted.append(updated)
+        return {
+            "schema_version": "narrative_experience_auto_promote.v1",
+            "min_occurrences": threshold,
+            "scanned": len(items),
+            "promoted_count": len(promoted),
+            "promoted": promoted,
+            "skipped": skipped,
         }
 
     def calibration_export(

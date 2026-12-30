@@ -349,6 +349,9 @@ def test_prefetch_generated_story_reused_on_start_and_short_policy_skips(
     }
     scheduled = service.maybe_prefetch_generated_story(room_id)
     assert scheduled["scheduled"] is False
+    from app.application.agent_job_service import AgentJobWorker
+
+    assert AgentJobWorker().run_once() is True
     deadline = time.time() + 5
     while time.time() < deadline:
         if StoryPrefetchService.status(room_id).get("status") == "done":

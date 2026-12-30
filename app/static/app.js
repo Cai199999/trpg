@@ -289,6 +289,10 @@ const el = {
   roomSettingsBtn: document.getElementById("room-settings-btn"),
   roomSettingsModal: document.getElementById("room-settings-modal"),
   settingAiAutoProposal: document.getElementById("setting-ai-auto-proposal"),
+  settingStoryChain: document.getElementById("setting-story-chain"),
+  settingStoryChainNote: document.getElementById("setting-story-chain-note"),
+  settingTemporaryBranch: document.getElementById("setting-temporary-branch"),
+  settingTemporaryBranchNote: document.getElementById("setting-temporary-branch-note"),
   micBtn: document.getElementById("mic-btn"),
   roomModeTabs: document.getElementById("room-mode-tabs"),
   tabAction: document.getElementById("tab-action"),
@@ -353,6 +357,7 @@ const el = {
   composer: document.getElementById("composer"),
   composerNote: document.getElementById("composer-note"),
   endingChoices: document.getElementById("ending-choices"),
+  branchPanel: document.getElementById("branch-panel"),
   actionSuggestions: document.getElementById("action-suggestions"),
   input: document.getElementById("action-input"),
   send: document.getElementById("send-btn"),
@@ -2353,6 +2358,26 @@ async function openRoomSettings() {
     if (el.settingAiAutoProposal) {
       el.settingAiAutoProposal.checked = data.ai_auto_proposal !== false;
     }
+    if (el.settingStoryChain) {
+      el.settingStoryChain.checked = data.story_chain_enabled === true;
+      const canEnable = data.story_chain_can_enable !== false;
+      el.settingStoryChain.disabled = !canEnable;
+      el.settingStoryChain.title = canEnable
+        ? ""
+        : data.story_chain_disabled_reason || "当前玩法模式不启用持久新链/新结局";
+    }
+    if (el.settingStoryChainNote) {
+      el.settingStoryChainNote.textContent = data.story_chain_disabled_reason || "";
+    }
+    if (el.settingTemporaryBranch) {
+      el.settingTemporaryBranch.checked = data.temporary_branch_enabled !== false;
+      el.settingTemporaryBranch.disabled = !Boolean(data.temporary_branch_allowed);
+      el.settingTemporaryBranch.title = data.temporary_branch_disabled_reason || "";
+    }
+    if (el.settingTemporaryBranchNote) {
+      el.settingTemporaryBranchNote.textContent =
+        data.temporary_branch_disabled_reason || "";
+    }
     openDrawer(el.roomSettingsModal);
   } catch (error) {
     showError(error.message || "读取房间设置失败");
@@ -2368,6 +2393,8 @@ async function saveRoomSettings() {
       body: JSON.stringify({
         profile_id: state.activeProfile.id,
         ai_auto_proposal: Boolean(el.settingAiAutoProposal?.checked),
+        story_chain_enabled: Boolean(el.settingStoryChain?.checked),
+        temporary_branch_enabled: Boolean(el.settingTemporaryBranch?.checked),
       }),
     });
   } catch (error) {
@@ -3015,6 +3042,7 @@ function render() {
   renderMessages(session.messages, session.narration_nouns);
   renderCombatHud(session, status, isGm, isLobby);
   renderQuestion(session.question, session.secret_thread);
+  renderBranchPanel(session, status, isGm, isLobby);
   renderEndingChoices(session, status, isGm, isLobby);
   renderActionSuggestions(session, status, isGm, isLobby);
   renderFeedback(session);
@@ -3415,7 +3443,7 @@ function renderWaitingMembers(
         card.appendChild(viewCard);
       }
     }
-    if (member.is_ai && isHost) {
+    if (member.is_ai && isHost && member.character_regeneratable !== false && !member.character_preset) {
       const regenerate = document.createElement("button");
       regenerate.type = "button";
       regenerate.className = "ghost tiny";
@@ -4194,6 +4222,185 @@ function renderCombatHud(session, status, isGm, isLobby) {
     }
   }
   if (actions.childNodes.length) hud.appendChild(actions);
+}
+
+async function postBranchAction(path, body = {}) {
+  if (!state.sessionId || !state.activeProfile || state.actionSending) return;
+  state.actionSending = true;
+  render();
+  try {
+    const view = await request(
+      `/api/v1/rooms/${state.sessionId}/branches/${path}?profile_id=${state.activeProfile.id}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }
+    );
+    if (view) state.session = view;
+    state.actionSending = false;
+    render();
+  } catch (error) {
+    state.actionSending = false;
+    render();
+    showError(error.message || "新走向操作失败");
+  }
+}
+
+function renderBranchPanel(session, status, isGm, isLobby) {
+  if (!el.branchPanel) return;
+  const blocked = status !== "playing" || isGm || isLobby;
+  const branch = session.state?.dynamic_branch || {};
+  const active = branch.active || null;
+  const recent = Array.isArray(branch.recent) ? branch.recent : [];
+  if (blocked) {
+    el.branchPanel.hidden = true;
+    el.branchPanel.replaceChildren();
+    return;
+  }
+  el.branchPanel.hidden = false;
+  el.branchPanel.replaceChildren();
+  const storyChains = session.state?.story_chains || {};
+  const chainList = Array.isArray(storyChains.chains) ? storyChains.chains : [];
+  const pendingChains = chainList.filter(
+    (item) => item && item.status === "generating"
+  );
+  if (pendingChains.length) {
+    const pendingNote = document.createElement("div");
+    pendingNote.className = "branch-panel-meta";
+    pendingNote.textContent =
+      "新故事链路异步生成中：" +
+      pendingChains
+        .map((item) => item.summary || "新的方向")
+        .join("、");
+    el.branchPanel.appendChild(pendingNote);
+  }
+  if (active) {
+    const isNewDirection =
+      active.mode === "fork" || active.mode === "ending";
+    const head = document.createElement("div");
+    head.className = "branch-panel-title";
+    head.textContent = isNewDirection
+      ? "新走向进行中（同一故事世界，不必回到原主线）"
+      : "临时分支进行中（结束后返回原主线）";
+    el.branchPanel.appendChild(head);
+    const progress = document.createElement("div");
+    progress.className = "branch-panel-meta";
+    const titles = Array.isArray(active.node_titles) ? active.node_titles : [];
+    progress.textContent = `${titles.join(" → ") || "生成中"} · 已行动 ${active.turns || 0} 回合 · 剩余 ${active.turns_remaining ?? "?"} 回合${
+      isNewDirection
+        ? ` · 续写 ${active.continuations || 0} 次 · 原主线归档 ${active.archived_count || 0} 节点`
+        : ""
+    }`;
+    el.branchPanel.appendChild(progress);
+    const facts = Array.isArray(active.branch_facts)
+      ? active.branch_facts
+      : [];
+    if (facts.length) {
+      const list = document.createElement("ul");
+      list.className = "branch-panel-facts";
+      facts.forEach((fact) => {
+        const item = document.createElement("li");
+        item.textContent = `【${fact.kind || "clue"}】${fact.title || ""}：${fact.text || ""}`;
+        list.appendChild(item);
+      });
+      el.branchPanel.appendChild(list);
+    }
+    if (isNewDirection) {
+      const actions = document.createElement("div");
+      actions.className = "branch-panel-actions";
+      const endBtn = document.createElement("button");
+      endBtn.type = "button";
+      endBtn.className = "ghost-btn tiny";
+      endBtn.textContent = "收束为新结局";
+      endBtn.disabled = Boolean(state.actionSending);
+      endBtn.title = "由动态分支 Agent 生成本次新走向的结局并结束本局";
+      endBtn.addEventListener("click", () => {
+        if (state.actionSending) return;
+        if (
+          !window.confirm(
+            "确认收束新走向？系统会生成本次新走向的结局并结束本局，此操作不可撤销。"
+          )
+        ) {
+          return;
+        }
+        const draft = (el.input?.value || "").trim();
+        void postBranchAction("end", { action: draft });
+      });
+      actions.appendChild(endBtn);
+      const rollbackBtn = document.createElement("button");
+      rollbackBtn.type = "button";
+      rollbackBtn.className = "ghost-btn tiny";
+      rollbackBtn.textContent = "回滚原主线";
+      rollbackBtn.disabled =
+        Boolean(state.actionSending) || !active.can_rollback;
+      rollbackBtn.title =
+        active.rollback_blocked_reason || "恢复原主线方向（仅未产生不可逆结果前可用）";
+      rollbackBtn.addEventListener("click", () => {
+        if (state.actionSending || !active.can_rollback) return;
+        if (
+          !window.confirm(
+            "确认回滚新走向？将丢弃本次新走向并恢复原主线方向。"
+          )
+        ) {
+          return;
+        }
+        void postBranchAction("rollback", {});
+      });
+      actions.appendChild(rollbackBtn);
+      el.branchPanel.appendChild(actions);
+    }
+    return;
+  }
+  const actions = document.createElement("div");
+  actions.className = "branch-panel-actions";
+  const forkBtn = document.createElement("button");
+  forkBtn.type = "button";
+  forkBtn.className = "ghost-btn tiny";
+  const storyChainAllowed = session.state?.story_chain_enabled === true;
+  const storyChainDisabledReason =
+    session.state?.story_chain_disabled_reason ||
+    "当前房间设置未开启新故事链路生成，可在房间设置中开启";
+  forkBtn.textContent = "开启新走向";
+  forkBtn.disabled = Boolean(state.actionSending) || !storyChainAllowed;
+  forkBtn.title = storyChainAllowed
+    ? "在同一故事世界与状态下开启新的主线方向；原主线未走完节点归档"
+    : storyChainDisabledReason;
+  forkBtn.addEventListener("click", () => {
+    if (state.actionSending || !storyChainAllowed) return;
+    let direction = (el.input?.value || "").trim();
+    if (!direction) {
+      direction = (
+        window.prompt("描述你想开启的新走向方向（离开当前主线）：") || ""
+      ).trim();
+    }
+    if (!direction) return;
+    if (
+      !window.confirm(
+        `开启新走向：\n「${direction}」\n\n离开当前主线方向，原主线未走完的节点将归档；沿用当前故事世界、角色与状态继续，不再强制返回原主线。确认开启？`
+      )
+    ) {
+      return;
+    }
+    void postBranchAction("fork", { action: direction });
+  });
+  actions.appendChild(forkBtn);
+  el.branchPanel.appendChild(actions);
+  if (recent.length) {
+    const last = recent[recent.length - 1];
+    const note = document.createElement("div");
+    note.className = "branch-panel-meta";
+    const modeLabel =
+      last.mode === "fork" || last.mode === "ending" ? "新走向" : "临时分支";
+    const statusLabel =
+      last.status === "rolled_back"
+        ? "已回滚"
+        : last.status === "ended"
+          ? "已收束为新结局"
+          : "已返回主线";
+    note.textContent = `上次${modeLabel}：${statusLabel}${last.summary ? ` · ${last.summary}` : ""}`;
+    el.branchPanel.appendChild(note);
+  }
 }
 
 function renderEndingChoices(session, status, isGm, isLobby) {
@@ -8601,6 +8808,8 @@ el.discussionForm.addEventListener("submit", (event) => {
 el.micBtn.addEventListener("click", toggleMic);
 el.roomSettingsBtn.addEventListener("click", openRoomSettings);
 el.settingAiAutoProposal?.addEventListener("change", saveRoomSettings);
+el.settingStoryChain?.addEventListener("change", saveRoomSettings);
+el.settingTemporaryBranch?.addEventListener("change", saveRoomSettings);
 setupMic();
 updateMicButton();
 el.questionSubmit.addEventListener("click", () =>

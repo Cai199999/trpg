@@ -1,10 +1,10 @@
 """可选语义一致性审核：独立 check model，检查叙事是否违背已确立事实。
 
 边界：
-- 默认关闭；必须显式配置 model 与 provider；
-- 未配置时不调用、不回退主叙事模型；
-- 失败只返回 error，不阻塞主流程；
-- 只返回结构化 issue，不直接改状态。
+- 默认关闭；启用时 model 未显式配置则回退 `deepseek_model` 作为独立 check 层；
+- 未启用时不调用；采样由调用方（GameService）按 room_id+turn_id 稳定哈希决定；
+- 失败只返回 error（fail-open），不阻塞主流程；
+- 只返回结构化 issue 与状态/延迟元数据，不直接改状态；运行期结果由质量中台记录。
 """
 
 from __future__ import annotations
@@ -39,12 +39,24 @@ class SemanticReviewService:
         facts: list[str] | None = None,
         state: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        model = (
+            settings.semantic_review_model
+            or settings.deepseek_model
+            or ""
+        ).strip()
         if (
             not settings.semantic_review_enabled
-            or not settings.semantic_review_model
+            or not model
             or not settings.deepseek_api_key
         ):
-            return {"status": "disabled", "ok": True, "issues": [], "usage": {}}
+            return {
+                "status": "disabled",
+                "ok": True,
+                "issues": [],
+                "usage": {},
+                "model": model,
+                "latency_ms": 0,
+            }
 
         system = (
             "你是 TRPG 一致性审核器。只检查叙事是否与给定事实/状态矛盾，"
@@ -67,7 +79,7 @@ class SemanticReviewService:
             ensure_ascii=False,
         )
         request = {
-            "model": settings.semantic_review_model,
+            "model": model,
             "temperature": 0.0,
             "max_tokens": settings.semantic_review_max_tokens,
             "messages": [
@@ -80,8 +92,8 @@ class SemanticReviewService:
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
         }
+        started = time.perf_counter()
         try:
-            started = time.perf_counter()
             with httpx.Client(
                 timeout=settings.semantic_review_timeout_seconds
             ) as client:
@@ -92,11 +104,12 @@ class SemanticReviewService:
                 )
                 response.raise_for_status()
                 data = response.json()
+            latency_ms = round((time.perf_counter() - started) * 1000, 1)
             record_llm_usage(
                 purpose="semantic_review",
                 model=str(request.get("model") or ""),
                 usage=data.get("usage"),
-                latency_ms=(time.perf_counter() - started) * 1000,
+                latency_ms=latency_ms,
                 metadata={
                     "narrative_chars": len(str(narrative or "")),
                     "facts_count": len(list(facts or [])),
@@ -118,6 +131,8 @@ class SemanticReviewService:
                 "ok": bool(parsed.get("ok", not issues)),
                 "issues": issues,
                 "usage": dict(data.get("usage") or {}),
+                "model": model,
+                "latency_ms": latency_ms,
             }
         except Exception as exc:
             return {
@@ -126,4 +141,6 @@ class SemanticReviewService:
                 "issues": [],
                 "usage": {},
                 "error": str(exc)[:300],
+                "model": model,
+                "latency_ms": round((time.perf_counter() - started) * 1000, 1),
             }

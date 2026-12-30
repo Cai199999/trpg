@@ -19,6 +19,8 @@ from sqlalchemy.orm import Session
 from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.mode_labels import master_label_for_ruleset
+from app.domain.rag_log import sha256_text
+from app.domain.rag_tuning import resolve_tuning_profile
 from app.infrastructure.db.models import Event, Room, SessionArchive
 from app.infrastructure.db.repository import GameRepository
 
@@ -327,6 +329,9 @@ class OpenAIEmbeddingVectorRetriever:
         self.timeout = float(timeout or 15.0)
         self.fallback = fallback
         self._cache: dict[str, list[float]] = {}
+        self.last_usage_tokens = 0
+        self.last_error = ""
+        self.last_fallback = False
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
         import httpx
@@ -348,6 +353,12 @@ class OpenAIEmbeddingVectorRetriever:
             )
             response.raise_for_status()
             data = response.json()
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+        self.last_usage_tokens += int(
+            usage.get("total_tokens")
+            or usage.get("prompt_tokens")
+            or 0
+        )
         record_llm_usage(
             purpose="embedding_retrieval",
             provider="embedding",
@@ -391,6 +402,9 @@ class OpenAIEmbeddingVectorRetriever:
         scope: str,
         top_k: int,
     ) -> list[dict[str, Any]]:
+        self.last_usage_tokens = 0
+        self.last_error = ""
+        self.last_fallback = False
         try:
             statement = select(Event).where(
                 Event.room_id == room.id, Event.type.in_(DIALOGUE_EVENT_TYPES)
@@ -421,8 +435,10 @@ class OpenAIEmbeddingVectorRetriever:
                 {"seq": event.seq, "score": round(score, 4)}
                 for score, event in scored[: max(1, int(top_k))]
             ]
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - 失败回退/视为无向量候选
+            self.last_error = str(exc)[:200]
             if self.fallback is not None:
+                self.last_fallback = True
                 return self.fallback.search(
                     session, room, query, scope=scope, top_k=top_k
                 )
@@ -438,8 +454,14 @@ class RetrievalService:
         top_k: int | None = None,
         char_budget: int | None = None,
         vector_retriever: VectorRetriever | None = None,
+        profile: str | None = None,
     ) -> None:
         self.repo = repo
+        self.tuning = resolve_tuning_profile(
+            profile
+            if profile is not None
+            else getattr(settings, "rag_retrieval_profile", "baseline")
+        )
         # 显式传入 top_k 时固定；否则按查询词量在 base±1 内动态调整。
         self.top_k = top_k
         self.base_top_k = settings.retrieval_top_k
@@ -491,14 +513,70 @@ class RetrievalService:
         - scope="gm"：AI GM 可读房间内全部情节事件；
         - exclude_seq：排除当前刚写入的行动事件，避免检索到自己。
         """
+        started = time.perf_counter()
         query = (query or "").strip()
         is_reference = self.is_reference(query)
         terms = _tokenize(query)
         phrase = _strip_reference(query)
         top_k = self._resolve_top_k(terms, is_reference)
+        membership = dict(((room.state_json or {}).get("scene_membership") or {}))
+        viewer_scene_id = (
+            str(membership.get(str(viewer_profile_id)) or "")
+            if viewer_profile_id is not None
+            else ""
+        )
+        filter_meta = {
+            "scope": scope,
+            "event_types": list(DIALOGUE_EVENT_TYPES),
+            "exclude_seq": exclude_seq,
+            "seq_before": exclude_seq,
+            "time_range": "all_before_seq" if exclude_seq is not None else "all",
+            "visibility": (
+                "player_table_public"
+                if scope == "player"
+                else ("gm_viewer_scoped" if viewer_profile_id is not None else "gm_all")
+            ),
+            "viewer_profile_id": viewer_profile_id,
+            "scene_id": viewer_scene_id,
+            "room_id": room.id,
+            "gm_action_echo_filtered": bool(scope == "gm" and not is_reference),
+        }
+        reference_phrases = [
+            phrase_text
+            for phrase_text in REFERENCE_PHRASES
+            if phrase_text in query
+        ]
+        embedding_meta: dict[str, Any] = {
+            "enabled": bool(settings.retrieval_vector_enabled),
+            "used": False,
+            "tokens": 0,
+            "error": "",
+            "fallback": False,
+            "model": str(getattr(self.vector_retriever, "model", "") or ""),
+        }
+
+        def with_meta(result: dict[str, Any]) -> dict[str, Any]:
+            result["filter_meta"] = filter_meta
+            result["reference_phrases"] = reference_phrases
+            result["embedding"] = dict(embedding_meta)
+            result["latency_ms"] = round(
+                (time.perf_counter() - started) * 1000, 2
+            )
+            result["char_budget"] = int(self.char_budget)
+            result["tuning_profile"] = str(
+                self.tuning.get("name") or "baseline"
+            )
+            result.setdefault("candidates", [])
+            result["candidate_total"] = len(result.get("candidates") or [])
+            return result
+
+        if not bool(getattr(settings, "retrieval_enabled", True)):
+            empty = self._empty(query, scope, is_reference, top_k)
+            empty["disabled"] = True
+            return with_meta(empty)
 
         if not query:
-            return self._empty(query, scope, is_reference, top_k)
+            return with_meta(self._empty(query, scope, is_reference, top_k))
 
         statement = select(Event).where(
             Event.room_id == room.id, Event.type.in_(DIALOGUE_EVENT_TYPES)
@@ -535,6 +613,20 @@ class RetrievalService:
                 event for event in events if event.type != "action.declared"
             ]
 
+        tuning = self.tuning
+        keyword_weight = float(tuning.get("keyword_weight", 1.0))
+        bm25_weight = float(tuning.get("bm25_weight", 1.0))
+        phrase_bonus = float(tuning.get("phrase_bonus", 5.0))
+        event_type_weights = {
+            str(key): float(value)
+            for key, value in (tuning.get("event_type_weights") or {}).items()
+        }
+        source_weights = {
+            str(key): float(value)
+            for key, value in (tuning.get("source_weights") or {}).items()
+        }
+        single_char_min = max(1, int(tuning.get("single_char_min_matches") or 2))
+        single_char_weight = float(tuning.get("single_char_weight", 1.0))
         bm25 = self._bm25_scores(events, terms)
         scored: list[tuple[float, Event]] = []
         sources: dict[int, str] = {}
@@ -558,9 +650,15 @@ class RetrievalService:
             # 词越长信息量越大：bigram 记 2 分，英文词按长度加分。
             keyword_score = float(sum(len(term) for term in matched))
             if phrase_hit:
-                keyword_score += 5.0
+                keyword_score += phrase_bonus
             # 关键词保底 + BM25 词频/文档频率加权，兼顾精确命中与长文档。
-            score = keyword_score + bm25.get(event.seq, 0.0)
+            score = (
+                keyword_score * keyword_weight * source_weights.get("keyword", 1.0)
+                + bm25.get(event.seq, 0.0)
+                * bm25_weight
+                * source_weights.get("bm25", 1.0)
+            )
+            score *= event_type_weights.get(event.type, 1.0)
             if score > 0:
                 scored.append((score, event))
                 sources[event.seq] = "keyword" if keyword_score > 0 else "bm25"
@@ -582,9 +680,14 @@ class RetrievalService:
                         continue
                     lowered = text.lower()
                     matched = sum(1 for term in single_terms if term in lowered)
-                    if matched < 2:
+                    if matched < single_char_min:
                         continue
-                    score = float(matched) + single_bm25.get(event.seq, 0.0)
+                    score = (
+                        float(matched)
+                        * single_char_weight
+                        * source_weights.get("single_char", 1.0)
+                        + single_bm25.get(event.seq, 0.0) * bm25_weight
+                    ) * event_type_weights.get(event.type, 1.0)
                     if score > 0:
                         fallback_hits.append((score, event))
                 if fallback_hits:
@@ -604,7 +707,18 @@ class RetrievalService:
                     candidates = self.vector_retriever.search(
                         session, room, query, scope=scope, top_k=quota
                     )
-                except Exception:
+                    embedding_meta["used"] = bool(candidates)
+                    embedding_meta["tokens"] = int(
+                        getattr(self.vector_retriever, "last_usage_tokens", 0) or 0
+                    )
+                    embedding_meta["error"] = str(
+                        getattr(self.vector_retriever, "last_error", "") or ""
+                    )[:200]
+                    embedding_meta["fallback"] = bool(
+                        getattr(self.vector_retriever, "last_fallback", False)
+                    )
+                except Exception as exc:  # noqa: BLE001 - 向量失败不阻断主检索
+                    embedding_meta["error"] = str(exc)[:200]
                     candidates = []
                 by_seq = {event.seq: event for event in events}
                 chosen = {event.seq for _, event in selected}
@@ -616,7 +730,12 @@ class RetrievalService:
                     event = by_seq.get(seq)
                     if event is None or seq in chosen:
                         continue
-                    selected.append((float(candidate.get("score") or 0.0), event))
+                    vector_score = (
+                        float(candidate.get("score") or 0.0)
+                        * source_weights.get("vector", 1.0)
+                        * event_type_weights.get(event.type, 1.0)
+                    )
+                    selected.append((vector_score, event))
                     sources[seq] = "vector"
                     chosen.add(seq)
                     added += 1
@@ -638,6 +757,23 @@ class RetrievalService:
             remaining = max(0, top_k - len(balanced))
             selected = balanced + overflow[:remaining]
 
+        max_candidates = max(1, min(50, int(settings.rag_log_max_candidates or 50)))
+        ranked_selected = sorted(
+            selected, key=lambda item: (item[0], item[1].seq), reverse=True
+        )
+        candidates_meta = [
+            {
+                "event_id": getattr(event, "id", None),
+                "seq": event.seq,
+                "type": event.type,
+                "category": _event_category(event),
+                "score": round(score, 2),
+                "source": sources.get(event.seq, "unknown"),
+                "text_hash": sha256_text(_event_text(event)),
+                "redacted": False,
+            }
+            for score, event in ranked_selected[:max_candidates]
+        ]
         items = self._fit_items(
             selected, sources, master_label=master_label_for_ruleset(room.ruleset_id)
         )
@@ -645,7 +781,7 @@ class RetrievalService:
         for item in items:
             key = str(item.get("source") or "unknown")
             source_counts[key] = source_counts.get(key, 0) + 1
-        return {
+        result = {
             "query": query,
             "scope": scope,
             "is_reference": is_reference,
@@ -655,7 +791,10 @@ class RetrievalService:
             "sources": source_counts,
             "count": len(items),
             "items": items,
+            "candidates": candidates_meta,
+            "candidate_total": len(candidates_meta),
         }
+        return with_meta(result)
 
     def _bm25_scores(self, events: list[Event], terms: set[str]) -> dict[int, float]:
         """轻量 BM25：中文 bigram 作为词项，不引入额外检索依赖。"""
@@ -709,7 +848,15 @@ class RetrievalService:
         """
         chosen_ids = {id(event) for _, event in selected}
         merged = list(selected)
-        recent_quota = max(0, int(settings.retrieval_recent_quota))
+        configured_recent = self.tuning.get("recent_quota")
+        recent_quota = max(
+            0,
+            int(
+                settings.retrieval_recent_quota
+                if configured_recent is None
+                else configured_recent
+            ),
+        )
         added = 0
         preferred_types = ("narrative.completed", "action.declared", "npc.response")
         recent = [event for event in reversed(events) if _event_text(event)]
@@ -740,6 +887,7 @@ class RetrievalService:
         """跨局冷档案检索：同档案、同内容包的已结束对局摘要。"""
         if (
             not settings.cold_archive_enabled
+            or not bool(getattr(settings, "retrieval_enabled", True))
             or profile_id is None
             or not str(query or "").strip()
         ):
@@ -793,7 +941,8 @@ class RetrievalService:
         items: list[dict[str, Any]] = []
         used = 0
         for score, event in hits:
-            text = _event_text(event)
+            raw_text = _event_text(event)
+            text = raw_text
             if len(text) > 220:
                 text = text[:220] + "…"
             if items and used + len(text) > self.char_budget:
@@ -801,10 +950,12 @@ class RetrievalService:
             items.append(
                 {
                     "seq": event.seq,
+                    "event_id": getattr(event, "id", None),
                     "type": event.type,
                     "role": _event_role(event, master_label),
                     "category": _event_category(event),
                     "text": text,
+                    "text_hash": sha256_text(raw_text),
                     "score": round(score, 2),
                     "source": sources.get(event.seq, "unknown"),
                 }
@@ -826,4 +977,6 @@ class RetrievalService:
             "sources": {},
             "count": 0,
             "items": [],
+            "candidates": [],
+            "candidate_total": 0,
         }

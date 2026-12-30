@@ -18,7 +18,8 @@ from app.application.story_pipeline_service import StageHandler
 from app.application.llm_usage_service import record_llm_usage
 from app.config import settings
 from app.domain.story_generation_gate import case_facts_is_concrete
-from app.domain.prompt_layers import render_rtco
+from app.domain.prompt_registry import prompt_call_metadata, render_prompt_template
+from app.domain.token_budget import estimate_tokens
 from app.domain.play_mode import normalize_play_mode, story_generation_guidance
 from app.domain.story_inputs import (
     ADVENTURE_LLM_PROMPT_MAX_CHARS,
@@ -363,25 +364,50 @@ class StoryStageLLM:
 
     def _call_http(self, payload: dict[str, Any]) -> dict[str, Any]:
         stage = str(payload.get("stage") or "")
-        system = render_rtco(
-            role="你是跑团故事分阶段生成器。",
-            task=STAGE_INSTRUCTIONS.get(stage, ""),
-            context="",
-            output="只输出一个 JSON 对象，不要 Markdown；所有字符串必须合法转义，字段间用英文逗号分隔。",
+        system = render_prompt_template(
+            "story_generation.stage.system",
+            ROLE="你是跑团故事分阶段生成器。",
+            TASK=STAGE_INSTRUCTIONS.get(stage, ""),
+            OUTPUT="只输出一个 JSON 对象，不要 Markdown；所有字符串必须合法转义，字段间用英文逗号分隔。",
         )
+        user_content = json.dumps(payload, ensure_ascii=False)
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user_content},
+        ]
+        max_tokens = self._max_tokens_for_stage(stage)
+        from app.application.budget_service import enforce_llm_budget
+
+        budget_decision = enforce_llm_budget(
+            agent="story_generation_agent",
+            phase=f"story_stage:{stage}",
+            model=str(self.model or ""),
+            requested_max_tokens=max_tokens,
+        )
+        max_tokens = int(budget_decision.effective_max_tokens or max_tokens)
         body = {
             "model": self.model,
             "temperature": 0.8,
-            "max_tokens": self._max_tokens_for_stage(stage),
-            "messages": [
-                {"role": "system", "content": system},
-                {
-                    "role": "user",
-                    "content": json.dumps(payload, ensure_ascii=False),
-                },
-            ],
+            "max_tokens": max_tokens,
+            "messages": messages,
             **reasoning_effort_param(),
         }
+        prompt_meta = prompt_call_metadata(
+            template_id="story_generation.stage.system",
+            messages=messages,
+            agent="story_generation_agent",
+            phase=f"story_stage:{stage}",
+            model=str(self.model or ""),
+            budget={
+                "max_tokens": int(max_tokens),
+                "estimated_prompt_tokens": estimate_tokens(
+                    system + "\n" + user_content
+                ),
+            },
+        )
+        if budget_decision.action != "allow":
+            prompt_meta["budget_action"] = budget_decision.action
+            prompt_meta["budget_hits"] = budget_decision.hits
         headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
@@ -408,6 +434,7 @@ class StoryStageLLM:
                 "play_mode": payload.get("play_mode"),
                 "story_title": payload.get("story_title"),
                 "finish_reason": finish_reason,
+                **prompt_meta,
             },
         )
         if finish_reason == "length":

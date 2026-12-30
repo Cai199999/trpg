@@ -1,0 +1,68 @@
+{
+  "schema_version": "flywheel_baseline_refresh.v1",
+  "generated_at": "2026-12-30T01:15:36+00:00",
+  "dry_run": false,
+  "plan": {
+    "out_dir": "/home/admin1/Workspace/trpg-agent/data/golden/flywheel",
+    "targets": [
+      "story_45"
+    ],
+    "min_samples": 4,
+    "allow_below_min_samples": false,
+    "steps": [
+      {
+        "target": "story_45",
+        "rooms": 4,
+        "outputs": [
+          "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_45.json"
+        ],
+        "command": [
+          "/home/admin1/Workspace/trpg-agent/.venv/bin/python",
+          "/home/admin1/Workspace/trpg-agent/scripts/story_tier_baseline.py",
+          "--tier",
+          "story_45",
+          "--rooms",
+          "4",
+          "--out",
+          "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_45.json"
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "results": [
+    {
+      "target": "story_45",
+      "returncode": 1,
+      "duration_s": 1494.7,
+      "outputs": [
+        "/home/admin1/Workspace/trpg-agent/data/golden/flywheel/v4_story_45.json"
+      ]
+    }
+  ],
+  "calibration_summary": {
+    "total": 1,
+    "loaded": 1,
+    "missing": 0,
+    "invalid": 0,
+    "fresh": 1,
+    "stale": 0,
+    "below_min_samples": 1,
+    "mock": 0,
+    "hard_gate_failed": 0,
+    "threshold_review_count": 1
+  },
+  "threshold_reviews": [
+    {
+      "baseline": "v4_story_45",
+      "tier": "story_45",
+      "threshold_key": "max_contradiction_increase",
+      "metric": "contradictions",
+      "current_threshold": 1,
+      "suggested_threshold": 2,
+      "std": 0.707,
+      "sample_count": 2
+    }
+  ],
+  "passed": false
+}

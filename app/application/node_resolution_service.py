@@ -130,6 +130,10 @@ class NodeResolutionService:
             scene_id=scene_id,
             shared_state=dict(room.state_json or {}),
             choice=str(choice or ""),
+            agent_id="host_agent",
+            phase="validate",
+            confirmation_confirmed=True,
+            trace_id=__import__("app.domain.trace", fromlist=["current_trace_id"]).current_trace_id(),
         )
         args = {
             "node_id": node_id,

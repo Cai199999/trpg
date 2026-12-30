@@ -8,20 +8,20 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-_TMP = tempfile.TemporaryDirectory(prefix="trpg-coc-two-")
-os.environ["APP_MODE"] = "coc"
-os.environ["MODE_DATABASE_URL"] = f"sqlite:///{Path(_TMP.name) / 'trpg_coc.db'}"
+from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+configure_mysql_env(mode="coc")
 os.environ["LLM_PROVIDER"] = "mock"
 os.environ["AGENT_WORKER_ENABLED"] = "false"
 os.environ["ANALYTICS_ENABLED"] = "false"
 os.environ["DICE_SEED"] = "7"
+reset_mysql_schema()
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -103,7 +103,7 @@ def main() -> None:
             headers=guest_headers,
             json={
                 "profile_id": guest_profile["id"],
-                "character": {"source": "pregen", "id": "reporter"},
+                "character": {"source": "pregen", "id": "doctor"},
             },
         )
         check(joined.status_code == 200, "玩家二加入房间")

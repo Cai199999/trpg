@@ -1140,3 +1140,28 @@ body.cursor-waiting * { cursor: progress !important; }
   padding: 12px;
   margin: 12px 0 0;
 }
+
+/* ---- P4 动态分支 / 新走向面板 ---- */
+.branch-banner {
+  border: 1px solid rgba(96, 174, 214, 0.5);
+  background: rgba(16, 32, 42, 0.72);
+}
+.branch-meta {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.branch-facts {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #d7e6ee;
+}
+.fork-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fork-direction-input {
+  width: 100%;
+  resize: vertical;
+}

@@ -2,7 +2,7 @@
 
 用法：
     python scripts/export_story_golden.py --room-id 104 \
-        --database-url sqlite:///./data/trpg_coc.db \
+        --database-url mysql+pymysql://user:pass@127.0.0.1:3306/trpg_coc \
         --out data/golden/stories/the_sleepless_castle_room104.json
 
 黄金集保留完整事件流（含 DM 事件），并派生：
@@ -32,7 +32,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--database-url",
         default="",
-        help="默认使用当前 DATABASE_URL；可显式指定 sqlite:///...",
+        help="默认使用当前 DATABASE_URL；可显式指定 MySQL 连接串",
     )
     parser.add_argument("--note", default="", help="人工备注")
     return parser.parse_args()

@@ -11,7 +11,7 @@
 说明：
 - 默认要求真实模型（读取 .env，当前默认 deepseek-flash）；`--allow-mock`
   只用于验证脚本链路，产物会显式标记 provider=mock，不能作为交付基线；
-- 每个房间在独立子进程中运行并使用独立 SQLite 新库，不复用历史房间；
+- 每个房间在独立子进程中运行并重建 MySQL 测试库结构，不复用历史房间；
 - 自动行动按当前节点标题生成，并在终局节点选择当前可用的终局路线；
 - 若 `--out` 已存在，会先按同档阈值比较；只有 `promotion=promote` 才更新基线。
 """
@@ -230,8 +230,20 @@ def _settle_pending(service: Any, room_id: int, profile: dict[str, Any], view: A
     return view
 
 
+def _inline_character_spec() -> dict[str, Any]:
+    """生成式故事不能选预设角色池；用预设卡内容作为内联角色卡。"""
+    import copy as _copy
+
+    from app.infrastructure.content.loader import ContentPackLoader
+
+    sheet = _copy.deepcopy(
+        ContentPackLoader().get("custom_lighthouse").pregen("reporter").sheet
+    )
+    return {"source": "inline", "sheet": sheet}
+
+
 def run_worker(config_path: str) -> int:
-    """子进程：在独立新库创建一个新房间并跑完一局，写出单房间报告。"""
+    """子进程：在重建后的 MySQL 测试库创建一个新房间并跑完一局，写出单房间报告。"""
     cfg = json.loads(Path(config_path).read_text(encoding="utf-8"))
     os.environ["AGENT_WORKER_ENABLED"] = "false"
     os.environ["AI_AUTOPLAY_ENABLED"] = "false"
@@ -239,6 +251,10 @@ def run_worker(config_path: str) -> int:
     os.environ["WORLD_CLOCK_ENABLED"] = "false"
     os.environ["ANALYTICS_ENABLED"] = "false"
     os.environ["TEST_ROOM_LIMIT"] = "50"
+    from scripts.acceptance_db import configure_mysql_env, reset_mysql_schema
+
+    configure_mysql_env()
+    reset_mysql_schema()
 
     import time
 
@@ -292,7 +308,7 @@ def run_worker(config_path: str) -> int:
                 difficulty="standard",
                 time_target_min=int(tier_config["duration_min"]),
                 adventure=str(cfg.get("premise") or ""),
-                character={"source": "pregen", "id": "reporter"},
+                character=_inline_character_spec(),
             )
         )
         service.start(room_id, profile_id=profile["id"])
@@ -452,6 +468,98 @@ def run_worker(config_path: str) -> int:
     return 0 if result.get("ok") else 1
 
 
+def rejudge_report(source: Path, out_arg: str = "") -> int:
+    """不调用模型，按当前门禁/对比规则重判已有真实模型报告并决定是否晋升。
+
+    仅用于门禁/聚合规则修复后的重判（例如按房间数归一化计数量），
+    不会修改报告中的房间明细与指标。
+    """
+    from app.application.flywheel_service import (
+        compare_to_baseline,
+        report_markdown,
+    )
+
+    report = json.loads(source.read_text(encoding="utf-8"))
+    tier = str(report.get("tier") or "")
+    if not tier:
+        print("[FAIL] 待重判报告缺少 tier")
+        return 2
+    out_path = (
+        Path(out_arg)
+        if out_arg
+        else ROOT / "data" / "golden" / "flywheel" / f"v4_{tier}.json"
+    )
+    summary = report.get("summary") or {}
+    baseline_summary: dict[str, Any] | None = None
+    if out_path.exists():
+        try:
+            baseline = json.loads(out_path.read_text(encoding="utf-8"))
+            baseline_summary = baseline.get("summary") or {}
+        except Exception as exc:  # noqa: BLE001
+            print(f"[FAIL] 读取既有基线失败：{exc}")
+            return 2
+    comparison = (
+        compare_to_baseline(
+            summary,
+            baseline_summary,
+            tier=tier,
+            require_replay=False,
+        )
+        if baseline_summary is not None
+        else None
+    )
+    promotion = promotion_decision(summary, baseline_summary, comparison)
+    details = report.get("details") or []
+    failed = any(
+        not row.get("ok", True) for row in details if isinstance(row, dict)
+    )
+    if int(report.get("rooms_completed") or 0) < int(
+        report.get("rooms_expected") or 0
+    ):
+        failed = True
+    if failed:
+        promotion = {
+            **promotion,
+            "decision": "reject",
+            "hard_pass": False,
+            "reasons": ["存在失败房间"] + list(promotion.get("reasons") or []),
+        }
+    report["comparison"] = comparison or {}
+    report["promotion"] = promotion
+    report["failure_attribution"] = failure_attribution(summary, baseline_summary)
+    report["rejudged_at"] = datetime.now().isoformat(timespec="seconds")
+    report["rejudge_source"] = str(source)
+    write_ok = promotion.get("decision") == "promote"
+    if write_ok:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        md_path = out_path.with_suffix(".md")
+        md_path.write_text(report_markdown(report) + "\n", encoding="utf-8")
+        print(f"[saved] {out_path} (rejudged from {source})")
+    else:
+        report_path = out_path.with_name(out_path.stem + "_rejected.json")
+        report_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(f"[not promoted] {report_path}")
+    print(
+        json.dumps(
+            {
+                "tier": tier,
+                "promotion": promotion,
+                "comparison": comparison,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0 if write_ok else 1
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="四档故事飞轮正式基线")
     parser.add_argument("--tier", choices=TIER_CHOICES, required=False, default="")
@@ -474,6 +582,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--worker-config", default="", help=argparse.SUPPRESS
     )
+    parser.add_argument(
+        "--rejudge",
+        default="",
+        help="不调用模型，按当前门禁规则重判已有基线报告 JSON",
+    )
     return parser.parse_args()
 
 
@@ -481,6 +594,8 @@ def main() -> int:
     args = parse_args()
     if args.worker_config:
         return run_worker(args.worker_config)
+    if args.rejudge:
+        return rejudge_report(Path(args.rejudge), args.out)
     if not args.tier:
         print("[FAIL] 必须指定 --tier")
         return 2
@@ -493,6 +608,9 @@ def main() -> int:
         else ROOT / "data" / "golden" / "flywheel" / f"v4_{tier}.json"
     )
 
+    from scripts.acceptance_db import configure_mysql_env
+
+    configure_mysql_env()
     from app.config import settings
 
     if not args.allow_mock:
@@ -509,8 +627,6 @@ def main() -> int:
     metrics_rows: list[dict[str, Any]] = []
     failed = False
     for index in range(rooms):
-        db_path = eval_dir / f"tier_{tier}_{timestamp}_r{index + 1}.db"
-        db_path.unlink(missing_ok=True)
         cfg_path = eval_dir / f"tier_{tier}_{timestamp}_r{index + 1}.json"
         worker_out = eval_dir / f"tier_{tier}_{timestamp}_r{index + 1}_out.json"
         worker_out.unlink(missing_ok=True)
@@ -524,7 +640,6 @@ def main() -> int:
         }
         cfg_path.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
         env = dict(os.environ)
-        env["DATABASE_URL"] = f"sqlite:///{db_path}"
         cmd = [
             sys.executable,
             str(Path(__file__).resolve()),
@@ -562,7 +677,7 @@ def main() -> int:
             "ok": bool(payload.get("ok")),
             "error": str(payload.get("error") or ""),
             "room": payload.get("room_meta") or {},
-            "database_url": payload.get("database_url") or f"sqlite:///{db_path}",
+            "database_url": payload.get("database_url") or "mysql:trpg_test",
             "premise": payload.get("premise") or premise,
             "action_log": payload.get("action_log") or [],
             "metrics": metrics,

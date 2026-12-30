@@ -3,7 +3,7 @@
 用法：
     # 检查一局房间
     python scripts/story_eval.py --room-id 104 \
-        --database-url sqlite:///./data/trpg_coc.db
+        --database-url mysql+pymysql://user:pass@127.0.0.1:3306/trpg_coc
 
     # 检查一个内容包模组的节点图
     python scripts/story_eval.py --pack core_coc7e --version 1.0.0 \

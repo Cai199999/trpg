@@ -1,5 +1,5 @@
 from sqlalchemy import Column, JSON, MetaData, Table, Text
-from sqlalchemy.dialects import mysql, sqlite
+from sqlalchemy.dialects import mysql
 from sqlalchemy.schema import CreateTable
 
 from app.config import resolve_database_url, settings
@@ -19,16 +19,6 @@ def test_mysql_json_and_text_defaults_are_expression_defaults() -> None:
     text_ddl = _ddl(dialect, Column("note", Text, server_default=text_default(dialect)))
     assert "DEFAULT (JSON_ARRAY())" in json_ddl
     assert "DEFAULT ('')" in text_ddl
-
-
-def test_sqlite_defaults_remain_literal() -> None:
-    dialect = sqlite.dialect()
-    json_ddl = _ddl(
-        dialect, Column("payload", JSON, server_default=json_default(dialect, "[]"))
-    )
-    text_ddl = _ddl(dialect, Column("note", Text, server_default=text_default(dialect)))
-    assert "DEFAULT '[]'" in json_ddl
-    assert "DEFAULT ''" in text_ddl
 
 
 def test_mysql_url_is_passed_through(monkeypatch) -> None:

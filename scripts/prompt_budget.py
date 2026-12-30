@@ -2,11 +2,11 @@
 
 用法：
     python scripts/prompt_budget.py
-    python scripts/prompt_budget.py --db data/trpg_coc.db --limit 200
+    python scripts/prompt_budget.py --database-url mysql+pymysql://user:pass@host/trpg_test --limit 200
     python scripts/prompt_budget.py --json
 
 说明：
-- 只读 SQLite 的 turn_snapshot；MySQL 迁移后需要换连接层；
+- 只读 MySQL 的 turn_snapshot；
 - 数值是启发式估算（中文约 1 token/字，非中文约 4 字符/token），
   用于找瓶颈，不作为计费依据。
 """
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sqlite3
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -92,31 +91,43 @@ def summarize_snapshots(payloads: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _load_payloads(path: Path, limit: int) -> list[dict[str, Any]]:
-    if not path.exists():
-        return []
-    connection = sqlite3.connect(path)
+def _load_payloads(database_url: str, limit: int) -> list[dict[str, Any]]:
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.exc import SQLAlchemyError
+
+    if not str(database_url).startswith("mysql"):
+        raise RuntimeError("prompt_budget 只支持 MySQL（禁止 SQLite）")
+    engine = create_engine(database_url, future=True)
     try:
-        rows = connection.execute(
-            "select payload_json from turn_snapshot order by id desc limit ?",
-            (max(1, limit),),
-        ).fetchall()
-    except sqlite3.DatabaseError:
+        with engine.connect() as connection:
+            rows = connection.execute(
+                text(
+                    "select payload_json from turn_snapshot "
+                    "order by id desc limit :limit"
+                ),
+                {"limit": max(1, limit)},
+            ).fetchall()
+    except SQLAlchemyError:
         return []
     finally:
-        connection.close()
+        engine.dispose()
     payloads: list[dict[str, Any]] = []
     for (raw,) in rows:
+        if isinstance(raw, dict):
+            payloads.append(raw)
+            continue
         try:
-            payloads.append(json.loads(raw))
+            parsed = json.loads(raw)
         except (TypeError, ValueError):
             continue
+        if isinstance(parsed, dict):
+            payloads.append(parsed)
     return payloads
 
 
-def _print_report(paths: list[Path], summary: dict[str, Any]) -> None:
+def _print_report(urls: list[str], summary: dict[str, Any]) -> None:
     print("# prompt budget")
-    print(f"db: {', '.join(str(path) for path in paths) or '-'}")
+    print(f"db: {', '.join(str(url) for url in urls) or '-'}")
     print(
         f"samples: {summary['samples']} | "
         f"actual_prompt_tokens_avg: {summary['actual_prompt_tokens_avg'] or '-'}"
@@ -139,24 +150,31 @@ def _print_report(paths: list[Path], summary: dict[str, Any]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--db",
+        "--database-url",
         action="append",
         default=[],
-        help="SQLite 数据库路径；可重复。默认扫描 data/trpg*.db",
+        help="MySQL 数据库连接串；可重复。默认取 DATABASE_URL",
     )
+    parser.add_argument("--db", action="append", default=[], help=argparse.SUPPRESS)
     parser.add_argument("--limit", type=int, default=200)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    if args.db:
+        raise SystemExit("已禁用 SQLite 读取；请改用 --database-url 指定 MySQL 连接串。")
+    if args.database_url:
+        urls = list(args.database_url)
+    else:
+        from scripts.acceptance_db import runtime_mysql_url
 
-    paths = [Path(item) for item in args.db] or sorted(Path("data").glob("trpg*.db"))
+        urls = [runtime_mysql_url()]
     payloads: list[dict[str, Any]] = []
-    for path in paths:
-        payloads.extend(_load_payloads(path, args.limit))
+    for url in urls:
+        payloads.extend(_load_payloads(url, args.limit))
     summary = summarize_snapshots(payloads)
     if args.json:
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     else:
-        _print_report(paths, summary)
+        _print_report(urls, summary)
 
 
 if __name__ == "__main__":

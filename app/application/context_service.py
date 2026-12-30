@@ -1,6 +1,6 @@
 import copy
 import json
-from dataclasses import asdict, replace
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import select
@@ -16,18 +16,22 @@ from app.application.mode_agent import agent_config_for_ruleset
 from app.application.replan_service import is_recovery_node
 from app.domain.dynamic_branch import branch_context_payload
 from app.application.retrieval_service import RetrievalService
+from app.domain.rag_log import redact_text as _rag_redact_text, sha256_text
 from app.config import settings
 from app.domain.coc_skills import social_profile
 from app.domain.combat import combat_summary
 from app.domain.content import ContentPack
+from app.tools.policy import build_tool_catalog
 from app.domain.item_visibility import public_item_visible
 from app.domain.narration_pacing import scene_pressure_for
 from app.domain.narrative_keyframe import enrich_scene_keyframe
+from app.domain.play_mode import character_visibility_policy, room_play_mode
 from app.domain.narrative_signals import evaluate_narrative_signals
 from app.domain.story_foreshadow import foreshadow_context_summary
 from app.domain.story_ledgers import build_story_ledgers
 from app.domain.rulesets.base import RuleSet
 from app.domain.session_overlay import effective_run_sheet, overlay_counts
+from app.domain.story_chain import chain_context_payload, story_chain_enabled
 from app.domain.story_graph import available_ending_choices
 from app.domain.room_state import should_skip_story_prep
 from app.domain.story_package import build_story_package, host_story_package_view
@@ -99,18 +103,21 @@ class ContextService:
 
     @classmethod
     def character_for_story_context(
-        cls, room_character: RoomCharacter | None, sheet: dict[str, Any]
+        cls,
+        room_character: RoomCharacter | None,
+        sheet: dict[str, Any],
+        *,
+        play_mode: str = "roleplay",
     ) -> dict[str, Any]:
-        """仅当 story_injection=story_agent（兼容旧值）时把背景/暗线交给对局主持 Agent。"""
+        """按玩法模式与 story_injection 统一投影；不可见时全程不进入 LLM 上下文。"""
+        from app.domain.play_mode import character_for_llm
+
         mode = str(
             getattr(room_character, "story_injection", "") or "story_agent"
         ).strip()
-        if mode == "story_agent":
-            return sheet
-        cleaned = copy.deepcopy(sheet)
-        for field in cls.STORY_PRIVATE_CHARACTER_FIELDS:
-            cleaned.pop(field, None)
-        return cleaned
+        return character_for_llm(
+            sheet, play_mode=play_mode, story_injection=mode
+        )
 
     def build(
         self,
@@ -126,8 +133,14 @@ class ContextService:
         viewer_profile_id: int | None = None,
         state_override: dict[str, Any] | None = None,
         visibility: str = "table",
+        turn_id: str = "",
+        trace_id: str = "",
     ) -> dict[str, Any]:
         ruleset = ruleset or CustomD100V1()
+        if not trace_id:
+            from app.domain.trace import current_trace_id
+
+            trace_id = current_trace_id()
         # 只注入当前行动玩家自己的 GM 密语频道；其他玩家的密语不进入本回合上下文。
         all_messages = self.repo.list_messages(
             session,
@@ -139,8 +152,18 @@ class ContextService:
         recent = all_messages[-self.recent_limit :]
         # 生成前秘密预检：暗线原文不得进入本回合 prompt（消息与检索证据都脱敏）。
         private_terms = self._private_terms(session, room)
+        from app.application.story_memory_service import collect_privacy_terms
+
+        _summary_private, hidden_terms = collect_privacy_terms(session, room)
         recent, messages_redacted = self._redact_messages(recent, private_terms)
-        messages, message_meta = self._fit_messages(recent)
+        hierarchical_enabled = bool(settings.story_memory_hierarchical_enabled)
+        if hierarchical_enabled:
+            turn_limit = max(1, int(settings.memory_turn_layer_messages or 4))
+            messages, message_meta = self._fit_messages(
+                recent, include_digest=False, full_limit=turn_limit
+            )
+        else:
+            messages, message_meta = self._fit_messages(recent)
 
         if actor_character is not None:
             room_character = actor_character
@@ -195,11 +218,18 @@ class ContextService:
             "replan_log",
             "pending_dynamic_node",
             "dynamic_branch",
+            "story_chains",
             "session_overlay",
             "npc_trust",
             "preset_character_pool",
             "prep_synopsis_sent",
             "character_agent_sessions",
+            "hook_meta",
+            "hook_pending",
+            "hook_status",
+            "hook_resolutions",
+            "hook_events_fired",
+            "hook_followups_fired",
         ):
             state.pop(internal_key, None)
         secret_context = self.repo.list_resolved_secret_threads(
@@ -339,6 +369,29 @@ class ContextService:
         retrieval = self._redact_retrieval(retrieval, private_terms)
         # 检索结果与最近消息去重，避免同一段文本既进 messages 又进 retrieval。
         retrieval = self._dedupe_retrieval(retrieval, recent)
+        # 14.8A 观测：结构化记录本次检索（脱敏/哈希/ID），失败不阻断上下文构建。
+        rag_log_id: int | None = None
+        if bool(settings.rag_log_enabled):
+            try:
+                from app.application.rag_log_service import record_rag_log
+
+                rag_log_id = record_rag_log(
+                    session,
+                    room=room,
+                    phase=phase or ("start" if mode == "start" else mode),
+                    scope="gm",
+                    query=action,
+                    retrieval=retrieval,
+                    private_terms=private_terms,
+                    turn_id=turn_id,
+                    trace_id=trace_id,
+                    prompt_section="retrieval",
+                    recent_messages=len(recent),
+                )
+                if rag_log_id is not None:
+                    retrieval = {**retrieval, "log_id": rag_log_id}
+            except Exception:  # noqa: BLE001 - 观测日志失败不影响默认检索/生成
+                rag_log_id = None
 
         # 必需事实：规则层认为当前节点必须成立的事实；缺了就主动注入。
         required_facts = [
@@ -408,13 +461,37 @@ class ContextService:
         )
 
         hook_events_context = self._triggered_hooks_for_context(
-            run_sheet, room_character, state
+            run_sheet,
+            room_character,
+            state,
+            play_mode=room_play_mode(room),
+        )
+        quality_experiment_context = (
+            overlay_state.get("quality_experiment")
+            if isinstance(overlay_state.get("quality_experiment"), dict)
+            else {}
         )
         branch_context = branch_context_payload(overlay_state)
+        story_chain_context = chain_context_payload(overlay_state)
+        story_chain_context["enabled"] = story_chain_enabled(
+            {
+                **overlay_state,
+                "story_source": overlay_state.get("story_source")
+                or getattr(room, "story_source", ""),
+            }
+        )
         world = {
             "title": room.title,
             "premise": run_sheet.get("premise", ""),
             "dynamic_branch": branch_context,
+            "story_chain": story_chain_context,
+            "quality_experiment": {
+                "experiment_id": quality_experiment_context.get("experiment_id"),
+                "variant": quality_experiment_context.get("variant"),
+                "constraint": quality_experiment_context.get("constraint") or "",
+            }
+            if quality_experiment_context.get("enabled")
+            else {},
             "opening": run_sheet.get("opening", ""),
             "difficulty": room.difficulty,
             "current_node": current_node,
@@ -451,6 +528,48 @@ class ContextService:
                 session, room, action, viewer_profile_id
             ),
         }
+
+        hierarchical_memory: dict[str, Any] | None = None
+        if hierarchical_enabled:
+            from app.application.story_memory_service import StoryMemoryService
+
+            hierarchical_memory = StoryMemoryService(
+                self.repo
+            ).build_hierarchical_memory(
+                session,
+                room,
+                state=overlay_state,
+                run_sheet=run_sheet,
+                private_terms=private_terms,
+                hidden_terms=hidden_terms,
+                objective=objective,
+                resolved_titles=list(story_bible.get("resolved_beats") or []),
+                remaining_titles=list(story_bible.get("remaining_beats") or []),
+                discovered_clues=all_discovered_clues,
+                known_conclusions=list(world.get("known_conclusions") or []),
+                open_foreshadowing=open_foreshadowing,
+                relationships=list(world.get("npcs") or []),
+                ending_ids=[
+                    str(item.get("id") or "")
+                    for item in (run_sheet.get("endings") or [])
+                    if isinstance(item, dict) and item.get("id")
+                ],
+                world_facts=world_facts,
+            )
+            summaries = list(hierarchical_memory.get("summary_items") or [])
+            summary_meta = {
+                "chars": int(
+                    (hierarchical_memory.get("meta") or {}).get("chars", {}).get("total")
+                    or 0
+                ),
+                "trimmed": int(
+                    ((hierarchical_memory.get("meta") or {}).get("trimmed") or {}).get("small", 0)
+                )
+                + int(
+                    ((hierarchical_memory.get("meta") or {}).get("trimmed") or {}).get("big", 0)
+                ),
+                "hierarchical": True,
+            }
 
         module_id = room.module_id or run_sheet.get("id")
         module_data = (
@@ -506,7 +625,9 @@ class ContextService:
             ),
             # 叙事与开局都不调用工具，不需要完整工具目录。
             "tool_catalog": (
-                [asdict(spec) for spec in ruleset.tool_specs(pack=pack)]
+                build_tool_catalog(
+                    ruleset.tool_specs(pack=pack), agent_id="host_agent"
+                )
                 if phase not in {"narrate", "start"}
                 else []
             ),
@@ -526,7 +647,9 @@ class ContextService:
             self._party_for_context(session, room) if phase == "plan" else []
         )
         character_context = self.character_for_story_context(
-            room_character, active_sheet(room_character)
+            room_character,
+            active_sheet(room_character),
+            play_mode=room_play_mode(room),
         )
         if ruleset.descriptor.id == "coc7e" and phase == "plan":
             # 只给规划阶段一个很小的社交摘要，帮助 Agent 按卡面选 approach；
@@ -579,9 +702,96 @@ class ContextService:
             combat_state if isinstance(combat_state, dict) else None
         )
         state.pop("combat", None)
+        memory_payload: dict[str, Any] = {
+            "summaries": summaries,
+            "highlights": highlights,
+            "decisions": decisions,
+            "layers": {
+                "working": {
+                    "messages": len(messages),
+                    "budget_chars": self.char_budget,
+                },
+                "structured_state": {"present": True},
+                "summaries": {
+                    "count": len(summaries),
+                    "budget_chars": settings.memory_summary_context_budget,
+                },
+                "highlights": {
+                    "count": len(highlights),
+                    "budget_chars": settings.memory_highlight_context_budget,
+                },
+                "retrieval": {
+                    "count": retrieval.get("count", 0),
+                    "budget_chars": settings.retrieval_context_budget,
+                },
+            },
+        }
+        memory_hierarchy_meta: dict[str, Any] = {}
+        if hierarchical_memory is not None:
+            meta = hierarchical_memory.get("meta") or {}
+            budget = meta.get("budgets") or {}
+            chars = meta.get("chars") or {}
+            treated = [
+                item
+                for item in (hierarchical_memory.get("small_stages") or [])
+                if isinstance(item, dict)
+            ]
+            big_treated = [
+                item
+                for item in (hierarchical_memory.get("big_stages") or [])
+                if isinstance(item, dict)
+            ]
+            global_layer = hierarchical_memory.get("global")
+            memory_payload["layers"].update(
+                {
+                    "turn": {
+                        "messages": int(message_meta.get("full_messages") or 0),
+                        "budget_messages": int(
+                            settings.memory_turn_layer_messages or 4
+                        ),
+                        "used_chars": int(message_meta.get("used_chars") or 0),
+                        "budget_chars": self.char_budget,
+                    },
+                    "small_stage": {
+                        "count": len(treated),
+                        "chars": int(chars.get("small") or 0),
+                        "budget_chars": int(budget.get("small") or 0),
+                    },
+                    "big_stage": {
+                        "count": len(big_treated),
+                        "chars": int(chars.get("big") or 0),
+                        "budget_chars": int(budget.get("big") or 0),
+                    },
+                    "global": {
+                        "present": isinstance(global_layer, dict),
+                        "chars": int(chars.get("global") or 0),
+                        "budget_chars": int(budget.get("global") or 0),
+                    },
+                }
+            )
+            hierarchy_view = dict(hierarchical_memory)
+            hierarchy_view["turn"] = memory_payload["layers"]["turn"]
+            memory_payload["hierarchical"] = hierarchy_view
+            memory_hierarchy_meta = {
+                "scope": meta.get("scope") or {},
+                "budgets": budget,
+                "chars": chars,
+                "trimmed": meta.get("trimmed") or {},
+                "sources": meta.get("sources") or {},
+                "persisted": meta.get("persisted") or {},
+                "turn": memory_payload["layers"]["turn"],
+            }
+        context_play_mode = room_play_mode(room)
+        context_character_visibility = character_visibility_policy(
+            context_play_mode,
+            str(getattr(room_character, "story_injection", "") or "story_agent"),
+        )
         return {
             "mode": mode,
             "phase": phase,
+            "room_id": int(room.id),
+            "play_mode": context_play_mode,
+            "character_visibility": context_character_visibility,
             "action": action,
             "recent_check": recent_check,
             "combat": combat_context,
@@ -611,32 +821,7 @@ class ContextService:
             # 检索层：给模型的过去事件证据，与最近对话、摘要互补。
             "retrieval": retrieval,
             "required_facts": required_fact_items,
-            "memory": {
-                "summaries": summaries,
-                "highlights": highlights,
-                "decisions": decisions,
-                "layers": {
-                    "working": {
-                        "messages": len(messages),
-                        "budget_chars": self.char_budget,
-                    },
-                    "structured_state": {
-                        "present": True,
-                    },
-                    "summaries": {
-                        "count": len(summaries),
-                        "budget_chars": settings.memory_summary_context_budget,
-                    },
-                    "highlights": {
-                        "count": len(highlights),
-                        "budget_chars": settings.memory_highlight_context_budget,
-                    },
-                    "retrieval": {
-                        "count": retrieval.get("count", 0),
-                        "budget_chars": settings.retrieval_context_budget,
-                    },
-                },
-            },
+            "memory": memory_payload,
             "knowledge_ledger": ledgers["knowledge"],
             "character_ledger": ledgers["characters"],
             "fact_ledger": ledgers["facts"],
@@ -664,6 +849,9 @@ class ContextService:
                 "retrieval_top_k": retrieval.get("top_k", 0),
                 "retrieval_sources": retrieval.get("sources") or {},
                 "retrieval_redacted": int(retrieval.get("redacted") or 0),
+                "rag_log_id": rag_log_id,
+                "memory_hierarchical": bool(hierarchical_memory is not None),
+                "memory_hierarchy": memory_hierarchy_meta,
                 "private_terms_count": len(private_terms),
                 "messages_redacted": messages_redacted,
                 "required_facts_count": len(required_facts),
@@ -676,6 +864,9 @@ class ContextService:
                 "clue_source_visibility": clue_source_visibility,
                 "ruleset_id": ruleset_info["id"],
                 "ruleset_version": ruleset_info["version"],
+                "room_id": int(room.id),
+                "play_mode": context_play_mode,
+                "character_visibility": context_character_visibility,
             },
         }
 
@@ -1072,7 +1263,14 @@ class ContextService:
         run_sheet: dict,
         room_character: Any,
         state: dict,
+        *,
+        play_mode: str = "roleplay",
     ) -> list[dict[str, Any]]:
+        injection = str(
+            getattr(room_character, "story_injection", "") or "story_agent"
+        )
+        if character_visibility_policy(play_mode, injection) != "visible":
+            return []
         sheet = active_sheet(room_character) if room_character is not None else {}
         status = state.get("hook_status") or {}
         resolutions = state.get("hook_resolutions") or {}
@@ -1185,6 +1383,16 @@ class ContextService:
         current_id = state.get("current_node_id")
         for node in run_sheet.get("key_nodes", []):
             if node.get("id") == current_id:
+                node_dynamic = (
+                    node.get("dynamic")
+                    if isinstance(node.get("dynamic"), dict)
+                    else {}
+                )
+                is_new_direction_node = (
+                    str(node_dynamic.get("role") or "") == "new_mainline"
+                    or str(node_dynamic.get("branch_mode") or "")
+                    in {"fork", "ending"}
+                )
                 return {
                     "id": node.get("id"),
                     "title": node.get("title"),
@@ -1230,8 +1438,15 @@ class ContextService:
                     # 不能只靠叙事关键词猜结局。
                     "ending_choices": (
                         available_ending_choices(run_sheet, state)
-                        if not node.get("links")
+                        if not node.get("links") and not is_new_direction_node
                         else []
+                    ),
+                    # 新走向节点：结算后由动态分支 Agent 按需续写/收束，不算预设终局。
+                    "new_direction_node": is_new_direction_node,
+                    "new_direction_mode": (
+                        str(node_dynamic.get("branch_mode") or "")
+                        if is_new_direction_node
+                        else ""
                     ),
                     # 运行期受控扩展能力：提示规划器何时可以提议 dynamic_node/ending。
                     "dynamic_node_available": (
@@ -1244,14 +1459,17 @@ class ContextService:
                         - len(state.get("dynamic_nodes_created") or []),
                     )
                     > 0
-                    and not state.get("ending_id"),
+                    and not state.get("ending_id")
+                    and not is_new_direction_node,
                     "dynamic_nodes_remaining": max(
                         0,
                         int(settings.story_dynamic_node_max or 0)
                         - len(state.get("dynamic_nodes_created") or []),
                     ),
                     "dynamic_ending_available": (
-                        not node.get("links") and not run_sheet.get("endings")
+                        not node.get("links")
+                        and not run_sheet.get("endings")
+                        and not is_new_direction_node
                     ),
                     "guidance": node.get("guidance", {}),
                     "san_triggers": [
@@ -1288,12 +1506,14 @@ class ContextService:
         items = list(retrieval.get("items") or [])
         result = dict(retrieval)
         result["raw_count"] = len(items)
+        result["removed_items"] = []
         if not items:
             return result
         recent_texts = [
             message.text.strip() for message in recent if message.text.strip()
         ]
         kept: list[dict[str, Any]] = []
+        removed_items: list[dict[str, Any]] = []
         for item in items:
             text = str(item.get("text") or "").strip()
             probe = text[:80]
@@ -1301,14 +1521,26 @@ class ContextService:
                 probe in recent_text or recent_text[:80] in text
                 for recent_text in recent_texts
             )
-            if not duplicate:
-                kept.append(item)
+            if duplicate:
+                removed_items.append(
+                    {
+                        "event_id": item.get("event_id"),
+                        "seq": item.get("seq"),
+                        "type": item.get("type"),
+                        "text_hash": item.get("text_hash")
+                        or sha256_text(str(item.get("text") or "")),
+                        "reason": "recent_message",
+                    }
+                )
+                continue
+            kept.append(item)
         removed = len(items) - len(kept)
         if removed <= 0:
             return result
         result["items"] = kept
         result["count"] = len(kept)
         result["deduped"] = removed
+        result["removed_items"] = removed_items
         return result
 
     def _recent_check(
@@ -1416,18 +1648,34 @@ class ContextService:
             return retrieval
         redacted = 0
         cleaned: list[dict[str, Any]] = []
+        redacted_seqs: set[Any] = set()
         for item in items:
             text = str(item.get("text") or "")
-            new_text = cls._redact_text(text, terms)
-            if new_text != text:
+            new_text, hits = _rag_redact_text(text, terms)
+            if hits > 0 and new_text != text:
                 redacted += 1
-                item = {**item, "text": new_text, "redacted": True}
+                redacted_seqs.add(item.get("seq"))
+                item = {
+                    **item,
+                    "text": new_text,
+                    "text_hash": sha256_text(new_text),
+                    "redacted": True,
+                }
             cleaned.append(item)
         if not redacted:
             return retrieval
         result = dict(retrieval)
         result["items"] = cleaned
         result["redacted"] = redacted
+        candidates = [
+            (
+                {**item, "redacted": True}
+                if isinstance(item, dict) and item.get("seq") in redacted_seqs
+                else item
+            )
+            for item in (retrieval.get("candidates") or [])
+        ]
+        result["candidates"] = candidates
         return result
 
     @staticmethod
@@ -1448,11 +1696,20 @@ class ContextService:
         kept.reverse()
         return kept, {"chars": used, "trimmed": trimmed}
 
-    def _fit_messages(self, messages: list[MessageView]) -> tuple[list[dict], dict]:
+    def _fit_messages(
+        self,
+        messages: list[MessageView],
+        *,
+        include_digest: bool = True,
+        full_limit: int | None = None,
+    ) -> tuple[list[dict], dict]:
         """最近 N 条保留全文，更早窗口内消息压成短摘要；保留时间顺序。"""
-        full_count = max(1, min(self.recent_full_messages, self.recent_limit))
+        limit = max(1, int(full_limit or self.recent_full_messages))
+        full_count = max(1, min(limit, len(messages) or limit))
         recent = messages[-full_count:]
-        digest_limit = max(0, self.recent_limit - full_count)
+        digest_limit = (
+            max(0, self.recent_limit - full_count) if include_digest else 0
+        )
         older = messages[:-full_count][-digest_limit:] if digest_limit else []
 
         digest: list[dict[str, Any]] = []
@@ -1486,6 +1743,7 @@ class ContextService:
         return combined, {
             "recent_limit": self.recent_limit,
             "recent_full_messages": full_count,
+            "include_digest": bool(include_digest),
             "message_budget_chars": self.char_budget,
             "included_messages": len(combined),
             "full_messages": len(included),

@@ -154,6 +154,8 @@ export interface RoomMemberView {
   story_injection?: string | null;
   pending_character?: boolean;
   pending_character_label?: string;
+  character_preset?: boolean;
+  character_regeneratable?: boolean;
 }
 
 export interface MapTokenView {

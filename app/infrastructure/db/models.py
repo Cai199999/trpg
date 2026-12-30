@@ -93,8 +93,8 @@ class Profile(Base):
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
-    slot: Mapped[str] = mapped_column(String(16), nullable=False)
-    family: Mapped[str] = mapped_column(String(16), nullable=False)
+    slot: Mapped[str] = mapped_column(String(64), nullable=False)
+    family: Mapped[str] = mapped_column(String(32), nullable=False)
     display_name: Mapped[str] = mapped_column(String(64), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
     preferences_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
@@ -202,6 +202,8 @@ class Room(Base):
     time_target_min: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
     run_sheet_json: Mapped[dict] = mapped_column(JSON, nullable=False)
     state_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # 房间 JSON 状态乐观并发版本：每次 state_json/run_sheet_json 写入 +1。
+    state_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_event_seq: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
@@ -296,10 +298,19 @@ class RoomActionLock(Base):
 
 
 class AgentJob(Base):
-    """持久化 Agent 任务 outbox：暗线首聊、暗线回复等。"""
+    """持久化 Agent 任务 outbox：暗线/标题/故事预取/行动选项/记忆摘要/故事链路等。"""
 
     __tablename__ = "agent_job"
-    __table_args__ = (Index("ix_agent_job_status_available", "status", "available_at"),)
+    __table_args__ = (
+        Index("ix_agent_job_status_available", "status", "available_at"),
+        Index("ix_agent_job_priority_status", "status", "priority", "available_at"),
+        UniqueConstraint(
+            "room_id",
+            "kind",
+            "idempotency_key",
+            name="uq_agent_job_idempotency",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
@@ -315,6 +326,14 @@ class AgentJob(Base):
     locked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=300, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    cancel_requested: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    result_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
@@ -350,7 +369,7 @@ class Character(Base):
     is_favorite: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False, server_default="0"
     )
-    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="active", nullable=False)
     # 完成过的冒险次数；绑定角色，不挂档案。开局不改，冒险结束 +1。
     adventure_count: Mapped[int] = mapped_column(
         Integer, default=0, nullable=False, server_default="0"
@@ -515,7 +534,7 @@ class ItemInstance(Base):
     uses_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True)
     effects_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     visibility: Mapped[str] = mapped_column(
-        String(16), default="personal", nullable=False
+        String(64), default="personal", nullable=False
     )
     node_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     clue_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -1087,6 +1106,319 @@ class LlmUsageRecord(Base):
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class StoryChainEvaluation(Base):
+    """故事链路测试中台记录：链级质量审查/评测结果，按房间与链版本留存。"""
+
+    __tablename__ = "story_chain_evaluation"
+    __table_args__ = (
+        Index("ix_story_chain_eval_room_created", "room_id", "created_at"),
+        Index("ix_story_chain_eval_chain", "chain_id"),
+        Index("ix_story_chain_eval_mode_created", "mode", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    room_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    chain_id: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    parent_chain_id: Mapped[str] = mapped_column(
+        String(80), default="", nullable=False
+    )
+    depth: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    mode: Mapped[str] = mapped_column(String(24), default="", nullable=False)
+    play_mode: Mapped[str] = mapped_column(String(24), default="", nullable=False)
+    role_visibility_policy: Mapped[str] = mapped_column(
+        String(16), default="", nullable=False
+    )
+    source: Mapped[str] = mapped_column(String(32), default="runtime", nullable=False)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    hard_gate_failed_json: Mapped[list] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    report_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class SemanticReviewRecord(Base):
+    """运行期语义一致性审核记录：只存状态/问题码/延迟，不存叙事原文。"""
+
+    __tablename__ = "semantic_review_record"
+    __table_args__ = (
+        Index("ix_semantic_review_room_created", "room_id", "created_at"),
+        Index("ix_semantic_review_status_created", "status", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    room_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    turn_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="ok", nullable=False)
+    ok: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    blocked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    issue_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    issue_codes_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    revision_applied: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    error: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class RagRetrievalLog(Base):
+    """RAG 检索结构化日志：脱敏查询/哈希/事件 ID，不存候选原文与暗线秘密。"""
+
+    __tablename__ = "rag_retrieval_log"
+    __table_args__ = (
+        Index("ix_rag_log_room_created", "room_id", "created_at"),
+        Index("ix_rag_log_room_turn", "room_id", "turn_id"),
+        Index("ix_rag_log_phase_created", "phase", "created_at"),
+        Index("ix_rag_log_query_hash", "query_hash"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    room_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    turn_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    node_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    chain_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    branch_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    trace_id: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    phase: Mapped[str] = mapped_column(String(24), default="", nullable=False)
+    scope: Mapped[str] = mapped_column(String(16), default="gm", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="ok", nullable=False)
+    query: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+    query_normalized: Mapped[str] = mapped_column(
+        String(1000), default="", nullable=False
+    )
+    query_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    is_reference: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    candidate_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    injected_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    deduped_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    used_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    lexical_used_count: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False
+    )
+    semantic_used_count: Mapped[int] = mapped_column(
+        Integer, default=0, nullable=False
+    )
+    redacted_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    embedding_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    error: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class StoryMemorySummary(Base):
+    """分层故事记忆摘要（小阶段/大阶段/全局）：版本化保存，支持 LLM 替换与回退。"""
+
+    __tablename__ = "story_memory_summary"
+    __table_args__ = (
+        Index("ix_story_memory_room_level_stage", "room_id", "level", "stage_id"),
+        Index("ix_story_memory_scope", "room_id", "chain_id", "branch_id"),
+        Index("ix_story_memory_room_created", "room_id", "created_at"),
+        UniqueConstraint(
+            "room_id",
+            "level",
+            "stage_id",
+            "chain_id",
+            "branch_id",
+            "version",
+            name="uq_story_memory_stage_version",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    level: Mapped[str] = mapped_column(String(16), default="small", nullable=False)
+    stage_id: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    node_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    act_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    chain_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    branch_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    source: Mapped[str] = mapped_column(
+        String(16), default="deterministic", nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    text: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    summary_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    evidence_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    source_event_ids_json: Mapped[list] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    clue_ids_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    turn_id: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    turn_from: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    turn_to: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    redacted_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    llm_error: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class AgentRun(Base):
+    """Agent Runtime 显式状态机运行实例（P1-1）。
+
+    每个行动回合对应一条 run；state_json 保存带 schema/state_version 的
+    类型化状态，state_version 用于乐观并发写入，checkpoint_seq 定位最后检查点。
+    """
+
+    __tablename__ = "agent_run"
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id", "turn_id", "kind", name="uq_agent_run_room_turn_kind"
+        ),
+        Index("ix_agent_run_room_status", "room_id", "status"),
+        Index("ix_agent_run_status_updated", "status", "updated_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    turn_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), default="action", nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="running", nullable=False)
+    current_node: Mapped[str] = mapped_column(
+        String(32), default="load_context", nullable=False
+    )
+    schema_version: Mapped[str] = mapped_column(
+        String(32), default="agent_runtime.v1", nullable=False
+    )
+    state_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    checkpoint_seq: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    attempt: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    timeout_seconds: Mapped[int] = mapped_column(Integer, default=120, nullable=False)
+    cancel_requested: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+    lock_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    locked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    input_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    state_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    error_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    metrics_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class AgentRunCheckpoint(Base):
+    """Agent Runtime 节点检查点：支持重放、重试与中断恢复审计。"""
+
+    __tablename__ = "agent_run_checkpoint"
+    __table_args__ = (
+        UniqueConstraint("run_id", "seq", name="uq_agent_run_checkpoint_seq"),
+        Index("ix_agent_run_checkpoint_room", "room_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    room_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    turn_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    node: Mapped[str] = mapped_column(String(32), nullable=False)
+    event: Mapped[str] = mapped_column(String(32), nullable=False)
+    attempt: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    state_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    state_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    artifact_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    error_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class LlmBudgetPolicy(Base):
+    """LLM token / 成本预算策略（P1-4）：按 scope + 时间窗配置 warn/degrade/reject。"""
+
+    __tablename__ = "llm_budget_policy"
+    __table_args__ = (
+        UniqueConstraint(
+            "scope_type",
+            "scope_id",
+            "window",
+            name="uq_llm_budget_scope_window",
+        ),
+        Index("ix_llm_budget_enabled", "enabled", "scope_type"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    scope_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    # room_id / profile_id / agent_id / 空字符串（global）的字符串形式。
+    scope_id: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    window: Mapped[str] = mapped_column(String(16), default="hour", nullable=False)
+    max_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    enforcement: Mapped[str] = mapped_column(
+        String(16), default="warn", nullable=False
+    )
+    degrade_max_tokens: Mapped[int] = mapped_column(
+        Integer, default=256, nullable=False
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    note: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class LlmBudgetAlert(Base):
+    """LLM 预算命中告警（独立表，避免无效回合回滚删除房间事件时丢失告警）。"""
+
+    __tablename__ = "llm_budget_alert"
+    __table_args__ = (
+        Index("ix_llm_budget_alert_room_created", "room_id", "created_at"),
+        Index("ix_llm_budget_alert_trace", "trace_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    policy_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    room_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    trace_id: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    turn_id: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    action: Mapped[str] = mapped_column(String(16), default="warn", nullable=False)
+    enforcement: Mapped[str] = mapped_column(String(16), default="warn", nullable=False)
+    scope_type: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    scope_id: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    window: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    spent_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    spent_cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    max_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    agent: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    phase: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    requested_max_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    effective_max_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )

@@ -3,7 +3,7 @@
 用法：
     # 检查房间蓝图 + 回合快照硬门槛
     .venv/bin/python scripts/story_gates.py --room-id 1 \
-        --database-url sqlite:///./data/trpg.db
+        --database-url mysql+pymysql://user:pass@127.0.0.1:3306/trpg_test
 
     # 单独检查一份蓝图/含 blueprint 的 run_sheet JSON
     .venv/bin/python scripts/story_gates.py --blueprint data/golden/stories/blueprint.json

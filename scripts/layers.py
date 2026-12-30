@@ -17,7 +17,6 @@ import argparse
 import json
 import re
 import socket
-import sqlite3
 import subprocess
 import sys
 from datetime import datetime
@@ -44,7 +43,6 @@ MAP_FILE = DOC_DIR / "PLATFORM_LAYERS.md"
 JSON_FILE = DOC_DIR / "layers.json"
 STATUS_FILE = DOC_DIR / "LAYERS_STATUS.md"
 
-DB_NAMES = ("portal.db", "trpg.db", "trpg_coc.db", "trpg_dnd.db", "trpg_custom.db")
 EVENT_SIGNALS = {
     "event:check.resolved": "check.resolved",
     "event:node.resolved": "node.resolved",
@@ -65,6 +63,8 @@ SCRIPT_LAYERS = {
     "scripts/build_coc_golden.py": "L8",
     "scripts/compare_coc_style.py": "L8",
     "scripts/story_eval.py": "L8",
+    "scripts/rag_logs.py": "L8",
+    "scripts/rag_tune.py": "L8",
     "scripts/export_story_golden.py": "L8",
     "scripts/world_response_probe.py": "L8",
     "scripts/story_judge.py": "L8",
@@ -102,42 +102,121 @@ def _layers_for_changed(path: str) -> list[str]:
     return []
 
 
-def _connect(path: Path) -> sqlite3.Connection | None:
+class _MysqlConn:
+    """把 SQLAlchemy MySQL 连接适配成脚本原有的位置参数写法。"""
+
+    def __init__(self, connection: Any, engine: Any) -> None:
+        self._conn = connection
+        self._engine = engine
+
+    def execute(self, sql: str, params: list[Any] | tuple[Any, ...] | None = None) -> Any:
+        from sqlalchemy import text
+
+        values = list(params or [])
+        if values:
+            for index in range(len(values)):
+                sql = sql.replace("?", f":p{index}", 1)
+            return self._conn.execute(
+                text(sql), {f"p{index}": value for index, value in enumerate(values)}
+            )
+        return self._conn.execute(text(sql))
+
+    def has_table(self, table: str) -> bool:
+        from sqlalchemy import inspect
+
+        return inspect(self._conn).has_table(table)
+
+    def table_names(self) -> set[str]:
+        from sqlalchemy import inspect
+
+        return set(inspect(self._conn).get_table_names())
+
+    def db_size_mb(self) -> float:
+        from sqlalchemy import text
+
+        row = self._conn.execute(
+            text(
+                "select coalesce(sum(data_length + index_length), 0) "
+                "from information_schema.tables where table_schema = database()"
+            )
+        ).fetchone()
+        return round(float((row or [0])[0] or 0) / (1024 * 1024), 3)
+
+    def close(self) -> None:
+        self._conn.close()
+        self._engine.dispose()
+
+
+def _database_targets() -> list[tuple[str, str]]:
+    """返回需要统计的 MySQL 业务库连接串（四库由 TRPG_MYSQL_BASE 派生）。"""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    from app.config import settings
+
+    base = (settings.trpg_mysql_base or "").strip()
+    if base:
+        parts = urlsplit(base)
+        query = dict(parse_qsl(parts.query))
+        query.setdefault("charset", settings.trpg_mysql_charset)
+        targets: list[tuple[str, str]] = []
+        for mode in ("portal", "coc", "dnd", "custom"):
+            url = urlunsplit(
+                (
+                    parts.scheme,
+                    parts.netloc,
+                    f"/{settings.trpg_mysql_db_prefix}{mode}",
+                    urlencode(query),
+                    parts.fragment,
+                )
+            )
+            targets.append((f"{settings.trpg_mysql_db_prefix}{mode}", url))
+        return targets
+    url = (settings.database_url or settings.mysql_test_url or "").strip()
+    if url.startswith("mysql"):
+        return [("database", url)]
+    return []
+
+
+def _connect(url: str) -> _MysqlConn | None:
+    from sqlalchemy import create_engine
+    from sqlalchemy.exc import SQLAlchemyError
+
+    if not str(url).startswith("mysql"):
+        return None
+    engine = create_engine(url, future=True)
     try:
-        return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-    except sqlite3.Error:
+        return _MysqlConn(engine.connect(), engine)
+    except SQLAlchemyError:
+        engine.dispose()
         return None
 
 
-def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
-    row = conn.execute(
-        "select 1 from sqlite_master where type='table' and name=?", (table,)
-    ).fetchone()
-    return row is not None
+def _table_exists(conn: _MysqlConn, table: str) -> bool:
+    return conn.has_table(table)
 
 
-def _count(conn: sqlite3.Connection, table: str, where: str = "") -> int:
+def _count(conn: _MysqlConn, table: str, where: str = "") -> int:
     if not _table_exists(conn, table):
         return 0
-    sql = f"select count(*) from {table}"
+    sql = f"select count(*) from `{table}`"
     if where:
         sql += f" where {where}"
     return int(conn.execute(sql).fetchone()[0])
 
 
-def _distinct(conn: sqlite3.Connection, table: str, column: str) -> int:
+def _distinct(conn: _MysqlConn, table: str, column: str) -> int:
     if not _table_exists(conn, table):
         return 0
     return int(
         conn.execute(
-            f"select count(distinct {column}) from {table} "
+            f"select count(distinct {column}) from `{table}` "
             f"where {column} is not null and {column} != ''"
         ).fetchone()[0]
     )
 
 
 def _event_count(
-    conn: sqlite3.Connection, event_type: str, where_extra: str = ""
+    conn: _MysqlConn, event_type: str, where_extra: str = ""
 ) -> int:
     if not _table_exists(conn, "event"):
         return 0
@@ -158,7 +237,7 @@ def _json_loads(raw: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def _snapshot_stats(conn: sqlite3.Connection) -> tuple[int, int, int, int, int, int]:
+def _snapshot_stats(conn: _MysqlConn) -> tuple[int, int, int, int, int, int]:
     """返回 (快照数, intent=other 数, 有语义检查数, 存在阻塞结局数,
     CoC 失败回合数, 其中结算了代价的回合数)。"""
     if not _table_exists(conn, "turn_snapshot"):
@@ -194,7 +273,7 @@ def _snapshot_stats(conn: sqlite3.Connection) -> tuple[int, int, int, int, int, 
     return total, other, semantic, blocked, keeper_failures, keeper_costs
 
 
-def _prompt_sections_count(conn: sqlite3.Connection) -> int:
+def _prompt_sections_count(conn: _MysqlConn) -> int:
     """统计带 prompt_sections 的快照数（P0 预算观测样本）。"""
     if not _table_exists(conn, "turn_snapshot"):
         return 0
@@ -239,11 +318,6 @@ def _static_metrics(root: Path) -> dict[str, Any]:
     migrations = list((root / "migrations" / "versions").glob("*.py"))
     pack_manifests = list((root / "app" / "content" / "packs").glob("*/manifest.json"))
     golden_sources = list((root / "data" / "golden" / "coc" / "stats").glob("*.json"))
-    db_size = sum(
-        (root / "data" / name).stat().st_size
-        for name in DB_NAMES
-        if (root / "data" / name).exists()
-    )
     return {
         "static:app_modules": len(modules),
         "static:mapped_ratio": (len(mapped) / len(modules)) if modules else None,
@@ -255,7 +329,6 @@ def _static_metrics(root: Path) -> dict[str, Any]:
         "static:migrations": len(migrations),
         "static:content_packs": len(pack_manifests),
         "static:golden_sources": len(golden_sources),
-        "static:db_size_mb": round(db_size / (1024 * 1024), 3),
     }
 
 
@@ -266,21 +339,14 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
     tables_seen: set[str] = set()
     total_snapshots = other_intents = semantic_snapshots = blocked_snapshots = 0
     keeper_failures = keeper_costs = prompt_sections_samples = 0
-    for name in DB_NAMES:
-        path = root / "data" / name
-        if not path.exists():
-            continue
-        conn = _connect(path)
+    db_size_mb = 0.0
+    for name, url in _database_targets():
+        conn = _connect(url)
         if conn is None:
             continue
         try:
-            tables = {
-                row[0]
-                for row in conn.execute(
-                    "select name from sqlite_master where type='table'"
-                )
-            }
-            tables_seen.update(tables)
+            tables_seen.update(conn.table_names())
+            db_size_mb += conn.db_size_mb()
             _add = lambda key, value: metrics.__setitem__(  # noqa: E731
                 key, int(metrics.get(key, 0)) + int(value)
             )
@@ -341,6 +407,7 @@ def collect_metrics(root: Path, *, with_tests: bool = False) -> dict[str, Any]:
         keeper_costs / keeper_failures if keeper_failures else None
     )
     metrics["snapshot:prompt_sections_samples"] = prompt_sections_samples
+    metrics["static:db_size_mb"] = round(db_size_mb, 3)
     metrics["static:tables"] = len(tables_seen)
     metrics["runtime:mode_health"] = _mode_health(root)
 

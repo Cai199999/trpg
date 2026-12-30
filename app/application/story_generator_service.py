@@ -795,6 +795,7 @@ class StoryGeneratorService:
         play_mode = normalize_play_mode(generate_kwargs.get("play_mode"))
         generate_kwargs = dict(generate_kwargs)
         generate_kwargs["play_mode"] = play_mode
+        quality_experiment = generate_kwargs.pop("quality_experiment", None)
         if play_mode == "investigation":
             # 调查模式剥离具体玩家角色，故事与角色背景/钩子解耦。
             generate_kwargs["character"] = None
@@ -872,6 +873,34 @@ class StoryGeneratorService:
             if isinstance(quality_experience_context, dict)
             else self._quality_experience_context()
         )
+        if (
+            isinstance(quality_experiment, dict)
+            and quality_experiment.get("enabled")
+            and str(quality_experiment.get("constraint") or "").strip()
+        ):
+            experiment_constraint = str(
+                quality_experiment.get("constraint") or ""
+            ).strip()
+            base_prompt = str(quality_context.get("prompt") or "").strip()
+            quality_context = {
+                **quality_context,
+                "prompt": (
+                    f"{base_prompt}\n{experiment_constraint}".strip()
+                ),
+                "constraints": [
+                    *(quality_context.get("constraints") or []),
+                    {
+                        "pattern": (
+                            f"A/B 实验 {quality_experiment.get('experiment_id')} "
+                            f"变体 {quality_experiment.get('variant')}"
+                        ),
+                        "principle": experiment_constraint,
+                        "constraint_text": experiment_constraint,
+                        "experiment_variant": quality_experiment.get("variant"),
+                    },
+                ],
+                "experiment": quality_experiment,
+            }
         blueprint = pipeline.run(
             run_sheet=base,
             source="generated",
@@ -1015,51 +1044,76 @@ class StoryGeneratorService:
     ) -> dict[str, Any]:
         normalized_mode = normalize_play_mode(play_mode)
         quality_context = self._quality_experience_context()
-        system = (
-            "你是跑团故事策划。"
-            + story_generation_guidance(normalized_mode)
-            + (quality_context.get("prompt") or "")
-            + "只输出 JSON："
-            '{"premise":"一句话梗概","opening":"开场白",'
-            '"beats":["候选节拍1","候选节拍2","候选节拍3"]}。'
-            "不要生成或返回标题字段；标题由独立的命名 Agent 负责。"
-            "玩家冒险设想优先于标签：先满足玩家的具体想法，再用标签补足氛围。"
-            "避免把账本/登记簿/纸页记录等同一类意象当作唯一悬疑符号，"
-            "用人物、场景与事件推进故事；"
-            "不要输出完整规则节点、骰子或结局。"
+        from app.domain.prompt_registry import prompt_call_metadata, render_prompt_template
+        from app.domain.token_budget import estimate_tokens
+
+        system = render_prompt_template(
+            "story_generation.draft",
+            MODE_GUIDANCE=story_generation_guidance(normalized_mode),
+            QUALITY_PROMPT=(quality_context.get("prompt") or ""),
+        )
+        user_content = json.dumps(
+            {
+                "ruleset_id": ruleset_id,
+                "player_adventure": clip_adventure(
+                    adventure, limit=ADVENTURE_LLM_PROMPT_MAX_CHARS
+                ),
+                "tags": tags,
+                "duration_min": duration_min,
+                "play_mode": normalized_mode,
+                "party": (
+                    [] if normalized_mode == "investigation" else list(party or [])
+                ),
+                "fallback_title": base.get("title", ""),
+                "fallback_premise": base.get("premise", ""),
+                "quality_experience_constraints": list(
+                    quality_context.get("constraints") or []
+                ),
+            },
+            ensure_ascii=False,
+        )
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user_content},
+        ]
+        draft_model = (
+            settings.story_generation_model or settings.story_draft_model
+        )
+        draft_max_tokens = int(settings.llm_story_draft_max_tokens)
+        from app.application.budget_service import enforce_llm_budget
+
+        budget_decision = enforce_llm_budget(
+            agent="story_generation_agent",
+            phase="story_draft",
+            model=str(draft_model or ""),
+            requested_max_tokens=draft_max_tokens,
+        )
+        draft_max_tokens = int(
+            budget_decision.effective_max_tokens or draft_max_tokens
         )
         payload = {
-            "model": settings.story_generation_model or settings.story_draft_model,
+            "model": draft_model,
             "temperature": 0.8,
-            "max_tokens": settings.llm_story_draft_max_tokens,
-            "messages": [
-                {"role": "system", "content": system},
-                {
-                    "role": "user",
-                    "content": json.dumps(
-                        {
-                            "ruleset_id": ruleset_id,
-                            "player_adventure": clip_adventure(
-                                adventure, limit=ADVENTURE_LLM_PROMPT_MAX_CHARS
-                            ),
-                            "tags": tags,
-                            "duration_min": duration_min,
-                            "play_mode": normalized_mode,
-                            "party": (
-                                [] if normalized_mode == "investigation" else list(party or [])
-                            ),
-                            "fallback_title": base.get("title", ""),
-                            "fallback_premise": base.get("premise", ""),
-                            "quality_experience_constraints": list(
-                                quality_context.get("constraints") or []
-                            ),
-                        },
-                        ensure_ascii=False,
-                    ),
-                },
-            ],
+            "max_tokens": draft_max_tokens,
+            "messages": messages,
             **reasoning_effort_param(),
         }
+        prompt_meta = prompt_call_metadata(
+            template_id="story_generation.draft",
+            messages=messages,
+            agent="story_generation_agent",
+            phase="story_draft",
+            model=str(draft_model or ""),
+            budget={
+                "max_tokens": draft_max_tokens,
+                "estimated_prompt_tokens": estimate_tokens(
+                    system + "\n" + user_content
+                ),
+            },
+        )
+        if budget_decision.action != "allow":
+            prompt_meta["budget_action"] = budget_decision.action
+            prompt_meta["budget_hits"] = budget_decision.hits
         headers = {
             "Authorization": f"Bearer {settings.deepseek_api_key}",
             "Content-Type": "application/json",
@@ -1083,6 +1137,7 @@ class StoryGeneratorService:
                 "play_mode": normalized_mode,
                 "duration_min": duration_min,
                 "tags": list(tags or []),
+                **prompt_meta,
             },
         )
         start = content.find("{")

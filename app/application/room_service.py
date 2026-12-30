@@ -1350,6 +1350,19 @@ class RoomService:
                         409,
                     )
 
+    def _ai_preset_character_locked(
+        self, room: Room, room_character: RoomCharacter
+    ) -> bool:
+        """AI 正在扮演本房间预设角色池中的角色时锁定，不允许重新生成。"""
+        if self._room_story_source(room) != "preset":
+            return False
+        sheet = dict(
+            room_character.state_json or room_character.snapshot_json or {}
+        )
+        if not str(sheet.get("_pregen_id") or "").strip():
+            return False
+        return True
+
     def regenerate_ai_member_character(
         self, room_id: int, profile_id: int, member_id: int
     ) -> None:
@@ -1370,6 +1383,20 @@ class RoomService:
             member = session.get(RoomMember, member_id)
             if member is None or member.room_id != room.id or not member.is_ai:
                 raise GameError("MEMBER_NOT_FOUND", "找不到该 AI 玩家", 404)
+            room_character = session.scalar(
+                select(RoomCharacter).where(
+                    RoomCharacter.room_id == room.id,
+                    RoomCharacter.member_id == member.id,
+                )
+            )
+            if room_character is None:
+                raise GameError("ROOM_STATE_INVALID", "AI 玩家缺少角色卡", 409)
+            if self._ai_preset_character_locked(room, room_character):
+                raise GameError(
+                    "AI_PRESET_CHARACTER_LOCKED",
+                    "AI 玩家扮演的预设角色不允许重新生成",
+                    409,
+                )
             generated = self._room_story_source(room) != "preset"
 
         generated_sheet: dict[str, Any] | None = None
@@ -1404,6 +1431,12 @@ class RoomService:
             )
             if room_character is None:
                 raise GameError("ROOM_STATE_INVALID", "AI 玩家缺少角色卡", 409)
+            if self._ai_preset_character_locked(room, room_character):
+                raise GameError(
+                    "AI_PRESET_CHARACTER_LOCKED",
+                    "AI 玩家扮演的预设角色不允许重新生成",
+                    409,
+                )
             version = room.ruleset_version or "0.1.0"
             ruleset = self.ruleset_registry.resolve(room.ruleset_id, version)
             pack = self.content_loader.get(
