@@ -1828,6 +1828,17 @@ def quality_platform_cost_budget(
     return budget_cost_trends(days=days, room_id=room_id)
 
 
+@router.get("/quality-platform/collaboration-policy")
+def quality_platform_collaboration_policy() -> dict:
+    """P2-1 多 Agent 协作契约：A2A message schema/角色边界/任务优先级/循环保护。"""
+    from app.application.agent_collaboration_service import AgentCollaborationService
+
+    return {
+        "schema_version": "agent_collaboration_policy.v1",
+        **AgentCollaborationService.policy_snapshot(),
+    }
+
+
 @router.get("/quality-platform/traces")
 def quality_platform_traces(
     room_id: int | None = Query(default=None, gt=0),

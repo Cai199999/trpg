@@ -116,11 +116,15 @@ def a2a_identity(
     """为一次 AgentJob 生成稳定的 A2A 身份；不新增数据库列。"""
     default_from, default_to = _A2A_DEFAULTS.get(kind, ("system", kind))
     return {
+        "schema_version": "a2a.message.v2",
+        "protocol_version": "agent_collaboration.v1",
         "trace_id": str(payload.get("trace_id") or f"room:{room_id}:job:{job_id}"),
         "request_id": str(payload.get("request_id") or f"job:{job_id}"),
         "from_agent": str(payload.get("from_agent") or default_from),
         "to_agent": str(payload.get("to_agent") or default_to),
         "task": str(payload.get("task") or kind),
+        "hop_count": int(payload.get("hop_count") or 0),
+        "read_only": bool(payload.get("read_only", True)),
         "attempt": int(attempt),
     }
 

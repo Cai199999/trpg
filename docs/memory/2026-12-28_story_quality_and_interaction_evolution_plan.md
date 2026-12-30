@@ -1767,9 +1767,34 @@ layers check、前端构建（如改动）、真实 `deepseek-flash` 验收产�
     usage 不新增（4→4），failed AgentRun 与 reject 告警可按 trace 追溯；
     成本趋势 4 条/27,059 tokens/$0.007662，告警 warn 1/reject 1；
   - 文档 `docs/memory/2026-12-30_unified_trace_and_budget.md`。
-- 下一步按 13.2 / 14.7 顺序进入 **P2-1：多 Agent 协作运行时**
-  （A2A 消息 schema/版本、循环与死锁保护、统一上下文投影协议、Agent 任务优先级；
-  明确单写者与只读观察者边界；自动测试覆盖消息契约/循环拦截/并发协作/可见性隔离/
-  A2A 回归；真实 deepseek-flash 验收 AI 玩家/KP 辅助/主持人/角色 Agent 协作各 1 局），
-  随后 P2-2 评测/LLMOps 自动化收口与 P2-3 可维护性/产品内容；
-  14.8B 完整终局样本与 14.8C 更多真实配对样本按计划后续补齐。
+- **P2-1（多 Agent 协作运行时）已完成（2026-12-30）**：
+  - 新增 `app/domain/agent_collaboration.py`：`a2a.message.v2` 消息 schema（必填字段/
+    visibility/hop/deadline/read_only/parent/priority 校验）、`ROLE_POLICIES`
+    （唯一状态写者 host_agent；kp_assist/ai_player_agent/character_agent/item_agent 等
+    只读观察者与 allowed_visibilities）、`TASK_PRIORITIES` 数据表、统一上下文投影
+    `project_context_for_agent`（GM/table/character 角色视图、敏感键/隐藏字段剥离、
+    越权 visibility 拒绝）、`A2ALoopGuard`（调用环/同 request 死锁/最大跳数/超时拦截，
+    多 trace 并发安全）与 `collaboration_policy_payload`；
+  - 新增 `app/application/agent_collaboration_service.py`：`execute` 统一校验契约→
+    角色写边界（只读 Agent mutates_state 拒绝 `A2A_PERMISSION_DENIED`）→可见性/投影→
+    trace_scope+循环保护→执行 executor→落 a2a.requested/responded 事件（schema/protocol/
+    trace/priority/hop/depth/read_only/state_writer/input/output/usage/latency）；
+  - `agent_job_service.a2a_identity` 扩展 schema/protocol/hop/read_only 并保持兼容；
+    新增 `GET /api/v1/quality-platform/collaboration-policy`；
+  - 自动测试 `tests/test_agent_collaboration.py` 6 项（消息契约/角色边界与优先级/
+    投影隔离/循环死锁超时与并发/服务权限与事件审计/并发与 policy API）；
+    全量 MySQL 随机顺序+覆盖率 **1234 passed / 86.95%**（576.95s）；
+    layers PASS（11 层/208 模块）；
+  - 真实 `deepseek-flash` 验收
+    `data/golden/eval/agent_collaboration_acceptance_20261230.json` passed=true（10 项）：
+    主持 Agent（唯一写者，真实行动 + a2a schema/priority/read_only 契约）、真人 KP 辅助
+    Agent（`llm_kp_assist` 真实建议，只读 GM 视图）、AI 玩家 Agent（真实提议
+    `status=proposed`，table 投影剥离 GM 真相/secret_line）、角色 Agent（真实 `source=model`
+    角色建议，character 视图仅 messages）；嵌套环被 `A2A_LOOP_DETECTED` 拦截、只读写状态
+    被 `A2A_PERMISSION_DENIED`、越权可见性被 `A2A_VISIBILITY_DENIED`、3 线程并发协作成功；
+  - 文档 `docs/memory/2026-12-30_multi_agent_collaboration_runtime.md`。
+- 下一步按 13.2 / 14.7 顺序进入 **P2-2：评测/LLMOps 自动化收口**
+  （评测数据集与基线版本化、rubric evaluator 校准与隔离、在线 canary+自动回滚阈值、
+  评测任务持久化与额度不足排队、补齐尚未达标基线样本并应用/复核校准阈值；自动测试+
+  真实模型验收），随后 P2-3 可维护性/产品内容；14.8B 完整终局样本与 14.8C 更多真实
+  配对样本按计划后续补齐。

@@ -1,0 +1,310 @@
+{
+  "schema_version": "agent_collaboration_acceptance.v1",
+  "work_item": "P2-1 多 Agent 协作运行时",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/agent_collaboration_acceptance_20261230.json",
+  "model": "deepseek-flash",
+  "provider": "openai_compatible",
+  "passed": true,
+  "checks": {
+    "model_real": true,
+    "host_agent_real_single_writer": true,
+    "kp_assist_real_readonly_gm": true,
+    "ai_player_real_readonly_public_projection": true,
+    "character_agent_real_readonly_character_projection": true,
+    "loop_guard_intercepts_cycle": true,
+    "readonly_agent_mutation_denied": true,
+    "visibility_overreach_denied": true,
+    "concurrent_collaboration_ok": true,
+    "a2a_message_v2_contract_events": true
+  },
+  "scenarios": {
+    "host_agent": {
+      "room_id": 1,
+      "trace_id": "collab-host-1",
+      "status": "ok",
+      "projection": {
+        "protocol_version": "agent_context_projection.v1",
+        "agent_id": "host_agent",
+        "visibility": "gm",
+        "state_writer": true,
+        "read_only": false,
+        "can_call_tools": true,
+        "allowed_visibilities": [
+          "gm",
+          "table",
+          "player_self",
+          "system"
+        ]
+      },
+      "output": {
+        "status": "ok",
+        "room_status": "playing",
+        "message_count": 4,
+        "current_node": "kn_01"
+      },
+      "a2a_event_count": 2,
+      "event_types": [
+        "a2a.requested",
+        "a2a.responded"
+      ]
+    },
+    "kp_assist": {
+      "room_id": 2,
+      "trace_id": "collab-kp-1",
+      "source": "llm_kp_assist",
+      "reply_preview": "建议一：先在仓库给出撬棍的代价选择。别让玩家白拿到手——锈钉、腐木与一层潮湿的旧油布可以推迟发现；若他们选择硬推铁门，就让失败把门下的敲击改成停顿，再由更沉的一声回应，明确告诉玩家“下面的东西知道了”。\n\n建议二：守塔人可以此刻在楼梯或二层现身，只答一半。他察觉门被碰就会靠近，用“下面没东西，只是潮水”这类说辞阻拦，态度回避却盯着铁门。让他的出现成为压力来源，而不是问答机。\n\n建议三：控制节奏别把三处线索一次铺满。铁门开启后才出现泡水日志或后门湿脚印，供下一节点承接。若玩家执",
+      "projection": {
+        "protocol_version": "agent_context_projection.v1",
+        "agent_id": "kp_assist",
+        "visibility": "gm",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "gm",
+          "table"
+        ]
+      },
+      "a2a_event_count": 2
+    },
+    "ai_player": {
+      "room_id": 3,
+      "trace_id": "collab-ai-1",
+      "status": "proposed",
+      "action_preview": "我蹲到地毯边，借炉火查看脚印的间距与深浅，判断走动的人步子是否又慢又稳。",
+      "projection": {
+        "protocol_version": "agent_context_projection.v1",
+        "agent_id": "ai_player_agent",
+        "visibility": "table",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "table"
+        ]
+      },
+      "projected_payload_keys": [
+        "character",
+        "public_snapshot"
+      ],
+      "a2a_event_count": 2
+    },
+    "character_agent": {
+      "trace_id": "collab-character-1",
+      "reply_preview": "给你一个默认方向：32岁的自由调查员伊莱亚斯·沃德，做过报社资料员，擅长翻档案、访谈和拼凑时间线。他接活不为钱，而是为了追查妹妹三年前失踪时留下的一份异常记录——这也是他的暗线来源。\n\n属性建议已按最低值+100点分配好：智力与技术类偏高（智力60、敏捷60、教育60、体质50），力量和外表中等，属于靠头脑而非硬拼的类型。\n\n我想确认两件事：\n1）你更希望主线是「妹妹失踪的旧档案」还是换成别的案子（比如都市怪谈、教团、地方失踪案）？\n2）性格上你想演偏执较真的档案狂，还是更圆",
+      "source": "model",
+      "projection": {
+        "protocol_version": "agent_context_projection.v1",
+        "agent_id": "character_agent",
+        "visibility": "character",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "character"
+        ]
+      },
+      "projected_payload_keys": [
+        "messages"
+      ],
+      "a2a_event_count": 2
+    }
+  },
+  "guards": {
+    "loop_error_code": "A2A_LOOP_DETECTED",
+    "read_only_denied_code": "A2A_PERMISSION_DENIED",
+    "visibility_denied_code": "A2A_VISIBILITY_DENIED",
+    "concurrent_results": [
+      "0",
+      "1",
+      "2"
+    ],
+    "guard_active_count": 0
+  },
+  "policy": {
+    "protocol_version": "agent_collaboration.v1",
+    "message_schema_version": "a2a.message.v2",
+    "context_projection_protocol_version": "agent_context_projection.v1",
+    "message_schema": {
+      "required": [
+        "schema_version",
+        "message_id",
+        "trace_id",
+        "request_id",
+        "from_agent",
+        "to_agent",
+        "task",
+        "visibility"
+      ],
+      "visibilities": [
+        "table",
+        "gm",
+        "player_self",
+        "character",
+        "system",
+        "private"
+      ],
+      "max_hops_default": 6,
+      "read_only_derived_from_role": true
+    },
+    "roles": [
+      {
+        "agent_id": "host_agent",
+        "display_name": "对局主持 Agent",
+        "state_writer": true,
+        "read_only": false,
+        "can_call_tools": true,
+        "allowed_visibilities": [
+          "gm",
+          "table",
+          "player_self",
+          "system"
+        ],
+        "default_priority": 10,
+        "description": "唯一拥有对局状态写权限的 Agent；所有工具网关写入由它发起。"
+      },
+      {
+        "agent_id": "kp_assist",
+        "display_name": "真人 KP 辅助 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "gm",
+          "table"
+        ],
+        "default_priority": 20,
+        "description": "只读顾问：可读 GM 视图，只输出建议，不直接改房间状态。"
+      },
+      {
+        "agent_id": "ai_director",
+        "display_name": "AI 同伴调度 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "table"
+        ],
+        "default_priority": 25,
+        "description": "只读调度：选择发言 AI 座位，不写房间剧情状态。"
+      },
+      {
+        "agent_id": "ai_player_agent",
+        "display_name": "AI 玩家 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "table"
+        ],
+        "default_priority": 30,
+        "description": "只读提出行动提议；由人类/主持流程采纳后才由状态写者落库。"
+      },
+      {
+        "agent_id": "character_agent",
+        "display_name": "角色创建 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "character"
+        ],
+        "default_priority": 30,
+        "description": "只读读取角色创建表单/draft，输出增量建议；写回由 CharacterService 负责。"
+      },
+      {
+        "agent_id": "item_agent",
+        "display_name": "道具 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "gm",
+          "table"
+        ],
+        "default_priority": 40,
+        "description": "只读根据场景生成道具模板；实际发放入库由工具网关执行。"
+      },
+      {
+        "agent_id": "action_option_agent",
+        "display_name": "行动选项 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "table"
+        ],
+        "default_priority": 45,
+        "description": "只读生成行动选项建议，不修改状态。"
+      },
+      {
+        "agent_id": "secret_agent",
+        "display_name": "暗线私聊 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "player_self",
+          "gm"
+        ],
+        "default_priority": 55,
+        "description": "只读处理单个玩家暗线对话，不直接改主线公开状态。"
+      },
+      {
+        "agent_id": "branch_agent",
+        "display_name": "动态分支/故事链路 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "gm",
+          "table"
+        ],
+        "default_priority": 60,
+        "description": "只读生成候选分支/链路结构，由平台校验与服务端写回。"
+      },
+      {
+        "agent_id": "story_agent",
+        "display_name": "故事生成/筹备 Agent",
+        "state_writer": false,
+        "read_only": true,
+        "can_call_tools": false,
+        "allowed_visibilities": [
+          "gm",
+          "table",
+          "character"
+        ],
+        "default_priority": 70,
+        "description": "开局前故事生成/筹备，不直接改对局运行状态。"
+      }
+    ],
+    "task_priorities": {
+      "host.narrate": 10,
+      "host.plan": 10,
+      "host.start": 10,
+      "host.turn": 10,
+      "kp.assist": 20,
+      "ai.director": 25,
+      "ai.player.action": 30,
+      "ai.player.chat": 30,
+      "character.chat": 30,
+      "item.create": 40,
+      "action.options": 45,
+      "secret.open": 50,
+      "secret.reply": 55,
+      "branch.plan": 60,
+      "story.draft": 70,
+      "story.prefetch": 70
+    },
+    "single_writer_roles": [
+      "host_agent"
+    ],
+    "loop_guard": {
+      "max_depth": 4,
+      "default_timeout_seconds": 30.0,
+      "loop_error": "A2A_LOOP_DETECTED",
+      "deadlock_error": "A2A_DEADLOCK_DETECTED",
+      "timeout_error": "A2A_TIMEOUT"
+    }
+  }
+}
