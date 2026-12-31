@@ -6,6 +6,13 @@
 
 from __future__ import annotations
 
+from app.domain.ruleset_profiles import profile_for_ruleset
+from app.domain.story_triggers import (
+    get_story_triggers,
+    has_story_triggers,
+    set_story_triggers,
+)
+
 import copy
 import json
 import re
@@ -46,6 +53,7 @@ STAGE_ALLOWED_FIELDS: dict[str, tuple[str, ...]] = {
         "world_facts",
         "information_boundaries",
         "san_triggers",
+        "hazard_triggers",
     ),
     "characters": (
         "npcs",
@@ -88,7 +96,12 @@ STAGE_REQUIRED_RETURN_FIELDS: dict[str, tuple[str, ...]] = {
         "controlling_idea",
         "dramatic_question",
     ),
-    "world": ("world_facts", "information_boundaries", "san_triggers"),
+    "world": (
+        "world_facts",
+        "information_boundaries",
+        "san_triggers",
+        "hazard_triggers",
+    ),
     "characters": ("npcs", "protagonist_profile", "antagonist"),
     "outline": (
         "case_facts",
@@ -121,8 +134,8 @@ STAGE_INSTRUCTIONS: dict[str, str] = {
         "并产出 san_triggers：每条包含 id/node_id/trigger/check_kind/success_loss/failure_loss/"
         "failure_effect/recovery_condition/mechanism_ref/linked_clues/linked_conclusions/ending_refs；"
         "核心机制的触发条件与状态含义必须与梗概/开场/线索/结局保持一致，不得出现相反的状态描述；"
-        "SAN 触发描述的现象必须与机制说明一致（人工触发机制不得写成无人自行发生）；"
-        "每种核心异常至少一次 SAN 触发，必须绑定核心机制与具体节点，并写清失败后的具体症状后果、"
+        "异常/压力触发描述的现象必须与机制说明一致（人工触发机制不得写成无人自行发生）；"
+        "每种核心异常至少一次 异常/压力触发，必须绑定核心机制与具体节点，并写清失败后的具体症状后果、"
         "恢复或持续影响；不要只写“直面异常痕迹”这类泛化触发。"
     ),
     "characters": (
@@ -172,8 +185,8 @@ STAGE_INSTRUCTIONS: dict[str, str] = {
         "结局若出现核心规则的例外或替代代价，必须写明例外成立的条件、代价与限制，不得用未解释的例外绕过规则；"
         "首节点 required_facts 不得与开场白逐句重复：开场已描述的现象只作为调查起点，首节点应新增可操作信息或验证条件；"
         "时间线与日期（进入/失踪/滞留/记录日期）在 gm_truth、线索、结论与结局中必须一致；"
-        "SAN 触发关联的线索/结论/结局必须真实存在，触发内容必须属于其 node_id 所指节点；"
-        "SAN 触发的现象描述必须与机制说明一致：若机制要求人工触发/维护，触发不得写成无人自行发生；"
+        "异常/压力触发关联的线索/结论/结局必须真实存在，触发内容必须属于其 node_id 所指节点；"
+        "异常/压力触发的现象描述必须与机制说明一致：若机制要求人工触发/维护，触发不得写成无人自行发生；"
         "同一关键道具的持有者/位置在关键节点、关键道具、gm_truth 与线索中必须唯一一致，转移需写明时点与前后持有人；"
         "钩子事件用 node_id 或 node_ids 绑定到实际必定经过的节点。"
     ),
@@ -502,18 +515,23 @@ class StoryStageLLM:
                 if key in merged
             }
         if stage == "world":
-            from app.domain.story_graph import normalize_generated_san_triggers
+            from app.domain.story_graph import normalize_generated_hazard_triggers
 
             ruleset_id = str(request.get("ruleset_id") or "")
-            # world 同样先于 outline：占位 case_facts 下先不补写 SAN 模板文案，
+            # world 同样先于 outline：占位 case_facts 下先不补写 异常触发模板文案，
             # 等 outline 给出具体事实后在最终修复阶段统一归一。
             if case_facts_is_concrete(
                 (request.get("run_sheet") or {}).get("case_facts")
             ):
-                raw_san = merged.get("san_triggers")
-                if isinstance(raw_san, list) or ruleset_id != "dnd5e_srd":
-                    merged["san_triggers"] = normalize_generated_san_triggers(
-                        merged, ruleset_id=ruleset_id
+                requires_triggers = profile_for_ruleset(
+                    ruleset_id
+                ).story_requires_san_triggers
+                if has_story_triggers(merged) or requires_triggers:
+                    set_story_triggers(
+                        merged,
+                        normalize_generated_hazard_triggers(
+                            merged, ruleset_id=ruleset_id
+                        ),
                     )
             merged = {
                 key: merged[key]

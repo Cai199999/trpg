@@ -1,0 +1,290 @@
+{
+  "schema_version": "coc_capability_card.v1",
+  "ruleset": {
+    "id": "coc7e",
+    "version": "1.0",
+    "family": "coc",
+    "content_pack_id": "core_coc7e",
+    "engine_key": "coc7e_v1"
+  },
+  "owner_module": "app/rulesets/coc7e",
+  "scope": {
+    "included": [
+      "属性/派生值与角色卡归一化",
+      "技能/属性 d100 检定、奖惩骰与四态成功等级",
+      "SAN 检定、损失、短暂疯狂时钟与长期/永久疯狂状态",
+      "幸运花费与推骰（一次限制/新方法要求）",
+      "对抗检定与简化回合制战斗（攻击/伤害/重伤/濒死/急救/死亡豁免）",
+      "神话值获取与精神分析恢复",
+      "NPC 信任门控、行为策略与知识分层",
+      "Keeper 契约与失败前进（时间/压力代价）",
+      "调查节点/线索/结论/结局预设与分支",
+      "角色创建/职业与技能点规则适配器",
+      "CoC 工具集与叙事状态校验声明"
+    ],
+    "out_of_scope_now": [
+      "完整追逐规则",
+      "完整成长/经验与职业成长结算",
+      "完整神话法术、仪式施法与魔法物品系统",
+      "规则书原文检索与排版复刻（仅保留原创机制说明）"
+    ]
+  },
+  "ownership": {
+    "shared_kernel": [
+      "会话/回合循环、事件溯源、快照、行动锁",
+      "工具协议与 Policy Guard、上下文组装与预算",
+      "线索图/节点路由、记忆、RAG、LLM 调用与观测",
+      "评测/LLMOps runner 与通用叙事质量中台"
+    ],
+    "ruleset_spi": [
+      "character_schema / validate_character / initial_character",
+      "resolve_check / apply_effects / build_panel / tool_specs / prompt_fragment",
+      "prepare_check_args / resolve_check_semantics / is_auxiliary_check / annotate_hidden_check / resolve_planned_check",
+      "narration_validation_spec / apply_failure_resource_effects / expire_madness / keeper_contract",
+      "intent_skills / plan_character_context / recent_check_hint"
+    ],
+    "coc_adapter": [
+      "app/rulesets/coc7e/ruleset.py",
+      "app/rulesets/coc7e/checks.py",
+      "app/rulesets/coc7e/combat_tools.py",
+      "app/rulesets/coc7e/npc_tools.py",
+      "app/rulesets/coc7e/tool_hooks.py",
+      "app/rulesets/coc7e/keeper_policy.py",
+      "app/rulesets/coc7e/madness_service.py",
+      "app/rulesets/coc7e/character_rules.py",
+      "app/rulesets/coc7e/eval_suite.py",
+      "app/domain/coc_skills.py / coc_intents.py / coc_madness.py",
+      "app/content/packs/core_coc7e/"
+    ]
+  },
+  "capabilities": [
+    "skills",
+    "sanity",
+    "combat",
+    "opposed",
+    "keeper_contract",
+    "plan_social_profile",
+    "npc_trust_gating",
+    "coc_tools",
+    "coc_check_resolution",
+    "spend_luck",
+    "push_check",
+    "coc_hp_conditions",
+    "sanity_madness"
+  ],
+  "character_schema_sections": [
+    "name",
+    "occupation",
+    "age",
+    "characteristics",
+    "luck",
+    "skills",
+    "derived",
+    "combat",
+    "mythos",
+    "inventory",
+    "key_connections",
+    "important_person",
+    "meaningful_place",
+    "precious_item",
+    "background"
+  ],
+  "state_contract": {
+    "resource_paths": {
+      "hp": [
+        [
+          "derived",
+          "hp"
+        ],
+        [
+          "hp"
+        ]
+      ],
+      "mp": [
+        [
+          "derived",
+          "mp"
+        ],
+        [
+          "mp"
+        ]
+      ],
+      "san": [
+        [
+          "derived",
+          "san"
+        ],
+        [
+          "sanity"
+        ],
+        [
+          "san"
+        ]
+      ],
+      "luck": [
+        [
+          "luck"
+        ]
+      ]
+    },
+    "max_paths": {
+      "hp": [
+        [
+          "derived",
+          "max_hp"
+        ],
+        [
+          "max_hp"
+        ]
+      ],
+      "mp": [
+        [
+          "derived",
+          "max_mp"
+        ],
+        [
+          "max_mp"
+        ]
+      ],
+      "san": [
+        [
+          "derived",
+          "max_san"
+        ],
+        [
+          "max_san"
+        ]
+      ]
+    },
+    "session_only_module_fields": [
+      "sanity"
+    ],
+    "sheet_snapshot_frozen": true,
+    "runtime_state_in_state_json": true
+  },
+  "check_contract": {
+    "dice": "1d100 roll-under",
+    "degree_rank": [
+      "fumble",
+      "failure",
+      "regular",
+      "hard",
+      "extreme",
+      "critical"
+    ],
+    "bonus_penalty_rule": "奖励/惩罚骰共享单位骰并取十位最小/最大；00 视为 100",
+    "luck_spend": "仅普通失败的技能/属性检定；cost = roll - target；不适用于大失败/理智/对抗/攻击",
+    "push": "仅失败的技能检定可推一次；推骰失败必须更严重且需新方法",
+    "hidden_check": "掷出值与目标仅进入 GM 侧，公开叙事只呈现可感知后果",
+    "failed_check_rule": "失败/大失败必须产生可见代价或世界后果，不能零成本通过"
+  },
+  "tools": [
+    "roll_dice",
+    "coc_check",
+    "coc_hidden_check",
+    "coc_spend_luck",
+    "coc_push_check",
+    "coc_sanity_check",
+    "coc_opposed",
+    "coc_combat_start",
+    "coc_attack",
+    "coc_combat_end_turn",
+    "coc_combat_end",
+    "coc_damage",
+    "coc_first_aid",
+    "coc_death_save",
+    "coc_mythos_gain",
+    "coc_psychoanalysis",
+    "propose_effect",
+    "npc_repair",
+    "hook_action",
+    "discover_clue",
+    "form_conclusion",
+    "item_agent_create",
+    "grant_item",
+    "use_item",
+    "share_item",
+    "trait_grant",
+    "trait_remove",
+    "trait_expire",
+    "coc_lifecycle",
+    "coc_condition",
+    "move_token",
+    "record_world_change",
+    "resolve_node",
+    "propose_story_chain",
+    "npc_talk",
+    "ask_player",
+    "send_gm_message",
+    "open_secret_thread",
+    "send_gm_note"
+  ],
+  "invariants": [
+    {
+      "id": "rules_from_tools_only",
+      "statement": "检定、骰子、伤害、SAN 与资源变化只能由规则引擎/工具结算并写入事件；LLM 不得心算规则结果或直接改写角色数值。",
+      "enforced_by": [
+        "Policy Guard",
+        "narration_validator",
+        "state reconciliation"
+      ]
+    },
+    {
+      "id": "failed_check_has_cost",
+      "statement": "每个失败/大失败检定必须在本回合产生可见代价、失败前进或世界后果。",
+      "enforced_by": [
+        "red_lines.failed_check_has_consequence",
+        "keeper failure forward"
+      ]
+    },
+    {
+      "id": "hidden_check_not_visible",
+      "statement": "隐藏检定的掷出值、目标与检定名不得进入玩家可见事件或公开叙事。",
+      "enforced_by": [
+        "event visibility",
+        "red_lines.no_hidden_check_leak"
+      ]
+    },
+    {
+      "id": "secret_boundary",
+      "statement": "gm_truth、NPC 秘密、未形成结论、角色 secret_line 与未达成结局文本不得出现在玩家可见内容中。",
+      "enforced_by": [
+        "context isolation",
+        "red_lines.no_secret_leak"
+      ]
+    },
+    {
+      "id": "session_sanity_reset",
+      "statement": "模组声明的 session_reset_fields（如黑鸦堡 sanity）在结局结算时仅回退到开局快照，不影响永久疯狂/死亡判定。",
+      "enforced_by": [
+        "ItemSettlementService",
+        "state reconciliation"
+      ]
+    },
+    {
+      "id": "state_ledger_reconciles",
+      "statement": "任意回合后状态 JSON、角色卡资源、clues、resolved_nodes、current_node、ending、turn_count 必须与事件账本逐项对账一致。",
+      "enforced_by": [
+        "eval_suite.reconcile_room_state",
+        "30+ turn longrun scenario"
+      ]
+    },
+    {
+      "id": "state_memory_reconciles",
+      "statement": "分层故事记忆、legacy 摘要、RAG 引用与终局归档必须与权威事件账本/房间状态一致；过期或泄露摘要可重建修复，审计事件与 RAG 日志保持不可变并如实报告。",
+      "enforced_by": [
+        "MemoryReconciliationService",
+        "eval_suite.memory_reconciliation"
+      ]
+    }
+  ],
+  "eval_set": {
+    "schema_version": "coc_eval_set.v1",
+    "golden_scripts_file": "eval_data.json",
+    "red_lines_key": "red_lines",
+    "longrun_min_turns": 30,
+    "runner_module": "app/rulesets/coc7e/eval_suite.py",
+    "cli": "scripts/coc_eval_suite.py",
+    "memory_reconciliation": true
+  }
+}

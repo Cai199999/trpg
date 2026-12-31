@@ -689,6 +689,12 @@ def _write_summary(
         ).all()
     )
     active_rows = [row for row in rows if row.status == "active"]
+    evidence = (
+        summary.get("evidence") if isinstance(summary.get("evidence"), dict) else {}
+    )
+    expected_clue_ids = sorted(
+        {str(item) for item in (evidence.get("clue_ids") or []) if str(item)}
+    )
     if (
         status == "active"
         and source == "deterministic"
@@ -696,15 +702,19 @@ def _write_summary(
         and active_rows
         and active_rows[0].source == "deterministic"
         and active_rows[0].text == str(summary.get("text") or "")
+        and sorted(
+            {str(item) for item in (active_rows[0].clue_ids_json or []) if str(item)}
+        )
+        == expected_clue_ids
+        and (active_rows[0].evidence_json or {}) == evidence
+        and str(active_rows[0].node_id or "")
+        == str(summary.get("node_id") or "")[:64]
     ):
         return None
     next_version = max([int(row.version or 0) for row in rows] or [0]) + 1
     if status == "active":
         for row in active_rows:
             row.status = "superseded"
-    evidence = (
-        summary.get("evidence") if isinstance(summary.get("evidence"), dict) else {}
-    )
     summary_json = copy.deepcopy(summary)
     summary_json.update(
         {
@@ -849,6 +859,44 @@ class StoryMemoryService:
                     "version": global_row.version,
                 }
             )
+        # 对账：分支跳节点/路由变化后，离开当前有效阶段的旧 active 摘要降级，
+        # 保证当前作用域的 active 摘要集合始终与状态推导出的阶段集合一致。
+        expected_keys = {
+            f"{item.get('level')}:{item.get('stage_id')}"
+            for item in [
+                *(rendered.get("small") or []),
+                *(rendered.get("big") or []),
+                rendered.get("global"),
+            ]
+            if isinstance(item, dict) and item.get("level") and item.get("stage_id")
+        }
+        scope_chain = str(scope.get("chain_id") or "")
+        scope_branch = str(scope.get("branch_id") or "")
+        active_scope_rows = list(
+            session.scalars(
+                select(StoryMemorySummary).where(
+                    StoryMemorySummary.room_id == int(room.id),
+                    StoryMemorySummary.status == "active",
+                    StoryMemorySummary.chain_id == scope_chain,
+                    StoryMemorySummary.branch_id == scope_branch,
+                )
+            ).all()
+        )
+        retired: list[dict[str, Any]] = []
+        for row in active_scope_rows:
+            key = f"{row.level}:{row.stage_id}"
+            if key in expected_keys:
+                continue
+            row.status = "superseded"
+            retired.append(
+                {
+                    "level": row.level,
+                    "stage_id": row.stage_id,
+                    "version": int(row.version or 0),
+                    "reason": "stage_no_longer_active",
+                }
+            )
+        session.flush()
         scheduled: list[dict[str, Any]] = []
         if schedule_async and _llm_available(self.llm_call) and written:
             targets = [
@@ -877,6 +925,7 @@ class StoryMemoryService:
             "schema_version": STORY_MEMORY_SCHEMA_VERSION,
             "scope": scope,
             "written": written,
+            "retired": retired,
             "scheduled": scheduled,
             "redacted_private_terms": len(private_terms),
             "hidden_terms": len(hidden_terms),

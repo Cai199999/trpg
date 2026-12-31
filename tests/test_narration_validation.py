@@ -14,12 +14,15 @@ def _sheet() -> dict:
 
 
 def _inspect(text: str, *, clock_min: int = 10):
+    from app.rulesets.coc7e.ruleset import CoC7eRuleSet
+
     return NarrationValidator().inspect(
         text,
         sheet=_sheet(),
         state={"clock_min": clock_min},
         run_sheet={},
         clock_min=clock_min,
+        ruleset=CoC7eRuleSet(),
     )
 
 

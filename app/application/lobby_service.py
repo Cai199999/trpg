@@ -3,7 +3,7 @@
 三套大厅共享好友/角色库能力，但：
 - 背景风格与标签不同；
 - 角色面板由各自规则引擎生成；
-- 只有 DnD 与自定义开放墓地，CoC 不显示墓地。
+- 墓地开放策略由 mode_config 配置决定。
 """
 
 from __future__ import annotations
@@ -95,7 +95,7 @@ class LobbyService:
                 for character in characters
                 if character.status == "dead"
             ]
-            # CoC 默认关闭墓地；只有硬核死亡（带 dead 标签）才按需显示。
+            # 默认模式关闭墓地；只有硬核死亡（带 dead 标签）才按需显示。
             hardcore_dead = [
                 self._character_dict(character)
                 for character in characters

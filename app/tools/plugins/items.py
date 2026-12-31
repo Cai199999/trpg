@@ -33,28 +33,9 @@ from app.domain.session_overlay import (
     record_runtime_node,
 )
 from app.config import settings
-from app.domain.coc_intents import prepare_check_args, resolve_coc_check
-from app.domain.coc_skills import (
-    SOCIAL_APPROACH_SKILLS,
-    best_social_approach,
-    skill_base,
-)
-from app.domain import combat as combat_rules
-from app.rulesets.coc7e.combat import (
-    COMBAT_RULES,
-    DEFAULT_ENEMY_PROFILE,
-    resolve_opposed_attack,
-)
 from app.domain.content import ContentPack
 from app.domain.narration_pacing import scene_pressure_for
 from app.domain.effects import EffectChange, EffectProposal, proposal_from_payload
-from app.domain.coc_madness import (
-    RECOVERY_RULES,
-    pick_bout,
-    pick_long_term,
-    schedule_bout,
-)
-from app.application.madness_service import MadnessService
 from app.domain.item_visibility import (
     item_capacity,
     public_item_visible,
@@ -84,15 +65,6 @@ from app.tools.policy import (
     HOST_AGENT,
     ToolPolicyGuard,
     visible_tool_names,
-)
-from app.application.keeper_policy import (
-    all_behavior_flag_names,
-    apply_failure_forward,
-    behavior_flag_names,
-    behavior_for_trust,
-    failure_forward_clock_minutes,
-    knowledge_for_trust,
-    trust_label,
 )
 from app.application.dynamic_branch_service import DynamicBranchService
 from app.application.story_chain_quality_service import (
@@ -160,7 +132,7 @@ from app.domain.story_foreshadow import (
 )
 from app.infrastructure.db.models import Room, RoomCharacter, RoomMember, Scene, utcnow
 from app.infrastructure.db.repository import GameRepository
-from app.rulesets.custom_d100.common import active_sheet
+from app.domain.rulesets.spi import active_sheet_for as active_sheet
 
 class ItemClueToolPlugin:
     """线索发现、钩子、结论、道具创建/发放/使用/分享等物品线索工具插件。"""

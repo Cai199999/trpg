@@ -175,7 +175,7 @@ def test_real_custom_lighthouse_pack_loads() -> None:
     pack = ContentPackLoader().get("custom_lighthouse", "1.0.0")
 
     assert pack.ruleset_id == "custom_d100"
-    assert pack.supported_versions == ("1.0", "2.0")
+    assert pack.supported_versions == ("1.0", "2.0", "3.0")
     module = pack.module("lighthouse_30")
     assert module.title == "灯塔最后一夜"
     assert module.mock_script and module.mock_script["stages"]

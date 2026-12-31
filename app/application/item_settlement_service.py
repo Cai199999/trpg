@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.domain.rulesets.models import Effect
 from app.infrastructure.db.models import Room
 from app.infrastructure.db.repository import GameRepository
-from app.rulesets.custom_d100.common import active_sheet
+from app.domain.rulesets.spi import active_sheet_for as active_sheet
 
 
 class ItemSettlementService:
@@ -216,7 +216,7 @@ class ItemSettlementService:
                 canon=True,
             )
 
-        session_reset = self._reset_session_fields(session, room)
+        session_reset = self._reset_session_fields(session, room, ruleset)
 
         return {
             "items": len(items),
@@ -226,9 +226,9 @@ class ItemSettlementService:
         }
 
     def _reset_session_fields(
-        self, session: Session, room: Room
+        self, session: Session, room: Room, ruleset: Any = None
     ) -> dict[str, Any]:
-        """按模组配置回退仅限当局的字段（如黑鸦堡的环境掉 SAN）。
+        """按模组配置回退仅限当局的资源字段。
 
         数据来自 run_sheet.session_reset_fields；只回退到房间开局快照值，
         不影响永久疯狂/死亡等生命周期判定。
@@ -244,8 +244,44 @@ class ItemSettlementService:
         state = dict(room.state_json or {})
         if state.get("session_reset_fields_applied"):
             return dict(state.get("session_reset_fields_applied") or {})
+        from app.domain.rulesets.spi import narration_validation_spec_for
+
+        spec = narration_validation_spec_for(ruleset)
+
+        def resource_for(field_name: str) -> Any | None:
+            key = str(field_name or "").strip().lower()
+            return next(
+                (
+                    item
+                    for item in spec.resources
+                    if item.key.lower() == key
+                    or any(str(alias).lower() == key for alias in item.aliases)
+                ),
+                None,
+            )
+
+        def path_value(source: dict[str, Any], path: tuple[str, ...]) -> Any | None:
+            current_value: Any = source
+            for part in path:
+                if isinstance(current_value, dict) and part in current_value:
+                    current_value = current_value[part]
+                else:
+                    return None
+            return current_value
+
+        def set_path_value(
+            target: dict[str, Any], path: tuple[str, ...], value: Any
+        ) -> None:
+            current_value = target
+            for part in path[:-1]:
+                next_value = current_value.get(part)
+                if not isinstance(next_value, dict):
+                    next_value = {}
+                    current_value[part] = next_value
+                current_value = next_value
+            current_value[path[-1]] = value
+
         results: list[dict[str, Any]] = []
-        allowed = {"sanity": "san", "hp": "hp"}
         for member in self.repo.list_members(session, room.id):
             room_character = self.repo.get_room_character_for_member(
                 session, room.id, member.id
@@ -254,32 +290,34 @@ class ItemSettlementService:
                 continue
             snapshot = copy.deepcopy(room_character.snapshot_json or {})
             current = copy.deepcopy(active_sheet(room_character))
-            derived = dict(current.get("derived") or {})
-            snapshot_derived = dict(snapshot.get("derived") or {})
             changes: dict[str, dict[str, Any]] = {}
             for field in reset_fields:
-                if field not in allowed:
+                resource = resource_for(field)
+                if resource is None:
                     continue
-                derived_key = allowed[field]
-                initial = snapshot.get(field)
-                if initial is None:
-                    initial = snapshot_derived.get(derived_key)
+                initial = None
+                for path in resource.paths:
+                    candidate = path_value(snapshot, path)
+                    if candidate is not None:
+                        initial = candidate
+                        break
                 if initial is None:
                     continue
-                before = current.get(field)
-                if before is None:
-                    before = derived.get(derived_key)
+                before = None
+                for path in resource.paths:
+                    candidate = path_value(current, path)
+                    if candidate is not None:
+                        before = candidate
+                        break
                 if int(before or 0) != int(initial):
                     changes[field] = {
                         "before": int(before or 0),
                         "after": int(initial),
                     }
-                current[field] = int(initial)
-                derived[derived_key] = int(initial)
+                for path in resource.paths:
+                    set_path_value(current, path, int(initial))
             if not changes:
                 continue
-            if derived:
-                current["derived"] = derived
             self.repo.update_character(session, room_character, current)
             name = str(current.get("name") or "角色")
             payload = {

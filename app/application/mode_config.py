@@ -55,3 +55,14 @@ MODE_CONFIG: dict[str, dict[str, Any]] = {
         "label": "自定义",
     },
 }
+
+
+def default_eval_ruleset_id() -> str:
+    """评测/试玩/回归未显式指定规则集时的默认规则 id（来自配置的默认模式）。"""
+    from app.config import settings
+
+    mode = str(getattr(settings, "default_eval_mode", "") or "").strip()
+    config = MODE_CONFIG.get(mode)
+    if not isinstance(config, dict):
+        config = next(iter(MODE_CONFIG.values()))
+    return str(config["ruleset_id"])

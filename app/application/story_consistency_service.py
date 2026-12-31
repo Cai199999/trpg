@@ -25,6 +25,7 @@ _PATCHABLE_TOP_KEYS = (
     "world_facts",
     "timeline_anchors",
     "san_triggers",
+    "hazard_triggers",
     "key_nodes",
     "clues",
     "endings",
@@ -190,6 +191,7 @@ def _compact_story_payload(story: dict[str, Any]) -> dict[str, Any]:
         "world_facts": copy.deepcopy(story.get("world_facts") or []),
         "timeline_anchors": copy.deepcopy(story.get("timeline_anchors") or []),
         "san_triggers": copy.deepcopy(story.get("san_triggers") or []),
+        "hazard_triggers": copy.deepcopy(story.get("hazard_triggers") or []),
         "key_nodes": [
             {
                 "id": node.get("id"),
@@ -274,7 +276,7 @@ def build_consistency_messages(
         "检查并修复机制说明、开场、世界书、关键节点、线索、结局、时间线与关键道具之间的语义矛盾："
         "同一机制规则的方向/时序/例外条件必须一致；时间线日期一致；"
         "关键道具持有者/位置一致；默认/触发状态说法一致；开场不得重复首节点现象；"
-        "SAN 触发现象必须符合机制说明。不得改变 case_facts、节点/线索/结局 ID 与拓扑、"
+        "异常/压力触发现象必须符合机制说明。不得改变 case_facts、节点/线索/结局 ID 与拓扑、"
         "线索来源分组与真伪属性、NPC 名称与秘密。"
         "额外重点：线索/证词中的日期与时刻必须与 gm_truth、timeline_anchors、case_facts.time_anchor 一致，"
         "不得出现同一事件两个时间；开场不得提前写出与首个关键节点相同的触发声响/现象/结果，"
@@ -496,13 +498,17 @@ class StoryConsistencyService:
             }
             return current
         from app.domain.story_graph import (
-            normalize_generated_san_triggers,
+            normalize_generated_hazard_triggers,
             repair_story_quality_contract,
         )
+        from app.domain.story_triggers import set_story_triggers
 
-        candidate["san_triggers"] = normalize_generated_san_triggers(
+        set_story_triggers(
             candidate,
-            ruleset_id=str((candidate.get("ruleset") or {}).get("id") or ""),
+            normalize_generated_hazard_triggers(
+                candidate,
+                ruleset_id=str((candidate.get("ruleset") or {}).get("id") or ""),
+            ),
         )
         candidate = repair_story_quality_contract(
             candidate,

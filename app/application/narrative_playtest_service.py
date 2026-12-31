@@ -18,6 +18,7 @@ from typing import Any, Callable
 
 from sqlalchemy import func, select
 
+from app.application.mode_config import MODE_BY_RULESET, default_eval_ruleset_id
 from app.application.profile_service import ProfileService
 from app.application.room_service import RoomCreateSpec, RoomService
 from app.application.story_eval_service import room_report
@@ -159,7 +160,9 @@ class NarrativePlaytestService:
             from app.application.story_generator_service import StoryGeneratorService
 
             story = StoryGeneratorService().generate_layered_story(
-                ruleset_id=str(case.get("ruleset_id") or "coc7e"),
+                ruleset_id=str(
+                    case.get("ruleset_id") or default_eval_ruleset_id()
+                ),
                 ruleset_version=str(case.get("ruleset_version") or "1.0"),
                 character_schema_version="1.0",
                 tags=list(case.get("tags") or []),
@@ -227,7 +230,9 @@ class NarrativePlaytestService:
             if isinstance(story_copy.get("ruleset"), dict)
             else {}
         )
-        ruleset_id = str(ruleset_info.get("id") or "coc7e")
+        ruleset_id = str(
+            ruleset_info.get("id") or default_eval_ruleset_id()
+        )
         pack = self._resolve_pack(ruleset_id)
         profile = self._resolve_profile(profile_id, ruleset_id)
         character = self._playtest_character(pack)
@@ -395,9 +400,7 @@ class NarrativePlaytestService:
             for profile in profiles:
                 if int(profile["id"]) == int(profile_id):
                     return profile
-        slot = {"coc7e": "coc", "dnd5e_srd": "dnd", "custom_d100": "custom"}.get(
-            ruleset_id, ""
-        )
+        slot = MODE_BY_RULESET.get(ruleset_id, "")
         for profile in profiles:
             if str(profile.get("slot") or "") == slot:
                 return profile

@@ -127,19 +127,7 @@ def infer_intent(text: str) -> str | None:
     return None
 
 
-def normalize_check_args(args: dict[str, Any]) -> dict[str, Any]:
-    """把模型常见写法归一为引擎 id。
-
-    真实模型经常把属性写成 ``DEX``/``STR``，而引擎键是 ``dex``/``str``；
-    不归一不仅会被判定“未知属性”，就算放过也会按默认 50 计算。
-    """
-    normalized = dict(args)
-    if str(normalized.get("kind") or "skill") == "characteristic":
-        for key in ("skill", "target_key", "ability"):
-            value = str(normalized.get(key) or "").strip()
-            if value:
-                normalized[key] = value.lower()
-    return normalized
+from app.domain.rulesets.spi import normalize_check_args
 
 
 def _intent_for_action(action: str, target: str, field: str) -> dict[str, Any] | None:

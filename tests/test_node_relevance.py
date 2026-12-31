@@ -1,4 +1,9 @@
 from app.application.game_service import GameService
+from app.rulesets.coc7e.ruleset import CoC7eRuleSet
+
+
+def _relevant(service, node, results):
+    return service._node_check_relevant(node, results, ruleset=CoC7eRuleSet())
 
 
 def _result(kind: str, skill: str, intent: str = "") -> dict:
@@ -22,32 +27,26 @@ def _node(*, combat: bool = False, links: list | None = None) -> dict:
 def test_combat_node_accepts_physical_characteristic() -> None:
     service = GameService()
 
-    assert service._node_check_relevant(
-        _node(combat=True), [_result("characteristic", "str")]
+    assert _relevant(service,         _node(combat=True), [_result("characteristic", "str")]
     )
-    assert service._node_check_relevant(
-        _node(combat=True), [_result("characteristic", "dex")]
+    assert _relevant(service,         _node(combat=True), [_result("characteristic", "dex")]
     )
-    assert not service._node_check_relevant(
-        _node(combat=True), [_result("characteristic", "app")]
+    assert not _relevant(service,         _node(combat=True), [_result("characteristic", "app")]
     )
 
 
 def test_final_node_accepts_characteristic() -> None:
     service = GameService()
 
-    assert service._node_check_relevant(
-        _node(links=[]), [_result("characteristic", "str")]
+    assert _relevant(service,         _node(links=[]), [_result("characteristic", "str")]
     )
-    assert service._node_check_relevant(_node(links=[]), [_result("skill", "listen")])
+    assert _relevant(service, _node(links=[]), [_result("skill", "listen")])
 
 
 def test_intent_maps_characteristic_to_skill_family() -> None:
     service = GameService()
 
-    assert service._node_check_relevant(
-        _node(), [_result("characteristic", "app", intent="fight")]
+    assert _relevant(service,         _node(), [_result("characteristic", "app", intent="fight")]
     )
-    assert not service._node_check_relevant(
-        _node(), [_result("characteristic", "app", intent="social")]
+    assert not _relevant(service,         _node(), [_result("characteristic", "app", intent="social")]
     )

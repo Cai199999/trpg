@@ -134,11 +134,18 @@ def test_every_ruleset_tool_has_policy_metadata_and_valid_catalog() -> None:
 
     # 插件拆分：处理器来自 plugins 模块且摘要列出 handler key。
     tools = ToolRegistry(GameRepository())
-    assert PLUGIN_IDS == ("combat", "items", "branching")
+    assert PLUGIN_IDS == ("items", "branching", "world")
     summary = tool_plugin_summary()
-    assert {item["plugin_id"] for item in summary} == {"combat", "items", "branching"}
+    assert {item["plugin_id"] for item in summary} == {
+        "items",
+        "branching",
+        "world",
+        "coc_combat",
+        "coc_npc",
+        "coc_hooks",
+    }
     assert "coc_attack" in next(
-        item for item in summary if item["plugin_id"] == "combat"
+        item for item in summary if item["plugin_id"] == "coc_combat"
     )["handler_keys"]
     assert "grant_item" in next(
         item for item in summary if item["plugin_id"] == "items"
@@ -146,7 +153,9 @@ def test_every_ruleset_tool_has_policy_metadata_and_valid_catalog() -> None:
     assert "propose_story_chain" in next(
         item for item in summary if item["plugin_id"] == "branching"
     )["handler_keys"]
-    assert getattr(tools, "_handle_coc_attack").__module__ == "app.tools.plugins.combat"
+    assert getattr(tools, "_handle_coc_attack").__module__ == (
+        "app.rulesets.coc7e.combat_tools"
+    )
     assert getattr(tools, "_handle_grant_item").__module__ == "app.tools.plugins.items"
     assert (
         getattr(tools, "_handle_propose_story_chain").__module__
@@ -165,9 +174,12 @@ def test_tool_policy_quality_api(client) -> None:
     assert by_name["resolve_node"]["requires_confirmation"] is True
     assert by_name["roll_dice"]["idempotent"] is True
     assert {item["plugin_id"] for item in payload["plugins"]} == {
-        "combat",
         "items",
         "branching",
+        "world",
+        "coc_combat",
+        "coc_npc",
+        "coc_hooks",
     }
 
 

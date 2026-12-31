@@ -6,6 +6,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from typing import Any
+from app.domain.ruleset_profiles import profile_for_ruleset
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -63,7 +64,6 @@ from app.application.agent_runtime_service import (
     begin_action_runtime,
 )
 from app.application.item_settlement_service import ItemSettlementService
-from app.application.madness_service import MadnessService
 from app.application.memory_service import MemoryService
 from app.application.story_memory_service import StoryMemoryService
 from app.application.mode_agent import agent_config_for_room, ruleset_modes
@@ -77,7 +77,7 @@ from app.domain.story_ledgers import (
     normalize_world_change_zone,
 )
 from app.domain.story_blueprint import create_story_blueprint
-from app.application.keeper_policy import (
+from app.domain.npc_trust import (
     all_behavior_flag_names,
     behavior_flag_names,
     behavior_for_trust,
@@ -114,7 +114,6 @@ from app.application.action_option_agent import (
     build_visible_interaction_context,
 )
 from app.domain.choice_options import build_choice_options, public_options
-from app.domain.coc_intents import INTENTS
 from app.domain.content import ContentPack
 from app.domain.agent_feedback import (
     decode_agent_feedback_comment,
@@ -162,9 +161,14 @@ from app.infrastructure.db.models import (
 from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.infrastructure.llm.base import LLMClient, LLMResult
-from app.rulesets.custom_d100.common import active_sheet
+from app.domain.rulesets.spi import active_sheet_for as active_sheet
+from app.domain.rulesets.spi import expire_madness_for_room
 from app.rulesets.factory import default_registry
 from app.tools.registry import GameContext, ToolRegistry
+from app.application.game_checkpoint_scene_mixin import GameCheckpointSceneMixin
+from app.application.game_item_channel_mixin import GameItemChannelMixin
+from app.application.game_ai_proposal_mixin import GameAIProposalMixin
+from app.application.game_narration_mixin import GameNarrationMixin
 
 def _ledger_summary(ledgers: dict[str, Any]) -> dict[str, Any]:
     """快照用台账摘要：只存计数与关键 ID，不重复整本账。"""
@@ -184,7 +188,12 @@ def _ledger_summary(ledgers: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-class GameService:
+class GameService(
+    GameCheckpointSceneMixin,
+    GameItemChannelMixin,
+    GameAIProposalMixin,
+    GameNarrationMixin,
+):
     """用例层：编排房间、Agent、工具和事件；不写 SQL。"""
 
     def __init__(
@@ -221,7 +230,6 @@ class GameService:
         self.story_memory_service = story_memory_service or StoryMemoryService(
             self.repo
         )
-        self.madness = MadnessService(self.repo)
         self.host_plan = HostPlanService(self.repo)
         self.turn_settlement = TurnSettlementService(self.repo)
         self.guidance = GuidanceCoordinator(self.repo)
@@ -1643,12 +1651,21 @@ class GameService:
             focus = str(perspective_result.narration or "").strip()
             if not perspective_error and focus:
                 narrate_context["perspective_keyframe"] = {"focus": focus[:240]}
-        if on_delta is not None and hasattr(self.llm, "respond_stream"):
+        streaming_attempted = bool(
+            on_delta is not None and hasattr(self.llm, "respond_stream")
+        )
+        if streaming_attempted:
             def _timed_delta(chunk: str) -> None:
                 if "first_token_ms" not in phase_timings:
-                    phase_timings["first_token_ms"] = round(
-                        (time.perf_counter() - narrate_started) * 1000, 1
+                    now = time.perf_counter()
+                    phase_timings["narrate_first_token_ms"] = round(
+                        (now - narrate_started) * 1000, 1
                     )
+                    # 玩家视角首字：从回合起点计算，包含 plan / 工具等前置等待。
+                    phase_timings["first_token_ms"] = round(
+                        (now - started_perf) * 1000, 1
+                    )
+                    phase_timings["first_token_mode"] = "stream"
                 on_delta(chunk)
 
             try:
@@ -1664,6 +1681,22 @@ class GameService:
         phase_timings["narrate_ms"] = round(
             (time.perf_counter() - narrate_started) * 1000, 1
         )
+        if "first_token_ms" not in phase_timings:
+            # 无流式增量（未请求流式 / 模型忽略 JSON 回退 / 流式失败）：
+            # 玩家看到首段完整叙事的时间点就是首字可见时间，显式标记模式避免混算。
+            now = time.perf_counter()
+            phase_timings["narrate_first_token_ms"] = round(
+                (now - narrate_started) * 1000, 1
+            )
+            phase_timings["first_token_ms"] = round(
+                (now - started_perf) * 1000, 1
+            )
+            if narrate_error:
+                phase_timings["first_token_mode"] = "fallback"
+            elif streaming_attempted:
+                phase_timings["first_token_mode"] = "stream_fallback"
+            else:
+                phase_timings["first_token_mode"] = "buffered"
         if not narrate_error and not narrate_context.get("ending"):
             # 候选行动预热：在叙事校验/后果审计期间后台生成，稍后 generate 直接取缓存。
             self.action_option_agent.prefetch(
@@ -1909,6 +1942,7 @@ class GameService:
                     clock_min=int(state.get("clock_min", 0)),
                     ending=bool(ending_meta),
                     known_text=known_narrative_text,
+                    ruleset=ruleset,
                 )
                 known_clue_issue = self._known_clue_denial_issue(
                     narration_text, room.run_sheet_json, state
@@ -1933,8 +1967,11 @@ class GameService:
                     session_id, turn_id
                 )
                 if semantic_selected:
-                    semantic = self.semantic_reviewer.review(
-                        narration_text, facts=facts, state=state
+                    semantic = self._review_semantic(
+                        narration_text,
+                        facts=facts,
+                        state=state,
+                        ruleset=ruleset,
                     )
                 else:
                     semantic = {
@@ -2001,6 +2038,7 @@ class GameService:
                             clock_min=int(state.get("clock_min", 0)),
                             ending=bool(ending_meta),
                             known_text=known_narrative_text,
+                            ruleset=ruleset,
                         )
                         revised_known_issue = self._known_clue_denial_issue(
                             revised_text, room.run_sheet_json, state
@@ -2017,8 +2055,11 @@ class GameService:
                                 self._clue_leak_issue(revised_leak_ids)
                             )
                         if semantic_selected:
-                            revised_semantic = self.semantic_reviewer.review(
-                                revised_text, facts=facts, state=state
+                            revised_semantic = self._review_semantic(
+                                revised_text,
+                                facts=facts,
+                                state=state,
+                                ruleset=ruleset,
                             )
                         else:
                             revised_semantic = {
@@ -2446,6 +2487,15 @@ class GameService:
                 metrics={
                     "plan_ms": float(phase_timings.get("plan_ms") or 0.0),
                     "narrate_ms": float(phase_timings.get("narrate_ms") or 0.0),
+                    "first_token_ms": float(
+                        phase_timings.get("first_token_ms") or 0.0
+                    ),
+                    "narrate_first_token_ms": float(
+                        phase_timings.get("narrate_first_token_ms") or 0.0
+                    ),
+                    "first_token_mode": str(
+                        phase_timings.get("first_token_mode") or ""
+                    ),
                     "total_ms": round(
                         (time.perf_counter() - started_perf) * 1000, 1
                     ),
@@ -3282,280 +3332,8 @@ class GameService:
                 )
             return self._build_view(session, room, profile_id=profile_id)
 
-    def ai_player_action(
-        self,
-        session_id: int,
-        host_profile_id: int | None,
-        *,
-        member_id: int | None = None,
-    ) -> dict[str, Any]:
-        """让一个 AI 玩家基于公开场景生成并执行一次行动。"""
-        self.ensure_ai_introductions(session_id)
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if room.status != "playing":
-                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
-            if host_profile_id is not None:
-                self._require_host(room, host_profile_id)
-            members = [
-                member
-                for member in self.repo.list_members(session, room.id)
-                if member.is_ai
-            ]
-            if not members:
-                raise GameError("AI_MEMBER_NOT_FOUND", "房间里没有 AI 玩家", 404)
-            if member_id is not None:
-                member = next(
-                    (item for item in members if item.id == int(member_id)), None
-                )
-                if member is None:
-                    raise GameError("AI_MEMBER_NOT_FOUND", "找不到该 AI 玩家", 404)
-            else:
-                state = dict(room.state_json or {})
-                cursor = int(state.get("ai_action_cursor", 0) or 0)
-                member = members[cursor % len(members)]
-                state["ai_action_cursor"] = cursor + 1
-                self.repo.update_state(session, room, state)
-            character = active_sheet(self._member_character(session, room, member))
-            run_sheet = room.run_sheet_json or {}
-            state = dict(room.state_json or {})
-            current_node_id = str(state.get("current_node_id") or "")
-            node = next(
-                (
-                    item
-                    for item in run_sheet.get("key_nodes", [])
-                    if item.get("id") == current_node_id
-                ),
-                None,
-            )
-            node_info = None
-            if node is not None:
-                node_info = {
-                    **node,
-                    "beats_done": int(
-                        (state.get("node_beats") or {}).get(current_node_id, 0) or 0
-                    ),
-                    "beats_required": max(1, int(node.get("beats_required") or 1)),
-                }
-            recent = [
-                message.text
-                for message in self.repo.list_messages(session, room.id)
-                if message.kind == "narration"
-            ][-3:]
-            room_title = room.title
-            premise = str(run_sheet.get("premise") or "")
-            member_name = str(character.get("name") or "AI")
-            companions: list[str] = []
-            for other_member in self.repo.list_members(session, room.id):
-                if other_member.id == member.id:
-                    continue
-                other_character = self.repo.get_room_character_for_member(
-                    session, room.id, other_member.id
-                )
-                if other_character is not None:
-                    other_name = str(active_sheet(other_character).get("name") or "")
-                    if other_name:
-                        companions.append(other_name)
-        turn = self.ai_players.choose_turn(
-            room_title=room_title,
-            premise=premise,
-            node=node_info,
-            character=character,
-            recent=recent,
-            companions=companions,
-        )
-        action = turn["action"]
-        discussion = str(turn.get("discussion") or "").strip()
-        # 不做投票；一次故事输出只由一名 AI 以角色口吻提出一个提议。
-        secret = str(character.get("secret_line") or "").strip()
-        if secret:
-            action = action.replace(secret, "……")
-            discussion = discussion.replace(secret, "……")
-        # 讨论与提议合并成一条消息：每名相关 AI 每次叙事只说一遍。
-        proposal_text = (
-            f"{discussion[:120]}\n提议：{action}" if discussion else f"提议：{action}"
-        )
-        # 铁律：AI 只能在讨论区提出提议；不执行、不替玩家决定。
-        # 每个 AI 在每次对局主持 Agent 输出后最多提议一次。
-        proposal_id = secrets.token_hex(6)
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if room.status != "playing":
-                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
-            state = dict(room.state_json or {})
-            last_narrative = session.scalar(
-                select(Event)
-                .where(
-                    Event.room_id == room.id,
-                    Event.type == "narrative.completed",
-                )
-                .order_by(Event.seq.desc())
-                .limit(1)
-            )
-            narrative_seq = int(last_narrative.seq) if last_narrative else 0
-            existing = session.scalars(
-                select(Event).where(
-                    Event.room_id == room.id,
-                    Event.type == "room.chat",
-                    Event.seq > narrative_seq,
-                )
-            ).all()
-            if any(
-                (event.payload_json or {}).get("proposal_id")
-                and int((event.payload_json or {}).get("proposal_member_id") or 0)
-                == member.id
-                for event in existing
-            ):
-                return {
-                    "member_id": member.id,
-                    "member_name": member_name,
-                    "discussion": "",
-                    "action": "",
-                    "proposal_id": None,
-                    "status": "already_proposed",
-                }
-            proposed_map = dict(state.get("ai_proposal_seq") or {})
-            if int(proposed_map.get(str(member.id), -1) or -1) == narrative_seq:
-                # 本轮对局主持 Agent 输出后已经提议过，不重复生成。
-                return {
-                    "member_id": member.id,
-                    "member_name": member_name,
-                    "discussion": "",
-                    "action": "",
-                    "proposal_id": None,
-                    "status": "already_proposed",
-                }
-            proposed_map[str(member.id)] = narrative_seq
-            state["ai_proposal_seq"] = proposed_map
-            proposals = dict(state.get("ai_proposals") or {})
-            proposals[proposal_id] = {
-                "proposal_id": proposal_id,
-                "member_id": member.id,
-                "member_name": member_name,
-                "action": action,
-                "status": "proposed",
-                "narrative_seq": narrative_seq,
-                "created_at": utcnow().isoformat(),
-            }
-            state["ai_proposals"] = proposals
-            self.repo.update_state(session, room, state)
-            self.repo.append_event(
-                session,
-                room,
-                "room.chat",
-                "table",
-                "table",
-                "ai",
-                member.id,
-                {
-                    "text": proposal_text,
-                    "author_name": member_name,
-                    "ai": True,
-                    "proposal_id": proposal_id,
-                    "proposal_action": action,
-                    "proposal_status": "proposed",
-                    "proposal_member_id": member.id,
-                    "narrative_seq": narrative_seq,
-                },
-            )
-        return {
-            "member_id": member.id,
-            "member_name": member_name,
-            "discussion": discussion,
-            "action": action,
-            "proposal_id": proposal_id,
-            "status": "proposed",
-        }
 
-    def accept_ai_proposal(
-        self, session_id: int, profile_id: int, proposal_id: str
-    ) -> SessionView:
-        """房主采纳 AI 提议：由引擎执行该 AI 的行动并推进回合。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            self._require_host(room, profile_id)
-            if room.status != "playing":
-                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
-            state = dict(room.state_json or {})
-            proposals = dict(state.get("ai_proposals") or {})
-            raw_proposal = proposals.get(proposal_id)
-            if (
-                not isinstance(raw_proposal, dict)
-                or raw_proposal.get("status") not in {"pending", "proposed"}
-            ):
-                raise GameError("PROPOSAL_NOT_FOUND", "提议不存在或已处理", 404)
-            # 必须复制后再改状态，避免原地修改 JSON 列里的嵌套 dict
-            # 导致 SQLAlchemy 检测不到变化而无法落库。
-            proposal = copy.deepcopy(raw_proposal)
-            member_id = int(proposal.get("member_id") or 0)
-            proposal["status"] = "accepted"
-            proposals[proposal_id] = proposal
-            state["ai_proposals"] = proposals
-            self.repo.update_state(session, room, state)
-            self.repo.append_event(
-                session,
-                room,
-                "room.chat",
-                "table",
-                "table",
-                "system",
-                None,
-                {
-                    "text": f"✅ 房主采纳了 {proposal.get('member_name')} 的提议。",
-                    "ai": False,
-                    "system": True,
-                    "proposal_id": proposal_id,
-                    "proposal_status": "accepted",
-                    "proposal_member_id": member_id,
-                },
-            )
-        view = self.act(
-            session_id,
-            str(proposal.get("action") or ""),
-            profile_id=None,
-            member_id=member_id,
-            visibility="table",
-        )
-        return view
 
-    def reject_ai_proposal(
-        self, session_id: int, profile_id: int, proposal_id: str
-    ) -> SessionView:
-        """房主跳过 AI 提议：不执行行动，直接推进回合。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            self._require_host(room, profile_id)
-            state = dict(room.state_json or {})
-            proposals = dict(state.get("ai_proposals") or {})
-            raw_proposal = proposals.get(proposal_id)
-            if (
-                not isinstance(raw_proposal, dict)
-                or raw_proposal.get("status") not in {"pending", "proposed"}
-            ):
-                raise GameError("PROPOSAL_NOT_FOUND", "提议不存在或已处理", 404)
-            proposal = copy.deepcopy(raw_proposal)
-            proposal["status"] = "rejected"
-            proposals[proposal_id] = proposal
-            state["ai_proposals"] = proposals
-            self.repo.update_state(session, room, state)
-            self.repo.append_event(
-                session,
-                room,
-                "room.chat",
-                "table",
-                "table",
-                "system",
-                None,
-                {
-                    "text": f"⏭ 房主跳过了 {proposal.get('member_name')} 的提议。",
-                    "ai": False,
-                    "system": True,
-                    "proposal_id": proposal_id,
-                    "proposal_status": "rejected",
-                    "proposal_member_id": int(proposal.get("member_id") or 0),
-                },
-            )
-            return self._build_view(session, room, profile_id=profile_id)
 
     def room_settings(self, session_id: int, profile_id: int) -> dict[str, Any]:
         with db_session() as session:
@@ -3764,550 +3542,15 @@ class GameService:
             )
             return self._build_view(session, room, profile_id=profile_id)
 
-    def swipe_last_narration(
-        self,
-        session_id: int,
-        profile_id: int,
-        instruction: str = "",
-    ) -> SessionView:
-        """为最近一回合生成正文变体（Swipe）；不改变已结算状态。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            member = self.repo.get_member_by_profile(session, room.id, profile_id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            if room.status not in {"playing", "paused", "ended"}:
-                raise GameError("ROOM_STATE_INVALID", "当前状态不能重写叙事", 409)
-            latest = session.scalar(
-                select(Event)
-                .where(
-                    Event.room_id == room.id,
-                    Event.type == "narrative.completed",
-                    Event.visibility == "table",
-                )
-                .order_by(Event.seq.desc())
-                .limit(1)
-            )
-            if latest is None:
-                raise GameError("NARRATION_NOT_FOUND", "没有可重写的叙事", 404)
-            latest_seq = int(latest.seq)
-            latest_event_id = int(latest.id)
-            newer_action = session.scalar(
-                select(Event)
-                .where(
-                    Event.room_id == room.id,
-                    Event.type == "action.declared",
-                    Event.seq > latest.seq,
-                )
-                .limit(1)
-            )
-            if newer_action is not None:
-                raise GameError(
-                    "SWIPE_NOT_LATEST",
-                    "只能重写最近一回合的叙事；后续已有新行动",
-                    409,
-                )
-            last_action = session.scalar(
-                select(Event)
-                .where(
-                    Event.room_id == room.id,
-                    Event.type == "action.declared",
-                    Event.seq < latest.seq,
-                )
-                .order_by(Event.seq.desc())
-                .limit(1)
-            )
-            last_action_payload = (
-                dict(last_action.payload_json or {}) if last_action is not None else {}
-            )
-            action_text = str(last_action_payload.get("text") or "")
-            payload = dict(latest.payload_json or {})
-            base_text = str(payload.get("text") or "")
-            is_ending = bool(payload.get("ending"))
-            ruleset, pack = self._resolve_room_ruleset(session, room)
-            room_character = self.repo.get_room_character_for_member(
-                session, room.id, member.id
-            )
-            swipe_context = self.context_service.build(
-                session,
-                room,
-                "action",
-                action_text,
-                ruleset=ruleset,
-                pack=pack,
-                phase="narrate",
-                actor_character=room_character,
-                viewer_profile_id=profile_id,
-                turn_id=str(payload.get("turn_id") or ""),
-            )
-            swipe_context["narration_swipe"] = {
-                "base": base_text,
-                "action": action_text,
-                "instruction": instruction,
-            }
-            secret_line = str(
-                active_sheet(room_character).get("secret_line") or ""
-            ) if room_character else ""
-            run_sheet = room.run_sheet_json or {}
-            state = dict(room.state_json or {})
-        result, error = self._safe_respond(swipe_context, base_text)
-        if error or not result.narration.strip():
-            raise GameError("NARRATION_SWIPE_FAILED", "叙事换写失败", 503)
-        text, trailing_hint, guard_issues = self._postprocess_narration(
-            result.narration.strip(),
-            run_sheet=run_sheet,
-            secret_line=secret_line,
-            ending_meta={"summary": ""} if is_ending else None,
-            scene_pressure=swipe_context.get("scene_pressure"),
-        )
-        known_swipe_text = "\n".join(
-            str(item.get("text") or "")
-            for item in (swipe_context.get("messages") or [])
-            if isinstance(item, dict)
-        )
-        validation = self.narration_validator.inspect(
-            text,
-            sheet=active_sheet(room_character) if room_character else {},
-            state=state,
-            run_sheet=run_sheet,
-            clock_min=int(state.get("clock_min", 0)),
-            ending=bool(is_ending),
-            known_text=known_swipe_text,
-        )
-        if validation.hard:
-            raise GameError(
-                "NARRATION_SWIPE_INVALID",
-                "; ".join(str(issue.get("detail")) for issue in validation.issues[:2]),
-                422,
-            )
-        if is_ending:
-            text = text.strip()
-        elif trailing_hint and str(trailing_hint).rstrip().endswith(("？", "?")):
-            text = self.narration_guard.ensure_question(f"{text}\n\n{trailing_hint}")
-        elif not text.rstrip().endswith(("？", "?")):
-            text = self.narration_guard.ensure_question(text)
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            latest = session.get(Event, latest_event_id)
-            if latest is None:
-                raise GameError("NARRATION_NOT_FOUND", "没有可重写的叙事", 404)
-            payload = dict(latest.payload_json or {})
-            variants = list(payload.get("variants") or [])
-            state_version = str(payload.get("turn_id") or "")
-            if not variants:
-                variants.append(
-                    {
-                        "id": "v0",
-                        "text": base_text,
-                        "state_version": state_version,
-                    }
-                )
-            variant_id = f"v{len(variants)}"
-            variants.append(
-                {
-                    "id": variant_id,
-                    "text": text,
-                    "state_version": state_version,
-                }
-            )
-            payload["variants"] = variants
-            payload["selected_variant_id"] = variant_id
-            payload["text"] = text
-            payload["flagged"] = sorted(
-                set(payload.get("flagged") or []) | set(guard_issues)
-            )
-            latest.payload_json = payload
-            session.add(latest)
-            self.repo.append_event(
-                session,
-                room,
-                "narration.swiped",
-                "dm",
-                "dm",
-                "ai",
-                None,
-                {
-                    "narrative_seq": latest_seq,
-                    "variant_id": variant_id,
-                    "turn_id": state_version,
-                },
-                canon=False,
-            )
-            return self._build_view(session, room, profile_id=profile_id)
 
-    def _room_checkpoint_snapshot(self, session: Session, room: Room) -> dict[str, Any]:
-        scene = self.repo.get_scene(session, room.id)
-        characters = []
-        for row in session.scalars(
-            select(RoomCharacter).where(RoomCharacter.room_id == room.id)
-        ).all():
-            characters.append(
-                {
-                    "id": row.id,
-                    "member_id": row.member_id,
-                    "character_id": row.character_id,
-                    "snapshot_json": copy.deepcopy(row.snapshot_json or {}),
-                    "state_json": copy.deepcopy(row.state_json or {}),
-                    "approval_status": row.approval_status,
-                }
-            )
-        items = []
-        for item in session.scalars(
-            select(ItemInstance).where(ItemInstance.room_id == room.id)
-        ).all():
-            items.append(
-                {
-                    "id": item.id,
-                    "owner_profile_id": item.owner_profile_id,
-                    "owner_member_id": getattr(item, "owner_member_id", None),
-                    "container": item.container,
-                    "item_type": item.item_type,
-                    "name": item.name,
-                    "description": item.description,
-                    "uses_remaining": item.uses_remaining,
-                    "effects_json": copy.deepcopy(item.effects_json or []),
-                    "visibility": item.visibility,
-                    "node_id": item.node_id,
-                    "clue_id": item.clue_id,
-                    "source_type": item.source_type,
-                    "source_id": item.source_id,
-                    "status": item.status,
-                    "created_at": item.created_at.isoformat() if item.created_at else None,
-                    "updated_at": item.updated_at.isoformat() if item.updated_at else None,
-                }
-            )
-        return {
-            "title": room.title,
-            "status": room.status,
-            "difficulty": room.difficulty,
-            "visibility": room.visibility,
-            "allow_late_join": room.allow_late_join,
-            "allow_custom_character": room.allow_custom_character,
-            "time_target_min": room.time_target_min,
-            "started_at": room.started_at.isoformat() if room.started_at else None,
-            "ended_at": room.ended_at.isoformat() if room.ended_at else None,
-            "state_json": copy.deepcopy(room.state_json or {}),
-            "run_sheet_json": copy.deepcopy(room.run_sheet_json or {}),
-            "scene_json": copy.deepcopy((scene.scene_json if scene else {}) or {}),
-            "characters": characters,
-            "items": items,
-        }
 
-    def create_checkpoint(
-        self, session_id: int, profile_id: int, label: str = ""
-    ) -> dict[str, Any]:
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            self._require_host(room, profile_id)
-            if room.status not in {"playing", "paused", "ended"}:
-                raise GameError("ROOM_STATE_INVALID", "当前状态不能保存检查点", 409)
-            snapshot = self._room_checkpoint_snapshot(session, room)
-            checkpoint_id = secrets.token_hex(6)
-            payload = {
-                "checkpoint_id": checkpoint_id,
-                "label": str(label or "").strip()[:80],
-                "created_at": utcnow().isoformat(),
-                "turn_count": int((room.state_json or {}).get("turn_count", 0) or 0),
-                "snapshot": snapshot,
-            }
-            event = self.repo.append_event(
-                session,
-                room,
-                "room.checkpoint",
-                "dm",
-                "dm",
-                "system",
-                None,
-                payload,
-                canon=True,
-            )
-            return {
-                "checkpoint_id": checkpoint_id,
-                "label": payload["label"],
-                "seq": event.seq,
-                "created_at": payload["created_at"],
-                "turn_count": payload["turn_count"],
-            }
 
-    def list_checkpoints(self, session_id: int, profile_id: int) -> list[dict[str, Any]]:
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if self.repo.get_member_by_profile(session, room.id, profile_id) is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            events = session.scalars(
-                select(Event)
-                .where(Event.room_id == room.id, Event.type == "room.checkpoint")
-                .order_by(Event.seq)
-            ).all()
-            return [
-                {
-                    "checkpoint_id": str((event.payload_json or {}).get("checkpoint_id") or ""),
-                    "label": str((event.payload_json or {}).get("label") or ""),
-                    "seq": event.seq,
-                    "created_at": str((event.payload_json or {}).get("created_at") or ""),
-                    "turn_count": int((event.payload_json or {}).get("turn_count") or 0),
-                }
-                for event in events
-            ]
 
-    def restore_checkpoint(
-        self, session_id: int, profile_id: int, checkpoint_id: str
-    ) -> SessionView:
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            self._require_host(room, profile_id)
-            candidates = session.scalars(
-                select(Event)
-                .where(Event.room_id == room.id, Event.type == "room.checkpoint")
-                .order_by(Event.seq.desc())
-            ).all()
-            target = next(
-                (
-                    item
-                    for item in candidates
-                    if str((item.payload_json or {}).get("checkpoint_id") or "")
-                    == checkpoint_id
-                ),
-                None,
-            )
-            if target is None:
-                raise GameError("CHECKPOINT_NOT_FOUND", "检查点不存在", 404)
-            snapshot = (target.payload_json or {}).get("snapshot") or {}
-            if not isinstance(snapshot, dict):
-                raise GameError("CHECKPOINT_INVALID", "检查点数据不完整", 409)
-            for field in (
-                "title",
-                "status",
-                "difficulty",
-                "visibility",
-                "allow_late_join",
-                "allow_custom_character",
-                "time_target_min",
-            ):
-                if field in snapshot:
-                    setattr(room, field, snapshot[field])
-            from datetime import datetime
-            for field in ("started_at", "ended_at"):
-                raw = snapshot.get(field)
-                if raw:
-                    try:
-                        setattr(room, field, datetime.fromisoformat(str(raw)))
-                    except ValueError:
-                        pass
-                else:
-                    setattr(room, field, None)
-            self.repo.update_run_sheet(
-                session,
-                room,
-                snapshot.get("run_sheet_json") or {},
-            )
-            self.repo.update_state(
-                session,
-                room,
-                snapshot.get("state_json") or {},
-            )
-            room.updated_at = utcnow()
-            scene = self.repo.get_scene(session, room.id)
-            scene_json = copy.deepcopy(snapshot.get("scene_json") or {})
-            if scene is not None and scene_json:
-                self.repo.update_scene(session, scene, scene_json)
-            for row in snapshot.get("characters") or []:
-                if not isinstance(row, dict):
-                    continue
-                room_character = session.get(RoomCharacter, int(row.get("id") or 0))
-                if room_character is None or room_character.room_id != room.id:
-                    continue
-                room_character.character_id = row.get("character_id")
-                room_character.snapshot_json = copy.deepcopy(row.get("snapshot_json") or {})
-                room_character.state_json = copy.deepcopy(row.get("state_json") or {})
-                room_character.approval_status = str(
-                    row.get("approval_status") or "approved"
-                )
-                session.add(room_character)
-            session.execute(delete(ItemInstance).where(ItemInstance.room_id == room.id))
-            from datetime import datetime as _dt
-            for row in snapshot.get("items") or []:
-                if not isinstance(row, dict):
-                    continue
-                created = row.get("created_at")
-                updated = row.get("updated_at")
-                item = ItemInstance(
-                    id=row.get("id"),
-                    room_id=room.id,
-                    owner_profile_id=row.get("owner_profile_id"),
-                    owner_member_id=row.get("owner_member_id"),
-                    container=row.get("container") or "personal",
-                    item_type=row.get("item_type") or "session_item",
-                    name=row.get("name") or "",
-                    description=row.get("description") or "",
-                    uses_remaining=row.get("uses_remaining"),
-                    effects_json=copy.deepcopy(row.get("effects_json") or []),
-                    visibility=row.get("visibility") or "personal",
-                    node_id=row.get("node_id"),
-                    clue_id=row.get("clue_id"),
-                    source_type=row.get("source_type") or "",
-                    source_id=row.get("source_id") or "",
-                    status=row.get("status") or "active",
-                    created_at=_dt.fromisoformat(created) if created else utcnow(),
-                    updated_at=_dt.fromisoformat(updated) if updated else None,
-                )
-                session.add(item)
-            self.repo.append_event(
-                session,
-                room,
-                "room.checkpoint.restored",
-                "dm",
-                "dm",
-                "system",
-                None,
-                {
-                    "checkpoint_id": checkpoint_id,
-                    "from_seq": target.seq,
-                },
-                canon=True,
-            )
-            return self._build_view(session, room, profile_id=profile_id)
 
-    def list_scenes(self, session_id: int, profile_id: int) -> list[dict[str, Any]]:
-        """列出当前活跃的分头场景，供玩家加入。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if self.repo.get_member_by_profile(session, room.id, profile_id) is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            state = dict(room.state_json or {})
-            scenes = dict(state.get("scene_states") or {})
-            scene_json = {}
-            scene_row = self.repo.get_scene(session, room.id)
-            if scene_row is not None:
-                scene_json = scene_row.scene_json or {}
-            zone_names = {
-                zone.get("id"): zone.get("name", zone.get("id", ""))
-                for zone in scene_json.get("zones", [])
-            }
-            items: list[dict[str, Any]] = []
-            for scene_id, scene in scenes.items():
-                if not isinstance(scene, dict):
-                    continue
-                participants = []
-                for participant_id in scene.get("participants") or []:
-                    member = self.repo.get_member_by_profile(
-                        session, room.id, int(participant_id)
-                    )
-                    if member is None:
-                        continue
-                    character = self.repo.get_room_character_for_member(
-                        session, room.id, member.id
-                    )
-                    participants.append(
-                        {
-                            "profile_id": int(participant_id),
-                            "name": (
-                                str((character.state_json or {}).get("name") or "玩家")
-                                if character
-                                else "玩家"
-                            ),
-                        }
-                    )
-                scene_state = scene.get("state") or {}
-                node_id = str(scene_state.get("current_node_id") or "")
-                node_title = ""
-                for node in (room.run_sheet_json or {}).get("key_nodes", []):
-                    if node.get("id") == node_id:
-                        node_title = str(node.get("title") or "")
-                        break
-                zone_id = str(scene.get("scene_id") or "")
-                items.append(
-                    {
-                        "scene_id": scene_id,
-                        "scene_name": zone_names.get(zone_id, zone_id),
-                        "node_title": node_title,
-                        "participants": participants,
-                        "joined": any(
-                            int(item["profile_id"]) == int(profile_id)
-                            for item in participants
-                        ),
-                    }
-                )
-            return items
 
-    def join_scene(
-        self, session_id: int, profile_id: int, scene_id: str
-    ) -> SessionView:
-        """加入一个分头场景；如已在其他场景则先归队。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if room.status != "playing":
-                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
-            member = self.repo.get_member_by_profile(session, room.id, profile_id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            shared = dict(room.state_json or {})
-            scene_row = self.repo.get_scene(session, room.id)
-            character = self._member_character(session, room, member)
-            _scene_id, _state, shared = self._ensure_solo_scene(
-                shared,
-                room,
-                profile_id,
-                join_scene_id=scene_id,
-                scene_json=(scene_row.scene_json if scene_row else None) or {},
-                participant_name=str(active_sheet(character).get("name") or "玩家"),
-            )
-            self.repo.update_state(session, room, shared)
-            self.repo.append_event(
-                session,
-                room,
-                "party.scene_joined",
-                "table",
-                "table",
-                "player",
-                member.id,
-                {"profile_id": profile_id, "scene_id": scene_id},
-            )
-            return self._build_view(session, room, profile_id=profile_id)
 
-    def rejoin_party(self, session_id: int, profile_id: int) -> SessionView:
-        """结束单独行动：合并私密线索，删除并行场景，回到共享场景。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            member = self.repo.get_member_by_profile(session, room.id, profile_id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            shared = dict(room.state_json or {})
-            shared = self._merge_solo_scene(shared, profile_id)
-            self.repo.update_state(session, room, shared)
-            self.repo.append_event(
-                session,
-                room,
-                "party.rejoined",
-                "table",
-                "table",
-                "player",
-                member.id,
-                {"profile_id": profile_id},
-            )
-            return self._build_view(session, room, profile_id=profile_id)
 
-    @staticmethod
-    def _secret_lines_for_room(session: Session, room_id: int) -> list[str]:
-        """房间内所有角色暗线原文；只用于输出前脱敏，不进入任何 AI 上下文。"""
-        secrets: list[str] = []
-        rows = session.scalars(
-            select(RoomCharacter).where(RoomCharacter.room_id == room_id)
-        ).all()
-        for row in rows:
-            sheet = active_sheet(row)
-            secret = str(sheet.get("secret_line") or "").strip()
-            if len(secret) >= 4 and secret not in secrets:
-                secrets.append(secret)
-        return secrets
 
-    @staticmethod
-    def _strip_secrets(text: str, secrets: list[str]) -> str:
-        cleaned = str(text or "")
-        for secret in secrets:
-            if secret and secret in cleaned:
-                cleaned = cleaned.replace(secret, "……")
-        return cleaned
 
     def ensure_ai_introductions(self, session_id: int) -> list[dict[str, Any]]:
         """开局 AI 自我介绍：每个角色只用公开档案独立生成，只做一次。"""
@@ -5305,287 +4548,14 @@ class GameService:
             ]
             return A2AMetricsService().summarize(events)
 
-    def list_items(
-        self, session_id: int, profile_id: int, *, all_players: bool = False
-    ) -> list[dict[str, Any]]:
-        """玩家视角背包；房主可用 all_players 查看全队。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            member = self.repo.get_member_by_profile(session, room.id, profile_id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            state = dict(room.state_json or {})
-            if all_players:
-                self._require_host(room, profile_id)
-                items = self.repo.list_items(
-                    session,
-                    room.id,
-                    profile_id=None,
-                    include_public=False,
-                )
-                names: dict[int, str] = {}
-                member_names: dict[int, str] = {}
-                for room_member in self.repo.list_members(session, room.id):
-                    if room_member.profile_id is not None:
-                        profile = self.repo.get_profile(
-                            session, room_member.profile_id
-                        )
-                        names[room_member.profile_id] = (
-                            profile.display_name if profile else ""
-                        )
-                    if room_member.is_ai:
-                        room_character = self.repo.get_room_character_for_member(
-                            session, room.id, room_member.id
-                        )
-                        sheet = active_sheet(room_character) if room_character else {}
-                        member_names[room_member.id] = str(
-                            sheet.get("name") or "AI 同伴"
-                        )
-                result: list[dict[str, Any]] = []
-                for item in items:
-                    data = self.repo.item_to_dict(item)
-                    if item.owner_profile_id:
-                        data["owner_name"] = names.get(item.owner_profile_id, "")
-                    elif getattr(item, "owner_member_id", None):
-                        data["owner_name"] = member_names.get(
-                            item.owner_member_id, ""
-                        )
-                    else:
-                        data["owner_name"] = ""
-                    result.append(data)
-                return result
-            items = self.repo.list_items(
-                session,
-                room.id,
-                profile_id=profile_id,
-                include_public=True,
-            )
-            return [
-                self.repo.item_to_dict(item)
-                for item in items
-                if item.container != "public"
-                or public_item_visible(state, item.node_id, profile_id, item.clue_id)
-            ]
 
-    def items_payload(
-        self,
-        session_id: int,
-        profile_id: int,
-        *,
-        all_players: bool = False,
-    ) -> dict[str, Any]:
-        """背包列表 + 容量；个人有上限，公共无上限。"""
-        items = self.list_items(session_id, profile_id, all_players=all_players)
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            used = len(
-                self.repo.list_items(
-                    session,
-                    room.id,
-                    profile_id=profile_id,
-                    include_public=False,
-                    container="personal",
-                    status="active",
-                )
-            )
-        return {
-            "items": items,
-            "capacity": {
-                "personal_limit": settings.item_personal_capacity,
-                "personal_used": used,
-                "public_limit": None,
-            },
-        }
 
-    def use_item(
-        self, session_id: int, profile_id: int, item_id: int
-    ) -> dict[str, Any]:
-        """玩家使用道具：校验归属/次数，应用效果并扣次数。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if room.status != "playing":
-                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
-            member = self.repo.get_member_by_profile(session, room.id, profile_id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            if member.role == "gm":
-                raise GameError("GM_CANNOT_ACT", f"{master_label_for_ruleset(room.ruleset_id)}不能使用玩家道具", 403)
-            room_character = self._member_character(session, room, member)
-            ruleset, pack = self._resolve_room_ruleset(session, room)
-            ctx = self._tool_context(
-                session,
-                room,
-                member,
-                ruleset,
-                pack,
-                room_character=room_character,
-            )
-            result = self.tools.execute(ctx, "use_item", {"item_id": item_id})
-            if not result.get("ok"):
-                raise GameError(
-                    "ITEM_USE_FAILED",
-                    str(result.get("error") or "道具使用失败"),
-                    422,
-                )
-            return result["result"]
 
-    def share_item(
-        self, session_id: int, profile_id: int, item_id: int
-    ) -> dict[str, Any]:
-        """玩家公开个人道具：同一件道具从个人标签改为公共标签。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if room.status != "playing":
-                raise GameError("ROOM_NOT_PLAYING", "房间不在进行中", 409)
-            member = self.repo.get_member_by_profile(session, room.id, profile_id)
-            if member is None:
-                raise GameError("MEMBER_NOT_FOUND", "你不在这个房间", 404)
-            if member.role == "gm":
-                raise GameError("GM_CANNOT_ACT", f"{master_label_for_ruleset(room.ruleset_id)}不能公开玩家道具", 403)
-            room_character = self._member_character(session, room, member)
-            ruleset, pack = self._resolve_room_ruleset(session, room)
-            ctx = self._tool_context(
-                session,
-                room,
-                member,
-                ruleset,
-                pack,
-                room_character=room_character,
-            )
-            result = self.tools.execute(ctx, "share_item", {"item_id": item_id})
-            if not result.get("ok"):
-                raise GameError(
-                    "ITEM_SHARE_FAILED",
-                    str(result.get("error") or "道具公开失败"),
-                    422,
-                )
-            return result["result"]
 
-    def discard_item(
-        self, session_id: int, profile_id: int, item_id: int
-    ) -> dict[str, Any]:
-        """丢弃个人道具；不可撤销，只允许本人操作。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            item = self.repo.get_item(session, room.id, item_id)
-            if item is None or item.status != "active":
-                raise GameError("ITEM_NOT_FOUND", "道具不存在或已失效", 404)
-            if item.container != "personal":
-                raise GameError(
-                    "ITEM_NOT_DISCARDABLE", "公共背包道具不能由玩家丢弃", 403
-                )
-            if item.owner_profile_id != profile_id:
-                raise GameError("ITEM_NOT_OWNED", "这不是你的道具", 403)
-            item = self.repo.update_item(session, item, status="discarded")
-            item_dict = self.repo.item_to_dict(item)
-            self.repo.append_event(
-                session,
-                room,
-                "item.discarded",
-                "table",
-                f"player:{profile_id}",
-                "player",
-                None,
-                {"item": item_dict},
-                canon=True,
-            )
-            return item_dict
 
-    def record_a2a_feedback(
-        self, session_id: int, profile_id: int, payload: dict[str, Any]
-    ) -> dict[str, Any]:
-        """记录 A2A 反馈；只写事件，不直接改游戏状态。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            self._require_host(room, profile_id)
-            return A2AFeedbackService(self.repo).record(session, room, payload)
 
-    def send_gm_message(
-        self,
-        session_id: int,
-        sender_profile_id: int,
-        target_profile_id: int,
-        text: str,
-    ) -> SessionView:
-        """真人 GM 向指定玩家的 GM 密语频道发送消息。"""
-        text = text.strip()
-        if not text:
-            raise GameError("EMPTY_GM_MESSAGE", "密语不能为空", 422)
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if not room.dm_mode:
-                raise GameError(
-                    "GM_CHANNEL_DISABLED",
-                    f"这个房间由 AI {master_label_for_ruleset(room.ruleset_id)} 主持，真人 {master_label_for_ruleset(room.ruleset_id)} 频道未启用",
-                    403,
-                )
-            self._require_host(room, sender_profile_id)
-            target = session.scalar(
-                select(RoomMember).where(
-                    RoomMember.room_id == room.id,
-                    RoomMember.profile_id == target_profile_id,
-                )
-            )
-            if target is None or target.profile_id is None:
-                raise GameError("MEMBER_NOT_FOUND", "目标玩家不在房间", 404)
-            self.repo.append_event(
-                session,
-                room,
-                "gm.message",
-                f"gm:{target.profile_id}",
-                f"player:{target.profile_id}",
-                "human",
-                None,
-                {
-                    "text": text,
-                    "from": "human_gm",
-                    "target_profile_id": target.profile_id,
-                },
-                canon=True,
-            )
-            return self._build_view(session, room, profile_id=sender_profile_id)
 
-    def list_gm_channels(self, session_id: int, profile_id: int) -> list[dict]:
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            if not room.dm_mode:
-                raise GameError("GM_CHANNEL_DISABLED", f"真人 {master_label_for_ruleset(room.ruleset_id)} 频道未启用", 403)
-            self._require_host(room, profile_id)
-            return self.repo.list_gm_events(session, room.id)
 
-    def share_secret(self, session_id: int, profile_id: int) -> SessionView:
-        """玩家主动同意把暗线公开到全桌；AI 不能代替玩家做这个决定。"""
-        with db_session() as session:
-            room = self._require_room(session, session_id)
-            member = self._select_member(session, room, profile_id)
-            room_character = self._member_character(session, room, member)
-            if room_character is None:
-                raise GameError("ROOM_CHARACTER_MISSING", "没有角色卡", 409)
-            sheet = active_sheet(room_character)
-            secret = str(sheet.get("secret_line") or "").strip()
-            if not secret:
-                raise GameError("SECRET_LINE_EMPTY", "当前角色没有暗线", 409)
-            profile = (
-                self.repo.get_profile(session, member.profile_id)
-                if member.profile_id
-                else None
-            )
-            self.repo.append_event(
-                session,
-                room,
-                "secret.shared",
-                "table",
-                "table",
-                "player",
-                member.id,
-                {
-                    "text": f"（公开暗线）{secret}",
-                    "author_name": profile.display_name if profile else "玩家",
-                    "profile_id": member.profile_id,
-                },
-                canon=True,
-            )
-            return self._build_view(session, room, profile_id=profile_id)
 
     def get_events(self, session_id: int) -> list[dict]:
         with db_session() as session:
@@ -5780,6 +4750,27 @@ class GameService:
             scene_pressure=scene_pressure,
             blocked_terms=blocked_terms,
         )
+
+    def _review_semantic(
+        self,
+        text: str,
+        *,
+        facts: list[str],
+        state: dict[str, Any],
+        ruleset: Any = None,
+    ) -> dict[str, Any]:
+        import inspect
+
+        review = self.semantic_reviewer.review
+        try:
+            params = inspect.signature(review).parameters
+        except (TypeError, ValueError):
+            params = {}
+        if "ruleset" in params or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+        ):
+            return review(text, facts=facts, state=state, ruleset=ruleset)
+        return review(text, facts=facts, state=state)
 
     @staticmethod
     def _semantic_review_selected(room_id: int, turn_id: str) -> bool:
@@ -7277,8 +6268,16 @@ class GameService:
             choice=choice,
         )
 
-    def _node_check_relevant(self, node: dict, tool_results: list[dict]) -> bool:
-        return self.node_resolution.node_check_relevant(node, tool_results)
+    def _node_check_relevant(
+        self,
+        node: dict,
+        tool_results: list[dict],
+        *,
+        ruleset: Any = None,
+    ) -> bool:
+        return self.node_resolution.node_check_relevant(
+            node, tool_results, ruleset=ruleset
+        )
 
     def _is_deviation(
         self,
@@ -8035,7 +7034,7 @@ class GameService:
         """结算到期的延迟钩子后果，只处理当前行动者自己的钩子。
 
         钩子属于角色，不属于房间；多人同房时不能让 A 的延迟后果
-        扣到 B 的 SAN。其他玩家的待触发项继续保留，等他们自己行动。
+        扣到 B 的资源。其他玩家的待触发项继续保留，等他们自己行动。
         """
         pending = [
             item for item in (state.get("hook_pending") or []) if isinstance(item, dict)
@@ -8048,7 +7047,7 @@ class GameService:
             if state.get("world_clock_min") is not None
             else (room.state_json or {}).get("world_clock_min", 0)
         )
-        # 部分规则/房间（如自定义 d100）只推进 clock_min 或未启用后台
+        # 部分规则/房间只推进 clock_min 或未启用后台
         # 世界时钟；延迟钩子以两者中较新的时间作为有效时钟，避免永不到期。
         world_clock = max(
             int(raw_world or 0), int(state.get("clock_min", 0) or 0)
@@ -8731,10 +7730,7 @@ class GameService:
         party = requirements.get("party") or []
         if not party:
             return []
-        path = {
-            "coc7e": "characteristics",
-            "dnd5e_srd": "abilities",
-        }.get(room.ruleset_id, "attributes")
+        path = profile_for_ruleset(room.ruleset_id).stat_group
         sheets = [
             active_sheet(self._member_character(session, room, member))
             for member in members
@@ -8937,8 +7933,10 @@ class GameService:
         self, session: Session, room: Room
     ) -> tuple[RuleSet, ContentPack | None]:
         """按房间锁定的规则版本解析引擎与内容包；旧房间走别名。"""
-        ruleset_id = room.ruleset_id or "d100_core"
-        version = room.ruleset_version or "0.1.0"
+        from app.rulesets.factory import LEGACY_ROOM_RULESET
+
+        ruleset_id = room.ruleset_id or LEGACY_ROOM_RULESET[0]
+        version = room.ruleset_version or LEGACY_ROOM_RULESET[1]
         ruleset = self.ruleset_registry.resolve(ruleset_id, version)
         pack: ContentPack | None = None
         if room.content_pack_id:
@@ -8955,7 +7953,7 @@ class GameService:
     ) -> list[dict[str, Any]]:
         """按当前世界时钟结算到期短暂疯狂并持久化状态。"""
         state = dict(room.state_json or {})
-        events = self.madness.expire_for_room(session, room, state)
+        events = expire_madness_for_room(self.repo, session, room, state)
         if state != (room.state_json or {}):
             self.repo.update_state(session, room, state)
         return events

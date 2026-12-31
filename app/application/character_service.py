@@ -14,19 +14,9 @@ from app.application.mode_config import MODE_CONFIG
 from app.application.ruleset_registry import RuleSetRegistry
 from app.domain.character_readiness import is_pending_character_sheet
 from app.domain.character_theme import ensure_theme_color, is_valid_theme_color
-from app.domain.character_labels import (
-    COC_CHARACTERISTIC_LABELS,
-    CUSTOM_ATTRIBUTE_LABELS,
-    DND_ABILITY_LABELS,
-    GENDER_OPTIONS,
-)
-from app.domain.coc_skills import (
-    COC_SKILL_CATALOG,
-    COC_SKILL_IDS,
-    catalog_payload as coc_skill_catalog_payload,
-    skill_base_values,
-    skill_budget,
-    skill_spending,
+from app.rulesets.character_form_adapters import (
+    character_form_for_slot,
+    form_slot_supported,
 )
 from app.domain.content import ContentPack
 from app.domain.errors import GameError
@@ -50,51 +40,6 @@ from app.infrastructure.db.repository import GameRepository
 from app.infrastructure.db.session import db_session
 from app.rulesets.factory import default_registry
 
-COC_CHARACTERISTICS = ("str", "con", "siz", "dex", "app", "int", "pow", "edu")
-DND_ABILITIES = ("str", "dex", "con", "int", "wis", "cha")
-DND_SKILLS = (
-    ("athletics", "运动"),
-    ("stealth", "隐匿"),
-    ("investigation", "调查"),
-    ("perception", "察觉"),
-    ("insight", "洞悉"),
-    ("survival", "生存"),
-    ("persuasion", "说服"),
-    ("intimidation", "威吓"),
-)
-CUSTOM_ATTRIBUTES = ("str", "dex", "int", "con", "cha")
-CUSTOM_SKILLS = (
-    ("athletics", "运动"),
-    ("investigation", "调查"),
-    ("occult", "神秘学"),
-    ("listen", "聆听"),
-)
-# 等待区创建角色：主 Agent 给出属性最低要求，玩家在点数池内自由分配。
-# points 不需要全部用完，服务端只校验“不低于最低值、不超上限、不超点数池”。
-ROOM_ATTRIBUTE_SCHEMES: dict[str, dict[str, Any]] = {
-    "custom": {
-        "path": "attributes",
-        "keys": CUSTOM_ATTRIBUTES,
-        "base": 8,
-        "total": 20,
-        "max": 18,
-    },
-    "coc": {
-        "path": "characteristics",
-        "keys": COC_CHARACTERISTICS,
-        "base": 40,
-        "total": 100,
-        "max": 90,
-    },
-    "dnd": {
-        "path": "abilities",
-        "keys": DND_ABILITIES,
-        "base": 8,
-        "total": 27,
-        "max": 15,
-    },
-}
-DND_POINT_COSTS = {8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9}
 ROOM_AVATAR_OPTIONS = [
     "/static/images/avatar-detective.svg",
     "/static/images/avatar-scholar.svg",
@@ -102,24 +47,6 @@ ROOM_AVATAR_OPTIONS = [
     "/static/images/avatar-medic.svg",
     "/static/images/avatar-occultist.svg",
 ]
-
-
-def _field(
-    field_id: str,
-    label: str,
-    path: str,
-    kind: str = "text",
-    **extra: Any,
-) -> dict[str, Any]:
-    return {"id": field_id, "label": label, "path": path, "kind": kind, **extra}
-
-
-def _skill_options() -> list[dict[str, str]]:
-    return [
-        {"value": "none", "label": "不熟练"},
-        {"value": "proficient", "label": "熟练"},
-        {"value": "expertise", "label": "专精"},
-    ]
 
 
 class CharacterService:
@@ -152,7 +79,8 @@ class CharacterService:
                 pregen=pregen.sheet if pregen else None, pack=pack
             )
             # 大厅创建角色只要求满足规则集最低值，不读取故事要求。
-            scheme = ROOM_ATTRIBUTE_SCHEMES[profile.slot]
+            adapter = character_form_for_slot(profile.slot)
+            scheme = adapter.scheme
             minimums = {key: int(scheme["base"]) for key in scheme["keys"]}
             base_sheet = self._room_base_sheet(
                 slot=profile.slot,
@@ -176,18 +104,12 @@ class CharacterService:
                     "points_total 是高于规则最低值的可追加点数，"
                     "不是所有属性数值的总和。"
                 ),
-                "cost_map": (
-                    {str(key): value for key, value in DND_POINT_COSTS.items()}
-                    if profile.slot == "dnd"
-                    else None
-                ),
+                "cost_map": adapter.point_cost_map(),
                 "notes": "大厅创建只需满足规则集最低属性；点数不必全部用完。",
             }
-            if profile.slot == "coc":
-                requirements["skill_points"] = self._coc_skill_requirements(
-                    base_sheet.get("characteristics") or minimums,
-                    str(base_sheet.get("occupation") or ""),
-                )
+            requirements.update(
+                adapter.extra_requirements(base_sheet, minimums)
+            )
             characters = self.profile_repo.list_characters(session, profile.id)
             return {
                 "profile": {
@@ -205,7 +127,11 @@ class CharacterService:
                 "base_sheet": base_sheet,
                 "requirements": requirements,
                 "avatar_options": ROOM_AVATAR_OPTIONS,
-                "form": self._form_for(profile.slot, pack, sheet=base_sheet),
+                "form": adapter.form_for(
+                    pack,
+                    sheet=base_sheet,
+                    master_label=master_label_for_slot(profile.slot),
+                ),
                 "pregen": ({"id": pregen.id, "name": pregen.name} if pregen else None),
                 "characters": [
                     self._character_dict(character) for character in characters
@@ -243,11 +169,11 @@ class CharacterService:
             pack = self.content_loader.get(
                 room.content_pack_id, room.content_pack_version
             )
-            slot = {
-                "coc7e": "coc",
-                "dnd5e_srd": "dnd",
-            }.get(room.ruleset_id, "custom")
-            scheme = ROOM_ATTRIBUTE_SCHEMES[slot]
+            from app.application.mode_config import MODE_BY_RULESET
+
+            slot = MODE_BY_RULESET.get(room.ruleset_id, "custom")
+            adapter = character_form_for_slot(slot)
+            scheme = adapter.scheme
             story_requirements = (room.run_sheet_json or {}).get(
                 "character_requirements"
             ) or {}
@@ -323,22 +249,16 @@ class CharacterService:
                     "points_total 是高于 minimums 的可追加点数，"
                     "不是所有属性数值的总和。"
                 ),
-                "cost_map": (
-                    {str(key): value for key, value in DND_POINT_COSTS.items()}
-                    if slot == "dnd"
-                    else None
-                ),
+                "cost_map": adapter.point_cost_map(),
                 "notes": notes
                 or (
                     f"根据本局「{room.title}」的故事要求："
                     "属性达到最低值即可，剩余点数不必全部用完。"
                 ),
             }
-            if slot == "coc":
-                requirements["skill_points"] = self._coc_skill_requirements(
-                    base_sheet.get("characteristics") or minimums,
-                    str(base_sheet.get("occupation") or ""),
-                )
+            requirements.update(
+                adapter.extra_requirements(base_sheet, minimums)
+            )
             state = room.state_json if isinstance(room.state_json, dict) else {}
             story_source = str(
                 getattr(room, "story_source", None)
@@ -436,7 +356,11 @@ class CharacterService:
                 },
                 "requirements": requirements,
                 "base_sheet": base_sheet,
-                "form": {"sections": self._room_form_sections(slot, scheme, minimums)},
+                "form": {
+                    "sections": adapter.room_form_sections(
+                        scheme, minimums, master_label_for_slot(slot)
+                    )
+                },
                 "avatar_options": ROOM_AVATAR_OPTIONS,
                 "story_context": story_context,
                 "existing_characters": existing_characters,
@@ -476,27 +400,27 @@ class CharacterService:
                 errors.append(f"{key} 不能超过上限 {maximums[key]}")
             values[key] = value
         merged[path] = values
+        adapter = character_form_for_slot(form["mode"])
+        cost_map = adapter.point_cost_map()
         spent = self._point_spent(
             values,
             minimums,
-            cost_map=DND_POINT_COSTS if form["mode"] == "dnd" else None,
+            cost_map=(
+                {int(key): int(value) for key, value in cost_map.items()}
+                if cost_map
+                else None
+            ),
         )
         if spent > int(requirements["points_total"]):
             errors.append(f"属性点超出 {spent - int(requirements['points_total'])} 点")
         name = str(merged.get("name") or "").strip()
         if not name:
             errors.append("角色名不能为空")
-        if form["mode"] == "coc":
-            errors.extend(self._validate_coc_skills(merged, requirements))
+        errors.extend(
+            adapter.validate_room_sheet(merged, requirements, values, minimums)
+        )
         if errors:
             raise GameError("CHARACTER_POINTS_INVALID", "；".join(errors), 422)
-
-        if form["mode"] == "custom":
-            # 自定义 d100 的资源由属性推导，保存时重新计算。
-            con = int(values.get("con", minimums.get("con", 8)))
-            intelligence = int(values.get("int", minimums.get("int", 8)))
-            merged["hp"] = merged["max_hp"] = max(1, 6 + con)
-            merged["sanity"] = merged["max_sanity"] = max(1, 40 + intelligence)
         return merged
 
     def create_room_character(
@@ -516,9 +440,9 @@ class CharacterService:
 
     def _assert_ruleset_minimums(self, slot: str, sheet: dict[str, Any]) -> None:
         """大厅创建/导入只校验规则集最低属性，不强制点数用完。"""
-        scheme = ROOM_ATTRIBUTE_SCHEMES.get(slot)
-        if not scheme:
+        if not form_slot_supported(slot):
             return
+        scheme = character_form_for_slot(slot).scheme
         values = sheet.get(scheme["path"]) or {}
         errors: list[str] = []
         for key in scheme["keys"]:
@@ -555,247 +479,20 @@ class CharacterService:
         minimums: dict[str, int],
         scheme: dict[str, Any],
     ) -> dict[str, Any]:
-        """构造不继承预设的空白角色卡；资源按最低属性推导。"""
-        if slot == "custom":
-            con = int(minimums.get("con", scheme["base"]))
-            intelligence = int(minimums.get("int", scheme["base"]))
-            return {
-                "name": "",
-                "occupation": "",
-                "hp": max(1, 6 + con),
-                "max_hp": max(1, 6 + con),
-                "sanity": max(1, 40 + intelligence),
-                "max_sanity": max(1, 40 + intelligence),
-                "attributes": dict(minimums),
-                "skills": {},
-                "inventory": [],
-                "story": "",
-                "secret_line": "",
-                "avatar": None,
-            }
-
-        base = ruleset.initial_character(pack=pack)
-        base[scheme["path"]] = dict(minimums)
-        base["skills"] = {}
-        base["name"] = "未命名角色"
-        base["secret_line"] = ""
-        base["avatar"] = None
-        # 清空派生值，让规则引擎按最低属性重新计算。
-        base["derived"] = {}
-        if slot == "coc":
-            # 技能从 7e 基础值开始；玩家再用职业点/兴趣点加值。
-            base["skills"] = skill_base_values(minimums)
-            # 自定义技能的中文名；id -> label。
-            base["skill_labels"] = {}
-            base["removed_skills"] = []
-            base["gender"] = ""
-            base["occupation"] = ""
-            base["age"] = None
-            base["luck"] = 0
-            base["background"] = {"personal_description": "", "ideology": ""}
-            base["key_connections"] = ""
-            base["important_person"] = ""
-            base["meaningful_place"] = ""
-            base["precious_item"] = ""
-            base["inventory"] = []
-            base["combat"] = {"weapons": [], "armor": 0, "conditions": []}
-            base["mythos"] = {"cthulhu_mythos": 0, "sanity_effects": []}
-        else:
-            base["race"] = ""
-            base["class"] = ""
-            base["level"] = 1
-            base["alignment"] = ""
-            base["background"] = ""
-            base["attacks"] = []
-            base["spells"] = {}
-            base["slots"] = {}
-            base["equipment"] = []
-            base["currency"] = {}
-            base["saves"] = {key: False for key in scheme["keys"]}
-        report = ruleset.validate_character(base, pack=pack)
-        normalized = report.normalized or base
-        normalized["name"] = ""
-        return normalized
+        """构造不继承预设的空白角色卡；规则差异由模式表单适配器实现。"""
+        return character_form_for_slot(slot).room_base_sheet(
+            ruleset=ruleset,
+            pack=pack,
+            minimums=minimums,
+            scheme=scheme,
+        )
 
     def _room_form_sections(
         self, slot: str, scheme: dict[str, Any], minimums: dict[str, int]
     ) -> list[dict[str, Any]]:
-        master_label = master_label_for_slot(slot)
-        path = scheme["path"]
-        max_value = int(scheme["max"])
-        labels = {
-            "coc": COC_CHARACTERISTIC_LABELS,
-            "dnd": DND_ABILITY_LABELS,
-            "custom": CUSTOM_ATTRIBUTE_LABELS,
-        }[slot]
-        attribute_fields = [
-            _field(
-                key,
-                f"{key.upper()} {labels.get(key, '')}".strip(),
-                f"{path}.{key}",
-                "number",
-                min=int(minimums[key]),
-                max=max_value,
-            )
-            for key in scheme["keys"]
-        ]
-        if slot == "coc":
-            meta = [
-                _field("name", "姓名", "name"),
-                _field(
-                    "gender",
-                    "性别（可选）",
-                    "gender",
-                    "select",
-                    options=list(GENDER_OPTIONS),
-                ),
-                _field("occupation", "职业", "occupation"),
-                _field("age", "年龄", "age", "number", min=1, max=120),
-            ]
-            background = [
-                _field(
-                    "personal_description",
-                    "人物描述",
-                    "background.personal_description",
-                    "textarea",
-                ),
-                _field("ideology", "信念", "background.ideology", "textarea"),
-                _field(
-                    "key_connections",
-                    "关键连接（每行一人或一段关系）",
-                    "key_connections",
-                    "textarea",
-                ),
-                _field("important_person", "重要之人", "important_person"),
-                _field("meaningful_place", "意义深长之地", "meaningful_place"),
-                _field("precious_item", "珍贵之物", "precious_item"),
-            ]
-        elif slot == "dnd":
-            meta = [
-                _field("name", "姓名", "name"),
-                _field("race", "种族", "race"),
-                _field("class", "职业", "class"),
-                _field("level", "等级", "level", "number", min=1, max=1),
-            ]
-            background = [_field("background", "背景故事", "background", "textarea")]
-        else:
-            meta = [
-                _field("name", "姓名", "name"),
-                _field("occupation", "身份", "occupation"),
-            ]
-            background = [_field("story", "人物与背景", "story", "textarea")]
-        # 暗线可选：只有玩家本人、AI GM/房主 DM 与该玩家角色 Agent 知道。
-        background.append(
-            _field(
-                "secret_line",
-                f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
-                "secret_line",
-                "textarea",
-            )
+        return character_form_for_slot(slot).room_form_sections(
+            scheme, minimums, master_label_for_slot(slot)
         )
-        sections = [
-            {"id": "meta", "title": "基本信息", "fields": meta},
-            {"id": "attributes", "title": "属性", "fields": attribute_fields},
-        ]
-        if slot == "coc":
-            sections.append(
-                {
-                    "id": "skills",
-                    "title": "技能（职业点 / 兴趣点）",
-                    "fields": self._coc_skill_fields(minimums),
-                }
-            )
-        sections.append({"id": "background", "title": "背景", "fields": background})
-        return sections
-
-    def _coc_skill_fields(
-        self, characteristics: dict[str, Any]
-    ) -> list[dict[str, Any]]:
-        """CoC 技能输入项；基础值随 DEX/EDU 动态变化。"""
-        bases = skill_base_values(characteristics)
-        fields: list[dict[str, Any]] = []
-        for item in COC_SKILL_CATALOG:
-            skill_id = item["id"]
-            if skill_id == "cthulhu_mythos":
-                # 创建阶段不可用点数提升，避免玩家直接购买神话技能。
-                continue
-            base = int(bases.get(skill_id, 0))
-            fields.append(
-                _field(
-                    skill_id,
-                    f"{item['label']}（基础 {base}）",
-                    f"skills.{skill_id}",
-                    "number",
-                    min=base,
-                    max=99,
-                    skill_id=skill_id,
-                    base=base,
-                    deletable=True,
-                )
-            )
-        return fields
-
-    def _coc_skill_requirements(
-        self, characteristics: dict[str, Any], occupation_text: str
-    ) -> dict[str, Any]:
-        budget = skill_budget(characteristics, occupation_text)
-        return {
-            **budget,
-            "max_skill": 99,
-            "points_note": (
-                "职业技能点由职业公式决定（记者/医生/教授/作家为 EDU×4；"
-                "私家侦探/警探为 EDU×2+DEX×2；士兵为 EDU×2+STR×2）；"
-                "兴趣点 = INT×2。职业点用于职业技能，兴趣点可加在任意技能；"
-                "创建阶段不能提升克苏鲁神话。"
-            ),
-            "credit_note": "信用评级建议范围仅供参考，KP 可按背景放宽。",
-            "catalog": coc_skill_catalog_payload(),
-        }
-
-    def _validate_coc_skills(
-        self,
-        sheet: dict[str, Any],
-        requirements: dict[str, Any] | None = None,
-    ) -> list[str]:
-        """校验 CoC 技能：基础值、0-99 与职业点+兴趣点总预算。
-
-        为了兼容官方示例卡（如 Harvey Walters 的信用评级 41），
-        职业点是否只花在职业列表上只做提示，不做硬性拒绝；
-        总预算必须严格遵守。
-        """
-        characteristics = sheet.get("characteristics") or {}
-        occupation_text = str(sheet.get("occupation") or "")
-        budget = skill_budget(characteristics, occupation_text)
-        spending = skill_spending(
-            sheet.get("skills") or {},
-            bases=budget["bases"],
-            occupation_skills=budget["occupation_skills"],
-        )
-        errors = list(spending["invalid"])
-        removed = set(sheet.get("removed_skills") or [])
-        for skill_id in sheet.get("skills") or {}:
-            if skill_id in removed:
-                errors.append(f"技能已删除，不能继续分配：{skill_id}")
-        labels = sheet.get("skill_labels") or {}
-        builtin = set(COC_SKILL_IDS)
-        for skill_id, value in (sheet.get("skills") or {}).items():
-            if skill_id in builtin:
-                continue
-            if not str(labels.get(skill_id) or "").strip():
-                errors.append(f"自定义技能 {skill_id} 缺少名称")
-            try:
-                if int(value) > 99:
-                    errors.append(f"自定义技能 {skill_id} 不能超过 99")
-            except (TypeError, ValueError):
-                pass
-        total_budget = int(budget["occupation_points"]) + int(budget["personal_points"])
-        if spending["total_spent"] > total_budget:
-            errors.append(
-                f"技能点超出 {spending['total_spent'] - total_budget} 点"
-                f"（职业点 {budget['occupation_points']} + "
-                f"兴趣点 {budget['personal_points']} = {total_budget}）"
-            )
-        return errors
 
     def attribute_points(
         self, sheet: dict[str, Any], requirements: dict[str, Any]
@@ -881,8 +578,10 @@ class CharacterService:
             )
             if origin != "room":
                 self._assert_ruleset_minimums(profile.slot, normalized)
-            if profile.slot == "coc" and origin != "room":
-                skill_errors = self._validate_coc_skills(normalized)
+            if origin != "room":
+                skill_errors = character_form_for_slot(
+                    profile.slot
+                ).validate_saved_sheet(normalized)
                 if skill_errors:
                     raise GameError(
                         "CHARACTER_POINTS_INVALID",
@@ -1005,14 +704,15 @@ class CharacterService:
                     session, profile.id, exclude_character_id=character.id
                 ),
             )
-            if profile.slot == "coc":
-                skill_errors = self._validate_coc_skills(normalized)
-                if skill_errors:
-                    raise GameError(
-                        "CHARACTER_POINTS_INVALID",
-                        "；".join(skill_errors),
-                        422,
-                    )
+            skill_errors = character_form_for_slot(
+                profile.slot
+            ).validate_saved_sheet(normalized)
+            if skill_errors:
+                raise GameError(
+                    "CHARACTER_POINTS_INVALID",
+                    "；".join(skill_errors),
+                    422,
+                )
             character_name = (
                 name
                 or str(normalized.get("name") or "").strip()
@@ -1451,184 +1151,9 @@ class CharacterService:
         *,
         sheet: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        master_label = master_label_for_slot(slot)
-        if slot == "coc":
-            return {
-                "sections": [
-                    {
-                        "id": "meta",
-                        "title": "基本信息",
-                        "fields": [
-                            _field("name", "姓名", "name"),
-                            _field(
-                                "gender",
-                                "性别（可选）",
-                                "gender",
-                                "select",
-                                options=list(GENDER_OPTIONS),
-                            ),
-                            _field("occupation", "职业", "occupation"),
-                            _field("age", "年龄", "age", "number", min=1, max=120),
-                        ],
-                    },
-                    {
-                        "id": "characteristics",
-                        "title": "属性",
-                        "fields": [
-                            _field(
-                                key,
-                                f"{key.upper()} "
-                                f"{COC_CHARACTERISTIC_LABELS.get(key, '')}",
-                                f"characteristics.{key}",
-                                "number",
-                                min=1,
-                                max=99,
-                            )
-                            for key in COC_CHARACTERISTICS
-                        ],
-                    },
-                    {
-                        "id": "skills",
-                        "title": "技能（职业点 / 兴趣点）",
-                        "fields": self._coc_skill_fields(
-                            (sheet or {}).get("characteristics") or {}
-                        ),
-                    },
-                    {
-                        "id": "background",
-                        "title": "背景",
-                        "fields": [
-                            _field(
-                                "personal_description",
-                                "人物描述",
-                                "background.personal_description",
-                                "textarea",
-                            ),
-                            _field(
-                                "ideology",
-                                "信念",
-                                "background.ideology",
-                                "textarea",
-                            ),
-                            _field(
-                                "secret_line",
-                                f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
-                                "secret_line",
-                                "textarea",
-                            ),
-                        ],
-                    },
-                ]
-            }
-        if slot == "dnd":
-            return {
-                "sections": [
-                    {
-                        "id": "meta",
-                        "title": "基本信息",
-                        "fields": [
-                            _field("name", "姓名", "name"),
-                            _field("race", "种族", "race"),
-                            _field("class", "职业", "class"),
-                            _field("level", "等级", "level", "number", min=1, max=20),
-                        ],
-                    },
-                    {
-                        "id": "abilities",
-                        "title": "属性",
-                        "fields": [
-                            _field(
-                                key,
-                                f"{key.upper()} " f"{DND_ABILITY_LABELS.get(key, '')}",
-                                f"abilities.{key}",
-                                "number",
-                                min=1,
-                                max=30,
-                            )
-                            for key in DND_ABILITIES
-                        ],
-                    },
-                    {
-                        "id": "skills",
-                        "title": "技能熟练",
-                        "fields": [
-                            _field(
-                                key,
-                                label,
-                                f"skills.{key}",
-                                "select",
-                                options=_skill_options(),
-                            )
-                            for key, label in DND_SKILLS
-                        ],
-                    },
-                    {
-                        "id": "background",
-                        "title": "背景",
-                        "fields": [
-                            _field("background", "背景故事", "background", "textarea"),
-                            _field(
-                                "secret_line",
-                                f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
-                                "secret_line",
-                                "textarea",
-                            ),
-                        ],
-                    },
-                ]
-            }
-        return {
-            "sections": [
-                {
-                    "id": "meta",
-                    "title": "基本信息",
-                    "fields": [_field("name", "姓名", "name")],
-                },
-                {
-                    "id": "attributes",
-                    "title": "属性",
-                    "fields": [
-                        _field(
-                            key,
-                            f"{key.upper()} " f"{CUSTOM_ATTRIBUTE_LABELS.get(key, '')}",
-                            f"attributes.{key}",
-                            "number",
-                            min=1,
-                            max=99,
-                        )
-                        for key in CUSTOM_ATTRIBUTES
-                    ],
-                },
-                {
-                    "id": "skills",
-                    "title": "技能",
-                    "fields": [
-                        _field(
-                            key,
-                            label,
-                            f"skills.{key}",
-                            "number",
-                            min=0,
-                            max=99,
-                        )
-                        for key, label in CUSTOM_SKILLS
-                    ],
-                },
-                {
-                    "id": "background",
-                    "title": "背景",
-                    "fields": [
-                        _field("story", "人物与背景", "story", "textarea"),
-                        _field(
-                            "secret_line",
-                            f"暗线（选填，仅自己 / Agent / {master_label} 可见）",
-                            "secret_line",
-                            "textarea",
-                        ),
-                    ],
-                },
-            ]
-        }
+        return character_form_for_slot(slot).form_for(
+            pack, sheet=sheet, master_label=master_label_for_slot(slot)
+        )
 
     def _character_dict(self, character: Character) -> dict[str, Any]:
         sheet = character.sheet_json or {}

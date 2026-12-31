@@ -262,8 +262,8 @@ class TurnSettlementService:
             detail = check.get("detail")
             if detail:
                 details.append(str(detail))
-            # 理智检定是伴随代价，不覆盖本轮主线检定的成败。
-            if state and str(check.get("kind") or "") != "sanity":
+            # 伴随检定不覆盖本轮主线检定的成败（由规则集在结果中声明）。
+            if state and not bool(check.get("auxiliary_check")):
                 states.append(str(state))
         return aggregate_states(states), "；".join(details)
 

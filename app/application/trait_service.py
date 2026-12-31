@@ -28,7 +28,7 @@ from app.domain.traits import (
 )
 from app.infrastructure.db.models import Room, RoomCharacter
 from app.infrastructure.db.repository import GameRepository
-from app.rulesets.custom_d100.common import active_sheet
+from app.domain.rulesets.spi import active_sheet_for as active_sheet
 
 
 class TraitRejected(ValueError):

@@ -40,7 +40,7 @@ class User(Base):
 
 
 class RuleSet(Base):
-    """规则系统目录（CoC / DnD / 自定义）。"""
+    """规则系统目录（内核/规则适配层注册的三种规则系统）。"""
 
     __tablename__ = "ruleset"
 
@@ -83,7 +83,7 @@ class RuleSetVersion(Base):
 
 
 class Profile(Base):
-    """账号下的独立档案：CoC / DnD / 自定义各一条。"""
+    """账号下的独立档案：每个规则模式一条。"""
 
     __tablename__ = "profile"
     __table_args__ = (
@@ -1419,6 +1419,228 @@ class LlmBudgetAlert(Base):
     requested_max_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     effective_max_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class LlmopsDatasetVersion(Base):
+    """P2-2 评测数据集版本化：内容摘要可重复、版本递增、激活切换。"""
+
+    __tablename__ = "llmops_dataset_version"
+    __table_args__ = (
+        UniqueConstraint("dataset_key", "version", name="uq_llmops_dataset_key_version"),
+        Index("ix_llmops_dataset_key_status", "dataset_key", "status"),
+        Index("ix_llmops_dataset_digest", "digest"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    dataset_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    item_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    note: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_by: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class LlmopsBaselineVersion(Base):
+    """P2-2 评测基线版本化：绑定数据集版本、模型、指标与阈值快照。"""
+
+    __tablename__ = "llmops_baseline_version"
+    __table_args__ = (
+        UniqueConstraint("baseline_key", "version", name="uq_llmops_baseline_key_version"),
+        Index("ix_llmops_baseline_key_status", "baseline_key", "status"),
+        Index("ix_llmops_baseline_digest", "digest"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    baseline_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    dataset_version_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    provider: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    mock: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_path: Mapped[str] = mapped_column(String(400), default="", nullable=False)
+    metrics_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    thresholds_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    hard_pass: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    sample_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    generated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="candidate", nullable=False)
+    note: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class LlmopsRubricCalibration(Base):
+    """P2-2 rubric evaluator 校准与隔离记录（失败关闭，需人工复核）。"""
+
+    __tablename__ = "llmops_rubric_calibration"
+    __table_args__ = (
+        Index("ix_llmops_rubric_cal_key_created", "calibration_key", "created_at"),
+        Index("ix_llmops_rubric_cal_passed", "passed", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    calibration_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    evaluator_model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    generator_model: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    dataset_version_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    sample_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    agreement_rate: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mae: Mapped[float | None] = mapped_column(Float, nullable=True)
+    winner_agreement: Mapped[float | None] = mapped_column(Float, nullable=True)
+    passed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    isolation_ok: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    blind: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    visible_only: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    report_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    sample_ids_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(24), default="pending_review", nullable=False
+    )
+    reviewer: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    review_note: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class LlmopsCanaryExperiment(Base):
+    """P2-2 在线 canary 实验：稳定分桶、候选流量与自动回滚阈值。"""
+
+    __tablename__ = "llmops_canary_experiment"
+    __table_args__ = (
+        UniqueConstraint("experiment_id", name="uq_llmops_canary_experiment_id"),
+        Index("ix_llmops_canary_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    experiment_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    baseline_version_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    candidate_version_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    baseline_label: Mapped[str] = mapped_column(
+        String(64), default="baseline", nullable=False
+    )
+    candidate_label: Mapped[str] = mapped_column(
+        String(64), default="candidate", nullable=False
+    )
+    traffic_percent: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    thresholds_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="running", nullable=False)
+    rollback_reason: Mapped[str] = mapped_column(
+        String(300), default="", nullable=False
+    )
+    note: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    rolled_back_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    promoted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    stopped_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class LlmopsCanaryObservation(Base):
+    """P2-2 canary 观测样本（按实验+变体聚合用于自动回滚判断）。"""
+
+    __tablename__ = "llmops_canary_observation"
+    __table_args__ = (
+        Index("ix_llmops_canary_obs_exp_variant", "experiment_id", "variant"),
+        Index("ix_llmops_canary_obs_created", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    experiment_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    variant: Mapped[str] = mapped_column(String(64), nullable=False)
+    unit_id: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    passed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    hard_failed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    error: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    metrics_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class LlmopsEvalJob(Base):
+    """P2-2 持久化评测任务：额度不足排队等待，恢复后继续执行。"""
+
+    __tablename__ = "llmops_eval_job"
+    __table_args__ = (
+        Index("ix_llmops_eval_job_status_avail", "status", "available_at", "priority"),
+        Index("ix_llmops_eval_job_kind_status", "kind", "status"),
+        UniqueConstraint("idempotency_key", name="uq_llmops_eval_job_idempotency"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    payload_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="queued", nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    quota_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    quota_cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    quota_reason: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    last_error: Mapped[str] = mapped_column(String(600), default="", nullable=False)
+    result_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    available_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    locked_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    locked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class LlmopsThresholdReview(Base):
+    """P2-2 基线校准阈值复核记录：应用/保持均留痕，不静默改阈值。"""
+
+    __tablename__ = "llmops_threshold_review"
+    __table_args__ = (
+        Index("ix_llmops_threshold_review_key_created", "baseline_key", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    baseline_key: Mapped[str] = mapped_column(String(64), default="all", nullable=False)
+    calibration_snapshot_json: Mapped[dict] = mapped_column(
+        JSON, default=dict, nullable=False
+    )
+    changes_json: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    decision: Mapped[str] = mapped_column(String(24), default="kept", nullable=False)
+    note: Mapped[str] = mapped_column(String(300), default="", nullable=False)
+    reviewer: Mapped[str] = mapped_column(String(80), default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )

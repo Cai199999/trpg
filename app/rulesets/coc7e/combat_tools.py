@@ -54,7 +54,8 @@ from app.domain.coc_madness import (
     pick_long_term,
     schedule_bout,
 )
-from app.application.madness_service import MadnessService
+from app.rulesets.coc7e.madness_service import MadnessService
+from app.domain.ruleset_profiles import supports_capability
 from app.domain.item_visibility import (
     item_capacity,
     public_item_visible,
@@ -85,7 +86,7 @@ from app.tools.policy import (
     ToolPolicyGuard,
     visible_tool_names,
 )
-from app.application.keeper_policy import (
+from app.rulesets.coc7e.keeper_policy import (
     all_behavior_flag_names,
     apply_failure_forward,
     behavior_flag_names,
@@ -169,10 +170,10 @@ def _dice_rng(seed: int):
     return registry_module.DiceRng(seed)
 
 
-class CombatToolPlugin:
+class CocCombatToolPlugin:
     """CoC 战斗、急救、理智/神话等战斗相关工具插件"""
 
-    plugin_id = "combat"
+    plugin_id = "coc_combat"
     handler_keys = ('coc_combat_start', 'coc_attack', 'coc_combat_end_turn', 'coc_combat_end', 'coc_psychoanalysis', 'coc_death_save', 'coc_first_aid', 'coc_mythos_gain')
     handler_methods = (
         '_coc_combat_state',
@@ -541,7 +542,7 @@ class CombatToolPlugin:
             if effect.get("rejected"):
                 first = effect["rejected"][0]
                 raise ValueError(first.get("reason", "伤害被拒绝"))
-            conditions_info = self._apply_combat_conditions(
+            conditions_info = self._after_effect_applied(
                 ctx,
                 effect.get("applied") or [],
                 room_character=room_character,
@@ -580,7 +581,7 @@ class CombatToolPlugin:
         }
 
     def _handle_coc_combat_start(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
+        if not supports_capability(ctx.ruleset.descriptor, "coc_tools"):
             raise ValueError("只有 CoC 规则支持该战斗工具")
         state = self._scene_state(ctx)
         existing = state.get("combat")
@@ -720,7 +721,7 @@ class CombatToolPlugin:
         }
 
     def _handle_coc_attack(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
+        if not supports_capability(ctx.ruleset.descriptor, "coc_tools"):
             return self._run_check(
                 ctx, {**args, "kind": "attack"}, hidden=False
             )
@@ -853,7 +854,7 @@ class CombatToolPlugin:
         }
 
     def _handle_coc_combat_end_turn(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
+        if not supports_capability(ctx.ruleset.descriptor, "coc_tools"):
             raise ValueError("只有 CoC 规则支持该战斗工具")
         state, combat = self._coc_combat_state(ctx)
         actor, _current = self._coc_validate_party_turn(
@@ -890,7 +891,7 @@ class CombatToolPlugin:
         }
 
     def _handle_coc_combat_end(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
+        if not supports_capability(ctx.ruleset.descriptor, "coc_tools"):
             raise ValueError("只有 CoC 规则支持该战斗工具")
         state = self._scene_state(ctx)
         combat = state.get("combat")
@@ -911,7 +912,7 @@ class CombatToolPlugin:
 
     def _handle_coc_psychoanalysis(self, ctx: GameContext, args: dict) -> dict:
         """精神分析治疗：每日一次，成功可恢复长期疯狂并回复少量 SAN。"""
-        if ctx.ruleset.descriptor.id != "coc7e":
+        if not supports_capability(ctx.ruleset.descriptor, "coc_tools"):
             raise ValueError("只有 CoC 规则支持精神分析")
         actor_key = str(args.get("actor") or "").strip()
         if actor_key.startswith("pc:"):
@@ -1018,7 +1019,7 @@ class CombatToolPlugin:
         if isinstance(target_sheet.get("combat"), dict):
             target_sheet["combat"]["conditions"] = list(conditions)
         self.repo.update_character(ctx.session, target_rc, target_sheet)
-        if self.madness.sync_state_flags(ctx.session, ctx.room, state):
+        if MadnessService(self.repo).sync_state_flags(ctx.session, ctx.room, state):
             self._save_scene_state(ctx, state)
         payload = {
             "actor": {"name": actor_name},
@@ -1136,7 +1137,7 @@ class CombatToolPlugin:
         return payload
 
     def _handle_coc_first_aid(self, ctx: GameContext, args: dict) -> dict:
-        if ctx.ruleset.descriptor.id != "coc7e":
+        if not supports_capability(ctx.ruleset.descriptor, "coc_tools"):
             raise ValueError("只有 CoC 规则支持急救")
         actor_key = str(args.get("actor") or "").strip()
         if actor_key.startswith("pc:"):

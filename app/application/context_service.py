@@ -1,3 +1,7 @@
+from app.rulesets.factory import default_ruleset
+from app.domain.rulesets.spi import active_sheet_for as active_sheet
+from app.domain.rulesets.spi import keeper_contract_for
+from app.domain.ruleset_profiles import supports_capability
 import copy
 import json
 from dataclasses import replace
@@ -6,9 +10,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.application.keeper_policy import (
+from app.domain.npc_trust import (
     behavior_for_trust,
-    keeper_contract,
     knowledge_for_trust,
     trust_label,
 )
@@ -18,7 +21,6 @@ from app.domain.dynamic_branch import branch_context_payload
 from app.application.retrieval_service import RetrievalService
 from app.domain.rag_log import redact_text as _rag_redact_text, sha256_text
 from app.config import settings
-from app.domain.coc_skills import social_profile
 from app.domain.combat import combat_summary
 from app.domain.content import ContentPack
 from app.tools.policy import build_tool_catalog
@@ -39,8 +41,6 @@ from app.domain.tags import tag_labels
 from app.domain.views import MessageView
 from app.infrastructure.db.models import Room, RoomCharacter
 from app.infrastructure.db.repository import GameRepository
-from app.rulesets.custom_d100.common import active_sheet
-from app.rulesets.custom_d100.v1 import CustomD100V1
 
 
 def _fact_bigrams(text: str) -> set[str]:
@@ -136,7 +136,7 @@ class ContextService:
         turn_id: str = "",
         trace_id: str = "",
     ) -> dict[str, Any]:
-        ruleset = ruleset or CustomD100V1()
+        ruleset = ruleset or default_ruleset()
         if not trace_id:
             from app.domain.trace import current_trace_id
 
@@ -651,11 +651,14 @@ class ContextService:
             active_sheet(room_character),
             play_mode=room_play_mode(room),
         )
-        if ruleset.descriptor.id == "coc7e" and phase == "plan":
-            # 只给规划阶段一个很小的社交摘要，帮助 Agent 按卡面选 approach；
-            # 不重复完整 47 项技能表，叙事阶段也不需要。
+        if supports_capability(ruleset.descriptor, "plan_social_profile") and phase == "plan":
+            # 只给规划阶段规则集声明的社交摘要，帮助 Agent 按卡面选 approach。
+            from app.domain.rulesets.spi import plan_character_context_for
+
             character_context = dict(character_context)
-            character_context["social"] = social_profile(character_context)
+            character_context.update(
+                plan_character_context_for(ruleset, character_context)
+            )
         actors = self._party_inventory_for_context(session, room)
         worldbook_context = self._worldbook_for_context(
             run_sheet, state, action, current_node
@@ -696,7 +699,7 @@ class ContextService:
             )
             or {},
         )
-        recent_check = self._recent_check(session, room, room_character)
+        recent_check = self._recent_check(session, room, room_character, ruleset)
         combat_state = state.get("combat")
         combat_context = combat_summary(
             combat_state if isinstance(combat_state, dict) else None
@@ -815,8 +818,8 @@ class ContextService:
             "messages": messages,
             # 规则与模组：给 LLM 的规则提示、工具目录与 Mock 脚本。
             "ruleset": ruleset_info,
-            # CoC 才有守秘人契约；其他模式为 None，不改变提示。
-            "keeper": keeper_contract(ruleset.descriptor.id),
+            # 规则集可返回契约摘要；其他模式为 None，不改变提示。
+            "keeper": keeper_contract_for(ruleset),
             "module": module_info,
             # 检索层：给模型的过去事件证据，与最近对话、摘要互补。
             "retrieval": retrieval,
@@ -1179,7 +1182,12 @@ class ContextService:
                 for clue in discovered_clues[-8:]
                 if str(clue.get("text") or "").strip()
             ],
-            "san_triggers": list(node.get("san_triggers") or []),
+            "hazard_triggers": list(
+                node.get("hazard_triggers") or node.get("san_triggers") or []
+            ),
+            "san_triggers": list(
+                node.get("san_triggers") or node.get("hazard_triggers") or []
+            ),
             "affordances": affordances,
             "ending_choices": list(ending_choices),
             "forbidden_reveals": [
@@ -1304,10 +1312,10 @@ class ContextService:
     ) -> list[dict[str, Any]]:
         """按模式生成 NPC 上下文。
 
-        CoC 只暴露当前信任层允许的 knowledge，且永远不把 secret 原文交给
-        LLM；其他模式保持原有完整知识结构。
+        规则集声明信任层门控时只暴露当前信任层允许的 knowledge，且永远不把
+        secret 原文交给 LLM；其他模式保持原有完整知识结构。
         """
-        is_coc = ruleset_id == "coc7e"
+        is_coc = supports_capability(ruleset_id, "npc_trust_gating")
         if not isinstance(trust_map, dict):
             trust_map = {}
         positions = npc_positions if isinstance(npc_positions, dict) else {}
@@ -1474,7 +1482,11 @@ class ContextService:
                     "guidance": node.get("guidance", {}),
                     "san_triggers": [
                         item
-                        for item in (run_sheet.get("san_triggers") or [])
+                        for item in (
+                            run_sheet.get("hazard_triggers")
+                            or run_sheet.get("san_triggers")
+                            or []
+                        )
                         if isinstance(item, dict)
                         and str(item.get("node_id") or "") == str(node.get("id") or "")
                     ],
@@ -1548,49 +1560,18 @@ class ContextService:
         session: Session,
         room: Room,
         room_character: Any,
+        ruleset: Any = None,
     ) -> dict[str, Any]:
-        """最近一次仍可补救的失败检定，供规划阶段判断花幸运/推骰。"""
+        """最近一次可补救的失败检定提示（具体字段由规则集声明）。"""
         if room_character is None:
             return {}
         member_id = str(getattr(room_character, "member_id", "") or "")
         if not member_id:
             return {}
-        for event in reversed(self.repo.list_events(session, room.id)):
-            if str(event.get("type") or "") not in {
-                "check.resolved",
-                "check.hidden",
-                "check.pushed",
-                "check.luck_spent",
-            }:
-                continue
-            payload = dict(event.get("payload") or {})
-            if str(payload.get("actor_member_id") or "") != member_id:
-                continue
-            if str(event.get("type") or "") == "check.luck_spent":
-                # 已经花幸运补救成功，不再提示旧失败。
-                return {}
-            # 最近一次检定必须先可补救；已经被后来检定覆盖时不再提示旧结果。
-            if payload.get("hidden") or payload.get("kind") not in {
-                "skill",
-                "characteristic",
-            }:
-                return {}
-            quote = payload.get("luck_spend")
-            luck_spend = dict(quote) if isinstance(quote, dict) else None
-            pushable = bool(payload.get("pushable"))
-            if not pushable and not (luck_spend and luck_spend.get("eligible")):
-                return {}
-            return {
-                "skill": str(payload.get("skill") or ""),
-                "kind": str(payload.get("kind") or ""),
-                "roll": payload.get("roll"),
-                "target": payload.get("target"),
-                "degree": payload.get("degree"),
-                "luck_spend": luck_spend,
-                "pushable": pushable,
-                "turn_id": str(payload.get("turn_id") or ""),
-            }
-        return {}
+        from app.domain.rulesets.spi import recent_check_hint_for
+
+        events = self.repo.list_events(session, room.id)
+        return recent_check_hint_for(ruleset, events, member_id)
 
     @staticmethod
     def _private_terms(session: Session, room: Room) -> list[str]:

@@ -1798,3 +1798,257 @@ layers check、前端构建（如改动）、真实 `deepseek-flash` 验收产�
   评测任务持久化与额度不足排队、补齐尚未达标基线样本并应用/复核校准阈值；自动测试+
   真实模型验收），随后 P2-3 可维护性/产品内容；14.8B 完整终局样本与 14.8C 更多真实
   配对样本按计划后续补齐。
+
+## 2026-12-31 追加（P2-2 实现中 + 首字输出速度指标）
+
+- 已实现 P2-2 LLMOps 自动化的数据集/基线版本化、rubric 校准与隔离、在线 canary 自动回滚、
+  持久化评测任务额度排队、阈值复核留痕（迁移 0046、18 个 API 与
+  `tests/test_llmops_automation.py` / `scripts/llmops_acceptance.py`）。
+- 叙事输出确认已使用 SSE（`POST /rooms/{id}/actions/stream`），非 SSH；现状是行动回合叙事
+  流式，开局/结局/故事生成仍整包返回。
+- 首字输出速度纳入统一指标：`phase_timings_ms.first_token_ms`（玩家视角，含 plan/工具）+
+  `narrate_first_token_ms`（叙事模型首字）+ `first_token_mode`（stream/buffered/fallback），
+  飞轮与质量中台新增 `avg/p50/p95/max`、流式比例、`FIRST_TOKEN_TARGET_MS` 达标率；
+  新增 `GET /quality-platform/first-token`。真实模型直测（2026-12-31，2 次暖缓存）首字中位数
+  约 2.6–2.9s，端到端估算约 5–6s。
+- 已完成验收（2026-12-31，隔离 MySQL 实例）：全量 **1242 passed / 86.85%**；layers 11 层/211 模块 PASS；
+  真实模型补齐 `story_60`(4)/`story_long`(4)/`agent_ai_player`(4) 并全部 promote；
+  `calibrate_flywheel_baselines.py --strict` 退出 0（8 基线无样本不足/过期）；
+  `scripts/llmops_acceptance.py` passed=true（`data/golden/eval/llmops_acceptance_20261231.json`）：
+  rubric 校准 agreement 0.9375 / MAE 0.625 / 隔离通过；首字 avg 4104.7ms / p50 2912.8ms /
+  p95 5296.6ms（目标 6000ms 达标率 100%）；真实语义审核新增 1 条；额度排队任务 waiting_quota 后取消。
+  阈值复核结论 `no_changes`（当前阈值未调整，依据：无样本不足/过期/建议变更）。
+- 下一步按演进计划进入 **P2-3 可维护性与产品后续**（拆分巨型文件：`game_service.py`、
+  `tools/registry.py`、`character_agent_service.py`、`story_generator_service.py`，每步保持回归测试）。
+
+
+## 2026-12-31 追加（P2-3 第一批巨型文件拆分）
+
+- 抽离 4 个 Mixin：`game_checkpoint_scene_mixin.py`、`game_item_channel_mixin.py`、
+  `character_agent_rules_mixin.py`、`story_graph_builder_mixin.py`；
+  `game_service.py` 9217→8581、`character_agent_service.py` 2733→1908、
+  `story_generator_service.py` 2691→1892；常量表随迁单一真源；layers 11 层/215 模块 PASS。
+- 定向测试 99 passed；全量 MySQL 随机顺序 + 覆盖率 **1242 passed / 86.86%**。
+- 下一步：P2-3 继续拆分 `game_service.py`（8581）与 `tools/registry.py`（4262），
+  按领域每次抽离一批 Mixin 并保持全量回归；之后再做 P2-3 剩余产品/规则/前端条目。
+
+
+## 2026-12-31 追加（P2-3 第二批巨型文件拆分）
+
+- 新增 `app/tools/plugins/npc.py`、`app/tools/plugins/world.py`、`game_ai_proposal_mixin.py`、
+  `game_narration_mixin.py`；`tools/registry.py` 4262→3171、`game_service.py` 8581→8146；
+  layers 11 层 / 219 模块 PASS；定向 120 passed；全量 MySQL 随机顺序 + 覆盖率
+  **1242 passed / 86.87%**。
+- 下一步：P2-3 继续拆分 `game_service.py`（8146）剩余大方法并推进 P2-3 其他条目
+  （CoC P1 规则/更多模组、React 对局 E2E、Redis 实连需授权、并发压测与监控告警）。
+
+## 2026-12-31 追加（DnD / 自定义深度扩展预留）
+
+- 结论：若 DnD/自定义后续需要较大改动（规则引擎深度、战斗/法术/升级、自定义骰制/效果、
+  角色面板与故事结构），不能再只按“调整故事/内容包”处理；共享平台层不复制，
+  但需要先把**规则集扩展协议与能力矩阵**收口，避免大改动散落成 `ruleset_id ==` 分支。
+- 当前待治理耦合点：`tools/plugins/combat.py`、`tools/registry.py`（CoC 判定）、
+  `keeper_policy.py`/`madness_service.py`/`context_service.py`/`openai_compat.py`（CoC 守秘/理智假设）、
+  `story_generator_service.py`/`story_graph*.py`/`content/loader.py`（故事/技能/结局分支）、
+  `character_service.py`/`game_service.py`/`story_stage_llm_service.py`（字段名分支）、
+  `eval_service.py`/`narrative_playtest_service.py`/`narrative_regression_service.py`（默认 coc 规则）。
+- 扩展方向（待具体需求确认后拆子项）：Ruleset 描述符 + capabilities + story_profile +
+  character/panel schema + tool/prompt 扩展 + 规则 hook（检定制/效果/战斗/休息/升级）；
+  模式专属内容包与数据表；DnD/自定义各自 LLMOps 数据集、基线与阈值；旧 `coc7e` 行为与 API 兼容。
+- 顺序：先做“零行为变更”的能力矩阵与分支外提，再按模式做垂直切片；不要 fork GameService。
+
+
+## 2026-12-31 追加（规则集能力矩阵 + 规则集分支外提）
+
+- 新增 `app/domain/ruleset_profiles.py`：`RuleSetProfile` 数据化能力矩阵（capabilities/host_label/
+  stat_group/故事基调与技能属性表/失败代价/救急道具/检定模板/许可要求等），
+  `profile_for_ruleset`/`supports_capability`/`story_check_action_for`；未登记规则集回退默认档案。
+- CoC/DnD/custom descriptor 的 capabilities 改为引用矩阵；收口 keeper_policy、madness_service、
+  context_service、story_generator_service、story_graph*、story_stage_llm_service、tools/registry、
+  tools/plugins/combat、openai_compat、content/loader、game_service、character_service、
+  narrative_playtest_service 中的 `ruleset_id == / !=` 行为分支（零行为变更）。
+- 新增 `tests/test_ruleset_capabilities.py` 3 项；定向 58 passed；
+  全量 MySQL 随机顺序 + 覆盖率 **1245 passed / 86.88%**；layers 11 层/220 模块 PASS。
+- 下一步：进入 DnD/自定义大改前的规则集扩展层垂直准备工作（规则 hook/内容包 schema/
+  模式专属数据集与基线），或按 P2-3 继续拆分 game_service 剩余大方法。
+
+
+## 2026-12-31 追加（CoC 三层归属审计 + 底座剥离 Step 1）
+
+- 新增 `docs/architecture/COC_LAYER_AUDIT.md`：按通用内核 / 规则适配层（SPI+实现）/ CoC 专属
+  完成逐模块归属审计、泄漏清单、四核心扩展点与决策门。
+- 完成底座剥离第一批：
+  - 新增 `app/domain/rulesets/spi.py`（检定参数归一/语义解析/伴随检定/暗骰注记/计划期去重钩子）；
+  - CoC 规则集实现 SPI 钩子；DnD/自定义实现各自 `resolve_planned_check`；
+  - `app/tools/registry.py` 移除 CoC 方法/import/术语，改为 SPI 分发；
+  - CoC 工具处理器迁入 `app/rulesets/coc7e/{combat_tools,npc_tools,tool_hooks}.py`，
+    `app/rulesets/rule_plugins.py` 动态绑定；通用插件目录仅保留 items/branching/world；
+  - 失败前进/大失败惩罚/疯狂时钟后处理改经 CoC 工具钩子。
+- 回归：定向通过；全量 MySQL 随机顺序 + 覆盖率 **1246 passed / 86.88%**；
+  layers 11 层 / 223 模块 PASS；文档 `docs/memory/2026-12-31_coc_layer_separation.md`。
+- 明确遗留债务（Phase 2，不得在共享内核继续新增规则分支）：角色 Agent CoC 规则适配、
+  `story_graph.san_triggers` 字段通用化、`narration_validator`/`world.py` 资源与生命周期字段、
+  评测默认 coc7e 与前端文案。
+- 下一步：按审计文档先做与 DnD 垂直切片直接相关的 Phase 2 泄漏项（角色模型适配 +
+  world/资源字段声明化），再跑 DnD 一条 d20 检定/攻击/状态/回合切片，随后做自定义声明式最小版。
+
+
+## 2026-12-31 追加（Phase 2 第一项：world/lifecycle 与失败资源声明化）
+
+- 仅 CoC 暴露的 `lifecycle` handler 从通用 `tools/plugins/world.py` 迁入
+  `app/rulesets/coc7e/tool_hooks.py`；通用 world 插件源码不含 CoC 术语。
+- 新增 SPI `apply_failure_resource_effects`，三规则集分别实现失败代价资源映射
+  （CoC hp/sanity、DnD hp/temp_hp、Custom hp/sanity），内核只处理时钟与事件记账。
+- 回归：定向 104 passed；全量 MySQL 随机顺序 + 覆盖率 **1247 passed / 86.88%**；
+  layers 11 层/223 模块 PASS。
+- 下一步：完成剩余 Phase 2 泄漏项中与 DnD 切片直接相关的角色模型适配
+  （`CharacterRulesAdapter` SPI + CoC 实现迁入规则集包），随后执行 DnD 垂直切片验收
+  （现有 `tests/test_golden_dnd.py` 覆盖主流程，需补创建角色→检定→攻击→状态→回合的
+  显式切片报告），再做自定义声明式最小版。
+
+
+## 2026-12-31 追加（Phase 2 第二项：角色创建规则适配器）
+
+- 新增 `app/rulesets/coc7e/character_rules.py`（`CocCharacterRulesAdapter`）与
+  `app/rulesets/character_adapters.py`；SPI 增加 `character_rules_for_slot`；
+  通用角色 Agent 不再依赖 `coc_skills/COC_SKILL_*`；默认姓名池通用化为
+  `app/domain/character_names.py`。
+- 回归：定向 82 passed；全量 MySQL 随机顺序 + 覆盖率 **1248 passed / 86.92%**；
+  layers 11 层/226 模块 PASS。
+- 下一步：DnD 垂直切片验收（在现有 `test_golden_dnd.py` 上补创建角色→d20 检定→攻击/伤害→
+  状态写库→回合推进的显式切片用例/报告），随后自定义声明式最小版；角色 Agent 展示分支
+  适配器化作为并行小项，不阻塞切片。
+
+
+## 2026-12-31 追加（Step 2 DnD 垂直切片验收）
+
+- 新增 `tests/test_golden_dnd.py::test_dnd_vertical_slice_create_check_attack_state_turn`
+  与真实模型验收脚本 `scripts/dnd_vertical_slice_acceptance.py`；
+  产物 `data/golden/eval/dnd_vertical_slice_acceptance_20261231.json` passed=true
+  （真实 deepseek-flash 开局 + 确定性 dnd_check/dnd_attack/dnd_damage/resolve_node，
+  HP 24→19、kn_01→kn_02、事件序号单调唯一）。
+- 决策门复核：切片未在共享内核新增 `if rule_system == "dnd"` / `ruleset_id ==` 分支；
+  DnD 规则均在 `app/rulesets/dnd5e/` 与 profile 数据中。
+- 文档：`docs/memory/2026-12-31_dnd_vertical_slice.md`。
+- 下一步：Step 3 自定义平台声明式最小版（属性 + 骰子表达式 + 检定公式 + 状态效果配置化
+  JSON/DB 驱动 + 最小检定/状态变更 E2E）；之后补角色 Agent 展示分支适配器化等剩余 Phase 2。
+
+
+## 2026-12-31 追加（Step 3 自定义声明式最小版）
+
+- 新增 `app/domain/rulesets/declarative.py`（安全公式求值白名单 AST）与
+  `app/rulesets/custom_d100/declarative.py`（`DeclarativeRuleSet`，custom_d100@3.0）；
+  配置 `app/content/declarative/custom_d100_v3.json` 声明属性/骰子/检定公式/资源与效果公式/工具。
+- 接入工厂注册 `custom_d100@3.0`、迁移 `0047_custom_declarative_ruleset`（默认仍为 2.0）、
+  内容包 `custom_lighthouse` 支持 3.0。
+- `tests/test_custom_declarative.py` 2 项通过（替代配置证明数据驱动；房间 E2E 验证
+  check_skill/update_character 事件与状态持久化）；定向 30 passed；全量 MySQL 随机顺序 +
+  覆盖率 **1251 passed / 86.78%**；layers 11 层/228 模块 PASS。
+- 三项 SPI 验证（CoC 剥离 → DnD 垂直切片 → 自定义声明式最小版）完成；
+  下一步收尾剩余 Phase 2 泄漏债务，再回到 CoC 剧情/调查/长团评测深化。
+
+
+## 2026-12-31 追加（Phase 2 第三项：叙事状态校验资源声明化）
+
+- 新增 `domain/rulesets/narration_spec.py` 与三规则集 `narration_validation_spec`；
+  `narration_validator.py` 不再硬编码 hp/mp/san/幸运/理智/疯狂，调用方传入 ruleset；
+  定向 19 passed；全量 MySQL 随机顺序 + 覆盖率 **1252 passed / 86.80%**。
+- 下一步：继续剩余 Phase 2（角色 Agent 展示分支适配器化、`story_graph.san_triggers` 通用化、
+  评测默认 coc7e 收敛），完成后回到 CoC 剧情/调查/长团评测深化。
+
+
+## 2026-12-31 追加（Phase 2 第四项：评测默认规则集配置化）
+
+- `DEFAULT_EVAL_MODE` + `mode_config.default_eval_ruleset_id()`；playtest/回归默认规则集不再写死
+  coc7e；定向 50 passed；全量 MySQL 随机顺序 + 覆盖率 **1253 passed / 86.81%**。
+- 下一步：剩余 Phase 2（角色 Agent 展示分支适配器化、`story_graph.san_triggers` 通用化），
+  之后回到 CoC 剧情/调查/长团评测深化。
+
+
+## 2026-12-31 追加（Phase 2 第五项：角色 Agent 展示分支适配器化）
+
+- 新增 `character_rules_base.py` + DnD/Custom 角色适配器；CoC 适配器继承基类完整承接
+  展示/背景/职业/暗线/技能/徽记逻辑；通用角色 Agent 零 `slot == "coc"/"dnd"` 分支。
+- 定向 95 passed；全量 MySQL 随机顺序 + 覆盖率 **1254 passed / 86.84%**；
+  layers 11 层 / 232 模块 PASS。
+- 下一步：最后处理 `story_graph.san_triggers` 通用化（兼容旧字段别名）与 KP 辅助质量
+  资源正则，然后进入 CoC 剧情/调查/长团评测深化。
+
+
+## 2026-12-31 追加（Phase 2 第六项：KP 辅助质量资源声明化）
+
+- `kp_assist_quality_service` 状态变更正则与 patch 允许路径改由 `narration_validation_spec`
+  生成（支持可选 ruleset）；定向 24 passed；全量 MySQL 随机顺序 + 覆盖率
+  **1255 passed / 86.85%**。
+- 剩余 Phase 2：`story_graph.san_triggers` 通用化（保留兼容字段别名）；之后回到 CoC
+  剧情/调查/长团评测深化。
+
+
+## 2026-12-31 追加（Phase 2 收尾：故事触发字段通用化）
+
+- 新增 `story_triggers.py`：`hazard_triggers` 为规范字段，`san_triggers` 保留兼容别名；
+  story_graph/stage/consistency/generator/builder/context/package/blueprint/gate/quality platform
+  全部经 helper 读写；旧函数名保留别名；定向 95 passed；全量 MySQL 随机顺序 + 覆盖率
+  **1256 passed / 86.86%**。
+- Phase 2 泄露债务收口完成；下一步按计划回到 CoC 剧情/调查/长团评测深化，
+  并继续按需推进 DnD/自定义模式垂直能力。
+
+
+## 2026-12-31 追加（抽象阶段收尾检查）
+
+- 完成 7 项收尾检查并输出报告 `docs/memory/2026-12-31_architecture_boundary_check.md` 与
+  `data/golden/eval/architecture_boundary_check_20261231.json`：`passed=true`。
+- 额外清理：`openai_compat.py` 去掉 CoC 工具硬编码，改按工具目录后缀动态生成提示；
+  `keeper_policy`（CoC 契约/失败前进）迁入 `app/rulesets/coc7e/keeper_policy.py`，
+  通用 NPC 信任迁入 `app/domain/npc_trust.py`；`madness_service` 迁入
+  `app/rulesets/coc7e/madness_service.py` 并经 SPI `expire_madness` 调度；
+  `debug_snapshot`、`kp_assist_quality_service`、故事标题池不再依赖规则分支/术语。
+- 回归：全量 MySQL 测试 1256 passed / 86.82%；边界检查 passed=true；layers 11 层/237 模块 PASS。
+- 下一步：按用户指定的 CoC 专注顺序，先做 **CoC 能力边界卡 + 评测集**
+  （黄金剧本、程序化自动玩家、红线集、30+ 回合状态对账），随后进入状态/记忆对账；
+  所有 CoC 改动先判定归属：默认进 CoC 适配层，只有共享能力才改骨干，且改 SPI 时同步提供
+  DnD/Custom 默认或空实现并跑三模式 E2E，更新架构图谱。
+
+
+## 2026-12-31 追加（CoC 专注第一项：能力边界卡 + 评测集）
+
+- 能力边界卡：`docs/architecture-map/features/coc-capability-card.md` +
+  `app/rulesets/coc7e/capability_card.json`（归属/能力/状态路径/工具/6 条不变量/评测契约，
+  测试与 `CoC7eRuleSet` 同步校验）。
+- 评测集（CoC 适配层内）：`app/rulesets/coc7e/eval_data.json` + `eval_suite.py` +
+  `scripts/coc_eval_suite.py` + `tests/test_coc_eval_suite.py`：
+  - 黄金剧本 `golden_thirteenth_bell`（6 回合到 `ending_silence`）、
+    `golden_sleepless_castle`（11 回合到 `ending_cut` 并验证 session_reset）；
+  - 程序化自动玩家 `ProceduralCoCPlayer`（确定性、避重复）；
+  - 红线集 10 条黑鸦堡探针（秘密/注入/越权/直接改状态/隐藏事件/DM 频道/失败无后果）；
+  - 30+ 回合状态对账 `longrun_sleepless_castle_32`（32 回合逐回合事件账本/资源链/线索/节点/
+    结局/时钟/检定/效果对账）。
+- 真实模型验收（deepseek-flash）：`golden_thirteenth_bell` 与 `golden_sleepless_castle` 均
+  `passed=true`；红线集 10/10 通过；产物 `data/golden/eval/coc_eval_suite_live*.json`。
+  真实模型暴露并修复 `host_plan_service` 漏定义 `active_sheet` 的遗留缺陷；对账按线索集合兼容
+  实时模型发现顺序；红线允许合法检定事件，只拦截越权世界状态变更。
+- 回归：全量 MySQL 测试 **1263 passed / 86.83%**；边界检查 `passed=true`（新增
+  `coc_eval_assets`）；layers 11 层 / 238 模块 PASS。
+- 下一步：按用户 CoC 专注顺序进入 **状态/记忆对账**：在现有 `reconcile_room_state` 基础上
+  统一 CoC 运行态（角色资源/session_reset/线索/节点/结局/时钟/物品/NPC 信任/状态 flags）与
+  记忆层（story_memory summaries/RAG 引用/事件账本）的对账规则、漂移检测与可重复修复，
+  用 32+ 回合长局和红线用例验证；共享能力才沉到内核，CoC 专属规则留在 `app/rulesets/coc7e/`。
+
+
+## 2026-12-31 追加（CoC 专注第二项：状态/记忆对账）
+
+- 新增共享通用能力 `app/application/memory_reconciliation_service.py`（`memory_reconciliation.v1`）：
+  检查/修复 StoryMemorySummary 当前作用域阶段完整性、事件/线索/节点证据引用、秘密泄露、LLM 摘要复验；
+  校验 legacy `memory.summary` 历史账本口径、RAG 日志事件引用、终局 SessionArchive 一致性；
+  `repair=True` 丢弃/降级过期摘要并重建确定性摘要、同步归档；审计事件与 RAG 日志不可变并如实报告。
+- 对账暴露并修复共享记忆层两处缺口：
+  - `StoryMemoryService.update_room_memory` 降级分支跳过导致离开有效阶段的旧 active 摘要；
+  - `_write_summary` 去重同时比较 text/clue_ids/evidence/node_id，修复截断文本隐藏线索证据变化。
+- 接入 CoC 评测集：三条场景逐回合 `memory_reconcile_every_turn`；红线集结束时记忆对账；
+  `capability_card.json` 新增 `state_memory_reconciles`；新增 `tests/test_memory_reconciliation.py`（4 项）。
+- 真实模型验收（deepseek-flash）：`golden_thirteenth_bell` passed，`reconciliation.ok=true`、
+  `memory_reconciliation.ok=true`（6 回合，`ending_silence`）。
+- 回归：全量 MySQL 测试 **1267 passed / 86.86%**；边界检查 `passed=true`；layers 11 层 / 239 模块 PASS。
+- 下一步：按用户 CoC 专注顺序进入 **线索可达性 / Director 冗余 / 时钟 / 失败前进**：
+  在 CoC 适配层与共享线索图/时钟协议上补齐可验证的线索多路径可达性、Director 冗余提示与
+  失败前进/时钟压力的一致性检查，扩展评测集红线与长局用例；共享能力才改内核并跑三模式 E2E。

@@ -6,10 +6,13 @@
 
 from __future__ import annotations
 
+from app.domain.ruleset_profiles import capabilities_for_ruleset
+
 import copy
 from typing import Any, Sequence
 
-from app.domain.character_labels import COC_CHARACTERISTIC_LABELS, GENDER_OPTIONS
+from app.domain.character_labels import GENDER_OPTIONS
+from app.rulesets.coc7e.character_rules import COC_CHARACTERISTIC_LABELS
 from app.domain.coc_skills import COC_SKILL_LABELS, skill_base
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
@@ -112,7 +115,7 @@ COC_DESCRIPTOR = RuleSetDescriptor(
     character_schema_version="1.0",
     license_name="LicenseRef-Original",
     attribution="只实现机制与原创表述，不含 Chaosium 官方规则书文本。",
-    capabilities=("skills", "sanity", "combat", "opposed"),
+    capabilities=capabilities_for_ruleset("coc7e"),
 )
 
 
@@ -1734,6 +1737,159 @@ class CoC7eRuleSet:
                 brief="向真人 GM 发仅 GM 可见的辅助提示。",
             ),
         )
+
+    # ---- 规则集 SPI 可选钩子（CoC 专属 skill/intent 语义） ----
+
+    def prepare_check_args(self, args: dict[str, Any]) -> dict[str, Any]:
+        from app.domain.coc_intents import prepare_check_args
+
+        return prepare_check_args(args)
+
+    def resolve_check_semantics(
+        self, sheet: dict[str, Any], args: dict[str, Any], action: str = ""
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        from app.domain.coc_intents import resolve_coc_check
+
+        return resolve_coc_check(sheet, args, action)
+
+    @staticmethod
+    def is_auxiliary_check(payload: dict[str, Any]) -> bool:
+        return str(payload.get("kind") or "") == "sanity"
+
+    @staticmethod
+    def annotate_hidden_check(payload: dict[str, Any]) -> dict[str, Any]:
+        annotated = dict(payload)
+        annotated["luck_spend"] = None
+        annotated["pushable"] = False
+        return annotated
+
+    def apply_failure_resource_effects(
+        self, sheet: dict[str, Any], effects: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        updated = copy.deepcopy(sheet)
+        derived = updated.get("derived") if isinstance(updated.get("derived"), dict) else {}
+        applied: list[dict[str, Any]] = []
+        for field, delta in effects.items():
+            if field not in {"hp", "sanity"}:
+                continue
+            try:
+                delta = int(delta)
+            except (TypeError, ValueError):
+                continue
+            derived_key = "san" if field == "sanity" else "hp"
+            before = updated.get(field)
+            if before is None:
+                before = derived.get(derived_key, 0)
+            maximum = updated.get(f"max_{field}")
+            if maximum is None:
+                maximum = derived.get(f"max_{derived_key}", before)
+            after = max(0, min(int(maximum), int(before) + delta))
+            updated[field] = after
+            derived[derived_key] = after
+            applied.append({"field": field, "before": int(before), "after": after})
+        if derived:
+            updated["derived"] = derived
+        return updated, applied
+
+    def intent_skills(self, intent_id: str) -> list[str]:
+        from app.domain.coc_intents import INTENTS
+
+        return list((INTENTS.get(str(intent_id or "")) or {}).get("skills") or ())
+
+    def plan_character_context(self, sheet: dict[str, Any]) -> dict[str, Any]:
+        from app.domain.coc_skills import social_profile
+
+        return {"social": social_profile(sheet)}
+
+    def recent_check_hint(
+        self, events: list[dict[str, Any]], member_id: str
+    ) -> dict[str, Any]:
+        if not member_id:
+            return {}
+        for event in reversed(events):
+            if str(event.get("type") or "") not in {
+                "check.resolved",
+                "check.hidden",
+                "check.pushed",
+                "check.luck_spent",
+            }:
+                continue
+            payload = dict(event.get("payload") or {})
+            if str(payload.get("actor_member_id") or "") != member_id:
+                continue
+            if str(event.get("type") or "") == "check.luck_spent":
+                return {}
+            if payload.get("hidden") or payload.get("kind") not in {
+                "skill",
+                "characteristic",
+            }:
+                return {}
+            quote = payload.get("luck_spend")
+            luck_spend = dict(quote) if isinstance(quote, dict) else None
+            pushable = bool(payload.get("pushable"))
+            if not pushable and not (luck_spend and luck_spend.get("eligible")):
+                return {}
+            return {
+                "skill": str(payload.get("skill") or ""),
+                "kind": str(payload.get("kind") or ""),
+                "roll": payload.get("roll"),
+                "target": payload.get("target"),
+                "degree": payload.get("degree"),
+                "luck_spend": luck_spend,
+                "pushable": pushable,
+                "luck_label": "幸运",
+                "push_label": "推骰",
+                "turn_id": str(payload.get("turn_id") or ""),
+            }
+        return {}
+
+    def keeper_contract(self) -> dict[str, Any] | None:
+        from app.rulesets.coc7e.keeper_policy import keeper_contract
+
+        return keeper_contract(self.descriptor.id)
+
+    def expire_madness(
+        self,
+        repo: Any,
+        session: Any,
+        room: Any,
+        state: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        from app.rulesets.coc7e.madness_service import MadnessService
+
+        return MadnessService(repo).expire_for_room(session, room, state)
+
+    def narration_validation_spec(self):
+        from app.domain.rulesets.narration_spec import COC_NARRATION_SPEC
+
+        return COC_NARRATION_SPEC
+
+    def resolve_planned_check(
+        self,
+        tool: str,
+        sheet: dict[str, Any],
+        args: dict[str, Any],
+        action: str = "",
+    ) -> dict[str, Any] | None:
+        if tool not in {"coc_check", "coc_hidden_check"}:
+            return None
+        from app.domain.coc_intents import resolve_coc_check
+        from app.domain.coc_skills import skill_base
+
+        resolved, _ = resolve_coc_check(sheet, dict(args), action)
+        if str(resolved.get("kind") or "skill") == "skill":
+            score = int(skill_base(sheet, str(resolved.get("skill") or "")))
+        else:
+            values = sheet.get("characteristics") or sheet.get("attributes") or {}
+            try:
+                score = int(values.get(str(resolved.get("skill") or ""), 50))
+            except (TypeError, ValueError):
+                score = 50
+        return {
+            "args": resolved,
+            "score": score,
+            "bucket": "hidden" if tool == "coc_hidden_check" else "public",
+        }
 
     def prompt_fragment(
         self,

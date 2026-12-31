@@ -1,19 +1,19 @@
-"""工具处理器插件注册表（P1-2）。
+"""通用工具处理器插件注册表。
 
-每个插件以 Mixin 形式挂载到 `ToolRegistry`，核心基础工具仍留在 registry；
-后续新增工具域只需在同一目录新增插件并在 `PLUGIN_MIXINS` 注册。
+通用插件（不依赖特定规则系统）以 Mixin 挂载到 `ToolRegistry`；
+规则集专属处理器放在 `app/rulesets/<ruleset>/`，由组合根动态绑定。
 """
 
 from __future__ import annotations
 
 from app.tools.plugins.branching import BranchingToolPlugin
-from app.tools.plugins.combat import CombatToolPlugin
 from app.tools.plugins.items import ItemClueToolPlugin
+from app.tools.plugins.world import WorldToolPlugin
 
 PLUGIN_MIXINS = (
-    CombatToolPlugin,
     ItemClueToolPlugin,
     BranchingToolPlugin,
+    WorldToolPlugin,
 )
 PLUGIN_IDS = tuple(
     str(getattr(plugin, "plugin_id", plugin.__name__))
@@ -22,7 +22,9 @@ PLUGIN_IDS = tuple(
 
 
 def tool_plugin_summary() -> list[dict[str, object]]:
-    return [
+    from app.rulesets.rule_plugins import rule_tool_plugin_summaries
+
+    generic = [
         {
             "plugin_id": str(getattr(plugin, "plugin_id", plugin.__name__)),
             "handler_keys": list(getattr(plugin, "handler_keys", ())),
@@ -30,3 +32,4 @@ def tool_plugin_summary() -> list[dict[str, object]]:
         }
         for plugin in PLUGIN_MIXINS
     ]
+    return generic + rule_tool_plugin_summaries()

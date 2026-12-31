@@ -1,0 +1,138 @@
+{
+  "schema_version": "architecture_boundary_check.v1",
+  "leak_findings": [],
+  "mode_branch_findings": [],
+  "spi_coverage": {
+    "coc": {
+      "core": {
+        "character_schema": true,
+        "validate_character": true,
+        "initial_character": true,
+        "resolve_check": true,
+        "apply_effects": true,
+        "build_panel": true,
+        "tool_specs": true,
+        "prompt_fragment": true
+      },
+      "optional": {
+        "narration_validation_spec": true,
+        "resolve_planned_check": true,
+        "apply_failure_resource_effects": true
+      },
+      "character_adapter": "CocCharacterRulesAdapter",
+      "form_adapter": "CoCFormAdapter"
+    },
+    "dnd": {
+      "core": {
+        "character_schema": true,
+        "validate_character": true,
+        "initial_character": true,
+        "resolve_check": true,
+        "apply_effects": true,
+        "build_panel": true,
+        "tool_specs": true,
+        "prompt_fragment": true
+      },
+      "optional": {
+        "narration_validation_spec": true,
+        "resolve_planned_check": true,
+        "apply_failure_resource_effects": true
+      },
+      "character_adapter": "DndCharacterRulesAdapter",
+      "form_adapter": "DnDFormAdapter"
+    },
+    "custom": {
+      "core": {
+        "character_schema": true,
+        "validate_character": true,
+        "initial_character": true,
+        "resolve_check": true,
+        "apply_effects": true,
+        "build_panel": true,
+        "tool_specs": true,
+        "prompt_fragment": true
+      },
+      "optional": {
+        "narration_validation_spec": true,
+        "resolve_planned_check": true,
+        "apply_failure_resource_effects": true
+      },
+      "character_adapter": "CustomCharacterRulesAdapter",
+      "form_adapter": "CustomFormAdapter"
+    },
+    "custom_v3": {
+      "core": {
+        "character_schema": true,
+        "validate_character": true,
+        "initial_character": true,
+        "resolve_check": true,
+        "apply_effects": true,
+        "build_panel": true,
+        "tool_specs": true,
+        "prompt_fragment": true
+      },
+      "optional": {
+        "narration_validation_spec": true,
+        "resolve_planned_check": true,
+        "apply_failure_resource_effects": true
+      },
+      "character_adapter": "CustomCharacterRulesAdapter",
+      "form_adapter": "CustomFormAdapter"
+    }
+  },
+  "spi_coverage_ok": true,
+  "infra": {
+    "architecture_map_docs": true,
+    "e2e_entries": true,
+    "coc_eval_assets": true,
+    "declarative_config": true
+  },
+  "allowlist_files": [
+    "app/api/schemas.py",
+    "app/application/agent_registry.py",
+    "app/application/debug_snapshot.py",
+    "app/application/diagnosis_service.py",
+    "app/application/eval_service.py",
+    "app/application/keeper_policy.py",
+    "app/application/kp_ooc_service.py",
+    "app/application/lobby_service.py",
+    "app/application/madness_service.py",
+    "app/application/mode_agent.py",
+    "app/application/mode_config.py",
+    "app/application/mode_labels.py",
+    "app/application/narrative_eval_platform.py",
+    "app/application/narrative_playtest_service.py",
+    "app/application/narrative_regression_service.py",
+    "app/application/non_narrative_eval_platform.py",
+    "app/application/platform_layers.py",
+    "app/application/profile_service.py",
+    "app/application/ruleset_registry.py",
+    "app/application/story_consistency_service.py",
+    "app/application/story_stage_llm_service.py",
+    "app/application/style_metrics.py",
+    "app/application/warehouse_service.py",
+    "app/domain/agent_collaboration.py",
+    "app/domain/character_labels.py",
+    "app/domain/coc_intents.py",
+    "app/domain/coc_madness.py",
+    "app/domain/coc_skills.py",
+    "app/domain/combat.py",
+    "app/domain/mode_labels.py",
+    "app/domain/narration_spec.py",
+    "app/domain/narrative_quality_platform.py",
+    "app/domain/ruleset_profiles.py",
+    "app/domain/story_flywheel.py",
+    "app/domain/story_generation_gate.py",
+    "app/domain/story_triggers.py",
+    "app/domain/tags.py",
+    "app/domain/views.py",
+    "app/infrastructure/content/loader.py",
+    "app/infrastructure/db/models.py",
+    "app/infrastructure/db/repository.py",
+    "app/rulesets/character_form_adapters.py",
+    "app/tools/dice.py",
+    "app/tools/policy.py"
+  ],
+  "allowlist_note": "组合根/模式配置/数据表/兼容层/旧 API 字段与 CoC 专属历史评测数据模块；核心规则逻辑经 SPI/适配器或数据驱动实现。",
+  "passed": true
+}

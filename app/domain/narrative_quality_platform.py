@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from app.domain.story_triggers import get_story_triggers
+
 import copy
 import hashlib
 import math
@@ -1354,7 +1356,7 @@ def _san_link_list(item: dict[str, Any], keys: tuple[str, ...]) -> list[str]:
     return rows
 
 
-def format_san_trigger_lines(sheet: dict[str, Any]) -> list[str]:
+def format_hazard_trigger_lines(sheet: dict[str, Any]) -> list[str]:
     """把结构化 SAN 触发渲染为评测可读章节，确保机制/后果/恢复可见。"""
     data = sheet if isinstance(sheet, dict) else {}
     node_titles = {
@@ -1365,7 +1367,7 @@ def format_san_trigger_lines(sheet: dict[str, Any]) -> list[str]:
         if isinstance(node, dict) and str(node.get("id") or "").strip()
     }
     lines: list[str] = []
-    for item in data.get("san_triggers") or []:
+    for item in get_story_triggers(data):
         if not isinstance(item, dict):
             continue
         node_id = str(item.get("node_id") or "").strip()
@@ -1643,7 +1645,7 @@ def render_story_sheet_markdown(
                 f"- **{item.get('id') or '结论'}**：{conclusion_text}"
             )
         lines.append("")
-    san_lines = format_san_trigger_lines(data)
+    san_lines = format_hazard_trigger_lines(data)
     if san_lines:
         lines.extend(["## 理智触发（SAN）", "", *san_lines, ""])
     endings = [item for item in (data.get("endings") or []) if isinstance(item, dict)]
@@ -2419,3 +2421,7 @@ def evaluate_diversity_guard(
         "delta_limit": delta_limit,
         "identical_pair_count": int(candidate.get("identical_pair_count") or 0),
     }
+
+
+# 兼容旧函数名。
+format_san_trigger_lines = format_hazard_trigger_lines

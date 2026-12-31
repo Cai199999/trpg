@@ -1,4 +1,4 @@
-"""叙事硬检查：抽取状态断言，检查数值/死亡/疯狂/物品/时间矛盾。
+"""叙事硬检查：抽取状态断言，检查数值/死亡/规则集声明矛盾/物品/时间矛盾。
 
 边界：
 - 只做确定性检查，不调用模型；
@@ -15,18 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-_NUMBER_RE = re.compile(
-    r"(?P<field>hp|mp|san|幸运|理智|生命值?)\s*"
-    r"(?:(?:[:：=]|变成|变为|是|为|只有|只剩|剩下|还有|降到|升到|降至|升至)"
-    r"\s*)?"
-    r"(?P<value>\d+)",
-    re.IGNORECASE,
-)
-_NUMBER_POINT_RE = re.compile(
-    r"(?P<value>\d+)\s*点\s*(?P<field>hp|mp|san|幸运|理智|生命值?)",
-    re.IGNORECASE,
-)
-# 增减量不是绝对值断言：出现这些词时跳过，避免把“损失 5 点理智”当成当前 SAN。
+# 增减量不是绝对值断言：出现这些词时跳过，避免把“损失 5 点资源”当成当前值断言。
 _DELTA_WORDS = (
     "损失",
     "失去",
@@ -49,7 +38,6 @@ _DELTA_WORDS = (
 _DEATH_RE = re.compile(
     r"你(?:的角色)?(?:已经)?(?:当场)?(?:死了|死亡|停止呼吸|气绝身亡)"
 )
-_INSANE_RE = re.compile(r"你(?:已经)?(?:彻底疯了|陷入永久疯狂|永久疯狂)")
 _EMPTY_INVENTORY_RE = re.compile(r"你的?背包空了|你失去了所有物品|你的?所有道具都没了")
 _TIME_RE = re.compile(
     r"过了\s*(?P<count>\d+|[两三四五六七八九十]+)\s*个?\s*(?P<unit>分钟|小时|天)"
@@ -119,22 +107,76 @@ def _is_delta_context(content: str, start: int) -> bool:
     return any(word in prefix for word in _DELTA_WORDS)
 
 
-def _sheet_number(sheet: dict[str, Any], field_name: str) -> int | None:
-    key = field_name.lower()
-    derived = sheet.get("derived") or {}
-    if key == "hp":
-        value = derived.get("hp", sheet.get("hp"))
-    elif key == "mp":
-        value = derived.get("mp", sheet.get("mp"))
-    elif key in {"san", "理智"}:
-        value = derived.get("san", sheet.get("sanity", sheet.get("san")))
-    elif key in {"幸运", "luck"}:
-        value = sheet.get("luck")
-    elif key in {"生命", "生命值"}:
-        value = derived.get("hp", sheet.get("hp"))
-    else:
-        value = None
-    return int(value) if isinstance(value, (int, float)) else None
+def _resource_number(
+    sheet: dict[str, Any], resource: Any
+) -> int | None:
+    for path in resource.paths:
+        current: Any = sheet
+        found = True
+        for part in path:
+            if isinstance(current, dict) and part in current:
+                current = current[part]
+            else:
+                found = False
+                break
+        if found:
+            if isinstance(current, (int, float)) and not isinstance(current, bool):
+                return int(current)
+            return None
+    return None
+
+
+def _sheet_number_by_key(
+    sheet: dict[str, Any], key: str, spec: Any
+) -> int | None:
+    resource = next(
+        (item for item in spec.resources if item.key == str(key)),
+        None,
+    )
+    return _resource_number(sheet, resource) if resource is not None else None
+
+
+def _sheet_number(
+    sheet: dict[str, Any], field_name: str, spec: Any
+) -> int | None:
+    key = str(field_name or "").strip().lower()
+    resource = next(
+        (
+            item
+            for item in spec.resources
+            if any(str(alias).strip().lower() == key for alias in item.aliases)
+        ),
+        None,
+    )
+    return _resource_number(sheet, resource) if resource is not None else None
+
+
+def _resource_patterns(spec: Any) -> tuple[re.Pattern[str] | None, re.Pattern[str] | None]:
+    aliases = sorted(
+        {
+            str(alias)
+            for resource in spec.resources
+            for alias in resource.aliases
+            if str(alias or "").strip()
+        },
+        key=len,
+        reverse=True,
+    )
+    if not aliases:
+        return None, None
+    fields = "|".join(re.escape(alias) for alias in aliases)
+    number_re = re.compile(
+        rf"(?P<field>{fields})\s*"
+        r"(?:(?:[:：=]|变成|变为|是|为|只有|只剩|剩下|还有|降到|升到|降至|升至)"
+        r"\s*)?"
+        r"(?P<value>\d+)",
+        re.IGNORECASE,
+    )
+    point_re = re.compile(
+        rf"(?P<value>\d+)\s*点\s*(?P<field>{fields})",
+        re.IGNORECASE,
+    )
+    return number_re, point_re
 
 
 class NarrationValidator:
@@ -148,12 +190,19 @@ class NarrationValidator:
         clock_min: int | None = None,
         ending: bool = False,
         known_text: str = "",
+        ruleset: Any = None,
     ) -> ValidationResult:
+        from app.domain.rulesets.spi import narration_validation_spec_for
+
         content = str(text or "")
         result = ValidationResult()
+        spec = narration_validation_spec_for(ruleset)
+        number_re, point_re = _resource_patterns(spec)
 
         # 1) 明确数值断言。
-        for pattern in (_NUMBER_RE, _NUMBER_POINT_RE):
+        for pattern in (number_re, point_re):
+            if pattern is None:
+                continue
             for match in pattern.finditer(content):
                 if _is_delta_context(content, match.start()) or any(
                     word in match.group(0) for word in _DELTA_WORDS
@@ -161,7 +210,7 @@ class NarrationValidator:
                     continue
                 field_name = match.group("field")
                 value = int(match.group("value"))
-                actual = _sheet_number(sheet, field_name)
+                actual = _sheet_number(sheet, field_name, spec)
                 result.assertions.append(
                     {
                         "type": "number",
@@ -179,27 +228,37 @@ class NarrationValidator:
                         }
                     )
 
-        # 2) 死亡/疯狂/物品。
-        hp = _sheet_number(sheet, "hp")
-        if _DEATH_RE.search(content) and hp and hp > 0:
+        # 2) 死亡/规则集声明的硬矛盾/物品。
+        death_value = _sheet_number_by_key(sheet, spec.death_field, spec)
+        if _DEATH_RE.search(content) and death_value and death_value > 0:
             result.assertions.append({"type": "death"})
             result.issues.append(
                 {
                     "code": "state.death_mismatch",
                     "severity": "error",
-                    "detail": f"叙事声称死亡，但 HP={hp}",
+                    "detail": spec.death_detail.format(
+                        field=str(spec.death_field).upper(), value=death_value
+                    ),
                 }
             )
-        san = _sheet_number(sheet, "san")
-        if _INSANE_RE.search(content) and san and san > 0:
-            result.assertions.append({"type": "permanent_madness"})
-            result.issues.append(
-                {
-                    "code": "state.insanity_mismatch",
-                    "severity": "error",
-                    "detail": f"叙事声称永久疯狂，但 SAN={san}",
-                }
+        for claim in spec.claims:
+            matched = any(
+                re.search(pattern, content) for pattern in claim.patterns
             )
+            if not matched:
+                continue
+            actual = _sheet_number_by_key(sheet, claim.field_key, spec)
+            if actual is not None and actual > 0:
+                result.assertions.append({"type": claim.type})
+                result.issues.append(
+                    {
+                        "code": claim.code,
+                        "severity": "error",
+                        "detail": claim.detail_template.format(
+                            field=str(claim.field_key).upper(), value=actual
+                        ),
+                    }
+                )
         inventory = sheet.get("inventory") or sheet.get("equipment") or []
         if _EMPTY_INVENTORY_RE.search(content) and inventory:
             result.assertions.append({"type": "empty_inventory"})

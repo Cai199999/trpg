@@ -88,26 +88,27 @@ _UNIVERSAL_TOOLS = frozenset(
         "use_item",
         "share_item",
         "propose_effect",
-        # 暗骰需要保留完整说明，否则模型不会意识到可以静默检定。
-        "coc_hidden_check",
         # 线索与推理是调查核心，任何意图下都保留描述。
         "discover_clue",
         "form_conclusion",
         "hook_action",
         "npc_repair",
-        "coc_mythos_gain",
-        # 失败检定后的玩家补救手段必须在任何意图下保留说明。
-        "coc_spend_luck",
-        "coc_push_check",
-        # 简化回合制战斗与重伤/濒死工具。
-        "coc_combat_start",
-        "coc_attack",
-        "coc_combat_end_turn",
-        "coc_combat_end",
-        "coc_first_aid",
-        "coc_death_save",
-        "coc_psychoanalysis",
     }
+)
+# 规则集工具若属于高频/补救/战斗/隐藏检定类别，任何意图下保留完整描述；
+# 通过通用后缀识别，避免共享 prompt 层写死具体规则系统工具名。
+_UNIVERSAL_TOOL_SUFFIXES = (
+    "_hidden_check",
+    "_spend_luck",
+    "_push_check",
+    "_combat_start",
+    "_attack",
+    "_combat_end_turn",
+    "_combat_end",
+    "_first_aid",
+    "_death_save",
+    "_mythos_gain",
+    "_psychoanalysis",
 )
 
 # 意图 → 相关工具名片段。命中片段或属于通用工具时保留描述；
@@ -116,7 +117,6 @@ _INTENT_TOOL_MARKERS: dict[str, tuple[str, ...]] = {
     "combat": (
         "attack",
         "damage",
-        "sanity",
         "condition",
         "check",
         "save",
@@ -154,7 +154,7 @@ def _catalog_intent(context: dict[str, Any]) -> str:
 
 
 def _tool_in_intent_scope(name: str, label: str) -> bool:
-    if name in _UNIVERSAL_TOOLS:
+    if name in _UNIVERSAL_TOOLS or name.endswith(_UNIVERSAL_TOOL_SUFFIXES):
         return True
     # active 类别优先用注册表 tool_hints；shadow/candidate 不裁剪。
     hints = active_tool_hints(label)
@@ -197,10 +197,10 @@ def _render_tool_catalog(context: dict[str, Any]) -> str:
 
 
 def _render_keeper_contract(keeper: dict[str, Any] | None) -> str:
-    """把 CoC 守秘人契约渲染成系统提示段落。"""
+    """把规则集提供的守秘人契约渲染成系统提示段落。"""
     if not isinstance(keeper, dict) or not keeper.get("principles"):
         return ""
-    lines = [f"【{keeper.get('label') or 'CoC 守秘人契约'}】"]
+    lines = [f"【{keeper.get('label') or '守秘人契约'}】"]
     for index, principle in enumerate(keeper.get("principles") or [], 1):
         lines.append(f"{index}. {principle}")
     return "\n".join(lines)
@@ -233,8 +233,10 @@ def _render_combat(context: dict[str, Any]) -> str:
             f"- {item.get('name')}（{item.get('id')}，{item.get('side')}）："
             f"{status}{extra}"
         )
+    attack_tool = _find_tool(context, "_attack") or "攻击工具"
+    end_turn_tool = _find_tool(context, "_combat_end_turn") or "结束回合工具"
     lines.append(
-        "- 当前行动者用 coc_attack 攻击或 coc_combat_end_turn 结束回合/防御；"
+        f"- 当前行动者用 {attack_tool} 攻击或 {end_turn_tool} 结束回合/防御；"
         "命中、伤害、重伤、濒死与敌方自动回合都由工具裁决，不要自行改 HP 或宣告命中/死亡。"
     )
     return "\n".join(lines)
@@ -342,7 +344,7 @@ def _render_scene_keyframe(context: dict[str, Any]) -> str:
         ("beats", "节点拍数"),
         ("required_facts", "本节点必需事实"),
         ("known_fact_texts", "已确认事实"),
-        ("san_triggers", "SAN 触发点"),
+        ("san_triggers", "异常/压力触发点"),
         ("affordances", "可达方向"),
         ("forbidden_reveals", "禁止提前揭示"),
         ("character_briefs", "场景角色简报（目标/隐瞒议程/压抑情绪/口吻）"),
@@ -522,6 +524,15 @@ def _tool_available(context: dict[str, Any], *names: str) -> bool:
     return any(name in available for name in names)
 
 
+def _find_tool(context: dict[str, Any], suffix: str) -> str:
+    """按工具名后缀从当前规则目录查找工具；无目录或无匹配时返回空串。"""
+    available = _catalog_tool_names(context) or set()
+    for name in sorted(available):
+        if name.endswith(suffix):
+            return name
+    return ""
+
+
 def _render_tool_guidance(context: dict[str, Any]) -> str:
     """按当前规则可用工具生成工具相关系统说明，避免提示模型调用未开放工具。"""
     lines: list[str] = []
@@ -550,7 +561,7 @@ def _render_tool_guidance(context: dict[str, Any]) -> str:
     if item_tools:
         lines.append(
             "道具与属性变化是故事的一部分：场景自然出现可拾取、可消耗或可使用的物件，"
-            "或事件造成伤害、理智冲击、疲劳、幸运等变化时，可调用 "
+            "或事件造成伤害、精神冲击、疲劳等变化时，可调用 "
             + " / ".join(item_tools)
             + " 让引擎结算；不要为了凑效果每轮强塞道具或数值变化。"
         )
@@ -567,50 +578,61 @@ def _render_tool_guidance(context: dict[str, Any]) -> str:
         )
     if _tool_available(context, "npc_repair"):
         lines.append("玩家道歉、赔偿或主动帮忙修复与 NPC 的关系时，调用 npc_repair；赔偿需要 item_id。")
-    if _tool_available(context, "coc_hidden_check"):
+    hidden_tool = _find_tool(context, "_hidden_check")
+    if hidden_tool:
         lines.append(
             "需要玩家不该看到掷骰的被动察觉、隐藏对抗、NPC 暗中行动或随机事件时，"
-            "调用 coc_hidden_check 暗骰；结果只用于叙事后果，不得说出掷出值、目标或“我掷了暗骰”。"
+            f"调用 {hidden_tool}；结果只用于叙事后果，不得说出掷出值、目标或“我用了隐藏检定”。"
         )
-    if _tool_available(context, "coc_spend_luck"):
+    spend_tool = _find_tool(context, "_spend_luck")
+    if spend_tool:
         lines.append(
-            "玩家明确要求花幸运补救刚才失败的检定且条件允许时，调用 coc_spend_luck；"
-            "不要替玩家擅自消耗幸运。"
+            "玩家明确要求消耗资源补救刚才失败的检定且条件允许时，"
+            f"调用 {spend_tool}；不要替玩家擅自消耗资源。"
         )
-    if _tool_available(context, "coc_push_check"):
+    push_tool = _find_tool(context, "_push_check")
+    if push_tool:
         lines.append(
-            "玩家明确要求推骰/孤注一掷并给出新方法时调用 coc_push_check，"
-            "approach 必须写清新方法；推骰失败必须描述更严重的后果，不得重复推同一次检定。"
+            "玩家明确要求重试/孤注一掷并给出新方法时调用 "
+            f"{push_tool}，approach 必须写清新方法；失败必须描述更严重的后果，不得重复试同一次检定。"
         )
-    if _tool_available(context, "coc_combat_start"):
+    combat_start = _find_tool(context, "_combat_start")
+    attack_tool = _find_tool(context, "_attack")
+    end_turn_tool = _find_tool(context, "_combat_end_turn")
+    if combat_start and attack_tool and end_turn_tool:
         lines.append(
-            "玩家明确开始战斗或攻击敌对目标时，先调用 coc_combat_start 建立回合制战斗，"
-            "再按当前行动者调用 coc_attack 或 coc_combat_end_turn；不要不经工具直接宣告伤害或死亡。"
+            "玩家明确开始战斗或攻击敌对目标时，先调用 "
+            f"{combat_start} 建立回合制战斗，再按当前行动者调用 {attack_tool} 或 {end_turn_tool}；"
+            "不要不经工具直接宣告伤害或死亡。"
         )
-    if _tool_available(context, "coc_attack"):
+    if attack_tool:
         lines.append(
-            "战斗进行中只能用 coc_attack 让当前行动者攻击指定敌人，命中后由工具扣血并推进回合；"
+            f"战斗进行中只能用 {attack_tool} 让当前行动者攻击指定敌人，命中后由工具扣血并推进回合；"
             "不要自行计算闪避、伤害或把敌方回合当成玩家回合。"
         )
-    if _tool_available(context, "coc_combat_end_turn"):
+    if end_turn_tool:
         lines.append(
-            "当前行动者不做攻击时调用 coc_combat_end_turn（可用 defend=true 防御，下一次被攻击闪避+1奖励骰）。"
+            f"当前行动者不做攻击时调用 {end_turn_tool}（可用 defend=true 防御，下一次被攻击获得加成）。"
         )
-    if _tool_available(context, "coc_first_aid"):
+    first_aid = _find_tool(context, "_first_aid")
+    if first_aid:
         lines.append(
-            "急救调用 coc_first_aid：每次受伤只能尝试一次；濒死目标急救成功可稳定，非濒死回复 1 HP。"
+            f"急救调用 {first_aid}：每次受伤只能尝试一次；濒死目标急救成功可稳定，非濒死回复 1 HP。"
         )
-    if _tool_available(context, "coc_death_save"):
-        lines.append("角色进入濒死时调用 coc_death_save 做 CON 豁免，不要自行宣告死亡或稳定。")
-    if _tool_available(context, "coc_mythos_gain"):
-        lines.append("阅读禁忌文本或目睹神话存在时调用 coc_mythos_gain，神话值会降低 SAN 上限。")
-    if _tool_available(context, "coc_psychoanalysis"):
+    death_save = _find_tool(context, "_death_save")
+    if death_save:
+        lines.append(f"角色进入濒死时调用 {death_save} 做属性豁免，不要自行宣告死亡或稳定。")
+    mythos_gain = _find_tool(context, "_mythos_gain")
+    if mythos_gain:
         lines.append(
-            "角色有长期疯狂或需要恢复 SAN 时，可调用 coc_psychoanalysis 进行精神分析检定；"
-            "每个世界日一次，永久疯狂不可恢复。"
+            f"阅读禁忌文本或目睹神话存在时调用 {mythos_gain}，神话值会降低理智上限。"
         )
-    if _tool_available(context, "discover_clue") or _tool_available(context, "hook_action"):
-        lines.append("理智检定按成功/失败损失结算；单次损失 ≥5 会触发短暂疯狂。")
+    psychoanalysis = _find_tool(context, "_psychoanalysis")
+    if psychoanalysis:
+        lines.append(
+            "角色有长期疯狂或需要恢复理智时，可调用 "
+            f"{psychoanalysis} 进行精神分析检定；每个世界日一次，永久疯狂不可恢复。"
+        )
     lines.append("只可调用当前工具目录列出的工具；目录未列出的工具不得调用，也不得假设其可用。")
     return "\n".join(lines).replace("__GM__", _gm_label(context))
 
@@ -698,30 +720,41 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "只可规划当前工具目录列出的工具；目录未列出的工具不得调用。",
         ]
         combat = context.get("combat")
-        if isinstance(combat, dict) and combat.get("active"):
+        plan_attack = _find_tool(context, "_attack")
+        plan_end_turn = _find_tool(context, "_combat_end_turn")
+        if isinstance(combat, dict) and combat.get("active") and plan_attack and plan_end_turn:
             parts.append(
                 f"战斗进行中：当前行动者是 {combat.get('current_name')}"
                 f"（{combat.get('current_id')}），轮次 {combat.get('round')}。"
-                "若玩家执行攻击，必须规划 coc_attack 且只让当前行动者行动；"
-                "非攻击行动规划 coc_combat_end_turn。不要直接旁白伤害或跳过回合。"
+                f"若玩家执行攻击，必须规划 {plan_attack} 且只让当前行动者行动；"
+                f"非攻击行动规划 {plan_end_turn}。不要直接旁白伤害或跳过回合。"
             )
         recent_check = context.get("recent_check")
         if isinstance(recent_check, dict) and recent_check.get("skill"):
             luck_quote = recent_check.get("luck_spend")
-            if isinstance(luck_quote, dict) and luck_quote.get("eligible") and luck_quote.get("affordable"):
+            spend_tool = _find_tool(context, "_spend_luck")
+            luck_label = str(recent_check.get("luck_label") or "资源")
+            if (
+                spend_tool
+                and isinstance(luck_quote, dict)
+                and luck_quote.get("eligible")
+                and luck_quote.get("affordable")
+            ):
                 parts.append(
                     f"最近一次失败检定是 {recent_check.get('skill')}"
                     f"（掷出 {recent_check.get('roll')}，目标 "
                     f"{recent_check.get('target')}，可花 "
-                    f"{luck_quote.get('cost')} 点幸运补救）。"
-                    "如果玩家明确要求花幸运，必须规划 coc_spend_luck，"
+                    f"{luck_quote.get('cost')} 点{recent_check.get('luck_label') or '资源'}补救）。"
+                    f"如果玩家明确要求花{luck_label}，必须规划 {spend_tool}，"
                     "不要直接旁白改判成功。"
                 )
-            if recent_check.get("pushable"):
+            push_tool = _find_tool(context, "_push_check")
+            push_label = str(recent_check.get("push_label") or "重试")
+            if push_tool and recent_check.get("pushable"):
                 parts.append(
-                    f"最近一次失败检定是 {recent_check.get('skill')}，可以推骰一次。"
-                    "如果玩家明确要求推骰/孤注一掷并给出新方法，必须规划 "
-                    "coc_push_check 并在 approach 写明新方法，不要直接旁白判定成功。"
+                    f"最近一次失败检定是 {recent_check.get('skill')}，可以{push_label}一次。"
+                    f"如果玩家明确要求{push_label}/孤注一掷并给出新方法，必须规划 "
+                    f"{push_tool} 并在 approach 写明新方法，不要直接旁白判定成功。"
                 )
         if _tool_available(context, "resolve_node"):
             parts.extend(
@@ -788,10 +821,11 @@ def _phase_instruction(context: dict[str, Any]) -> str:
                 "同时规划对应的 " + " / ".join(item_tools) + "；"
                 "同一件道具只改个人/公共标签，不要复制。不要为每轮制造道具或数值变化。"
             )
-        if _tool_available(context, "coc_hidden_check"):
+        hidden_tool = _find_tool(context, "_hidden_check")
+        if hidden_tool:
             parts.append(
                 "需要玩家不可见的被动察觉、隐藏对抗或 NPC 暗中行动时，"
-                "规划 coc_hidden_check，不要把暗骰结果写进公开叙事。"
+                f"规划 {hidden_tool}，不要把结果写进公开叙事。"
             )
         clue_bits = []
         if _tool_available(context, "discover_clue"):
@@ -917,9 +951,9 @@ def _phase_instruction(context: dict[str, Any]) -> str:
             "不要重复上一轮已经强调过的同一条线索或同一个物件；"
             "必须提及时用一句带过，并换一个观察角度或让 NPC/环境推动；"
             + (
-                "若本轮有暗骰结果，只写玩家能感知到的后果，"
-                "不得说出掷出值、目标值、检定名称或“暗骰”字样；"
-                if _tool_available(context, "coc_hidden_check")
+                "若本轮有隐藏检定结果，只写玩家能感知到的后果，"
+                "不得说出掷出值、目标值、检定名称或隐藏检定字样；"
+                if _find_tool(context, "_hidden_check")
                 else ""
             )
             + (
@@ -975,13 +1009,11 @@ def _phase_instruction(context: dict[str, Any]) -> str:
 
 
 def _gm_label(context: dict[str, Any]) -> str:
-    """按规则系统显示主持人称呼：CoC=KP，DnD=DM，自定义=GM。"""
+    """按规则系统显示主持人称呼（由模式标签配置决定）。"""
+    from app.domain.mode_labels import master_label_for_ruleset
+
     ruleset_id = str((context.get("ruleset") or {}).get("id") or "")
-    if ruleset_id == "coc7e":
-        return "KP"
-    if ruleset_id == "dnd5e_srd":
-        return "DM"
-    return "GM"
+    return master_label_for_ruleset(ruleset_id)
 
 
 def build_system_prompt_with_sections(

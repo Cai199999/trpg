@@ -41,7 +41,7 @@ def _text_bigrams(text: str) -> set[str]:
 def public_party_members(session, room_id: int, members) -> list[dict[str, Any]]:
     """AI 同伴的公开资料；不把暗线原文交给调度 Agent。"""
     from app.infrastructure.db.models import RoomCharacter
-    from app.rulesets.custom_d100.common import active_sheet
+    from app.domain.rulesets.spi import active_sheet_for as active_sheet
 
     party: list[dict[str, Any]] = []
     for member in members:

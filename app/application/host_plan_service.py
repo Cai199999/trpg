@@ -51,7 +51,7 @@ class HostPlanService:
         lines.append(
             "请重新给出本回合的工具调用；若无需工具则输出空数组。"
             "必须遵守工具 schema：ask_player 需要 question，"
-            "coc_check 需要 skill（或唯一 intent）与合法参数。"
+            "检定工具需要合法的技能/属性参数与目标值。"
         )
         return "\n".join(lines)
 
@@ -59,99 +59,68 @@ class HostPlanService:
         self, ctx: Any, actor: Any
     ) -> dict[str, Any]:
         """发言/检定角色可能是队伍中的任意真人或 AI；找不到时回退当前行动者。"""
-        from app.rulesets.custom_d100.common import active_sheet
+        from app.domain.rulesets.spi import active_sheet_for
 
         key = str(actor or "").strip()
         if not key:
-            return active_sheet(ctx.room_character)
+            return active_sheet_for(ctx.room_character)
         for member in self.repo.list_members(ctx.session, ctx.room.id):
             room_character = self.repo.get_room_character_for_member(
                 ctx.session, ctx.room.id, member.id
             )
             if room_character is None:
                 continue
-            sheet = active_sheet(room_character)
+            sheet = active_sheet_for(room_character)
             name = str(sheet.get("name") or "")
             if key in {str(member.id), str(member.profile_id or ""), name} or (
                 key.lower() == name.lower()
             ):
                 return sheet
-        return active_sheet(ctx.room_character)
+        return active_sheet_for(ctx.room_character)
 
     def dedupe_check_calls(
         self, calls: list[dict[str, Any]], ctx: Any
     ) -> list[dict[str, Any]]:
-        """同一回合只保留一次公开检定和一次暗骰，并选目标值最高的那个。"""
+        """同一回合只保留一次公开检定和一次暗骰，并选评分最高的那个。
+
+        规则集通过 SPI 钩子声明哪些工具属于检定以及评分/隐藏桶，内核不感知规则名词。
+        """
         if not isinstance(calls, list):
             return calls
-        from app.domain.coc_intents import resolve_coc_check
-        from app.domain.coc_skills import skill_base
+        from app.domain.rulesets.spi import resolve_planned_check
 
-        def score(args: dict[str, Any], sheet: dict[str, Any]) -> int:
-            resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
-            if str(resolved.get("kind") or "skill") == "skill":
-                return int(skill_base(sheet, str(resolved.get("skill") or "")))
-            values = sheet.get("characteristics") or sheet.get("attributes") or {}
-            try:
-                return int(values.get(str(resolved.get("skill") or ""), 50))
-            except (TypeError, ValueError):
-                return 50
-
-        def score_custom(args: dict[str, Any], sheet: dict[str, Any]) -> int:
-            skill = str(args.get("skill") or args.get("target_key") or "").strip()
-            values = sheet.get("skills") or {}
-            if skill in values:
-                try:
-                    return int(values[skill])
-                except (TypeError, ValueError):
-                    return 30
-            attrs = (
-                sheet.get("characteristics")
-                or sheet.get("attributes")
-                or sheet.get("abilities")
-                or {}
-            )
-            if skill in attrs:
-                try:
-                    return int(attrs[skill])
-                except (TypeError, ValueError):
-                    return 10
-            return 30
-
-        check_tools = {
-            "coc_check",
-            "coc_hidden_check",
-            "check_skill",
-            "dnd_check",
-        }
+        ruleset = getattr(ctx, "ruleset", None)
+        resolved_calls: list[tuple[int, dict[str, Any], dict[str, Any] | None]] = []
         best: dict[str, tuple[int, int, dict[str, Any]]] = {}
         for index, call in enumerate(calls):
             tool = str(call.get("tool") or "")
-            if tool not in check_tools:
-                continue
             args = dict(call.get("args") or {})
             sheet = self.check_sheet_for_actor(ctx, args.get("actor"))
-            if tool in {"coc_check", "coc_hidden_check"}:
-                resolved, _ = resolve_coc_check(sheet, dict(args), ctx.action)
-                candidate = (score(args, sheet), -index, resolved)
-            else:
-                resolved = args
-                candidate = (score_custom(args, sheet), -index, resolved)
-            bucket = "hidden" if tool == "coc_hidden_check" else "public"
+            info = resolve_planned_check(
+                ruleset, tool, sheet, args, getattr(ctx, "action", "")
+            )
+            resolved_calls.append((index, call, info))
+            if info is None:
+                continue
+            bucket = str(info.get("bucket") or "public")
+            candidate = (int(info.get("score") or 0), -index, info["args"])
             current = best.get(bucket)
             if current is None or candidate[:2] > current[:2]:
                 best[bucket] = candidate
         if not best:
             return calls
         kept: list[dict[str, Any]] = []
-        for index, call in enumerate(calls):
-            tool = str(call.get("tool") or "")
-            bucket = "hidden" if tool == "coc_hidden_check" else "public"
-            if tool in check_tools and bucket in best:
-                _, neg_index, resolved = best[bucket]
-                if neg_index != -index:
-                    continue
-                kept.append({**call, "args": resolved})
+        for index, call, info in resolved_calls:
+            if info is None:
+                kept.append(call)
                 continue
-            kept.append(call)
+            bucket = str(info.get("bucket") or "public")
+            current = best.get(bucket)
+            if current is None:
+                kept.append(call)
+                continue
+            _, neg_index, resolved = current
+            if neg_index != -index:
+                continue
+            kept.append({**call, "args": resolved})
         return kept

@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from app.domain.ruleset_profiles import capabilities_for_ruleset
+
 from typing import Any, Sequence
 
 from app.domain.character_labels import CUSTOM_ATTRIBUTE_LABELS
@@ -38,7 +40,7 @@ V1_DESCRIPTOR = RuleSetDescriptor(
     character_schema_version="0.1",
     license_name="LicenseRef-Original",
     attribution="trpg-agent 原创规则与内容。",
-    capabilities=("skills", "resources"),
+    capabilities=capabilities_for_ruleset("custom_d100"),
 )
 
 
@@ -580,6 +582,49 @@ class CustomD100V1:
                 handler_key="send_gm_note",
             ),
         )
+
+    def apply_failure_resource_effects(
+        self, sheet: dict[str, Any], effects: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        import copy
+
+        updated = copy.deepcopy(sheet)
+        applied: list[dict[str, Any]] = []
+        for field, delta in effects.items():
+            if field not in {"hp", "sanity"}:
+                continue
+            try:
+                delta = int(delta)
+            except (TypeError, ValueError):
+                continue
+            before = updated.get(field, 0)
+            maximum = updated.get(f"max_{field}", before)
+            after = max(0, min(int(maximum), int(before) + delta))
+            updated[field] = after
+            applied.append({"field": field, "before": int(before), "after": after})
+        return updated, applied
+
+    def narration_validation_spec(self):
+        from app.domain.rulesets.narration_spec import CUSTOM_NARRATION_SPEC
+
+        return CUSTOM_NARRATION_SPEC
+
+    def resolve_planned_check(
+        self,
+        tool: str,
+        sheet: dict[str, Any],
+        args: dict[str, Any],
+        action: str = "",
+    ) -> dict[str, Any] | None:
+        if tool != "check_skill":
+            return None
+        from app.domain.rulesets.spi import score_custom_check_candidate
+
+        return {
+            "args": dict(args),
+            "score": score_custom_check_candidate(sheet, dict(args)),
+            "bucket": "public",
+        }
 
     def prompt_fragment(
         self,

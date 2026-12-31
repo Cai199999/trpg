@@ -420,7 +420,7 @@ def evaluate_bundle(
 
 
 def _hidden_character_terms_for_room(session, room, state: dict[str, Any]) -> list[str]:
-    from app.rulesets.custom_d100.common import active_sheet
+    from app.domain.rulesets.spi import active_sheet_for as active_sheet
 
     play_mode = room_play_mode(room)
     terms: list[str] = []

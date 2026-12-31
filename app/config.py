@@ -339,6 +339,26 @@ class Settings(BaseSettings):
     # 阈值校准建议：建议阈值 = max(当前阈值, sigma_multiplier × 基线房间样本标准差)
     # （只生成建议，不自动改 STORY_TIERS 配置）。
     flywheel_calibration_sigma_multiplier: float = 1.5
+    # P2-2 LLMOps：评测数据集/基线版本化、rubric 校准与在线 canary 自动回滚阈值。
+    llmops_rubric_min_samples: int = 4
+    llmops_rubric_min_agreement: float = 0.6
+    llmops_rubric_max_mae: float = 0.75
+    llmops_rubric_min_winner_agreement: float = 0.6
+    # 默认不强制评审模型与生成模型必须不同（单一模型环境），但记录同模告警，
+    # 并强制盲评/仅可见内容/校准集与运行集隔离；显式开启后同模直接失败关闭。
+    llmops_rubric_require_distinct_model: bool = False
+    llmops_canary_default_traffic_percent: float = 10.0
+    llmops_canary_min_samples_per_variant: int = 4
+    llmops_canary_max_score_drop: float = 0.1
+    llmops_canary_max_pass_rate_drop: float = 0.05
+    llmops_canary_max_hard_fail_rate_increase: float = 0.02
+    llmops_canary_max_error_rate_increase: float = 0.02
+    # 评测任务额度不足时的重新排队间隔（秒）。
+    llmops_eval_quota_retry_seconds: int = 60
+    # 玩家首字延迟目标（毫秒）：回合开始到玩家看到首个叙事文本；用于指标达标率。
+    first_token_target_ms: int = 6000
+    # 评测试玩/回归长跑未显式指定规则集时的默认模式（对应 mode_config）。
+    default_eval_mode: str = "coc"
     # 统计规则：归因至少样本数与 A/B 每组最小样本。
     experience_attribution_min_samples: int = 2
     experience_attribution_min_abs_contribution: float = 0.25

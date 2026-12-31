@@ -1,0 +1,42 @@
+{
+  "schema_version": "declarative_ruleset.v1",
+  "display_name": "自定义 d100（声明式 v3）",
+  "character_schema_version": "3.0",
+  "check": {
+    "dice": "1d100",
+    "default_skill": "investigation",
+    "default_skill_target": 30,
+    "default_dc": 50,
+    "difficulty_tiers": {
+      "regular": 1.0,
+      "hard": 0.5,
+      "extreme": 0.2
+    },
+    "target_formula": "skill_value * difficulty_tier",
+    "success_formula": "roll <= target and roll <= dc",
+    "critical_formula": "roll == 1",
+    "fumble_formula": "roll == 100",
+    "detail_template": "{skill} 检定（声明式 v3/{difficulty}，×{tier}）：掷出 {roll} ≤ {target}（DC {dc}），{outcome}"
+  },
+  "attributes": [
+    {"id": "str", "label": "STR 力量", "default": 10},
+    {"id": "dex", "label": "DEX 敏捷", "default": 10},
+    {"id": "int", "label": "INT 智力", "default": 10},
+    {"id": "con", "label": "CON 体质", "default": 10},
+    {"id": "cha", "label": "CHA 魅力", "default": 10}
+  ],
+  "resources": [
+    {"id": "hp", "label": "HP", "max_field": "max_hp", "initial": 12, "minimum": 0},
+    {"id": "sanity", "label": "理智", "max_field": "max_sanity", "initial": 55, "minimum": 0}
+  ],
+  "effects": {
+    "field_aliases": {"san": "sanity"},
+    "delta_formula": "current + delta",
+    "set_formula": "set_value",
+    "per_resource": {
+      "hp": {"delta_formula": "current + delta"},
+      "sanity": {"delta_formula": "current + delta"}
+    }
+  },
+  "prompt_fragment": "当前使用自定义 d100 声明式 v3 规则：检定骰、目标公式与成功条件均由规则配置声明；HP/理智等状态变化必须通过工具执行。"
+}

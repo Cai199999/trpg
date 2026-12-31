@@ -15,7 +15,7 @@ from typing import Any, Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.application.keeper_policy import KEEPER_CONTRACT_ID
+from app.domain.ruleset_profiles import profile_for_ruleset
 from app.application.mode_agent import agent_config_for_room
 from app.application.rag_usage_service import evaluate_rag_usage
 from app.config import settings
@@ -434,9 +434,9 @@ class DebugSnapshotService:
             "replan_mode": replan_mode,
             "recovery_node_id": recovery_node_id,
             "recovery_cost": recovery_cost or {},
-            # CoC 守秘人契约与失败前进代价；其他模式 contract 为空。
+            # 规则集档案声明的守秘人契约 id；未声明则为空。
             "keeper": {
-                "contract": KEEPER_CONTRACT_ID if config.mode == "coc" else "",
+                "contract": profile_for_ruleset(room.ruleset_id).keeper_contract_id,
                 "failure_consequence": keeper_consequence or {},
             },
             "keyframe_version": int(

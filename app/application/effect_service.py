@@ -26,13 +26,13 @@ from app.domain.rulesets.models import Effect
 from app.domain.rulesets.base import RuleSet
 from app.infrastructure.db.models import Room, RoomCharacter
 from app.infrastructure.db.repository import GameRepository
-from app.rulesets.custom_d100.common import active_sheet
+from app.domain.rulesets.spi import active_sheet_for as active_sheet
 
 
 def _field_for_path(path: str) -> str:
     """把 path 收敛到规则引擎认识的字段名。
 
-    `derived.san` → `san`；`hp` 保持 `hp`；
+    `derived.<field>` → `<field>`；
     不在白名单内的字段交给规则集拒绝，不在这里猜测。
     """
     value = str(path or "").strip()
@@ -234,7 +234,7 @@ class EffectService:
         proposal_id: str = "",
         idempotency_key: str = "",
     ) -> list[dict[str, Any]]:
-        """记录已经由规则集应用的效果（如检定自带的 SAN 损失）。"""
+        """记录已经由规则集应用的效果（如检定自带的资源变化）。"""
         payloads: list[dict[str, Any]] = []
         for effect in applied:
             field_name = effect.target

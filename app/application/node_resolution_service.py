@@ -11,7 +11,6 @@ from typing import Any, Callable
 from sqlalchemy.orm import Session
 
 from app.application.replan_service import is_dynamic_node, is_recovery_node
-from app.domain.coc_intents import INTENTS
 from app.domain.errors import GameError
 from app.domain.session_overlay import effective_run_sheet
 from app.domain.story_graph import available_ending_choices, infer_ending_choice
@@ -52,7 +51,9 @@ class NodeResolutionService:
         )
         if node is None:
             return False
-        if self.node_check_relevant(node, tool_results):
+        if self.node_check_relevant(
+            node, tool_results, ruleset=getattr(ctx, "ruleset", None)
+        ):
             return True
         has_check = any(
             isinstance(item.get("result"), dict) and bool(item["result"].get("state"))
@@ -107,12 +108,14 @@ class NodeResolutionService:
                 inferred_choice = infer_ending_choice(run_sheet, state, action)
                 if inferred_choice:
                     resolved_choice = inferred_choice
-        if not resolved_choice and not self.node_check_relevant(node, tool_results):
+        ruleset, pack = self.resolve_room_ruleset(session, room)
+        if not resolved_choice and not self.node_check_relevant(
+            node, tool_results, ruleset=ruleset
+        ):
             return None
         scene = self.repo.get_scene(session, room.id)
         if scene is None:
             return None
-        ruleset, pack = self.resolve_room_ruleset(session, room)
         from app.tools.registry import GameContext
 
         ctx = GameContext(
@@ -144,7 +147,13 @@ class NodeResolutionService:
             args["choice"] = resolved_choice
         return self.tools.execute(ctx, "resolve_node", args)
 
-    def node_check_relevant(self, node: dict, tool_results: list[dict]) -> bool:
+    def node_check_relevant(
+        self,
+        node: dict,
+        tool_results: list[dict],
+        *,
+        ruleset: Any = None,
+    ) -> bool:
         """判断本轮检定是否在正面处理当前关键节点。"""
         # recovery 是系统插入的过渡节拍：任意行动都应继续到原目的地。
         if is_recovery_node(node) or is_dynamic_node(node):
@@ -162,7 +171,9 @@ class NodeResolutionService:
                 continue
             kind = result.get("kind")
             skill = result.get("skill")
-            if kind == "sanity":
+            from app.domain.rulesets.spi import is_auxiliary_check
+
+            if is_auxiliary_check(ruleset, result):
                 return True
             if not node.get("links") and kind in {
                 "skill",
@@ -180,8 +191,10 @@ class NodeResolutionService:
                 and str(skill or "") in {"str", "dex"}
             ):
                 return True
+            from app.domain.rulesets.spi import intent_skills_for
+
             intent_id = str(result.get("intent") or "")
-            intent_skills = set((INTENTS.get(intent_id) or {}).get("skills") or ())
+            intent_skills = set(intent_skills_for(ruleset, intent_id))
             if intent_skills & skills:
                 return True
             if skill and str(skill) in skills:

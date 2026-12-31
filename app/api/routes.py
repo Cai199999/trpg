@@ -73,6 +73,15 @@ from app.api.schemas import (
     NarrativeRegressionSuiteRequest,
     NarrativeRewriteRequest,
     NarrativeRevisionRequest,
+    LlmopsBaselineRegisterRequest,
+    LlmopsCanaryCreateRequest,
+    LlmopsCanaryNoteRequest,
+    LlmopsCanaryObservationRequest,
+    LlmopsDatasetRegisterRequest,
+    LlmopsEvalJobRequest,
+    LlmopsRubricCalibrationRequest,
+    LlmopsRubricReviewRequest,
+    LlmopsThresholdReviewRequest,
 )
 from app.application.auth_service import AuthService
 from app.application.catalog_service import CatalogService
@@ -1488,7 +1497,30 @@ def quality_platform_summary() -> dict:
     from app.application.flywheel_calibration_service import calibrate_baselines
 
     payload["baseline_calibration"] = calibrate_baselines()["summary"]
+    from app.application.streaming_metrics_service import first_token_summary
+
+    payload["first_token"] = first_token_summary(limit=200)
     return payload
+
+
+@router.get("/quality-platform/first-token")
+def quality_platform_first_token(
+    room_id: int | None = Query(default=None, gt=0),
+    window_days: int = Query(default=30, ge=0, le=365),
+    limit: int = Query(default=500, ge=1, le=5000),
+    recent_limit: int = Query(default=20, ge=0, le=200),
+) -> dict:
+    """首字输出速度指标：avg/p50/p95/max、流式比例、目标达标率与按日趋势。"""
+    from app.application.streaming_metrics_service import (
+        summarize_first_token_metrics,
+    )
+
+    return summarize_first_token_metrics(
+        room_id=room_id,
+        window_days=window_days if window_days > 0 else None,
+        limit=limit,
+        recent_limit=recent_limit,
+    )
 
 
 @router.get("/quality-platform/baselines/calibration")
@@ -2393,3 +2425,258 @@ def quality_platform_experiences(
     return narrative_platform.list_experiences(
         dimension=dimension, status=status, limit=limit
     )
+
+
+# ==================== P2-2 LLMOps 自动化 ====================
+
+_llmops_service = None
+
+
+def _get_llmops_service():
+    global _llmops_service
+    if _llmops_service is None:
+        from app.application.llmops_service import LLMOpsService
+
+        _llmops_service = LLMOpsService()
+    return _llmops_service
+
+
+@router.post("/quality-platform/llmops/datasets")
+def llmops_register_dataset(payload: LlmopsDatasetRegisterRequest) -> dict:
+    """评测数据集版本化登记（同内容幂等复用，同 key 版本递增）。"""
+    return _get_llmops_service().register_dataset_version(
+        payload.dataset_key,
+        payload.items,
+        version=payload.version,
+        note=payload.note,
+        created_by=payload.created_by,
+        activate=payload.activate,
+    )
+
+
+@router.get("/quality-platform/llmops/datasets")
+def llmops_list_datasets(
+    dataset_key: str = Query(default="", max_length=64),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    return _get_llmops_service().list_dataset_versions(
+        dataset_key=dataset_key, limit=limit
+    )
+
+
+@router.post("/quality-platform/llmops/datasets/{dataset_version_id}/activate")
+def llmops_activate_dataset(dataset_version_id: int) -> dict:
+    return _get_llmops_service().activate_dataset_version(dataset_version_id)
+
+
+@router.post("/quality-platform/llmops/baselines")
+def llmops_register_baseline(payload: LlmopsBaselineRegisterRequest) -> dict:
+    """评测基线版本化登记（绑定数据集版本、模型指标与阈值快照）。"""
+    return _get_llmops_service().register_baseline_version(
+        payload.baseline_key,
+        payload.payload,
+        source_path=payload.source_path,
+        dataset_version_id=payload.dataset_version_id,
+        version=payload.version,
+        note=payload.note,
+        activate=payload.activate,
+    )
+
+
+@router.get("/quality-platform/llmops/baselines")
+def llmops_list_baselines(
+    baseline_key: str = Query(default="", max_length=64),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    return _get_llmops_service().list_baseline_versions(
+        baseline_key=baseline_key, limit=limit
+    )
+
+
+@router.post("/quality-platform/llmops/baselines/{baseline_version_id}/activate")
+def llmops_activate_baseline(baseline_version_id: int) -> dict:
+    return _get_llmops_service().activate_baseline_version(baseline_version_id)
+
+
+@router.get("/quality-platform/llmops/baselines/compare")
+def llmops_compare_baselines(
+    left_id: int = Query(..., gt=0),
+    right_id: int = Query(..., gt=0),
+) -> dict:
+    return _get_llmops_service().compare_baseline_versions(left_id, right_id)
+
+
+@router.post("/quality-platform/llmops/rubric-calibrations")
+def llmops_run_rubric_calibration(
+    payload: LlmopsRubricCalibrationRequest,
+) -> dict:
+    """rubric evaluator 校准与隔离（失败关闭，结果待人工复核）。"""
+    return _get_llmops_service().run_rubric_calibration(
+        payload.calibration_key,
+        payload.samples,
+        evaluator_model=payload.evaluator_model,
+        generator_model=payload.generator_model,
+        dataset_version_id=payload.dataset_version_id,
+        runtime_sample_ids=payload.runtime_sample_ids,
+        blind=payload.blind,
+        visible_only=payload.visible_only,
+        dimensions=payload.dimensions or None,
+        min_samples=payload.min_samples,
+        min_agreement=payload.min_agreement,
+        max_mae=payload.max_mae,
+        min_winner_agreement=payload.min_winner_agreement,
+        require_distinct_model=payload.require_distinct_model,
+    )
+
+
+@router.get("/quality-platform/llmops/rubric-calibrations")
+def llmops_list_rubric_calibrations(
+    calibration_key: str = Query(default="", max_length=120),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return _get_llmops_service().list_rubric_calibrations(
+        calibration_key=calibration_key, limit=limit
+    )
+
+
+@router.post("/quality-platform/llmops/rubric-calibrations/{calibration_id}/review")
+def llmops_review_rubric_calibration(
+    calibration_id: int, payload: LlmopsRubricReviewRequest
+) -> dict:
+    return _get_llmops_service().review_rubric_calibration(
+        calibration_id,
+        approve=payload.approve,
+        reviewer=payload.reviewer,
+        note=payload.note,
+    )
+
+
+@router.post("/quality-platform/llmops/canaries")
+def llmops_create_canary(payload: LlmopsCanaryCreateRequest) -> dict:
+    return _get_llmops_service().create_canary_experiment(
+        payload.experiment_id,
+        traffic_percent=payload.traffic_percent,
+        baseline_version_id=payload.baseline_version_id,
+        candidate_version_id=payload.candidate_version_id,
+        baseline_label=payload.baseline_label,
+        candidate_label=payload.candidate_label,
+        thresholds=payload.thresholds,
+        note=payload.note,
+    )
+
+
+@router.get("/quality-platform/llmops/canaries")
+def llmops_list_canaries(
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return _get_llmops_service().list_canary_experiments(limit=limit)
+
+
+@router.get("/quality-platform/llmops/canaries/{experiment_id}")
+def llmops_get_canary(experiment_id: str) -> dict:
+    return _get_llmops_service().get_canary_experiment(experiment_id)
+
+
+@router.get("/quality-platform/llmops/canaries/{experiment_id}/assign")
+def llmops_assign_canary(
+    experiment_id: str, unit_id: str = Query(..., min_length=1, max_length=80)
+) -> dict:
+    return _get_llmops_service().assign_canary(experiment_id, unit_id)
+
+
+@router.post("/quality-platform/llmops/canaries/{experiment_id}/observations")
+def llmops_record_canary_observation(
+    experiment_id: str, payload: LlmopsCanaryObservationRequest
+) -> dict:
+    return _get_llmops_service().record_canary_observation(
+        experiment_id,
+        unit_id=payload.unit_id if payload.unit_id is not None else "",
+        variant=payload.variant,
+        score=payload.score,
+        passed=payload.passed,
+        hard_failed=payload.hard_failed,
+        error=payload.error,
+        tokens=payload.tokens,
+        cost_usd=payload.cost_usd,
+        metrics=payload.metrics,
+    )
+
+
+@router.post("/quality-platform/llmops/canaries/{experiment_id}/promote")
+def llmops_promote_canary(
+    experiment_id: str, payload: LlmopsCanaryNoteRequest
+) -> dict:
+    return _get_llmops_service().promote_canary(experiment_id, note=payload.note)
+
+
+@router.post("/quality-platform/llmops/canaries/{experiment_id}/stop")
+def llmops_stop_canary(
+    experiment_id: str, payload: LlmopsCanaryNoteRequest
+) -> dict:
+    return _get_llmops_service().stop_canary(experiment_id, note=payload.note)
+
+
+@router.post("/quality-platform/llmops/eval-jobs")
+def llmops_enqueue_eval_job(payload: LlmopsEvalJobRequest) -> dict:
+    """评测任务持久化入队；额度不足进入 waiting_quota 排队而非失败。"""
+    return _get_llmops_service().enqueue_eval_job(
+        payload.kind,
+        payload.payload,
+        priority=payload.priority,
+        max_attempts=payload.max_attempts,
+        quota_tokens=payload.quota_tokens,
+        quota_cost_usd=payload.quota_cost_usd,
+        idempotency_key=payload.idempotency_key,
+        delay_seconds=payload.delay_seconds,
+    )
+
+
+@router.get("/quality-platform/llmops/eval-jobs")
+def llmops_list_eval_jobs(
+    status: str = Query(default="", max_length=24),
+    kind: str = Query(default="", max_length=64),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return _get_llmops_service().list_eval_jobs(
+        status=status, kind=kind, limit=limit
+    )
+
+
+@router.get("/quality-platform/llmops/eval-jobs/{job_id}")
+def llmops_get_eval_job(job_id: int) -> dict:
+    return _get_llmops_service().get_eval_job(job_id)
+
+
+@router.post("/quality-platform/llmops/eval-jobs/{job_id}/cancel")
+def llmops_cancel_eval_job(job_id: int) -> dict:
+    return _get_llmops_service().cancel_eval_job(job_id)
+
+
+@router.post("/quality-platform/llmops/eval-jobs/{job_id}/run")
+def llmops_run_eval_job(job_id: int) -> dict:
+    """受控同步执行指定任务（仅当它被本轮认领执行）。"""
+    service = _get_llmops_service()
+
+    def executor(payload: dict) -> dict:
+        return {"ok": True, "job_id": job_id, "payload": payload}
+
+    result = service.run_eval_job_by_id(job_id, executor)
+    return {"executed": result is not None, "job": result}
+
+
+@router.post("/quality-platform/llmops/threshold-reviews")
+def llmops_threshold_review(payload: LlmopsThresholdReviewRequest) -> dict:
+    return _get_llmops_service().record_threshold_review(
+        calibration_report=payload.calibration_report,
+        approve=payload.approve,
+        baseline_key=payload.baseline_key,
+        note=payload.note,
+        reviewer=payload.reviewer,
+    )
+
+
+@router.get("/quality-platform/llmops/threshold-reviews")
+def llmops_list_threshold_reviews(
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict:
+    return _get_llmops_service().list_threshold_reviews(limit=limit)

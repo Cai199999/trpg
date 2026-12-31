@@ -43,7 +43,9 @@ def _coc_room(client: TestClient) -> tuple[int, int]:
 
 
 def test_skill_focus_recognizes_occult_and_outdoors() -> None:
-    service = CharacterAgentService()
+    from app.rulesets.coc7e.character_rules import CocCharacterRulesAdapter
+
+    service = CocCharacterRulesAdapter()
 
     assert service._skill_focus("我想成为神秘学学者，研究禁忌仪式") == "occult"
     assert service._skill_priority("occult")[:2] == ["occult", "library_use"]
@@ -90,7 +92,9 @@ def test_occult_scholar_allocates_occult_skill() -> None:
     sheet["occupation"] = "神秘学学者"
     before = skill_base(sheet, "occult")
 
-    result = CharacterAgentService()._suggest_skills(
+    from app.rulesets.coc7e.character_rules import CocCharacterRulesAdapter
+
+    result = CocCharacterRulesAdapter().suggest_skills(
         sheet, {}, "我想成为神秘学学者，研究禁忌仪式"
     )
 

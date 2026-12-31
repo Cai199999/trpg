@@ -8,6 +8,12 @@
 
 from __future__ import annotations
 
+from app.domain.story_triggers import (
+    get_story_triggers,
+    has_story_triggers,
+    set_story_triggers,
+)
+
 import copy
 import re
 from typing import Any
@@ -422,7 +428,7 @@ def evaluate_story_generation_gate(story: dict[str, Any]) -> dict[str, Any]:
         issues.extend(
             _npc_placeholder_issues(data["protagonist_profile"], "protagonist_profile")
         )
-    for index, trigger in enumerate(data.get("san_triggers") or []):
+    for index, trigger in enumerate(get_story_triggers(data)):
         if not isinstance(trigger, dict):
             continue
         for field in (
@@ -733,7 +739,8 @@ def repair_story_placeholder_residues(story: dict[str, Any]) -> dict[str, Any]:
         for node in (data.get("key_nodes") or [])
         if isinstance(node, dict)
     }
-    for trigger in data.get("san_triggers") or []:
+    triggers = get_story_triggers(data)
+    for trigger in triggers:
         if not isinstance(trigger, dict):
             continue
         node_title = node_titles.get(_txt(trigger.get("node_id")), anchor)
@@ -785,6 +792,8 @@ def repair_story_placeholder_residues(story: dict[str, Any]) -> dict[str, Any]:
                     "action": "placeholder_rewritten",
                 }
             )
+    if has_story_triggers(data):
+        set_story_triggers(data, triggers)
     if repairs:
         existing = list(data.get("quality_repairs") or [])
         seen: set[tuple[tuple[str, Any], ...]] = set()

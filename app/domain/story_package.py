@@ -51,6 +51,7 @@ _CANON_FIELDS = (
     "character_requirements",
     "npc_trust_policy",
     "san_triggers",
+    "hazard_triggers",
     "scene",
     "style_guide",
 )

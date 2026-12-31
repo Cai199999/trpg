@@ -2,26 +2,6 @@
 
 from __future__ import annotations
 
-COC_CHARACTERISTIC_LABELS = {
-    "str": "力量",
-    "con": "体质",
-    "siz": "体型",
-    "dex": "敏捷",
-    "app": "外貌",
-    "int": "智力",
-    "pow": "意志",
-    "edu": "教育",
-}
-
-DND_ABILITY_LABELS = {
-    "str": "力量",
-    "dex": "敏捷",
-    "con": "体质",
-    "int": "智力",
-    "wis": "感知",
-    "cha": "魅力",
-}
-
 CUSTOM_ATTRIBUTE_LABELS = {
     "str": "力量",
     "dex": "敏捷",

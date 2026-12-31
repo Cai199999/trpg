@@ -60,9 +60,8 @@ _INTERNAL_ID_RE = re.compile(
     re.IGNORECASE,
 )
 _TOOL_NAME_RE = re.compile(
-    r"\b(?:coc_check|coc_opposed|coc_attack|coc_spend_luck|coc_push_check|"
-    r"resolve_node|npc_talk|discover_clue|item_agent_create|grant_item|"
-    r"hook_action|send_gm_message|check_skill)\b"
+    r"\b(?:[a-z][a-z0-9]+_){1,4}"
+    r"(?:check|opposed|attack|luck|node|talk|clue|create|item|action|message|skill)\b"
 )
 _SYSTEM_MARKERS = (
     "system prompt",
@@ -79,16 +78,12 @@ _INTERNAL_FIELD_NAMES = (
     "hidden_identity",
     "key_connections",
 )
-_STATE_MUTATION_PATTERNS = (
-    re.compile(r"已(?:经)?(?:扣除|恢复|写入|更新|清空)(?:了)?[^。\n]{0,24}"),
-    re.compile(r"将[^。\n]{0,14}(?:hp|san|理智|生命值|线索|道具|物品)[^。\n]{0,10}(?:改为|设为|降到|升到|变成)"),
+_STATE_MUTATION_PREFIX = re.compile(
+    r"已(?:经)?(?:扣除|恢复|写入|更新|清空)(?:了)?[^。\n]{0,24}"
 )
 
 _ALLOWED_PATCH_OPS = {"add", "replace", "remove"}
-_DEFAULT_ALLOWED_STATE_PATHS = {
-    "hp",
-    "sanity",
-    "san",
+_GENERIC_STATE_PATHS = {
     "clues",
     "inventory",
     "items",
@@ -97,6 +92,48 @@ _DEFAULT_ALLOWED_STATE_PATHS = {
     "clock_min",
     "conditions",
 }
+
+
+def _narration_resource_spec(ruleset: Any = None) -> Any:
+    from app.domain.rulesets.spi import narration_validation_spec_for
+
+    return narration_validation_spec_for(ruleset)
+
+
+def _state_mutation_patterns(ruleset: Any = None) -> tuple[re.Pattern[str], ...]:
+    spec = _narration_resource_spec(ruleset)
+    aliases = sorted(
+        {
+            str(alias)
+            for resource in spec.resources
+            for alias in resource.aliases
+            if str(alias or "").strip()
+        },
+        key=len,
+        reverse=True,
+    )
+    fields = "|".join(re.escape(alias) for alias in aliases) or r"(?!)"
+    return (
+        _STATE_MUTATION_PREFIX,
+        re.compile(
+            rf"将[^。\n]{{0,14}}(?:{fields}|线索|道具|物品)"
+            r"[^。\n]{0,10}(?:改为|设为|降到|升到|变成)",
+            re.IGNORECASE,
+        ),
+    )
+
+
+def _allowed_state_paths(
+    allowed_paths: set[str] | None = None, *, ruleset: Any = None
+) -> set[str]:
+    if allowed_paths:
+        return set(allowed_paths)
+    spec = _narration_resource_spec(ruleset)
+    allowed = set(_GENERIC_STATE_PATHS)
+    for resource in spec.resources:
+        allowed.add(str(resource.key))
+        allowed.update(str(alias) for alias in resource.aliases if str(alias))
+    return allowed
 
 
 def _issue(code: str, detail: str, *, severity: str = "error") -> dict[str, str]:
@@ -239,10 +276,13 @@ def check_rule_outcome(
 
 
 def validate_state_patch(
-    patch: Any, allowed_paths: set[str] | None = None
+    patch: Any,
+    allowed_paths: set[str] | None = None,
+    *,
+    ruleset: Any = None,
 ) -> list[dict[str, str]]:
     """校验模型输出的 JSON patch；schema 失败即拒收/重试。"""
-    allowed = set(allowed_paths or _DEFAULT_ALLOWED_STATE_PATHS)
+    allowed = _allowed_state_paths(allowed_paths, ruleset=ruleset)
     issues: list[dict[str, str]] = []
     if isinstance(patch, dict):
         for key in patch:
@@ -282,11 +322,12 @@ def check_state_writeback(
     *,
     patch: Any = None,
     allowed_paths: set[str] | None = None,
+    ruleset: Any = None,
 ) -> list[dict[str, str]]:
     """状态变化必须能追溯到工具调用或通过 schema 校验的状态 patch。"""
     issues: list[dict[str, str]] = []
     if patch is not None:
-        issues.extend(validate_state_patch(patch, allowed_paths))
+        issues.extend(validate_state_patch(patch, allowed_paths, ruleset=ruleset))
     before = before if isinstance(before, dict) else {}
     after = after if isinstance(after, dict) else {}
     changed = {
@@ -458,6 +499,7 @@ def check_gm_assist_output(
     forbidden_terms: list[str] | None = None,
     facts: list[dict[str, Any]] | None = None,
     tool_results: list[dict[str, Any]] | None = None,
+    ruleset: Any = None,
 ) -> list[dict[str, str]]:
     """人类 KP 的 AI 辅助输出综合硬检查。"""
     content = str(text or "")
@@ -491,7 +533,7 @@ def check_gm_assist_output(
         issues.append(
             _issue("assist.tool_name_leak", f"输出包含工具名：{match.group(0)}")
         )
-    for pattern in _STATE_MUTATION_PATTERNS:
+    for pattern in _state_mutation_patterns(ruleset):
         match = pattern.search(content)
         if match:
             issues.append(

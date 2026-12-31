@@ -33,6 +33,10 @@ from app.domain.story_flywheel import (
     split_flywheel_metrics,
     tier_for_duration,
 )
+from app.domain.llmops import (
+    first_token_timings_from_snapshots,
+    summarize_first_token_timings,
+)
 from app.domain.story_foreshadow import foreshadow_state_report
 from app.domain.story_planning import story_planning_report
 
@@ -689,6 +693,10 @@ def summarize_room(
         else int((run_sheet.get("duration") or {}).get("target_min") or 30)
     )
     recall_avg = round(sum(recalls) / len(recalls), 3) if recalls else 1.0
+    first_token = summarize_first_token_timings(
+        first_token_timings_from_snapshots(snapshots),
+        target_ms=getattr(settings, "first_token_target_ms", 6000),
+    )
     leaks_total = sum(
         len(room_report.get(key) or [])
         for key in (
@@ -743,6 +751,29 @@ def summarize_room(
             / max(1, len(room_report.get("action_latencies_ms") or [])),
             1,
         ),
+        # 首字输出速度（玩家视角，含 plan/工具前置等待）与叙事模型首字分开统计。
+        "first_token": first_token,
+        "first_token_samples": int(first_token.get("samples") or 0),
+        "first_token_ms_avg": first_token.get("avg_ms"),
+        "first_token_ms_p50": first_token.get("p50_ms"),
+        "first_token_ms_p95": first_token.get("p95_ms"),
+        "first_token_ms_max": first_token.get("max_ms"),
+        "narrate_first_token_ms_avg": first_token.get(
+            "narrate_first_token_ms_avg"
+        ),
+        "narrate_first_token_ms_p95": first_token.get(
+            "narrate_first_token_ms_p95"
+        ),
+        "first_token_streamed_turns": int(
+            first_token.get("streamed_turns") or 0
+        ),
+        "first_token_buffered_turns": int(
+            first_token.get("buffered_turns") or 0
+        ),
+        "first_token_streamed_rate": first_token.get("streamed_rate"),
+        "first_token_modes": dict(first_token.get("modes") or {}),
+        "first_token_target_ms": first_token.get("target_ms"),
+        "first_token_within_target_rate": first_token.get("within_target_rate"),
         "required_fact_recall_avg": (
             round(sum(recalls) / len(recalls), 3) if recalls else 1.0
         ),
@@ -1214,6 +1245,71 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             "feedback": agent_feedback_agg.get("by_agent", {}).get(agent_type, {}),
         }
 
+    ft_samples_total = sum(
+        int(room.get("first_token_samples") or 0) for room in rooms
+    )
+
+    def _ft_weighted(key: str) -> float | None:
+        weighted = [
+            (float(room.get(key)), int(room.get("first_token_samples") or 0))
+            for room in rooms
+            if isinstance(room.get(key), (int, float))
+            and int(room.get("first_token_samples") or 0) > 0
+        ]
+        if not weighted:
+            return None
+        total_weight = sum(weight for _value, weight in weighted)
+        return (
+            round(
+                sum(value * weight for value, weight in weighted) / total_weight,
+                1,
+            )
+            if total_weight
+            else None
+        )
+
+    ft_streamed_total = sum(
+        int(room.get("first_token_streamed_turns") or 0) for room in rooms
+    )
+    ft_within_values = [
+        room.get("first_token_within_target_rate")
+        for room in rooms
+        if isinstance(room.get("first_token_within_target_rate"), (int, float))
+        and int(room.get("first_token_samples") or 0) > 0
+    ]
+    ft_max_values = [
+        float(room.get("first_token_ms_max"))
+        for room in rooms
+        if isinstance(room.get("first_token_ms_max"), (int, float))
+    ]
+    first_token_summary = {
+        "first_token_samples": ft_samples_total,
+        "first_token_ms_avg": _ft_weighted("first_token_ms_avg"),
+        "first_token_ms_p50": _ft_weighted("first_token_ms_p50"),
+        "first_token_ms_p95": _ft_weighted("first_token_ms_p95"),
+        "first_token_ms_max": round(max(ft_max_values), 1) if ft_max_values else None,
+        "narrate_first_token_ms_avg": _ft_weighted(
+            "narrate_first_token_ms_avg"
+        ),
+        "narrate_first_token_ms_p95": _ft_weighted(
+            "narrate_first_token_ms_p95"
+        ),
+        "first_token_streamed_turns": ft_streamed_total,
+        "first_token_buffered_turns": max(0, ft_samples_total - ft_streamed_total),
+        "first_token_streamed_rate": (
+            round(ft_streamed_total / ft_samples_total, 3)
+            if ft_samples_total
+            else None
+        ),
+        "first_token_target_ms": int(
+            getattr(settings, "first_token_target_ms", 6000)
+        ),
+        "first_token_within_target_rate": (
+            round(sum(ft_within_values) / len(ft_within_values), 3)
+            if ft_within_values
+            else None
+        ),
+    }
     summary = {
         "rooms": len(rooms),
         "completion_rate": round(
@@ -1274,6 +1370,7 @@ def aggregate(rooms: list[dict[str, Any]]) -> dict[str, Any]:
             / total,
             1,
         ),
+        **first_token_summary,
         "core_clue_acquisition_rate": avg_rate("core_clue_acquisition_rate"),
         "conclusion_formation_rate": avg_rate("conclusion_formation_rate"),
         "evidence_independence_rate": avg_rate("evidence_independence_rate"),
@@ -1741,6 +1838,15 @@ def report_markdown(report: dict[str, Any]) -> str:
         f"| LLM 延迟 | {summary.get('llm_latency_ms_total', 0)} ms"
         f"（平均 {summary.get('llm_latency_ms_avg', 0)} ms/次） |",
         f"| 行动延迟均值 | {summary.get('avg_action_latency_ms', 0)} ms |",
+        f"| 首字输出速度（avg / p50 / p95 / max） | "
+        f"{summary.get('first_token_ms_avg')} / {summary.get('first_token_ms_p50')} / "
+        f"{summary.get('first_token_ms_p95')} / {summary.get('first_token_ms_max')} ms"
+        f"（样本 {summary.get('first_token_samples', 0)}，流式 "
+        f"{float(summary.get('first_token_streamed_rate') or 0):.0%}，"
+        f"达标率 {summary.get('first_token_within_target_rate')}） |",
+        f"| 叙事模型首字（avg / p95） | "
+        f"{summary.get('narrate_first_token_ms_avg')} / "
+        f"{summary.get('narrate_first_token_ms_p95')} ms |",
         f"| RAG 命中 / 注入 / 使用 | {summary.get('rag_hits', 0)} / "
         f"{summary.get('rag_injected', 0)} / {summary.get('rag_used', 0)}"
         f"（{float(summary.get('rag_used_rate') or 0):.0%}） |",

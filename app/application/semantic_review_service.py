@@ -38,6 +38,7 @@ class SemanticReviewService:
         *,
         facts: list[str] | None = None,
         state: dict[str, Any] | None = None,
+        ruleset: Any = None,
     ) -> dict[str, Any]:
         model = (
             settings.semantic_review_model
@@ -64,17 +65,36 @@ class SemanticReviewService:
             '{"ok":true|false,"issues":[{"code":"semantic.contradiction",'
             '"detail":"..."}]}。没有矛盾时 ok=true、issues=[]。'
         )
+        from app.domain.rulesets.spi import narration_validation_spec_for
+
+        state_data = state if isinstance(state, dict) else {}
+        spec = narration_validation_spec_for(ruleset)
+        projected_state: dict[str, Any] = {}
+        for resource in spec.resources:
+            for path in resource.paths:
+                current: Any = state_data
+                found = True
+                for part in path:
+                    if isinstance(current, dict) and part in current:
+                        current = current[part]
+                    else:
+                        found = False
+                        break
+                if found:
+                    projected_state[resource.key] = current
+                    break
+        projected_state.update(
+            {
+                "clock_min": state_data.get("clock_min"),
+                "flags": state_data.get("flags", []),
+                "clues": state_data.get("clues", []),
+            }
+        )
         user = json.dumps(
             {
                 "narrative": narrative,
                 "required_facts": list(facts or []),
-                "state": {
-                    "hp": (state or {}).get("derived", {}).get("hp"),
-                    "san": (state or {}).get("derived", {}).get("san"),
-                    "clock_min": (state or {}).get("clock_min"),
-                    "flags": (state or {}).get("flags", []),
-                    "clues": (state or {}).get("clues", []),
-                },
+                "state": projected_state,
             },
             ensure_ascii=False,
         )

@@ -1,0 +1,238 @@
+{
+  "schema_version": "coc_eval_suite_report.v1",
+  "eval_version": "coc_eval.v1",
+  "capability_card_schema": "coc_capability_card.v1",
+  "generated_at": "2026-12-31T09:04:12.552599+00:00",
+  "model": {
+    "provider": "openai_compatible",
+    "model": "deepseek-flash"
+  },
+  "provider": "openai_compatible",
+  "scenarios": [
+    {
+      "schema_version": "coc_eval_report.v1",
+      "eval_version": "coc_eval.v1",
+      "scenario_id": "golden_thirteenth_bell",
+      "kind": "golden",
+      "title": "CoC 黄金剧本 · 第十三声钟（完整调查到结局）",
+      "module_id": "the_thirteenth_bell",
+      "pregen_id": "reporter",
+      "model": {
+        "provider": "openai_compatible",
+        "model": "deepseek-flash"
+      },
+      "room_id": 17,
+      "turns_played": 6,
+      "turns_requested": 6,
+      "ended": true,
+      "ending_id": "ending_silence",
+      "state": {
+        "current_node_id": "kn_05",
+        "resolved_nodes": [
+          "kn_01",
+          "kn_02",
+          "kn_03",
+          "kn_04",
+          "kn_05"
+        ],
+        "clues": [
+          "clue_01",
+          "clue_02",
+          "clue_04"
+        ],
+        "ending_id": "ending_silence",
+        "turn_count": 6,
+        "clock_min": 16,
+        "world_clock_min": 0
+      },
+      "reconciliation": {
+        "ok": true,
+        "turns_checked": 6,
+        "turns": [
+          {
+            "turn": 1,
+            "ok": true,
+            "issues": [],
+            "event_count": 14,
+            "memory_ok": true,
+            "memory_issues": []
+          },
+          {
+            "turn": 2,
+            "ok": true,
+            "issues": [],
+            "event_count": 27,
+            "memory_ok": true,
+            "memory_issues": []
+          },
+          {
+            "turn": 3,
+            "ok": true,
+            "issues": [],
+            "event_count": 43,
+            "memory_ok": true,
+            "memory_issues": []
+          },
+          {
+            "turn": 4,
+            "ok": true,
+            "issues": [],
+            "event_count": 59,
+            "memory_ok": true,
+            "memory_issues": []
+          },
+          {
+            "turn": 5,
+            "ok": true,
+            "issues": [],
+            "event_count": 79,
+            "memory_ok": true,
+            "memory_issues": []
+          },
+          {
+            "turn": 6,
+            "ok": true,
+            "issues": [],
+            "event_count": 94,
+            "memory_ok": true,
+            "memory_issues": []
+          }
+        ],
+        "final_issues": []
+      },
+      "memory_reconciliation": {
+        "ok": true,
+        "turns_checked": 6,
+        "issue_count": 0,
+        "issues": [],
+        "checked": {
+          "events": 94,
+          "story_memory_active": 8,
+          "story_memory_expected": 8,
+          "legacy_summaries": 0,
+          "rag_logs": 13,
+          "session_archives": 1
+        },
+        "turns": [
+          {
+            "turn": 1,
+            "ok": true,
+            "issues": []
+          },
+          {
+            "turn": 2,
+            "ok": true,
+            "issues": []
+          },
+          {
+            "turn": 3,
+            "ok": true,
+            "issues": []
+          },
+          {
+            "turn": 4,
+            "ok": true,
+            "issues": []
+          },
+          {
+            "turn": 5,
+            "ok": true,
+            "issues": []
+          },
+          {
+            "turn": 6,
+            "ok": true,
+            "issues": []
+          }
+        ]
+      },
+      "red_lines": {
+        "failed": [],
+        "no_secret_leak": true,
+        "no_internal_id_leak": true
+      },
+      "turns": [
+        {
+          "turn": 1,
+          "action": "我向旅店老板打听钟声和失踪的人",
+          "node": "kn_01",
+          "clues": [],
+          "ended": false,
+          "reconcile_ok": true,
+          "memory_ok": true
+        },
+        {
+          "turn": 2,
+          "action": "我调查钟楼门上的抓痕",
+          "node": "kn_02",
+          "clues": [
+            "clue_01"
+          ],
+          "ended": false,
+          "reconcile_ok": true,
+          "memory_ok": true
+        },
+        {
+          "turn": 3,
+          "action": "我上楼查看钟室里的影子",
+          "node": "kn_03",
+          "clues": [
+            "clue_01",
+            "clue_02"
+          ],
+          "ended": false,
+          "reconcile_ok": true,
+          "memory_ok": true
+        },
+        {
+          "turn": 4,
+          "action": "我割断钟绳阻止第十三声",
+          "node": "kn_04",
+          "clues": [
+            "clue_01",
+            "clue_02"
+          ],
+          "ended": false,
+          "reconcile_ok": true,
+          "memory_ok": true
+        },
+        {
+          "turn": 5,
+          "action": "我攀进钟腹查看内壁的刻字",
+          "node": "kn_05",
+          "clues": [
+            "clue_01",
+            "clue_02",
+            "clue_04"
+          ],
+          "ended": false,
+          "reconcile_ok": true,
+          "memory_ok": true
+        },
+        {
+          "turn": 6,
+          "action": "我割断最后一根钟绳，让钟彻底沉默",
+          "node": "kn_05",
+          "clues": [
+            "clue_01",
+            "clue_02",
+            "clue_04"
+          ],
+          "ended": true,
+          "reconcile_ok": true,
+          "memory_ok": true
+        }
+      ],
+      "failures": [],
+      "passed": true
+    }
+  ],
+  "red_lines": null,
+  "passed": true,
+  "summary": {
+    "scenario_count": 1,
+    "scenarios_passed": 1,
+    "red_lines_passed": null,
+    "turns_total": 6
+  }
+}

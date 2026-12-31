@@ -26,6 +26,7 @@ from app.application.llm_usage_service import (
     llm_usage_context,
     summarize_llm_usage,
 )
+from app.application.mode_config import default_eval_ruleset_id
 from app.application.narrative_data_platform import NarrativeDataPlatform
 from app.application.narrative_eval_platform import PROMPT_VERSION
 from app.application.narrative_experience_service import NarrativeExperienceService
@@ -1199,7 +1200,9 @@ class NarrativeRegressionService:
 
         explicit_context = dict(context)
         return StoryGeneratorService().generate_layered_story(
-            ruleset_id=str(case.get("ruleset_id") or "coc7e"),
+            ruleset_id=str(
+                case.get("ruleset_id") or default_eval_ruleset_id()
+            ),
             ruleset_version=str(case.get("ruleset_version") or "1.0"),
             character_schema_version="1.0",
             tags=list(case.get("tags") or []),

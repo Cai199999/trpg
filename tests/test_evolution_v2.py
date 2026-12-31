@@ -495,6 +495,9 @@ def test_streaming_records_first_token_timing() -> None:
     timings = action["extra"]["phase_timings_ms"]
     assert "narrate_ms" in timings
     assert "plan_ms" in timings
+    assert timings["first_token_ms"] >= timings["plan_ms"]
+    assert timings["narrate_first_token_ms"] >= 0
+    assert timings["first_token_mode"] == "stream"
 
 
 class PerspectiveLLM:

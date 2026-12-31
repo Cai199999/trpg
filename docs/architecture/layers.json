@@ -86,6 +86,7 @@
         "app/application/lobby_service.py",
         "app/application/room_service.py",
         "app/application/character_service.py",
+        "app/domain/character_names.py",
         "app/application/warehouse_service.py",
         "app/application/map_service.py",
         "app/domain/room_state.py",
@@ -159,6 +160,7 @@
         "app/domain/coc_madness.py",
         "app/domain/combat.py",
         "app/domain/mode_labels.py",
+        "app/domain/ruleset_profiles.py",
         "app/domain/character_labels.py",
         "app/domain/character_theme.py",
         "app/domain/character_visibility.py",
@@ -205,7 +207,9 @@
         "tests/test_dice.py",
         "tests/test_coc_skills.py",
         "tests/test_ruleset_registry.py",
-        "tests/test_ruleset_v1.py"
+        "tests/test_ruleset_v1.py",
+        "tests/test_ruleset_capabilities.py",
+        "tests/test_custom_declarative.py"
       ]
     },
     {
@@ -214,6 +218,7 @@
       "purpose": "故事 draft/final、标签目录、内容包与模块加载、关键节点实例化",
       "module_patterns": [
         "app/application/story_generator_service.py",
+        "app/application/story_graph_builder_mixin.py",
         "app/application/story_prep_service.py",
         "app/application/title_agent_service.py",
         "app/application/prep_character_service.py",
@@ -306,6 +311,10 @@
       "purpose": "start/act 主循环、上下文与记忆、LLM 规划/叙事、CoC 守秘人契约与失败前进、工具网关、暗线任务",
       "module_patterns": [
         "app/application/game_service.py",
+        "app/application/game_checkpoint_scene_mixin.py",
+        "app/application/game_item_channel_mixin.py",
+        "app/application/game_ai_proposal_mixin.py",
+        "app/application/game_narration_mixin.py",
         "app/application/kp_ooc_service.py",
         "app/application/host_plan_service.py",
         "app/application/turn_orchestrator.py",
@@ -327,7 +336,9 @@
         "app/domain/story_blueprint.py",
         "app/application/context_service.py",
         "app/application/keeper_policy.py",
+        "app/domain/npc_trust.py",
         "app/application/memory_service.py",
+        "app/application/memory_reconciliation_service.py",
         "app/application/story_memory_service.py",
         "app/domain/story_memory.py",
         "app/domain/prompt_registry.py",
@@ -352,6 +363,7 @@
         "app/application/agent_runtime_service.py",
         "app/domain/agent_runtime.py",
         "app/application/character_agent_service.py",
+        "app/application/character_agent_rules_mixin.py",
         "app/application/character_template_service.py",
         "app/application/ai_player_service.py",
         "app/application/ai_director_agent.py",
@@ -472,6 +484,7 @@
       "purpose": "关键节点、条件/关键词/四态分支、线索与 flags、结局选择与语义可达性",
       "module_patterns": [
         "app/domain/story_graph.py",
+        "app/domain/story_triggers.py",
         "app/application/reachability_service.py"
       ],
       "resources": [],
@@ -662,6 +675,9 @@
         "app/application/branch_eval_platform.py",
         "app/application/story_chain_eval_platform.py",
         "app/application/quality_experiment_service.py",
+        "app/application/llmops_service.py",
+        "app/application/streaming_metrics_service.py",
+        "app/domain/llmops.py",
         "app/domain/narrative_quality_platform.py"
       ],
       "resources": [],
@@ -708,7 +724,14 @@
         "GET /api/v1/quality-platform/evaluations/{id}/diff",
         "PATCH /api/v1/quality-platform/experiences/{id}",
         "GET /api/v1/quality-platform/subplatforms",
-        "GET /api/v1/quality-platform/experiences"
+        "GET /api/v1/quality-platform/experiences",
+        "POST /api/v1/quality-platform/llmops/datasets",
+        "POST /api/v1/quality-platform/llmops/baselines",
+        "POST /api/v1/quality-platform/llmops/rubric-calibrations",
+        "POST /api/v1/quality-platform/llmops/canaries",
+        "POST /api/v1/quality-platform/llmops/eval-jobs",
+        "POST /api/v1/quality-platform/llmops/threshold-reviews",
+        "GET /api/v1/quality-platform/first-token"
       ],
       "depends_on": [
         "L5",
@@ -786,7 +809,9 @@
         "tests/test_judge_review_page.py",
         "tests/test_story_gates.py",
         "tests/test_narrative_quality_platform.py",
-        "tests/test_narrative_regression_longrun.py"
+        "tests/test_narrative_regression_longrun.py",
+        "tests/test_llmops_automation.py",
+        "tests/test_first_token_metrics.py"
       ],
       "gaps": [
         "诊断目前按请求实时计算，不落诊断历史；跨局趋势仍靠 E2E 报告。",

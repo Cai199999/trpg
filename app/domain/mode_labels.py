@@ -18,7 +18,9 @@ MODE_MASTER_LABELS: dict[str, str] = {
 
 
 def master_label_for_ruleset(ruleset_id: str | None) -> str:
-    return RULESET_MASTER_LABELS.get(str(ruleset_id or "").strip(), "GM")
+    from app.domain.ruleset_profiles import profile_for_ruleset
+
+    return profile_for_ruleset(ruleset_id).host_label
 
 
 def master_label_for_slot(slot: str | None) -> str:

@@ -53,6 +53,7 @@ WORLD_KEYS = (
     "world_events",
     "npc_events",
     "san_triggers",
+    "hazard_triggers",
     "pacing",
     "style_guide",
     "npc_trust_policy",

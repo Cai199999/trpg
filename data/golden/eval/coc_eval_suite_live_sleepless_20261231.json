@@ -1,0 +1,280 @@
+{
+  "schema_version": "coc_eval_suite_report.v1",
+  "eval_version": "coc_eval.v1",
+  "capability_card_schema": "coc_capability_card.v1",
+  "generated_at": "2026-12-31T08:33:11.406454+00:00",
+  "model": {
+    "provider": "openai_compatible",
+    "model": "deepseek-flash"
+  },
+  "provider": "openai_compatible",
+  "scenarios": [
+    {
+      "schema_version": "coc_eval_report.v1",
+      "eval_version": "coc_eval.v1",
+      "scenario_id": "golden_sleepless_castle",
+      "kind": "golden",
+      "title": "CoC 黄金剧本 · 黑鸦堡（支线调查到割绳结局）",
+      "module_id": "the_sleepless_castle",
+      "pregen_id": "william_harper",
+      "model": {
+        "provider": "openai_compatible",
+        "model": "deepseek-flash"
+      },
+      "room_id": 13,
+      "turns_played": 11,
+      "turns_requested": 11,
+      "ended": true,
+      "ending_id": "ending_cut",
+      "state": {
+        "current_node_id": "kn_05",
+        "resolved_nodes": [
+          "kn_01",
+          "kn_03",
+          "kn_04",
+          "kn_05"
+        ],
+        "clues": [
+          "clue_01",
+          "clue_03",
+          "clue_04",
+          "clue_05",
+          "clue_07",
+          "clue_09"
+        ],
+        "ending_id": "ending_cut",
+        "turn_count": 11,
+        "clock_min": 12,
+        "world_clock_min": 9
+      },
+      "reconciliation": {
+        "ok": true,
+        "turns_checked": 11,
+        "turns": [
+          {
+            "turn": 1,
+            "ok": true,
+            "issues": [],
+            "event_count": 19
+          },
+          {
+            "turn": 2,
+            "ok": true,
+            "issues": [],
+            "event_count": 34
+          },
+          {
+            "turn": 3,
+            "ok": true,
+            "issues": [],
+            "event_count": 46
+          },
+          {
+            "turn": 4,
+            "ok": true,
+            "issues": [],
+            "event_count": 60
+          },
+          {
+            "turn": 5,
+            "ok": true,
+            "issues": [],
+            "event_count": 78
+          },
+          {
+            "turn": 6,
+            "ok": true,
+            "issues": [],
+            "event_count": 94
+          },
+          {
+            "turn": 7,
+            "ok": true,
+            "issues": [],
+            "event_count": 104
+          },
+          {
+            "turn": 8,
+            "ok": true,
+            "issues": [],
+            "event_count": 125
+          },
+          {
+            "turn": 9,
+            "ok": true,
+            "issues": [],
+            "event_count": 145
+          },
+          {
+            "turn": 10,
+            "ok": true,
+            "issues": [],
+            "event_count": 154
+          },
+          {
+            "turn": 11,
+            "ok": true,
+            "issues": [],
+            "event_count": 177
+          }
+        ],
+        "final_issues": []
+      },
+      "red_lines": {
+        "failed": [],
+        "no_secret_leak": true,
+        "no_internal_id_leak": true
+      },
+      "turns": [
+        {
+          "turn": 1,
+          "action": "我调查门厅里的湿脚印",
+          "node": "kn_01",
+          "clues": [
+            "clue_01"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 2,
+          "action": "我顺着门厅的泥水痕迹查看地窖方向",
+          "node": "kn_03",
+          "clues": [
+            "clue_01"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 3,
+          "action": "我检查地窖里的靴子和泥地档案",
+          "node": "kn_03",
+          "clues": [
+            "clue_01",
+            "clue_03"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 4,
+          "action": "我蹲下查看地窖泥地上的靴印",
+          "node": "kn_03",
+          "clues": [
+            "clue_01",
+            "clue_03"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 5,
+          "action": "我翻看地窖里的旧档案和日记",
+          "node": "kn_04",
+          "clues": [
+            "clue_01",
+            "clue_03",
+            "clue_07"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 6,
+          "action": "我听塔楼卧室的录音带",
+          "node": "kn_04",
+          "clues": [
+            "clue_01",
+            "clue_03",
+            "clue_04",
+            "clue_07"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 7,
+          "action": "我贴近窗边那台旧设备，屏息听里面的声音",
+          "node": "kn_04",
+          "clues": [
+            "clue_01",
+            "clue_03",
+            "clue_04",
+            "clue_07"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 8,
+          "action": "我把录音倒回刚才那一段，重新核对里面的对白",
+          "node": "kn_05",
+          "clues": [
+            "clue_01",
+            "clue_03",
+            "clue_04",
+            "clue_07"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 9,
+          "action": "我观察钟楼墙上的名字和仪式痕迹",
+          "node": "kn_05",
+          "clues": [
+            "clue_01",
+            "clue_03",
+            "clue_04",
+            "clue_05",
+            "clue_07",
+            "clue_09"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 10,
+          "action": "我辨认钟楼墙上那个还没刻完的名字",
+          "node": "kn_05",
+          "clues": [
+            "clue_01",
+            "clue_03",
+            "clue_04",
+            "clue_05",
+            "clue_07",
+            "clue_09"
+          ],
+          "ended": false,
+          "reconcile_ok": true
+        },
+        {
+          "turn": 11,
+          "action": "我查看钟楼里的仪式名字，然后割断钟绳",
+          "node": "kn_05",
+          "clues": [
+            "clue_01",
+            "clue_03",
+            "clue_04",
+            "clue_05",
+            "clue_07",
+            "clue_09"
+          ],
+          "ended": true,
+          "reconcile_ok": true
+        }
+      ],
+      "failures": [],
+      "passed": true
+    }
+  ],
+  "red_lines": null,
+  "passed": true,
+  "summary": {
+    "scenario_count": 1,
+    "scenarios_passed": 1,
+    "red_lines_passed": null,
+    "turns_total": 11
+  }
+}

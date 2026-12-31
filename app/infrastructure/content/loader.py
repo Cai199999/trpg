@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from app.domain.ruleset_profiles import profile_for_ruleset
+
 import json
 from pathlib import Path
 from typing import Any
@@ -201,16 +203,19 @@ class ContentPackLoader:
             if not notice_path.is_file():
                 raise _invalid(f"license.notice_file 不存在：{notice_file}")
 
-        if ruleset_id == "dnd5e_srd":
+        license_requirements = profile_for_ruleset(
+            ruleset_id
+        ).content_license_requirements
+        if "cc-by-4.0" in license_requirements:
             if license_info.get("spdx") != "CC-BY-4.0":
                 raise _invalid("DnD SRD 内容包必须使用 CC-BY-4.0")
-            if not notice_file:
+            if "notice" in license_requirements and not notice_file:
                 raise _invalid("DnD SRD 内容包必须提供 NOTICE 文件")
-            if not license_info.get("url"):
+            if "url" in license_requirements and not license_info.get("url"):
                 raise _invalid("DnD SRD 内容包必须提供许可 URL")
 
         if (
-            ruleset_id == "coc7e"
+            "compatibility_notice" in license_requirements
             and not license_info.get("compatibility_notice", "").strip()
         ):
             raise _invalid("CoC 内容包必须提供非官方兼容声明")

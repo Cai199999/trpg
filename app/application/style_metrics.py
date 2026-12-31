@@ -1,4 +1,4 @@
-"""故事 Agent 风格指标：把 AI 一局与真实 CoC 数据做同口径对比。"""
+"""故事 Agent 风格指标：把 AI 一局与真实基线数据做同口径对比。"""
 
 from __future__ import annotations
 

@@ -22,6 +22,14 @@
 
 from __future__ import annotations
 
+from app.domain.ruleset_profiles import profile_for_ruleset
+from app.domain.story_triggers import (
+    HAZARD_TRIGGERS_FIELD,
+    get_story_triggers,
+    has_story_triggers,
+    set_story_triggers,
+)
+
 import copy
 import re
 from typing import Any
@@ -797,6 +805,7 @@ def _normalize_capabilities(raw: Any, ruleset_id: str = "") -> list[dict[str, An
     items = raw if isinstance(raw, (list, tuple)) else ([raw] if raw else [])
     result: list[dict[str, Any]] = []
     seen_skills: set[str] = set()
+    profile = profile_for_ruleset(ruleset_id)
     for item in items:
         if isinstance(item, dict):
             any_of = item.get("any_of")
@@ -825,14 +834,13 @@ def _normalize_capabilities(raw: Any, ruleset_id: str = "") -> list[dict[str, An
         mapped = _CAPABILITY_SKILL_ALIASES.get(label)
         if not mapped:
             continue
-        if ruleset_id == "coc7e" and mapped == "investigation":
-            mapped = "spot_hidden"
+        mapped = profile.skill_alias_overrides.get(mapped, mapped)
         if mapped in seen_skills:
             continue
         seen_skills.add(mapped)
         result.append({"any_of": [{"skill": mapped, "gte": 50}]})
     if not result:
-        default_skill = "spot_hidden" if ruleset_id == "coc7e" else "investigation"
+        default_skill = profile.default_skill
         result.append({"any_of": [{"skill": default_skill, "gte": 50}]})
     return result
 
@@ -1094,12 +1102,12 @@ def _safe_int(value: Any, default: int = 0) -> int:
         return default
 
 
-def normalize_generated_san_triggers(
+def normalize_generated_hazard_triggers(
     outline: dict[str, Any],
     *,
     ruleset_id: str = "",
 ) -> list[dict[str, Any]]:
-    """归一/补全 SAN 触发，确保触发绑定节点、核心机制与失败后果。"""
+    """归一/补全异常/压力触发（兼容旧字段名），确保绑定节点、机制与失败后果。"""
     data = outline if isinstance(outline, dict) else {}
     facts = data.get("case_facts") if isinstance(data.get("case_facts"), dict) else {}
     subject = str(facts.get("subject") or "失踪者").strip()
@@ -1132,12 +1140,11 @@ def normalize_generated_san_triggers(
         for item in (data.get("endings") or [])
         if isinstance(item, dict) and str(item.get("id") or "").strip()
     }
-    raw = data.get("san_triggers")
-    raw_items = [entry for entry in raw if isinstance(entry, dict)] if isinstance(raw, list) else []
+    raw_items = get_story_triggers(data)
     resolved_ruleset = str(ruleset_id or "")
-    should_have = resolved_ruleset != "dnd5e_srd"
+    should_have = profile_for_ruleset(resolved_ruleset).story_requires_san_triggers
     if not raw_items and should_have and nodes:
-        # 非 DnD 规则至少保留一条绑定核心异常的 SAN 触发（rubric 硬要求）。
+        # 规则集要求时至少保留一条绑定核心异常的触发（rubric 硬要求）。
         chosen = nodes[len(nodes) // 2]
         raw_items = [
             {
@@ -1232,7 +1239,7 @@ def normalize_generated_san_triggers(
             ]
         if valid_ending_ids:
             ending_refs = [entry for entry in ending_refs if entry in valid_ending_ids]
-        # 若 SAN 触发关联的线索全部属于另一个节点，则把触发对齐到该节点，
+        # 若触发关联的线索全部属于另一个节点，则把触发对齐到该节点，
         # 避免“标注节点与触发内容不符”。
         mapped_nodes = [
             clue_nodes.get(clue_id, "")
@@ -1260,14 +1267,14 @@ def normalize_generated_san_triggers(
         seen.add(key)
         item.update(
             {
-                "id": str(item.get("id") or f"san_{node_id or index + 1}").strip(),
+                "id": str(item.get("id") or f"trigger_{node_id or index + 1}").strip(),
                 "node_id": node_id,
                 "trigger": trigger,
                 "check_kind": str(
                     item.get("check_kind")
                     or item.get("skill")
                     or item.get("check_skill")
-                    or "sanity"
+                    or profile_for_ruleset(ruleset_id).story_trigger_check_kind
                 ).strip(),
                 "success_loss": max(0, _safe_int(item.get("success_loss"), 0)),
                 "failure_loss": max(1, _safe_int(item.get("failure_loss"), 1)),
@@ -1356,7 +1363,7 @@ def repair_story_quality_contract(
     *,
     ruleset_id: str = "",
 ) -> dict[str, Any]:
-    """生成后结构修复：补齐 SAN/NPC 契约并记录修复血缘，不改核心事实。"""
+    """生成后结构修复：补齐触发/NPC 契约并记录修复血缘，不改核心事实。"""
     if not isinstance(story, dict):
         return story
     data = copy.deepcopy(story)
@@ -1375,17 +1382,17 @@ def repair_story_quality_contract(
     data["case_facts"] = normalize_case_facts(
         data.get("case_facts"), story=data
     )
-    before_san = data.get("san_triggers")
-    normalized_san = normalize_generated_san_triggers(
+    before_triggers = get_story_triggers(data)
+    normalized_triggers = normalize_generated_hazard_triggers(
         data, ruleset_id=resolved_ruleset
     )
-    if normalized_san and normalized_san != before_san:
-        data["san_triggers"] = normalized_san
+    if normalized_triggers and normalized_triggers != before_triggers:
+        set_story_triggers(data, normalized_triggers)
         repairs.append(
             {
-                "field": "san_triggers",
+                "field": HAZARD_TRIGGERS_FIELD,
                 "action": "normalized",
-                "count": len(normalized_san),
+                "count": len(normalized_triggers),
             }
         )
     from app.domain.story_depth import (
@@ -1618,9 +1625,13 @@ def normalize_generated_outline(
         result["clues"] = _normalize_generated_clues(result)
     if "conclusions" in result:
         result["conclusions"] = _normalize_generated_conclusions(result)
-    if "san_triggers" in result or ruleset_id != "dnd5e_srd":
-        result["san_triggers"] = normalize_generated_san_triggers(
-            result, ruleset_id=ruleset_id
+    if (
+        has_story_triggers(result)
+        or profile_for_ruleset(ruleset_id).story_requires_san_triggers
+    ):
+        set_story_triggers(
+            result,
+            normalize_generated_hazard_triggers(result, ruleset_id=ruleset_id),
         )
     if "endings" in result:
         result["endings"] = normalize_ending_conditions(
@@ -1637,3 +1648,7 @@ def normalize_generated_outline(
     result = ensure_story_depth(result)
     result = ensure_story_planning(result)
     return result
+
+
+# 兼容旧函数名（旧调用方/脚本仍可 import；实现已通用化）。
+normalize_generated_san_triggers = normalize_generated_hazard_triggers

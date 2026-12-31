@@ -7,10 +7,12 @@
 
 from __future__ import annotations
 
+from app.domain.ruleset_profiles import capabilities_for_ruleset
+
 import copy
 from typing import Any, Sequence
 
-from app.domain.character_labels import DND_ABILITY_LABELS
+from app.rulesets.dnd5e.character_rules import DND_ABILITY_LABELS
 from app.domain.rulesets.dice import DiceRng
 from app.domain.rulesets.models import (
     CheckRequest,
@@ -116,7 +118,7 @@ DND_DESCRIPTOR = RuleSetDescriptor(
         "This work includes material taken from the System Reference Document "
         "5.1 by Wizards of the Coast LLC, available under CC BY 4.0."
     ),
-    capabilities=("abilities", "saves", "combat", "spells", "rest"),
+    capabilities=capabilities_for_ruleset("dnd5e_srd"),
 )
 
 
@@ -1030,6 +1032,55 @@ class DnD5eRuleSet:
                 handler_key="send_gm_note",
             ),
         )
+
+    def apply_failure_resource_effects(
+        self, sheet: dict[str, Any], effects: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        import copy
+
+        updated = copy.deepcopy(sheet)
+        derived = updated.get("derived") if isinstance(updated.get("derived"), dict) else {}
+        applied: list[dict[str, Any]] = []
+        for field, delta in effects.items():
+            if field not in {"hp", "temp_hp"}:
+                continue
+            try:
+                delta = int(delta)
+            except (TypeError, ValueError):
+                continue
+            before = updated.get(field)
+            if before is None:
+                before = derived.get(field, 0)
+            maximum = derived.get("max_hp", before) if field == "hp" else 999
+            after = max(0, min(int(maximum), int(before) + delta))
+            updated[field] = after
+            derived[field] = after
+            applied.append({"field": field, "before": int(before), "after": after})
+        if derived:
+            updated["derived"] = derived
+        return updated, applied
+
+    def narration_validation_spec(self):
+        from app.domain.rulesets.narration_spec import DND_NARRATION_SPEC
+
+        return DND_NARRATION_SPEC
+
+    def resolve_planned_check(
+        self,
+        tool: str,
+        sheet: dict[str, Any],
+        args: dict[str, Any],
+        action: str = "",
+    ) -> dict[str, Any] | None:
+        if tool != "dnd_check":
+            return None
+        from app.domain.rulesets.spi import score_custom_check_candidate
+
+        return {
+            "args": dict(args),
+            "score": score_custom_check_candidate(sheet, dict(args)),
+            "bucket": "public",
+        }
 
     def prompt_fragment(
         self,

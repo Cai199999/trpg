@@ -1,0 +1,177 @@
+{
+  "schema_version": "dnd_vertical_slice_acceptance.v1",
+  "work_item": "Step 2 DnD 垂直切片",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/dnd_vertical_slice_acceptance_20261231.json",
+  "checks": {
+    "character_creation": {
+      "passed": true,
+      "level": 3,
+      "class": "游侠",
+      "hp": 24,
+      "validation_issues": []
+    },
+    "room_start": {
+      "passed": true,
+      "room_id": 1,
+      "start_ms": 7494.9,
+      "hp": 24
+    },
+    "d20_check": {
+      "passed": true,
+      "planned": {
+        "args": {
+          "kind": "skill",
+          "skill": "persuasion",
+          "dc": 12
+        },
+        "score": 30,
+        "bucket": "public"
+      },
+      "result": {
+        "kind": "skill",
+        "skill": "persuasion",
+        "ability": "cha",
+        "roll": 20,
+        "rolls": [
+          20
+        ],
+        "bonus": 2,
+        "total": 22,
+        "dc": 12,
+        "degree": "critical",
+        "success": true,
+        "detail": "说服检定：d20=20+2，合计 22 vs DC 12，成功",
+        "state": "critical_success",
+        "actor": {
+          "name": "切片游侠"
+        },
+        "check_id": "1:na:92befd25",
+        "turn_id": "",
+        "actor_member_id": "1",
+        "hidden": false
+      }
+    },
+    "attack_and_damage": {
+      "passed": true,
+      "attack": {
+        "kind": "attack",
+        "attack": "shortsword",
+        "roll": 14,
+        "rolls": [
+          14
+        ],
+        "bonus": 5,
+        "total": 19,
+        "ac": 13,
+        "critical": false,
+        "hit": true,
+        "damage": 5,
+        "damage_rolls": [
+          2
+        ],
+        "degree": "success",
+        "success": true,
+        "detail": "攻击（shortsword）：d20=14+5=19 vs AC 13，命中，伤害 5",
+        "state": "success",
+        "actor": {
+          "name": "切片游侠"
+        },
+        "check_id": "1:na:657881b8",
+        "turn_id": "",
+        "actor_member_id": "1",
+        "hidden": false
+      },
+      "damage": {
+        "proposal": {
+          "proposal_id": "c4e8081c29260042",
+          "changes": [
+            {
+              "path": "hp",
+              "op": "add",
+              "value": -5,
+              "value_expr": null,
+              "reason": "tool",
+              "scope": "adventure",
+              "stacking": "stack",
+              "display": "-5"
+            }
+          ],
+          "source_type": "llm_tool",
+          "source_id": "effect",
+          "target_type": "character",
+          "target_id": "",
+          "turn_id": "",
+          "idempotency_key": ""
+        },
+        "verdict": {
+          "proposal_id": "c4e8081c29260042",
+          "status": "accepted",
+          "applied": [
+            {
+              "proposal_id": "c4e8081c29260042",
+              "source_type": "llm_tool",
+              "source_id": "effect",
+              "target_type": "character",
+              "target_id": "",
+              "turn_id": "",
+              "field": "hp",
+              "op": "add",
+              "value_expr": null,
+              "rolls": [],
+              "total": -5,
+              "before": 24,
+              "after": 19,
+              "display_before": "-5",
+              "display_after": "hp 24→19（实际 -5）",
+              "reason": "tool",
+              "idempotency_key": ""
+            }
+          ],
+          "rejected": [],
+          "reason": "",
+          "event_ids": []
+        },
+        "applied": [
+          {
+            "proposal_id": "c4e8081c29260042",
+            "source_type": "llm_tool",
+            "source_id": "effect",
+            "target_type": "character",
+            "target_id": "",
+            "turn_id": "",
+            "field": "hp",
+            "op": "add",
+            "value_expr": null,
+            "rolls": [],
+            "total": -5,
+            "before": 24,
+            "after": 19,
+            "display_before": "-5",
+            "display_after": "hp 24→19（实际 -5）",
+            "reason": "tool",
+            "idempotency_key": ""
+          }
+        ],
+        "rejected": []
+      }
+    },
+    "state_persistence": {
+      "passed": true,
+      "hp_before": 24,
+      "hp_after": 19,
+      "event_count": 12
+    },
+    "turn_advance": {
+      "passed": true,
+      "from_node": "kn_01",
+      "to_node": "kn_02",
+      "resolved_nodes": [
+        "kn_01"
+      ],
+      "event_seqs_monotonic_unique": true
+    }
+  },
+  "passed": true,
+  "model": "deepseek-flash",
+  "provider": "openai_compatible"
+}

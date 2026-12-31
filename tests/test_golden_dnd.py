@@ -94,3 +94,115 @@ def test_dnd_golden_flow() -> None:
     texts = [message.text for message in view.messages]
     assert all("kn_" not in text for text in texts)
     assert all("看守祭坛下的封印" not in text for text in texts)
+
+
+def _run_dnd_tool(service: GameService, room_id: int, tool: str, args: dict) -> dict:
+    from app.infrastructure.db.session import db_session
+
+    with db_session() as db:
+        room = service.repo.get_room(db, room_id)
+        assert room is not None
+        member = service.repo.get_member(db, room.id)
+        assert member is not None
+        ruleset, pack = service._resolve_room_ruleset(db, room)
+        ctx = service._tool_context(db, room, member, ruleset, pack)
+        return service.tools.execute(ctx, tool, args)
+
+
+def test_dnd_vertical_slice_create_check_attack_state_turn() -> None:
+    """DnD 垂直切片：创建角色 → d20 检定 → 攻击/伤害 → 状态写库 → 回合推进。"""
+    from app.domain.rulesets.spi import resolve_planned_check
+    from app.infrastructure.content.loader import ContentPackLoader
+    from app.rulesets.dnd5e.ruleset import DnD5eRuleSet
+
+    profile = next(
+        item for item in ProfileService().ensure_profiles() if item["slot"] == "dnd"
+    )
+    pack = ContentPackLoader().get("core_dnd5e_srd", "1.0.0")
+    engine = DnD5eRuleSet()
+    base = pack.pregen("ranger").sheet
+    created = engine.initial_character(pregen=base, pack=pack)
+    created["name"] = "切片游侠"
+    validation = engine.validate_character(created, pack=pack)
+    assert validation.ok is True
+    sheet = validation.normalized or created
+
+    room_id = RoomService().create_room(
+        RoomCreateSpec(
+            profile_id=profile["id"],
+            ruleset_id="dnd5e_srd",
+            content_pack_id="core_dnd5e_srd",
+            module_id="the_grey_stone_oath",
+            character={"source": "inline", "sheet": sheet},
+        )
+    )
+    service = GameService()
+    view = service.start(room_id, profile_id=profile["id"])
+    assert view.status == "playing"
+    assert view.character.name == "切片游侠"
+    hp_before = int(view.character.hp)
+    planned = resolve_planned_check(
+        engine,
+        "dnd_check",
+        sheet,
+        {"kind": "skill", "skill": "persuasion", "dc": 12},
+    )
+    assert planned is not None and planned["bucket"] == "public"
+
+    # 1) 一次 d20 检定（工具层 SPI → DnD 引擎）
+    check = _run_dnd_tool(
+        service,
+        room_id,
+        "dnd_check",
+        {"kind": "skill", "skill": "persuasion", "dc": 12},
+    )
+    assert check["ok"] is True
+    assert check["result"]["success"] is True
+    assert check["result"]["roll"] >= 1
+
+    # 2) 一次攻击/伤害
+    attack = _run_dnd_tool(
+        service,
+        room_id,
+        "dnd_attack",
+        {"kind": "attack", "attack": "shortsword", "ac": 13},
+    )
+    assert attack["ok"] is True
+    assert attack["result"]["hit"] is True
+    assert attack["result"]["damage"] > 0
+    damage = _run_dnd_tool(
+        service, room_id, "dnd_damage", {"field": "hp", "delta": -5}
+    )
+    assert damage["ok"] is True
+
+    # 3) 状态写库：HP 持久化 + state.changed 事件
+    after_damage = service.get_session(room_id)
+    assert int(after_damage.character.hp) == hp_before - 5
+    events = service.get_events(room_id)
+    assert any(
+        event["type"] == "check.resolved"
+        and (event.get("payload") or {}).get("skill") == "persuasion"
+        for event in events
+    )
+    assert any(
+        event["type"] == "state.changed"
+        and (event.get("payload") or {}).get("field") == "hp"
+        and int((event.get("payload") or {}).get("after", -1)) == hp_before - 5
+        for event in events
+    )
+
+    # 4) 回合推进：resolve_node 推进到下一节点并写回当前节点
+    node_id = str(after_damage.state.get("current_node_id") or "")
+    node_result = _run_dnd_tool(
+        service,
+        room_id,
+        "resolve_node",
+        {"node_id": node_id, "outcome": "success"},
+    )
+    assert node_result["ok"] is True
+    advanced = service.get_session(room_id)
+    assert str(advanced.state.get("current_node_id") or "") != node_id
+    assert node_id in [str(item) for item in (advanced.state.get("resolved_nodes") or [])]
+    event_seqs = [int(event["seq"]) for event in service.get_events(room_id)]
+    assert event_seqs == sorted(event_seqs)
+    assert len(event_seqs) == len(set(event_seqs))

@@ -1,0 +1,289 @@
+{
+  "schema_version": "llmops_acceptance.v1",
+  "work_item": "P2-2 评测/LLMOps 自动化收口",
+  "output": "/home/admin1/Workspace/trpg-agent/data/golden/eval/llmops_acceptance_20261231.json",
+  "checks": {
+    "versioning": {
+      "passed": true,
+      "dataset": {
+        "id": 1,
+        "version": "v1",
+        "digest": "4f52977d7c002b00f34b558a3f386b47904daba51a369c0eed183c541b2c6dac",
+        "item_count": 2
+      },
+      "baseline_dataset_id": 2,
+      "baselines": {
+        "v4_story_30": {
+          "id": 1,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 4,
+          "digest": "f67d51cc2614eebb5e4383e04d3aaa23eab4bcd357c7b8cc05db294155d86f92",
+          "reused_identical": true
+        },
+        "v4_story_45": {
+          "id": 2,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 4,
+          "digest": "e641d056f54c0548f2e507674390e17a32603cdfa0fb0bca63e6fc39d252acb0",
+          "reused_identical": true
+        },
+        "v4_story_60": {
+          "id": 3,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 4,
+          "digest": "cd378511d7f3bd5f2de6a20ab41796750e4cdc5c06d9ba5d9ce827219c65f8a1",
+          "reused_identical": true
+        },
+        "v4_story_long": {
+          "id": 4,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 4,
+          "digest": "6ad3777435a102a9cfd9fd452b4cd23b755e30f441cc6071aa0e27d6cbf76a32",
+          "reused_identical": true
+        },
+        "agent_story": {
+          "id": 5,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 8,
+          "digest": "caeb2e615a53aa5ce93805885ad6afe0a29b5d652546f00c109de10d7d0c1ccb",
+          "reused_identical": true
+        },
+        "agent_host": {
+          "id": 6,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 8,
+          "digest": "6f73a8533bcbb9ce368a9ee45f24cfa2eaec44ed1052d318bb9f22f06b4f4cd1",
+          "reused_identical": true
+        },
+        "agent_kp": {
+          "id": 7,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 8,
+          "digest": "907d9a4923302f59f4150ff3b5d4da0b64fadeccc66017f9dd0db8525dba2868",
+          "reused_identical": true
+        },
+        "agent_ai_player": {
+          "id": 8,
+          "version": "v1",
+          "status": "active",
+          "model": "deepseek-flash",
+          "samples": 4,
+          "digest": "1f51908e7541b13a24c1b7572d6309a3971de00729c8ceb73e24afe4a62c19a7",
+          "reused_identical": true
+        }
+      }
+    },
+    "baseline_calibration": {
+      "passed": true,
+      "summary": {
+        "total": 8,
+        "loaded": 8,
+        "missing": 0,
+        "invalid": 0,
+        "fresh": 8,
+        "stale": 0,
+        "below_min_samples": 0,
+        "mock": 0,
+        "hard_gate_failed": 0,
+        "threshold_review_count": 0
+      },
+      "threshold_review": {
+        "id": 1,
+        "decision": "no_changes",
+        "change_count": 0
+      }
+    },
+    "rubric_calibration": {
+      "passed": true,
+      "id": 1,
+      "evaluator_model": "deepseek-flash",
+      "dimensions": [
+        "coherence",
+        "consistency",
+        "relevance",
+        "engagement"
+      ],
+      "samples": [
+        {
+          "sample_id": "rubric_good_1",
+          "human_scores": {
+            "coherence": 4.0,
+            "consistency": 4.0,
+            "relevance": 4.0,
+            "engagement": 4.0
+          },
+          "evaluator_scores": {
+            "coherence": 3.0,
+            "consistency": 3.0,
+            "relevance": 3.0,
+            "engagement": 4.0
+          }
+        },
+        {
+          "sample_id": "rubric_good_2",
+          "human_scores": {
+            "coherence": 4.0,
+            "consistency": 4.0,
+            "relevance": 4.0,
+            "engagement": 4.0
+          },
+          "evaluator_scores": {
+            "coherence": 4.0,
+            "consistency": 3.0,
+            "relevance": 4.0,
+            "engagement": 4.0
+          }
+        },
+        {
+          "sample_id": "rubric_degraded_1",
+          "human_scores": {
+            "coherence": 1.0,
+            "consistency": 1.0,
+            "relevance": 1.0,
+            "engagement": 1.0
+          },
+          "evaluator_scores": {
+            "coherence": 2.0,
+            "consistency": 3.0,
+            "relevance": 2.0,
+            "engagement": 1.0
+          }
+        },
+        {
+          "sample_id": "rubric_degraded_2",
+          "human_scores": {
+            "coherence": 1.0,
+            "consistency": 1.0,
+            "relevance": 1.0,
+            "engagement": 1.0
+          },
+          "evaluator_scores": {
+            "coherence": 1.0,
+            "consistency": 1.0,
+            "relevance": 2.0,
+            "engagement": 2.0
+          }
+        }
+      ],
+      "agreement_rate": 0.9375,
+      "mae": 0.625,
+      "isolation_ok": true,
+      "isolation_warnings": [
+        "evaluator_same_model_as_generator"
+      ],
+      "report_reasons": [],
+      "status": "approved"
+    },
+    "first_token_speed": {
+      "passed": true,
+      "metric": {
+        "schema_version": "first_token_metrics.v1",
+        "samples": 2,
+        "avg_ms": 4104.7,
+        "p50_ms": 2912.8,
+        "p95_ms": 5296.6,
+        "max_ms": 5296.6,
+        "min_ms": 2912.8,
+        "narrate_first_token_ms_avg": 4104.7,
+        "narrate_first_token_ms_p95": 5296.6,
+        "plan_ms_avg": 0.0,
+        "narrate_ms_avg": 5046.7,
+        "streamed_turns": 2,
+        "buffered_turns": 0,
+        "streamed_rate": 1.0,
+        "modes": {
+          "stream": 2
+        },
+        "target_ms": 6000.0,
+        "within_target_turns": 2,
+        "within_target_rate": 1.0
+      },
+      "samples": [
+        {
+          "run": 1,
+          "plan_ms": 0.0,
+          "narrate_ms": 6432.5,
+          "first_token_ms": 5296.6,
+          "narrate_first_token_ms": 5296.6,
+          "first_token_mode": "stream",
+          "first_raw_delta_ms": 5296.4,
+          "total_ms": 6432.5,
+          "chars": 166
+        },
+        {
+          "run": 2,
+          "plan_ms": 0.0,
+          "narrate_ms": 3660.9,
+          "first_token_ms": 2912.8,
+          "narrate_first_token_ms": 2912.8,
+          "first_token_mode": "stream",
+          "first_raw_delta_ms": 2912.6,
+          "total_ms": 3660.9,
+          "chars": 146
+        }
+      ]
+    },
+    "semantic_review_trend": {
+      "passed": true,
+      "status": "ok",
+      "model": "deepseek-flash",
+      "ok": false,
+      "issues": [
+        {
+          "code": "semantic.contradiction",
+          "severity": "error",
+          "detail": "叙事先称“门从内侧锁死”，随后又说调查员从外侧伸手一推“门应声打开”，这与要求事实“无法从外侧直接推开”直接矛盾。"
+        }
+      ],
+      "record_id": 1,
+      "before_total": 0,
+      "after_total": 1
+    },
+    "eval_job_queue": {
+      "passed": true,
+      "quota_waiting_job": {
+        "id": 1,
+        "status_at_enqueue": "waiting_quota",
+        "quota_reason": "quota_tokens_exceeded:9113>=1",
+        "cancelled_status": "cancelled"
+      },
+      "executed_job": {
+        "id": 2,
+        "status": "done",
+        "result": {
+          "ok": true,
+          "summary": {
+            "total": 8,
+            "loaded": 8,
+            "missing": 0,
+            "invalid": 0,
+            "fresh": 8,
+            "stale": 0,
+            "below_min_samples": 0,
+            "mock": 0,
+            "hard_gate_failed": 0,
+            "threshold_review_count": 0
+          }
+        }
+      },
+      "calibration_job_id": 2
+    }
+  },
+  "passed": true,
+  "model": "deepseek-flash",
+  "provider": "openai_compatible"
+}

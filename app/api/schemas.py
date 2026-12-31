@@ -486,3 +486,94 @@ class NarrativePlaytestRunRequest(BaseModel):
     difficulty: str = Field(default="standard", max_length=24)
     play_mode: Literal["investigation", "roleplay"] = "investigation"
     turns: int | None = Field(default=None, ge=1, le=20)
+
+
+# ==================== P2-2 LLMOps 自动化 ====================
+
+
+class LlmopsDatasetRegisterRequest(BaseModel):
+    dataset_key: str = Field(min_length=1, max_length=64)
+    version: str | None = Field(default=None, max_length=32)
+    items: list[dict[str, Any]] = Field(default_factory=list, max_length=5000)
+    note: str = Field(default="", max_length=300)
+    created_by: str = Field(default="", max_length=80)
+    activate: bool = True
+
+
+class LlmopsBaselineRegisterRequest(BaseModel):
+    baseline_key: str = Field(min_length=1, max_length=64)
+    payload: dict[str, Any] | None = None
+    source_path: str = Field(default="", max_length=400)
+    dataset_version_id: int | None = Field(default=None, gt=0)
+    version: str | None = Field(default=None, max_length=32)
+    note: str = Field(default="", max_length=300)
+    activate: bool = False
+
+
+class LlmopsRubricCalibrationRequest(BaseModel):
+    calibration_key: str = Field(min_length=1, max_length=120)
+    samples: list[dict[str, Any]] = Field(min_length=1, max_length=2000)
+    evaluator_model: str = Field(min_length=1, max_length=120)
+    generator_model: str = Field(default="", max_length=120)
+    dataset_version_id: int | None = Field(default=None, gt=0)
+    runtime_sample_ids: list[str] = Field(default_factory=list, max_length=2000)
+    blind: bool = True
+    visible_only: bool = True
+    dimensions: list[str] = Field(default_factory=list, max_length=64)
+    min_samples: int | None = Field(default=None, ge=1, le=1000)
+    min_agreement: float | None = Field(default=None, ge=0.0, le=1.0)
+    max_mae: float | None = Field(default=None, ge=0.0, le=10.0)
+    min_winner_agreement: float | None = Field(default=None, ge=0.0, le=1.0)
+    require_distinct_model: bool | None = None
+
+
+class LlmopsRubricReviewRequest(BaseModel):
+    approve: bool
+    reviewer: str = Field(default="", max_length=80)
+    note: str = Field(default="", max_length=300)
+
+
+class LlmopsCanaryCreateRequest(BaseModel):
+    experiment_id: str = Field(min_length=1, max_length=120)
+    traffic_percent: float | None = Field(default=None, ge=0.0, le=100.0)
+    baseline_version_id: int | None = Field(default=None, gt=0)
+    candidate_version_id: int | None = Field(default=None, gt=0)
+    baseline_label: str = Field(default="baseline", max_length=64)
+    candidate_label: str = Field(default="candidate", max_length=64)
+    thresholds: dict[str, Any] = Field(default_factory=dict)
+    note: str = Field(default="", max_length=300)
+
+
+class LlmopsCanaryObservationRequest(BaseModel):
+    unit_id: str | int | None = None
+    variant: str = Field(default="", max_length=64)
+    score: float | None = None
+    passed: bool | None = None
+    hard_failed: bool = False
+    error: bool = False
+    tokens: int = Field(default=0, ge=0)
+    cost_usd: float = Field(default=0.0, ge=0.0)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class LlmopsCanaryNoteRequest(BaseModel):
+    note: str = Field(default="", max_length=300)
+
+
+class LlmopsEvalJobRequest(BaseModel):
+    kind: str = Field(min_length=1, max_length=64)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    priority: int = Field(default=100, ge=0, le=10000)
+    max_attempts: int = Field(default=3, ge=1, le=20)
+    quota_tokens: int = Field(default=0, ge=0)
+    quota_cost_usd: float = Field(default=0.0, ge=0.0)
+    idempotency_key: str = Field(default="", max_length=128)
+    delay_seconds: int = Field(default=0, ge=0, le=86400)
+
+
+class LlmopsThresholdReviewRequest(BaseModel):
+    approve: bool = False
+    baseline_key: str = Field(default="all", max_length=64)
+    note: str = Field(default="", max_length=300)
+    reviewer: str = Field(default="", max_length=80)
+    calibration_report: dict[str, Any] | None = None

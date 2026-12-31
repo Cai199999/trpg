@@ -19,7 +19,7 @@ from app.application.trait_service import TraitService
 from app.domain.traits import get_traits
 from app.infrastructure.db.models import Character, CharacterRevision, Room, utcnow
 from app.infrastructure.db.repository import GameRepository
-from app.rulesets.custom_d100.common import active_sheet
+from app.domain.rulesets.spi import active_sheet_for as active_sheet
 
 
 class AdventureSettlementService:
